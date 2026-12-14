@@ -133,9 +133,16 @@ TOPIC_RULES = {k: (t["threshold"], [(re.compile(p, re.I), w) for p, w in t["rule
                for k, t in config.TOPICS.items()}
 SUBTAG_RULES = {k: [(name, re.compile(p, re.I)) for name, p in v] for k, v in config.SUBTAGS.items()}
 VISION_GATE = re.compile(config.VISION_GATE, re.I)
+VISION_AREA = re.compile(config.VISION_AREA, re.I)
+VISION_ABSTRACT = re.compile(config.VISION_ABSTRACT, re.I)
 
 
-def classify(title: str, abstract: str, keywords: str = "", cv_venue: bool = True):
+def vision_related(title: str, abstract: str, area: str) -> bool:
+    return bool(VISION_AREA.search(area or "") or VISION_GATE.search(title)
+                or len(VISION_ABSTRACT.findall(abstract or "")) >= 3)
+
+
+def classify(title: str, abstract: str, keywords: str = "", cv_venue: bool = True, area: str = ""):
     """返回 (主题列表, 细分标签列表, 分数)。"""
     body = f"{abstract} {keywords}"
     topics, scores = [], {}
@@ -146,7 +153,7 @@ def classify(title: str, abstract: str, keywords: str = "", cv_venue: bool = Tru
                 s += 3 * w
             s += w * min(len(rx.findall(body)), 2)
         if s >= threshold:
-            if k == "mllm" and not cv_venue and not VISION_GATE.search(f"{title} {body}"):
+            if k == "mllm" and not cv_venue and not vision_related(title, abstract, area):
                 continue
             topics.append(k)
             scores[k] = s
@@ -159,10 +166,9 @@ def is_candidate(title: str, extra: str, cv_venue: bool) -> bool:
     """没有摘要的论文是否值得去抓摘要。视觉会议全抓；ML 会议只抓和视觉沾边的。"""
     if cv_venue:
         return True
-    text = f"{title} {extra}"
     if classify(title, extra)[0]:
         return True
-    return bool(VISION_GATE.search(text))
+    return bool(VISION_GATE.search(title) or VISION_AREA.search(extra))
 
 
 # ------------------------------------------------------------------ CVF (CVPR / ICCV / WACV)
@@ -199,7 +205,13 @@ def virtual_list(base: str, slug: str):
     url = f"{base}/static/virtual/data/{slug}-orals-posters.json"
     results, pages = [], 0
     while url and pages < 60:
-        d = json.loads(get_text(url, timeout=240))
+        try:
+            d = json.loads(get_text(url, timeout=240))
+        except Exception as e:  # noqa: BLE001
+            if not results:
+                raise
+            log(f"   官网分页中断（已取得 {len(results)} 条）: {e}")
+            break
         results += d.get("results") or []
         url = d.get("next")
         if url:
@@ -379,7 +391,7 @@ def fetch_venue(v, budget: Budget, offline: bool):
 
     out = list(items.values())
     save_cache(key, out)
-    complete = len(todo) == n_need
+    complete = len(todo) == n_need and fails == 0  # 没抓完或有失败的，下次运行继续补
     m = load_meta()
     m[key] = {"fetched": TODAY, "complete": complete, "config": config_hash(), "papers": len(out)}
     save_meta(m)
@@ -508,12 +520,90 @@ def fetch_arxiv(days: int):
 
 
 # ------------------------------------------------------------------ 组装记录
+def short_authors(au: list) -> list:
+    """作者太多时只留前 8 位和最后一位（通讯作者常在最后），页面上显示为「…」。"""
+    au = [a for a in au if a]
+    return au if len(au) <= 10 else au[:8] + ["…", au[-1]]
+
+
+# 页面用的数据拆成两部分：data/papers.json（不含完整摘要，首屏加载）+ data/abs/<分组>.json（按需加载）
+ABS_DIR = os.path.join(ROOT, "data", "abs")
+PREVIEW = 160
+
+
+def abs_group(p: dict) -> str:
+    if p["id"].startswith("arxiv:"):
+        return "arxiv-" + p["d"][:7]
+    return p["id"].split(":", 1)[0]
+
+
+def load_doc() -> dict:
+    """读入 papers.json，并把完整摘要合并回每篇论文的 ab 字段。"""
+    if not os.path.exists(DATA):
+        return {}
+    with open(DATA, encoding="utf-8") as f:
+        doc = json.load(f)
+    groups: dict[str, dict] = {}
+    for p in doc.get("papers", []):
+        if "ab" in p:  # 旧格式
+            continue
+        g = abs_group(p)
+        if g not in groups:
+            path = os.path.join(ABS_DIR, g + ".json")
+            groups[g] = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+        p["ab"] = groups[g].get(p["id"], p.get("ab0", ""))
+        p.pop("ab0", None)
+    return doc
+
+
+def compact_links(links: dict) -> dict:
+    """能从别的链接推出来的 PDF 地址不存（页面上再拼回来）。"""
+    L = dict(links)
+    pdf = L.get("pdf", "")
+    derived = None
+    if L.get("arxiv"):
+        derived = L["arxiv"].replace("/abs/", "/pdf/")
+    elif "openaccess.thecvf.com" in L.get("page", ""):
+        derived = L["page"].replace("/html/", "/papers/").replace(".html", ".pdf")
+    elif L.get("openreview"):
+        derived = L["openreview"].replace("/forum?", "/pdf?")
+    if pdf and pdf == derived:
+        del L["pdf"]
+    return L
+
+
+def save_doc(doc: dict) -> None:
+    """写出 papers.json（摘要只留开头，已有中文解读的不留）和按分组拆开的完整摘要。"""
+    groups: dict[str, dict] = {}
+    slim = []
+    for p in doc["papers"]:
+        q = {k: v for k, v in p.items() if k != "ab"}
+        q["l"] = compact_links(p.get("l", {}))
+        ab = p.get("ab", "")
+        groups.setdefault(abs_group(p), {})[p["id"]] = ab
+        if ab and not p.get("about"):
+            q["ab0"] = ab if len(ab) <= PREVIEW + 20 else ab[:PREVIEW].rsplit(" ", 1)[0] + " …"
+        slim.append(q)
+    os.makedirs(ABS_DIR, exist_ok=True)
+    for fn in os.listdir(ABS_DIR):
+        if fn.endswith(".json") and fn[:-5] not in groups:
+            os.remove(os.path.join(ABS_DIR, fn))
+    for g, m in groups.items():
+        with open(os.path.join(ABS_DIR, g + ".json"), "w", encoding="utf-8") as f:
+            json.dump(m, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    out = dict(doc, papers=slim)
+    with open(DATA, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+
 def venue_record(src: dict, v: dict):
     title, abstract = src["title"], src.get("abstract", "")
-    topics, subtags, score = classify(title, abstract, f"{src.get('keywords', '')}", cv_venue=v.get("cv", True))
+    topics, subtags, score = classify(title, abstract, src.get("keywords", ""), cv_venue=v.get("cv", True),
+                                      area=src.get("area", ""))
     if not topics:
         return None
     links = dict(src.get("links") or {})
+    if "virtual" in links and any(k in links for k in ("page", "openreview", "pdf")):
+        del links["virtual"]  # 有论文页时不再存会议页，减小数据
     if "code" not in links:
         c = find_code(abstract)
         if c:
@@ -525,7 +615,7 @@ def venue_record(src: dict, v: dict):
     rec = {
         "id": f"{v['key']}:{norm_title(title)[:90]}",
         "t": title,
-        "au": src.get("authors", [])[:30],
+        "au": short_authors(src.get("authors", [])),
         "ab": abstract,
         "v": v["name"],
         "src": "venue",
@@ -555,7 +645,7 @@ def arxiv_record(src: dict):
     rec = {
         "id": f"arxiv:{aid}",
         "t": title,
-        "au": src["authors"][:30],
+        "au": short_authors(src["authors"]),
         "ab": abstract,
         "v": detect_accept(src.get("comment", ""), src.get("journal", "")),
         "src": "arxiv",
@@ -568,8 +658,6 @@ def arxiv_record(src: dict):
     }
     if src.get("comment"):
         rec["cm"] = src["comment"][:300]
-    if src.get("cats"):
-        rec["cat"] = src["cats"][0]
     return rec
 
 
@@ -579,11 +667,8 @@ def main():
     ap.add_argument("--only", default=None, help="只跑一个来源：arxiv 或会议 key")
     args = ap.parse_args()
 
-    old_doc, old = {}, {}
-    if os.path.exists(DATA):
-        with open(DATA, encoding="utf-8") as f:
-            old_doc = json.load(f)
-        old = {p["id"]: p for p in old_doc.get("papers", [])}
+    old_doc = load_doc()
+    old = {p["id"]: p for p in old_doc.get("papers", [])}
     stats = dict(old_doc.get("stats") or {})
     records: dict[str, dict] = {}
     budget = Budget(config.ABSTRACT_BUDGET)
@@ -675,9 +760,15 @@ def main():
         "papers": papers,
     }
     os.makedirs(os.path.dirname(DATA), exist_ok=True)
-    with open(DATA, "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
-    log(f"== 写入 {len(papers)} 篇, {os.path.getsize(DATA) / 1e6:.1f} MB, 剩余摘要预算 {budget.n}")
+    # 保留已有的中文解读字段（digest.py 写入），下一步 digest.py 会再统一刷新
+    for p in papers:
+        o = old.get(p["id"])
+        if o:
+            for k in ("cat", "about", "innov", "dg", "fg"):
+                if k in o:
+                    p[k] = o[k]
+    save_doc(doc)
+    log(f"== 写入 {len(papers)} 篇, papers.json {os.path.getsize(DATA) / 1e6:.1f} MB, 剩余摘要预算 {budget.n}")
     by = {}
     for p in papers:
         for t in p["tp"]:

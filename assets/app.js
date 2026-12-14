@@ -14,14 +14,14 @@
   };
   let stars = store.get("stars", {});   // id -> {p: 论文快照, at: 收藏时间}
   let read = store.get("read", {});     // id -> 已读时间
-  const prefs = Object.assign({ view: "feed", topic: "all", sort: null, hideRead: false, translator: "bing", abs: "clamp" },
+  const prefs = Object.assign({ view: "feed", topic: "all", sort: null, hideRead: false, translator: "bing", abs: "clamp", innov: "show" },
     store.get("prefs", {}));
   const savePrefs = () => store.set("prefs", prefs);
 
   const S = {
     data: null, papers: [], byId: new Map(),
     view: prefs.view, topic: prefs.topic, sub: null, venue: null, hl: false,
-    q: "", sort: prefs.sort, onlyNew: false, hideRead: prefs.hideRead,
+    q: "", sort: prefs.sort, onlyNew: false, hideRead: prefs.hideRead, onlyDigest: false,
     list: [], shown: 0, focus: -1, baseline: null,
   };
 
@@ -66,7 +66,7 @@
     }
     S.papers = S.data.papers || [];
     for (const p of S.papers) {
-      p._hay = `${p.t} ${(p.au || []).join(" ")} ${p.ab} ${p.v || ""} ${p.cm || ""} ${(p.sub || []).join(" ")}`.toLowerCase();
+      p._hay = hayOf(p);
       S.byId.set(p.id, p);
     }
     // 收藏里保存的旧快照，用最新数据替换
@@ -77,6 +77,38 @@
     applyView(S.view, true);
   }
   const slim = (p) => { const { _hay, ...rest } = p; return rest; };
+  const pdfOf = (p) => {
+    const L = p.l || {};
+    if (L.pdf) return L.pdf;
+    if (L.arxiv) return L.arxiv.replace("/abs/", "/pdf/");
+    if ((L.page || "").includes("openaccess.thecvf.com")) return L.page.replace("/html/", "/papers/").replace(/\.html$/, ".pdf");
+    if (L.openreview) return L.openreview.replace("/forum?", "/pdf?");
+    return null;
+  };
+
+  // 完整摘要按会议 / 月份分组存放，用到时再加载
+  const absGroup = (p) => (p.id.startsWith("arxiv:") ? "arxiv-" + (p.d || "").slice(0, 7) : p.id.split(":")[0]);
+  const absLoading = new Map();
+  function loadAbs(p) {
+    if (p.ab) return Promise.resolve(p.ab);
+    const g = absGroup(p);
+    if (!absLoading.has(g)) {
+      absLoading.set(g, fetch(`data/abs/${encodeURIComponent(g)}.json?t=${encodeURIComponent(S.data.updated)}`)
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((m) => {
+          for (const [id, ab] of Object.entries(m)) {
+            const q = S.byId.get(id);
+            if (q && !q.ab) { q.ab = ab; q._hay = hayOf(q); }
+            if (stars[id] && !stars[id].p.ab) stars[id].p.ab = ab;
+          }
+          return m;
+        })
+        .catch(() => ({})));
+    }
+    return absLoading.get(g).then((m) => { if (!p.ab && m[p.id]) p.ab = m[p.id]; return p.ab || p.ab0 || ""; });
+  }
+
+  const hayOf = (p) => `${p.t} ${(p.au || []).join(" ")} ${p.ab || p.ab0 || ""} ${p.v || ""} ${p.cm || ""} ${(p.sub || []).join(" ")} ${p.cat || ""} ${p.about || ""} ${(p.innov || []).join(" ")}`.toLowerCase();
 
   // ------------------------------------------------------------ 筛选
   function venueGroup(p) {
@@ -94,7 +126,7 @@
       case "stars":
         a = Object.values(stars).sort((x, y) => y.at - x.at).map((s) => {
           const p = S.byId.get(s.p.id) || s.p;
-          if (!p._hay) p._hay = `${p.t} ${(p.au || []).join(" ")} ${p.ab} ${p.v || ""}`.toLowerCase();
+          if (!p._hay) p._hay = hayOf(p);
           return p;
         });
         break;
@@ -111,6 +143,7 @@
 
   function passCommon(p) {
     if (S.hideRead && read[p.id]) return false;
+    if (S.onlyDigest && !p.about) return false;
     if (S.onlyNew && !isNew(p)) return false;
     if (S.q) {
       for (const w of S.q.toLowerCase().split(/\s+/)) if (w && !p._hay.includes(w)) return false;
@@ -186,13 +219,16 @@
 
     $("#sort").value = S.sort || defaultSort();
     $("#hide-read").checked = S.hideRead;
+    $("#only-digest").checked = S.onlyDigest;
+    $("#only-digest").parentElement.hidden = !S.papers.some((p) => p.about);
     $("#only-new").checked = S.onlyNew;
   }
 
   function renderSummary() {
     const n = S.list.length;
     const newCount = S.baseline ? baseList().filter(isNew).length : 0;
-    const parts = [`<span><b>${n}</b> 篇</span>`];
+    const nd = S.list.filter((p) => p.about).length;
+    const parts = [`<span><b>${n}</b> 篇${nd ? `（${nd} 篇有中文解读）` : ""}</span>`];
     if (S.view !== "stars" && S.baseline) {
       parts.push(newCount ? `<span>自上次访问新增 <b>${newCount}</b> 篇${S.onlyNew ? "" : ` · <button class="link" data-act="only-new">只看新增</button>`}</span>`
         : `<span>自上次访问没有新论文</span>`);
@@ -221,7 +257,7 @@
 
   function card(p, idx) {
     const L = p.l || {};
-    const titleHref = L.arxiv || L.page || L.openreview || L.virtual || L.pdf || "#";
+    const titleHref = L.arxiv || L.page || L.openreview || L.virtual || pdfOf(p) || "#";
     const badges = [];
     if (p.src === "venue") badges.push(`<span class="badge venue">${esc(p.v)}</span>`);
     else if (p.v) badges.push(`<span class="badge accepted" title="作者在 arXiv 评论中标注的录用信息">已录用 ${esc(p.v)}</span>`);
@@ -232,14 +268,15 @@
     if (isNew(p)) badges.push(`<span class="badge new">● 新</span>`);
 
     const links = [];
-    if (L.pdf) links.push(`<a href="${esc(L.pdf)}" target="_blank" rel="noopener">PDF</a>`);
+    const pdf = pdfOf(p);
+    if (pdf) links.push(`<a href="${esc(pdf)}" target="_blank" rel="noopener">PDF</a>`);
     if (L.arxiv) links.push(`<a href="${esc(L.arxiv)}" target="_blank" rel="noopener">arXiv</a>`);
     if (L.code) links.push(`<a href="${esc(L.code)}" target="_blank" rel="noopener">代码</a>`);
     if (L.project) links.push(`<a href="${esc(L.project)}" target="_blank" rel="noopener">项目页</a>`);
     if (L.openreview) links.push(`<a href="${esc(L.openreview)}" target="_blank" rel="noopener">OpenReview</a>`);
     if (L.page && !L.arxiv) links.push(`<a href="${esc(L.page)}" target="_blank" rel="noopener">论文页</a>`);
     else if (L.virtual && !L.page) links.push(`<a href="${esc(L.virtual)}" target="_blank" rel="noopener">会议页</a>`);
-    if (p.ab) links.push(`<a href="${esc(translateUrl(p))}" target="_blank" rel="noopener" data-act="translate">翻译</a>`);
+    if ((p.ab || p.ab0) && !p.about) links.push(`<a href="#" data-act="translate">翻译</a>`);
     if (L.arxiv) {
       const id = L.arxiv.split("/abs/")[1];
       links.push(`<a href="https://scholar.google.com/scholar?q=${encodeURIComponent(p.t)}" target="_blank" rel="noopener">Scholar</a>`);
@@ -249,15 +286,16 @@
     }
 
     const absMode = prefs.abs;
-    const absCls = !p.ab ? "none" : absMode === "open" ? "open" : absMode === "hide" ? "none" : "";
+    const abText = p.ab || p.ab0 || "";
+    const absCls = !abText ? "none" : absMode === "open" ? "open" : absMode === "hide" ? "none" : "";
     const subs = (p.sub || []).map((s) => `<span data-sub="${esc(s)}" title="按这个细分筛选">${esc(s.split(":")[1])}</span>`).join("");
     const starred = !!stars[p.id], done = !!read[p.id];
     return `<article class="card ${done ? "read" : ""} ${idx === S.focus ? "focus" : ""}" data-id="${esc(p.id)}" data-idx="${idx}">
       <div class="meta">${badges.join("")}</div>
       <h3 class="title"><a href="${esc(titleHref)}" target="_blank" rel="noopener">${hilite(p.t)}</a></h3>
       <div class="authors">${hilite(authorsLine(p.au))}</div>
-      ${p.tldr ? `<p class="tldr"><b>TL;DR</b> ${esc(p.tldr)}</p>` : ""}
-      <p class="abs ${absCls}" data-act="abs" title="点击展开 / 收起">${hilite(p.ab)}</p>
+      ${p.about ? brief(p) : `${p.tldr ? `<p class="tldr"><b>TL;DR</b> ${esc(p.tldr)}</p>` : ""}
+      <p class="abs ${absCls}" data-act="abs" title="点击展开 / 收起">${hilite(abText)}</p>`}
       ${p.cm ? `<div class="comment">作者备注：${hilite(p.cm)}</div>` : ""}
       ${subs ? `<div class="subs">${subs}</div>` : ""}
       <div class="actions">${links.join("")}<span class="sp"></span>
@@ -265,6 +303,81 @@
         <button class="act done ${done ? "on" : ""}" data-act="read" title="标记已读 (r)">✓<span class="txt">${done ? "已读" : "标记已读"}</span></button>
       </div>
     </article>`;
+  }
+
+  // ------------------------------------------------------------ 解读
+  function brief(p) {
+    const innov = prefs.innov !== "hide" && (p.innov || []).length
+      ? `<ul class="innov">${p.innov.map((x) => `<li>${hilite(x)}</li>`).join("")}</ul>` : "";
+    return `<div class="brief">
+        <div class="about">${p.cat ? `<span class="cat">${esc(p.cat)}</span>` : ""}${hilite(p.about)}</div>
+        ${innov}
+        <button class="more-btn" data-act="detail">展开解读：${p.fg ? "网络图 · " : ""}方法 · 中文摘要 · 原文 <span class="chev">▾</span></button>
+        <div class="detail" hidden></div>
+      </div>`;
+  }
+
+  const digestCache = new Map();
+  async function loadDigest(p) {
+    if (digestCache.has(p.dg)) return digestCache.get(p.dg);
+    const r = await fetch(`data/digest/${encodeURIComponent(p.dg)}.json`);
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    digestCache.set(p.dg, d);
+    return d;
+  }
+
+  const SRC_NAME = { "arxiv-html": "arXiv 全文", pdf: "PDF 全文", abstract: "摘要" };
+  function paras(t) { return String(t || "").split(/\n\s*\n|\n/).filter((x) => x.trim()).map((x) => `<p>${esc(x.trim())}</p>`).join(""); }
+
+  function detailHtml(p, d) {
+    const parts = [];
+    if (d.fig && (d.fig.imgs || []).length) {
+      const imgs = d.fig.imgs.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" loading="lazy" alt="Figure ${esc(d.fig.num)}"></a>`).join("");
+      parts.push(`<section class="d-fig"><h4>网络结构图 <span class="muted">Figure ${esc(d.fig.num)}</span></h4>
+        <div class="imgs ${d.fig.imgs.length > 1 ? "multi" : ""}">${imgs}</div>
+        ${d.fig_zh ? `<p class="figzh">${esc(d.fig_zh)}</p>` : ""}
+        <details><summary>原图注</summary><p class="muted">${esc(d.fig.cap)}</p></details></section>`);
+    }
+    if ((d.innov || []).length && prefs.innov === "hide") parts.push(`<section><h4>创新点</h4><ul class="innov">${d.innov.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
+    if (d.method) parts.push(`<section><h4>方法介绍</h4>${paras(d.method)}</section>`);
+    if (d.res) parts.push(`<section><h4>主要结果</h4>${paras(d.res)}</section>`);
+    if (d.abs_zh) parts.push(`<section><h4>中文摘要</h4>${paras(d.abs_zh)}</section>`);
+    if (p.ab) parts.push(`<section><details ${prefs.abs === "open" ? "open" : ""}><summary>英文原文摘要</summary><p class="en">${hilite(p.ab)}</p></details></section>`);
+    if ((d.kw || []).length) parts.push(`<div class="kw">${d.kw.map((k) => `<span>${esc(k)}</span>`).join("")}</div>`);
+    parts.push(`<p class="gen muted">由 ${esc(d.model || "Claude")} 根据${SRC_NAME[d.src] || "论文"}生成，可能有误，以原文为准。</p>`);
+    return parts.join("");
+  }
+
+  async function toggleAbs(cardEl, force) {
+    const el = cardEl.querySelector(".abs");
+    if (!el) return;
+    const open = force ?? !el.classList.contains("open");
+    el.classList.toggle("open", open);
+    const p = S.byId.get(cardEl.dataset.id) || stars[cardEl.dataset.id]?.p;
+    if (open && p && !p.ab) {
+      await loadAbs(p);
+      if (p.ab) el.innerHTML = hilite(p.ab);
+    }
+  }
+
+  async function toggleDetail(cardEl, force) {
+    const id = cardEl.dataset.id;
+    const p = S.byId.get(id) || stars[id]?.p;
+    const box = cardEl.querySelector(".detail"), btn = cardEl.querySelector(".more-btn");
+    if (!p || !box) return;
+    const open = force ?? box.hidden;
+    box.hidden = !open;
+    btn.classList.toggle("open", open);
+    if (!open || box.dataset.loaded) return;
+    box.innerHTML = `<p class="muted">加载中…</p>`;
+    try {
+      const [d] = await Promise.all([loadDigest(p), loadAbs(p)]);
+      box.innerHTML = detailHtml(p, d);
+      box.dataset.loaded = "1";
+    } catch {
+      box.innerHTML = `<p class="muted">解读加载失败，稍后再试。</p>`;
+    }
   }
 
   function translateUrl(p) {
@@ -288,6 +401,15 @@
     }
     const next = S.list.slice(S.shown, S.shown + PAGE);
     el.insertAdjacentHTML("beforeend", next.map((p, i) => card(p, S.shown + i)).join(""));
+    if (prefs.abs === "open") {
+      for (const p of next) {
+        if (p.ab || p.about) continue;
+        loadAbs(p).then(() => {
+          const c = document.querySelector(`.card[data-id="${CSS.escape(p.id)}"] .abs`);
+          if (c && p.ab) c.innerHTML = hilite(p.ab);
+        });
+      }
+    }
     S.shown += next.length;
     $("#more").textContent = S.shown < S.list.length ? `已显示 ${S.shown} / ${S.list.length}，继续下滑加载更多` : (S.list.length > 8 ? "到底了" : "");
   }
@@ -311,7 +433,14 @@
     "learning model models method approach framework network networks deep data via new efficient effective large scale " +
     "image images visual vision video videos multimodal multi-modal language 3d task tasks through beyond without").split(" "));
 
-  function topTerms(papers, k = 18) {
+  // 每个主题自身的定义词太显眼，不计入高频词
+  const TOPIC_STOP = {
+    mllm: ["mllm", "mllms", "llm", "llms", "vlm", "vlms", "lvlm", "lvlms", "vision-language", "multimodal large", "large language", "large vision-language"],
+    depth: ["depth", "estimation", "depth estimation"],
+    pano: ["panoramic", "panorama", "panoramas", "360", "360deg", "omnidirectional", "360-degree"],
+  };
+  function topTerms(papers, k = 18, topic = null) {
+    const stop = new Set(TOPIC_STOP[topic] || []);
     const cnt = new Map();
     for (const p of papers) {
       const words = p.t.replace(/[^A-Za-z0-9\- ]+/g, " ").split(/\s+/).filter(Boolean);
@@ -321,7 +450,7 @@
         if (w1.length > 2 && !STOP.has(w1) && !/^\d+$/.test(w1)) seen.add(words[i].length <= 6 && words[i] === words[i].toUpperCase() && /[A-Z]/.test(words[i]) ? words[i] : w1);
         if (w2 && !STOP.has(w1) && !STOP.has(w2) && w1.length > 2 && w2.length > 2) seen.add(`${w1} ${w2}`);
       }
-      for (const s of seen) cnt.set(s, (cnt.get(s) || 0) + 1);
+      for (const s of seen) if (!stop.has(s.toLowerCase())) cnt.set(s, (cnt.get(s) || 0) + 1);
     }
     return [...cnt.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || a[0].length - b[0].length).slice(0, k);
   }
@@ -397,7 +526,7 @@
       const srows = names.map((n) => ({ label: n, n: share(recent, n), n2: share(tv, n), sub: `${t}:${n}`,
         tip: `${n}：近 30 天 arXiv ${share(recent, n).toFixed(0)}% · 顶会 ${share(tv, n).toFixed(0)}%` }))
         .filter((r) => r.n || r.n2).sort((a, b) => b.n - a.n);
-      const terms = topTerms(recent);
+      const terms = topTerms(recent, 18, t);
       html += `<section class="panel">
         <h2><span class="dot" style="background:${color}"></span>${TOPIC_NAME[t]}</h2>
         <p class="desc">顶会共 ${tv.length} 篇 · arXiv 近 30 天 ${recent.length} 篇</p>
@@ -449,8 +578,11 @@
     const idx = +el.dataset.idx;
     const p = S.list[idx] || S.byId.get(id);
     const wasOpen = el.querySelector(".abs")?.classList.contains("open");
+    const detailOpen = el.querySelector(".detail") && !el.querySelector(".detail").hidden;
     el.outerHTML = card(p, idx);
-    if (wasOpen) document.querySelector(`.card[data-id="${CSS.escape(id)}"] .abs`)?.classList.add("open");
+    const nel = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+    if (wasOpen) nel?.querySelector(".abs")?.classList.add("open");
+    if (detailOpen && nel) toggleDetail(nel, true);
   }
 
   function setFocus(i) {
@@ -486,6 +618,7 @@
     $("#q").addEventListener("input", (e) => { clearTimeout(qt); qt = setTimeout(() => { S.q = e.target.value.trim(); render(); }, 180); });
     $("#sort").addEventListener("change", (e) => { S.sort = e.target.value; render(); });
     $("#hide-read").addEventListener("change", (e) => { S.hideRead = e.target.checked; prefs.hideRead = S.hideRead; savePrefs(); render(); });
+    $("#only-digest").addEventListener("change", (e) => { S.onlyDigest = e.target.checked; render(); });
     $("#only-new").addEventListener("change", (e) => {
       if (e.target.checked && !S.baseline) { toast("第一次访问，还没有「新增」的基准，明天再来看看"); e.target.checked = false; return; }
       S.onlyNew = e.target.checked; render();
@@ -503,7 +636,14 @@
       const act = actEl?.dataset.act;
       if (act === "star") toggleStar(id);
       else if (act === "read") toggleRead(id);
-      else if (act === "abs") { if (!getSelection().toString()) e.target.closest(".abs").classList.toggle("open"); }
+      else if (act === "abs") { if (!getSelection().toString()) toggleAbs(cardEl); }
+      else if (act === "translate") {
+        e.preventDefault();
+        const p = S.byId.get(id) || stars[id]?.p;
+        const w = window.open("about:blank", "_blank");
+        loadAbs(p).then(() => { if (w) w.location = translateUrl(p); });
+      }
+      else if (act === "detail") toggleDetail(cardEl);
       else if (e.target.closest(".subs [data-sub]")) {
         const s = e.target.closest("[data-sub]").dataset.sub;
         S.topic = s.split(":")[0]; S.sub = s; render(); window.scrollTo({ top: 0 });
@@ -557,20 +697,25 @@
       else if (!id) return;
       else if (k === "s") toggleStar(id);
       else if (k === "r") toggleRead(id);
-      else if (k === "x") document.querySelector(".card.focus .abs")?.classList.toggle("open");
-      else if (k === "o") { const p = S.byId.get(id) || stars[id]?.p; const u = p?.l?.pdf || p?.l?.arxiv; if (u) { window.open(u, "_blank"); toggleRead(id, true); } }
-      else if (k === "t") { const p = S.byId.get(id) || stars[id]?.p; if (p) window.open(translateUrl(p), "_blank"); }
+      else if (k === "x") {
+        const c = document.querySelector(".card.focus");
+        if (c?.querySelector(".detail")) toggleDetail(c); else if (c) toggleAbs(c);
+      }
+      else if (k === "o") { const p = S.byId.get(id) || stars[id]?.p; const u = p && (pdfOf(p) || p.l?.arxiv); if (u) { window.open(u, "_blank"); toggleRead(id, true); } }
+      else if (k === "t") { const p = S.byId.get(id) || stars[id]?.p; if (p) { const w = window.open("about:blank", "_blank"); loadAbs(p).then(() => { if (w) w.location = translateUrl(p); }); } }
       else return;
       e.preventDefault();
     });
 
     // 设置
     $("#settings-btn").addEventListener("click", () => {
-      $("#translator").value = prefs.translator; $("#abstract-mode").value = prefs.abs; $("#settings").showModal();
+      $("#translator").value = prefs.translator; $("#abstract-mode").value = prefs.abs; $("#innov-mode").value = prefs.innov || "show";
+      $("#settings").showModal();
     });
     $("#keys-btn").addEventListener("click", () => $("#keys").showModal());
     $("#translator").addEventListener("change", (e) => { prefs.translator = e.target.value; savePrefs(); render(); });
     $("#abstract-mode").addEventListener("change", (e) => { prefs.abs = e.target.value; savePrefs(); render(); });
+    $("#innov-mode").addEventListener("change", (e) => { prefs.innov = e.target.value; savePrefs(); render(); });
     $("#export").addEventListener("click", exportState);
     $("#import").addEventListener("click", () => $("#import-file").click());
     $("#import-file").addEventListener("change", importState);

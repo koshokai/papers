@@ -88,9 +88,13 @@ TOPICS = {
     },
 }
 
-# 非纯视觉会议（ICLR/NeurIPS/ICML）里的大模型论文必须同时命中这些视觉词，否则太多纯 NLP 论文
-VISION_GATE = (r"\b(image|images|visual|vision|video|videos|pixel|3D|point clouds?|scene|camera|"
-               r"multi-?modal|depth|segmentation|detection|diffusion|VLM|MLLM|LVLM|embodied|robot)")
+# 非纯视觉会议（ICLR/NeurIPS/ICML）里的大模型论文必须和视觉相关，否则会混进大量纯 NLP 论文。
+# 满足任一条即可：会议给的研究领域是视觉/多模态/机器人；标题里有视觉相关词；摘要里多次提到视觉/多模态。
+VISION_AREA = r"vision|multimodal|multi-modal|robot|image|video|3d"
+VISION_GATE = (r"\b(MLLMs?|VLMs?|LVLMs?|LMMs?|VLAs?|vision|visual|visually|images?|videos?|multi-?modal|omni-?modal|"
+               r"3D|4D|spatial|embodied|robot\w*|scenes?|GUI|OCR|charts?|egocentric|perception|pixels?|cameras?|"
+               r"driving|manipulation|segmentation|depth|panoram\w*|caption\w*|grounding|VQA|seeing)\b")
+VISION_ABSTRACT = r"\b(MLLMs?|VLMs?|LVLMs?|LMMs?|VLAs?|vision[- ]language|multi-?modal|visual|images?|videos?)\b"
 
 # ---------------------------------------------------------------- 细分标签（页面上的小筛选标签）
 SUBTAGS = {
@@ -143,3 +147,14 @@ ACCEPT_VENUES = [
 ]
 # 会议数据多久重新检查一次（天）。会议论文发表后基本不变，没必要天天下载
 VENUE_REFRESH_DAYS = 7
+
+# ---------------------------------------------------------------- 中文解读（需要在仓库 Secrets 里配置 ANTHROPIC_API_KEY）
+DIGEST = {
+    "model": "claude-opus-5-5",   # 想省钱可换 "claude-sonnet-5-5" 或 "claude-haiku-5-5"
+    "effort": "low",              # 解读任务不需要深度推理，low 最省
+    "per_run": 60,                # 每次运行最多提交多少篇
+    "daily_limit": 60,            # 每天最多新解读多少篇（控制费用，见 README 的估算）
+    "use_batch": True,            # 用 Message Batches：价格减半，结果在下一次运行时取回
+    "max_chars": 45000,           # 每篇送给模型的正文上限（约 1 万 token，够覆盖引言+方法+实验）
+    "arxiv_title_search": 60,     # 每次最多为多少篇会议论文按标题查找 arXiv 版本（拿正文和网络图）
+}

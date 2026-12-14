@@ -2,10 +2,20 @@ name: 更新论文
 
 on:
   schedule:
-    - cron: "37 1 * * *"   # 每天 UTC 01:37（北京时间 09:37），arXiv 每日更新之后
-  workflow_dispatch:         # 在 Actions 页面手动点「Run workflow」立即更新
+    - cron: "37 1 * * *"          # 每天 UTC 01:37（北京时间 09:37）：抓新论文 + 提交解读批次
+    - cron: "7 4,8,12,16,20 * * *" # 之后每 4 小时：取回解读结果（不重新抓论文）
+  workflow_dispatch:                # Actions 页面手动运行
+    inputs:
+      mode:
+        description: "full = 抓论文 + 解读；digest = 只处理解读"
+        default: full
+        type: choice
+        options: [full, digest]
+      dry_run:
+        description: "测试正文/截图提取的篇数（不调用模型、不提交），0 = 正常运行"
+        default: "0"
   push:
-    paths:                   # 改了抓取脚本或关键词时自动重跑
+    paths:                          # 改了脚本或关键词时自动重跑
       - "scripts/**"
       - ".github/workflows/update.yml"
 
@@ -20,17 +30,43 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    env:
+      DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
+      DIGEST_ONLY: ${{ github.event.schedule == '7 4,8,12,16,20 * * *' || github.event.inputs.mode == 'digest' }}
     steps:
       - uses: actions/checkout@v5
 
+      - name: 安装依赖
+        run: pip install --quiet anthropic pymupdf
+
       - name: 抓取并分类论文
+        if: env.DIGEST_ONLY != 'true' && env.DRY_RUN == '0'
         run: python3 scripts/fetch_papers.py
 
+      - name: 生成中文解读
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ "$DRY_RUN" != "0" ]; then
+            python3 scripts/digest.py --dry-run "$DRY_RUN"
+          else
+            python3 scripts/digest.py
+          fi
+
+      - name: 上传测试截图
+        if: env.DRY_RUN != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dry-run-figs
+          path: figs/
+          if-no-files-found: ignore
+
       - name: 提交数据
+        if: env.DRY_RUN == '0'
         run: |
           git config user.name "paper-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data cache
+          git add -A data cache figs 2>/dev/null || git add -A data cache
           if git diff --cached --quiet; then
             echo "没有变化"
             exit 0
