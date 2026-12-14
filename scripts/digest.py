@@ -80,6 +80,14 @@ def fig_score(caption: str, num: int) -> float:
     return s + {1: 0.5, 2: 1.0, 3: 0.6}.get(num, 0)  # 方法图多半是 Figure 2，其次 1、3
 
 
+def pick_teaser(figs: list[dict], arch):
+    """Figure 1（论文的「一图看懂」），和结构图不是同一张、也不是纯结果对比时才要。"""
+    for f in figs[:3]:
+        if f["num"] == 1 and f is not arch and (not arch or f["num"] != arch["num"]):
+            return f
+    return None
+
+
 def pick_figure(figs: list[dict]):
     """figs: [{num, caption, ...}] → 最像网络结构/流程图的一张；都不像就返回 None。"""
     best, best_s = None, 1.9
@@ -236,18 +244,28 @@ def pdf_extract(pdf_bytes: bytes, fig_out: str | None):
     cut = re.search(r"\n\s*References\s*\n", text)
     if cut and cut.start() > len(text) * 0.5:
         text = text[:cut.start()]
-    chosen = pick_figure(caps)
-    fig = None
-    if chosen and fig_out:
+    seen, uniq = set(), []
+    for c in caps:  # 同一张图的图注只留第一次出现的
+        if c["num"] not in seen:
+            seen.add(c["num"])
+            uniq.append(c)
+    chosen = pick_figure(uniq)
+    teaser = pick_teaser(uniq, chosen)
+
+    def crop(c, suffix):
+        if not c:
+            return None
+        if not fig_out:
+            return {"num": c["num"], "caption": c["caption"]}
         try:
-            file = crop_figure(doc[chosen["page"]], chosen["rect"], fig_out)
+            file = crop_figure(doc[c["page"]], c["rect"], fig_out.replace(".jpg", f"-{suffix}.jpg"))
             if file:
-                fig = {"num": chosen["num"], "caption": chosen["caption"], "file": file}
+                return {"num": c["num"], "caption": c["caption"], "file": file}
         except Exception as e:  # noqa: BLE001
             log("   crop failed:", e)
-    elif chosen:
-        fig = {"num": chosen["num"], "caption": chosen["caption"]}
-    return re.sub(r"[ \t]+", " ", text), fig
+        return None
+
+    return re.sub(r"[ \t]+", " ", text), crop(chosen, "arch"), crop(teaser, "teaser")
 
 
 def crop_figure(page, cap, out_path):
@@ -355,59 +373,120 @@ def prepare(p: dict):
         r = fetch_arxiv_html(aid)
         if r and len(r[0]) > 3000:
             text, figs = r
+            figs = [f for f in figs if f["imgs"]]
             f = pick_figure(figs)
-            return {"text": text, "source": "arxiv-html", "arxiv": aid,
-                    "fig": {"num": f["num"], "caption": f["caption"], "imgs": f["imgs"]} if f else None}
+            t = pick_teaser(figs, f)
+            as_fig = lambda x: {"num": x["num"], "caption": x["caption"], "imgs": x["imgs"]} if x else None  # noqa: E731
+            return {"text": text, "source": "arxiv-html", "arxiv": aid, "fig": as_fig(f), "teaser": as_fig(t)}
     pdf_url = f"https://arxiv.org/pdf/{aid}" if aid else L.get("pdf")
     if pdf_url and "openreview.net" not in pdf_url:
         try:
             data = get(pdf_url, timeout=90, tries=2)
             if data[:4] == b"%PDF":
                 out = os.path.join(FIG_DIR, safe_name(p["id"]) + ".jpg")
-                text, fig = pdf_extract(data, out)
-                if fig and fig.get("file"):
-                    fig["file"] = os.path.relpath(fig["file"], ROOT)
+                text, fig, teaser = pdf_extract(data, out)
+                for f in (fig, teaser):
+                    if f and f.get("file"):
+                        f["file"] = os.path.relpath(f["file"], ROOT)
                 if len(text) > 3000:
-                    return {"text": text, "source": "pdf", "arxiv": aid, "fig": fig}
+                    return {"text": text, "source": "pdf", "arxiv": aid, "fig": fig, "teaser": teaser}
         except Exception as e:  # noqa: BLE001
             log("   pdf failed:", pdf_url, str(e)[:120])
-    return {"text": "", "source": "abstract", "arxiv": aid, "fig": None}
+    return {"text": "", "source": "abstract", "arxiv": aid, "fig": None, "teaser": None}
 
 
 # ------------------------------------------------------------------ 模型
-SYSTEM = """你是计算机视觉方向的资深研究员，帮一位研究「大模型×视觉、深度估计、全景/360°图像」的读者快速刷论文。
-读者没时间读全文，需要你读完论文后给出准确、具体、信息密度高的中文解读。
+SYSTEM = """你是计算机视觉方向的资深研究员和审稿人，为一位研究「大模型×视觉、深度估计、全景/360°图像」的读者写论文精读笔记。
+读者每天要刷几十篇论文，要靠你的笔记在 3 分钟内判断：这篇讲了什么、精髓在哪、值不值得读原文、对自己有什么用。
 
-要求：
-- 全部用简体中文；专业术语第一次出现时在括号里保留英文（如：度量深度（metric depth））。
-- 只依据给出的论文内容，不要编造数字或结论；正文里没有的信息就留空字符串或少写。
-- 不要空话套话（如「具有重要意义」「取得了优异的性能」），每句话都要有具体信息。
+写作要求：
+- 全部用简体中文；专业术语第一次出现时在括号里保留英文，如「度量深度（metric depth）」。模型名、数据集名、指标名保持英文原样。
+- 只依据给出的论文内容（正文、图注、附带的图片），不编造数字、数据集或结论；拿不准就不写，对应字段留空。
+- 信息密度高：每句话都要有具体内容（模块名、做法、数字），不写「具有重要意义」「取得了优异的性能」「本文提出了一种新颖的」这类空话。
+- 讲清楚「为什么有效」，而不只是「做了什么」。
+- 有图片时，先看图再写：结构图解释要对应图里真实的模块名和箭头方向。
 
 各字段：
-- cat：分类路径，2~3 级，用「 › 」分隔。第一级从「大模型×视觉」「深度估计」「全景·360°」「其他」中选最贴切的一个，后面写具体子方向和技术路线，例如「深度估计 › 视频深度 › 扩散模型」「大模型×视觉 › 空间推理 › 强化学习」。
-- about：一句话，以「这是关于」开头，不超过 60 字，说清楚做什么任务、用什么办法、最大亮点。
-- abs_zh：英文摘要的完整中文翻译，忠实、通顺，不删减。
-- innov：3~5 条创新点，每条不超过 50 字，写具体做了什么新东西。
-- method：方法介绍，250~450 字，分 2~4 段（段与段之间用空行），讲清楚输入输出、整体流程、关键模块怎么设计、训练数据和损失。
-- fig_zh：如果提供了「网络结构图」的图注，用 1~3 句中文解释这张图（各部分是什么、数据怎么流动）；没提供就留空字符串。
-- res：主要实验结果，1~2 句，带数据集、指标和关键数字；没有就留空字符串。
-- kw：3~6 个关键词标签（中英文都可以）。"""
+- cat：分类路径 2~3 级，用「 › 」分隔。第一级从「大模型×视觉」「深度估计」「全景·360°」「其他」中选一个，后面写子方向和技术路线，如「深度估计 › 视频深度 › 扩散模型」「大模型×视觉 › 空间推理 › 强化学习」。
+- about：一句话，以「这是关于」开头，≤60 字：什么任务 + 什么办法 + 最大亮点。
+- essence：这篇论文的精髓，2~3 句、≤120 字。抓住最核心的洞见（key insight）：作者看到了别人没注意到的什么，凭什么能 work。不要复述摘要。
+- verdict：值不值得读原文。level 取「必读」「精读」「略读」「了解」之一（必读 = 方向里的里程碑或强基线；精读 = 方法有可借鉴的设计；略读 = 有增量；了解 = 知道有这回事即可），why ≤40 字说理由。
+- problem：背景与问题，80~160 字：要解决什么问题，现有方法卡在哪里（点名代表性方法），为什么难。
+- method_overview：方法总览，100~180 字，从输入到输出把整体流程串起来。
+- steps：方法拆解，3~6 步，按数据流顺序。h 是模块或步骤名（≤14 字，可带英文名），d 是 40~120 字的具体做法（结构、公式思想、训练目标），必要时写清楚形状、损失、监督信号来自哪里。
+- fig_zh：如果提供了网络结构图，用 2~4 句讲解这张图：从左到右/从上到下各部分是什么、数据怎么流动、哪部分是本文新加的；没有就留空。
+- teaser_zh：如果提供了 Figure 1，用 1~2 句说明它展示了什么；没有就留空。
+- innov：创新点 3~5 条。h ≤14 字的小标题，d ≤70 字：具体新在哪里，和以往做法相比改了什么。
+- results：主要实验结果 2~5 条。h 是数据集/设置/任务（≤16 字），d 写指标和关键数字、比谁好多少；只写论文里有的数字。
+- compare：和已有代表性工作的区别 0~4 条。w 是对比的工作名（论文里提到的），d ≤60 字说清楚本质区别。
+- limits：局限 1~3 条，每条 ≤60 字。论文自己承认的写在前面；你看出的可能问题以「可能」开头。
+- inspire：对读者研究方向（大模型×视觉、深度估计、全景）的启发 1~3 条，每条 ≤60 字，要具体到「可以把 X 用到 Y 上」这种程度；实在无关就写 1 条说明可借鉴的通用技巧。
+- abs_zh：英文摘要的完整中文翻译，忠实通顺，不删减，不加内容。
+- terms：读懂这篇需要的关键术语 0~5 个。en 英文原词，zh 中文译名，d ≤50 字的解释。
+- kw：3~6 个关键词标签。"""
 
+_STR = {"type": "string"}
+_HD = {"type": "array", "items": {"type": "object", "properties": {"h": _STR, "d": _STR},
+                                  "required": ["h", "d"], "additionalProperties": False}}
 SCHEMA = {
     "type": "object",
     "properties": {
-        "cat": {"type": "string"},
-        "about": {"type": "string"},
-        "abs_zh": {"type": "string"},
-        "innov": {"type": "array", "items": {"type": "string"}},
-        "method": {"type": "string"},
-        "fig_zh": {"type": "string"},
-        "res": {"type": "string"},
-        "kw": {"type": "array", "items": {"type": "string"}},
+        "cat": _STR, "about": _STR, "essence": _STR,
+        "verdict": {"type": "object", "properties": {"level": {"type": "string", "enum": ["必读", "精读", "略读", "了解"]},
+                                                     "why": _STR},
+                    "required": ["level", "why"], "additionalProperties": False},
+        "problem": _STR, "method_overview": _STR, "steps": _HD,
+        "fig_zh": _STR, "teaser_zh": _STR,
+        "innov": _HD, "results": _HD,
+        "compare": {"type": "array", "items": {"type": "object", "properties": {"w": _STR, "d": _STR},
+                                               "required": ["w", "d"], "additionalProperties": False}},
+        "limits": {"type": "array", "items": _STR},
+        "inspire": {"type": "array", "items": _STR},
+        "abs_zh": _STR,
+        "terms": {"type": "array", "items": {"type": "object", "properties": {"en": _STR, "zh": _STR, "d": _STR},
+                                             "required": ["en", "zh", "d"], "additionalProperties": False}},
+        "kw": {"type": "array", "items": _STR},
     },
-    "required": ["cat", "about", "abs_zh", "innov", "method", "fig_zh", "res", "kw"],
+    "required": ["cat", "about", "essence", "verdict", "problem", "method_overview", "steps", "fig_zh", "teaser_zh",
+                 "innov", "results", "compare", "limits", "inspire", "abs_zh", "terms", "kw"],
     "additionalProperties": False,
 }
+DIGEST_VERSION = 2
+
+
+def image_block(src: str):
+    """把论文原图转成给模型看的图片：长边缩到 1568 像素以内的 JPEG（base64）。失败返回 None。"""
+    import base64
+    import pymupdf
+    try:
+        if src.startswith("http"):
+            data = get(src, timeout=60, tries=2)
+        else:
+            with open(os.path.join(ROOT, src), "rb") as f:
+                data = f.read()
+        pix = pymupdf.Pixmap(data)
+        if pix.alpha or pix.colorspace is None or pix.colorspace.n != 3:
+            pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
+            if pix.alpha:
+                pix = pymupdf.Pixmap(pix, 0)
+        k = 0
+        while max(pix.width, pix.height) > 1568 and k < 4:
+            pix.shrink(1)  # 每次缩小一半
+            k += 1
+        jpg = pix.tobytes("jpeg", jpg_quality=85)
+        if len(jpg) < 2000:
+            return None
+        return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                            "data": base64.b64encode(jpg).decode()}}
+    except Exception as e:  # noqa: BLE001
+        log("   image failed:", src[-80:], str(e)[:100])
+        return None
+
+
+def fig_srcs(fig) -> list[str]:
+    if not fig:
+        return []
+    return fig.get("imgs") or ([fig["file"]] if fig.get("file") else [])
 
 
 def build_params(p: dict, prep: dict) -> dict:
@@ -417,19 +496,28 @@ def build_params(p: dict, prep: dict) -> dict:
     if p.get("au"):
         parts.append("作者：" + ", ".join(p["au"][:12]))
     parts.append(f"\n英文摘要：\n{p.get('ab', '')}")
-    fig = prep.get("fig")
-    if fig:
-        parts.append(f"\n网络结构图（Figure {fig['num']}）的图注：\n{fig['caption']}")
+    content = []
+    for key, name, n_img in (("fig", "网络结构图", 2), ("teaser", "Figure 1", 1)):
+        fig = prep.get(key)
+        if not fig:
+            continue
+        blocks = [b for b in (image_block(s) for s in fig_srcs(fig)[:n_img]) if b]
+        parts.append(f"\n{name}（Figure {fig['num']}）的图注：\n{fig['caption']}"
+                     + ("\n（这张图的图片附在最前面）" if blocks else ""))
+        if blocks:
+            content.append({"type": "text", "text": f"{name}（Figure {fig['num']}）："})
+            content.extend(blocks)
     if prep["text"]:
         body = prep["text"][: CFG["max_chars"]]
         parts.append(f"\n论文正文（{'arXiv HTML' if prep['source'] == 'arxiv-html' else 'PDF 提取'}，可能截断）：\n{body}")
     else:
-        parts.append("\n（没有拿到正文，只能根据摘要写；method 和 res 写得简短些，不要编造。）")
+        parts.append("\n（没有拿到正文，只能根据摘要写；steps、results 等写得简短些，不要编造，没有依据的字段留空。）")
+    content.append({"type": "text", "text": "\n".join(parts)})
     return {
         "model": CFG["model"],
-        "max_tokens": 12000,
+        "max_tokens": 16000,
         "system": SYSTEM,
-        "messages": [{"role": "user", "content": "\n".join(parts)}],
+        "messages": [{"role": "user", "content": content}],
         "output_config": {"effort": CFG["effort"], "format": {"type": "json_schema", "schema": SCHEMA}},
     }
 
@@ -452,16 +540,14 @@ def digest_path(pid: str) -> str:
     return os.path.join(DIGEST_DIR, safe_name(pid) + ".json")
 
 
-def store_digest(p: dict, d: dict, fig: dict | None, source: str):
+def store_digest(p: dict, d: dict, fig: dict | None, source: str, teaser: dict | None = None):
     rec = {
-        "id": p["id"], "t": p["t"], **d,
+        "id": p["id"], "t": p["t"], **d, "ver": DIGEST_VERSION,
         "src": source, "model": CFG["model"], "at": dt.date.today().isoformat(),
     }
-    if fig:
-        rec["fig"] = {"num": fig["num"], "cap": fig["caption"],
-                      "imgs": fig.get("imgs") or ([fig["file"]] if fig.get("file") else [])}
-        if not rec["fig"]["imgs"]:
-            del rec["fig"]
+    for key, f in (("fig", fig), ("teaser", teaser)):
+        if f and fig_srcs(f):
+            rec[key] = {"num": f["num"], "cap": f["caption"], "imgs": fig_srcs(f)}
     save_json(digest_path(p["id"]), rec, indent=1)
 
 
@@ -487,12 +573,16 @@ def annotate(doc: dict, digests: dict):
     n = 0
     for p in doc["papers"]:
         d = digests.get(p["id"]) or by_title.get(norm_title(p["t"]))
-        for k in ("cat", "about", "innov", "dg", "fg"):
+        for k in ("cat", "about", "innov", "dg", "fg", "lv"):
             p.pop(k, None)
         if not d:
             continue
-        p["cat"], p["about"], p["innov"] = d.get("cat", ""), d.get("about", ""), d.get("innov", [])[:5]
+        p["cat"], p["about"] = d.get("cat", ""), d.get("about", "")
+        # 卡片上只放创新点的小标题 + 说明（旧版解读是纯字符串）
+        p["innov"] = [x if isinstance(x, str) else f"{x.get('h', '')}｜{x.get('d', '')}" for x in d.get("innov", [])[:5]]
         p["dg"] = d["_file"][:-5]
+        if (d.get("verdict") or {}).get("level"):
+            p["lv"] = d["verdict"]["level"]
         if d.get("fig"):
             p["fg"] = 1
         n += 1
@@ -554,7 +644,7 @@ def main():
                 p = papers.get(item["id"]) or item.get("paper")
                 d = parse_message(r.result.message) if r.result.type == "succeeded" else None
                 if d and p:
-                    store_digest(p, d, item.get("fig"), item.get("source", ""))
+                    store_digest(p, d, item.get("fig"), item.get("source", ""), item.get("teaser"))
                     ok += 1
                 else:
                     fails[item["id"]] = fails.get(item["id"], 0) + 1
@@ -615,6 +705,12 @@ def main():
                 log(f"-- {p['t'][:80]}\n   来源 {pr['source']} 正文 {len(pr['text'])} 字符 arXiv {pr['arxiv']}\n"
                     f"   图 {fig and fig['num']}: {(fig or {}).get('caption', '')[:120]}\n"
                     f"   {(fig or {}).get('imgs') or (fig or {}).get('file')}")
+                t = pr.get("teaser")
+                if t:
+                    log(f"   Figure 1: {t['caption'][:100]}  {fig_srcs(t)}")
+                params = build_params(p, pr)
+                imgs = [c for c in params["messages"][0]["content"] if c["type"] == "image"]
+                log(f"   送给模型的图片 {len(imgs)} 张，约 {sum(len(c['source']['data']) for c in imgs) // 1365} KB")
                 log("   正文开头: " + pr["text"][:300].replace("\n", " | "))
             return
 
@@ -625,7 +721,8 @@ def main():
                 requests=[{"custom_id": custom_id(p["id"]), "params": params} for p, _, params in reqs])
             save_json(PENDING, {
                 "batch_id": batch.id, "submitted": dt.datetime.now(dt.timezone.utc).isoformat(),
-                "items": {custom_id(p["id"]): {"id": p["id"], "fig": pr["fig"], "source": pr["source"],
+                "items": {custom_id(p["id"]): {"id": p["id"], "fig": pr["fig"], "teaser": pr.get("teaser"),
+                                               "source": pr["source"],
                                                "paper": {k: p[k] for k in ("id", "t")}}
                           for p, pr, _ in reqs},
             }, indent=1)
@@ -647,7 +744,7 @@ def main():
             with cf.ThreadPoolExecutor(4) as ex:
                 for p, pr, d in ex.map(call, reqs):
                     if d:
-                        store_digest(p, d, pr["fig"], pr["source"])
+                        store_digest(p, d, pr["fig"], pr["source"], pr.get("teaser"))
                         ok += 1
                     else:
                         fails[p["id"]] = fails.get(p["id"], 0) + 1
@@ -659,8 +756,10 @@ def main():
     n = annotate(doc, digests)
     save_doc(doc)
     # 清理已经不在任何解读里的截图
-    used = {img for d in digests.values() for img in (d.get("fig") or {}).get("imgs", []) if not img.startswith("http")}
-    if os.path.isdir(FIG_DIR) and not pending:
+    used = {img for d in digests.values() for k in ("fig", "teaser") for img in (d.get(k) or {}).get("imgs", [])}
+    for item in (load_json(PENDING, {}) or {}).get("items", {}).values():
+        used.update(s for k in ("fig", "teaser") for s in fig_srcs(item.get(k)))
+    if os.path.isdir(FIG_DIR) and not args.dry_run:
         for fn in os.listdir(FIG_DIR):
             if f"figs/{fn}" not in used:
                 os.remove(os.path.join(FIG_DIR, fn))

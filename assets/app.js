@@ -322,15 +322,19 @@
     </article>`;
   }
 
-  // ------------------------------------------------------------ 解读
+  // ------------------------------------------------------------ 解读：卡片上的摘要
+  const LV_CLS = { 必读: "lv-1", 精读: "lv-2", 略读: "lv-3", 了解: "lv-4" };
+  const catPath = (c) => String(c || "").split(/\s*›\s*/).filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("");
+  const splitInnov = (x) => (typeof x === "string" ? (x.includes("｜") ? x.split("｜") : ["", x]) : [x.h || "", x.d || ""]);
+
   function brief(p) {
     const innov = prefs.innov !== "hide" && (p.innov || []).length
-      ? `<ul class="innov">${p.innov.map((x) => `<li>${hilite(x)}</li>`).join("")}</ul>` : "";
+      ? `<ul class="innov">${p.innov.map((x) => { const [h, d] = splitInnov(x); return `<li>${h ? `<b>${hilite(h)}</b>` : ""}${hilite(d)}</li>`; }).join("")}</ul>` : "";
     return `<div class="brief">
-        <div class="about">${p.cat ? `<span class="cat">${esc(p.cat)}</span>` : ""}${hilite(p.about)}</div>
+        <div class="cat-line">${p.lv ? `<span class="lv ${LV_CLS[p.lv] || ""}">${esc(p.lv)}</span>` : ""}<span class="cat">${catPath(p.cat)}</span></div>
+        <div class="about">${hilite(p.about)}</div>
         ${innov}
-        <button class="more-btn" data-act="detail">展开解读：${p.fg ? "网络图 · " : ""}方法 · 中文摘要 · 原文 <span class="chev">▾</span></button>
-        <div class="detail" hidden></div>
+        <button class="more-btn" data-act="detail">阅读解读<span class="muted">：精髓 · ${p.fg ? "网络图 · " : ""}方法 · 实验 · 中英摘要</span> →</button>
       </div>`;
   }
 
@@ -344,26 +348,168 @@
     return d;
   }
 
+  // ------------------------------------------------------------ 解读：阅读页
   const SRC_NAME = { "arxiv-html": "arXiv 全文", pdf: "PDF 全文", abstract: "摘要" };
-  function paras(t) { return String(t || "").split(/\n\s*\n|\n/).filter((x) => x.trim()).map((x) => `<p>${esc(x.trim())}</p>`).join(""); }
+  const paras = (t) => String(t || "").split(/\n\s*\n|\n/).filter((x) => x.trim()).map((x) => `<p>${esc(x.trim())}</p>`).join("");
+  // 结果里的数字加粗，方便扫读
+  const nums = (t) => esc(t).replace(/(?<![A-Za-z\d.δ_-])([+\-−±]?\d+(?:\.\d+)?\s?(?:%|×|x\b|dB|ms|FPS|fps|pp|[MBK]\b)?)(?![A-Za-z\d])/g, '<span class="num">$1</span>');
 
-  function detailHtml(p, d) {
-    const parts = [];
-    if (d.fig && (d.fig.imgs || []).length) {
-      const imgs = d.fig.imgs.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" loading="lazy" alt="Figure ${esc(d.fig.num)}"></a>`).join("");
-      parts.push(`<section class="d-fig"><h4>网络结构图 <span class="muted">Figure ${esc(d.fig.num)}</span></h4>
-        <div class="imgs ${d.fig.imgs.length > 1 ? "multi" : ""}">${imgs}</div>
-        ${d.fig_zh ? `<p class="figzh">${esc(d.fig_zh)}</p>` : ""}
-        <details><summary>原图注</summary><p class="muted">${esc(d.fig.cap)}</p></details></section>`);
+  function figureHtml(f, zh, label, cls) {
+    if (!f || !(f.imgs || []).length) return "";
+    const imgs = f.imgs.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener" title="查看原图"><img src="${esc(u)}" loading="lazy" alt="${esc(label)}"></a>`).join("");
+    return `<figure class="r-fig ${cls || ""}">
+      <div class="imgs ${f.imgs.length > 1 ? "multi" : ""}">${imgs}</div>
+      <figcaption>
+        <span class="fig-no">${esc(label)} · Figure ${esc(f.num)}</span>${zh ? esc(zh) : ""}
+        ${f.cap ? `<details><summary>原图注</summary><p lang="en">${esc(f.cap)}</p></details>` : ""}
+      </figcaption></figure>`;
+  }
+
+  function readerHtml(p, d) {
+    const L = p.l || {};
+    const S_ = [];   // [id, 标题, html]
+    const add = (id, title, html) => { if (html) S_.push([id, title, html]); };
+    const list = (arr, f) => (arr || []).filter(Boolean).map(f).join("");
+
+    add("essence", "精髓", d.essence ? `<blockquote class="essence">${esc(d.essence)}</blockquote>` : "");
+    add("problem", "问题与动机", paras(d.problem));
+    const steps = (d.steps || []).length
+      ? `<ol class="steps">${list(d.steps, (x) => `<li><h4>${esc(x.h)}</h4><p>${esc(x.d)}</p></li>`)}</ol>` : "";
+    add("method", "方法", [
+      figureHtml(d.fig, d.fig_zh, "网络结构图", "wide"),
+      d.method_overview ? `<p class="lead">${esc(d.method_overview)}</p>` : "",
+      steps,
+      !d.method_overview && d.method ? paras(d.method) : "",   // 旧版解读
+    ].join(""));
+    add("innov", "创新点", (d.innov || []).length ? `<ol class="innov-list">${list(d.innov, (x) => {
+      const [h, t] = splitInnov(x); return `<li>${h ? `<h4>${esc(h)}</h4>` : ""}<p>${esc(t)}</p></li>`;
+    })}</ol>` : "");
+    add("results", "实验结果", (d.results || []).length
+      ? `<dl class="results">${list(d.results, (x) => `<dt>${esc(x.h)}</dt><dd>${nums(x.d)}</dd>`)}</dl>`
+      : d.res ? `<p>${nums(d.res)}</p>` : "");
+    add("compare", "与已有工作", (d.compare || []).length
+      ? `<table class="compare"><thead><tr><th>对比工作</th><th>本质区别</th></tr></thead><tbody>${list(d.compare, (x) => `<tr><td>${esc(x.w)}</td><td>${esc(x.d)}</td></tr>`)}</tbody></table>` : "");
+    add("limits", "局限与疑问", (d.limits || []).length ? `<ul class="plain">${list(d.limits, (x) => `<li>${esc(x)}</li>`)}</ul>` : "");
+    add("inspire", "对我的启发", (d.inspire || []).length ? `<ul class="inspire">${list(d.inspire, (x) => `<li>${esc(x)}</li>`)}</ul>` : "");
+    const ab = p.ab || "";
+    add("abstract", "摘要", (d.abs_zh || ab) ? `<div class="abs-tabs" role="tablist">
+        <button data-abs="zh" class="on">中文</button><button data-abs="en">English</button><button data-abs="both">对照</button></div>
+      <div class="abs-body mode-zh"><div class="zh">${paras(d.abs_zh)}</div><div class="en" lang="en">${paras(ab)}</div></div>` : "");
+    add("terms", "术语", (d.terms || []).length
+      ? `<dl class="terms">${list(d.terms, (x) => `<dt><span lang="en">${esc(x.en)}</span>${x.zh ? ` · ${esc(x.zh)}` : ""}</dt><dd>${esc(x.d)}</dd>`)}</dl>` : "");
+
+    const venue = p.src === "venue" ? `${esc(p.v)}${p.st ? ` · ${esc(p.st)}` : ""}` : p.v ? `已录用 ${esc(p.v)}` : `arXiv ${esc(p.d)}`;
+    const links = [];
+    const pdf = pdfOf(p);
+    if (pdf) links.push(`<a href="${esc(pdf)}" target="_blank" rel="noopener">PDF</a>`);
+    if (L.arxiv) links.push(`<a href="${esc(L.arxiv)}" target="_blank" rel="noopener">arXiv</a>`);
+    if (L.code) links.push(`<a href="${esc(L.code)}" target="_blank" rel="noopener">代码</a>`);
+    if (L.project) links.push(`<a href="${esc(L.project)}" target="_blank" rel="noopener">项目页</a>`);
+    if (L.openreview) links.push(`<a href="${esc(L.openreview)}" target="_blank" rel="noopener">OpenReview</a>`);
+    const v = d.verdict || {};
+    const head = `<header class="r-head">
+        <div class="cat-line">${v.level ? `<span class="lv ${LV_CLS[v.level] || ""}">${esc(v.level)}</span>` : ""}<span class="cat">${catPath(d.cat || p.cat)}</span></div>
+        <h1 lang="en">${esc(p.t)}</h1>
+        <div class="r-meta"><span>${venue}</span><span>${esc(authorsLine(p.au))}</span></div>
+        <div class="r-links">${links.join("")}</div>
+        <div class="tldr-box"><div class="about">${esc(d.about || p.about)}</div>
+          ${v.why ? `<div class="why"><b>${esc(v.level)}</b>：${esc(v.why)}</div>` : ""}</div>
+        ${figureHtml(d.teaser, d.teaser_zh, "一图速览", "teaser")}
+      </header>`;
+    const toc = S_.map(([id, t], i) => `<a href="#r-${id}" data-toc="${id}"><span>${String(i + 1).padStart(2, "0")}</span>${t}</a>`).join("");
+    const body = S_.map(([id, t, h], i) => `<section id="r-${id}" class="r-sec"><h2><span class="no">${String(i + 1).padStart(2, "0")}</span>${t}</h2>${h}</section>`).join("");
+    const kw = (d.kw || []).length ? `<div class="kw">${d.kw.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : "";
+    return { toc, html: `${head}${body}<footer class="r-foot">${kw}<p class="muted">由 ${esc(d.model || "Claude")} 根据${SRC_NAME[d.src] || "论文"}${d.at ? `于 ${esc(d.at)} ` : ""}生成，可能有误，以原文为准。</p></footer>` };
+  }
+
+  const R = { id: null, seq: 0 };
+  function readerList() { return S.list.filter((p) => p.about); }
+  async function openReader(id, push = true) {
+    const p = S.byId.get(id) || stars[id]?.p;
+    if (!p || !p.dg) return;
+    const seq = ++R.seq;
+    R.id = id;
+    const el = $("#reader");
+    el.hidden = false;
+    document.body.classList.add("reading");
+    if (push && location.hash !== `#read=${encodeURIComponent(id)}`) history.pushState({ read: id }, "", `#read=${encodeURIComponent(id)}`);
+    $("#r-body").innerHTML = `<p class="muted r-loading">加载中…</p>`;
+    $("#r-toc").innerHTML = "";
+    updateReaderBar();
+    el.querySelector(".r-scroll").scrollTop = 0;
+    try {
+      const [d] = await Promise.all([loadDigest(p), loadAbs(p)]);
+      if (seq !== R.seq) return;
+      const { toc, html } = readerHtml(p, d);
+      $("#r-body").innerHTML = html;
+      $("#r-toc").innerHTML = toc;
+      spy();
+    } catch {
+      if (seq === R.seq) $("#r-body").innerHTML = `<p class="muted r-loading">解读加载失败，稍后再试。</p>`;
     }
-    if ((d.innov || []).length && prefs.innov === "hide") parts.push(`<section><h4>创新点</h4><ul class="innov">${d.innov.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>`);
-    if (d.method) parts.push(`<section><h4>方法介绍</h4>${paras(d.method)}</section>`);
-    if (d.res) parts.push(`<section><h4>主要结果</h4>${paras(d.res)}</section>`);
-    if (d.abs_zh) parts.push(`<section><h4>中文摘要</h4>${paras(d.abs_zh)}</section>`);
-    if (p.ab) parts.push(`<section><details ${prefs.abs === "open" ? "open" : ""}><summary>英文原文摘要</summary><p class="en">${hilite(p.ab)}</p></details></section>`);
-    if ((d.kw || []).length) parts.push(`<div class="kw">${d.kw.map((k) => `<span>${esc(k)}</span>`).join("")}</div>`);
-    parts.push(`<p class="gen muted">由 ${esc(d.model || "Claude")} 根据${SRC_NAME[d.src] || "论文"}生成，可能有误，以原文为准。</p>`);
-    return parts.join("");
+    if (!read[id]) toggleRead(id, true);
+    const idx = S.list.findIndex((x) => x.id === id);
+    if (idx >= 0) S.focus = idx;
+  }
+  function closeReader(pop = true) {
+    if ($("#reader").hidden) return;
+    $("#reader").hidden = true;
+    document.body.classList.remove("reading");
+    R.id = null;
+    if (pop && location.hash.startsWith("#read=")) history.back();
+    const c = document.querySelector(`.card[data-idx="${S.focus}"]`);
+    if (c) { setFocus(S.focus); }
+  }
+  function stepReader(dir) {
+    const lst = readerList();
+    const i = lst.findIndex((x) => x.id === R.id);
+    const q = lst[i + dir];
+    if (q) openReader(q.id, false), history.replaceState({ read: q.id }, "", `#read=${encodeURIComponent(q.id)}`);
+    else toast(dir > 0 ? "已经是最后一篇有解读的论文" : "已经是第一篇");
+  }
+  function updateReaderBar() {
+    const lst = readerList();
+    const i = lst.findIndex((x) => x.id === R.id);
+    $("#r-pos").textContent = i >= 0 ? `${i + 1} / ${lst.length}` : "";
+    const st = !!stars[R.id];
+    const b = $("#r-star");
+    b.textContent = st ? "★ 已收藏" : "☆ 收藏";
+    b.classList.toggle("on", st);
+  }
+  function spy() {
+    const box = $("#reader .r-scroll");
+    const secs = [...document.querySelectorAll("#r-body .r-sec")];
+    const links = [...document.querySelectorAll("#r-toc a")];
+    let cur = "";
+    const id = box.scrollTop + box.clientHeight >= box.scrollHeight - 4 ? secs.at(-1)?.id
+      : secs.filter((s) => s.getBoundingClientRect().top < box.getBoundingClientRect().top + 140).at(-1)?.id;
+    cur = (id || "").slice(2);
+    links.forEach((a) => a.classList.toggle("on", a.dataset.toc === cur));
+  }
+  function bindReader() {
+    const el = $("#reader");
+    el.addEventListener("click", (e) => {
+      const t = e.target;
+      if (t.closest("[data-r=close]")) closeReader();
+      else if (t.closest("[data-r=prev]")) stepReader(-1);
+      else if (t.closest("[data-r=next]")) stepReader(1);
+      else if (t.closest("[data-r=star]")) { toggleStar(R.id); updateReaderBar(); }
+      else if (t.closest("[data-abs]")) {
+        const b = t.closest("[data-abs]"), box = b.parentElement.nextElementSibling;
+        b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+        box.className = `abs-body mode-${b.dataset.abs}`;
+      } else if (t.closest("#r-toc a")) {
+        e.preventDefault();
+        const sec = document.getElementById("r-" + t.closest("a").dataset.toc);
+        sec?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+    let raf = 0;
+    el.querySelector(".r-scroll").addEventListener("scroll", () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(spy); }, { passive: true });
+    window.addEventListener("popstate", () => {
+      const m = location.hash.match(/^#read=(.+)$/);
+      if (m) openReader(decodeURIComponent(m[1]), false); else closeReader(false);
+    });
   }
 
   async function toggleAbs(cardEl, force) {
@@ -378,24 +524,7 @@
     }
   }
 
-  async function toggleDetail(cardEl, force) {
-    const id = cardEl.dataset.id;
-    const p = S.byId.get(id) || stars[id]?.p;
-    const box = cardEl.querySelector(".detail"), btn = cardEl.querySelector(".more-btn");
-    if (!p || !box) return;
-    const open = force ?? box.hidden;
-    box.hidden = !open;
-    btn.classList.toggle("open", open);
-    if (!open || box.dataset.loaded) return;
-    box.innerHTML = `<p class="muted">加载中…</p>`;
-    try {
-      const [d] = await Promise.all([loadDigest(p), loadAbs(p)]);
-      box.innerHTML = detailHtml(p, d);
-      box.dataset.loaded = "1";
-    } catch {
-      box.innerHTML = `<p class="muted">解读加载失败，稍后再试。</p>`;
-    }
-  }
+
 
   function translateUrl(p) {
     let text = `${p.t}\n\n${p.ab || ""}`;
@@ -595,11 +724,9 @@
     const idx = +el.dataset.idx;
     const p = S.list[idx] || S.byId.get(id);
     const wasOpen = el.querySelector(".abs")?.classList.contains("open");
-    const detailOpen = el.querySelector(".detail") && !el.querySelector(".detail").hidden;
     el.outerHTML = card(p, idx);
     const nel = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
     if (wasOpen) nel?.querySelector(".abs")?.classList.add("open");
-    if (detailOpen && nel) toggleDetail(nel, true);
   }
 
   function setFocus(i) {
@@ -660,7 +787,7 @@
         const w = window.open("about:blank", "_blank");
         loadAbs(p).then(() => { if (w) w.location = translateUrl(p); });
       }
-      else if (act === "detail") toggleDetail(cardEl);
+      else if (act === "detail") openReader(id);
       else if (e.target.closest(".subs [data-sub]")) {
         const s = e.target.closest("[data-sub]").dataset.sub;
         S.topic = s.split(":")[0]; S.sub = s; render(); window.scrollTo({ top: 0 });
@@ -704,6 +831,17 @@
         return;
       }
       if (document.querySelector("dialog[open]")) return;
+      if (R.id) {
+        const k = e.key;
+        if (k === "Escape" || k === "x") closeReader();
+        else if (k === "j" || k === "ArrowRight") stepReader(1);
+        else if (k === "k" || k === "ArrowLeft") stepReader(-1);
+        else if (k === "s") { toggleStar(R.id); updateReaderBar(); }
+        else if (k === "o") { const p = S.byId.get(R.id) || stars[R.id]?.p; const u = p && (pdfOf(p) || p.l?.arxiv); if (u) window.open(u, "_blank"); }
+        else return;
+        e.preventDefault();
+        return;
+      }
       const id = focusedId();
       const k = e.key;
       if (k === "j") setFocus(S.focus + 1);
@@ -714,9 +852,10 @@
       else if (!id) return;
       else if (k === "s") toggleStar(id);
       else if (k === "r") toggleRead(id);
-      else if (k === "x") {
+      else if (k === "x" || k === "Enter") {
         const c = document.querySelector(".card.focus");
-        if (c?.querySelector(".detail")) toggleDetail(c); else if (c) toggleAbs(c);
+        const p = S.byId.get(id) || stars[id]?.p;
+        if (p?.dg) openReader(id); else if (c) toggleAbs(c);
       }
       else if (k === "o") { const p = S.byId.get(id) || stars[id]?.p; const u = p && (pdfOf(p) || p.l?.arxiv); if (u) { window.open(u, "_blank"); toggleRead(id, true); } }
       else if (k === "t") { const p = S.byId.get(id) || stars[id]?.p; if (p) { const w = window.open("about:blank", "_blank"); loadAbs(p).then(() => { if (w) w.location = translateUrl(p); }); } }
@@ -785,5 +924,9 @@
   }
 
   bindEvents();
-  load();
+  bindReader();
+  load().then(() => {
+    const m = location.hash.match(/^#read=(.+)$/);
+    if (m) openReader(decodeURIComponent(m[1]), false);
+  });
 })();
