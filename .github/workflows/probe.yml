@@ -14,21 +14,33 @@ jobs:
           UA="paper-feed/0.1 (personal reading list)"
           p() { echo "=================== $1"; curl -sSL -A "$UA" -m 90 -o /tmp/out -w "HTTP %{http_code} size %{size_download}\n" "$1"; }
           set +e +o pipefail
-          p "https://openaccess.thecvf.com/content/CVPR2026/html/Xiao_Generalizable_Structure-Aware_Keypoint_Correspondence_for_Category-Unified_3D_Single_Object_Tracking_CVPR_2026_paper.html"
-          grep -n -B2 -A8 -i 'id="abstract"' /tmp/out | head -30
-          grep -n -i 'arxiv' /tmp/out | head
-          for vid in ICLR.cc/2026/Conference NeurIPS.cc/2025/Conference NeurIPS.cc/2026/Conference ICML.cc/2026/Conference; do
-            p "https://api2.openreview.net/notes?content.venueid=${vid}&limit=2&offset=0"
-            head -c 2500 /tmp/out; echo
-            p "https://api2.openreview.net/notes?content.venueid=${vid}&limit=1&offset=0&count=true"
-            python3 -c "import json;d=json.load(open('/tmp/out'));print('count',d.get('count'))" || true
+          for u in https://iclr.cc/static/virtual/data/iclr-2026-orals-posters.json \
+                   https://neurips.cc/static/virtual/data/neurips-2025-orals-posters.json \
+                   https://neurips.cc/static/virtual/data/neurips-2026-orals-posters.json \
+                   https://icml.cc/static/virtual/data/icml-2026-orals-posters.json \
+                   https://cvpr.thecvf.com/static/virtual/data/cvpr-2026-orals-posters.json \
+                   https://eccv.ecva.net/static/virtual/data/eccv-2026-orals-posters.json \
+                   https://iccv.thecvf.com/static/virtual/data/iccv-2025-orals-posters.json; do
+            p "$u"
+            python3 - <<'PY'
+          import json
+          try:
+              d = json.load(open('/tmp/out'))
+          except Exception as e:
+              print('not json', e, open('/tmp/out', errors='replace').read(300)); raise SystemExit
+          print('top keys', list(d)[:10], 'count', d.get('count'))
+          r = d.get('results') or []
+          print('n results', len(r))
+          if r:
+              x = dict(r[0]); ab = x.get('abstract') or ''
+              x['abstract'] = ab[:200]
+              print(json.dumps(x, ensure_ascii=False)[:2500])
+              from collections import Counter
+              print(Counter(str(i.get('eventtype')) + '|' + str(i.get('decision')) for i in r).most_common(12))
+              print('with abstract', sum(1 for i in r if i.get('abstract')))
+          PY
           done
           p "https://www.ecva.net/papers.php"
-          grep -c 'eccv_2026' /tmp/out || true
-          grep -n -m2 -B2 -A12 'eccv_2026' /tmp/out | head -40
-          p "https://export.arxiv.org/api/query?search_query=cat:cs.CV&sortBy=submittedDate&sortOrder=descending&max_results=2"
-          head -c 4000 /tmp/out; echo
-          p "https://rss.arxiv.org/rss/cs.CV"
-          head -c 1500 /tmp/out; echo
-          p "https://cvpr.thecvf.com/Conferences/2026/AcceptedPapers"
-          head -c 800 /tmp/out; echo
+          grep -o 'eccv_20[0-9][0-9]' /tmp/out | sort | uniq -c
+          p "https://papers.nips.cc/paper_files/paper/2025"
+          grep -c 'hash' /tmp/out; grep -m3 -n 'Abstract' /tmp/out
