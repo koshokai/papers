@@ -284,7 +284,11 @@ def crop_figure(page, cap, out_path):
 
     W, H = page.rect.width, page.rect.height
     margin, mid = W * 0.05, W / 2
-    band = pymupdf.Rect(margin, max(H * 0.04, cap.y0 - H * 0.7), W - margin, cap.y0 + 1)
+    top = H * 0.04
+    for b in page.get_text("blocks"):  # 页眉（页码、短标题）不算进图里
+        if b[3] < H * 0.1 and len(b[4].strip()) < 100 and b[3] < cap.y0 - 20:
+            top = max(top, b[3] + 2)
+    band = pymupdf.Rect(margin, max(top, cap.y0 - H * 0.7), W - margin, cap.y0 + 1)
     gfx = []
     for d in page.get_drawings():
         r = d.get("rect")
