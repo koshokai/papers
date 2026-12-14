@@ -1,0 +1,627 @@
+/* 论文速刷 —— 纯前端，数据来自 data/papers.json，个人状态存在 localStorage */
+(() => {
+  "use strict";
+
+  const PAGE = 40;
+  const TOPIC_ORDER = ["mllm", "depth", "pano", "cross"];
+  const TOPIC_NAME = { mllm: "大模型×视觉", depth: "深度估计", pano: "全景·360°", cross: "交叉" };
+  const VIEW_KEYS = ["feed", "venue", "arxiv", "stars", "trends"];
+
+  // ------------------------------------------------------------ 本地存储
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("pf." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("pf." + k, JSON.stringify(v)); } catch { toast("浏览器存储已满，无法保存"); } },
+  };
+  let stars = store.get("stars", {});   // id -> {p: 论文快照, at: 收藏时间}
+  let read = store.get("read", {});     // id -> 已读时间
+  const prefs = Object.assign({ view: "feed", topic: "all", sort: null, hideRead: false, translator: "bing", abs: "clamp" },
+    store.get("prefs", {}));
+  const savePrefs = () => store.set("prefs", prefs);
+
+  const S = {
+    data: null, papers: [], byId: new Map(),
+    view: prefs.view, topic: prefs.topic, sub: null, venue: null, hl: false,
+    q: "", sort: prefs.sort, onlyNew: false, hideRead: prefs.hideRead,
+    list: [], shown: 0, focus: -1, baseline: null,
+  };
+
+  // ------------------------------------------------------------ 工具
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const topicColor = (t) => `var(--t-${t})`;
+  let toastTimer;
+  function toast(msg) {
+    const el = $("#toast");
+    el.textContent = msg; el.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+  }
+  const fmtDate = (iso) => {
+    const d = new Date(iso);
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+  const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+
+  // ------------------------------------------------------------ 「新增」基线：上一次打开页面时见过的最新收录日期
+  function computeBaseline(maxAdd) {
+    const sess = sessionStorage.getItem("pf.baseline");
+    if (sess !== null) return sess || null;
+    const prev = store.get("seenMaxAdd", null);
+    sessionStorage.setItem("pf.baseline", prev || "");
+    store.set("seenMaxAdd", maxAdd);
+    return prev;
+  }
+  const isNew = (p) => !!S.baseline && p.add > S.baseline;
+
+  // ------------------------------------------------------------ 加载数据
+  async function load() {
+    $("#list").innerHTML = `<div class="empty">加载中…</div>`;
+    try {
+      const r = await fetch(`data/papers.json?t=${Math.floor(Date.now() / 600000)}`);
+      if (!r.ok) throw new Error(r.status);
+      S.data = await r.json();
+    } catch (e) {
+      $("#list").innerHTML = `<div class="empty">还没有数据。第一次抓取完成后（GitHub Actions「更新论文」）刷新即可。</div>`;
+      return;
+    }
+    S.papers = S.data.papers || [];
+    for (const p of S.papers) {
+      p._hay = `${p.t} ${(p.au || []).join(" ")} ${p.ab} ${p.v || ""} ${p.cm || ""} ${(p.sub || []).join(" ")}`.toLowerCase();
+      S.byId.set(p.id, p);
+    }
+    // 收藏里保存的旧快照，用最新数据替换
+    for (const id in stars) if (S.byId.has(id)) stars[id].p = slim(S.byId.get(id));
+    const maxAdd = S.papers.reduce((m, p) => (p.add > m ? p.add : m), "");
+    S.baseline = computeBaseline(maxAdd);
+    $("#updated").textContent = `更新于 ${fmtDate(S.data.updated)} · 共 ${S.papers.length} 篇`;
+    applyView(S.view, true);
+  }
+  const slim = (p) => { const { _hay, ...rest } = p; return rest; };
+
+  // ------------------------------------------------------------ 筛选
+  function venueGroup(p) {
+    if (!p.v) return null;
+    const vs = S.data.venues || [];
+    if (vs.includes(p.v)) return p.v;
+    return "其他已录用";
+  }
+
+  function baseList() {
+    let a;
+    switch (S.view) {
+      case "venue": a = S.papers.filter((p) => p.src === "venue" || p.v); break;
+      case "arxiv": a = S.papers.filter((p) => p.src === "arxiv"); break;
+      case "stars":
+        a = Object.values(stars).sort((x, y) => y.at - x.at).map((s) => {
+          const p = S.byId.get(s.p.id) || s.p;
+          if (!p._hay) p._hay = `${p.t} ${(p.au || []).join(" ")} ${p.ab} ${p.v || ""}`.toLowerCase();
+          return p;
+        });
+        break;
+      default: a = S.papers;
+    }
+    return a;
+  }
+
+  function matchTopic(p, t) {
+    if (t === "all") return true;
+    if (t === "cross") return (p.tp || []).length >= 2;
+    return (p.tp || []).includes(t);
+  }
+
+  function passCommon(p) {
+    if (S.hideRead && read[p.id]) return false;
+    if (S.onlyNew && !isNew(p)) return false;
+    if (S.q) {
+      for (const w of S.q.toLowerCase().split(/\s+/)) if (w && !p._hay.includes(w)) return false;
+    }
+    return true;
+  }
+
+  function compute() {
+    const base = baseList().filter(passCommon);
+    // 主题计数
+    const tc = { all: base.length, mllm: 0, depth: 0, pano: 0, cross: 0 };
+    for (const p of base) {
+      for (const t of p.tp || []) tc[t] = (tc[t] || 0) + 1;
+      if ((p.tp || []).length >= 2) tc.cross++;
+    }
+    let a = base.filter((p) => matchTopic(p, S.topic));
+    // 会议计数（顶会视图）
+    const vc = new Map();
+    if (S.view === "venue") {
+      for (const p of a) { const g = venueGroup(p); if (g) vc.set(g, (vc.get(g) || 0) + 1); }
+      if (S.venue) a = a.filter((p) => venueGroup(p) === S.venue);
+      if (S.hl) a = a.filter((p) => p.st);
+    }
+    // 细分标签计数
+    const sc = new Map();
+    if (S.topic !== "all" && S.topic !== "cross") {
+      for (const p of a) for (const s of p.sub || []) if (s.startsWith(S.topic + ":")) sc.set(s, (sc.get(s) || 0) + 1);
+      if (S.sub) a = a.filter((p) => (p.sub || []).includes(S.sub));
+    }
+    // 排序
+    const sort = S.sort || defaultSort();
+    const venueRank = new Map((S.data.venues || []).map((v, i) => [v, i]));
+    const stRank = { Oral: 3, Spotlight: 2, Highlight: 2 };
+    if (S.view !== "stars") {
+      a = a.slice().sort((x, y) => {
+        if (sort === "score") return (y.sc + (stRank[y.st] || 0) * 2) - (x.sc + (stRank[x.st] || 0) * 2) || cmp(y.d, x.d);
+        if (sort === "date") return cmp(y.ad || y.d, x.ad || x.d) || (venueRank.get(x.v) ?? 99) - (venueRank.get(y.v) ?? 99) || y.sc - x.sc;
+        return cmp(y.add, x.add) || cmp(y.d, x.d) || y.sc - x.sc;
+      });
+    }
+    S.list = a;
+    return { tc, vc, sc };
+  }
+  const cmp = (a, b) => (a > b ? 1 : a < b ? -1 : 0);
+  const defaultSort = () => (S.view === "venue" ? "score" : S.view === "arxiv" ? "date" : "add");
+
+  // ------------------------------------------------------------ 渲染：筛选条
+  function renderFilters(c) {
+    const { tc, vc, sc } = c;
+    $("#topics").innerHTML = ["all", ...TOPIC_ORDER].map((t) => {
+      const dot = t === "all" ? "" : `<span class="dot" style="background:${topicColor(t)}"></span>`;
+      return `<button class="chip ${S.topic === t ? "on" : ""}" data-topic="${t}">${dot}${t === "all" ? "全部" : TOPIC_NAME[t]} <span class="n">${tc[t] || 0}</span></button>`;
+    }).join("");
+
+    const subEl = $("#subtags");
+    if (S.topic !== "all" && S.topic !== "cross" && sc.size) {
+      const names = (S.data.subtags || {})[S.topic] || [];
+      const items = names.map((n) => [`${S.topic}:${n}`, n]).filter(([k]) => sc.get(k));
+      subEl.innerHTML = `<span class="label">细分</span>` + items.map(([k, n]) =>
+        `<button class="chip ${S.sub === k ? "on" : ""}" data-sub="${esc(k)}">${esc(n)} <span class="n">${sc.get(k)}</span></button>`).join("");
+      subEl.hidden = false;
+    } else subEl.hidden = true;
+
+    const vEl = $("#venues");
+    if (S.view === "venue") {
+      const order = [...(S.data.venues || []), "其他已录用"].filter((v) => vc.get(v) || S.venue === v);
+      vEl.innerHTML = `<span class="label">会议</span>` +
+        `<button class="chip ${!S.venue ? "on" : ""}" data-venue="">全部</button>` +
+        order.map((v) => `<button class="chip ${S.venue === v ? "on" : ""}" data-venue="${esc(v)}">${esc(v)} <span class="n">${vc.get(v) || 0}</span></button>`).join("") +
+        `<label class="toggle" style="margin-left:6px"><input type="checkbox" id="only-hl" ${S.hl ? "checked" : ""}> 只看 Oral / Spotlight / Highlight</label>`;
+      vEl.hidden = false;
+    } else vEl.hidden = true;
+
+    $("#sort").value = S.sort || defaultSort();
+    $("#hide-read").checked = S.hideRead;
+    $("#only-new").checked = S.onlyNew;
+  }
+
+  function renderSummary() {
+    const n = S.list.length;
+    const newCount = S.baseline ? baseList().filter(isNew).length : 0;
+    const parts = [`<span><b>${n}</b> 篇</span>`];
+    if (S.view !== "stars" && S.baseline) {
+      parts.push(newCount ? `<span>自上次访问新增 <b>${newCount}</b> 篇${S.onlyNew ? "" : ` · <button class="link" data-act="only-new">只看新增</button>`}</span>`
+        : `<span>自上次访问没有新论文</span>`);
+    }
+    if (S.view === "stars" && n) parts.push(`<button class="link" data-act="export-bib">导出 BibTeX</button>`);
+    if (S.q || S.sub || S.venue || S.topic !== "all" || S.onlyNew || S.hl) parts.push(`<button class="link" data-act="reset">清除筛选</button>`);
+    $("#summary").innerHTML = parts.join("");
+  }
+
+  // ------------------------------------------------------------ 渲染：卡片
+  function hilite(text) {
+    let s = esc(text);
+    if (!S.q) return s;
+    for (const w of S.q.split(/\s+/).filter((w) => w.length > 1)) {
+      const rx = new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig");
+      s = s.replace(rx, "<mark>$1</mark>");
+    }
+    return s;
+  }
+
+  function authorsLine(au) {
+    if (!au || !au.length) return "";
+    const a = au.length > 8 ? [...au.slice(0, 6), "…", au[au.length - 1]] : au;
+    return a.map(esc).join(", ");
+  }
+
+  function card(p, idx) {
+    const L = p.l || {};
+    const titleHref = L.arxiv || L.page || L.openreview || L.virtual || L.pdf || "#";
+    const badges = [];
+    if (p.src === "venue") badges.push(`<span class="badge venue">${esc(p.v)}</span>`);
+    else if (p.v) badges.push(`<span class="badge accepted" title="作者在 arXiv 评论中标注的录用信息">已录用 ${esc(p.v)}</span>`);
+    else badges.push(`<span class="badge">arXiv ${esc(p.d)}</span>`);
+    if (p.st) badges.push(`<span class="badge hl">${esc(p.st)}</span>`);
+    for (const t of p.tp || []) badges.push(`<span class="badge"><span class="dot" style="background:${topicColor(t)}"></span>${TOPIC_NAME[t] || t}</span>`);
+    if (p.src === "venue" && p.ad) badges.push(`<span>arXiv ${esc(p.ad)}</span>`);
+    if (isNew(p)) badges.push(`<span class="badge new">● 新</span>`);
+
+    const links = [];
+    if (L.pdf) links.push(`<a href="${esc(L.pdf)}" target="_blank" rel="noopener">PDF</a>`);
+    if (L.arxiv) links.push(`<a href="${esc(L.arxiv)}" target="_blank" rel="noopener">arXiv</a>`);
+    if (L.code) links.push(`<a href="${esc(L.code)}" target="_blank" rel="noopener">代码</a>`);
+    if (L.project) links.push(`<a href="${esc(L.project)}" target="_blank" rel="noopener">项目页</a>`);
+    if (L.openreview) links.push(`<a href="${esc(L.openreview)}" target="_blank" rel="noopener">OpenReview</a>`);
+    if (L.page && !L.arxiv) links.push(`<a href="${esc(L.page)}" target="_blank" rel="noopener">论文页</a>`);
+    else if (L.virtual && !L.page) links.push(`<a href="${esc(L.virtual)}" target="_blank" rel="noopener">会议页</a>`);
+    if (p.ab) links.push(`<a href="${esc(translateUrl(p))}" target="_blank" rel="noopener" data-act="translate">翻译</a>`);
+    if (L.arxiv) {
+      const id = L.arxiv.split("/abs/")[1];
+      links.push(`<a href="https://scholar.google.com/scholar?q=${encodeURIComponent(p.t)}" target="_blank" rel="noopener">Scholar</a>`);
+      if (id) links.push(`<a href="https://huggingface.co/papers/${esc(id)}" target="_blank" rel="noopener">HF</a>`);
+    } else {
+      links.push(`<a href="https://scholar.google.com/scholar?q=${encodeURIComponent(p.t)}" target="_blank" rel="noopener">Scholar</a>`);
+    }
+
+    const absMode = prefs.abs;
+    const absCls = !p.ab ? "none" : absMode === "open" ? "open" : absMode === "hide" ? "none" : "";
+    const subs = (p.sub || []).map((s) => `<span data-sub="${esc(s)}" title="按这个细分筛选">${esc(s.split(":")[1])}</span>`).join("");
+    const starred = !!stars[p.id], done = !!read[p.id];
+    return `<article class="card ${done ? "read" : ""} ${idx === S.focus ? "focus" : ""}" data-id="${esc(p.id)}" data-idx="${idx}">
+      <div class="meta">${badges.join("")}</div>
+      <h3 class="title"><a href="${esc(titleHref)}" target="_blank" rel="noopener">${hilite(p.t)}</a></h3>
+      <div class="authors">${hilite(authorsLine(p.au))}</div>
+      ${p.tldr ? `<p class="tldr"><b>TL;DR</b> ${esc(p.tldr)}</p>` : ""}
+      <p class="abs ${absCls}" data-act="abs" title="点击展开 / 收起">${hilite(p.ab)}</p>
+      ${p.cm ? `<div class="comment">作者备注：${hilite(p.cm)}</div>` : ""}
+      ${subs ? `<div class="subs">${subs}</div>` : ""}
+      <div class="actions">${links.join("")}<span class="sp"></span>
+        <button class="act star ${starred ? "on" : ""}" data-act="star" title="收藏 (s)">${starred ? "★" : "☆"}<span class="txt">${starred ? "已收藏" : "收藏"}</span></button>
+        <button class="act done ${done ? "on" : ""}" data-act="read" title="标记已读 (r)">✓<span class="txt">${done ? "已读" : "标记已读"}</span></button>
+      </div>
+    </article>`;
+  }
+
+  function translateUrl(p) {
+    let text = `${p.t}\n\n${p.ab || ""}`;
+    if (text.length > 1800) text = text.slice(0, 1800);
+    const t = encodeURIComponent(text);
+    switch (prefs.translator) {
+      case "google": return `https://translate.google.com/?sl=en&tl=zh-CN&op=translate&text=${t}`;
+      case "deepl": return `https://www.deepl.com/translator#en/zh-hans/${t}`;
+      default: return `https://www.bing.com/translator?from=en&to=zh-Hans&text=${t}`;
+    }
+  }
+
+  function renderList(reset = true) {
+    const el = $("#list");
+    if (reset) { S.shown = 0; el.innerHTML = ""; }
+    if (!S.list.length) {
+      el.innerHTML = `<div class="empty">${S.view === "stars" ? "还没有收藏。看到喜欢的论文点「☆ 收藏」。" : "没有符合条件的论文。"}</div>`;
+      $("#more").textContent = "";
+      return;
+    }
+    const next = S.list.slice(S.shown, S.shown + PAGE);
+    el.insertAdjacentHTML("beforeend", next.map((p, i) => card(p, S.shown + i)).join(""));
+    S.shown += next.length;
+    $("#more").textContent = S.shown < S.list.length ? `已显示 ${S.shown} / ${S.list.length}，继续下滑加载更多` : (S.list.length > 8 ? "到底了" : "");
+  }
+
+  function render() {
+    if (!S.data) return;
+    const trends = S.view === "trends";
+    $("#filters").hidden = trends; $("#summary").hidden = trends; $("#list").hidden = trends; $("#more").hidden = trends;
+    $("#trends").hidden = !trends;
+    $("#star-count").textContent = Object.keys(stars).length || "";
+    if (trends) { renderTrends(); return; }
+    const c = compute();
+    S.focus = -1;
+    renderFilters(c);
+    renderSummary();
+    renderList(true);
+  }
+
+  // ------------------------------------------------------------ 动向
+  const STOP = new Set(("a an the of for and in on with via to from by at as is are be we our its into towards toward using based " +
+    "learning model models method approach framework network networks deep data via new efficient effective large scale " +
+    "image images visual vision video videos multimodal multi-modal language 3d task tasks through beyond without").split(" "));
+
+  function topTerms(papers, k = 18) {
+    const cnt = new Map();
+    for (const p of papers) {
+      const words = p.t.replace(/[^A-Za-z0-9\- ]+/g, " ").split(/\s+/).filter(Boolean);
+      const seen = new Set();
+      for (let i = 0; i < words.length; i++) {
+        const w1 = words[i].toLowerCase(), w2 = (words[i + 1] || "").toLowerCase();
+        if (w1.length > 2 && !STOP.has(w1) && !/^\d+$/.test(w1)) seen.add(words[i].length <= 6 && words[i] === words[i].toUpperCase() && /[A-Z]/.test(words[i]) ? words[i] : w1);
+        if (w2 && !STOP.has(w1) && !STOP.has(w2) && w1.length > 2 && w2.length > 2) seen.add(`${w1} ${w2}`);
+      }
+      for (const s of seen) cnt.set(s, (cnt.get(s) || 0) + 1);
+    }
+    return [...cnt.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || a[0].length - b[0].length).slice(0, k);
+  }
+
+  function barList(rows, color, onClick, opts = {}) {
+    const max = Math.max(1, ...rows.map((r) => Math.max(r.n, r.n2 || 0)));
+    return `<div class="bars">${rows.map((r) => `
+      <div class="bar" data-click="${esc(onClick ? onClick(r) : "")}" data-tip="${esc(r.tip || `${r.label}：${r.n} 篇`)}">
+        <span class="lab">${esc(r.label)}</span>
+        <span class="track">${r.n2 != null ? `<span class="fill ghost" style="width:${(r.n2 / max) * 100}%;background:${color}"></span>` : ""}<span class="fill" style="width:${(r.n / max) * 100}%;background:${color};${r.n2 != null ? "height:60%;top:20%" : ""}"></span></span>
+        <span class="val">${opts.pct ? r.n.toFixed(0) + "%" : r.n}</span>
+      </div>`).join("")}</div>`;
+  }
+
+  function weekStart(iso) {
+    const d = new Date(iso + "T00:00:00Z");
+    const day = (d.getUTCDay() + 6) % 7; // 周一为一周开始
+    d.setUTCDate(d.getUTCDate() - day);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function weekBars(papers, color) {
+    const weeks = new Map();
+    const thisWeek = weekStart(new Date().toISOString().slice(0, 10));
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(thisWeek + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 7 * i);
+      weeks.set(d.toISOString().slice(0, 10), 0);
+    }
+    const first = [...weeks.keys()][0];
+    for (const p of papers) { const w = weekStart(p.d); if (w >= first && weeks.has(w)) weeks.set(w, weeks.get(w) + 1); }
+    // 只显示有数据覆盖的周（数据从第一次抓取开始积累）
+    const earliest = papers.reduce((m, p) => (p.d < m ? p.d : m), "9999");
+    const entries = [...weeks.entries()].filter(([w]) => w >= weekStart(earliest));
+    if (!entries.length) return `<p class="desc">数据还不够。</p>`;
+    const max = Math.max(1, ...entries.map(([, n]) => n));
+    const last = entries.length - 1;
+    const peak = entries.reduce((bi, e, i) => (e[1] > entries[bi][1] ? i : bi), 0);
+    return `<div class="weeks">${entries.map(([w, n], i) => `
+        <div class="wk" data-tip="${w} 这一周：${n} 篇${i === last ? "（本周进行中）" : ""}">
+          ${i === last || i === peak ? `<span class="lbl">${n}</span>` : ""}
+          <span class="col" style="height:${(n / max) * 100}%;background:${color};${i === last ? "opacity:.55" : ""}"></span>
+        </div>`).join("")}</div>
+      <div class="weeks-axis"><span>${entries[0][0].slice(5)}</span><span>本周</span></div>`;
+  }
+
+  function renderTrends() {
+    const P = S.papers;
+    const arx = P.filter((p) => p.src === "arxiv");
+    const ven = P.filter((p) => p.src === "venue");
+    const d7 = daysAgo(7), d14 = daysAgo(14), d30 = daysAgo(30);
+    const kpi = (t) => {
+      const has = (p) => (p.tp || []).includes(t);
+      const a = arx.filter((p) => has(p) && p.d >= d7).length;
+      const b = arx.filter((p) => has(p) && p.d >= d14 && p.d < d7).length;
+      const delta = b ? Math.round(((a - b) / b) * 100) : null;
+      return `<div class="kpi"><div class="k"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:${topicColor(t)}"></span>${TOPIC_NAME[t]}</div>
+        <div class="v">${a}</div><div class="d">近 7 天 arXiv 新论文${delta == null ? "" : ` · 比前一周 ${delta >= 0 ? "+" : ""}${delta}%`}</div></div>`;
+    };
+    let html = `<section class="panel"><h2>近况</h2><p class="desc">arXiv 每周新论文数（按提交日期）。点任意条目可跳到对应筛选。</p>
+      <div class="kpis">${["mllm", "depth", "pano"].map(kpi).join("")}</div></section>`;
+
+    for (const t of ["mllm", "depth", "pano"]) {
+      const color = topicColor(t);
+      const has = (p) => (p.tp || []).includes(t);
+      const tv = ven.filter(has), ta = arx.filter(has);
+      const recent = ta.filter((p) => p.d >= d30);
+      // 各会议篇数
+      const vrows = (S.data.venues || []).map((v) => ({ label: v, n: tv.filter((p) => p.v === v).length, v }))
+        .filter((r) => r.n);
+      // 细分方向：会议 vs 近 30 天 arXiv 占比
+      const names = (S.data.subtags || {})[t] || [];
+      const share = (arr, n) => (arr.length ? (arr.filter((p) => (p.sub || []).includes(`${t}:${n}`)).length / arr.length) * 100 : 0);
+      const srows = names.map((n) => ({ label: n, n: share(recent, n), n2: share(tv, n), sub: `${t}:${n}`,
+        tip: `${n}：近 30 天 arXiv ${share(recent, n).toFixed(0)}% · 顶会 ${share(tv, n).toFixed(0)}%` }))
+        .filter((r) => r.n || r.n2).sort((a, b) => b.n - a.n);
+      const terms = topTerms(recent);
+      html += `<section class="panel">
+        <h2><span class="dot" style="background:${color}"></span>${TOPIC_NAME[t]}</h2>
+        <p class="desc">顶会共 ${tv.length} 篇 · arXiv 近 30 天 ${recent.length} 篇</p>
+        <div class="cols">
+          <div><h3>arXiv 每周新论文</h3>${weekBars(ta, color)}</div>
+          <div><h3>各会议篇数</h3>${vrows.length ? barList(vrows, color, (r) => `venue|${t}|${r.v}`) : `<p class="desc">暂无</p>`}</div>
+          <div><h3>细分方向占比</h3>
+            <div class="legend"><span><i style="background:${color}"></i>近 30 天 arXiv</span><span><i style="background:${color};opacity:.28"></i>顶会</span></div>
+            ${srows.length ? barList(srows, color, (r) => `sub|${t}|${r.sub}`, { pct: true }) : `<p class="desc">暂无</p>`}</div>
+          <div><h3>近 30 天 arXiv 标题高频词</h3>
+            <div class="terms">${terms.map(([w, n]) => `<span data-click="q|${t}|${esc(w)}">${esc(w)}<i>${n}</i></span>`).join("") || `<span class="muted">暂无</span>`}</div></div>
+        </div></section>`;
+    }
+    html += `<section class="panel"><h2>数据来源</h2><p class="desc">每个会议抓到的论文数 / 命中你关注方向的篇数</p>
+      ${barList(Object.values(S.data.stats || {}).filter((s) => s.total).map((s) => ({ label: s.name, n: s.matched,
+        tip: `${s.name}：共 ${s.total} 篇${s.abstracts != null ? `（已取得摘要 ${s.abstracts}）` : ""}，命中 ${s.matched} 篇` })), "var(--accent)")}</section>`;
+    $("#trends").innerHTML = html;
+  }
+
+  // ------------------------------------------------------------ 交互
+  function applyView(v, first = false) {
+    if (!VIEW_KEYS.includes(v)) v = "feed";
+    S.view = v; prefs.view = v; savePrefs();
+    if (!first) { S.venue = null; S.sub = null; S.hl = false; }
+    S.sort = null;
+    document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
+    render();
+    if (!first) window.scrollTo({ top: 0 });
+  }
+
+  function toggleStar(id) {
+    const p = S.byId.get(id) || (stars[id] && stars[id].p);
+    if (!p) return;
+    if (stars[id]) { delete stars[id]; toast("已取消收藏"); }
+    else { stars[id] = { p: slim(p), at: Date.now() }; toast("已收藏"); }
+    store.set("stars", stars);
+    refreshCard(id);
+    $("#star-count").textContent = Object.keys(stars).length || "";
+  }
+  function toggleRead(id, force) {
+    const on = force ?? !read[id];
+    if (on) read[id] = Date.now(); else delete read[id];
+    store.set("read", read);
+    refreshCard(id);
+  }
+  function refreshCard(id) {
+    const el = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
+    if (!el) return;
+    const idx = +el.dataset.idx;
+    const p = S.list[idx] || S.byId.get(id);
+    const wasOpen = el.querySelector(".abs")?.classList.contains("open");
+    el.outerHTML = card(p, idx);
+    if (wasOpen) document.querySelector(`.card[data-id="${CSS.escape(id)}"] .abs`)?.classList.add("open");
+  }
+
+  function setFocus(i) {
+    const cards = document.querySelectorAll(".card");
+    if (!cards.length) return;
+    i = Math.max(0, Math.min(i, S.list.length - 1));
+    while (i >= S.shown && S.shown < S.list.length) renderList(false);
+    document.querySelectorAll(".card.focus").forEach((c) => c.classList.remove("focus"));
+    const el = document.querySelector(`.card[data-idx="${i}"]`);
+    if (!el) return;
+    S.focus = i;
+    el.classList.add("focus");
+    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  const focusedId = () => document.querySelector(".card.focus")?.dataset.id;
+
+  function bindEvents() {
+    $("#views").addEventListener("click", (e) => { const b = e.target.closest("button[data-view]"); if (b) applyView(b.dataset.view); });
+    $("#topics").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-topic]"); if (!b) return;
+      S.topic = b.dataset.topic; S.sub = null; prefs.topic = S.topic; savePrefs(); render();
+    });
+    $("#subtags").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sub]"); if (!b) return;
+      S.sub = S.sub === b.dataset.sub ? null : b.dataset.sub; render();
+    });
+    $("#venues").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-venue]"); if (!b) return;
+      S.venue = b.dataset.venue || null; render();
+    });
+    $("#venues").addEventListener("change", (e) => { if (e.target.id === "only-hl") { S.hl = e.target.checked; render(); } });
+    let qt;
+    $("#q").addEventListener("input", (e) => { clearTimeout(qt); qt = setTimeout(() => { S.q = e.target.value.trim(); render(); }, 180); });
+    $("#sort").addEventListener("change", (e) => { S.sort = e.target.value; render(); });
+    $("#hide-read").addEventListener("change", (e) => { S.hideRead = e.target.checked; prefs.hideRead = S.hideRead; savePrefs(); render(); });
+    $("#only-new").addEventListener("change", (e) => {
+      if (e.target.checked && !S.baseline) { toast("第一次访问，还没有「新增」的基准，明天再来看看"); e.target.checked = false; return; }
+      S.onlyNew = e.target.checked; render();
+    });
+    $("#summary").addEventListener("click", (e) => {
+      const a = e.target.closest("[data-act]")?.dataset.act;
+      if (a === "reset") { S.q = ""; $("#q").value = ""; S.sub = null; S.venue = null; S.topic = "all"; S.onlyNew = false; S.hl = false; render(); }
+      if (a === "only-new") { S.onlyNew = true; render(); }
+      if (a === "export-bib") exportBib();
+    });
+    $("#list").addEventListener("click", (e) => {
+      const cardEl = e.target.closest(".card"); if (!cardEl) return;
+      const id = cardEl.dataset.id;
+      const actEl = e.target.closest("[data-act]");
+      const act = actEl?.dataset.act;
+      if (act === "star") toggleStar(id);
+      else if (act === "read") toggleRead(id);
+      else if (act === "abs") { if (!getSelection().toString()) e.target.closest(".abs").classList.toggle("open"); }
+      else if (e.target.closest(".subs [data-sub]")) {
+        const s = e.target.closest("[data-sub]").dataset.sub;
+        S.topic = s.split(":")[0]; S.sub = s; render(); window.scrollTo({ top: 0 });
+      }
+      S.focus = +cardEl.dataset.idx;
+      document.querySelectorAll(".card.focus").forEach((c) => c !== cardEl && c.classList.remove("focus"));
+    });
+    // 点开 PDF/arXiv 等链接视为已读
+    $("#list").addEventListener("click", (e) => {
+      const a = e.target.closest("a"); if (!a) return;
+      const id = a.closest(".card")?.dataset.id;
+      if (id && a.dataset.act !== "translate" && !read[id]) setTimeout(() => toggleRead(id, true), 300);
+    });
+    $("#trends").addEventListener("click", (e) => {
+      const el = e.target.closest("[data-click]"); if (!el || !el.dataset.click) return;
+      const [kind, t, val] = el.dataset.click.split("|");
+      S.topic = t; S.sub = null; S.venue = null; S.q = ""; $("#q").value = "";
+      if (kind === "venue") { applyView("venue"); S.topic = t; S.venue = val; render(); }
+      else if (kind === "sub") { applyView("feed"); S.topic = t; S.sub = val; render(); }
+      else if (kind === "q") { applyView("feed"); S.topic = t; S.q = val; $("#q").value = val; render(); }
+    });
+    // 图表悬停提示
+    const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; document.body.appendChild(tip);
+    $("#trends").addEventListener("mousemove", (e) => {
+      const el = e.target.closest("[data-tip]");
+      if (!el) { tip.hidden = true; return; }
+      tip.textContent = el.dataset.tip; tip.hidden = false;
+      tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px";
+    });
+    $("#trends").addEventListener("mouseleave", () => { tip.hidden = true; });
+
+    // 无限滚动
+    new IntersectionObserver((es) => {
+      if (es[0].isIntersecting && S.view !== "trends" && S.shown < S.list.length) renderList(false);
+    }, { rootMargin: "600px" }).observe($("#more"));
+
+    // 快捷键
+    document.addEventListener("keydown", (e) => {
+      if (e.target.matches("input, select, textarea") || e.metaKey || e.ctrlKey || e.altKey) {
+        if (e.key === "Escape" && e.target.id === "q") e.target.blur();
+        return;
+      }
+      if (document.querySelector("dialog[open]")) return;
+      const id = focusedId();
+      const k = e.key;
+      if (k === "j") setFocus(S.focus + 1);
+      else if (k === "k") setFocus(S.focus - 1);
+      else if (k === "/") { e.preventDefault(); $("#q").focus(); }
+      else if (k >= "1" && k <= "5") applyView(VIEW_KEYS[+k - 1]);
+      else if (k === "?") $("#keys").showModal();
+      else if (!id) return;
+      else if (k === "s") toggleStar(id);
+      else if (k === "r") toggleRead(id);
+      else if (k === "x") document.querySelector(".card.focus .abs")?.classList.toggle("open");
+      else if (k === "o") { const p = S.byId.get(id) || stars[id]?.p; const u = p?.l?.pdf || p?.l?.arxiv; if (u) { window.open(u, "_blank"); toggleRead(id, true); } }
+      else if (k === "t") { const p = S.byId.get(id) || stars[id]?.p; if (p) window.open(translateUrl(p), "_blank"); }
+      else return;
+      e.preventDefault();
+    });
+
+    // 设置
+    $("#settings-btn").addEventListener("click", () => {
+      $("#translator").value = prefs.translator; $("#abstract-mode").value = prefs.abs; $("#settings").showModal();
+    });
+    $("#keys-btn").addEventListener("click", () => $("#keys").showModal());
+    $("#translator").addEventListener("change", (e) => { prefs.translator = e.target.value; savePrefs(); render(); });
+    $("#abstract-mode").addEventListener("change", (e) => { prefs.abs = e.target.value; savePrefs(); render(); });
+    $("#export").addEventListener("click", exportState);
+    $("#import").addEventListener("click", () => $("#import-file").click());
+    $("#import-file").addEventListener("change", importState);
+    $("#export-bib").addEventListener("click", exportBib);
+  }
+
+  // ------------------------------------------------------------ 导入导出
+  function download(name, text, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function exportState() {
+    download(`论文速刷-记录-${new Date().toISOString().slice(0, 10)}.json`,
+      JSON.stringify({ version: 1, stars, read, prefs }, null, 1), "application/json");
+  }
+  async function importState(e) {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      let ns = 0, nr = 0;
+      for (const [k, v] of Object.entries(d.stars || {})) if (!stars[k]) { stars[k] = v; ns++; }
+      for (const [k, v] of Object.entries(d.read || {})) if (!read[k]) { read[k] = v; nr++; }
+      store.set("stars", stars); store.set("read", read);
+      toast(`已导入：收藏 ${ns} 篇，已读 ${nr} 篇`); render();
+    } catch { toast("文件格式不对"); }
+    e.target.value = "";
+  }
+  function bibKey(p) {
+    const last = ((p.au || [])[0] || "anon").split(/\s+/).pop().replace(/[^A-Za-z]/g, "").toLowerCase();
+    const yr = ((p.v || "").match(/20\d\d/) || [(p.d || "").slice(0, 4)])[0];
+    const w = (p.t.match(/[A-Za-z]{4,}/) || ["paper"])[0].toLowerCase();
+    return `${last}${yr}${w}`;
+  }
+  function exportBib() {
+    const list = Object.values(stars).map((s) => S.byId.get(s.p.id) || s.p);
+    if (!list.length) { toast("还没有收藏"); return; }
+    const bib = list.map((p) => {
+      const yr = ((p.v || "").match(/20\d\d/) || [(p.d || "").slice(0, 4)])[0];
+      const isConf = p.v && !/^(TPAMI|IJCV|TIP|TVCG|TMM|TCSVT|RA-L|TOG)/.test(p.v);
+      const fields = [`  title = {${p.t}}`, `  author = {${(p.au || []).join(" and ")}}`, `  year = {${yr}}`];
+      if (p.v) fields.push(isConf ? `  booktitle = {${p.v.replace(/\s*20\d\d.*/, "")}}` : `  journal = {${p.v.replace(/\s*20\d\d.*/, "")}}`);
+      else if (p.l?.arxiv) fields.push(`  journal = {arXiv preprint arXiv:${p.l.arxiv.split("/abs/")[1]}}`);
+      const url = p.l?.arxiv || p.l?.page || p.l?.openreview || p.l?.pdf;
+      if (url) fields.push(`  url = {${url}}`);
+      return `@${p.v ? (isConf ? "inproceedings" : "article") : "article"}{${bibKey(p)},\n${fields.join(",\n")}\n}`;
+    }).join("\n\n");
+    download("收藏.bib", bib, "text/plain");
+  }
+
+  bindEvents();
+  load();
+})();
