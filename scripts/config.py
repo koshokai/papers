@@ -186,10 +186,11 @@ BRIEF = {
     "workers": 4,                 # 同时下载几篇
 }
 TRANSLATE = {
-    "model": "Helsinki-NLP/opus-mt-en-zh",
-    "prefix": ">>cmn_Hans<< ",    # 这个模型要求用语言标记指定输出简体中文
-    "batch": 24,
-    "beams": 3,
+    "backend": "llm",             # llm = 开源小模型 Qwen（翻得好，慢一些）；marian = opus-mt（快，术语常翻错）
+    "gguf_repo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+    "gguf_file": "qwen2.5-3b-instruct-q4_k_m.gguf",
+    "parallel": 2,                # 同时翻几篇（llama-server 的并行槽位数）
+    "marian_model": "Helsinki-NLP/opus-mt-en-zh",
 }
 
 # ---------------------------------------------------------------- Claude 解读（付费，默认关闭）

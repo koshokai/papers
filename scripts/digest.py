@@ -706,15 +706,19 @@ def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str]) ->
 def run_brief(doc: dict, todo: list[dict], dry_run: int) -> int:
     import mt
 
+    if config.TRANSLATE["backend"] == "llm" and not mt.wait_server():
+        log("== 翻译服务（llama-server）没有启动，跳过速览")
+        return 0
     t_end = time.time() + BCFG["time_budget_min"] * 60
     searches = BCFG["arxiv_title_search"]
     done = 0
     stats: dict[str, int] = {}
-    for k in range(0, len(todo), 24):
+    step = 8
+    for k in range(0, len(todo), step):
         if time.time() > t_end:
             log(f"   到达时间上限，本次处理 {done} 篇，剩下的下次继续")
             break
-        chunk = todo[k:k + 24]
+        chunk = todo[k:k + step]
         for p in chunk:  # 会议论文没有 arXiv 链接：按标题找 arXiv 版（拿全文和原图）
             if not p.get("l", {}).get("arxiv") and searches > 0:
                 searches -= 1
@@ -727,13 +731,13 @@ def run_brief(doc: dict, todo: list[dict], dry_run: int) -> int:
             preps = list(ex.map(prepare, chunk))
         t1 = time.time()
         plans = [brief_texts(p, pr) for p, pr in zip(chunk, preps)]
-        flat = [t for _, en in plans for t in en]
-        zh_flat = mt.translate(flat) if flat else []
+        zh_all = mt.translate_papers([en for _, en in plans])
+        n_seg = sum(len(en) for _, en in plans)
         t2 = time.time()
-        pos = 0
-        for p, pr, (plan, en) in zip(chunk, preps, plans):
-            zh = zh_flat[pos:pos + len(en)]
-            pos += len(en)
+        for p, pr, (plan, en), zh in zip(chunk, preps, plans, zh_all):
+            if en and not any(zh):
+                log("   翻译失败，跳过：", p["t"][:60])
+                continue
             rec = brief_record(p, pr, plan, en, zh)
             stats[pr["source"]] = stats.get(pr["source"], 0) + 1
             if dry_run:
@@ -756,7 +760,7 @@ def run_brief(doc: dict, todo: list[dict], dry_run: int) -> int:
             else:
                 save_json(digest_path(p["id"]), rec, indent=1)
             done += 1
-        log(f"   已处理 {done}/{len(todo)}（下载 {t1 - t0:.0f}s，翻译 {len(flat)} 段 {t2 - t1:.0f}s）{stats}")
+        log(f"   已处理 {done}/{len(todo)}（下载 {t1 - t0:.0f}s，翻译 {n_seg} 段 {t2 - t1:.0f}s）{stats}")
     return done
 
 

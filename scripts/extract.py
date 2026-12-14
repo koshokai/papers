@@ -162,7 +162,7 @@ def method(secs: list[dict]) -> dict:
         head = [p for p in body[1]["paras"] if not p.startswith("- ")][:1]
     parts = [re.sub(r"^[\d.]+\s+", "", s["title"]) for s in body[1:] if s["lvl"] == 3][:8]
     return {"title": re.sub(r"^[\dIVX.]+\s+", "", secs[i]["title"]),
-            "paras": cap_len([clean(p) for p in head], 900),
+            "paras": cap_len([clean(p) for p in head], 800),
             "parts": [clean(x) for x in parts if 2 < len(x) < 90]}
 
 
@@ -171,7 +171,7 @@ def conclusion(secs: list[dict]) -> list[str]:
     if i is None:
         return []
     paras = [clean(p.lstrip("- ")) for p in secs[i]["paras"]]
-    return cap_len(paras, 700)
+    return cap_len(paras, 500)
 
 
 def limitations(secs: list[dict]) -> list[str]:
