@@ -29,6 +29,17 @@
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const topicColor = (t) => `var(--t-${t})`;
+  const ACCENT_ORDER = ["depth", "pano", "world", "mllm"]; // 卡片光条：细分主题优先于宽泛的大模型
+
+  // ------------------------------------------------------------ 主题（深色 / 浅色）
+  const SUN = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>`;
+  const MOON = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>`;
+  function applyTheme(t) {
+    document.documentElement.dataset.theme = t;
+    const b = $("#theme-btn");
+    if (b) { b.innerHTML = t === "dark" ? SUN : MOON; b.title = t === "dark" ? "切换到浅色" : "切换到深色"; }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#06080f" : "#f5f6fb");
+  }
   let toastTimer;
   function toast(msg) {
     const el = $("#toast");
@@ -72,6 +83,7 @@
     // 收藏里保存的旧快照，用最新数据替换
     for (const id in stars) if (S.byId.has(id)) stars[id].p = slim(S.byId.get(id));
     const maxAdd = S.papers.reduce((m, p) => (p.add > m ? p.add : m), "");
+    S.maxAdd = maxAdd;
     S.baseline = computeBaseline(maxAdd);
     $("#updated").textContent = `更新于 ${fmtDate(S.data.updated)} · 共 ${S.papers.length} 篇`;
     applyView(S.view, true);
@@ -210,8 +222,8 @@
   function renderFilters(c) {
     const { tc, vc, sc } = c;
     $("#topics").innerHTML = ["all", ...TOPIC_ORDER].map((t) => {
-      const dot = t === "all" ? "" : `<span class="dot" style="background:${topicColor(t)}"></span>`;
-      return `<button class="chip ${S.topic === t ? "on" : ""}" data-topic="${t}">${dot}${t === "all" ? "全部" : TOPIC_NAME[t]} <span class="n">${tc[t] || 0}</span></button>`;
+      const dot = t === "all" ? "" : `<span class="dot" style="background:${topicColor(t)};color:${topicColor(t)}"></span>`;
+      return `<button class="chip ${S.topic === t ? "on" : ""}" data-topic="${t}"${t === "all" ? "" : ` style="--c:${topicColor(t)}"`}>${dot}${t === "all" ? "全部" : TOPIC_NAME[t]} <span class="n">${tc[t] || 0}</span></button>`;
     }).join("");
 
     const subEl = $("#subtags");
@@ -238,6 +250,21 @@
     $("#only-digest").checked = S.onlyDigest;
     $("#only-digest").parentElement.hidden = !S.papers.some((p) => p.about);
     $("#only-new").checked = S.onlyNew;
+  }
+
+  // 顶部概览：最近一次更新新增多少、各方向总量（点一下直接筛选）
+  function renderHero() {
+    const maxAdd = S.maxAdd;
+    const fresh = S.papers.filter((p) => p.add === maxAdd).length;
+    const cnt = {};
+    for (const p of S.papers) for (const t of p.tp || []) cnt[t] = (cnt[t] || 0) + 1;
+    const nd = S.papers.filter((p) => p.about).length;
+    const all = fresh === S.papers.length;
+    const day = maxAdd ? `${+maxAdd.slice(5, 7)} 月 ${+maxAdd.slice(8, 10)} 日` : "";
+    $("#hero").innerHTML = `<div class="big">${fresh}<small>${all ? "篇论文已收录" : day + "新收录"}</small></div>
+      <div class="stats">${TOPIC_ORDER.filter((t) => cnt[t]).map((t) =>
+        `<div class="st" data-topic="${t}" style="--c:${topicColor(t)}" title="只看${TOPIC_NAME[t]}"><i class="dot"></i><b>${cnt[t]}</b><span>${TOPIC_NAME[t]}</span></div>`).join("")}
+        ${nd ? `<div class="st" data-act="digest" style="--c:var(--accent-2)" title="只看有中文速览的"><i class="dot"></i><b>${nd}</b><span>篇中文速览</span></div>` : ""}</div>`;
   }
 
   function renderSummary() {
@@ -280,7 +307,7 @@
     else if (p.v) badges.push(`<span class="badge accepted" title="作者在 arXiv 评论中标注的录用信息">已录用 ${esc(p.v)}</span>`);
     else badges.push(`<span class="badge">arXiv ${esc(p.d)}</span>`);
     if (p.st) badges.push(`<span class="badge hl">${esc(p.st)}</span>`);
-    for (const t of p.tp || []) badges.push(`<span class="badge"><span class="dot" style="background:${topicColor(t)}"></span>${TOPIC_NAME[t] || t}</span>`);
+    for (const t of p.tp || []) badges.push(`<span class="badge"><span class="dot" style="background:${topicColor(t)};color:${topicColor(t)}"></span>${TOPIC_NAME[t] || t}</span>`);
     if (p.src === "venue" && p.ad) badges.push(`<span>arXiv ${esc(p.ad)}</span>`);
     if (isNew(p)) badges.push(`<span class="badge new">● 新</span>`);
 
@@ -307,7 +334,9 @@
     const absCls = !abText ? "none" : absMode === "open" ? "open" : absMode === "hide" ? "none" : "";
     const subs = (p.sub || []).map((s) => `<span data-sub="${esc(s)}" title="按这个细分筛选">${esc(s.split(":")[1])}</span>`).join("");
     const starred = !!stars[p.id], done = !!read[p.id];
-    return `<article class="card ${done ? "read" : ""} ${idx === S.focus ? "focus" : ""}" data-id="${esc(p.id)}" data-idx="${idx}">
+    const tps = (p.tp || []).slice().sort((a, b) => ACCENT_ORDER.indexOf(a) - ACCENT_ORDER.indexOf(b));
+    const accent = tps.length ? ` style="--c:${topicColor(tps[0])};--c2:${topicColor(tps[1] || tps[0])}"` : "";
+    return `<article class="card ${done ? "read" : ""} ${idx === S.focus ? "focus" : ""}" data-id="${esc(p.id)}" data-idx="${idx}"${accent}>
       <div class="meta">${badges.join("")}</div>
       <h3 class="title"><a href="${esc(titleHref)}" target="_blank" rel="noopener">${hilite(p.t)}</a></h3>
       <div class="authors">${hilite(authorsLine(p.au))}</div>
@@ -616,7 +645,9 @@
     $("#filters").hidden = trends; $("#summary").hidden = trends; $("#list").hidden = trends; $("#more").hidden = trends;
     $("#trends").hidden = !trends;
     $("#star-count").textContent = Object.keys(stars).length || "";
+    $("#hero").hidden = trends || S.view === "stars";
     if (trends) { renderTrends(); return; }
+    if (S.view !== "stars") renderHero();
     const c = compute();
     S.focus = -1;
     renderFilters(c);
@@ -795,6 +826,17 @@
   const focusedId = () => document.querySelector(".card.focus")?.dataset.id;
 
   function bindEvents() {
+    $("#theme-btn").addEventListener("click", () => {
+      const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      prefs.theme = t; savePrefs(); applyTheme(t);
+    });
+    $("#hero").addEventListener("click", (e) => {
+      const b = e.target.closest(".st"); if (!b) return;
+      if (b.dataset.act === "digest") { S.onlyDigest = true; }
+      else { S.topic = b.dataset.topic; S.sub = null; prefs.topic = S.topic; savePrefs(); }
+      render();
+      $("#filters").scrollIntoView({ block: "start", behavior: "smooth" });
+    });
     $("#views").addEventListener("click", (e) => { const b = e.target.closest("button[data-view]"); if (b) applyView(b.dataset.view); });
     $("#topics").addEventListener("click", (e) => {
       const b = e.target.closest("[data-topic]"); if (!b) return;
@@ -974,8 +1016,11 @@
     download("收藏.bib", bib, "text/plain");
   }
 
+  applyTheme(document.documentElement.dataset.theme || "dark");
   bindEvents();
   bindReader();
+  // 可以「安装」到桌面 / 主屏幕；离线时也能打开上次看过的内容
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   load().then(() => {
     const m = location.hash.match(/^#read=(.+)$/);
     if (m) openReader(decodeURIComponent(m[1]), false);
