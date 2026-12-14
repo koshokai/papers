@@ -23,7 +23,8 @@ RULES = """要求：
 2. 模型名、方法名、数据集名、人名、缩写一律保留英文原样，不要音译或意译，例如 PanoLlama、FlashDepth、Marigold、Depth Anything、DPT、VLM、MLLM、LLM、ViT、NeRF、FPS、2K、AbsRel。
 3. 术语用通行译法：training→训练，pre-trained→预训练，architecture→架构，backbone→主干网络，encoder→编码器，decoder→解码器，token→token，autoregressive→自回归，diffusion model→扩散模型，multimodal→多模态，agent→智能体，world model→世界模型，vision-language model→视觉-语言模型，crop→裁剪块，patch→patch，ground truth→真值，zero-shot→零样本，monocular→单目，metric depth→度量深度，panorama→全景图，equirectangular→等距柱状投影，benchmark→基准，state-of-the-art→最先进，fine-tune→微调，inference→推理，embedding→嵌入，prompt→提示，cold start→冷启动，rollout→rollout，reinforcement learning→强化学习。
 4. "In this paper/work" 译为「本文」，"we propose" 译为「我们提出」。
-5. 公式变量、数字、单位原样保留。"""
+5. 公式变量、数字、单位原样保留。
+6. 除了上面说的专有名词和缩写，不要在译文里留下英文单词（如 novel、extensive、impressive、versatile 都要译成中文）。"""
 
 SYSTEM_ONE = "你是计算机视觉领域的专业学术翻译。把用户给出的一段英文论文内容翻译成简体中文。\n" + RULES + \
     "\n只输出译文本身，不要加引号、前缀或说明。"
@@ -37,6 +38,10 @@ FIXUPS = [  # 两种后端都做的兜底修正
     (r"零射|零镜头|零枪", "零样本"),
     (r"世界模式", "世界模型"),
     (r"^(?:In|To|For|As|By|With|On|At|From|We|This|Our)(?=[一-龥])", ""),  # 「In本文」「To克服」
+    (r"\s*(?<![A-Za-z])novel(?![A-Za-z])\s*", "新颖"), (r"\s*(?<![A-Za-z])extensive(?![A-Za-z])\s*", "大量"), (r"\s*(?<![A-Za-z])impressive(?![A-Za-z])\s*", "出色"),
+    (r"\s*(?<![A-Za-z])versatile(?![A-Za-z])\s*", "通用"), (r"\s*(?<![A-Za-z])[Ee]nforcing(?![A-Za-z])\s*", "保证"), (r"\s*(?<![A-Za-z])autoregressive(?![A-Za-z])\s*", "自回归"),
+    (r"\s*(?<![A-Za-z])robust(?![A-Za-z])\s*", "稳健"), (r"\s*(?<![A-Za-z])comprehensive(?![A-Za-z])\s*", "全面"), (r"\s*(?<![A-Za-z])seamless(?:ly)?(?![A-Za-z])\s*", "无缝"),
+    (r"新颖\s*的", "新颖的"),
     (r"^(?:译文|翻译|中文)[:：]\s*", ""),
 ]
 _cc = None

@@ -188,7 +188,7 @@ def limitations(secs: list[dict]) -> list[str]:
     if i is None:
         i = find(secs, LIMIT, lvl=3)
     if i is not None:
-        out = cap_len([clean(p.lstrip("- ")) for p in secs[i]["paras"]], 500)
+        out = cap_len([clean(p.lstrip("- ")) for p in secs[i]["paras"] if len(p.split()) >= 6], 500)
     if not out:  # 结论里提到 limitation / future work 的句子
         j = find(secs, CONCL)
         if j is not None:
@@ -233,6 +233,7 @@ def extract(text: str, abstract: str) -> dict:
 
 # ------------------------------------------------------------------ PDF → 带标题的文本
 HEAD_RE = re.compile(r"^((?:\d{1,2}|[IVX]{1,4})(?:\.\d{1,2}){0,2})\.?\s+([A-Z][A-Za-z0-9 ,:&'()/-]{2,70})$")
+AFFIL_RE = re.compile(r",|Universit|Institut|Laborator|\bLab\b|College|School|Academy|Department|Inc\b|Ltd|Research|China|USA|Germany|Korea|Japan|@")
 NUM_RE = re.compile(r"^((?:\d{1,2}|[IVX]{1,4})(?:\.\d{1,2}){0,2})\.?$")
 TITLE_RE = re.compile(r"^[A-Z][A-Za-z0-9 ,:&'()/-]{2,70}$")
 NAMED_RE = re.compile(r"^(Introduction|Related Works?|Background|Preliminar(?:y|ies)|Methods?|Methodology|Approach|"
@@ -270,6 +271,8 @@ def pdf_to_text(doc, max_pages: int = 14) -> str:
             named = NAMED_RE.match(first)
             if named and first.lower().startswith("references"):
                 return "\n\n".join(out)
+            if m and AFFIL_RE.search(first):  # 「1 AI Thrust, HKUST (Guangzhou), China」是作者单位
+                m = None
             if m and len(first) < 80 and not first.endswith("."):
                 lvl = "###" if "." in m.group(1) else "##"
                 out.append(f"{lvl} {first}")
