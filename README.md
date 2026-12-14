@@ -23,7 +23,14 @@
 3. Branch 选 **`claude/bold-feynman-tf64tu`**，目录 **`/ (root)`**，点 **Save**
 4. 等一两分钟，访问 <https://koshokai.github.io/papers/>
 
-## 开启论文解读（需要 Claude API Key）
+## 论文解读（默认关闭，不花钱）
+
+中文解读要调用 Claude API，是付费的，**默认关闭**：不会调用 API，也不会产生任何费用。
+页面照常显示英文摘要，可以一键翻译（免费的网页翻译）。
+
+想开启时：把 `scripts/config.py` 里 `DIGEST` 的 `"enabled"` 改成 `True`，按下面的方法加 API Key，
+再取消 `.github/workflows/update.yml` 里第二条 cron 的注释。
+
 
 解读由 [`scripts/digest.py`](scripts/digest.py) 生成：先取 arXiv 的 HTML 全文（没有就下载 PDF），
 直接用论文自己的原图——arXiv 版用原始图片文件，只有 PDF 的从页面上截下来——挑出网络结构图（Overview / Pipeline / Architecture…）和 Figure 1；
@@ -51,7 +58,7 @@
 2. 仓库 **Settings → Secrets and variables → Actions → New repository secret**
 3. Name 填 `ANTHROPIC_API_KEY`，Secret 填刚才的 Key，保存
 
-没有 Key 时一切照常，只是没有解读。
+没有开启或没有 Key 时一切照常，只是没有解读。
 
 ### 费用和数量
 
@@ -74,8 +81,8 @@
 
 ## 自动更新
 
-- `.github/workflows/update.yml` 每天北京时间 09:37 左右全量更新一次（arXiv 每日更新之后），
-  另外 12:07 / 16:07 / 20:07 / 00:07 / 04:07 各跑一次「只做解读」：取回上一批结果、提交下一批。
+- `.github/workflows/update.yml` 每天北京时间 09:37 左右更新一次（arXiv 每日更新之后），一次约 20 分钟，
+  私有仓库每月免费的 2000 分钟 Actions 额度足够用。
 - 想立刻更新：**Actions → 更新论文 → Run workflow**。
 - 会议论文和摘要缓存在 `cache/`，只下载一次；第一次运行要补几千篇摘要，可能分两三天补完。
 

@@ -177,6 +177,7 @@ VENUE_REFRESH_DAYS = 7
 
 # ---------------------------------------------------------------- 中文解读（需要在仓库 Secrets 里配置 ANTHROPIC_API_KEY）
 DIGEST = {
+    "enabled": False,             # 中文解读要调用 Claude API（付费），默认关闭；开启方法见 README
     "model": "claude-opus-5-5",   # 想省钱可换 "claude-sonnet-5-5" 或 "claude-haiku-5-5"
     "effort": "low",              # 解读任务不需要深度推理，low 最省
     "per_run": 60,                # 每次运行最多提交多少篇

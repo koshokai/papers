@@ -636,7 +636,7 @@ def main():
     digests = load_digests()
     papers = {p["id"]: p for p in doc["papers"]}
     titles_done = {norm_title(d["t"]) for d in digests.values()}
-    key = os.environ.get("ANTHROPIC_API_KEY")
+    key = os.environ.get("ANTHROPIC_API_KEY") if CFG.get("enabled") else None
     client = None
     if key and not args.dry_run:
         import anthropic
@@ -685,7 +685,9 @@ def main():
     if not args.dry_run and limit == 0:
         log(f"== 今天已解读 {done_today} 篇，达到每日上限 {CFG['daily_limit']}")
     if not (client or args.dry_run) or pending:
-        if not key:
+        if not CFG.get("enabled"):
+            log("== 解读功能已关闭（config.DIGEST.enabled），不调用 API")
+        elif not key:
             log("== 没有配置 ANTHROPIC_API_KEY，跳过生成解读")
         elif pending:
             log("== 上一批还没处理完，这次不提交新批次")
