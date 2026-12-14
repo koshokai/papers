@@ -608,10 +608,12 @@ def annotate(doc: dict, digests: dict):
     n = 0
     for p in doc["papers"]:
         d = digests.get(p["id"]) or by_title.get(norm_title(p["t"]))
-        for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt"):
+        for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt", "az"):
             p.pop(k, None)
         if not d:
             continue
+        if d.get("abs_zh"):
+            p["az"] = d["abs_zh"]  # 中文摘要：存到 data/abz/，卡片上按需加载
         if d.get("ver") == "mt":
             names = config.TOPICS
             tp = [names[t]["name"] for t in p.get("tp", []) if t in names]
@@ -624,7 +626,7 @@ def annotate(doc: dict, digests: dict):
             if d.get("fig"):
                 p["fg"] = 1
             if not p["about"]:
-                for k in ("cat", "about", "innov", "dg", "mt", "fg"):
+                for k in ("cat", "about", "innov", "dg", "mt", "fg", "az"):
                     p.pop(k, None)
                 continue
             n += 1

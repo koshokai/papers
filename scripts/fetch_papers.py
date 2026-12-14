@@ -554,6 +554,7 @@ def short_authors(au: list) -> list:
 
 # 页面用的数据拆成两部分：data/papers.json（不含完整摘要，首屏加载）+ data/abs/<分组>.json（按需加载）
 ABS_DIR = os.path.join(ROOT, "data", "abs")
+ABZ_DIR = os.path.join(ROOT, "data", "abz")  # 中文摘要（有速览的论文才有），同样按分组拆开
 PREVIEW = 160
 
 
@@ -570,6 +571,7 @@ def load_doc() -> dict:
     with open(DATA, encoding="utf-8") as f:
         doc = json.load(f)
     groups: dict[str, dict] = {}
+    zgroups: dict[str, dict] = {}
     for p in doc.get("papers", []):
         if "ab" in p:  # 旧格式
             continue
@@ -577,8 +579,12 @@ def load_doc() -> dict:
         if g not in groups:
             path = os.path.join(ABS_DIR, g + ".json")
             groups[g] = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+            path = os.path.join(ABZ_DIR, g + ".json")
+            zgroups[g] = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
         p["ab"] = groups[g].get(p["id"], p.get("ab0", ""))
         p.pop("ab0", None)
+        if p["id"] in zgroups[g]:
+            p["az"] = zgroups[g][p["id"]]
     return doc
 
 
@@ -601,12 +607,15 @@ def compact_links(links: dict) -> dict:
 def save_doc(doc: dict) -> None:
     """写出 papers.json（摘要只留开头，已有中文解读的不留）和按分组拆开的完整摘要。"""
     groups: dict[str, dict] = {}
+    zgroups: dict[str, dict] = {}
     slim = []
     for p in doc["papers"]:
-        q = {k: v for k, v in p.items() if k != "ab"}
+        q = {k: v for k, v in p.items() if k not in ("ab", "az")}
         q["l"] = compact_links(p.get("l", {}))
         ab = p.get("ab", "")
         groups.setdefault(abs_group(p), {})[p["id"]] = ab
+        if p.get("az") and p.get("about"):
+            zgroups.setdefault(abs_group(p), {})[p["id"]] = p["az"]
         if ab and not p.get("about"):
             q["ab0"] = ab if len(ab) <= PREVIEW + 20 else ab[:PREVIEW].rsplit(" ", 1)[0] + " …"
         slim.append(q)
@@ -616,6 +625,13 @@ def save_doc(doc: dict) -> None:
             os.remove(os.path.join(ABS_DIR, fn))
     for g, m in groups.items():
         with open(os.path.join(ABS_DIR, g + ".json"), "w", encoding="utf-8") as f:
+            json.dump(m, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    os.makedirs(ABZ_DIR, exist_ok=True)
+    for fn in os.listdir(ABZ_DIR):
+        if fn.endswith(".json") and fn[:-5] not in zgroups:
+            os.remove(os.path.join(ABZ_DIR, fn))
+    for g, m in zgroups.items():
+        with open(os.path.join(ABZ_DIR, g + ".json"), "w", encoding="utf-8") as f:
             json.dump(m, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     out = dict(doc, papers=slim)
     with open(DATA, "w", encoding="utf-8") as f:

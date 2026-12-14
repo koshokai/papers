@@ -120,6 +120,27 @@
     return absLoading.get(g).then((m) => { if (!p.ab && m[p.id]) p.ab = m[p.id]; return p.ab || p.ab0 || ""; });
   }
 
+  // 中文摘要（有速览的论文才有）：data/abz/<分组>.json，卡片显示时再加载
+  const azLoading = new Map();
+  function loadAz(p) {
+    if (p.az !== undefined) return Promise.resolve(p.az);
+    const g = absGroup(p);
+    if (!azLoading.has(g)) {
+      azLoading.set(g, fetch(`data/abz/${encodeURIComponent(g)}.json?t=${encodeURIComponent(S.data.updated)}`)
+        .then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+    }
+    return azLoading.get(g).then((m) => { p.az = m[p.id] || ""; return p.az; });
+  }
+  function fillAz(list) {
+    for (const p of list) {
+      if (!p.about) continue;
+      loadAz(p).then((az) => {
+        const c = document.querySelector(`.card[data-id="${CSS.escape(p.id)}"] .abs-zh`);
+        if (c && az && prefs.abs !== "hide") { c.innerHTML = `<b class="abs-lbl">摘要</b>${hilite(az)}`; c.classList.remove("none"); }
+      });
+    }
+  }
+
   // 搜索时需要全部摘要：第一次输入搜索词时按组补齐（压缩后约 3 MB，只加载一次）
   let absAll = null;
   function loadAllAbs() {
@@ -407,8 +428,9 @@
     return `<div class="brief">
         ${p.lv || !p.mt ? `<div class="cat-line">${p.lv ? `<span class="lv ${LV_CLS[p.lv] || ""}">${esc(p.lv)}</span>` : ""}<span class="cat">${catPath(p.cat)}</span></div>` : ""}
         <div class="about">${p.mt ? `<span class="mt-tag" title="摘自原文，机器翻译">机翻</span>` : ""}${hilite(p.about)}</div>
+        <p class="abs abs-zh ${p.az && prefs.abs !== "hide" ? "" : "none"} ${prefs.abs === "open" ? "open" : ""}" data-act="abs" title="点击展开 / 收起">${p.az ? `<b class="abs-lbl">摘要</b>${hilite(p.az)}` : ""}</p>
         ${innov}
-        <button class="more-btn" data-act="detail">${p.mt ? `速览<span class="muted">：${p.fg ? "网络图 · " : ""}创新点 · 方法 · 结论 · 中文摘要</span>` : `阅读解读<span class="muted">：精髓 · ${p.fg ? "网络图 · " : ""}方法 · 实验 · 中英摘要</span>`} →</button>
+        <button class="more-btn" data-act="detail">${p.mt ? `速览<span class="muted">：中文摘要 · ${p.fg ? "网络图 · " : ""}创新点 · 方法 · 结论</span>` : `阅读解读<span class="muted">：精髓 · ${p.fg ? "网络图 · " : ""}方法 · 实验 · 中英摘要</span>`} →</button>
       </div>`;
   }
 
@@ -502,6 +524,11 @@
     const L = p.l || {};
     const S_ = [];
     const add = (id, title, html) => { if (html) S_.push([id, title, html]); };
+    const ab = p.ab || "";
+    add("abstract", "摘要", (d.abs_zh || ab) ? `<div class="abs-tabs" role="tablist">
+        <button data-abs="zh" class="on">中文</button><button data-abs="en">English</button><button data-abs="both">对照</button></div>
+      <div class="abs-body mode-zh"><div class="zh">${paras(d.abs_zh)}</div><div class="en" lang="en">${paras(ab)}</div></div>`
+      + figureHtml(d.teaser, d.teaser && d.teaser.cap_zh, "一图速览", "teaser") : "");
     const m = d.method || {};
     add("contrib", "创新点", (d.contrib || []).length
       ? `<p class="note">作者在引言里列出的贡献</p><ol class="innov-list">${d.contrib.map((x) => `<li>${bi(x)}</li>`).join("")}</ol>` : "");
@@ -512,10 +539,6 @@
       + (m.title && (fig || (m.paras || []).length) ? `<p class="note">摘自原文「${esc(m.title)}」一节的开头</p>` : ""));
     add("concl", "结论", (d.concl || []).map((x) => bi(x)).join(""));
     add("limits", "局限", (d.limits || []).length ? `<ul class="plain">${d.limits.map((x) => `<li>${bi(x, "span")}</li>`).join("")}</ul>` : "");
-    const ab = p.ab || "";
-    add("abstract", "摘要", (d.abs_zh || ab) ? `<div class="abs-tabs" role="tablist">
-        <button data-abs="zh" class="on">中文</button><button data-abs="en">English</button><button data-abs="both">对照</button></div>
-      <div class="abs-body mode-zh"><div class="zh">${paras(d.abs_zh)}</div><div class="en" lang="en">${paras(ab)}</div></div>` : "");
 
     const venue = p.src === "venue" ? `${esc(p.v)}${p.st ? ` · ${esc(p.st)}` : ""}` : p.v ? `已录用 ${esc(p.v)}` : `arXiv ${esc(p.d)}`;
     const links = [];
@@ -531,7 +554,6 @@
         <div class="r-meta"><span>${venue}</span><span>${esc(authorsLine(p.au))}</span></div>
         <div class="r-links">${links.join("")}</div>
         ${d.about && d.about.zh ? `<div class="tldr-box"><div class="label">这是关于</div>${bi(d.about, "div")}</div>` : ""}
-        ${figureHtml(d.teaser, d.teaser && d.teaser.cap_zh, "一图速览", "teaser")}
       </header>`;
     const toc = S_.map(([id, t], i) => `<a href="#r-${id}" data-toc="${id}"><span>${String(i + 1).padStart(2, "0")}</span>${t}</a>`).join("");
     const body = S_.map(([id, t, h], i) => `<section id="r-${id}" class="r-sec"><h2><span class="no">${String(i + 1).padStart(2, "0")}</span>${t}</h2>${h}</section>`).join("");
@@ -642,7 +664,7 @@
     const open = force ?? !el.classList.contains("open");
     el.classList.toggle("open", open);
     const p = S.byId.get(cardEl.dataset.id) || stars[cardEl.dataset.id]?.p;
-    if (open && p && !p.ab) {
+    if (open && p && !p.ab && !el.classList.contains("abs-zh")) {
       await loadAbs(p);
       if (p.ab) el.innerHTML = hilite(p.ab);
     }
@@ -671,6 +693,7 @@
     }
     const next = S.list.slice(S.shown, S.shown + PAGE);
     el.insertAdjacentHTML("beforeend", next.map((p, i) => card(p, S.shown + i)).join(""));
+    fillAz(next);
     if (prefs.abs === "open") {
       for (const p of next) {
         if (p.ab || p.about) continue;
