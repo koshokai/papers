@@ -548,7 +548,7 @@
     $("#r-pos").textContent = i >= 0 ? `${i + 1} / ${lst.length}` : "";
     const st = !!stars[R.id];
     const b = $("#r-star");
-    b.textContent = st ? "★ 已收藏" : "☆ 收藏";
+    b.innerHTML = st ? `★<span class="t"> 已收藏</span>` : `☆<span class="t"> 收藏</span>`;
     b.classList.toggle("on", st);
   }
   function spy() {
