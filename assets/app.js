@@ -261,10 +261,55 @@
     const nd = S.papers.filter((p) => p.about).length;
     const all = fresh === S.papers.length;
     const day = maxAdd ? `${+maxAdd.slice(5, 7)} 月 ${+maxAdd.slice(8, 10)} 日` : "";
-    $("#hero").innerHTML = `<div class="big">${fresh}<small>${all ? "篇论文已收录" : day + "新收录"}</small></div>
+    const html = `<div class="orb" aria-hidden="true">${"<i></i>".repeat(9)}<b></b></div>
+      <div class="big"><span data-count="${fresh}">${fresh}</span><small>${all ? "篇论文已收录" : day + "新收录"}</small></div>
       <div class="stats">${TOPIC_ORDER.filter((t) => cnt[t]).map((t) =>
-        `<div class="st" data-topic="${t}" style="--c:${topicColor(t)}" title="只看${TOPIC_NAME[t]}"><i class="dot"></i><b>${cnt[t]}</b><span>${TOPIC_NAME[t]}</span></div>`).join("")}
-        ${nd ? `<div class="st" data-act="digest" style="--c:var(--accent-2)" title="只看有中文速览的"><i class="dot"></i><b>${nd}</b><span>篇中文速览</span></div>` : ""}</div>`;
+        `<div class="st" data-topic="${t}" style="--c:${topicColor(t)}" title="只看${TOPIC_NAME[t]}"><i class="dot"></i><b data-count="${cnt[t]}">${cnt[t]}</b><span>${TOPIC_NAME[t]}</span></div>`).join("")}
+        ${nd ? `<div class="st" data-act="digest" style="--c:var(--accent-2)" title="只看有中文速览的"><i class="dot"></i><b data-count="${nd}">${nd}</b><span>篇中文速览</span></div>` : ""}</div>`;
+    if (html !== lastHero) { $("#hero").innerHTML = html; lastHero = html; }
+  }
+
+  let counted = false, lastHero = "";
+  function countUp() {
+    if (counted || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    counted = true;
+    const els = [...document.querySelectorAll("#hero [data-count]")];
+    const t0 = performance.now(), dur = 1100;
+    const ease = (x) => 1 - Math.pow(1 - x, 4);
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur);
+      for (const el of els) el.textContent = Math.round(+el.dataset.count * ease(k));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  // 卡片跟随鼠标 3D 倾斜（只在有鼠标、没有开「减少动态效果」时）
+  function bindTilt() {
+    if (!matchMedia("(hover: hover) and (pointer: fine)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let cur = null, raf = 0, ev = null;
+    const MAX = 2.6;
+    const apply = () => {
+      raf = 0;
+      if (!cur || !ev) return;
+      const r = cur.getBoundingClientRect();
+      const x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+      cur.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
+      cur.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
+      cur.style.setProperty("--ry", `${((x - 0.5) * 2 * MAX).toFixed(2)}deg`);
+      cur.style.setProperty("--rx", `${((0.5 - y) * 2 * MAX * Math.min(1, 260 / r.height)).toFixed(2)}deg`);
+    };
+    const reset = (el) => {
+      el.classList.remove("tilt");
+      for (const k of ["--rx", "--ry", "--mx", "--my"]) el.style.removeProperty(k);
+    };
+    $("#list").addEventListener("pointermove", (e) => {
+      const c = e.target.closest(".card");
+      if (c !== cur) { if (cur) reset(cur); cur = c; if (cur) cur.classList.add("tilt"); }
+      ev = e;
+      if (cur && !raf) raf = requestAnimationFrame(apply);
+    });
+    $("#list").addEventListener("pointerleave", () => { if (cur) reset(cur); cur = null; });
   }
 
   function renderSummary() {
@@ -647,7 +692,7 @@
     $("#star-count").textContent = Object.keys(stars).length || "";
     $("#hero").hidden = trends || S.view === "stars";
     if (trends) { renderTrends(); return; }
-    if (S.view !== "stars") renderHero();
+    if (S.view !== "stars") { renderHero(); countUp(); }
     const c = compute();
     S.focus = -1;
     renderFilters(c);
@@ -1019,6 +1064,7 @@
   applyTheme(document.documentElement.dataset.theme || "dark");
   bindEvents();
   bindReader();
+  bindTilt();
   // 可以「安装」到桌面 / 主屏幕；离线时也能打开上次看过的内容
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   load().then(() => {
