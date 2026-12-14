@@ -108,6 +108,22 @@
     return absLoading.get(g).then((m) => { if (!p.ab && m[p.id]) p.ab = m[p.id]; return p.ab || p.ab0 || ""; });
   }
 
+  // 搜索时需要全部摘要：第一次输入搜索词时按组补齐（压缩后约 3 MB，只加载一次）
+  let absAll = null;
+  function loadAllAbs() {
+    if (!absAll) {
+      const todo = new Map();
+      for (const p of S.papers) if (!p.ab && !todo.has(absGroup(p))) todo.set(absGroup(p), p);
+      S.absLoading = todo.size > 0;
+      absAll = Promise.all([...todo.values()].map(loadAbs)).then(() => {
+        S.absLoading = false;
+        for (const id in stars) if (stars[id].p.ab) stars[id].p._hay = hayOf(stars[id].p);
+        if (S.q) render();
+      });
+    }
+    return absAll;
+  }
+
   const hayOf = (p) => `${p.t} ${(p.au || []).join(" ")} ${p.ab || p.ab0 || ""} ${p.v || ""} ${p.cm || ""} ${(p.sub || []).join(" ")} ${p.cat || ""} ${p.about || ""} ${(p.innov || []).join(" ")}`.toLowerCase();
 
   // ------------------------------------------------------------ 筛选
@@ -233,6 +249,7 @@
       parts.push(newCount ? `<span>自上次访问新增 <b>${newCount}</b> 篇${S.onlyNew ? "" : ` · <button class="link" data-act="only-new">只看新增</button>`}</span>`
         : `<span>自上次访问没有新论文</span>`);
     }
+    if (S.q && S.absLoading) parts.push(`<span class="muted">正在载入全部摘要，结果会再更新…</span>`);
     if (S.view === "stars" && n) parts.push(`<button class="link" data-act="export-bib">导出 BibTeX</button>`);
     if (S.q || S.sub || S.venue || S.topic !== "all" || S.onlyNew || S.hl) parts.push(`<button class="link" data-act="reset">清除筛选</button>`);
     $("#summary").innerHTML = parts.join("");
@@ -615,7 +632,7 @@
     });
     $("#venues").addEventListener("change", (e) => { if (e.target.id === "only-hl") { S.hl = e.target.checked; render(); } });
     let qt;
-    $("#q").addEventListener("input", (e) => { clearTimeout(qt); qt = setTimeout(() => { S.q = e.target.value.trim(); render(); }, 180); });
+    $("#q").addEventListener("input", (e) => { clearTimeout(qt); qt = setTimeout(() => { S.q = e.target.value.trim(); if (S.q) loadAllAbs(); render(); }, 180); });
     $("#sort").addEventListener("change", (e) => { S.sort = e.target.value; render(); });
     $("#hide-read").addEventListener("change", (e) => { S.hideRead = e.target.checked; prefs.hideRead = S.hideRead; savePrefs(); render(); });
     $("#only-digest").addEventListener("change", (e) => { S.onlyDigest = e.target.checked; render(); });
@@ -663,7 +680,7 @@
       S.topic = t; S.sub = null; S.venue = null; S.q = ""; $("#q").value = "";
       if (kind === "venue") { applyView("venue"); S.topic = t; S.venue = val; render(); }
       else if (kind === "sub") { applyView("feed"); S.topic = t; S.sub = val; render(); }
-      else if (kind === "q") { applyView("feed"); S.topic = t; S.q = val; $("#q").value = val; render(); }
+      else if (kind === "q") { applyView("feed"); S.topic = t; S.q = val; $("#q").value = val; loadAllAbs(); render(); }
     });
     // 图表悬停提示
     const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; document.body.appendChild(tip);
