@@ -59,7 +59,15 @@ def find(secs: list[dict], rx, exclude=None, lvl=2):
 
 
 # ------------------------------------------------------------------ 清理成适合翻译的句子
+_TEX = {"\\times": "×", "\\cdot": "·", "\\sim": "~", "\\approx": "≈", "\\leq": "≤", "\\geq": "≥", "\\le": "≤",
+        "\\ge": "≥", "\\pm": "±", "\\%": "%", "\\rightarrow": "→", "\\to": "→", "\\infty": "∞", "\\times$": "×$"}
+
+
 def clean(t: str) -> str:
+    t = re.sub(r"\s*(?:††|\u2020\u2020|\\dagger\\dagger).*$", "", t, flags=re.S)  # Meta 等模板的「††Date / Contact」元信息
+    for k in sorted(_TEX, key=len, reverse=True):
+        t = t.replace(k + " ", _TEX[k]) if k not in ("\\%", "\\infty") else t
+        t = t.replace(k, _TEX[k])
     t = re.sub(r"(?<=[a-z]{2}[.;:])(?=[A-Z][a-z])", " ", t)  # 「rollouts.To」→「rollouts. To」
     t = re.sub(r"\s*\[(\d+(\s*[,–-]\s*\d+)*)\]", "", t)                       # [12] [3, 5] [7–9]
     t = re.sub(r"\s*\((?:[A-Z][\w'-]+(?: et al\.)?(?: and [A-Z][\w'-]+)?,? \d{4}[a-z]?;?\s*)+\)", "", t)  # (Smith et al., 2024)
@@ -225,11 +233,17 @@ def extract(text: str, abstract: str) -> dict:
 
 # ------------------------------------------------------------------ PDF → 带标题的文本
 HEAD_RE = re.compile(r"^((?:\d{1,2}|[IVX]{1,4})(?:\.\d{1,2}){0,2})\.?\s+([A-Z][A-Za-z0-9 ,:&'()/-]{2,70})$")
+NUM_RE = re.compile(r"^((?:\d{1,2}|[IVX]{1,4})(?:\.\d{1,2}){0,2})\.?$")
+TITLE_RE = re.compile(r"^[A-Z][A-Za-z0-9 ,:&'()/-]{2,70}$")
+NAMED_RE = re.compile(r"^(Introduction|Related Works?|Background|Preliminar(?:y|ies)|Methods?|Methodology|Approach|"
+                      r"Proposed Method|Our Method|Experiments?|Experimental Results|Results|Discussion|"
+                      r"Limitations?(?: and Future Work)?|Conclusions?(?: and Future Work)?|Abstract|References|Acknowledg\w+)\.?$", re.I)
 
 
 def pdf_to_text(doc, max_pages: int = 14) -> str:
     """用 PyMuPDF 的文本块拼出「## 章节 / ### 小节 / - 列表项 / 段落」格式。"""
     out = []
+    pending = None  # 单独成块的章节编号（如「3」），和下一块的标题拼起来
     for i, page in enumerate(doc):
         if i >= max_pages:
             break
@@ -243,21 +257,42 @@ def pdf_to_text(doc, max_pages: int = 14) -> str:
             if not raw:
                 continue
             lines = [l.strip() for l in raw.split("\n") if l.strip()]
+            if pending and TITLE_RE.match(lines[0]):
+                lines[0] = f"{pending} {lines[0]}"
+            pending = None
+            if len(lines) == 1 and NUM_RE.match(lines[0]):
+                pending = lines[0].rstrip(".")
+                continue
+            if len(lines) > 1 and NUM_RE.match(lines[0]) and TITLE_RE.match(lines[1]):  # 「1」「Introduction」分两行
+                lines = [f"{lines[0].rstrip('.')} {lines[1]}"] + lines[2:]
             first = lines[0]
             m = HEAD_RE.match(first)
+            named = NAMED_RE.match(first)
+            if named and first.lower().startswith("references"):
+                return "\n\n".join(out)
             if m and len(first) < 80 and not first.endswith("."):
                 lvl = "###" if "." in m.group(1) else "##"
                 out.append(f"{lvl} {first}")
                 lines = lines[1:]
                 if not lines:
                     continue
-            elif re.match(r"^(Abstract|References|Acknowledg\w+|Conclusions?)\.?$", first, re.I):
-                if first.lower().startswith("references"):
-                    return "\n\n".join(out)
-                out.append(f"## {first}")
+            elif named:
+                out.append(f"## {first.rstrip('.')}")
                 lines = lines[1:]
                 if not lines:
                     continue
+            bullet = re.compile(r"^[•●▪◦–-]\s+")
+            if sum(1 for l in lines if bullet.match(l)) >= 2:  # 一个块里按行首符号分成多个列表项
+                items, cur = [], []
+                for l in lines:
+                    if bullet.match(l) and cur:
+                        items.append(" ".join(cur)); cur = []
+                    cur.append(l)
+                items.append(" ".join(cur))
+                for x in items:
+                    x = re.sub(r"(\w)- (\w)", r"\1\2", x)
+                    out.append("- " + bullet.sub("", x) if bullet.match(x) else x)
+                continue
             txt = " ".join(lines)
             txt = re.sub(r"(\w)- (\w)", r"\1\2", txt)  # 行尾连字符
             # 一个块里的多个 • 列表项拆开

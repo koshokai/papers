@@ -121,6 +121,7 @@ class ArxivHTML(HTMLParser):
         self.in_bib = 0
         self.stack: list[str] = []
         self.base = ""
+        self.runin = 0         # 段落式小标题（\paragraph{...}）：1 = 标题里，2 = 标题完，正文接在同一行
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -148,7 +149,12 @@ class ArxivHTML(HTMLParser):
         if tag == "figcaption" and self.cur_fig is not None and self.cap is None:
             self.cap = []
         if tag in ("h1", "h2", "h3", "h4", "h5", "h6") and not self.in_bib:
-            # h1 = 论文标题，h2 = 章节（含摘要），h3+ = 小节
+            if "ltx_runin" in cls or "ltx_title_paragraph" in cls or "ltx_title_subparagraph" in cls:
+                # 段落式小标题（如「Finding 1.」）不算小节，并到后面那段的开头
+                self.out.append("\n")
+                self.runin = 1
+                return
+            # h1 = 论文标题，h2 = 章节（含摘要），h3/h4 = 小节
             self.out.append("\n\n" + {"h1": "# ", "h2": "## "}.get(tag, "### "))
             return
         if self.in_bib:
@@ -160,7 +166,8 @@ class ArxivHTML(HTMLParser):
             self.skip += 1
             return
         if tag in ("p", "div") and "li" not in self.stack[-4:-1]:  # 列表项里的段落不换行
-            self.out.append("\n")
+            if not self.runin:
+                self.out.append("\n")
 
     def handle_endtag(self, tag):
         if tag in self.VOID:
@@ -176,6 +183,8 @@ class ArxivHTML(HTMLParser):
         if tag == "math":
             self.math = max(0, self.math - 1)
             return
+        if self.runin == 1 and tag in ("h3", "h4", "h5", "h6"):
+            self.runin = 2
         if tag == "figcaption" and self.cap is not None and self.cur_fig is not None:
             self.cur_fig["caption"] = clean("".join(self.cap))
             self.cap = None
@@ -192,6 +201,9 @@ class ArxivHTML(HTMLParser):
             return
         if self.cur_fig is not None:
             return  # 图里的文字不进正文
+        if self.runin == 2 and data.strip():
+            self.out.append(" ")
+            self.runin = 0
         self.out.append(data)
 
     def text(self) -> str:
@@ -751,6 +763,11 @@ def run_brief(doc: dict, todo: list[dict], dry_run: int) -> int:
                 log(f"-- {p['t'][:90]}\n   来源 {pr['source']}  图 {(rec.get('fig') or {}).get('num')}  "
                     f"贡献点 {len(rec['contrib'])}  方法段 {len(rec['method']['paras'])}  小节 {len(rec['method']['parts'])}  "
                     f"结论 {len(rec['concl'])}  局限 {len(rec['limits'])}")
+                if pr["source"] == "pdf":
+                    heads = re.findall(r"^#{2,3} (.+)$", pr["text"], re.M)
+                    log(f"   [PDF 章节] {' | '.join(heads[:14]) or '（没识别到）'}  正文 {len(pr['text'])} 字符")
+                    if not heads:
+                        log("   [PDF 开头] " + pr["text"][:600].replace("\n", " ⏎ "))
                 for key in ("about",):
                     if rec[key]:
                         log(f"   [一句话] {rec[key]['en'][:160]}\n            {rec[key]['zh'][:120]}")

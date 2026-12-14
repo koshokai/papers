@@ -2,7 +2,7 @@
 
 后端（config.TRANSLATE["backend"]）：
 - "llm"（默认）：开源小模型 Qwen2.5-Instruct（GGUF），由 llama.cpp 的 llama-server 在 CPU 上推理。
-  一篇论文的所有片段一次送进去，用 JSON Schema 约束输出「同样条数的译文数组」，术语表写在提示词里。
+  正文一段一段翻（几个并行槽位同时跑），小节标题合并成一次请求并检查对齐；术语表写在提示词里。
 - "marian"：Helsinki-NLP/opus-mt-en-zh，快但术语翻得差，只作备用。
 """
 from __future__ import annotations
@@ -18,14 +18,17 @@ import config
 
 CFG = config.TRANSLATE
 
-SYSTEM = """你是计算机视觉领域的专业学术翻译。把用户给出的英文论文片段逐条翻译成简体中文。
-要求：
+RULES = """要求：
 1. 准确、通顺，符合中文论文的表达习惯；不增删内容，不解释，不总结。
 2. 模型名、方法名、数据集名、人名、缩写一律保留英文原样，不要音译或意译，例如 PanoLlama、FlashDepth、Marigold、Depth Anything、DPT、VLM、MLLM、LLM、ViT、NeRF、FPS、2K、AbsRel。
 3. 术语用通行译法：training→训练，pre-trained→预训练，architecture→架构，backbone→主干网络，encoder→编码器，decoder→解码器，token→token，autoregressive→自回归，diffusion model→扩散模型，multimodal→多模态，agent→智能体，world model→世界模型，vision-language model→视觉-语言模型，crop→裁剪块，patch→patch，ground truth→真值，zero-shot→零样本，monocular→单目，metric depth→度量深度，panorama→全景图，equirectangular→等距柱状投影，benchmark→基准，state-of-the-art→最先进，fine-tune→微调，inference→推理，embedding→嵌入，prompt→提示，cold start→冷启动，rollout→rollout，reinforcement learning→强化学习。
 4. "In this paper/work" 译为「本文」，"we propose" 译为「我们提出」。
-5. 公式变量、数字、单位原样保留。
-只输出一个 JSON 数组：第 i 项是第 i 段的译文，条数与输入相同。"""
+5. 公式变量、数字、单位原样保留。"""
+
+SYSTEM_ONE = "你是计算机视觉领域的专业学术翻译。把用户给出的一段英文论文内容翻译成简体中文。\n" + RULES + \
+    "\n只输出译文本身，不要加引号、前缀或说明。"
+SYSTEM_LIST = "你是计算机视觉领域的专业学术翻译。用户给出一个 JSON 数组，里面是论文的小节标题，逐条翻译成简体中文。\n" + RULES + \
+    "\n只输出一个 JSON 数组：第 i 项是第 i 条的译文，条数与输入相同。"
 
 FIXUPS = [  # 两种后端都做的兜底修正
     (r"在这份文件中|在本文件中", "本文"),
@@ -33,6 +36,8 @@ FIXUPS = [  # 两种后端都做的兜底修正
     (r"地面真相|地面真理|地面实况", "真值"),
     (r"零射|零镜头|零枪", "零样本"),
     (r"世界模式", "世界模型"),
+    (r"^(?:In|To|For|As|By|With|On|At|From|We|This|Our)(?=[一-龥])", ""),  # 「In本文」「To克服」
+    (r"^(?:译文|翻译|中文)[:：]\s*", ""),
 ]
 _cc = None
 
@@ -69,30 +74,49 @@ def _chat(messages, schema=None, max_tokens=3000, timeout=600):
         return json.loads(r.read())["choices"][0]["message"]["content"]
 
 
-def _llm_one_paper(segs: list[str]) -> list[str]:
-    if not segs:
-        return []
-    schema = {"type": "array", "items": {"type": "string"}, "minItems": len(segs), "maxItems": len(segs)}
-    budget = min(6000, int(sum(len(s) for s in segs) * 0.9) + 200 * len(segs))
-    try:
-        out = json.loads(_chat([{"role": "system", "content": SYSTEM},
-                                {"role": "user", "content": json.dumps(segs, ensure_ascii=False)}],
-                               schema=schema, max_tokens=budget))
-        if isinstance(out, list) and len(out) == len(segs) and all(isinstance(x, str) for x in out):
-            return [_post(x) for x in out]
-    except Exception as e:  # noqa: BLE001
-        print("   整篇翻译失败，改为逐段：", str(e)[:120], flush=True)
-    res = []  # 退而求其次：一段一段翻
-    for s in segs:
+SHORT = 90  # 不超过这个长度、且不是完整句子的（小节标题）合并成一次请求
+
+
+def _one(seg: str) -> str:
+    """一段一段翻：每次只有一段，不会出现整篇打包时的错位。"""
+    for attempt in range(2):
         try:
-            one = json.loads(_chat([{"role": "system", "content": SYSTEM},
-                                    {"role": "user", "content": json.dumps([s], ensure_ascii=False)}],
-                                   schema={"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 1},
-                                   max_tokens=min(3000, len(s) + 300)))
-            res.append(_post(one[0]))
-        except Exception:  # noqa: BLE001
-            res.append("")
-    return res
+            zh = _chat([{"role": "system", "content": SYSTEM_ONE}, {"role": "user", "content": seg}],
+                       max_tokens=min(3000, len(seg) // 2 + 200))
+            zh = _post(zh.strip().strip('"“”'))
+            if zh:
+                return zh
+        except Exception as e:  # noqa: BLE001
+            if attempt:
+                print("   翻译失败：", str(e)[:100], flush=True)
+    return ""
+
+
+_LATIN = re.compile(r"[A-Za-z][A-Za-z0-9\-]*[A-Z0-9][A-Za-z0-9\-]*|\d+")
+
+
+def _aligned(en: list[str], zh: list[str]) -> bool:
+    """标题批量翻译后检查是否错位：英文里的专有名词 / 数字应该出现在对应的译文里。"""
+    for e, z in zip(en, zh):
+        toks = _LATIN.findall(e)
+        if not z or (toks and not any(t in z for t in toks)):
+            return False
+    return True
+
+
+def _titles(segs: list[str]) -> list[str]:
+    schema = {"type": "array", "items": {"type": "string"}, "minItems": len(segs), "maxItems": len(segs)}
+    try:
+        out = json.loads(_chat([{"role": "system", "content": SYSTEM_LIST},
+                                {"role": "user", "content": json.dumps(segs, ensure_ascii=False)}],
+                               schema=schema, max_tokens=60 * len(segs) + 100))
+        if isinstance(out, list) and len(out) == len(segs):
+            out = [_post(str(x)) for x in out]
+            if _aligned(segs, out):
+                return out
+    except Exception:  # noqa: BLE001
+        pass
+    return [_one(x) for x in segs]
 
 
 def wait_server(timeout=300):
@@ -142,8 +166,28 @@ def _marian(texts: list[str]) -> list[str]:
 
 # ------------------------------------------------------------------ 对外接口
 def translate_papers(papers: list[list[str]]) -> list[list[str]]:
-    """每篇论文一组英文片段 → 对应的中文片段。"""
+    """每篇论文一组英文片段 → 对应的中文片段（下标一一对应）。"""
     if CFG["backend"] == "marian":
         return [_marian(segs) for segs in papers]
+    out = [[""] * len(segs) for segs in papers]
+    jobs = []  # (函数, 参数, 写回位置)
+    for i, segs in enumerate(papers):
+        short = [j for j, x in enumerate(segs) if len(x) <= SHORT and not x.rstrip().endswith((".", "。"))]
+        if len(short) >= 2:
+            jobs.append((_titles, [segs[j] for j in short], [(i, j) for j in short]))
+            rest = [j for j in range(len(segs)) if j not in short]
+        else:
+            rest = range(len(segs))
+        for j in rest:
+            jobs.append((_one, segs[j], [(i, j)]))
+    jobs.sort(key=lambda jb: -len(str(jb[1])))  # 长的先翻，几个并行槽位更均衡
     with cf.ThreadPoolExecutor(CFG.get("parallel", 2)) as ex:
-        return list(ex.map(_llm_one_paper, papers))
+        futs = {ex.submit(fn, arg): pos for fn, arg, pos in jobs}
+        for f in cf.as_completed(futs):
+            res = f.result()
+            pos = futs[f]
+            if isinstance(res, str):
+                res = [res]
+            for (i, j), zh in zip(pos, res):
+                out[i][j] = zh
+    return out
