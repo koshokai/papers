@@ -481,6 +481,32 @@ def arxiv_query(search: str, start: int, n: int):
     return out
 
 
+CV_CATS = ("cs.CV", "eess.IV", "cs.GR")
+
+
+def is_cv_cats(cats) -> bool:
+    return not cats or any(c in CV_CATS for c in cats)
+
+
+def arxiv_cats(ids: list[str]) -> dict[str, list[str]]:
+    """按 id 批量查 arXiv 分类号（给早先没记分类号的旧记录补上）。"""
+    out = {}
+    for k in range(0, len(ids), 100):
+        chunk = ids[k:k + 100]
+        q = urllib.parse.urlencode({"id_list": ",".join(chunk), "max_results": len(chunk)})
+        try:
+            root = ET.fromstring(get(f"{ARXIV_API}?{q}", timeout=120))
+        except Exception as e:  # noqa: BLE001
+            log("   arXiv 分类号查询失败：", e)
+            break
+        for e in root.findall("a:entry", NS):
+            aid = re.sub(r"v\d+$", "", (e.findtext("a:id", "", NS) or "").rsplit("/abs/", 1)[-1])
+            if aid:
+                out[aid] = [c.get("term") for c in e.findall("a:category", NS)]
+        time.sleep(3.1)
+    return out
+
+
 def fetch_arxiv(days: int):
     since = (dt.date.today() - dt.timedelta(days=days)).isoformat()
     got: dict[str, dict] = {}
@@ -631,7 +657,9 @@ def venue_record(src: dict, v: dict):
 
 def arxiv_record(src: dict):
     title, abstract = src["title"], src["abstract"]
-    topics, subtags, score = classify(title, abstract)
+    # 跨分类检索进来的（cs.LG、cs.RO、q-bio…）要和视觉沾边，才算「大模型×视觉」「世界模型」
+    cv = is_cv_cats(src.get("cats"))
+    topics, subtags, score = classify(title, abstract, cv_venue=cv)
     if not topics:
         return None
     aid = src["id"]
@@ -655,6 +683,7 @@ def arxiv_record(src: dict):
         "sub": subtags,
         "sc": round(score, 1),
         "l": links,
+        "cv": int(cv),  # 是否属于视觉分类（cs.CV / eess.IV / cs.GR）
     }
     if src.get("comment"):
         rec["cm"] = src["comment"][:300]
@@ -718,12 +747,21 @@ def main():
     # ---- 旧记录：arXiv 论文在保留期内继续保留（用当前关键词重新分类）；没跑到的会议原样保留
     keep_after = (dt.date.today() - dt.timedelta(days=config.ARXIV_KEEP_DAYS)).isoformat()
     venue_keys = {v["key"] for v in config.VENUES}
+    if not args.offline:  # 早先的记录没存分类号：补查一次
+        miss = [pid.split(":", 1)[1] for pid, p in old.items()
+                if p["src"] == "arxiv" and "cv" not in p and pid not in records]
+        if miss:
+            log(f"== 补查 {len(miss)} 篇旧 arXiv 论文的分类号")
+            cats = arxiv_cats(miss)
+            for aid, cs in cats.items():
+                if f"arxiv:{aid}" in old:
+                    old[f"arxiv:{aid}"]["cv"] = int(is_cv_cats(cs))
     for pid, p in old.items():
         if pid in records:
             continue
         if p["src"] == "arxiv":
             if p["d"] >= keep_after or p.get("v"):
-                topics, subtags, score = classify(p["t"], p["ab"])
+                topics, subtags, score = classify(p["t"], p["ab"], cv_venue=p.get("cv", 1) != 0)
                 if topics:
                     p.update(tp=topics, sub=subtags, sc=score)
                     records[pid] = p
