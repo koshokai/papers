@@ -14,33 +14,24 @@ jobs:
           UA="paper-feed/0.1 (personal reading list)"
           p() { echo "=================== $1"; curl -sSL -A "$UA" -m 90 -o /tmp/out -w "HTTP %{http_code} size %{size_download}\n" "$1"; }
           set +e +o pipefail
-          for u in https://iclr.cc/static/virtual/data/iclr-2026-orals-posters.json \
-                   https://neurips.cc/static/virtual/data/neurips-2025-orals-posters.json \
-                   https://neurips.cc/static/virtual/data/neurips-2026-orals-posters.json \
-                   https://icml.cc/static/virtual/data/icml-2026-orals-posters.json \
-                   https://cvpr.thecvf.com/static/virtual/data/cvpr-2026-orals-posters.json \
-                   https://eccv.ecva.net/static/virtual/data/eccv-2026-orals-posters.json \
-                   https://iccv.thecvf.com/static/virtual/data/iccv-2025-orals-posters.json; do
+          p "https://cvpr.thecvf.com/static/virtual/data/cvpr-2026-orals-posters.json"
+          python3 -c "import json;d=json.load(open('/tmp/out'));print(d['next'], d['previous'])"
+          for u in "https://iclr.cc/api/miniconf/events/10006831?format=json" \
+                   "https://neurips.cc/api/miniconf/events/139716?format=json" \
+                   "https://eccv.ecva.net/api/miniconf/events/4784?format=json"; do
+            p "$u"; head -c 1500 /tmp/out; echo
+          done
+          for u in "https://iclr.cc/virtual/2026/poster/10006831" "https://neurips.cc/virtual/2026/poster/139716" \
+                   "https://icml.cc/virtual/2026/poster/66328" "https://eccv.ecva.net/virtual/2026/poster/4784"; do
             p "$u"
+            grep -n -i -m5 'abstract' /tmp/out | cut -c1-300
             python3 - <<'PY'
-          import json
-          try:
-              d = json.load(open('/tmp/out'))
-          except Exception as e:
-              print('not json', e, open('/tmp/out', errors='replace').read(300)); raise SystemExit
-          print('top keys', list(d)[:10], 'count', d.get('count'))
-          r = d.get('results') or []
-          print('n results', len(r))
-          if r:
-              x = dict(r[0]); ab = x.get('abstract') or ''
-              x['abstract'] = ab[:200]
-              print(json.dumps(x, ensure_ascii=False)[:2500])
-              from collections import Counter
-              print(Counter(str(i.get('eventtype')) + '|' + str(i.get('decision')) for i in r).most_common(12))
-              print('with abstract', sum(1 for i in r if i.get('abstract')))
+          import re
+          s = open('/tmp/out', errors='replace').read()
+          for m in re.finditer(r'(?is)<div[^>]+(id|class)="[^"]*abstract[^"]*"[^>]*>(.{0,600})', s):
+              print('DIV', m.group(0)[:700].replace('\n', ' '))
+              break
+          m = re.search(r'(?is)<meta[^>]+(name|property)="(og:)?description"[^>]+content="([^"]{0,400})', s)
+          print('META', m.group(3) if m else None)
           PY
           done
-          p "https://www.ecva.net/papers.php"
-          grep -o 'eccv_20[0-9][0-9]' /tmp/out | sort | uniq -c
-          p "https://papers.nips.cc/paper_files/paper/2025"
-          grep -c 'hash' /tmp/out; grep -m3 -n 'Abstract' /tmp/out
