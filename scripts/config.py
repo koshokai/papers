@@ -1,0 +1,145 @@
+"""论文速刷的抓取配置：会议来源、主题关键词、细分标签。
+
+改完关键词后推送到仓库即可：工作流会用缓存重新分类，不需要重新下载。
+所有正则都对「标题 + 摘要 + 关键词」做不区分大小写的匹配。
+"""
+
+# ---------------------------------------------------------------- 会议来源
+# cvf:     openaccess.thecvf.com 上的会议名（论文列表、PDF、摘要）
+# virtual: 会议官网（站点, 数据名），提供录用列表、Oral/Spotlight/Highlight 状态，部分带摘要
+# cv:      True 表示纯视觉会议；ICLR/NeurIPS/ICML 里的大模型论文还要求和视觉相关
+# 想加新的会议（比如 CVPR 2027 出来后），照着格式加一行即可，排在前面的显示在前面。
+VENUES = [
+    {"key": "NeurIPS2026", "name": "NeurIPS 2026", "virtual": ("https://neurips.cc", "neurips-2026"),
+     "date": "2026-12-06", "cv": False},
+    {"key": "ECCV2026", "name": "ECCV 2026", "virtual": ("https://eccv.ecva.net", "eccv-2026"),
+     "date": "2026-09-08", "cv": True},
+    {"key": "ICML2026", "name": "ICML 2026", "virtual": ("https://icml.cc", "icml-2026"),
+     "date": "2026-07-06", "cv": False},
+    {"key": "CVPR2026", "name": "CVPR 2026", "cvf": "CVPR2026", "virtual": ("https://cvpr.thecvf.com", "cvpr-2026"),
+     "date": "2026-06-03", "cv": True},
+    {"key": "ICLR2026", "name": "ICLR 2026", "virtual": ("https://iclr.cc", "iclr-2026"),
+     "date": "2026-04-23", "cv": False},
+    {"key": "WACV2026", "name": "WACV 2026", "cvf": "WACV2026", "date": "2026-03-06", "cv": True},
+    {"key": "NeurIPS2025", "name": "NeurIPS 2025", "virtual": ("https://neurips.cc", "neurips-2025"),
+     "date": "2025-12-02", "cv": False},
+    {"key": "ICCV2025", "name": "ICCV 2025", "cvf": "ICCV2025", "virtual": ("https://iccv.thecvf.com", "iccv-2025"),
+     "date": "2025-10-19", "cv": True},
+]
+# 每次运行最多补抓多少篇摘要（第一次运行需要的多，会分几天补完）
+ABSTRACT_BUDGET = 12000
+
+# arXiv：每天抓 cs.CV（含交叉投稿）的最新论文，再加几条跨分类的定向检索
+ARXIV_LOOKBACK_DAYS = 10        # 平时每次回看多少天（偶尔失败也能补上）
+ARXIV_FIRST_RUN_DAYS = 30       # 第一次运行回看多少天
+ARXIV_KEEP_DAYS = 120           # 预印本在页面上保留多少天（已录用的会一直保留）
+ARXIV_EXTRA_QUERIES = [         # 不在 cs.CV 里、但和你方向相关的论文（arXiv 检索语法）
+    'abs:panoramic OR abs:panorama OR abs:omnidirectional OR abs:equirectangular OR ti:360',
+    'abs:"depth estimation" OR abs:"stereo matching" OR abs:"depth completion"',
+]
+
+# ---------------------------------------------------------------- 主题
+# 每条规则 (正则, 权重)。标题命中得 3×权重，摘要里每出现一次得 1×权重（同一条规则最多算 2 次），
+# 总分 ≥ threshold 归入该主题。正则默认不区分大小写，(?-i:...) 里的部分区分大小写（用于缩写）。
+TOPICS = {
+    "mllm": {
+        "name": "大模型×视觉",
+        "threshold": 3,
+        "rules": [
+            (r"\bmulti-?modal large language models?\b", 3),
+            (r"(?-i:\b(?:M|V|LV|MM)?LLMs?\b|\b(?:V|LV)LMs?\b|\bLMMs?\b)", 2),
+            (r"\blarge (language|vision[- ]language|multimodal) models?\b", 2),
+            (r"\bvision[- ]language models?\b", 2),
+            (r"\bvision[- ]language[- ]action\b|(?-i:\bVLAs?\b)", 2),
+            (r"\blarge (multi-?modal|vision) models?\b", 2),
+            (r"\b(GPT-?4o?|GPT-?5|Gemini|Claude|Qwen\d?(\.\d)?-?VL|LLaVA|InternVL|DeepSeek)\b", 1),
+            (r"\bvisual instruction[- ]tuning\b|\binstruction[- ]tun(ed|ing)\b", 1),
+            (r"\bchain[- ]of[- ]thought\b|\breasoning models?\b|\bGRPO\b", 1),
+            (r"\b(multi-?modal|visual|GUI|embodied) agents?\b", 2),
+            (r"\bfoundation models?\b", 1),
+        ],
+    },
+    "depth": {
+        "name": "深度估计",
+        "threshold": 3,
+        "rules": [
+            (r"\bdepth estimat", 3),
+            (r"\b(monocular|metric|relative|video|stereo|multi-?view|self-supervised|zero-shot) depth\b", 3),
+            (r"\bdepth (prediction|completion|map|super-?resolution|foundation|model)s?\b", 2),
+            (r"\bstereo matching\b|\bdisparity estimation\b|\bdisparity\b", 2),
+            (r"\bmulti-?view stereo\b|(?-i:\bMVS\b)", 2),
+            (r"\bDepth ?Anything\b|\bMarigold\b|\bDepthPro\b|\bUniDepth\b|\bMetric3D\b|\bVGGT\b", 3),
+            (r"\bdepth\b", 0.5),  # 单独一个 depth 只算弱信号
+        ],
+    },
+    "pano": {
+        "name": "全景·360°",
+        "threshold": 3,
+        "rules": [
+            (r"\bpanoram", 3),
+            (r"\bomni-?directional\b", 3),
+            (r"\bequirectangular\b|(?-i:\bERP\b)|\bcube-?map\b", 3),
+            (r"\b360(°|-degree| degree|°| ?deg)?\s*(images?|video|views?|panoram|scene|camera|field)", 3),
+            (r"\b360°", 2),
+            (r"\bspherical (images?|cameras?|video|convolution)", 2),
+            (r"\bfish-?eye\b", 1),
+            (r"\bfull field[- ]of[- ]view\b|\bwide field[- ]of[- ]view\b", 1),
+        ],
+    },
+}
+
+# 非纯视觉会议（ICLR/NeurIPS/ICML）里的大模型论文必须同时命中这些视觉词，否则太多纯 NLP 论文
+VISION_GATE = (r"\b(image|images|visual|vision|video|videos|pixel|3D|point clouds?|scene|camera|"
+               r"multi-?modal|depth|segmentation|detection|diffusion|VLM|MLLM|LVLM|embodied|robot)")
+
+# ---------------------------------------------------------------- 细分标签（页面上的小筛选标签）
+SUBTAGS = {
+    "mllm": [
+        ("空间推理", r"\bspatial (reasoning|intelligence|understanding|relation)|\b3D (understanding|reasoning|grounding)\b"),
+        ("视频理解", r"\bvideo (understanding|question|LLM|MLLM|reasoning|language)|\blong[- ]video\b"),
+        ("具身/VLA", r"\bembodied\b|\bvision[- ]language[- ]action\b|\bVLA\b|\brobot(ic|s)? (manipulation|policy|learning)"),
+        ("智能体", r"\bagent(s|ic)?\b|\bGUI\b|\btool[- ]use\b"),
+        ("推理/RL", r"\breinforcement learning\b|\bGRPO\b|\bRLHF\b|\breasoning\b|\bchain[- ]of[- ]thought\b|\bR1\b"),
+        ("幻觉", r"\bhallucinat"),
+        ("高效/Token压缩", r"\btoken (pruning|compression|merging|reduction)|\befficient (inference|MLLM|VLM)|\bvisual tokens?\b"),
+        ("生成/编辑", r"\b(image|video) (generation|editing|synthesis)\b|\bunified (multimodal )?(model|understanding and generation)|\btext-to-(image|video)\b"),
+        ("分割/定位", r"\b(referring|reasoning) segmentation\b|\bvisual grounding\b|\bgrounding\b|\bopen-vocabulary\b"),
+        ("基准/评测", r"\bbenchmark\b"),
+        ("医学", r"\bmedical\b|\bclinical\b|\bradiolog"),
+        ("自动驾驶", r"\bautonomous driving\b|\bdriving\b"),
+    ],
+    "depth": [
+        ("单目", r"\bmonocular\b"),
+        ("度量深度", r"\bmetric depth\b|\bmetric[- ]scale\b|\babsolute depth\b"),
+        ("视频深度", r"\bvideo depth\b|\btemporal(ly)? consisten"),
+        ("立体匹配", r"\bstereo\b|\bdisparity\b"),
+        ("多视图/MVS", r"\bmulti-?view stereo\b|\bMVS\b|\bmulti-?view\b"),
+        ("深度补全", r"\bdepth completion\b|\bsparse depth\b|\bLiDAR\b"),
+        ("扩散/生成式", r"\bdiffusion\b|\bgenerative\b|\bflow matching\b"),
+        ("前馈3D重建", r"\bfeed-?forward\b|\bpoint ?maps?\b|\bDUSt3R\b|\bMASt3R\b|\bVGGT\b|\b3D reconstruction\b"),
+        ("透明/反光", r"\btransparent\b|\bspecular\b|\breflective\b|\bmirror"),
+        ("自监督", r"\bself-supervised\b|\bunsupervised\b"),
+        ("事件/热成像", r"\bevent cameras?\b|\bthermal\b|\binfrared\b|\bradar\b"),
+    ],
+    "pano": [
+        ("全景深度/3D", r"\bdepth\b|\b3D\b|\blayout\b|\breconstruction\b|\bGaussian\b|\bNeRF\b"),
+        ("全景生成", r"\bgenerat|\boutpaint|\bdiffusion\b|\bsynthes"),
+        ("分割/检测", r"\bsegmentation\b|\bdetection\b|\bsaliency\b|\bscene understanding\b"),
+        ("360视频", r"\b360(°|-degree| degree)? video\b|\bomnidirectional video\b|\bpanoramic video\b|\bviewport\b"),
+        ("质量评价/压缩", r"\bquality assessment\b|(?-i:\b(?:O|OD|B)?IQA\b)|\bcompression\b|\bcoding\b|\bsuper-?resolution\b"),
+        ("全景拼接", r"\bstitch"),
+        ("鱼眼/畸变", r"\bfish-?eye\b|\bdistortion\b"),
+        ("大模型", r"\bLLM|\bMLLM|\bVLM|\bvision[- ]language\b"),
+    ],
+}
+
+# arXiv 评论 / journal-ref 里识别「已录用」的会议和期刊
+ACCEPT_VENUES = [
+    "CVPR", "ICCV", "ECCV", "NeurIPS", "NIPS", "ICLR", "ICML", "AAAI", "IJCAI", "WACV", "BMVC", "3DV",
+    "ACM ?MM", "SIGGRAPH Asia", "SIGGRAPH", "ICRA", "IROS", "CoRL", "RSS", "ACL", "EMNLP",
+    "TPAMI", "T-PAMI", "PAMI", "IJCV", "TIP", "TVCG", "TMM", "TCSVT", "RA-L", "RAL", "TOG",
+    "Pattern Analysis and Machine Intelligence", "International Journal of Computer Vision",
+    "Transactions on Image Processing", "Transactions on Visualization and Computer Graphics",
+]
+# 会议数据多久重新检查一次（天）。会议论文发表后基本不变，没必要天天下载
+VENUE_REFRESH_DAYS = 7
