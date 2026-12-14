@@ -32,6 +32,7 @@ from html.parser import HTMLParser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config  # noqa: E402
+import extract  # noqa: E402
 from fetch_papers import ARXIV_API, NS, clean, get, load_doc, log, norm_title, save_doc  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -146,9 +147,19 @@ class ArxivHTML(HTMLParser):
             self.cur_fig = {"imgs": [], "caption": "", "depth": len(self.stack)}
         if tag == "figcaption" and self.cur_fig is not None and self.cap is None:
             self.cap = []
-        if tag in ("h1", "h2", "h3", "h4") and not self.in_bib:
-            self.out.append("\n\n## ")
-        if tag in ("p", "div", "li") and not self.in_bib:
+        if tag in ("h1", "h2", "h3", "h4", "h5", "h6") and not self.in_bib:
+            # h1 = 论文标题，h2 = 章节（含摘要），h3+ = 小节
+            self.out.append("\n\n" + {"h1": "# ", "h2": "## "}.get(tag, "### "))
+            return
+        if self.in_bib:
+            return
+        if tag == "li":
+            self.out.append("\n- ")
+            return
+        if tag == "span" and "ltx_tag_item" in cls:  # 列表项前面的 • / (1)，已经用 "- " 表示
+            self.skip += 1
+            return
+        if tag in ("p", "div") and "li" not in self.stack[-4:-1]:  # 列表项里的段落不换行
             self.out.append("\n")
 
     def handle_endtag(self, tag):
@@ -188,8 +199,9 @@ class ArxivHTML(HTMLParser):
         t = re.sub(r"[ \t\r\f\v]+", " ", t)
         t = re.sub(r"\n\s*\n\s*(\n\s*)+", "\n\n", t)
         t = re.sub(r" *\n *", "\n", t)
-        # 去掉 arXiv 页面上方的导航、反馈框等，从论文标题（第一个 ## 标题）开始
-        m = re.search(r"^## ", t, re.M)
+        t = re.sub(r"^- \n+", "- ", t, flags=re.M)  # 列表项的符号和正文并到一行
+        # 去掉 arXiv 页面上方的导航、反馈框等，从论文标题开始
+        m = re.search(r"^#{1,3} ", t, re.M)
         if m and m.start() < 3000:
             t = t[m.start():]
         t = re.sub(r"^\\paperlogo.*$|^\[\d+mm\].*$", "", t, flags=re.M)
@@ -234,32 +246,23 @@ def pdf_extract(pdf_bytes: bytes, fig_out: str | None):
     import pymupdf  # 只有处理 PDF 时才需要
 
     doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
-    texts, caps = [], []
+    caps = []
     for i, page in enumerate(doc):
-        if i >= 14:
+        if i >= 8:
             break
-        t = page.get_text()
-        texts.append(t)
-        if i < 8:
-            for b in page.get_text("blocks"):
-                txt = b[4].strip()
-                m = CAP_RE.match(txt)
-                if m:
-                    caps.append({"num": int(m.group(2)), "caption": clean(txt[m.end():]), "page": i,
-                                 "rect": pymupdf.Rect(b[:4])})
-        if re.search(r"\n\s*References\s*\n", t) and i >= 4:
-            break
-    text = "\n".join(texts)
-    cut = re.search(r"\n\s*References\s*\n", text)
-    if cut and cut.start() > len(text) * 0.5:
-        text = text[:cut.start()]
+        for b in page.get_text("blocks"):
+            txt = b[4].strip()
+            m = CAP_RE.match(txt)
+            if m:
+                caps.append({"num": int(m.group(2)), "caption": clean(txt[m.end():]), "page": i,
+                             "rect": pymupdf.Rect(b[:4])})
+    text = extract.pdf_to_text(doc)
     seen, uniq = set(), []
     for c in caps:  # 同一张图的图注只留第一次出现的
         if c["num"] not in seen:
             seen.add(c["num"])
             uniq.append(c)
     chosen = pick_figure(uniq)
-    teaser = pick_teaser(uniq, chosen)
 
     def crop(c, suffix):
         if not c:
@@ -274,7 +277,7 @@ def pdf_extract(pdf_bytes: bytes, fig_out: str | None):
             log("   crop failed:", e)
         return None
 
-    return re.sub(r"[ \t]+", " ", text), crop(chosen, "arch"), crop(teaser, "teaser")
+    return text, crop(chosen, "arch"), None
 
 
 def crop_figure(page, cap, out_path):
@@ -349,10 +352,17 @@ def crop_figure(page, cap, out_path):
         clip = pymupdf.Rect(x0, top, x1, cap.y0 - 1)
     if clip.height < 50 or clip.width < 120:
         return None
-    zoom = min(2.5, 1400 / max(clip.width, 1))
+    zoom = min(2.5, 1200 / max(clip.width, 1))
     pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), clip=clip)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    pix.save(out_path, jpg_quality=72)
+    try:  # WebP 比 JPEG 小一半左右
+        import io
+
+        from PIL import Image
+        out_path = os.path.splitext(out_path)[0] + ".webp"
+        Image.open(io.BytesIO(pix.tobytes("png"))).save(out_path, "WEBP", quality=70, method=6)
+    except ImportError:
+        pix.save(out_path, jpg_quality=72)
     return out_path
 
 
@@ -586,9 +596,26 @@ def annotate(doc: dict, digests: dict):
     n = 0
     for p in doc["papers"]:
         d = digests.get(p["id"]) or by_title.get(norm_title(p["t"]))
-        for k in ("cat", "about", "innov", "dg", "fg", "lv"):
+        for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt"):
             p.pop(k, None)
         if not d:
+            continue
+        if d.get("ver") == "mt":
+            names = config.TOPICS
+            tp = [names[t]["name"] for t in p.get("tp", []) if t in names]
+            subs = [x.split(":", 1)[1] for x in p.get("sub", [])][:2]
+            p["cat"] = " › ".join(tp[:1] + ([" · ".join(subs)] if subs else []))
+            p["about"] = (d.get("about") or {}).get("zh", "")
+            p["innov"] = [x["zh"] for x in d.get("contrib", [])[:4] if x.get("zh")]
+            p["dg"] = d["_file"][:-5]
+            p["mt"] = 1
+            if d.get("fig"):
+                p["fg"] = 1
+            if not p["about"]:
+                for k in ("cat", "about", "innov", "dg", "mt", "fg"):
+                    p.pop(k, None)
+                continue
+            n += 1
             continue
         p["cat"], p["about"] = d.get("cat", ""), d.get("about", "")
         # 卡片上只放创新点的小标题 + 说明（旧版解读是纯字符串）
@@ -623,10 +650,132 @@ def priority(p: dict, today: str) -> float:
     return s + p.get("sc", 0) * 0.5
 
 
+# ------------------------------------------------------------------ 免费速览：摘原文 + 机器翻译
+BCFG = config.BRIEF
+
+
+def brief_texts(p: dict, pr: dict) -> tuple[dict, list[str]]:
+    """抽取要翻译的英文，返回 (结构, 英文段落列表)；结构里用下标指向英文段落。"""
+    ex = extract.extract(pr["text"], p.get("ab", ""))
+    en: list[str] = []
+
+    def slot(t):
+        t = (t or "").strip()
+        if not t:
+            return None
+        en.append(t)
+        return len(en) - 1
+
+    m = ex.get("method") or {}
+    plan = {
+        "about": slot(ex["about"]),
+        "abs": slot(ex["abstract"]),
+        "contrib": [slot(x) for x in ex["contrib"]],
+        "method": {"title": m.get("title", ""), "paras": [slot(x) for x in m.get("paras", [])],
+                   "parts": [slot(x) for x in m.get("parts", [])]},
+        "concl": [slot(x) for x in ex["concl"]],
+        "limits": [slot(x) for x in ex["limits"]],
+        "fig": slot(extract.clean((pr.get("fig") or {}).get("caption", ""))),
+        "teaser": slot(extract.clean((pr.get("teaser") or {}).get("caption", ""))),
+    }
+    return plan, en
+
+
+def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str]) -> dict:
+    bi = lambda i: {"en": en[i], "zh": zh[i]} if i is not None else None  # noqa: E731
+    lst = lambda ids: [bi(i) for i in ids if i is not None]  # noqa: E731
+    rec = {
+        "id": p["id"], "t": p["t"], "ver": "mt", "src": pr["source"], "model": config.TRANSLATE["model"],
+        "at": dt.date.today().isoformat(),
+        "about": bi(plan["about"]) or {},
+        "abs_zh": zh[plan["abs"]] if plan["abs"] is not None else "",
+        "contrib": lst(plan["contrib"]),
+        "method": {"title": plan["method"]["title"], "paras": lst(plan["method"]["paras"]),
+                   "parts": lst(plan["method"]["parts"])},
+        "concl": lst(plan["concl"]),
+        "limits": lst(plan["limits"]),
+    }
+    for key in ("fig", "teaser"):
+        f = pr.get(key)
+        if f and fig_srcs(f):
+            rec[key] = {"num": f["num"], "cap": f["caption"], "imgs": fig_srcs(f),
+                        "cap_zh": zh[plan[key]] if plan[key] is not None else ""}
+    return rec
+
+
+def run_brief(doc: dict, todo: list[dict], dry_run: int) -> int:
+    import mt
+
+    t_end = time.time() + BCFG["time_budget_min"] * 60
+    searches = BCFG["arxiv_title_search"]
+    done = 0
+    stats: dict[str, int] = {}
+    for k in range(0, len(todo), 24):
+        if time.time() > t_end:
+            log(f"   到达时间上限，本次处理 {done} 篇，剩下的下次继续")
+            break
+        chunk = todo[k:k + 24]
+        for p in chunk:  # 会议论文没有 arXiv 链接：按标题找 arXiv 版（拿全文和原图）
+            if not p.get("l", {}).get("arxiv") and searches > 0:
+                searches -= 1
+                aid = arxiv_by_title(p["t"])
+                time.sleep(3.1)
+                if aid:
+                    p["_aid"] = aid
+        t0 = time.time()
+        with cf.ThreadPoolExecutor(BCFG["workers"]) as ex:
+            preps = list(ex.map(prepare, chunk))
+        t1 = time.time()
+        plans = [brief_texts(p, pr) for p, pr in zip(chunk, preps)]
+        flat = [t for _, en in plans for t in en]
+        zh_flat = mt.translate(flat) if flat else []
+        t2 = time.time()
+        pos = 0
+        for p, pr, (plan, en) in zip(chunk, preps, plans):
+            zh = zh_flat[pos:pos + len(en)]
+            pos += len(en)
+            rec = brief_record(p, pr, plan, en, zh)
+            stats[pr["source"]] = stats.get(pr["source"], 0) + 1
+            if dry_run:
+                log(f"-- {p['t'][:90]}\n   来源 {pr['source']}  图 {(rec.get('fig') or {}).get('num')}  "
+                    f"贡献点 {len(rec['contrib'])}  方法段 {len(rec['method']['paras'])}  小节 {len(rec['method']['parts'])}  "
+                    f"结论 {len(rec['concl'])}  局限 {len(rec['limits'])}")
+                for key in ("about",):
+                    if rec[key]:
+                        log(f"   [一句话] {rec[key]['en'][:160]}\n            {rec[key]['zh'][:120]}")
+                for x in rec["contrib"][:3]:
+                    log(f"   [贡献] {x['en'][:160]}\n          {x['zh'][:120]}")
+                for x in rec["method"]["paras"][:1]:
+                    log(f"   [方法] {x['en'][:200]}\n          {x['zh'][:150]}")
+                log(f"   [小节] {' / '.join(x['zh'] + '(' + x['en'] + ')' for x in rec['method']['parts'][:6])}")
+                for x in rec["limits"][:1]:
+                    log(f"   [局限] {x['en'][:160]}\n          {x['zh'][:120]}")
+                if rec.get("fig"):
+                    log(f"   [图注] {rec['fig']['cap_zh'][:150]}  {rec['fig']['imgs'][0][-60:]}")
+                log(f"   [摘要] {rec['abs_zh'][:200]}")
+            else:
+                save_json(digest_path(p["id"]), rec, indent=1)
+            done += 1
+        log(f"   已处理 {done}/{len(todo)}（下载 {t1 - t0:.0f}s，翻译 {len(flat)} 段 {t2 - t1:.0f}s）{stats}")
+    return done
+
+
+def clean_figs(digests: dict):
+    """删掉已经没有任何解读在用的截图（待取回批次里的保留）。"""
+    used = {img for d in digests.values() for k in ("fig", "teaser") for img in (d.get(k) or {}).get("imgs", [])}
+    for item in (load_json(PENDING, {}) or {}).get("items", {}).values():
+        used.update(s for k in ("fig", "teaser") for s in fig_srcs(item.get(k)))
+    if os.path.isdir(FIG_DIR):
+        for fn in os.listdir(FIG_DIR):
+            if f"figs/{fn}" not in used:
+                os.remove(os.path.join(FIG_DIR, fn))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", type=int, default=0, help="不调用模型，测试 N 篇的正文/截图提取")
     ap.add_argument("--limit", type=int, default=None, help="覆盖 per_run")
+    ap.add_argument("--minutes", type=float, default=None, help="速览最多花多少分钟（覆盖 BRIEF.time_budget_min）")
     args = ap.parse_args()
 
     doc = load_doc()
@@ -634,6 +783,30 @@ def main():
         log("没有 data/papers.json")
         return
     digests = load_digests()
+    if not CFG.get("enabled"):
+        today = dt.date.today().isoformat()
+        titles_done = {norm_title(d["t"]) for d in digests.values()}
+        todo = [p for p in doc["papers"] if p["id"] not in digests and norm_title(p["t"]) not in titles_done]
+        todo.sort(key=lambda p: priority(p, today), reverse=True)
+        if args.dry_run:
+            a = [p for p in todo if p["l"].get("arxiv")][: (args.dry_run + 1) // 2]
+            b = [p for p in todo if not p["l"].get("arxiv")][: args.dry_run // 2]
+            todo = a + b
+        else:
+            todo = todo[: args.limit or BCFG["per_run"]]
+        log(f"== 免费速览：待处理 {len(todo)} 篇（已有 {len(digests)} 篇）")
+        if todo:
+            if args.minutes:
+                BCFG["time_budget_min"] = args.minutes
+            run_brief(doc, todo, args.dry_run)
+        if args.dry_run:
+            return
+        digests = load_digests()
+        n = annotate(doc, digests)
+        save_doc(doc)
+        clean_figs(digests)
+        log(f"== papers.json 中 {n} 篇有速览")
+        return
     papers = {p["id"]: p for p in doc["papers"]}
     titles_done = {norm_title(d["t"]) for d in digests.values()}
     key = os.environ.get("ANTHROPIC_API_KEY") if CFG.get("enabled") else None
@@ -785,13 +958,8 @@ def main():
     n = annotate(doc, digests)
     save_doc(doc)
     # 清理已经不在任何解读里的截图
-    used = {img for d in digests.values() for k in ("fig", "teaser") for img in (d.get(k) or {}).get("imgs", [])}
-    for item in (load_json(PENDING, {}) or {}).get("items", {}).values():
-        used.update(s for k in ("fig", "teaser") for s in fig_srcs(item.get(k)))
-    if os.path.isdir(FIG_DIR) and not args.dry_run:
-        for fn in os.listdir(FIG_DIR):
-            if f"figs/{fn}" not in used:
-                os.remove(os.path.join(FIG_DIR, fn))
+    if not args.dry_run:
+        clean_figs(digests)
     log(f"== papers.json 中 {n} 篇有解读")
 
 

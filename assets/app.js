@@ -244,7 +244,7 @@
     const n = S.list.length;
     const newCount = S.baseline ? baseList().filter(isNew).length : 0;
     const nd = S.list.filter((p) => p.about).length;
-    const parts = [`<span><b>${n}</b> 篇${nd ? `（${nd} 篇有中文解读）` : ""}</span>`];
+    const parts = [`<span><b>${n}</b> 篇${nd ? `（${nd} 篇有中文速览）` : ""}</span>`];
     if (S.view !== "stars" && S.baseline) {
       parts.push(newCount ? `<span>自上次访问新增 <b>${newCount}</b> 篇${S.onlyNew ? "" : ` · <button class="link" data-act="only-new">只看新增</button>`}</span>`
         : `<span>自上次访问没有新论文</span>`);
@@ -331,10 +331,10 @@
     const innov = prefs.innov !== "hide" && (p.innov || []).length
       ? `<ul class="innov">${p.innov.map((x) => { const [h, d] = splitInnov(x); return `<li>${h ? `<b>${hilite(h)}</b>` : ""}${hilite(d)}</li>`; }).join("")}</ul>` : "";
     return `<div class="brief">
-        <div class="cat-line">${p.lv ? `<span class="lv ${LV_CLS[p.lv] || ""}">${esc(p.lv)}</span>` : ""}<span class="cat">${catPath(p.cat)}</span></div>
-        <div class="about">${hilite(p.about)}</div>
+        ${p.lv || !p.mt ? `<div class="cat-line">${p.lv ? `<span class="lv ${LV_CLS[p.lv] || ""}">${esc(p.lv)}</span>` : ""}<span class="cat">${catPath(p.cat)}</span></div>` : ""}
+        <div class="about">${p.mt ? `<span class="mt-tag" title="摘自原文，机器翻译">机翻</span>` : ""}${hilite(p.about)}</div>
         ${innov}
-        <button class="more-btn" data-act="detail">阅读解读<span class="muted">：精髓 · ${p.fg ? "网络图 · " : ""}方法 · 实验 · 中英摘要</span> →</button>
+        <button class="more-btn" data-act="detail">${p.mt ? `速览<span class="muted">：${p.fg ? "网络图 · " : ""}创新点 · 方法 · 结论 · 中文摘要</span>` : `阅读解读<span class="muted">：精髓 · ${p.fg ? "网络图 · " : ""}方法 · 实验 · 中英摘要</span>`} →</button>
       </div>`;
   }
 
@@ -422,6 +422,49 @@
     return { toc, html: `${head}${body}<footer class="r-foot">${kw}<p class="muted">由 ${esc(d.model || "Claude")} 根据${SRC_NAME[d.src] || "论文"}${d.at ? `于 ${esc(d.at)} ` : ""}生成，可能有误，以原文为准。</p></footer>` };
   }
 
+  // 免费速览：作者原话的机器翻译，每段都能对照英文
+  const bi = (x, tag = "p") => x && x.zh ? `<${tag} class="bi"><span class="zh">${esc(x.zh)}</span><span class="en" lang="en">${esc(x.en)}</span></${tag}>` : "";
+  function readerMtHtml(p, d) {
+    const L = p.l || {};
+    const S_ = [];
+    const add = (id, title, html) => { if (html) S_.push([id, title, html]); };
+    const m = d.method || {};
+    add("contrib", "创新点", (d.contrib || []).length
+      ? `<p class="note">作者在引言里列出的贡献</p><ol class="innov-list">${d.contrib.map((x) => `<li>${bi(x)}</li>`).join("")}</ol>` : "");
+    const fig = d.fig ? figureHtml(d.fig, d.fig.cap_zh, "网络结构图", "wide") : "";
+    const parts = (m.parts || []).length
+      ? `<h4 class="sub">方法由这几部分组成</h4><ol class="parts">${m.parts.map((x) => `<li>${bi(x, "span")}</li>`).join("")}</ol>` : "";
+    add("method", "方法", [fig, (m.paras || []).map((x) => bi(x)).join(""), parts].join("")
+      + (m.title && (fig || (m.paras || []).length) ? `<p class="note">摘自原文「${esc(m.title)}」一节的开头</p>` : ""));
+    add("concl", "结论", (d.concl || []).map((x) => bi(x)).join(""));
+    add("limits", "局限", (d.limits || []).length ? `<ul class="plain">${d.limits.map((x) => `<li>${bi(x, "span")}</li>`).join("")}</ul>` : "");
+    const ab = p.ab || "";
+    add("abstract", "摘要", (d.abs_zh || ab) ? `<div class="abs-tabs" role="tablist">
+        <button data-abs="zh" class="on">中文</button><button data-abs="en">English</button><button data-abs="both">对照</button></div>
+      <div class="abs-body mode-zh"><div class="zh">${paras(d.abs_zh)}</div><div class="en" lang="en">${paras(ab)}</div></div>` : "");
+
+    const venue = p.src === "venue" ? `${esc(p.v)}${p.st ? ` · ${esc(p.st)}` : ""}` : p.v ? `已录用 ${esc(p.v)}` : `arXiv ${esc(p.d)}`;
+    const links = [];
+    const pdf = pdfOf(p);
+    if (pdf) links.push(`<a href="${esc(pdf)}" target="_blank" rel="noopener">PDF</a>`);
+    if (L.arxiv) links.push(`<a href="${esc(L.arxiv)}" target="_blank" rel="noopener">arXiv</a>`);
+    if (L.code) links.push(`<a href="${esc(L.code)}" target="_blank" rel="noopener">代码</a>`);
+    if (L.project) links.push(`<a href="${esc(L.project)}" target="_blank" rel="noopener">项目页</a>`);
+    if (L.openreview) links.push(`<a href="${esc(L.openreview)}" target="_blank" rel="noopener">OpenReview</a>`);
+    const head = `<header class="r-head">
+        <div class="cat-line"><span class="cat">${catPath(p.cat)}</span></div>
+        <h1 lang="en">${esc(p.t)}</h1>
+        <div class="r-meta"><span>${venue}</span><span>${esc(authorsLine(p.au))}</span></div>
+        <div class="r-links">${links.join("")}</div>
+        ${d.about && d.about.zh ? `<div class="tldr-box"><div class="label">这是关于</div>${bi(d.about, "div")}</div>` : ""}
+        ${figureHtml(d.teaser, d.teaser && d.teaser.cap_zh, "一图速览", "teaser")}
+      </header>`;
+    const toc = S_.map(([id, t], i) => `<a href="#r-${id}" data-toc="${id}"><span>${String(i + 1).padStart(2, "0")}</span>${t}</a>`).join("");
+    const body = S_.map(([id, t, h], i) => `<section id="r-${id}" class="r-sec"><h2><span class="no">${String(i + 1).padStart(2, "0")}</span>${t}</h2>${h}</section>`).join("");
+    const src = { "arxiv-html": "arXiv 全文", pdf: "PDF", abstract: "摘要（没拿到全文）" }[d.src] || "原文";
+    return { toc, html: `${head}${body}<footer class="r-foot"><p class="muted">内容摘自${src}，由开源模型 ${esc(d.model || "")} 机器翻译${d.at ? `（${esc(d.at)}）` : ""}。翻译可能生硬，点上方「中英对照」或看原文。</p></footer>` };
+  }
+
   const R = { id: null, seq: 0 };
   function readerList() { return S.list.filter((p) => p.about); }
   async function openReader(id, push = true) {
@@ -431,6 +474,9 @@
     R.id = id;
     const el = $("#reader");
     el.hidden = false;
+    el.classList.toggle("show-en", !!prefs.showEn);
+    $("#r-en").classList.toggle("on", !!prefs.showEn);
+    $("#r-en").hidden = !p.mt;
     document.body.classList.add("reading");
     if (push && location.hash !== `#read=${encodeURIComponent(id)}`) history.pushState({ read: id }, "", `#read=${encodeURIComponent(id)}`);
     $("#r-body").innerHTML = `<p class="muted r-loading">加载中…</p>`;
@@ -440,7 +486,7 @@
     try {
       const [d] = await Promise.all([loadDigest(p), loadAbs(p)]);
       if (seq !== R.seq) return;
-      const { toc, html } = readerHtml(p, d);
+      const { toc, html } = d.ver === "mt" ? readerMtHtml(p, d) : readerHtml(p, d);
       $("#r-body").innerHTML = html;
       $("#r-toc").innerHTML = toc;
       spy();
@@ -494,6 +540,10 @@
       else if (t.closest("[data-r=prev]")) stepReader(-1);
       else if (t.closest("[data-r=next]")) stepReader(1);
       else if (t.closest("[data-r=star]")) { toggleStar(R.id); updateReaderBar(); }
+      else if (t.closest("[data-r=en]")) {
+        prefs.showEn = !prefs.showEn; savePrefs();
+        el.classList.toggle("show-en", prefs.showEn); t.closest("button").classList.toggle("on", prefs.showEn);
+      }
       else if (t.closest("[data-abs]")) {
         const b = t.closest("[data-abs]"), box = b.parentElement.nextElementSibling;
         b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
