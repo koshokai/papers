@@ -68,10 +68,13 @@ def save_json(path, obj, indent=None):
 
 # ------------------------------------------------------------------ 网络结构图的挑选
 FIG_KEYS = [
-    (r"\boverview\b|\boverall\b", 4), (r"\barchitecture\b", 4), (r"\bpipeline\b", 4), (r"\bframework\b", 4),
+    (r"\boverview\b", 4), (r"\barchitecture\b", 4), (r"\bpipeline\b", 4), (r"\bframework\b", 4),
     (r"\bour (method|model|approach|network)\b|\bproposed\b", 2), (r"\bnetwork\b", 2), (r"\billustration\b", 1),
     (r"\bmodule\b|\bblock\b|\bdesign\b", 1),
     (r"\bcomparison\b|\bqualitative\b|\bvisuali[sz]ation\b|\bresults?\b|\bexamples?\b|\bfailure\b", -3),
+    (r"\boutperform|\bablation\b|\bexploration\b|\bvs\.?\s|\bversus\b|\bperformance\b|\bstatistics\b|\bdistribution\b", -3),
+    (r"\b(data|dataset|benchmark)\b.{0,30}\b(construction|curation|generation|collection|annotation|pipeline)\b"
+     r"|\b(construction|curation|annotation) pipeline\b", -3),
 ]
 
 
@@ -90,7 +93,7 @@ def pick_teaser(figs: list[dict], arch):
 
 def pick_figure(figs: list[dict]):
     """figs: [{num, caption, ...}] → 最像网络结构/流程图的一张；都不像就返回 None。"""
-    best, best_s = None, 1.9
+    best, best_s = None, 2.9
     for f in figs[:10]:
         s = fig_score(f["caption"], f["num"])
         if s > best_s:
@@ -185,6 +188,11 @@ class ArxivHTML(HTMLParser):
         t = re.sub(r"[ \t\r\f\v]+", " ", t)
         t = re.sub(r"\n\s*\n\s*(\n\s*)+", "\n\n", t)
         t = re.sub(r" *\n *", "\n", t)
+        # 去掉 arXiv 页面上方的导航、反馈框等，从论文标题（第一个 ## 标题）开始
+        m = re.search(r"^## ", t, re.M)
+        if m and m.start() < 3000:
+            t = t[m.start():]
+        t = re.sub(r"^\\paperlogo.*$|^\[\d+mm\].*$", "", t, flags=re.M)
         return t.strip()
 
 
@@ -205,7 +213,8 @@ def fetch_arxiv_html(aid: str):
         p.feed(body)
     except Exception:  # noqa: BLE001
         return None
-    base = urllib.parse.urljoin(final, p.base) if p.base else final.rstrip("/") + "/"
+    # 和浏览器一样解析相对路径：页面是 /html/2411.15867（无斜杠），图片写成 2411.15867v3/x1.png
+    base = urllib.parse.urljoin(final, p.base) if p.base else final
     figs = []
     for f in p.figs:
         m = re.match(r"\s*(?:Figure|Fig\.?)\s*(\d+)\s*[:.]?\s*", f["caption"], re.I)
@@ -708,6 +717,20 @@ def main():
                 t = pr.get("teaser")
                 if t:
                     log(f"   Figure 1: {t['caption'][:100]}  {fig_srcs(t)}")
+                for u in fig_srcs(fig)[:1]:
+                    if u.startswith("http"):
+                        try:
+                            get(u, timeout=30, tries=1)
+                            log("   原图地址可以访问")
+                        except Exception as e:  # noqa: BLE001
+                            log("   原图地址打不开:", e)
+                    else:
+                        import base64
+                        import pymupdf
+                        pix = pymupdf.Pixmap(os.path.join(ROOT, u))
+                        while pix.width > 700:
+                            pix.shrink(1)
+                        log("   THUMB " + u + " " + base64.b64encode(pix.tobytes("jpeg", jpg_quality=60)).decode())
                 params = build_params(p, pr)
                 imgs = [c for c in params["messages"][0]["content"] if c["type"] == "image"]
                 log(f"   送给模型的图片 {len(imgs)} 张，约 {sum(len(c['source']['data']) for c in imgs) // 1365} KB")
