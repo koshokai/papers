@@ -36,6 +36,7 @@ ARXIV_KEEP_DAYS = 120           # 预印本在页面上保留多少天（已录�
 ARXIV_EXTRA_QUERIES = [         # 不在 cs.CV 里、但和你方向相关的论文（arXiv 检索语法）
     'abs:panoramic OR abs:panorama OR abs:omnidirectional OR abs:equirectangular OR ti:360',
     'abs:"depth estimation" OR abs:"stereo matching" OR abs:"depth completion"',
+    'abs:"world model" OR abs:"world models" OR abs:"world simulator" OR ti:"world model"',
 ]
 
 # ---------------------------------------------------------------- 主题
@@ -86,9 +87,24 @@ TOPICS = {
             (r"\bfull field[- ]of[- ]view\b|\bwide field[- ]of[- ]view\b", 1),
         ],
     },
+    "world": {
+        "name": "世界模型",
+        "threshold": 4,  # 摘要里只顺带提一次 world model 不算
+        "rules": [
+            (r"\bworld[- ]models?\b", 3),
+            (r"\bworld (simulators?|simulation|foundation models?)\b|\bgenerative (world|simulator|game engine)s?\b", 3),
+            (r"\b(interactive|playable|controllable|action-conditioned) (video|world|game|environment) (generation|models?|simulat)", 3),
+            (r"\bneural (game )?engines?\b|\b(game|driving|robot) (world )?simulat(or|ion) with (video )?diffusion", 2),
+            (r"\b(Genie[- ]?\d?|Cosmos|DreamerV?\d?|V-?JEPA ?\d?|GAIA-?\d|WorldDreamer|DriveDreamer|UniSim)\b", 2),
+            (r"\bvideo (prediction|forecasting)\b|\bfuture (frame|video|scene|occupancy) (prediction|generation|forecasting)", 2),
+            (r"\b(4D|occupancy) (world|forecasting|generation)\b|\bphysical (understanding|plausibility|reasoning|laws?)\b", 1),
+            (r"\b(model-based|latent) (reinforcement learning|planning|dynamics)\b|\blatent dynamics\b", 1),
+            (r"\bembodied\b|\bautonomous driving\b|\brobot(ic|s)? (manipulation|learning|policy)", 0.5),
+        ],
+    },
 }
 
-# 非纯视觉会议（ICLR/NeurIPS/ICML）里的大模型论文必须和视觉相关，否则会混进大量纯 NLP 论文。
+# 非纯视觉会议（ICLR/NeurIPS/ICML）里的大模型、世界模型论文必须和视觉相关，否则会混进大量纯 NLP 论文。
 # 满足任一条即可：会议给的研究领域是视觉/多模态/机器人；标题里有视觉相关词；摘要里多次提到视觉/多模态。
 VISION_AREA = r"vision|multimodal|multi-modal|robot|image|video|3d"
 VISION_GATE = (r"\b(MLLMs?|VLMs?|LVLMs?|LMMs?|VLAs?|vision|visual|visually|images?|videos?|multi-?modal|omni-?modal|"
@@ -134,6 +150,17 @@ SUBTAGS = {
         ("全景拼接", r"\bstitch"),
         ("鱼眼/畸变", r"\bfish-?eye\b|\bdistortion\b"),
         ("大模型", r"\bLLM|\bMLLM|\bVLM|\bvision[- ]language\b"),
+    ],
+    "world": [
+        ("视频生成式", r"\bvideo (generation|diffusion|generative)|\bdiffusion\b|\bautoregressive\b"),
+        ("交互/可控", r"\binteractive\b|\bplayable\b|\baction-conditioned\b|\bcontrollable\b|\bgame\b"),
+        ("自动驾驶", r"\bdriving\b|\bautonomous vehicles?\b|\boccupancy\b"),
+        ("具身/机器人", r"\bembodied\b|\brobot\w*\b|\bmanipulation\b|\bVLA\b|\bpolicy\b"),
+        ("3D/4D 场景", r"\b3D\b|\b4D\b|\bGaussian\b|\bNeRF\b|\bscene generation\b|\bpoint clouds?\b"),
+        ("表征/预测", r"\bJEPA\b|\blatent (space|dynamics)\b|\bself-supervised\b|\brepresentation learning\b|\bprediction\b"),
+        ("物理/推理", r"\bphysic\w*\b|\bcausal\b|\breasoning\b|\bcommonsense\b"),
+        ("强化学习/规划", r"\breinforcement learning\b|\bplanning\b|\bmodel-based\b|\bMPC\b"),
+        ("基准/评测", r"\bbenchmark\b|\bevaluat"),
     ],
 }
 

@@ -3,8 +3,8 @@
   "use strict";
 
   const PAGE = 40;
-  const TOPIC_ORDER = ["mllm", "depth", "pano", "cross"];
-  const TOPIC_NAME = { mllm: "大模型×视觉", depth: "深度估计", pano: "全景·360°", cross: "交叉" };
+  const TOPIC_ORDER = ["mllm", "world", "depth", "pano", "cross"];
+  const TOPIC_NAME = { mllm: "大模型×视觉", world: "世界模型", depth: "深度估计", pano: "全景·360°", cross: "交叉" };
   const VIEW_KEYS = ["feed", "venue", "arxiv", "stars", "trends"];
 
   // ------------------------------------------------------------ 本地存储
@@ -170,7 +170,7 @@
   function compute() {
     const base = baseList().filter(passCommon);
     // 主题计数
-    const tc = { all: base.length, mllm: 0, depth: 0, pano: 0, cross: 0 };
+    const tc = { all: base.length, mllm: 0, world: 0, depth: 0, pano: 0, cross: 0 };
     for (const p of base) {
       for (const t of p.tp || []) tc[t] = (tc[t] || 0) + 1;
       if ((p.tp || []).length >= 2) tc.cross++;
@@ -584,6 +584,7 @@
     mllm: ["mllm", "mllms", "llm", "llms", "vlm", "vlms", "lvlm", "lvlms", "vision-language", "multimodal large", "large language", "large vision-language"],
     depth: ["depth", "estimation", "depth estimation"],
     pano: ["panoramic", "panorama", "panoramas", "360", "360deg", "omnidirectional", "360-degree"],
+    world: ["world", "model", "models", "world model", "world models"],
   };
   function topTerms(papers, k = 18, topic = null) {
     const stop = new Set(TOPIC_STOP[topic] || []);
@@ -656,9 +657,9 @@
         <div class="v">${a}</div><div class="d">近 7 天 arXiv 新论文${delta == null ? "" : ` · 比前一周 ${delta >= 0 ? "+" : ""}${delta}%`}</div></div>`;
     };
     let html = `<section class="panel"><h2>近况</h2><p class="desc">arXiv 每周新论文数（按提交日期）。点任意条目可跳到对应筛选。</p>
-      <div class="kpis">${["mllm", "depth", "pano"].map(kpi).join("")}</div></section>`;
+      <div class="kpis">${["mllm", "world", "depth", "pano"].map(kpi).join("")}</div></section>`;
 
-    for (const t of ["mllm", "depth", "pano"]) {
+    for (const t of ["mllm", "world", "depth", "pano"]) {
       const color = topicColor(t);
       const has = (p) => (p.tp || []).includes(t);
       const tv = ven.filter(has), ta = arx.filter(has);

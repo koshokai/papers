@@ -153,7 +153,7 @@ def classify(title: str, abstract: str, keywords: str = "", cv_venue: bool = Tru
                 s += 3 * w
             s += w * min(len(rx.findall(body)), 2)
         if s >= threshold:
-            if k == "mllm" and not cv_venue and not vision_related(title, abstract, area):
+            if k in ("mllm", "world") and not cv_venue and not vision_related(title, abstract, area):
                 continue
             topics.append(k)
             scores[k] = s
