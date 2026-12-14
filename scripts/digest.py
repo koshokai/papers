@@ -681,11 +681,16 @@ def brief_texts(p: dict, pr: dict) -> tuple[dict, list[str]]:
     return plan, en
 
 
+def mt_model_name() -> str:
+    t = config.TRANSLATE
+    return t["gguf_file"].removesuffix(".gguf") if t["backend"] == "llm" else t["marian_model"]
+
+
 def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str]) -> dict:
     bi = lambda i: {"en": en[i], "zh": zh[i]} if i is not None else None  # noqa: E731
     lst = lambda ids: [bi(i) for i in ids if i is not None]  # noqa: E731
     rec = {
-        "id": p["id"], "t": p["t"], "ver": "mt", "src": pr["source"], "model": config.TRANSLATE["model"],
+        "id": p["id"], "t": p["t"], "ver": "mt", "src": pr["source"], "model": mt_model_name(),
         "at": dt.date.today().isoformat(),
         "about": bi(plan["about"]) or {},
         "abs_zh": zh[plan["abs"]] if plan["abs"] is not None else "",
@@ -734,6 +739,8 @@ def run_brief(doc: dict, todo: list[dict], dry_run: int) -> int:
         zh_all = mt.translate_papers([en for _, en in plans])
         n_seg = sum(len(en) for _, en in plans)
         t2 = time.time()
+        log(f"   本批 {len(chunk)} 篇：取全文 {t1 - t0:.0f}s，翻译 {n_seg} 段 "
+            f"{sum(len(x) for _, en in plans for x in en)} 字符 {t2 - t1:.0f}s")
         for p, pr, (plan, en), zh in zip(chunk, preps, plans, zh_all):
             if en and not any(zh):
                 log("   翻译失败，跳过：", p["t"][:60])
