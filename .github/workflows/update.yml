@@ -74,19 +74,11 @@ jobs:
           if [ ! -f ~/models/"$GGUF_FILE" ]; then
             curl -sSfL -o ~/models/"$GGUF_FILE" "$GGUF_URL"
           fi
-          if [ -z "$(find ~/models/llama -name llama-server -type f 2>/dev/null)" ]; then
-            url=$(gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[] | select(.name | test("bin-ubuntu-x64\\.(zip|tar\\.gz)$")) | .browser_download_url' | head -1)
-            echo "llama.cpp: $url"
-            curl -sSfL -o /tmp/llama.pkg "$url"
-            mkdir -p ~/models/llama
-            case "$url" in *.zip) unzip -q /tmp/llama.pkg -d ~/models/llama ;; *) tar -xzf /tmp/llama.pkg -C ~/models/llama ;; esac
-          fi
-          bin=$(find ~/models/llama -name llama-server -type f | head -1)
-          chmod +x "$bin"
-          export LD_LIBRARY_PATH="$(dirname "$bin"):$LD_LIBRARY_PATH"
-          nohup "$bin" -m ~/models/"$GGUF_FILE" -c 16384 -np 2 -t "$(nproc)" --port 8080 > llama.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8080/health >/dev/null && break; sleep 2; done
-          curl -sf http://127.0.0.1:8080/health && echo " 翻译模型已就绪" || (tail -30 llama.log; exit 1)
+          # llama.cpp 官方的 CPU 版推理服务镜像
+          docker run -d --name llama -p 8080:8080 -v ~/models:/models ghcr.io/ggml-org/llama.cpp:server \
+            -m /models/"$GGUF_FILE" -c 16384 -np 2 -t "$(nproc)" --host 0.0.0.0 --port 8080
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8080/health >/dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:8080/health && echo " 翻译模型已就绪" || (docker logs --tail 40 llama; exit 1)
 
       - name: 抓取并分类论文
         if: env.SKIP != 'true' && env.BRIEF_ONLY != 'true' && env.DRY_RUN == '0'
