@@ -69,14 +69,38 @@ def _post(zh: str) -> str:
 URL = os.environ.get("LLAMA_URL", "http://127.0.0.1:8080")
 
 
+import threading  # noqa: E402
+
+STATS: dict[str, list] = {}
+_LOCK = threading.Lock()
+
+
 def _chat(messages, schema=None, max_tokens=3000, timeout=600):
     body = {"messages": messages, "temperature": 0.1, "max_tokens": max_tokens, "cache_prompt": True}
     if schema:
         body["response_format"] = {"type": "json_schema", "json_schema": {"schema": schema}}
     req = urllib.request.Request(URL + "/v1/chat/completions", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
+    t0 = time.time()
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())["choices"][0]["message"]["content"]
+        res = json.loads(r.read())
+    tm = res.get("timings") or {}
+    kind = "gist" if schema is GIST_SCHEMA else "titles" if schema else "one" if len(messages) == 2 else "retry"
+    with _LOCK:
+        st = STATS.setdefault(kind, [0, 0, 0, 0.0])
+        st[0] += 1
+        st[1] += int(tm.get("prompt_n", 0))
+        st[2] += int(tm.get("predicted_n", 0))
+        st[3] += time.time() - t0
+    return res["choices"][0]["message"]["content"]
+
+
+def stats_line() -> str:
+    """各类请求的次数 / 输入 token / 输出 token / 累计秒数（并发时会重叠）。"""
+    with _LOCK:
+        out = "  ".join(f"{k}:{v[0]}次 入{v[1]} 出{v[2]} {v[3]:.0f}s" for k, v in STATS.items())
+        STATS.clear()
+    return out
 
 
 SHORT = 90  # 不超过这个长度、且不是完整句子的（小节标题）合并成一次请求
@@ -158,7 +182,7 @@ def _titles(segs: list[str]) -> list[str]:
 GIST_SYSTEM = """你是计算机视觉论文的速读助手。读论文的标题和英文摘要，用简体中文提炼要点，帮读者三秒看懂这篇论文。
 输出 JSON，字段：
 - task：这篇论文研究的具体任务，名词短语，4~14 个字，必须来自这篇摘要本身（例如双目匹配就写双目匹配，视频编辑就写视频编辑），不要套用别的任务名。
-- core：核心做法，一句话，15~50 个字。直接写关键思路（用了什么结构/数据/训练方式、怎么做），不要写「本文」「我们提出了一种」「为了解决……」这类套话；方法名保留英文，放在句首。
+- core：核心做法，写成一句完整的话，20~50 个字，讲清「用什么、怎么做」，句式如「方法名 用 A 做 B，再通过 C 实现 D」（A、B、C、D 换成这篇论文里的真实内容）。只写一个模块名或几个名词堆在一起是不合格的。不要写「本文」「我们提出了一种」「为了解决……」这类套话；方法名保留英文，放在句首。
 - gain：效果或亮点，一句话，不超过 40 个字。必须具体：摘要里有数字（提升多少、快多少倍、数据集多大）就写上数字；摘要只说了「效果更好」之类的空话就输出空字符串，不要编。
 - kind：论文类型。主要贡献是新模型或新算法 → 新方法；主要贡献是新数据集 → 数据集；主要贡献是评测基准、评测平台 → 基准评测；主要是实验分析、现象研究 → 分析研究；综述 → 综述。
 要求：只依据摘要内容，不编造；模型名、数据集名、缩写保留英文；其余全部用中文表达，不要夹带英文单词。"""
@@ -201,6 +225,10 @@ def gist_one(title: str, abstract: str) -> dict:
         g["core"] = _FILLER.sub("", g["core"]).lstrip("，, ")
         for k, n in _CUT.items():
             g[k] = _cut(g[k], n)
+        if re.search(r"bench|arena", title, re.I) and g["kind"] in ("新方法", "分析研究"):
+            g["kind"] = "基准评测"
+        elif g["kind"] == "分析研究" and re.search(r"\b(?:introduce|present|release|construct|build|curate)\w*\b[^.]{0,80}\bdataset", abstract, re.I):
+            g["kind"] = "数据集"
         if re.search(r"提升|提高|更好|优异|出色|领先|显著", g["gain"]) and not re.search(r"\d", g["gain"]) and len(g["gain"]) < 16:
             g["gain"] = ""  # 「性能提升」这类空话不要
         if g["core"]:

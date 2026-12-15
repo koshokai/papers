@@ -821,7 +821,7 @@ def run_brief(doc: dict, todo: list[dict], dry_run: int, t_end: float, searches:
                 save_json(digest_path(p["id"]), rec, indent=1)
             done += 1
         log(f"   {'轻量' if lite else '完整'}速览 {done}/{len(todo)}（取全文 {t1 - t0:.0f}s，翻译 {n_seg} 段 + 提炼 {len(chunk)} 篇 "
-            f"{t2 - t1:.0f}s）{stats}")
+            f"{t2 - t1:.0f}s）{stats}\n      模型请求 {mt.stats_line()}")
     return done
 
 
@@ -900,7 +900,7 @@ def run_fix(papers: dict, olds: list[dict], dry_run: int, t_end: float) -> int:
             else:
                 save_json(os.path.join(DIGEST_DIR, fn), d, indent=1)
             done += 1
-        log(f"   旧速览补提炼 {done}/{len(olds)}，本批重翻 {sum(len(j) for j in jobs)} 段")
+        log(f"   旧速览补提炼 {done}/{len(olds)}，本批重翻 {sum(len(j) for j in jobs)} 段\n      模型请求 {mt.stats_line()}")
     return done
 
 
