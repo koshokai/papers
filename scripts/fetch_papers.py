@@ -583,8 +583,11 @@ def load_doc() -> dict:
             zgroups[g] = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
         p["ab"] = groups[g].get(p["id"], p.get("ab0", ""))
         p.pop("ab0", None)
-        if p["id"] in zgroups[g]:
-            p["az"] = zgroups[g][p["id"]]
+        z = zgroups[g].get(p["id"])
+        if isinstance(z, list):  # [中文摘要, 亮点]
+            p["az"], p["gn"] = z[0], z[1]
+        elif z:
+            p["az"] = z
     return doc
 
 
@@ -610,12 +613,12 @@ def save_doc(doc: dict) -> None:
     zgroups: dict[str, dict] = {}
     slim = []
     for p in doc["papers"]:
-        q = {k: v for k, v in p.items() if k not in ("ab", "az")}
+        q = {k: v for k, v in p.items() if k not in ("ab", "az", "gn")}
         q["l"] = compact_links(p.get("l", {}))
         ab = p.get("ab", "")
         groups.setdefault(abs_group(p), {})[p["id"]] = ab
         if p.get("az") and p.get("about"):
-            zgroups.setdefault(abs_group(p), {})[p["id"]] = p["az"]
+            zgroups.setdefault(abs_group(p), {})[p["id"]] = [p["az"], p["gn"]] if p.get("gn") else p["az"]
         if ab and not p.get("about"):
             q["ab0"] = ab if len(ab) <= PREVIEW + 20 else ab[:PREVIEW].rsplit(" ", 1)[0] + " …"
         slim.append(q)

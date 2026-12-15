@@ -27,52 +27,91 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update:
+  # ① 抓新论文、分类，提交
+  fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 60
     env:
       DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
       BRIEF_ONLY: ${{ github.event.schedule == '7 5,9,13,17,21 * * *' || github.event.inputs.mode == 'brief' }}
       GH_TOKEN: ${{ github.token }}
+    outputs:
+      skip: ${{ steps.vis.outputs.skip }}
+      shards: ${{ steps.vis.outputs.shards }}
+      total: ${{ steps.vis.outputs.total }}
+      minutes: ${{ steps.vis.outputs.minutes }}
     steps:
-      - name: 检查仓库是否公开
+      - name: 检查仓库是否公开，决定开几台机器
         id: vis
         run: |
           private=$(gh api "repos/${GITHUB_REPOSITORY}" --jq .private)
-          echo "private=$private" >> "$GITHUB_OUTPUT"
-          # 私有仓库每月只有 2000 分钟免费额度：不跑额外的速览，每次速览最多 25 分钟
-          if [ "$private" = "true" ]; then echo "BRIEF_MINUTES=25" >> "$GITHUB_ENV"; else echo "BRIEF_MINUTES=150" >> "$GITHUB_ENV"; fi
+          # 公开仓库 Actions 免费不限时：16 台机器并行做速览，每台最多 200 分钟
+          # 私有仓库每月只有 2000 分钟：1 台、25 分钟，且不跑额外的速览
+          if [ "$private" = "true" ] || [ "$DRY_RUN" != "0" ]; then
+            echo 'shards=[0]' >> "$GITHUB_OUTPUT"; echo "total=1" >> "$GITHUB_OUTPUT"
+          else
+            echo 'shards=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]' >> "$GITHUB_OUTPUT"; echo "total=16" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$private" = "true" ]; then echo "minutes=25" >> "$GITHUB_OUTPUT"; else echo "minutes=200" >> "$GITHUB_OUTPUT"; fi
           if [ "$private" = "true" ] && [ "${{ github.event.schedule }}" = "7 5,9,13,17,21 * * *" ]; then
-            echo "SKIP=true" >> "$GITHUB_ENV"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v5
-        if: env.SKIP != 'true'
+        if: steps.vis.outputs.skip != 'true' && env.BRIEF_ONLY != 'true' && env.DRY_RUN == '0'
 
       - uses: actions/setup-python@v5
-        if: env.SKIP != 'true'
+        if: steps.vis.outputs.skip != 'true' && env.BRIEF_ONLY != 'true' && env.DRY_RUN == '0'
+        with:
+          python-version: "3.12"
+
+      - name: 抓取并分类论文
+        if: steps.vis.outputs.skip != 'true' && env.BRIEF_ONLY != 'true' && env.DRY_RUN == '0'
+        run: python3 scripts/fetch_papers.py
+
+      - name: 提交论文列表
+        if: steps.vis.outputs.skip != 'true' && env.BRIEF_ONLY != 'true' && env.DRY_RUN == '0'
+        run: bash scripts/commit.sh "论文更新"
+
+  # ② 多台机器并行做速览：每台只处理自己那一份论文，结果打包上传
+  brief:
+    needs: fetch
+    if: needs.fetch.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 260
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.fetch.outputs.shards) }}
+    env:
+      DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}   # 拿到 ① 刚提交的论文列表
+
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: 安装依赖
-        if: env.SKIP != 'true'
         run: |
-          pip install --quiet pymupdf pillow opencc-python-reimplemented anthropic
+          pip install --quiet pymupdf pillow opencc-python-reimplemented
           python3 scripts/model_env.py >> "$GITHUB_ENV"
 
       - name: 缓存翻译模型
-        if: env.SKIP != 'true'
         uses: actions/cache@v4
         with:
           path: ~/models
           key: llm-${{ env.GGUF_FILE }}-v1
 
       - name: 启动翻译模型（llama.cpp，CPU）
-        if: env.SKIP != 'true'
         run: |
           mkdir -p ~/models
           if [ ! -f ~/models/"$GGUF_FILE" ]; then
-            curl -sSfL -o ~/models/"$GGUF_FILE" "$GGUF_URL"
+            curl -sSfL --retry 3 -o ~/models/"$GGUF_FILE" "$GGUF_URL"
           fi
           # llama.cpp 官方的 CPU 版推理服务镜像
           docker run -d --name llama -p 8080:8080 -v ~/models:/models ghcr.io/ggml-org/llama.cpp:server \
@@ -80,34 +119,54 @@ jobs:
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:8080/health >/dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:8080/health && echo " 翻译模型已就绪" || (docker logs --tail 40 llama; exit 1)
 
-      - name: 抓取并分类论文
-        if: env.SKIP != 'true' && env.BRIEF_ONLY != 'true' && env.DRY_RUN == '0'
-        run: python3 scripts/fetch_papers.py
-
-      - name: 速览：摘原文 + 翻译
-        if: env.SKIP != 'true'
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: 速览：摘原文 + 翻译 + 提炼
         run: |
           if [ "$DRY_RUN" != "0" ]; then
             python3 scripts/digest.py --dry-run "$DRY_RUN"
           else
-            python3 scripts/digest.py --minutes "$BRIEF_MINUTES"
+            python3 scripts/digest.py --shard "${{ matrix.shard }}/${{ needs.fetch.outputs.total }}" \
+              --minutes "${{ needs.fetch.outputs.minutes }}"
           fi
 
-      - name: 提交数据
-        if: env.SKIP != 'true' && env.DRY_RUN == '0'
+      - name: 打包结果
+        if: env.DRY_RUN == '0'
         run: |
-          git config user.name "paper-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A data cache figs 2>/dev/null || git add -A data cache
-          if git diff --cached --quiet; then
-            echo "没有变化"
-            exit 0
-          fi
-          git commit -q -m "数据更新 $(date -u +%Y-%m-%d)"
-          for i in 1 2 3 4; do
-            git pull -q --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0
-            sleep $((i * 10))
-          done
-          exit 1
+          git ls-files -m -o --exclude-standard data/digest figs > changed.txt
+          echo "新增/更新 $(wc -l < changed.txt) 个文件"
+          tar -czf brief.tgz -T changed.txt
+
+      - uses: actions/upload-artifact@v4
+        if: env.DRY_RUN == '0'
+        with:
+          name: brief-${{ matrix.shard }}
+          path: brief.tgz
+          retention-days: 3
+
+  # ③ 合并各台机器的结果，写回 papers.json，提交
+  merge:
+    needs: [fetch, brief]
+    if: always() && needs.fetch.outputs.skip != 'true' && (github.event.inputs.dry_run || '0') == '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: brief-*
+          path: parts
+
+      - name: 合并速览
+        run: |
+          pip install --quiet opencc-python-reimplemented
+          for f in parts/*/brief.tgz; do [ -f "$f" ] && tar -xzf "$f"; done
+          python3 scripts/digest.py --annotate-only
+
+      - name: 提交数据
+        run: bash scripts/commit.sh "速览更新"

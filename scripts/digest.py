@@ -28,6 +28,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import zlib
 from html.parser import HTMLParser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -608,7 +609,7 @@ def annotate(doc: dict, digests: dict):
     n = 0
     for p in doc["papers"]:
         d = digests.get(p["id"]) or by_title.get(norm_title(p["t"]))
-        for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt", "az"):
+        for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt", "az", "task", "gn", "kd", "lt"):
             p.pop(k, None)
         if not d:
             continue
@@ -619,14 +620,23 @@ def annotate(doc: dict, digests: dict):
             tp = [names[t]["name"] for t in p.get("tp", []) if t in names]
             subs = [x.split(":", 1)[1] for x in p.get("sub", [])][:2]
             p["cat"] = " › ".join(tp[:1] + ([" · ".join(subs)] if subs else []))
-            p["about"] = (d.get("about") or {}).get("zh", "")
+            g = d.get("gist") or {}
+            p["about"] = g.get("core") or (d.get("about") or {}).get("zh", "")
+            if g.get("task"):
+                p["task"] = g["task"]
+            if g.get("gain"):
+                p["gn"] = g["gain"]  # 亮点和中文摘要一起放在 data/abz/，按需加载
+            if g.get("kind") and g["kind"] != "新方法":
+                p["kd"] = g["kind"]
+            if d.get("lite"):
+                p["lt"] = 1
             p["innov"] = [x["zh"] for x in d.get("contrib", [])[:4] if x.get("zh")]
             p["dg"] = d["_file"][:-5]
             p["mt"] = 1
             if d.get("fig"):
                 p["fg"] = 1
             if not p["about"]:
-                for k in ("cat", "about", "innov", "dg", "mt", "fg", "az"):
+                for k in ("cat", "about", "innov", "dg", "mt", "fg", "az", "task", "gn", "kd", "lt"):
                     p.pop(k, None)
                 continue
             n += 1
@@ -668,29 +678,48 @@ def priority(p: dict, today: str) -> float:
 BCFG = config.BRIEF
 
 
+GV = 1  # 速览规则版本：1 = 有「任务/核心/亮点」提炼、过滤公式表格碎片、残留英文重翻
+
+
+def junk(t: str, title: bool = False) -> bool:
+    """表格数字、公式编号、LaTeX 碎片这类不值得翻译的段落。"""
+    t = (t or "").strip()
+    if not t:
+        return True
+    if re.fullmatch(r"[(\[]?\s*[\dA-Za-z]{1,3}\s*[)\]]?\.?", t) or re.search(r"displaystyle|\\(?:mathbf|frac|sum)", t):
+        return True
+    n = len(t)
+    letters = sum(c.isalpha() for c in t)
+    if letters / n < 0.5 or sum(c.isdigit() for c in t) / n > 0.25:
+        return True
+    words = re.findall(r"[A-Za-z]{2,}", t)
+    return len(words) < (1 if title else 4) or (title and letters < 3)
+
+
 def brief_texts(p: dict, pr: dict) -> tuple[dict, list[str]]:
     """抽取要翻译的英文，返回 (结构, 英文段落列表)；结构里用下标指向英文段落。"""
     ex = extract.extract(pr["text"], p.get("ab", ""))
     en: list[str] = []
 
-    def slot(t):
+    def slot(t, title=False):
         t = (t or "").strip()
-        if not t:
+        if junk(t, title):
             return None
         en.append(t)
         return len(en) - 1
 
     m = ex.get("method") or {}
     plan = {
-        "about": slot(ex["about"]),
+        "about_en": ex["about"],  # 原文的一句话只留英文；中文的「这是关于」改用提炼结果
+        "abs_en": ex["abstract"],
         "abs": slot(ex["abstract"]),
         "contrib": [slot(x) for x in ex["contrib"]],
         "method": {"title": m.get("title", ""), "paras": [slot(x) for x in m.get("paras", [])],
-                   "parts": [slot(x) for x in m.get("parts", [])]},
+                   "parts": [slot(x, True) for x in m.get("parts", [])]},
         "concl": [slot(x) for x in ex["concl"]],
         "limits": [slot(x) for x in ex["limits"]],
-        "fig": slot(extract.clean((pr.get("fig") or {}).get("caption", ""))),
-        "teaser": slot(extract.clean((pr.get("teaser") or {}).get("caption", ""))),
+        "fig": slot(extract.clean((pr.get("fig") or {}).get("caption", "")), True),
+        "teaser": slot(extract.clean((pr.get("teaser") or {}).get("caption", "")), True),
     }
     return plan, en
 
@@ -700,13 +729,14 @@ def mt_model_name() -> str:
     return t["gguf_file"].removesuffix(".gguf") if t["backend"] == "llm" else t["marian_model"]
 
 
-def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str]) -> dict:
-    bi = lambda i: {"en": en[i], "zh": zh[i]} if i is not None else None  # noqa: E731
-    lst = lambda ids: [bi(i) for i in ids if i is not None]  # noqa: E731
+def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str], gist: dict) -> dict:
+    bi = lambda i: {"en": en[i], "zh": zh[i]} if i is not None and zh[i] else None  # noqa: E731
+    lst = lambda ids: [x for x in (bi(i) for i in ids) if x]  # noqa: E731
     rec = {
-        "id": p["id"], "t": p["t"], "ver": "mt", "src": pr["source"], "model": mt_model_name(),
+        "id": p["id"], "t": p["t"], "ver": "mt", "gv": GV, "src": pr["source"], "model": mt_model_name(),
         "at": dt.date.today().isoformat(),
-        "about": bi(plan["about"]) or {},
+        "gist": gist,
+        "about": {"en": plan.get("about_en", "")},
         "abs_zh": zh[plan["abs"]] if plan["abs"] is not None else "",
         "contrib": lst(plan["contrib"]),
         "method": {"title": plan["method"]["title"], "paras": lst(plan["method"]["paras"]),
@@ -714,6 +744,8 @@ def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str]) ->
         "concl": lst(plan["concl"]),
         "limits": lst(plan["limits"]),
     }
+    if pr.get("lite"):
+        rec["lite"] = 1
     for key in ("fig", "teaser"):
         f = pr.get(key)
         if f and fig_srcs(f):
@@ -722,14 +754,35 @@ def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str]) ->
     return rec
 
 
-def run_brief(doc: dict, todo: list[dict], dry_run: int) -> int:
+def _with_gists(mt, chunk: list[dict], plans: list[tuple[dict, list[str]]]):
+    """翻译和提炼同时发给模型服务（服务端会排队），让 4 个并发槽一直有活干。"""
+    items = [(p["t"], p.get("ab") or plan.get("abs_en", "")) for p, (plan, _) in zip(chunk, plans)]
+    with cf.ThreadPoolExecutor(1) as ex:
+        fut = ex.submit(mt.gists, items)
+        zh_all = mt.translate_papers([en for _, en in plans])
+        return zh_all, fut.result()
+
+
+def show(rec: dict, pr: dict | None = None):
+    g = rec.get("gist") or {}
+    log(f"-- {rec['t'][:90]}\n   来源 {rec['src']}  图 {(rec.get('fig') or {}).get('num')}  贡献点 {len(rec['contrib'])}  "
+        f"方法段 {len(rec['method']['paras'])}  小节 {len(rec['method']['parts'])}  结论 {len(rec['concl'])}  局限 {len(rec['limits'])}")
+    log(f"   [提炼] 〔{g.get('kind', '')}〕{g.get('task', '')} ｜ {g.get('core', '')} ｜ 亮点：{g.get('gain', '')}")
+    for x in rec["contrib"][:3]:
+        log(f"   [贡献] {x['en'][:140]}\n          {x['zh'][:110]}")
+    for x in rec["method"]["paras"][:1]:
+        log(f"   [方法] {x['en'][:160]}\n          {x['zh'][:130]}")
+    if rec["method"]["parts"]:
+        log(f"   [小节] {' / '.join(x['zh'] + '(' + x['en'] + ')' for x in rec['method']['parts'][:6])}")
+    if rec.get("fig"):
+        log(f"   [图注] {rec['fig']['cap_zh'][:150]}")
+    log(f"   [摘要] {rec['abs_zh'][:220]}")
+
+
+def run_brief(doc: dict, todo: list[dict], dry_run: int, t_end: float, searches: int, lite: bool = False) -> int:
+    """完整速览（取全文）或轻量速览（只有摘要翻译 + 提炼，不下载全文）。"""
     import mt
 
-    if config.TRANSLATE["backend"] == "llm" and not mt.wait_server():
-        log("== 翻译服务（llama-server）没有启动，跳过速览")
-        return 0
-    t_end = time.time() + BCFG["time_budget_min"] * 60
-    searches = BCFG["arxiv_title_search"]
     done = 0
     stats: dict[str, int] = {}
     step = 8
@@ -738,55 +791,116 @@ def run_brief(doc: dict, todo: list[dict], dry_run: int) -> int:
             log(f"   到达时间上限，本次处理 {done} 篇，剩下的下次继续")
             break
         chunk = todo[k:k + step]
-        for p in chunk:  # 会议论文没有 arXiv 链接：按标题找 arXiv 版（拿全文和原图）
-            if not p.get("l", {}).get("arxiv") and searches > 0:
-                searches -= 1
-                aid = arxiv_by_title(p["t"])
-                time.sleep(3.1)
-                if aid:
-                    p["_aid"] = aid
         t0 = time.time()
-        with cf.ThreadPoolExecutor(BCFG["workers"]) as ex:
-            preps = list(ex.map(prepare, chunk))
+        if lite:
+            preps = [{"text": "", "source": "abstract", "lite": 1, "fig": None, "teaser": None} for _ in chunk]
+        else:
+            for p in chunk:  # 会议论文没有 arXiv 链接：按标题找 arXiv 版（拿全文和原图）
+                if not p.get("l", {}).get("arxiv") and searches > 0:
+                    searches -= 1
+                    aid = arxiv_by_title(p["t"])
+                    time.sleep(3.1)
+                    if aid:
+                        p["_aid"] = aid
+            with cf.ThreadPoolExecutor(BCFG["workers"]) as ex:
+                preps = list(ex.map(prepare, chunk))
         t1 = time.time()
         plans = [brief_texts(p, pr) for p, pr in zip(chunk, preps)]
-        zh_all = mt.translate_papers([en for _, en in plans])
+        zh_all, gs = _with_gists(mt, chunk, plans)
         n_seg = sum(len(en) for _, en in plans)
         t2 = time.time()
-        log(f"   本批 {len(chunk)} 篇：取全文 {t1 - t0:.0f}s，翻译 {n_seg} 段 "
-            f"{sum(len(x) for _, en in plans for x in en)} 字符 {t2 - t1:.0f}s")
-        for p, pr, (plan, en), zh in zip(chunk, preps, plans, zh_all):
-            if en and not any(zh):
+        for p, pr, (plan, en), zh, g in zip(chunk, preps, plans, zh_all, gs):
+            if (en and not any(zh)) or not g:
                 log("   翻译失败，跳过：", p["t"][:60])
                 continue
-            rec = brief_record(p, pr, plan, en, zh)
+            rec = brief_record(p, pr, plan, en, zh, g)
             stats[pr["source"]] = stats.get(pr["source"], 0) + 1
             if dry_run:
-                log(f"-- {p['t'][:90]}\n   来源 {pr['source']}  图 {(rec.get('fig') or {}).get('num')}  "
-                    f"贡献点 {len(rec['contrib'])}  方法段 {len(rec['method']['paras'])}  小节 {len(rec['method']['parts'])}  "
-                    f"结论 {len(rec['concl'])}  局限 {len(rec['limits'])}")
-                if pr["source"] == "pdf":
-                    heads = re.findall(r"^#{2,3} (.+)$", pr["text"], re.M)
-                    log(f"   [PDF 章节] {' | '.join(heads[:14]) or '（没识别到）'}  正文 {len(pr['text'])} 字符")
-                    if not heads:
-                        log("   [PDF 开头] " + pr["text"][:600].replace("\n", " ⏎ "))
-                for key in ("about",):
-                    if rec[key]:
-                        log(f"   [一句话] {rec[key]['en'][:160]}\n            {rec[key]['zh'][:120]}")
-                for x in rec["contrib"][:3]:
-                    log(f"   [贡献] {x['en'][:160]}\n          {x['zh'][:120]}")
-                for x in rec["method"]["paras"][:1]:
-                    log(f"   [方法] {x['en'][:200]}\n          {x['zh'][:150]}")
-                log(f"   [小节] {' / '.join(x['zh'] + '(' + x['en'] + ')' for x in rec['method']['parts'][:6])}")
-                for x in rec["limits"][:1]:
-                    log(f"   [局限] {x['en'][:160]}\n          {x['zh'][:120]}")
-                if rec.get("fig"):
-                    log(f"   [图注] {rec['fig']['cap_zh'][:150]}  {rec['fig']['imgs'][0][-60:]}")
-                log(f"   [摘要] {rec['abs_zh'][:200]}")
+                show(rec, pr)
             else:
                 save_json(digest_path(p["id"]), rec, indent=1)
             done += 1
-        log(f"   已处理 {done}/{len(todo)}（下载 {t1 - t0:.0f}s，翻译 {n_seg} 段 {t2 - t1:.0f}s）{stats}")
+        log(f"   {'轻量' if lite else '完整'}速览 {done}/{len(todo)}（取全文 {t1 - t0:.0f}s，翻译 {n_seg} 段 + 提炼 {len(chunk)} 篇 "
+            f"{t2 - t1:.0f}s）{stats}")
+    return done
+
+
+def _items(d: dict):
+    """一份旧速览里所有中英对照的条目（用于检查残留英文）。"""
+    for key in ("contrib", "concl", "limits"):
+        for x in d.get(key) or []:
+            yield key, x, False
+    m = d.get("method") or {}
+    for x in m.get("paras") or []:
+        yield "paras", x, False
+    for x in m.get("parts") or []:
+        yield "parts", x, True
+
+
+def run_fix(papers: dict, olds: list[dict], dry_run: int, t_end: float) -> int:
+    """旧速览按新规则补一遍：加提炼、去掉碎片、残留英文的重翻。"""
+    import mt
+
+    done = 0
+    step = 8
+    for k in range(0, len(olds), step):
+        if time.time() > t_end:
+            log(f"   到达时间上限，本次补了 {done} 篇旧速览")
+            break
+        chunk = olds[k:k + step]
+        jobs: list[list[str]] = []
+        refs: list[list] = []
+        items = []
+        for d in chunk:
+            p = papers.get(d["id"]) or {}
+            ab = p.get("ab", "")
+            items.append((d["t"], ab))
+            en, ref = [], []
+            for key in ("contrib", "concl", "limits"):
+                d[key] = [x for x in d.get(key) or [] if not junk(x.get("en", ""))]
+            m = d.setdefault("method", {})
+            m["paras"] = [x for x in m.get("paras") or [] if not junk(x.get("en", ""))]
+            m["parts"] = [x for x in m.get("parts") or [] if not junk(x.get("en", ""), True)]
+            for _, x, _t in _items(d):
+                if mt.leftovers(x.get("zh", "")):
+                    en.append(x["en"])
+                    ref.append(x)
+            for key in ("fig", "teaser"):
+                f = d.get(key)
+                if f and f.get("cap") and (not f.get("cap_zh") or mt.leftovers(f["cap_zh"])):
+                    en.append(extract.clean(f["cap"]))
+                    ref.append((f, "cap_zh"))
+            if ab and (not d.get("abs_zh") or mt.leftovers(d["abs_zh"])):
+                en.append(ab)
+                ref.append((d, "abs_zh"))
+            jobs.append(en)
+            refs.append(ref)
+        with cf.ThreadPoolExecutor(1) as ex:
+            fut = ex.submit(mt.gists, items)
+            zh_all = mt.translate_papers(jobs)
+            gs = fut.result()
+        for d, ref, zh, g in zip(chunk, refs, zh_all, gs):
+            for r, z in zip(ref, zh):
+                if not z:
+                    continue
+                if isinstance(r, tuple):
+                    r[0][r[1]] = z
+                else:
+                    r["zh"] = z
+            if not g:
+                continue
+            d["gist"] = g
+            d["gv"] = GV
+            ab_en = (d.get("about") or {}).get("en", "")
+            d["about"] = {"en": ab_en}
+            fn = d.pop("_file")
+            if dry_run:
+                show(d)
+                log(f"   重翻 {len(ref)} 段")
+            else:
+                save_json(os.path.join(DIGEST_DIR, fn), d, indent=1)
+            done += 1
+        log(f"   旧速览补提炼 {done}/{len(olds)}，本批重翻 {sum(len(j) for j in jobs)} 段")
     return done
 
 
@@ -801,11 +915,64 @@ def clean_figs(digests: dict):
                 os.remove(os.path.join(FIG_DIR, fn))
 
 
+def free_run(doc: dict, digests: dict, args):
+    """免费速览：① 旧速览补提炼 ② 没有速览的先做轻量版 ③ 轻量版按优先级升级成完整版。都受时间上限约束。"""
+    import mt
+
+    today = dt.date.today().isoformat()
+    shard = None
+    if args.shard:
+        i, n = (int(x) for x in args.shard.split("/"))
+        shard = lambda pid: zlib.crc32(pid.encode()) % n == i  # noqa: E731
+    mine = (lambda pid: True) if shard is None else shard  # noqa: E731
+    papers = {p["id"]: p for p in doc["papers"]}
+    titles_done = {norm_title(d["t"]) for d in digests.values()}
+    pri = lambda p: priority(p, today)  # noqa: E731
+
+    olds = [d for d in digests.values() if d.get("ver") == "mt" and d.get("gv") != GV and mine(d["id"])]
+    olds.sort(key=lambda d: pri(papers[d["id"]]) if d["id"] in papers else -1, reverse=True)
+    new = [p for p in doc["papers"] if p["id"] not in digests and norm_title(p["t"]) not in titles_done and mine(p["id"])]
+    new.sort(key=pri, reverse=True)
+    ups = [papers[d["id"]] for d in digests.values() if d.get("lite") and d["id"] in papers and mine(d["id"])]
+    ups.sort(key=pri, reverse=True)
+    log(f"== 免费速览{' 分片 ' + args.shard if args.shard else ''}：旧速览待补 {len(olds)}，没有速览 {len(new)}，"
+        f"轻量待升级 {len(ups)}（已有 {len(digests)} 篇）")
+
+    if args.dry_run:  # 测试：会议论文（按标题找全文）和 arXiv 各一半做完整速览，再补 3 篇旧速览
+        a = [p for p in new if p["l"].get("arxiv")][: (args.dry_run + 1) // 2]
+        b = [p for p in new if not p["l"].get("arxiv") and p["src"] != "arxiv"][: args.dry_run // 2]
+        new, ups, olds = [], a + b, olds[:3]
+    if args.minutes:
+        BCFG["time_budget_min"] = args.minutes
+    if config.TRANSLATE["backend"] == "llm" and not mt.wait_server():
+        log("== 翻译服务（llama-server）没有启动，跳过速览")
+        return
+    t_end = time.time() + BCFG["time_budget_min"] * 60
+    searches = BCFG["arxiv_title_search"] if shard is None else BCFG.get("arxiv_title_search_shard", 30)
+    if shard is not None:
+        BCFG["workers"] = BCFG.get("workers_shard", 2)
+    if olds:
+        run_fix(papers, olds, args.dry_run, t_end)
+    if new and time.time() < t_end:
+        run_brief(doc, new[: args.limit or BCFG["per_run"]], args.dry_run, t_end, 0, lite=True)
+    if ups and time.time() < t_end:
+        run_brief(doc, ups[: args.limit or BCFG["per_run"]], args.dry_run, t_end, searches)
+    if args.dry_run or shard is not None:
+        return
+    digests = load_digests()
+    n = annotate(doc, digests)
+    save_doc(doc)
+    clean_figs(digests)
+    log(f"== papers.json 中 {n} 篇有速览")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", type=int, default=0, help="不调用模型，测试 N 篇的正文/截图提取")
     ap.add_argument("--limit", type=int, default=None, help="覆盖 per_run")
     ap.add_argument("--minutes", type=float, default=None, help="速览最多花多少分钟（覆盖 BRIEF.time_budget_min）")
+    ap.add_argument("--shard", default=None, help="i/N：只处理第 i 份（多台机器并行），不写 papers.json")
+    ap.add_argument("--annotate-only", action="store_true", help="只把 data/digest 合并回 papers.json")
     args = ap.parse_args()
 
     doc = load_doc()
@@ -813,29 +980,14 @@ def main():
         log("没有 data/papers.json")
         return
     digests = load_digests()
-    if not CFG.get("enabled"):
-        today = dt.date.today().isoformat()
-        titles_done = {norm_title(d["t"]) for d in digests.values()}
-        todo = [p for p in doc["papers"] if p["id"] not in digests and norm_title(p["t"]) not in titles_done]
-        todo.sort(key=lambda p: priority(p, today), reverse=True)
-        if args.dry_run:
-            a = [p for p in todo if p["l"].get("arxiv")][: (args.dry_run + 1) // 2]
-            b = [p for p in todo if not p["l"].get("arxiv")][: args.dry_run // 2]
-            todo = a + b
-        else:
-            todo = todo[: args.limit or BCFG["per_run"]]
-        log(f"== 免费速览：待处理 {len(todo)} 篇（已有 {len(digests)} 篇）")
-        if todo:
-            if args.minutes:
-                BCFG["time_budget_min"] = args.minutes
-            run_brief(doc, todo, args.dry_run)
-        if args.dry_run:
-            return
-        digests = load_digests()
+    if args.annotate_only:
         n = annotate(doc, digests)
         save_doc(doc)
         clean_figs(digests)
-        log(f"== papers.json 中 {n} 篇有速览")
+        log(f"== 合并完成：papers.json 中 {n} 篇有速览（其中完整 {sum(1 for d in digests.values() if not d.get('lite'))}）")
+        return
+    if not CFG.get("enabled"):
+        free_run(doc, digests, args)
         return
     papers = {p["id"]: p for p in doc["papers"]}
     titles_done = {norm_title(d["t"]) for d in digests.values()}

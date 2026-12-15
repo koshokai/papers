@@ -184,6 +184,8 @@ BRIEF = {
     "time_budget_min": 110,       # 每次运行最多花多少分钟（到点就停，下次接着做；工作流里会按仓库是否公开覆盖）
     "arxiv_title_search": 300,    # 每次最多为多少篇会议论文按标题查找 arXiv 版本（拿全文和原图）
     "workers": 4,                 # 同时下载几篇
+    "arxiv_title_search_shard": 40,  # 多台机器并行时，每台的按标题查找次数（避免 arXiv 限流）
+    "workers_shard": 2,
 }
 TRANSLATE = {
     "backend": "llm",             # llm = 开源小模型 Qwen（翻得好，慢一些）；marian = opus-mt（快，术语常翻错）

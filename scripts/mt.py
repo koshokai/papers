@@ -82,19 +82,45 @@ def _chat(messages, schema=None, max_tokens=3000, timeout=600):
 SHORT = 90  # 不超过这个长度、且不是完整句子的（小节标题）合并成一次请求
 
 
+# 译文里允许保留的小写英文词（术语习惯不译）；其余小写英文单词视为「没翻完」
+KEEP_EN = {"token", "tokens", "patch", "patches", "rollout", "rollouts", "batch", "pixel", "pixels", "voxel", "voxels",
+           "mesh", "logits", "softmax", "prompt", "prompts", "query", "queries", "key", "keys", "value", "values",
+           "top", "and", "the", "of", "for", "via", "with", "sim", "real", "max", "min", "log", "exp", "arg", "argmax"}
+_LOWER = re.compile(r"(?<![A-Za-z_\d./-])[a-z]{3,}(?![A-Za-z_\d])")
+
+
+def leftovers(zh: str) -> list[str]:
+    """译文里还没翻成中文的普通英文单词（专有名词通常首字母大写或全大写，不算）。"""
+    z = re.sub(r"https?://\S+|\S+@\S+|\$[^$]*\$", " ", zh or "")
+    if not re.search(r"[一-龥]", z):
+        return _LOWER.findall(z) or ["(全英文)"]
+    return [w for w in _LOWER.findall(z) if w not in KEEP_EN]
+
+
 def _one(seg: str) -> str:
-    """一段一段翻：每次只有一段，不会出现整篇打包时的错位。"""
-    for attempt in range(2):
+    """一段一段翻：每次只有一段，不会出现整篇打包时的错位。译文里残留英文单词时再翻一次。"""
+    best, best_bad = "", 10 ** 6
+    for attempt in range(3):
+        msgs = [{"role": "system", "content": SYSTEM_ONE}, {"role": "user", "content": seg}]
+        if best and attempt:
+            msgs.append({"role": "assistant", "content": best})
+            msgs.append({"role": "user", "content": f"译文里还有没翻译的英文：{'、'.join(leftovers(best)[:8])}。"
+                                                    "请重新输出完整译文，把这些也译成中文（模型名、缩写除外）。只输出译文。"})
         try:
-            zh = _chat([{"role": "system", "content": SYSTEM_ONE}, {"role": "user", "content": seg}],
-                       max_tokens=min(3000, len(seg) // 2 + 200))
+            zh = _chat(msgs, max_tokens=min(3000, len(seg) // 2 + 200))
             zh = _post(zh.strip().strip('"“”'))
-            if zh:
-                return zh
         except Exception as e:  # noqa: BLE001
-            if attempt:
+            if attempt == 2:
                 print("   翻译失败：", str(e)[:100], flush=True)
-    return ""
+            continue
+        if not zh:
+            continue
+        bad = len(leftovers(zh))
+        if bad < best_bad:
+            best, best_bad = zh, bad
+        if best_bad == 0:
+            break
+    return best
 
 
 _LATIN = re.compile(r"[A-Za-z][A-Za-z0-9\-]*[A-Z0-9][A-Za-z0-9\-]*|\d+")
@@ -118,10 +144,57 @@ def _titles(segs: list[str]) -> list[str]:
         if isinstance(out, list) and len(out) == len(segs):
             out = [_post(str(x)) for x in out]
             if _aligned(segs, out):
-                return out
+                return [x if not leftovers(x) else _one(e) for e, x in zip(segs, out)]
     except Exception:  # noqa: BLE001
         pass
     return [_one(x) for x in segs]
+
+
+GIST_SYSTEM = """你是计算机视觉论文的速读助手。读论文的标题和英文摘要，用简体中文提炼要点，帮读者三秒看懂这篇论文。
+输出 JSON，字段：
+- task：研究的任务或问题，名词短语，不超过 14 个字。例如「单目度量深度估计」「全景图像生成」「多模态大模型空间推理」。
+- core：核心做法，一句话，不超过 50 个字。直接写关键思路（用了什么、怎么做），不要写「本文」「我们提出了一种」「为了解决……」这类套话；方法名保留英文，放在句首。
+- gain：效果或亮点，一句话，不超过 40 个字；摘要里有具体数字（提升多少、多快、多大数据集）就写数字；摘要没写效果就输出空字符串。
+- kind：论文类型，只能是「新方法」「数据集」「基准评测」「分析研究」「综述」之一。
+要求：只依据摘要内容，不编造；模型名、数据集名、缩写保留英文；全部用中文表达，不要夹带英文单词。"""
+
+GIST_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "task": {"type": "string", "maxLength": 30},
+        "core": {"type": "string", "maxLength": 110},
+        "gain": {"type": "string", "maxLength": 90},
+        "kind": {"type": "string", "enum": ["新方法", "数据集", "基准评测", "分析研究", "综述"]},
+    },
+    "required": ["task", "core", "gain", "kind"],
+}
+_FILLER = re.compile(r"^(?:本文|本研究|该论文|这篇论文|我们|作者)?(?:中)?[，,]?\s*(?:提出了?|介绍了?|设计了?|开发了?|构建了?)(?:一种|一个|一套)?(?:名为|叫做)?")
+
+
+def gist_one(title: str, abstract: str) -> dict:
+    """标题 + 摘要 → {task, core, gain, kind}。"""
+    if not abstract:
+        return {}
+    user = f"标题：{title}\n\n摘要：{abstract}"
+    last: dict = {}
+    for _ in range(2):
+        try:
+            g = json.loads(_chat([{"role": "system", "content": GIST_SYSTEM}, {"role": "user", "content": user}],
+                                 schema=GIST_SCHEMA, max_tokens=400))
+        except Exception:  # noqa: BLE001
+            continue
+        g = {k: _post(str(g.get(k, "")).strip().strip("。")) for k in ("task", "core", "gain", "kind")}
+        g["core"] = _FILLER.sub("", g["core"]).lstrip("，, ")
+        if g["core"]:
+            last = g
+            if len(leftovers(g["core"] + g["task"])) <= 1:
+                return g
+    return last
+
+
+def gists(items: list[tuple[str, str]]) -> list[dict]:
+    with cf.ThreadPoolExecutor(CFG.get("parallel", 2)) as ex:
+        return list(ex.map(lambda x: gist_one(*x), items))
 
 
 def wait_server(timeout=300):

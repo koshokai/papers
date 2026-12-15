@@ -129,7 +129,11 @@
       azLoading.set(g, fetch(`data/abz/${encodeURIComponent(g)}.json?t=${encodeURIComponent(S.data.updated)}`)
         .then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
     }
-    return azLoading.get(g).then((m) => { p.az = m[p.id] || ""; return p.az; });
+    return azLoading.get(g).then((m) => {
+      const v = m[p.id] || "";
+      if (Array.isArray(v)) { p.az = v[0] || ""; p.gn = v[1] || ""; } else p.az = v;
+      return p.az;
+    });
   }
   function fillAz(list) {
     for (const p of list) {
@@ -137,6 +141,8 @@
       loadAz(p).then((az) => {
         const c = document.querySelector(`.card[data-id="${CSS.escape(p.id)}"] .abs-zh`);
         if (c && az && prefs.abs !== "hide") { c.innerHTML = `<b class="abs-lbl">摘要</b>${hilite(az)}`; c.classList.remove("none"); }
+        const gEl = document.querySelector(`.card[data-id="${CSS.escape(p.id)}"] .gain`);
+        if (gEl && p.gn) { gEl.innerHTML = `<b>亮点</b>${hilite(p.gn)}`; gEl.hidden = false; }
       });
     }
   }
@@ -157,7 +163,7 @@
     return absAll;
   }
 
-  const hayOf = (p) => `${p.t} ${(p.au || []).join(" ")} ${p.ab || p.ab0 || ""} ${p.v || ""} ${p.cm || ""} ${(p.sub || []).join(" ")} ${p.cat || ""} ${p.about || ""} ${(p.innov || []).join(" ")}`.toLowerCase();
+  const hayOf = (p) => `${p.t} ${(p.au || []).join(" ")} ${p.ab || p.ab0 || ""} ${p.v || ""} ${p.cm || ""} ${(p.sub || []).join(" ")} ${p.cat || ""} ${p.task || ""} ${p.about || ""} ${(p.innov || []).join(" ")}`.toLowerCase();
 
   // ------------------------------------------------------------ 筛选
   function venueGroup(p) {
@@ -427,10 +433,12 @@
       ? `<ul class="innov">${p.innov.map((x) => { const [h, d] = splitInnov(x); return `<li>${h ? `<b>${hilite(h)}</b>` : ""}${hilite(d)}</li>`; }).join("")}</ul>` : "";
     return `<div class="brief">
         ${p.lv || !p.mt ? `<div class="cat-line">${p.lv ? `<span class="lv ${LV_CLS[p.lv] || ""}">${esc(p.lv)}</span>` : ""}<span class="cat">${catPath(p.cat)}</span></div>` : ""}
-        <div class="about">${p.mt ? `<span class="mt-tag" title="摘自原文，机器翻译">机翻</span>` : ""}${hilite(p.about)}</div>
+        ${p.task ? `<div class="gist"><span class="task">${hilite(p.task)}</span>${p.kd ? `<span class="kind">${esc(p.kd)}</span>` : ""}</div>` : ""}
+        <div class="about">${p.mt && !p.task ? `<span class="mt-tag" title="摘自原文，机器翻译">机翻</span>` : ""}${hilite(p.about)}</div>
+        ${p.task ? `<p class="gain" ${p.gn ? "" : "hidden"}>${p.gn ? `<b>亮点</b>${hilite(p.gn)}` : ""}</p>` : ""}
         <p class="abs abs-zh ${p.az && prefs.abs !== "hide" ? "" : "none"} ${prefs.abs === "open" ? "open" : ""}" data-act="abs" title="点击展开 / 收起">${p.az ? `<b class="abs-lbl">摘要</b>${hilite(p.az)}` : ""}</p>
         ${innov}
-        <button class="more-btn" data-act="detail">${p.mt ? `速览<span class="muted">：中文摘要 · ${p.fg ? "网络图 · " : ""}创新点 · 方法 · 结论</span>` : `阅读解读<span class="muted">：精髓 · ${p.fg ? "网络图 · " : ""}方法 · 实验 · 中英摘要</span>`} →</button>
+        <button class="more-btn" data-act="detail">${p.mt ? (p.lt ? `速览<span class="muted">：中文摘要（完整版排队中）</span>` : `速览<span class="muted">：中文摘要 · ${p.fg ? "网络图 · " : ""}创新点 · 方法 · 结论</span>`) : `阅读解读<span class="muted">：精髓 · ${p.fg ? "网络图 · " : ""}方法 · 实验 · 中英摘要</span>`} →</button>
       </div>`;
   }
 
@@ -520,6 +528,14 @@
 
   // 免费速览：作者原话的机器翻译，每段都能对照英文
   const bi = (x, tag = "p") => x && x.zh ? `<${tag} class="bi"><span class="zh">${esc(x.zh)}</span><span class="en" lang="en">${esc(x.en)}</span></${tag}>` : "";
+  function gistBox(d) {
+    const g = d.gist || {};
+    if (!g.core) return d.about && d.about.zh ? `<div class="tldr-box"><div class="label">这是关于</div>${bi(d.about, "div")}</div>` : "";
+    const row = (k, v) => (v ? `<div class="g-row"><span class="g-k">${k}</span><span class="g-v">${esc(v)}</span></div>` : "");
+    const en = (d.about || {}).en;
+    return `<div class="tldr-box gist-box">${row("任务", g.task + (g.kind && g.kind !== "新方法" ? ` · ${g.kind}` : ""))}${row("核心", g.core)}${row("亮点", g.gain)}
+      ${en ? `<details class="g-src"><summary>作者原话</summary><p lang="en">${esc(en)}</p></details>` : ""}</div>`;
+  }
   function readerMtHtml(p, d) {
     const L = p.l || {};
     const S_ = [];
@@ -539,6 +555,7 @@
       + (m.title && (fig || (m.paras || []).length) ? `<p class="note">摘自原文「${esc(m.title)}」一节的开头</p>` : ""));
     add("concl", "结论", (d.concl || []).map((x) => bi(x)).join(""));
     add("limits", "局限", (d.limits || []).length ? `<ul class="plain">${d.limits.map((x) => `<li>${bi(x, "span")}</li>`).join("")}</ul>` : "");
+    if (d.lite) add("more", "完整速览", `<p class="note">这篇目前只有中文摘要和要点提炼。创新点、方法、网络结构图正在排队，后台每天自动补上。</p>`);
 
     const venue = p.src === "venue" ? `${esc(p.v)}${p.st ? ` · ${esc(p.st)}` : ""}` : p.v ? `已录用 ${esc(p.v)}` : `arXiv ${esc(p.d)}`;
     const links = [];
@@ -553,7 +570,7 @@
         <h1 lang="en">${esc(p.t)}</h1>
         <div class="r-meta"><span>${venue}</span><span>${esc(authorsLine(p.au))}</span></div>
         <div class="r-links">${links.join("")}</div>
-        ${d.about && d.about.zh ? `<div class="tldr-box"><div class="label">这是关于</div>${bi(d.about, "div")}</div>` : ""}
+        ${gistBox(d)}
       </header>`;
     const toc = S_.map(([id, t], i) => `<a href="#r-${id}" data-toc="${id}"><span>${String(i + 1).padStart(2, "0")}</span>${t}</a>`).join("");
     const body = S_.map(([id, t, h], i) => `<section id="r-${id}" class="r-sec"><h2><span class="no">${String(i + 1).padStart(2, "0")}</span>${t}</h2>${h}</section>`).join("");
