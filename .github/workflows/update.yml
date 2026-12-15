@@ -87,6 +87,8 @@ jobs:
         shard: ${{ fromJSON(needs.fetch.outputs.shards) }}
     env:
       DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
+      # 固定 llama.cpp 版本：b13326 在 CPU 上比 b13258 慢约 4 倍
+      LLAMA_IMAGE: ghcr.io/ggml-org/llama.cpp:server-b13258
     steps:
       - uses: actions/checkout@v5
         with:
@@ -114,7 +116,7 @@ jobs:
             curl -sSfL --retry 3 -o ~/models/"$GGUF_FILE" "$GGUF_URL"
           fi
           # llama.cpp 官方的 CPU 版推理服务镜像
-          docker run -d --name llama -p 8080:8080 -v ~/models:/models ghcr.io/ggml-org/llama.cpp:server \
+          docker run -d --name llama -p 8080:8080 -v ~/models:/models "$LLAMA_IMAGE" \
             -m /models/"$GGUF_FILE" -c "$LLM_CTX" -np "$LLM_PARALLEL" -t "$(nproc)" --host 0.0.0.0 --port 8080
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:8080/health >/dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:8080/health && echo " 翻译模型已就绪" || (docker logs --tail 40 llama; exit 1)
