@@ -120,6 +120,11 @@ jobs:
             -m /models/"$GGUF_FILE" -c "$LLM_CTX" -np "$LLM_PARALLEL" -t "$(nproc)" --host 0.0.0.0 --port 8080
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:8080/health >/dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:8080/health && echo " 翻译模型已就绪" || (docker logs --tail 40 llama; exit 1)
+          # 测一下这台机器的速度（CPU 型号、核数、单个请求每秒生成多少 token）
+          echo "CPU: $(nproc) 核 $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+          curl -s http://127.0.0.1:8080/completion -H 'Content-Type: application/json' \
+            -d '{"prompt":"Write a long story about a robot.","n_predict":128,"cache_prompt":false}' \
+            | python3 -c "import sys,json;t=json.load(sys.stdin)['timings'];print('速度：输入 %.0f tok/s，生成 %.1f tok/s' % (t['prompt_per_second'], t['predicted_per_second']))"
 
       - name: 速览：摘原文 + 翻译 + 提炼
         run: |
