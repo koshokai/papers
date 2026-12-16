@@ -47,6 +47,28 @@ FIXUPS = [  # 两种后端都做的兜底修正
 _cc = None
 
 
+# 小模型常留着不翻的术语：确定性替换成中文（只换夹在中文里的小写单词，不动专名/大写缩写）
+GLOSS = {
+    "embodied": "具身", "occupancy": "占用", "articulated": "铰接", "ego": "自车", "egocentric": "第一人称",
+    "exocentric": "第三人称", "jailbreak": "越狱", "jailbreaks": "越狱", "jailbreaking": "越狱",
+    "hallucination": "幻觉", "hallucinations": "幻觉", "hallucinated": "幻觉的", "affordance": "可供性",
+    "affordances": "可供性", "agent": "智能体", "agents": "智能体", "agentic": "智能体式", "curated": "精选的",
+    "episodic": "情景", "humanoid": "人形", "humanoids": "人形机器人", "grounded": "有依据的", "grounding": "定位",
+    "interleaved": "交错的", "intelligence": "智能", "memory": "记忆", "attribution": "归因", "omni": "全模态",
+    "planning": "规划", "epoch": "轮", "epochs": "轮", "task": "任务", "tasks": "任务", "largely": "很大程度上",
+    "equity": "公平性", "manipulation": "操作", "locomotion": "运动控制", "trajectory": "轨迹", "trajectories": "轨迹",
+    "backbone": "骨干网络", "benchmark": "基准", "benchmarks": "基准", "pipeline": "流程", "fine": "精细",
+    "denoising": "去噪", "inpainting": "修复", "rendering": "渲染", "splatting": "泼溅", "reasoning": "推理",
+}
+_GL = re.compile(r"(?<![A-Za-z_\d./-])(" + "|".join(sorted(GLOSS, key=len, reverse=True)) + r")(?![A-Za-z_\d])")
+
+
+def gloss(zh: str) -> str:
+    if not zh or not re.search(r"[一-龥]", zh):
+        return zh
+    return re.sub(r"([一-龥])\s+(?=[一-龥])", r"\1", _GL.sub(lambda m: GLOSS[m.group(1)], zh))
+
+
 def _post(zh: str) -> str:
     global _cc
     if _cc is None:
@@ -62,7 +84,7 @@ def _post(zh: str) -> str:
     zh = re.sub(r"\s*([，。；：！？、])\s*", r"\1", zh)
     zh = re.sub(r"(?<=[一-龥]),(?=[一-龥])", "，", zh)
     zh = re.sub(r"([一-龥])\s+([一-龥])", r"\1\2", zh)
-    return zh.strip()
+    return gloss(zh).strip()
 
 
 # ------------------------------------------------------------------ llama-server 后端
