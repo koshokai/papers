@@ -246,37 +246,56 @@
   const defaultSort = () => (S.view === "venue" ? "score" : S.view === "arxiv" ? "date" : "add");
 
   // ------------------------------------------------------------ 渲染：筛选条
+  const CARET = `<svg class="caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>`;
+  // 下拉菜单：<details> 自带展开/收起，点外面或选完自动关上
+  function dd(key, label, value, items, opts = {}) {
+    const active = opts.active ? " active" : "";
+    return `<details class="dd${active}" data-dd="${key}"><summary>${label ? `<span class="k">${label}</span>` : ""}${value}${CARET}</summary>
+      <div class="dd-menu${opts.wide ? " wide" : ""}">${items}</div></details>`;
+  }
+  const opt = (attr, val, on, html, n) =>
+    `<button class="dd-opt ${on ? "on" : ""}" ${attr}="${esc(val)}">${html}${n !== undefined ? `<span class="n">${n}</span>` : ""}</button>`;
+  const chk = (id, on, text, hidden) => (hidden ? "" : `<label class="dd-chk"><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${text}</label>`);
+
   function renderFilters(c) {
     const { tc, vc, sc } = c;
-    $("#topics").innerHTML = ["all", ...TOPIC_ORDER].map((t) => {
-      const dot = t === "all" ? "" : `<span class="dot" style="background:${topicColor(t)};color:${topicColor(t)}"></span>`;
-      return `<button class="chip ${S.topic === t ? "on" : ""}" data-topic="${t}"${t === "all" ? "" : ` style="--c:${topicColor(t)}"`}>${dot}${t === "all" ? "全部" : TOPIC_NAME[t]} <span class="n">${tc[t] || 0}</span></button>`;
-    }).join("");
+    const dot = (t) => (t === "all" ? `<span class="dot none"></span>` : `<span class="dot" style="background:${topicColor(t)};color:${topicColor(t)}"></span>`);
+    const tname = (t) => (t === "all" ? "全部" : TOPIC_NAME[t]);
+    const out = [];
+    out.push(dd("topic", "方向", `${dot(S.topic)}<b>${tname(S.topic)}</b>`,
+      ["all", ...TOPIC_ORDER].map((t) => opt("data-topic", t, S.topic === t, `${dot(t)}${tname(t)}`, tc[t] || 0)).join(""),
+      { active: S.topic !== "all" }));
 
-    const subEl = $("#subtags");
     if (S.topic !== "all" && S.topic !== "cross" && sc.size) {
       const names = (S.data.subtags || {})[S.topic] || [];
       const items = names.map((n) => [`${S.topic}:${n}`, n]).filter(([k]) => sc.get(k));
-      subEl.innerHTML = `<span class="label">细分</span>` + items.map(([k, n]) =>
-        `<button class="chip ${S.sub === k ? "on" : ""}" data-sub="${esc(k)}">${esc(n)} <span class="n">${sc.get(k)}</span></button>`).join("");
-      subEl.hidden = false;
-    } else subEl.hidden = true;
+      const cur = S.sub ? S.sub.split(":")[1] : "全部";
+      out.push(dd("sub", "细分", `<b>${esc(cur)}</b>`,
+        opt("data-sub", "", !S.sub, "全部") + items.map(([k, n]) => opt("data-sub", k, S.sub === k, esc(n), sc.get(k))).join(""),
+        { active: !!S.sub, wide: items.length > 10 }));
+    }
 
-    const vEl = $("#venues");
     if (S.view === "venue") {
       const order = [...(S.data.venues || []), "其他已录用"].filter((v) => vc.get(v) || S.venue === v);
-      vEl.innerHTML = `<span class="label">会议</span>` +
-        `<button class="chip ${!S.venue ? "on" : ""}" data-venue="">全部</button>` +
-        order.map((v) => `<button class="chip ${S.venue === v ? "on" : ""}" data-venue="${esc(v)}">${esc(v)} <span class="n">${vc.get(v) || 0}</span></button>`).join("") +
-        `<label class="toggle" style="margin-left:6px"><input type="checkbox" id="only-hl" ${S.hl ? "checked" : ""}> 只看 Oral / Spotlight / Highlight</label>`;
-      vEl.hidden = false;
-    } else vEl.hidden = true;
+      out.push(dd("venue", "会议", `<b>${esc(S.venue || "全部")}</b>`,
+        opt("data-venue", "", !S.venue, "全部") + order.map((v) => opt("data-venue", v, S.venue === v, esc(v), vc.get(v) || 0)).join(""),
+        { active: !!S.venue, wide: order.length > 10 }));
+    }
 
-    $("#sort").value = S.sort || defaultSort();
-    $("#hide-read").checked = S.hideRead;
-    $("#only-digest").checked = S.onlyDigest;
-    $("#only-digest").parentElement.hidden = !S.papers.some((p) => p.about);
-    $("#only-new").checked = S.onlyNew;
+    const SORTS = { add: "收录时间", date: "发表日期", score: "相关度" };
+    const sort = S.sort || defaultSort();
+    out.push(dd("sort", "排序", `<b>${SORTS[sort]}</b>`, Object.entries(SORTS).map(([k, v]) => opt("data-sort", k, sort === k, v)).join("")));
+
+    const nOn = [S.onlyNew, S.hideRead, S.onlyDigest, S.view === "venue" && S.hl].filter(Boolean).length;
+    out.push(dd("flt", "", `<b>筛选</b>${nOn ? `<span class="badge-n">${nOn}</span>` : ""}`,
+      chk("only-new", S.onlyNew, "只看新增") + chk("hide-read", S.hideRead, "隐藏已读") +
+      chk("only-digest", S.onlyDigest, "只看有速览", !S.papers.some((p) => p.about)) +
+      chk("only-hl", S.hl, "只看 Oral / Spotlight / Highlight", S.view !== "venue"),
+      { active: nOn > 0 }));
+
+    const open = $("#dds").querySelector("details[open]")?.dataset.dd;
+    $("#dds").innerHTML = out.join("");
+    if (open === "flt") $("#dds").querySelector('[data-dd="flt"]').open = true;  // 勾选框连续点，菜单别收起
   }
 
   // 顶部概览：最近一次更新新增多少、各方向总量（点一下直接筛选）
@@ -416,7 +435,7 @@
       <p class="abs ${absCls}" data-act="abs" title="点击展开 / 收起">${hilite(abText)}</p>`}
       ${p.cm ? `<div class="comment">作者备注：${hilite(p.cm)}</div>` : ""}
       ${subs ? `<div class="subs">${subs}</div>` : ""}
-      <div class="actions">${links.join("")}<span class="sp"></span>
+      <div class="actions">${(links.length > 4 ? links.slice(0, 3) : links).join("")}${links.length > 4 ? `<details class="dd more-links"><summary>更多${CARET}</summary><div class="dd-menu">${links.slice(3).join("")}</div></details>` : ""}<span class="sp"></span>
         <button class="act star ${starred ? "on" : ""}" data-act="star" title="收藏 (s)">${starred ? "★" : "☆"}<span class="txt">${starred ? "已收藏" : "收藏"}</span></button>
         <button class="act done ${done ? "on" : ""}" data-act="read" title="标记已读 (r)">✓<span class="txt">${done ? "已读" : "标记已读"}</span></button>
       </div>
@@ -923,28 +942,38 @@
       $("#filters").scrollIntoView({ block: "start", behavior: "smooth" });
     });
     $("#views").addEventListener("click", (e) => { const b = e.target.closest("button[data-view]"); if (b) applyView(b.dataset.view); });
-    $("#topics").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-topic]"); if (!b) return;
-      S.topic = b.dataset.topic; S.sub = null; prefs.topic = S.topic; savePrefs(); render();
+    const dds = $("#dds");
+    dds.addEventListener("click", (e) => {
+      const b = e.target.closest(".dd-opt"); if (!b) return;
+      if (b.dataset.topic !== undefined) { S.topic = b.dataset.topic; S.sub = null; prefs.topic = S.topic; savePrefs(); }
+      else if (b.dataset.sub !== undefined) S.sub = b.dataset.sub || null;
+      else if (b.dataset.venue !== undefined) S.venue = b.dataset.venue || null;
+      else if (b.dataset.sort) S.sort = b.dataset.sort;
+      b.closest("details").open = false;
+      render();
     });
-    $("#subtags").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-sub]"); if (!b) return;
-      S.sub = S.sub === b.dataset.sub ? null : b.dataset.sub; render();
+    dds.addEventListener("toggle", (e) => {  // 同一时间只开一个
+      if (e.target.open) for (const d of dds.querySelectorAll("details[open]")) if (d !== e.target) d.open = false;
+    }, true);
+    document.addEventListener("click", (e) => {
+      for (const d of document.querySelectorAll("details.dd[open]")) if (!d.contains(e.target)) d.open = false;
     });
-    $("#venues").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-venue]"); if (!b) return;
-      S.venue = b.dataset.venue || null; render();
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") for (const d of document.querySelectorAll("details.dd[open]")) { d.open = false; d.querySelector("summary").focus(); }
     });
-    $("#venues").addEventListener("change", (e) => { if (e.target.id === "only-hl") { S.hl = e.target.checked; render(); } });
+    dds.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.id === "only-hl") S.hl = t.checked;
+      else if (t.id === "hide-read") { S.hideRead = t.checked; prefs.hideRead = S.hideRead; savePrefs(); }
+      else if (t.id === "only-digest") S.onlyDigest = t.checked;
+      else if (t.id === "only-new") {
+        if (t.checked && !S.baseline) { toast("第一次访问，还没有「新增」的基准，明天再来看看"); t.checked = false; return; }
+        S.onlyNew = t.checked;
+      }
+      render();
+    });
     let qt;
     $("#q").addEventListener("input", (e) => { clearTimeout(qt); qt = setTimeout(() => { S.q = e.target.value.trim(); if (S.q) loadAllAbs(); render(); }, 180); });
-    $("#sort").addEventListener("change", (e) => { S.sort = e.target.value; render(); });
-    $("#hide-read").addEventListener("change", (e) => { S.hideRead = e.target.checked; prefs.hideRead = S.hideRead; savePrefs(); render(); });
-    $("#only-digest").addEventListener("change", (e) => { S.onlyDigest = e.target.checked; render(); });
-    $("#only-new").addEventListener("change", (e) => {
-      if (e.target.checked && !S.baseline) { toast("第一次访问，还没有「新增」的基准，明天再来看看"); e.target.checked = false; return; }
-      S.onlyNew = e.target.checked; render();
-    });
     $("#summary").addEventListener("click", (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act;
       if (a === "reset") { S.q = ""; $("#q").value = ""; S.sub = null; S.venue = null; S.topic = "all"; S.onlyNew = false; S.hl = false; render(); }
