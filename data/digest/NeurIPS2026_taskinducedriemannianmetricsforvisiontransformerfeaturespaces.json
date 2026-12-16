@@ -3,26 +3,70 @@
  "t": "Task-Induced Riemannian Metrics for Vision Transformer Feature Spaces",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉Transformer特征空间相似性",
-  "core": "Spectral Pullback Network 用任务解码器的雅可比矩阵的平方近似实现",
-  "gain": "25%相对提升",
+  "task": "特征相似性判断",
+  "core": "Spectral Pullback Network 用任务解码器的雅可比矩阵的平方近似实现拉普拉斯度量",
+  "gain": "25% 相对提升",
   "kind": "新方法"
  },
  "about": {
-  "en": "We show that whether a low-rank approximation of g(F) is \\emph{learnable} at all depends on a precise structural property of the model-decoder pair, which we characterize via a single scalar diagnostic kappa_cap(r), the captured-energy fraction of the top-r singular directions of J, computable matrix-free in O(m+rq) Jacobian-vector products."
+  "en": "We show that whether a low-rank approximation of this metric can be learned depends on the model-decoder pair, and we characterize this with a matrix-free diagnostic kappa_cap(r) computable with a low number of Jacobian-vector products."
  },
- "abs_zh": "基于视觉转换器特征的方法几乎普遍依赖欧氏距离来判断特征的相似性。然而，欧氏距离在特征空间的每个方向上都同等权重，忽略了下游任务集中在低维子流形上的敏感性。尊重这种结构的度量是任务解码器雅可比矩阵诱导的拉普拉斯度量 \\(g(F) = J(F) \\rightarrow p J(F)\\)，但其实现是昂贵的；一个ViT-B/14探针点需要存储4×10¹⁰个标量，而每token评分显然在任务敏感方向分布在token上时失败。我们展示了是否可以学习 \\(g(F)\\) 的低秩近似取决于模型-解码器对的精确结构属性，我们通过一个单个标量诊断 kappa_cap(r) 来刻画，该诊断是雅可比矩阵的前r奇异方向捕获能量比例，可在 \\(O(m + rq)\\) 的雅可比向量积中矩阵自由计算。当诊断许可时，我们训练了 \\(Spectral Pullback Network\\) (SPN)，在由随机幂迭代找到的 \\(J \\rightarrow p J\\) 的方向上训练，然后将结果的每token信号浓缩成一个310K参数的特征仅头部，从不实现雅可比矩阵。当原始谱系对任何实际秩r预算来说都太丰富时，解码器的VAE重参数化恢复了一个在其中同样机械方法适用的潜在空间，将不可行的密集管道转换为可操作的管道。在DPT、DINOv2、CLIP和VGGT主干上，诊断正确预测了哪个架构成功：该头部在DINOv2 CLS上的雅可比衍生目标上达到斯皮尔曼相关系数 \\(\\rho=0.998\\)，而几何token修剪在激进修剪比率下对ToMe的相对改进为25%。这些结果表明，学习哪些方向重要通常比学习更好的特征更有价值。",
- "contrib": [],
+ "abs_zh": "基于视觉转换器（ViT）特征空间的方法通常依赖于欧几里得距离或余弦相似性。这假设每个方向都同样有意义，但没有理由相信真实任务的空间具有这种性质。特征空间任务敏感的几何结构由拉回度量 g(F) = J(F)→pJ(F) 给出，其中 J 是解码器输出对特定任务的距离的雅可比矩阵。在现代规模下存储完整的 g 是不可行的，对于如深度图这样的密集输出，形成 J 也是不切实际的。我们展示了是否可以学习这个度量的低秩近似取决于模型-解码器对，并用一个矩阵自由诊断 kappa_cap(r) 计算，该度量需要很少的雅可比向量积。对于可处理的对，我们开发了谱拉回网络（SPN），该网络从随机幂迭代学习低秩版本的度量，并将其提炼成一个 310K 参数的重要性头，该头可以直接从特征预测令牌的重要性。当雅可比谱太分散而无法进行低秩近似时，通过 VAE 瓶颈传递解码器的输入特征可以恢复可处理性。在 DPT、DINOv2、CLIP 和 VGGT 主干上，kappa_cap(r) 预测了哪些学习度量架构是可行的。在 DINOv2 CLS 上，重要性头达到了 Spearman 等级 ρ=0.998，我们的几何令牌修剪将 ToMe 基令牌选择的额外深度误差减少了 25%，在 prune 比率 0.5 时，无需微调 ViT。项目页面：https://cyberiada.github.io/TaskInducedViTs/.",
+ "contrib": [
+  {
+   "en": "We introduce a scalar kappa_cap(r)in, measuring the fraction of decoder sensitivity captured by the top- r singular directions of J.",
+   "zh": "我们提出一个标量 kappa_cap(r)in，用于衡量由 J 的前 r 个奇异方向捕捉的解码器敏感性的比例。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "When is Metric Learning Tractable?",
+  "paras": [
+   {
+    "en": "Before approximating or training anything, we want to know whether a rank- r metric (for some fixed choice of r) can represent the task sensitivity of a given backbone–decoder pair, and whether that sensitivity is concentrated on a few tokens, or diffuse. We now introduce two cheap measurements that answer these questions, and provide the relevant theory.",
+    "zh": "在进行任何近似或训练之前，我们希望知道给定的主干-解码器对是否可以表示一个秩为r的度量（对于一些固定的r值）的任务敏感性，以及这种敏感性是否集中在少数token上，还是分布广泛。我们现在介绍两个简便的测量方法来回答这些问题，并提供相关的理论。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Captured Energy, Effective Rank, and Spatial Concentration",
+    "zh": "捕获能量、有效秩和空间集中度"
+   },
+   {
+    "en": "Structural Characterization of Tractability",
+    "zh": "可解性结构化"
+   },
+   {
+    "en": "Regime Taxonomy",
+    "zh": "税收体制分类"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We studied the geometry a task decoder induces on a frozen ViT feature space, given by the pullback metric g=J→pJ. Since g cannot be stored, and for dense outputs J cannot even be formed, we introduced a matrix-free diagnostic, kappa_cap(r) that measures how much of the decoder’s sensitivity a rank-r metric can capture, together with a measure of how that sensitivity spreads across tokens.",
+   "zh": "我们研究了任务解码器在由雅可比矩阵 J→pJ 引入的冻结 ViT 特征空间中的几何结构，由于 g 无法存储，而且对于密集输出 J 甚至无法形成，我们引入了一种矩阵自由诊断指标 kappa_cap(r)，该指标衡量了秩为 r 的度量可以捕捉解码器敏感性的多少，以及这种敏感性在 token 之间的分布情况。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We measure kappa_cap at probe layers that feed task decoders, and not at internal attention or MLP outputs. Whether those internal layers fall into the same regimes is open, and answering it would need a different definition of the probe map, but should be doable with the same techniques.",
+   "zh": "我们在任务解码器喂养的探针层测量κ_cap，而不是在内部注意力或MLP输出层。那些内部层是否属于同一范畴尚不清楚，回答这个问题需要不同的探针图定义，但可以用相同的技术来实现。"
+  },
+  {
+   "en": "Additionally, the compressed pullback taken through the VAE-reconstructed features rather than the original ones approximates g well only in the directions the VAE reconstructs well.",
+   "zh": "此外，通过VAE重建的特征而不是原始特征进行的压缩拉回仅在VAE重建良好的方向上很好地近似了g。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "The task-induced pullback metric and how we use it. A ViT feature map $F^{\\ell}\\in\\mathbb{R}^{N\\times D}$ at probe layer $\\ell$ passes through the remaining ViT layers and a task decoder $\\phi$ (optionally followed by a task metric $\\delta$ ), composing into the probe map $\\psi_{\\ell}:\\mathbb{R}^{N\\times D}\\to\\mathbb{R}^{M}$ . Its Jacobian $J_{\\psi_{\\ell}}\\in\\mathbb{R}^{M\\times ND}$ defines the pullback metric $g(F^{\\ell})=J^{\\top}J\\in\\mathbb{R}^{ND\\times ND}$ , accessed only via JVP/VJP at $\\mathcal{O}(m+rq)$ cost. Rapid singular-value decay indicates that a rank- $r$ truncation can capture most of the task sensitivity.",
+  "imgs": [
+   "https://arxiv.org/html/2609.27988v1/overview.png"
+  ],
+  "cap_zh": "任务诱导的拉回度量及其使用。一个ViT特征图在探针层通过剩余的ViT层和一个任务解码器（可选地后跟一个任务度量），组合成探针图成本。快速奇异值衰减表明，秩-截断可以捕捉大部分的任务敏感性。"
+ }
 }

@@ -3,26 +3,73 @@
  "t": "StreamViT-Prune: Causal Token Reduction Inside Vision Transformers for Efficient Streaming Video-LLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频编码",
-  "core": "StreamViT-Prune 用注意力重要性和时间新颖性评分ViT层的token，保留得分最高的，逐渐缩短后续层处理的序列",
-  "gain": "在测试预算下达到最先进的平均准确性",
+  "core": "StreamViT-Prune 用因果注意力机制和时空重要性评分，从早期帧中保留当前帧相关的视觉信息",
+  "gain": "23.5% 的视觉 GFLOPs 减少",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce StreamViT-Prune (SVP), a training-free framework that performs causal token pruning inside the ViT."
  },
- "abs_zh": "Streaming视频大语言模型（Video-LLMs）通过所有ViT层编码每帧到来的视频帧，使得视觉编码成为在线推理中的瓶颈。近期的方法通过重用早期帧的特征来减少这一成本，但重用的特征可能不再匹配当前帧。我们提出StreamViT-Prune（SVP），一个无需训练的框架，在ViT内部进行因果标记修剪。由于流媒体上下文中之前的帧的视觉信息已经保持，只有当前帧中重要的标记或相对于最近帧新颖的标记需要进一步编码。因此，在选定的ViT层，SVP通过注意力重要性和时间新颖性对标记进行评分，保留得分最高的标记并逐步缩短后续层处理的序列。在多模态投影之后，空间感知加权池化将保留的候选者减少到最终LLM标记预算，同时保留空间覆盖。在五个基准和两个Video-LLM主干网络上，SVP在每个测试预算下均实现了无训练标记压缩方法的最先进的平均准确性。在LLaVA-OneVision-7B的10%标记预算上，它将视觉GFLOPs减少23.5%，将ViT编码延迟减少18.4%。",
- "contrib": [],
+ "abs_zh": "Streaming视频大语言模型（Video-LLMs）通过所有ViT层编码每帧到来的视频帧，使得视觉编码成为在线推理中的瓶颈。近期的方法通过重用早期帧的特征来减少这种成本，但重用的特征可能不再匹配当前帧。我们提出StreamViT-Prune（SVP），一个无需训练的框架，在ViT内部进行因果标记修剪。由于流媒体上下文中之前的帧的视觉信息已经保持，只有当前帧中重要的标记或相对于最近帧新颖的标记需要进一步编码。因此，在选定的ViT层，SVP通过注意力重要性和时间新颖性对标记进行评分，保留得分最高的标记并逐步缩短后续层处理的序列。在多模态投影之后，空间感知加权池化将保留的候选者减少到最终LLM标记预算，同时保留空间覆盖。在五个基准和两个Video-LLM主干网络上，SVP在每个测试预算中均实现了无训练标记压缩方法的最先进的平均准确性。在LLaVA-OneVision-7B的10%标记预算上，它将视觉GFLOPs减少23.5%，将ViT编码延迟减少18.4%。上海交通大学 mengdeerer、huang.xuan、junhao_du、luguo2014@sjtu.edu.cn",
+ "contrib": [
+  {
+   "en": "We introduce StreamViT-Prune (SVP), a training-free framework that progressively prunes current-frame tokens inside the ViT.",
+   "zh": "我们提出 StreamViT-Prune (SVP)，一个训练自由的框架，该框架逐步修剪当前帧内的 ViT 中的 token。"
+  },
+  {
+   "en": "We introduce SVP, a training-free framework that progressively selects current-frame tokens for further ViT encoding using attention importance and temporal novelty measured against causally observed frames, rather than reusing historical features.",
+   "zh": "我们提出了一种名为SVP的训练自由框架，该框架通过当前帧的注意力重要性和与因果观察帧对比的时序新颖性，逐步选择当前帧的token进行进一步的ViT编码，而不是重复使用历史特征。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "In streaming video understanding, frames x_1,x_2,ldots arrive sequentially, and token reduction for frame x_t can use only the frames observed up to time t. The ViT initially represents each frame as N_0 patch tokens, while the LLM finally receives N_llm visual tokens per frame. We introduce SVP, a training-free framework that separates the visual-encoding budget from the LLM token budget. As shown in Figure 2, SVP progressively reduces the active sequence at R selected layers under decreasing budgets N_0>N_1>·s>N_R=N_cand, where N_r determines the number of tokens processed until the next pruning layer. SVP retains sets the candidate pool size relative to the final budget.",
+    "zh": "在流式视频理解中，帧 \\(x_1, x_2, \\ldots\\) 依次到达，帧 \\(x_t\\) 的标记减少只能使用到时间 \\(t\\) 为止观察到的帧。ViT 初始上将每帧表示为 \\(N_0\\) 个 patch 标记，而 LLM 最终每帧接收 \\(N_{LLM}\\) 个视觉标记。我们提出 SVP，一个无需训练的框架，该框架将视觉编码预算与 LLM 标记预算分离。如图 2 所示，SVP 在减少预算 \\(N_0 > N_1 > \\ldots > N_R = N_{\\text{cand}}\\) 下，逐步减少在 \\(R\\) 个选定层中的活跃序列，其中 \\(N_r\\) 决定了直到下一个剪枝层处理的标记数量。SVP 保持候选池相对于最终预算的大小。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Progressive Token Pruning",
+    "zh": "Token 持续修剪的进步"
+   },
+   {
+    "en": "Spatial-Aware Weighted Pooling",
+    "zh": "空间感知加权池化"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented StreamViT-Prune (SVP), a training-free causal token reduction framework for streaming Video-LLMs. Leveraging the streaming context, SVP retains only important or temporally novel tokens inside the ViT to keep features faithful to the current frame, and applies spatial-aware weighted pooling after the projector to decouple encoder acceleration from LLM token-budget control.",
+   "zh": "我们提出了一种名为StreamViT-Prune（SVP）的训练自由的因果标记减少框架，用于处理流式视频-LLMs。利用流式上下文，SVP仅保留ViT内部的重要或时空新颖标记，以保持特征对当前帧的忠实性，并在投影器之后应用空间感知加权池化，以解耦编码器加速与LLM标记预算控制。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "Overview of SVP. At selected ViT layers, SVP scores current-frame tokens using attention importance and temporal novelty, progressively reducing the active sequence from $N_{0}$ through $N_{1},\\ldots,N_{R}=N_{\\mathrm{cand}}$ . After the multimodal projector, spatial-aware weighted pooling compresses the $N_{\\mathrm{cand}}$ candidates into exactly $N_{\\mathrm{llm}}$ visual tokens while preserving spatial coverage.",
+  "imgs": [
+   "https://arxiv.org/html/2612.05508v1/figs/method_7_29.png"
+  ],
+  "cap_zh": "SVP概述。在选择的ViT层中，SVP通过注意力重要性和时间新颖性评估当前帧的token，逐步从N_0减少到N_1、N_2，直到N_R=N_cand。在多模态投影之后，空间感知加权池化将N_cand候选词压缩成恰好N_llm视觉token，同时保留空间覆盖。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Comparison of STC feature reuse and SVP token pruning. (a, b) STC reuses cached features for temporally similar patches, whereas SVP progressively prunes low-scoring tokens within the ViT. (c) STC recomputes a redundant region (upper red box) but reuses stale features in a changed region (lower red box); SVP retains informative current-frame tokens (green box). (d) Drift from full current-frame encoding, measured as one minus cosine similarity; lower values indicate less drift, and blue dashed lines mark pruning layers.",
+  "imgs": [
+   "https://arxiv.org/html/2612.05508v1/figs/first_image_7_29_3.png"
+  ],
+  "cap_zh": "STC特征重用与SVP标记修剪的比较。(a, b) STC重用了时间相似的补丁缓存特征，而SVP则逐步修剪ViT中的低分标记。(c) STC重新计算了一个冗余区域（上红框），但重用了在变化区域中的陈旧特征（下红框）；SVP保留了当前帧中的信息标记（绿框）。(d) 从全当前帧编码的漂移测量，即余弦相似度的1减值；较低的值表示漂移较小，蓝色虚线标记了修剪层。"
+ }
 }

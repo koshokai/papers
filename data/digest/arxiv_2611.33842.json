@@ -3,26 +3,73 @@
  "t": "SPiXSeg: Rethinking MLLM-based Image Segmentation as Superpixel Classification",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像分割",
-  "core": "SPiXSeg 使用超级像素标记代替像素标记，直接比较MLLM的隐藏表示进行分割",
+  "core": "SPiXSeg 使用超级像素标记代替像素标记，直接比较MLLM的隐藏表示进行预测",
   "gain": "在多个数据集上达到高精度分割",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose SPiXSeg, which shifts the output from per-patch to per-superpixel label assignment, using superpixel tokens formed by aggregating patch-level visual features."
  },
- "abs_zh": "多模态大型语言模型（MLLMs）广泛用于图像分割。然而，现有方法要么使用解码器，要么采用基于patch的方法，该方法在边界精度与决策数量之间进行权衡，因为粗网格细胞混合前景和背景像素，而细网格则需要更多预测，自回归掩码生成还会增加顺序解码的开销。我们提出SPiXSeg，该模型将输出从per-patch转换为per-superpixel标签分配，使用由patch级视觉特征聚合而成的superpixel token。一个现成的模型将每个图像分割为任务无关的superpixel，因此分区一次计算并跨任务重复使用。一个Spix-to-Mask（S2M）模块在单个MLLM前向传播中直接比较MLLM的隐藏表示，以评分每个superpixel token，而不进行自回归生成或单独的评分网络，选择的superpixel直接映射到像素，而无需细化。无需任何可训练的解码器头或事后细化，SPiXSeg在RefCOCO、RefCOCO+和RefCOCOg以及仅在COCO-Stuff上训练时，在ADE20K、PASCAL Context和PASCAL VOC上的平均cIoU分别为80.5和81.9，超过了几个最先进的MLLM基线。我们的结果表明，固定且查询无关的superpixel分区足以实现准确的语言引导分割。",
- "contrib": [],
+ "abs_zh": "多模态大型语言模型（MLLMs）广泛用于图像分割。然而，现有方法要么使用解码器，要么采用基于patch的方法，这种做法在边界精度与决策数量之间进行权衡，因为粗网格单元混合前景和背景像素，而更精细的网格需要更多的预测，自回归掩码生成还会增加顺序解码的开销。我们提出SPiXSeg，该模型将输出从per-patch转换为per-superpixel标签分配，使用由patch级视觉特征聚合形成的superpixel token。一个现成的模型将每个图像分割为任务无关的superpixel，因此分区一次计算并跨任务重用。一个Spix-to-Mask（S2M）模块在单个MLLM前向过程中直接比较MLLM的隐藏表示，以评分每个superpixel token，而无需自回归生成或单独的评分网络，选择的superpixel直接映射到像素，无需细化。在没有任何可训练的解码器头或后处理细化的情况下，SPiXSeg在RefCOCO、RefCOCO+和RefCOCOg以及仅在COCO-Stuff上训练时，在ADE20K、PASCAL Context和PASCAL VOC上的mIoU分别为29.0、59.5和95.4，与几个最先进的MLLM基线相比，性能更好。我们的结果表明，固定且查询无关的superpixel分区足以实现准确的语言引导分割。",
+ "contrib": [
+  {
+   "en": "We propose SPiXSeg which uses superpixels as the vocabulary for segmentation.",
+   "zh": "我们提出 SPiXSeg，它将超像素作为分割的词汇使用。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Let IinRH×W×3 denote an input image with spatial resolution H×W, and let Omega=1,ldots,H×1,ldots,W represent its discrete spatial domain.",
+    "zh": "令$I\\in R^{H\\times W\\times 3}$表示具有空间分辨率$H\\times W$的输入图像，令$\\Omega=1,\\ldots,H\\times1,\\ldots,W$表示其离散空间域。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries and Notation",
+    "zh": "预备知识与记号"
+   },
+   {
+    "en": "Superpixel Tokenization",
+    "zh": "超像素标记化"
+   },
+   {
+    "en": "Spix-to-Mask (S2M)",
+    "zh": "Spix-to-Mask (S2M)"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "In this work, we revisited the vocabulary in which MLLMs express masks for segmentation. Existing vocabularies each have a limitation. Decoder-based methods add per-query overhead, learned mask tokens require multi-stage training, grid-based methods trade boundary precision against the number of decisions, and proposal-based methods only output whole objects.",
+   "zh": "本文，我们重新审视了 MLLMs 表示分割掩膜的词汇。现有的词汇各有局限。基于解码器的方法增加了每查询的开销，学习掩膜令牌需要多阶段训练，基于网格的方法以边界精度换取决策的数量，而基于提议的方法只能输出整个对象。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Existing vocabularies each have a limitation.",
+   "zh": "现有的词汇表各有局限。"
+  },
+  {
+   "en": "One limitation is that every mask is a union of superpixels, so accuracy is bounded by the superpixel extraction model and boundaries it misses cannot be recovered.",
+   "zh": "一个局限是每个掩膜都是超像素的并集，因此精度受到超像素提取模型的限制，而它遗漏的边界无法恢复。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "We propose superpixels as the primary unit of segmentation. Superpixels are computed once per image, independent of the query, and the same superpixels serve different tasks.",
+  "imgs": [
+   "https://arxiv.org/html/2611.33842v1/images/figure_1_tasks/a_res.jpg",
+   "https://arxiv.org/html/2611.33842v1/images/figure_1_tasks/b_res.jpg",
+   "https://arxiv.org/html/2611.33842v1/images/figure_1_tasks/a_gres.jpg",
+   "https://arxiv.org/html/2611.33842v1/images/figure_1_tasks/b_gres.jpg"
+  ],
+  "cap_zh": "我们提出将超像素作为分割的主要单位。超像素一次为每张图像计算，与查询无关，相同的超像素服务于不同的任务。"
+ }
 }

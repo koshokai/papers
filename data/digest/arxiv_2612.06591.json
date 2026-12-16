@@ -3,26 +3,90 @@
  "t": "Robust3R: Feed-Forward 3D Reconstruction from Unreliable Multimodal Data",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "3D重建",
-  "core": "Robust3R 用深度作为辅助几何指导，通过反馈机制整合多模态信息",
-  "gain": "在多种数据集上保持竞争力，减少深度估计误差",
+  "core": "Robust3R 用 RNN 结合证据反馈机制处理不可靠的多模态序列，用深度作为替代观测源和辅助几何指导",
+  "gain": "在多种数据集上保持竞争力，同时在深度和相机信息联合损坏时表现出色",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce Robust3R, a recurrent feed-forward model for reconstruction from unreliable multimodal sequences."
  },
- "abs_zh": "基于前馈的3D重建越来越多地利用深度和相机信息，然而现实世界传感器流通常包含缺失观察、噪声测量和不一致的几何先验。我们提出Robust3R，一种用于从不可靠多模态序列重建的递归前馈模型。Robust3R将深度视为当RGB不可用时的替代观察源，以及当RGB可用时的辅助几何指导。交错的证据到先验反馈机制在解码器注入之前条件化几何先验特征于不断变化的观察和持久场景状态。我们跨7Scenes、NeuralRGBD、TUM、ScanNet和Bonn系统地改变模态可用性、先验可靠性以及序列长度从25帧到500帧的基准。在NeuralRGBD上，Robust3R在深度和相机先验强联合破坏下仅表现出6%的 Chamfer 退化，而MapAnything和Pow3R分别退化了326%和815%。在持续的RGB丢弃期间，Robust3R在ScanNet上达到高达90%的 Chamfer 距离降低。除了合成破坏，Robust3R有效地整合了估计的几何先验，将输入深度估计误差降低了高达67%。其固定大小的递归状态使因果重建长序列在推理期间无需每场景优化或全局对齐。代码、基准和额外结果可在 https://smileyenot983.github.io/稳健3r/ 获取。",
- "contrib": [],
+ "abs_zh": "3D重建日益依赖于深度和相机信息，然而现实世界传感器流中常常包含缺失观察、噪声测量以及不一致的几何先验。我们提出Robust3R，一种用于从不可靠多模态序列重建的递归前馈模型。Robust3R将深度视为当RGB不可用时的替代观察源，以及当RGB可用时的辅助几何指导。交错的证据到先验反馈机制在解码器注入之前条件化几何先验特征于不断演变的观察和持久场景状态。我们对7Scenes、NeuralRGBD、TUM、ScanNet和Bonn进行了鲁棒性基准测试，系统地变化模态可用性、先验可靠性以及序列长度从25帧到500帧。在NeuralRGBD上，Robust3R在深度和相机先验强联合破坏下仅表现出6%的 Chamfer降级，而MapAnything和Pow3R分别表现出326%和815%的降级。在持续的RGB丢弃情况下，Robust3R在ScanNet上达到高达90%的Chamfer距离降低。除了合成的破坏之外，Robust3R有效地整合了估计的几何先验，将输入深度估计误差降低高达67%。其固定大小的递归状态使因果重建长序列成为可能，而无需在推理期间对每个场景进行优化或全局对齐。代码、基准和额外结果可在https://smileyenot983.github.io/稳健3r/获取。",
+ "contrib": [
+  {
+   "en": "We introduce Robust3R, a recurrent feed-forward model for reconstruction from heterogeneous and unreliable sensor inputs.",
+   "zh": "我们提出 Robust3R，一种用于从异质且不可靠传感器输入重建的递归前馈模型。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Robust3R reconstructs a scene from a sequence of multimodal frames V_i_i=1N. At step i, the model receives",
+    "zh": "Robust3R 从多模态帧序列 V_i_i=1N 中重建场景。在第 i 步时，模型接收"
+   },
+   {
+    "en": "where I_iinR3×H×W is an RGB image, D_iinRH×W is a possibly sparse depth map, K_iinR3×3 contains camera intrinsics, and P_iinSE(3) is a camera-to-world pose. The binary variables a_im indicate whether modality minI,D,K,P is available, distinguishing absence from a valid zero-valued measurement. Availability can vary independently by frame.",
+    "zh": "其中，I_i∈R3×H×W 是一个RGB图像，D_i∈RH×W 是一个可能稀疏的深度图，K_i∈R3×3 包含相机内参，P_i∈SE(3) 是一个相机到世界坐标的变换。二元变量a_im表示模态minI,D,K,P 是否可用，区分了缺失与有效的零值测量。可用性可以在帧间独立变化。"
+   },
+   {
+    "en": "We distinguish a visual observation, which supplies the tokens processed by the recurrent backbone, from a geometric prior, which conditions those tokens inside the decoder. RGB is the preferred observation. If RGB is absent, depth becomes the observation through a dedicated depth encoder.",
+    "zh": "我们区分一个视觉观察，它提供给由递归主干处理的令牌，与一个几何先验，它在解码器内部条件这些令牌。RGB是首选的观察。如果没有RGB，深度通过专门的深度编码器成为观察。"
+   },
+   {
+    "en": "Frames are processed causally.",
+    "zh": "帧因果处理。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Recurrent Reconstruction Backbone",
+    "zh": "循环重建主干网络"
+   },
+   {
+    "en": "Observation Encoding under RGB Dropout",
+    "zh": "RGB Dropout下的观察编码"
+   },
+   {
+    "en": "Geometric-Prior Encoding",
+    "zh": "几何先验编码"
+   },
+   {
+    "en": "Interleaved Evidence-to-Prior Feedback",
+    "zh": "证据到先验交错反馈"
+   },
+   {
+    "en": "Training Objective",
+    "zh": "训练目标"
+   },
+   {
+    "en": "Training Strategy",
+    "zh": "训练策略"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented Robust3R, a recurrent feed-forward model for 3D reconstruction from incomplete and unreliable multimodal sequences. By treating depth as both an alternative observation source and auxiliary geometric guidance, Robust3R accommodates changing sensor availability. Its interleaved evidence-to-prior feedback mechanism conditions geometric priors on the evolving observation and persistent scene state before decoder injection.",
+   "zh": "我们提出了 Robust3R，一种用于从不完整且不可靠的多模态序列重建3D结构的递归前馈模型。通过将深度视为既是替代观测源又是辅助几何指导，Robust3R 能够适应传感器可用性的变化。其交错的证据到先验反馈机制在解码器注入之前条件化几何先验于不断演化的观察和持久场景状态。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Robust3R requires RGB or valid depth at each processed frame. Without loop closure or global refinement, its fixed-capacity recurrent state may accumulate drift or forget earlier scene content over long horizons. The current formulation supports RGB, depth, pose, and intrinsic inputs and assumes pinhole camera geometry.",
+   "zh": "Robust3R 在每个处理帧中需要 RGB 或有效的深度信息。如果没有环路闭合或全局精化，其固定容量的递归状态可能会在长时间尺度上积累漂移或遗忘早期场景内容。当前的公式支持 RGB、深度、姿态和内参输入，并假设使用针孔相机几何。"
+  }
+ ],
+ "fig": {
+  "num": 1,
+  "cap": "Overview of Robust3R. RGB or depth provides observation tokens to the recurrent decoder. After each of the first four decoder blocks, state-conditioned observation features refine geometric priors before zero-initialized residual injection.",
+  "imgs": [
+   "https://arxiv.org/html/2612.06591v1/architecture.png"
+  ],
+  "cap_zh": "Robust3R概述。RGB或深度提供给递归解码器作为观察标记。在前四个解码器块之后，基于状态的观察特征会先精炼几何先验，然后再注入零初始化的残差。"
+ }
 }

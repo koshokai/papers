@@ -3,26 +3,78 @@
  "t": "M3DocDep: Multi-modal, Multi-page, Multi-document Dependency Chunking with Large Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "文档依赖切分",
-  "core": "M3DocDep 用 SharedDet 和 Multi-modal block embeddings 结合边界感知 SoftROI 实现全局文档树重建和结构感",
+  "core": "M3DocDep 用 SharedDet 和 biaffine 分数重建全局文档树结构，通过边界感知 SoftROI 提取多模态块嵌入",
   "gain": "+15.3%",
   "kind": "新方法"
  },
  "about": {
-  "en": "To address this problem, we propose \\ours which integrates (i) SharedDet for normalizing document parsing and OCR outputs into a document-level frame, (ii) Multi-modal block embeddings with boundary-aware SoftROI, (iii) global document-tree reconstruction via biaffine scoring, and (iv) structure-aware dependency chunking that preserves boundaries and reduces redundancy. \\ours achieves consistent gains across both Document Hierarchical Parsing (DHP) and corpus-level RAG evaluations, improving STEDS by +28.5--39.6%, retrieval nDCG by +1.1--15.3%, and QA ANLS by +4.5--15.3%."
+  "en": "We propose M3DocDep, an LVLM-based pipeline that first recovers block-level dependencies and then constructs chunks along the recovered document tree."
  },
- "abs_zh": "在包含扫描图像、复杂布局和多页的大型工业文档中，检索增强生成（RAG）的有效性高度依赖于切块质量。然而，现有的文本中心切块器忽略了现实世界文档中存在的视觉和结构线索，导致冗余或含糊不清的切块，从而影响检索和答案的准确性。为了解决这个问题，我们提出了一种 \\ours，该方法整合了（i）SharedDet 用于将文档解析和 OCR 输出标准化为文档级框架，（ii）带有边界感知 SoftROI 的多模态块嵌入，（iii）通过biaffine评分进行全局文档树重建，以及（iv）结构感知依赖切块，该切块保留边界并减少冗余。\\ours 在文档层次解析（DHP）和语料库级 RAG 评估中均实现了持续的改进，使 STEDS 提高了 +28.5% 至 +39.6%，检索 nDCG 提高了 +1.1% 至 +15.3%，以及 QA ANLS 提高了 +4.5% 至 +15.3%。这些结果表明，通过多模态和结构感知切块建模文档级依赖关系可改善长且多页的工业文档的 RAG 性能。",
- "contrib": [],
+ "abs_zh": "在长且多页的工业文档中，基于检索增强生成（RAG）依赖于文档的真实结构来确定块边界。现有的基于文本的块划分器和生成性层次结构解析器往往错过跨页的父节点-子节点关系、图表/表-标题绑定以及边界线索，导致块划分不连贯或冗余，从而降低检索和答案质量。我们提出了一种基于LVLM的M3DocDep管道，首先恢复块级依赖关系，然后沿着恢复的文档树构建块。该管道使用SharedDet作为共同的DP+OCR预处理层，使用边界感知的SoftROI池化提取多模态块嵌入，使用biaffine头评分候选父节点-子节点边，使用MST约束解码全局有效的依赖树，并构建以树为指导的块，标注块路径和页范围。在共享块评估协议下，M3DocDep在DHP基准测试上的STEDS性能提高了+28.5%-39.6%，检索nDCG提高了+1.1%-15.3%，问答ANLS提高了+4.5%-15.3%。这些结果表明，在块划分之前恢复文档依赖关系，可以为长且多页的多模态文档提供更连贯的检索单位。",
+ "contrib": [
+  {
+   "en": "We introduce an LVLM-based dependency scoring framework that reconstructs a global document tree from multi-modal block representations, including long-range cross-page parent–child relations.",
+   "zh": "我们提出了一种基于LVLM的依赖评分框架，该框架能够从多模态块表示中重建全局文档树，包括长距离跨页的父节点-子节点关系。"
+  },
+  {
+   "en": "We propose tree-guided structure-aware chunking that follows recovered section subtrees, preserves figure/table–caption bindings, and annotates each chunk with section-path metadata for corpus-level retrieval.",
+   "zh": "我们提出了一种基于恢复子树的树引导结构感知切块方法，该方法遵循恢复的子树结构、保留图表/标题绑定，并为语料库级检索为每个切块标注包含路径元数据。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "M3DocDep",
+  "paras": [
+   {
+    "en": "M3DocDep (Multi-modal, Multi-page, Multi-document Dependency Chunking with Large Vision–Language Models) is a parse-then-chunk pipeline for long industrial documents. Its central idea is to recover block dependencies before constructing retrieval units, so that chunk boundaries follow document structure rather than surface text alone.",
+    "zh": "M3DocDep（多模态、多页、多文档依赖切块，使用大型视觉-语言模型的长工业文档依赖切块管道）是一种先解析后切块的管道方法。其核心思想是在构建检索单元之前恢复块依赖关系，从而使切块边界遵循文档结构而非仅依赖于表面文本。"
+   },
+   {
+    "en": "Across stages (a)–(d), we denote the page set by D=P_t_t=1T, the SharedDet blocks by V=v_i_i=1N with, the decoded dependency tree by T, and the final chunk set by C=c_m_m=1M.",
+    "zh": "在各个阶段(a)–(d)中，我们用D=P_tt=1T表示页面集，用V=v_i_i=1N表示共享检测块，用T表示解码依赖树，用C=c_m_m=1M表示最终块集。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "(a) SharedDet (DP+OCR)",
+    "zh": "(a) SharedDet (DP+OCR)"
+   },
+   {
+    "en": "(b) LVLM-based Multi-modal Block Embedding",
+    "zh": "基于LVLM的多模态块嵌入"
+   },
+   {
+    "en": "(c) Global Document Dependency Parsing",
+    "zh": "(c) 全局文档依赖解析"
+   },
+   {
+    "en": "(d) Structure-Aware Dependency Chunking",
+    "zh": "(d) 结构感知依赖切分"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "M3DocDep improves multi-page, multi-document RAG by explicitly recovering block dependencies before chunk construction. Instead of relying on long-form sequence generation to infer structure, it scores candidate parent–child edges over LVLM-based multi-modal block representations, decodes a globally valid tree, and builds tree-guided chunks that preserve section structure and figure/table–caption relations.",
+   "zh": "M3DocDep 提升了多页多文档 RAG 的表现，通过在块构造前显式恢复块依赖关系来显式恢复块依赖关系。不同于依赖长序列生成来推断结构，它对基于 LVLM 的多模态块表示的候选父节点-子节点边进行评分，解码出一个全局有效的树，并构建以树为指导的块，以保留章节结构和图/表-标题关系。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "M3DocDep relies on a frozen upstream DP detector and OCR engine; when these components produce fragmented or merged blocks on heavily degraded scans, the downstream dependency head inherits these errors, as discussed in the failure cases (Sec. G). The biaffine scoring head is trained on three DHP corpora that, while diverse, do not cover all industrial document types (e.g., handwritten forms, non-Latin scripts beyond Korean and Chinese).",
+   "zh": "M3DocDep 依赖于一个冻结的上游 DP 检测器和 OCR 引擎；当这些组件在严重降质扫描中产生碎片或合并块时，下游依赖头会继承这些错误，如失败案例（Sec. G）所述。biaffine 评分头在三个 DHP 语料库上进行训练，尽管这些语料库是多样化的，但它们并不涵盖所有工业文档类型（例如，手写表单，超出韩文和中文的非拉丁文字母）。"
+  }
+ ],
+ "fig": {
+  "num": 1,
+  "cap": "Overview of M3DocDep. (a) SharedDet (DP+OCR) converts multi-page documents into Global Document Blocks $\\mathcal{V}$ . (b) A frozen LVLM with SoftROI pooling produces multi-modal block embeddings $e_{i}$ . (c) A biaffine scorer and MST decoder recover a global document dependency tree $\\mathcal{T}$ . (d) Structure-Aware Dependency Chunking deterministically converts $\\mathcal{T}$ into chunks $\\mathcal{C}$ with section paths and page spans.",
+  "imgs": [
+   "https://arxiv.org/html/2605.18774v1/architecture.png"
+  ],
+  "cap_zh": "M3DocDep概述。(a) 共享检测 (DP+OCR) 将多页文档转换为全局文档块 V。(b) 使用 SoftROI 池化的冻结 LVLM 产生多模态块嵌入 e_i。(c) 二阶双线性评分器和 MST 解码器恢复全局文档依赖树 T。(d) 结构感知依赖切块将 T 转换为具有章节路径和页范围的切块 C。"
+ }
 }

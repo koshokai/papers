@@ -3,26 +3,65 @@
  "t": "Qwen-Image-2.1: A General, Fast, and Strong Open Image Generation Foundation Model",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像生成",
-  "core": "Qwen-Image-2.1 使用混合粒度因果注意力，结合文本和图像标记的因果掩码，实现文本和图像的分离训练和统一能力",
-  "gain": "6.70x 的速度提升",
+  "core": "Qwen-Image-2.1 使用混合粒度因果注意力，结合透明度感知的持续训练，实现快速推理",
+  "gain": "6.70x 速度提升",
   "kind": "新方法"
  },
  "about": {
   "en": "To this end, we present Qwen-Image-2.1, a foundation model that unifies text-to-image generation, single- and multi-image editing, and transparent image generation in a single framework."
  },
- "abs_zh": "现有的开源图像生成模型在文本渲染、肖像和美学等特定领域表现出色。尽管专有模型展示了初步的通用生成能力，但其管道往往是不透明的，常常是代理式的，并且计算负担沉重。这使得开源社区需要一个通用、快速且强大的基础模型。为此，我们提出Qwen-Image-2.1，一个统一了文本到图像生成、单图像和多图像编辑以及透明图像生成的单一框架的基础模型。为了支持通用图像生成，我们使用了基于对齐的RGB和RGBA VAEs，允许在RGB latent空间训练的模型在不重新训练的情况下采用RGBA解码器。在此对齐基础上，我们提出了解耦RGB--RGBA后训练：基于图元的强化学习和透明度感知的持续训练分别进行，而策略蒸馏统一了它们的能力，保留了RGB质量提升而无需依赖RGBA特定奖励。为了实现快速推理，我们设计了一种混合粒度因果注意力：文本图元遵循图元级因果掩码以保留语义一致性，而图像图元使用块级因果掩码，这使得输入图像和编辑指令可以一次预计算为静态KV缓存并跨所有去噪步骤重用，从而减少推理延迟。对于1024x1024生成，使用八个相同分辨率的参考图像，这比全注意力基线提高了6.70倍的端到端速度。最终模型表现出强大的性能，在LMArena的文本到图像和单图像编辑任务中均排名第一。",
- "contrib": [],
+ "abs_zh": "现有的开源图像生成模型在诸如文本渲染、肖像和美学等特定领域表现出色。尽管专有模型展示了初步的通用生成能力，但其管道通常不透明、有时具有代理性质且计算负担沉重。这使得开源社区需要一个通用、快速且强大的基础模型。为此，我们提出Qwen-Image-2.1，一个统一了文本到图像生成、单图像和多图像编辑以及透明图像生成的单一框架的基础模型。为了支持通用图像生成，我们使用了对齐的RGB和RGBA VAEs，允许在RGB latent空间训练的模型在不重新训练的情况下采用RGBA解码器。在此对齐基础上，我们提出了分离的像素级强化学习和透明度感知持续训练，以及基于策略的蒸馏，统一了它们的能力，同时保留了RGB质量提升而无需针对RGBA特定奖励。为了实现快速推理，我们设计了一种混合粒度因果注意力：文本标记遵循标记级因果掩码以保持语义一致性，而图像标记使用块级因果掩码，这允许输入图像和编辑指令一次预计算为静态KV缓存并在所有去噪步骤中重用，从而减少推理延迟。对于1024×1024生成，使用八个相同分辨率的参考图像，这比全注意力基线快6.70倍。所得到的模型在LMArena上的文本到图像和单图像编辑中表现出强大的性能，排名第一。",
+ "contrib": [
+  {
+   "en": "We introduce a hybrid-granularity causal attention mechanism, with token-level causal masking for text and chunk-level causal masking for images, enabling KV cache reuse of the static context across denoising steps, thereby improving inference efficiency.",
+   "zh": "我们提出了一种混合粒度的因果注意力机制，文本层面采用 token-level 的因果遮掩，图像层面采用 chunk-level 的因果遮掩，从而在去噪步骤中重用静态上下文的 KV 缓存，从而提高推理效率。"
+  },
+  {
+   "en": "We propose Decoupled RGB–RGBA Post-Training: raster-centric reinforcement learning and transparency-aware continual training optimize separate models initialized from a shared RGB base.",
+   "zh": "我们提出分层RGB–RGBA后训练：以栅格为中心的强化学习和透明度感知持续训练优化从共享RGB基础初始化的单独模型。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Architecture",
+  "paras": [
+   {
+    "en": "As shown on the left of Figure 4, Qwen-Image-2.1 consists of three components: (1) a pair of latent-aligned RGB and RGBA VAEs, where the RGB VAE is used for raster pretraining and reinforcement learning, and the RGBA VAE is used for transparency-aware continual training and retained in the final model; (2) a Qwen3-VL-8B that encodes the input images together with the user prompt; and (3) a 7B single-stream causal multimodal diffusion transformer (Causal-MMDiT) that denoises the noisy target latent.",
+    "zh": "如图4左侧所示，Qwen-Image-2.1由三个组件组成：（1）一对对齐的RGB和RGBA VAEs，其中RGB VAE用于栅格预训练和强化学习，而RGBA VAE用于透明度感知的持续训练，并保留在最终模型中；（2）一个Qwen3-VL-8B，它将输入图像与用户提示一起编码；（3）一个7B单流因果多模态扩散变换器（Causal-MMDiT），它去噪噪声的目标潜在变量。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Latent-Aligned RGB and RGBA VAEs",
+    "zh": "Latent-aligned RGB和RGBA VAEs"
+   },
+   {
+    "en": "Multimodal Condition Encoding",
+    "zh": "多模态条件编码"
+   },
+   {
+    "en": "Causal-MMDiT",
+    "zh": "Causal-MMDiT"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We present Qwen-Image-2.1, a general, fast, and strong open image generation foundation model. To unify text-to-image generation, single- and multi-image editing, and transparent image generation, we introduce a pair of latent-aligned RGB and RGBA VAEs. This design enables Decoupled RGB–RGBA Post-Training, where raster-centric reinforcement learning and transparency-aware continual training are conducted separately and subsequently merged into a unified model via on-policy distillation.",
+   "zh": "我们提出 Qwen-Image-2.1，一个通用、快速且强大的开放图像生成基础模型。为了统一文本到图像生成、单图像和多图像编辑以及透明图像生成，我们引入了一对对齐的 RGB 和 RGBA VAE。这种设计使得可以进行解耦的 RGB–RGBA 后训练，其中基于栅格的强化学习和透明度感知的持续训练分别进行并随后通过基于策略的蒸馏合并到统一模型中。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 4,
+  "cap": "Architecture of Qwen-Image-2.1. Left: The user prompt and the input images are encoded by Qwen3-VL-8B, and the input images are additionally encoded by an RGBA VAE. Text features, input-image latents, and the noisy latent form one interleaved sequence. Right: Hybrid-granularity causal attention mask where text tokens use a token-level causal mask, while every image forms a chunk that is bidirectional inside and causal across chunks. During inference, the conditional prefix is cached and reused across denoising steps.",
+  "imgs": [
+   "https://arxiv.org/html/2612.18943v1/architecture_v3_1107.png"
+  ],
+  "cap_zh": "Qwen-Image-2.1 的架构。左图：用户提示和输入图像由 Qwen3-VL-8B 编码，输入图像还通过 RGBA VAE 进行编码。文本特征、输入图像的潜在表示以及嘈杂的潜在表示交织成一个序列。右图：混合粒度的因果注意力掩码，文本标记使用标记级因果掩码，而每个图像形成一个块，在块内部是双向的，在块之间是因果的。在推理过程中，条件前缀被缓存并用于重复去噪步骤。"
+ }
 }

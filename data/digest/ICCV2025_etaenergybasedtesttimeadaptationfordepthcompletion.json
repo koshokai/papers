@@ -3,26 +3,78 @@
  "t": "ETA: Energy-based Test-time Adaptation for Depth Completion",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "深度补全",
-  "core": "ETA 方法用能量模型在源域学习能量，再在测试时间对深度补全模型进行适应",
-  "gain": "在户外和室内数据集上平均提升6.94%和10.23%",
+  "core": "ETA 方法用能量模型在源域学习能量，再在测试时间对预训练深度补全模型进行适应",
+  "gain": "在户外和室内数据集上平均提升 6.94% 和 10.23%",
   "kind": "新方法"
  },
  "about": {
-  "en": "We propose a method of adapting pretrained depth completion models to test time data in an unsupervised manner."
+  "en": "We propose a method for test-time adaptation of pretrained depth completion models."
  },
- "abs_zh": "我们提出了一种在无监督方式下将预训练的深度补全模型适应到测试时间数据的方法。深度补全模型（预）训练以从成对的RGB图像和稀疏深度图中生成密集深度图，在理想捕获条件下（源域），例如光照良好、信噪比高。当模型转移到理想条件之外的捕获条件（目标域）时，由于协变量偏移，它们会产生错误的密集深度图输出。为了识别出分布外错误的情况，我们提出在源域中学习一个能量模型，该模型将赋予代表输出密集深度图可能性的标量。进一步地，该能量模型被用于在测试时间适应预训练的深度补全模型，从而导致我们的方法：基于能量的测试时间适应（ETA）。ETA可以定位错误区域为高能量；测试时间适应涉及更新模型权重以最小化能量，从而缓解协变量偏移。我们在3个室内和3个室外数据集上评估ETA，ETA在室外平均提高了10.23%，在室内平均提高了6.94%。",
- "contrib": [],
+ "abs_zh": "我们提出了一种在测试时间对预训练深度补全模型进行适应的方法。预训练的深度补全模型在某些“源”数据上训练，当转移到“目标”数据时，由于环境条件的改变导致协变量偏移，这些模型往往会在目标数据上预测错误输出。我们方法的核心在于量化深度预测属于源数据分布的可能性。挑战在于在部署前无法访问目标数据的分布。因此，我们不假设目标分布，而是利用对抗性扰动作为一种机制来探索数据空间。这使我们能够训练一个能量模型，对深度预测的局部区域进行评分，以判断其是否属于或不属于目标分布。我们在测试时间更新预训练深度补全模型的参数，以最小化能量，从而有效将测试时间预测与源分布对齐。我们称这种方法为“基于能量的测试时间适应”，或ETA。我们在三个室内和三个室外数据集上评估了我们的方法，ETA在室外和室内的平均改进分别为6.94%和10.23%。项目页面：https://fuzzythecat.github.io/eta。",
+ "contrib": [
+  {
+   "en": "We propose a novel test-time adaptation framework, ETA, that utilizes an energy model to quantify the likelihood of depth predictions belonging to the source distribution and adapts a pretrained model to the target distribution by minimizing the energy in predictions.",
+   "zh": "我们提出了一种新的测试时间适应框架ETA，该框架利用能量模型来量化深度预测属于源分布的可能性，并通过最小化预测中的能量来使预训练模型适应目标分布。"
+  },
+  {
+   "en": "We utilize adversarial perturbations as a mechanism to explore the data space, which mitigates the challenge in the lack of out-of-distribution data for training the energy model.",
+   "zh": "我们利用对抗扰动作为探索数据空间的机制，这有助于缓解在缺乏用于训练能量模型的分布外数据时所面临的挑战。"
+  },
+  {
+   "en": "We propose a patch-based energy model that localizes high energy regions, allowing further targeted updates to specific regions within the depth predictions.",
+   "zh": "我们提出了一种基于patch的能效模型，该模型能够定位高能区域，从而允许对深度预测中的特定区域进行进一步的针对性更新。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method Formulation",
+  "paras": [
+   {
+    "en": "Depth Completion Models. Let OmegasubsetR2 denote the image space. An RGB image is defined as I:Omega→R3, a sparse depth map as z:Omega_zsubsetOmega→R_+, and a dense depth map as d:Omega→R_+. A depth completion model f_theta estimates a dense depth map from an RGB image and its corresponding sparse depth measurements. This is given by hatd=f_theta(I,z), where hatd:Omega→R_+ is the estimated dense depth map.",
+    "zh": "深度完成模型。令 OmegasubsetR2 表示图像空间。RGB 图像定义为 I:Omega→R3，稀疏深度图定义为 z:Omega_zsubsetOmega→R_+，而密集深度图定义为 d:Omega→R_+。深度完成模型 f_theta 从 RGB 图像及其对应的稀疏深度测量值估计密集深度图。这表示为 hatd=f_theta(I,z)，其中 hatd:Omega→R_+ 是估计的密集深度图。"
+   },
+   {
+    "en": "We assume that a depth completion model f_theta is trained with supervision on a source dataset denotes the ground-truth depth map. The model will be deployed to a target dataset. We assume the underlying test-time data distribution is represented by D_t and is out-of-distribution with respect to D_s due to covariate shifts.",
+    "zh": "我们假设深度补全模型 f_θ 在源数据集上进行监督训练，该数据集表示深度图的真值。该模型将部署到目标数据集。我们假设测试时的潜在数据分布由 D_t 表示，并且由于协变量偏移而导致与 D_s 不同分布。"
+   },
+   {
+    "en": "Energy-based Models. Let X be the input (feature) space.",
+    "zh": "基于能量的模型。设 X 为输入（特征）空间。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Energy-based Model Formulation",
+    "zh": "基于能量的模型形式化"
+   },
+   {
+    "en": "Test-Time Adaptation via Energy Guidance",
+    "zh": "基于能量引导的测试时间适应"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Our experiments show that ETA achieves superior adaptation performance in diverse indoor and outdoor scenarios, consistently outperforming test-time adaptation baselines by a noticeable margin. We attribute these gains to three main factors. First, the energy-based model offers a flexible way to quantify how well the predictions align with the training distribution. Second, the region-based formulation localizes errors and focuses on specific regions in need of correction.",
+   "zh": "我们的实验表明，在多种室内和室外场景下，ETA 在适应性能上优于基准测试时间适应方法，以明显的优势 consistently 出众。我们归因于三个主要因素。首先，基于能量的模型提供了一种灵活的方式来量化预测与训练分布的吻合程度。其次，基于区域的表示方法定位了错误，并专注于需要修正的特定区域。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Although our method demonstrates notable improvements, certain limitations remain.",
+   "zh": "尽管我们的方法展示了显著的改进，但仍存在某些局限性。"
+  }
+ ],
+ "fig": {
+  "num": 1,
+  "cap": "Overview. Our energy-based test-time adaptation framework. The depth completion model predicts a dense depth map from an RGB image and sparse depth inputs. The energy model estimates a region-wise energy map of the dense depth map, which indicates the likelihood of the prediction associated with source data distribution. The adaptation layer is placed within the RGB encoder of the depth completion model to adapt the RGB features to the unseen target domain. During adaptation, only the adaptation layer (and optionally BatchNorm) is updated, while all other parameters remain frozen. The adaptation is guided by conventional unsupervised losses and the proposed energy minimization, which updates the adaptation layer to generate plausible 3D scene geometry in the prediction that align with scenes observed in the source data. Solid arrows denote data flow, while dashed arrows represent adaptation steps.",
+  "imgs": [
+   "https://arxiv.org/html/2508.05989v2/method_v4.png"
+  ],
+  "cap_zh": "概述。我们的基于能量的测试时间适应框架。深度完成模型从RGB图像和稀疏深度输入预测密集深度图。能量模型估计密集深度图的区域级能量图，以指示预测与源数据分布相关联的可能性。适应层放置在深度完成模型的RGB编码器中，以使RGB特征适应未见的目标域。在适应过程中，仅更新适应层（以及可选的批规范化），而其他所有参数保持冻结。适应受常规无监督损失和提出的能量最小化引导，后者更新适应层以生成与源数据中观察到的场景相匹配的合理3D场景几何形状。实线箭头表示数据流，而虚线箭头表示适应步骤。"
+ }
 }

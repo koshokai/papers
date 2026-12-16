@@ -3,26 +3,90 @@
  "t": "ElasticMM: Efficient Multimodal LLMs Serving with Elastic Multimodal Parallelism",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "多模态语言模型推理",
-  "core": "ElasticMM 使用动态资源分配和弹性分区调度来优化推理效率",
+  "core": "ElasticMM 使用动态资源分配和弹性分区调度实现多模态推理",
   "gain": "TTFT 减少 4.2 倍，吞吐量提高 3.2-4.5 倍",
   "kind": "新方法"
  },
  "about": {
   "en": "To address this, we introduce Elastic Multimodal Parallelism (EMP), a new serving paradigm that elastically adapts to resource heterogeneity across request types and inference stages."
  },
- "abs_zh": "多模态语言模型（MLLMs）通过整合特征提取器和投影模块，扩展了LLMs以处理图像、视频和音频。然而，这些附加组件与复杂的推理管道和异构工作负载结合，引入了显著的推理开销。因此，高效地服务于MLLMs仍然是一个重大挑战。当前紧密耦合的推理架构难以区分混合请求类型或适应不同的推理阶段的并行性策略，导致TTFT增加和资源利用不佳。为了解决这个问题，我们引入了弹性多模态并行性（EMP），这是一种新的推理范式，能够弹性地适应请求类型和推理阶段之间的资源异质性。基于EMP，我们开发了弹性MM（ElasticMM），一个MLLM推理系统，（1）通过一个模态感知负载均衡器将请求分离为独立的模态组，并动态分配资源；（2）解耦推理阶段，通过弹性分区调度实现并行性调整和自适应缩放；（3）通过统一的多模态前缀缓存和非阻塞编码提高推理效率。在多样化的现实世界数据集上的实验表明，弹性MM优于最先进的（SOTA）推理系统，TTFT降低至多4.2倍，同时实现了3.2至4.5倍的吞吐量，而满足服务级别目标（SLOs）。",
- "contrib": [],
+ "abs_zh": "多模态语言模型（MLLMs）通过纳入特征提取器和投影模块，扩展了LLMs以处理图像、视频和音频。然而，这些附加组件与复杂的推理管道和异构工作负载结合，引入了显著的推理开销。因此，高效地服务于MLLMs仍然是一个重大挑战。当前紧密耦合的推理架构难以区分混合请求类型或适应不同的推理阶段的并行性策略，导致TTFT增加和资源利用不佳。为了解决这个问题，我们引入了弹性多模态并行性（EMP），这是一种新的推理范式，能够弹性地适应请求类型和推理阶段之间的资源异质性。基于EMP，我们开发了弹性MM（ElasticMM），一个MLLM推理系统，（1）通过一个模态感知负载均衡器将请求分离为独立的模态组，并动态分配资源；（2）解耦推理阶段，通过弹性分区调度实现并行性调整和自适应缩放；（3）通过统一的多模态前缀缓存和非阻塞编码提高推理效率。在多样化的现实世界数据集上的实验表明，弹性MM优于最先进的（SOTA）推理系统，TTFT减少高达4.2倍，同时通过实现3.2至4.5倍的吞吐量来满足服务级别目标（SLOs）。",
+ "contrib": [
+  {
+   "en": "We design two core techniques for EMP: (1) modality-aware load balancing, which dynamically allocates and scales resources across modalities to handle unpredictable workloads; and (2) elastic partitioned scheduling, which controls parallelism through flexible scheduling and scaling to maximize inference performance.",
+   "zh": "本文为EMP设计了两个核心技术：（1）模态-aware负载均衡，该技术动态地在模态间分配和调整资源以处理不可预测的工作负载；（2）弹性分区调度，该技术通过灵活的调度和调整来控制并行性，以最大化推理性能。"
+  },
+  {
+   "en": "We propose two optimizations to mitigate MLLM-specific overheads: unified multimodal prefix caching to reduce redundant computation and data transfer, and non-blocking encoding to minimize the impact of encoding latency on the overall inference pipeline.",
+   "zh": "我们提出两种优化来缓解MLLM特有的开销：统一多模态前缀缓存以减少冗余计算和数据传输，以及非阻塞编码以最小化编码延迟对整体推理管道的影响。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Elastic Multimodal Parallelism",
+  "paras": [
+   {
+    "en": "As discussed in the previous section, it is essential to build an elastic MLLM serving system that can dynamically adjust both resource allocation and parallelism strategies. To this end, we introduce a hierarchical framework that enables elastic scheduling, where all instances are organized into two levels, as illustrated in Fig. 2.",
+    "zh": "如上一节所述，构建一个能够动态调整资源分配和并行策略的弹性 MLLM 服务系统至关重要。为此，我们引入了一个层次框架，其中所有实例都被组织成两层，如图 2 所示，以实现弹性调度。"
+   },
+   {
+    "en": "At the first level, the modality level, instances are grouped based on the modality of the models they serve (e.g., text-only or multimodal). At the second level, the stage level, the inference pipeline is further disaggregated into distinct stages, such as encoding, prefill, and decode. At each level, our system provides both decoupling and elasticity, which are the two core strengths of ElasticMM.",
+    "zh": "在第一级，模态级别上，根据它们服务的模型的模态（例如，文本专用或多模态）将实例进行分组。在第二级，阶段级别上，推理管道进一步分解为不同的阶段，例如编码、预填充和解码。在每一级，我们的系统都提供了解耦和弹性，这是ElasticMM的两个核心优势。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Modality-Aware Load Balancing",
+    "zh": "模态-aware负载均衡"
+   },
+   {
+    "en": "Elastic Partition Scheduling",
+    "zh": "弹性分区调度"
+   },
+   {
+    "en": "Multimodal Inference Optimization",
+    "zh": "多模态推理优化"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "In this paper, we first analyze the limitations of existing systems, which exhibit tightly coupled designs when handling serving MLLMs, making them inefficient under multimodal workloads. We propose two key insights: an efficient MLLM serving system must be both decoupled and elastic. Based on these principles, we introduce Elastic Multimodal Parallelism, a novel serving paradigm implemented in our system ElasticMM.",
+   "zh": "本文，我们首先分析了现有系统的局限性，这些系统在处理多模态负载时，其设计紧密耦合，导致在多模态工作负载下效率低下。我们提出了两个关键见解：一个高效的多模态服务系统必须既解耦又弹性。基于这些原则，我们引入了弹性多模态并行性，这是一种在我们的系统ElasticMM中实现的新服务范式。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "In this paper, we first analyze the limitations of existing systems, which exhibit tightly coupled designs when handling serving MLLMs, making them inefficient under multimodal workloads.",
+   "zh": "本文首先分析了现有系统的局限性，这些系统在处理多模态负载时表现出紧密耦合的设计，使其在多模态负载下效率低下。"
+  },
+  {
+   "en": "In future work, we plan to extend our evaluation to large-scale, multi-node clusters.",
+   "zh": "未来的工作中，我们计划将评估扩展到大规模、多节点集群。"
+  },
+  {
+   "en": "We leave the exploration of these challenges to future work, as we believe they open up important avenues for advancing scalable and efficient multimodal serving systems.",
+   "zh": "我们留待未来的工作探索这些挑战，因为我们相信它们为推进可扩展且高效的多模态服务系统开辟了重要途径。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Framework diagram of ElasticMM. The figure illustrates a two-level scheduling framework that collaboratively enables elastic multimodal parallelism.",
+  "imgs": [
+   "https://arxiv.org/html/2507.10069v3/new_framework.png"
+  ],
+  "cap_zh": "ElasticMM的框架图。该图展示了协作实现弹性多模态并行性的两级调度框架。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "MLLMs’ inference overhead and workload complexity. (a) and (b) demonstrate the significant overhead introduced by MLLMs. (c) reveals the longer context in multimodal requests. Results obtained using the LLaMA3.2-11B model on the ShareGPT-4o dataset.",
+  "imgs": [
+   "https://arxiv.org/html/2507.10069v3/three_combined_plots.png"
+  ],
+  "cap_zh": "MLLMs的推理开销和工作负载复杂性。图（a）和（b）展示了MLLMs引入的显著开销。图（c）揭示了多模态请求中需要更长上下文。使用LLaMA3.2-11B模型在ShareGPT-4o数据集上获得的结果。"
+ }
 }

@@ -3,26 +3,98 @@
  "t": "TokenPB: Enabling VLA Action Self-Verification via VLM Token Probability Bucketing",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "动作验证",
-  "core": "TokenPB 用概率桶将连续动作切分成离散标记，与 VLA 检查点联合训练，使用流匹配损失和桶损失",
+  "core": "TokenPB 用 VLM Token Probability Bucketing 做，再通过 bucket loss 教 VLM 背板",
   "gain": "+17.1 实际世界提升",
   "kind": "新方法"
  },
  "about": {
-  "en": "We propose **Token Probability Bucketing** (TokenPB), a self-verification approach that discretizes continuous action chunks into bucket tokens and co-trains a single VLA checkpoint with a joint objective: a flow-matching loss for action generation and an auxiliary bucket loss L_bucket that teaches the VLM backbone to model observation-conditioned distributions over bucket-token sequences."
+  "en": "We propose Token Probability Bucketing (TokenPB), a self-verification approach that discretizes continuous action chunks into bucket tokens and co-trains a single VLA checkpoint with a joint objective: a flow-matching loss for action generation and an auxiliary bucket loss L_bucket that teaches the VLM backbone to model observation-conditioned distributions over bucket-token sequences."
  },
- "abs_zh": "测试时间采样可以改进视觉-语言-行动（VLA）策略，但前提是模型能够高效地从多个候选动作中选择一个好动作。以往的工作通常依赖于单独训练的外部验证器，这会增加额外的模型和推理开销。我们提出 **Token Probability Bucketing**（TokenPB），一种自验证方法，它将连续的动作片段离散化为桶标记，并联合训练一个VL\nA 检查点和一个联合目标：一个用于动作生成的流匹配损失和一个辅助桶损失 L_bucket，该损失教会 VLM 主干模型对桶标记序列建模条件观测分布。在推理时，TokenPB 采样 M 个候选动作，通过教师强制评估每个候选动作，然后选择最佳动作——这使得批处理评分变得高效，同时利用观察前缀 KV 缓存复用。我们提供了一个训练目标与单调排名属性之间的理论连接，以及候选集效应与校准的期望选择后悔的上界。在多个主干和基准测试中，TokenPB 在相同检查点的单样本推理上实现了持续的成功率改进（模拟 +2.7，现实世界 +17.1，出界 +16.4），并且在相同的采样预算下，进一步优于外部验证基线。",
- "contrib": [],
+ "abs_zh": "测试时间采样可以改进视觉-语言-行动（VLA）策略，但前提是模型能够高效地从多个候选动作中选择一个好的动作。以往的工作通常依赖于分别训练的外部验证器，这会增加额外的模型和推理开销。我们提出Token Probability Bucketing（TokenPB），一种自验证方法，它将连续的动作块离散化为桶标记，并与单个VLA检查点一起训练，目标包括：动作生成的流匹配损失和辅助的桶损失L_bucket，以教VLM主干模型对桶标记序列进行观察条件下的分布建模。在推理时，TokenPB采样M个候选动作，通过教师强制评估在学习的分布下评分每个候选动作，并选择最好的一个——这使得批处理评分变得高效，观察前缀KV缓存重用。我们提供了一个连接训练目标到单调排名性质的理论，并给出了期望选择后悔的上界，以区分候选集效应和校准。在多个主干和基准测试中，TokenPB在相同检查点的单样本推理上实现了持续的成功率改进（+2.7在模拟中，+17.1在现实世界中，+16.4在出界偏移变化下），并且在相同的采样预算下，进一步优于外部验证基线。",
+ "contrib": [
+  {
+   "en": "we introduce TokenPB, which enables efficient test-time inference with sampling-and-selection inside a single VLA checkpoint by combining L_fm with an auxiliary L_bucket objective and performing batched, prefix-cached scoring.",
+   "zh": "我们提出 TokenPB，它通过结合 L_fm 和辅助的 L_bucket 目标，并进行批处理和前缀缓存评分，在单个 VLA 检查点内实现了高效的测试时间推理。"
+  },
+  {
+   "en": "we provide monotonicity guarantees and regret bounds that disentangle candidate-set effects from calibration; and.",
+   "zh": "我们提供了一种单调性保证和分离候选集效应与校准的 regret 上界。"
+  },
+  {
+   "en": "we demonstrate consistent improvements across multiple backbones and benchmarks, including significant gains from test-time inference over single-sample inference and further improvements over external-verifier baselines under the same sampling budget.",
+   "zh": "我们展示了在多个主干网络和基准测试中的持续改进，包括测试时间推理相较于单样本推理的显著增益，以及在相同采样预算下相较于外部验证基线的进一步改进。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "TokenPB follows a sample-and-verify paradigm (Figure 2): the diffusion action expert samples multiple candidate action chunks, and the VLM backbone scores each candidate through an observation-conditioned distribution over discretized action buckets. Below we describe how actions are discretized (Section 4.1), how candidates are sampled, scored, and co-trained (Section 4.2), and how the resulting verifier’s selection error is bounded (Section 4.3).",
+    "zh": "TokenPB采用抽样与验证范式（图2）：扩散动作专家抽取多个候选动作片段，VLM主干网络通过条件化的离散动作桶分布对每个候选动作进行评分。下面描述如何对动作进行离散化（第4.1节）、如何采样、评分并协同训练候选动作（第4.2节），以及如何界限定证器的选择误差（第4.3节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Action Token Bucketing",
+    "zh": "动作标记桶化"
+   },
+   {
+    "en": "Candidate Sampling and Verification",
+    "zh": "候选采样与验证"
+   },
+   {
+    "en": "Selection Error Bound",
+    "zh": "选择误差界"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Memory scaling with candidate set size. Although observation-prefix KV-cache reuse substantially reduces per-candidate cost, GPU memory still grows linearly with the number of candidates M, which may limit deployment on memory-constrained edge devices.",
+   "zh": "内存规模与候选集大小。尽管观察前缀KV缓存重用显着减少了每个候选的成本，但GPU内存仍然随候选数量M呈线性增长，这可能限制在内存受限的边缘设备上部署。"
+  },
+  {
+   "en": "Frequency-based scoring and multi-modal action distributions.",
+   "zh": "基于频率的评分和多模态动作分布。"
+  },
+  {
+   "en": "Dependence on demonstration data coverage.",
+   "zh": "演示数据覆盖的依赖性。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Memory scaling with candidate set size. Although observation-prefix KV-cache reuse substantially reduces per-candidate cost, GPU memory still grows linearly with the number of candidates M, which may limit deployment on memory-constrained edge devices.",
+   "zh": "内存规模随候选集大小的变化。尽管观察前缀KV缓存重用显着减少了每个候选的成本，但GPU内存仍然随候选数量M呈线性增长，这可能限制在内存受限的边缘设备上部署。"
+  },
+  {
+   "en": "Frequency-based scoring and multi-modal action distributions.",
+   "zh": "基于频率的评分和多模态动作分布。"
+  },
+  {
+   "en": "Dependence on demonstration data coverage.",
+   "zh": "演示数据覆盖的依赖性。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of the TokenPB framework. Left: the VLM backbone learns a mapping from observation states to action token bucket distributions. Right: at test time, the VLA generates multiple candidate action chunks via the diffusion action expert, then scores each candidate by its alignment with the action token bucket probability distribution.",
+  "imgs": [
+   "https://arxiv.org/html/2603.18091v2/2.png"
+  ],
+  "cap_zh": "TokenPB框架概述。左侧：VLM主干学习从观测状态映射到动作标记桶分布的映射。右侧：在测试时，VLA通过动作专家生成多个候选动作片段，然后根据其与动作标记桶概率分布的对齐度对每个候选进行评分。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Bucket co-training improves optimization and success. Left: adding $\\mathcal{L}_{\\text{bucket}}$ alongside the flow-matching loss $\\mathcal{L}_{\\text{fm}}$ accelerates convergence (lower $\\mathcal{L}_{\\text{fm}}$ at the same step). Right: at every checkpoint, joint training ( $\\mathcal{L}_{\\text{fm}}+\\beta\\,\\mathcal{L}_{\\text{bucket}}$ ) yields higher downstream success rates than the $\\mathcal{L}_{\\text{fm}}$ -only baseline.",
+  "imgs": [
+   "https://arxiv.org/html/2603.18091v2/img/combined_loss_sr.png"
+  ],
+  "cap_zh": "Bucket co-training 提高了优化和成功率。左图：在流匹配损失 L_fm 的基础上添加 L_bucket 可以加速收敛（同一步骤时 L_fm 更低）。右图：在每个检查点，联合训练的下游成功率高于仅 L_fm 的基线。"
+ }
 }

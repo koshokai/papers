@@ -3,26 +3,77 @@
  "t": "FoveaFocus: Foveated Width-and-Depth Visual Test-Time Scaling for GUI Grounding",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "GUI 地标",
-  "core": "FoveaFocus 用预测坐标进行坐标驱动的聚焦采样，探索搜索宽度，通过密度变形桥接全局和局部视图，通过局部验证和一致性门调节细化深度",
-  "gain": "提升准确率最高达18.47点",
-  "kind": "新方法"
+  "core": "FoveaFocus 用坐标驱动的聚焦重采样，结合平行宽度探索和自适应深度细化",
+  "gain": "提升最高达 18.47 点",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose FoveaFocus, a training-free visual test-time scaling framework that unifies parallel width exploration and adaptive depth refinement via coordinate-driven foveated resampling."
  },
- "abs_zh": "GUI 定位将自然语言指令转化为精确的屏幕坐标，以供视觉GUI智能体使用。然而，在高分辨率的专业界面中，单次预测会受到区域级模糊和精细点击不精确的问题，而朴素的局部裁剪和缩放往往无法捕捉远处的标签或标题，这些标签或标题有助于区分候选对象。我们提出了一种名为FoveaFocus的训练自由的视觉测试时间缩放框架，该框架通过坐标驱动的聚焦重采样统一了并行宽度探索和自适应深度细化。仅使用来自冻结模型的预测坐标，FoveaFocus通过将全屏点击样本聚类为候选区域来探索搜索宽度，通过每簇密度变形将全局视图和局部视图连接起来，放大附近的行和列同时保留全屏上下文，并通过局部验证和一致性门来调节细化深度。在四个冻结的开放权重（7B-32B）和专有API主干上，FoveaFocus在不进行微调的情况下始终改善了接地，准确率在ScreenSpot-Pro上提升了高达18.47分（在Qwen3-VL-32B-Instruct上达到76.79%，在非推理GPT-6 Luna上达到72.55%）和在OSWorld-G上提升了高达7.06分（分别达到84.51%和87.65%）。代码可在https://github.com/idd-d/FoveaFocus获取。",
- "contrib": [],
+ "abs_zh": "GUI grounding将自然语言指令转化为精确的屏幕坐标，以供视觉GUI智能体使用。然而，在高分辨率的专业界面中，单次预测会受到区域级模糊和精细点击不精确的问题，而朴素的局部裁剪和缩放往往无法捕捉远处的标签或标题，这些标签或标题有助于区分候选对象。我们提出FoveaFocus，一种无需训练的视觉测试时间缩放框架，通过坐标驱动的聚焦重采样统一并行宽度探索和自适应深度细化。仅使用来自冻结模型的预测坐标，FoveaFocus通过将全屏点击样本聚类为候选区域来探索搜索宽度，通过每簇密度变形将全局视图与局部视图连接起来，放大附近行和列的同时保持全屏上下文，通过局部验证和一致性门来调节细化深度。在四个冻结的开放权重（7B-32B）和专有API主干上，FoveaFocus在不进行微调的情况下始终改善了接地，准确度提高了高达18.47分（在ScreenSpot-Pro上达到76.79%和72.55%，在非推理GPT-6 Luna上达到72.55%）和高达7.06分（在OSWorld-G上达到84.51%和87.65%）。代码可在https://github.com/idd-d/FoveaFocus处获取。",
+ "contrib": [
+  {
+   "en": "We introduce FoveaFocus, a training-free foveated test-time scaling framework driven solely by predicted coordinates, without accessing internal attention or token probabilities.",
+   "zh": "我们提出了一种名为FoveaFocus的训练自由的聚焦测试时间缩放框架，该框架仅依赖于预测的坐标，而不访问内部注意力或令牌概率。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given a screenshot IinRH×W×3, a natural-language instruction s, and a frozen vision-language model M, GUI grounding predicts a pixel coordinate hatp=(hatx,haty) inside the target element.",
+    "zh": "给定一张尺寸为IinRH×W×3的屏幕截图、一个自然语言指令s，以及一个冻结的视觉-语言模型M，GUI grounding预测一个坐标hatp=(hatx,haty)位于目标元素内部的像素点。"
+   },
+   {
+    "en": "FoveaFocus operates purely in input–output space without modifying model weights or accessing internal states such as attention maps or token logits: it queries M on resampled or cropped views paired with s and parses returned coordinates or candidate identifiers. As illustrated in Figure 3, inference proceeds through three coordinated stages: macro width search over full-screen proposals (Stage 1), focus+context foveated warping around each candidate cluster (Stage 2), and consistency-gated adaptive refinement (Stage 3).",
+    "zh": "FoveaFocus完全在输入-输出空间中运作，而不修改模型权重或访问注意力图或令牌 logits 等内部状态：它查询 M 并解析返回的坐标或候选标识符。如图 3 所示，推理通过三个协调阶段进行：全屏提案的宏观宽度搜索（阶段 1）、围绕每个候选簇进行聚焦+上下文聚焦变形（阶段 2），以及一致性门控自适应细化（阶段 3）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Stage 1: Width search",
+    "zh": "阶段 1: 宽度搜索"
+   },
+   {
+    "en": "Stage 2: Foveated warp",
+    "zh": "阶段 2: 聚焦变形"
+   },
+   {
+    "en": "Stage 3: Adaptive refinement",
+    "zh": "阶段 3: 适应性细化"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented FoveaFocus, a training-free visual test-time scaling framework that unifies parallel width exploration, single-focus foveated resampling, and consistency-gated depth refinement from predicted coordinates alone. Across ScreenSpot-Pro and OSWorld-G on open-weight (7B–32B) and proprietary API backbones, FoveaFocus substantially improves single-pass grounding and outperforms prior training-free scaling methods.",
+   "zh": "我们提出了FoveaFocus，一个无需训练的视觉测试时间缩放框架，该框架统一了并行宽度探索、单焦点聚焦重采样以及从预测坐标中门控一致的深度细化。在ScreenSpot-Pro和OSWorld-G上，针对公开权重（7B–32B）和专用API主干网络，FoveaFocus显著提高了单次定位性能，并优于先前的无需训练的缩放方法。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Like other multi-sample test-time scaling frameworks, FoveaFocus incurs additional model calls and latency compared with single-pass prediction, although consistency-gated early stopping reduces redundant zoom queries on unambiguous tasks.",
+   "zh": "像其他多样本测试时间缩放框架一样，FoveaFocus 在单次预测中需要额外的模型调用和延迟，尽管一致性引导的早期停止可以减少在明确任务上的冗余缩放查询。"
+  },
+  {
+   "en": "Methodologically, FoveaFocus relies on initial full-screen sampling to surface candidate regions, so downstream refinement remains bounded when all initial draws converge away from the target.",
+   "zh": "方法上，FoveaFocus 依赖于初始全屏采样来表面候选区域，因此下游的细化始终受到初始抽样收敛远离目标的限制。"
+  }
+ ],
+ "fig": {
+  "num": 3,
+  "cap": "Overview of FoveaFocus. Illustrated on a ScreenSpot-Pro Zoom task: Stage 1 samples and clusters full-screen clicks to explore candidate regions; Stage 2 constructs a per-cluster foveated warp from 1D densities $\\rho_{x},\\rho_{y}$ to magnify each candidate while retaining global context; Stage 3 runs a 30% local verification crop and applies a coordinate-only consistency gate, either returning confident clicks early or triggering progressive zoom-in and cursor-sheet selection.",
+  "imgs": [
+   "https://arxiv.org/html/2612.05094v2/figures/real_cases/views/full.png",
+   "https://arxiv.org/html/2612.05094v2/figures/real_cases/views/avatar.png",
+   "https://arxiv.org/html/2612.05094v2/figures/real_cases/views/dock.png",
+   "https://arxiv.org/html/2612.05094v2/figures/real_cases/views/warp.png"
+  ],
+  "cap_zh": "FoveaFocus概述。以ScreenSpot-Pro缩放任务为例说明：第1阶段采集全屏点击以探索候选区域；第2阶段从1D密度ρ_x、ρ_y构建每个候选区域的聚焦变形，放大候选区域的同时保留全局上下文；第3阶段运行30%局部验证裁剪，并应用坐标唯一一致性门，要么提前返回有把握的点击，要么触发逐步缩放和光标表单选择。"
+ }
 }

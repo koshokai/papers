@@ -3,26 +3,66 @@
  "t": "TorchTomo: Differentiable Scan Geometry for CT Self-Calibration and Motion Recovery",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "CT重建几何校正",
-  "core": "TorchTomo 用前向投影、其精确离散自伴算子、后向投影和滤波反投影运算结合几何梯度，实现2D CT",
-  "gain": "4.15ms重建速度，30-60倍于现有不同步投影器，几何梯度误差$10^{-10}$",
+  "task": "CT重建",
+  "core": "TorchTomo 用前向投影、其精确离散共轭、后向投影和滤波反投影操作结合几何梯度",
+  "gain": "4.15ms重建时间，30-60倍快",
   "kind": "新方法"
  },
  "about": {
   "en": "We present TorchTomo, a PyTorch library for parallel-, fan- and cone-beam CT in which the per-view angles, detector and source shifts and fan distances are trainable parameters of all four operators; we evaluate it in 2D."
  },
- "abs_zh": "CT重建假定已知扫描几何形状，但中心旋转点偏移或患者运动违反了这一假设，会产生双边或模糊边缘。先前的工作通过滤波后投影（FBP）和通过前向投影和后向投影推导几何形状梯度。我们通过前向投影结合几何形状梯度，以及其精确离散自伴（转置）和后向投影与FBP操作，实现2D CT。我们介绍了TorchTomo，一个用于平行、扇形和锥束CT的PyTorch库，其中每视图的角度、探测器和源偏移以及扇形距离都是所有四个操作的可训练参数；我们在2D中评估了它。因此，重建自身的数据一致性成为校准和运动估计的无真值目标。通过TorchTomo的CUDA后向投影，512 px和360视图的4.15 ms，比现有不同步的后向投影快30到60倍，其投影和自伴在大约10-10的点测试缺陷上与广泛使用的工具箱的10-4相一致。在六件物体的测量扫描中，中心旋转点校准在0.031个探测器偏移内遵循已知的探测器偏移，并且在运行时比细网格搜索快2.5到3.5倍。在模拟运动中，联合拟合每视图偏移和角度大致将角度误差减半，从0.303°减至0.162°（Holm校正p=6.4×10-4）。TorchTomo开源于https://github.com/itu-biai/torchtomo。",
- "contrib": [],
+ "abs_zh": "CT重建假定已知扫描几何形状，但中心旋转中心偏移或患者运动违反了这一假设，会产生双边缘或模糊边缘。先前的工作通过滤波后投影（FBP）和通过前向投影和后向投影推导几何形状梯度。我们通过前向投影结合几何形状梯度，以及其精确离散共轭（转置）和后向投影与FBP操作，实现2D CT。我们介绍了TorchTomo，一个用于平行、扇形和锥束CT的PyTorch库，其中每视图角度、探测器和源偏移以及扇形距离都是所有四个操作的可训练参数；我们在2D中对其进行评估。因此，重建自身的数据一致性成为校准和运动估计的无真值目标。通过TorchTomo的CUDA后向投影在512 px和360视图下需要4.15 ms，比现有不同步的后向投影快30到60倍，并且其投影和共轭在大约10-10的点测试缺陷上与广泛使用的工具箱的10-4相一致。在六个对象的测量扫描中，中心旋转偏移校准在0.031个探测器偏移内遵循已知的探测器偏移，并且在运行时比细网格搜索快2.5到3.5倍。在模拟运动中，联合拟合每视图偏移和角度大致将角度误差减半，从0.303°减至0.162°（Holm校正p=6.4×10-4）。TorchTomo开源于https://github.com/itu-biai/torchtomo。",
+ "contrib": [
+  {
+   "en": "We present TorchTomo, our open-source CUDA operator library for PyTorch, in which the per-view angles, detector and source shifts and the fan distances are trainable parameters of four operators: the forward projector A, its exact adjoint (transpose) A→p, the backprojection used inside FBP, and FBP itself (Fig. 1).",
+   "zh": "我们提出 TorchTomo，我们的 PyTorch 开源 CUDA 操作库，在该库中，每个视图的角度、探测器和源的偏移以及扇形距离都是四个操作的可训练参数：前向投影 A、其精确自伴随（转置）A→p、用于 FBP 内部的后投影，以及 FBP 本身（图 1）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We treat the 2D scan geometry as a set of parameters rather than as fixed operator settings. In parallel beam, view v=1,ldots,V has the pose p_v=(theta_v,d_v), which places the source and detector for that view: its angle theta_v (rad) and its lateral detector shift d_v (bins). In fan beam, the pose adds the lateral source shift s_v, so p_v=(theta_v,d_v,s_v), and the view-independent parameters are the source distance, the detector distance and the detector spacing. We write p for the pose table together with g.",
+    "zh": "我们将2D扫描几何视为一组参数，而不是固定的操作设置。在平行束中，视图v=1,…,V具有姿态p_v=(θv, dv)，它放置了该视图的源和检测器：其角度θv（弧度）和横向检测器偏移dv（bins）。在扇束中，姿态还包括横向源偏移sv，因此p_v=(θv, dv, sv)，并且视图无关的参数是源距离、检测器距离和检测器间距。我们将姿态表与g一起写作p。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "II-A Operators and scan geometry",
+    "zh": "II-A 操作符和扫描几何"
+   },
+   {
+    "en": "II-B Geometry gradients",
+    "zh": "II-B 几何梯度"
+   },
+   {
+    "en": "II-C Self-calibration objective",
+    "zh": "II-C 自校准目标"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented TorchTomo, an open-source PyTorch library for parallel-, fan- and cone-beam CT in which the scan geometry is a trainable parameter of every operator. A geometry gradient costs milliseconds, which turns calibration and motion estimation into minimizing the reconstruction’s own data consistency. Without a calibration phantom, this matches a fine grid search for the center of rotation at about three times the speed and recovers per-view angles that projection matching does not model.",
+   "zh": "我们提出了TorchTomo，一个用于平行、扇形和锥束CT的开源PyTorch库，在该库中，扫描几何形状是每个操作员的可训练参数。几何梯度成本仅几毫秒，这使得校准和运动估计转化为最小化重建自身数据一致性。没有校准伪影体的情况下，这比三倍的网格搜索速度更快地匹配旋转中心，并恢复了投影匹配未建模的每视图角度。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "TorchTomo also supports 3D cone-beam calibration, fan-distance and source-shift fitting, and joint reconstruction and geometry learning, left to future work.",
+   "zh": "TorchTomo 也支持 3D 棒状束校准、扇形距离和源位移拟合，以及联合重建和几何学习，留待未来工作。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "Scan geometry is a parameter of every operator, so a reconstruction’s own data consistency can be minimized over it. (a) Learnable per-view pose $\\mathbf{p}_{v}=(\\theta_{v},d_{v},s_{v})$ and fan distances $\\mathbf{g}$ ; dashed line: nominal detector. (b) On the measured walnut scan (1200 views), the loss over a shared detector shift $u$ is smooth, with its minimum at $u^{\\star}=-1.43$ bins, which L-BFGS (quasi-Newton) reaches in a few steps; the residual loses its edge structure there. (c) The pose table drives every operator (blue) and receives analytic gradients (red, dashed). Residuals share one color scale.",
+  "imgs": [
+   "https://arxiv.org/html/2612.22915v1/fig1_overview.png"
+  ],
+  "cap_zh": "扫描几何是每个操作器的参数，因此可以最小化重建自身的数据一致性。(a) 学习每视图的姿态 p_v=(θ_v,d_v,s_v) 和扇形距离 g；虚线：名义检测器。(b) 在测量的核桃扫描（1200视图）上，共享检测器偏移 u 的损失是平滑的，其最小值为 ustar=-1.43 bins，L-BFGS（拟牛顿法）在几步内就能达到；在那里，残差失去了其边缘结构。(c) 对姿态表驱动每个操作器（蓝色）并接收分析梯度（红色，虚线）。残差共享一个颜色尺度。"
+ }
 }

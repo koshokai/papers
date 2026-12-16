@@ -3,26 +3,81 @@
  "t": "Layer-Matched Sparse Attention for Low-Redundancy 3D Reconstruction",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "3D重建",
-  "core": "Sparse Attention 用共享的中心键和重要性采样权重实现，再通过选择每个层的统计量实现",
-  "gain": "与密集注意力相比，AUC@5误差小于2.0",
+  "core": "Sparse Attention 用共享和重要性采样的键来聚合扩散层，匹配层保持精确",
+  "gain": "与密集注意力相比，AUC@5误差小于1.4",
   "kind": "分析研究"
  },
  "about": {
   "en": "VGGT reconstructs cameras and geometry from unposed images in one pass, but its global attention grows quadratically with the number of views."
  },
- "abs_zh": "VGGT 一次重建未对齐图像中的相机和几何结构，但其全局注意力随着视图数量呈平方增长。无训练加速器减小了这种注意力，且在冗余视频上表现良好，但在视图共享几何结构较少时会丢失姿态精度。本文追溯了这些损失到两种跨视图信息：漫射层聚合分布上下文，而匹配层依赖于查询特定的交互，这些交互携带很少的注意力质量。每层的统计量衡量了平均标记丢失的对数质量。其行无自由的代理是对数方差，它为每层选择估计器。漫射层使用共享的重要性采样枢纽键，其对数权重使softmax的分子和分母无偏。匹配层保持精确：每种激进的减薄都导致了精度损失。在相同成本下，选择的层优于测试的四个偏移窗口。在13个未见的低冗余场景中，每有32个视图，LMSA保持在5个AUC@5的1.4以内，而AVGGT为10.3，SAF3R为4.5；与同期的GPA-VGGT相比，其差异不显著，而其对AVGGT的改进仅通过场景级别测试。在100个视图时，它保持在5个AUC@5，而其聚合器运行2.0倍更快。用事后选择的层统计量改进GPA-VGGT，它为5%更多的FLOPs提高了1.2个AUC@5。未调用应用π3，它击败了AVGGT但仍然更接近于密集准确性。",
+ "abs_zh": "VGGT 一次重建未对齐图像中的相机和几何结构，但其全局注意力随着视图数量呈平方增长。无训练加速器减小了这种注意力，对冗余视频效果良好，但在视图共享几何结构较少时会丢失姿态精度。本文追踪了这些损失的原因，即均匀稀疏近似无法同时保留两种跨视图信息：漫射层聚合分布上下文，而匹配层依赖于查询特异性交互，这些交互携带很少注意力质量。每层统计量衡量平均标记丢失的对数质量。其行无自由的代理是对数方差，它选择每个层的估计器。漫射层使用共享的重要性采样枢纽键，其对数权重使softmax的分子和分母无偏。匹配层保持精确：每种激进的稀疏化测试都降低了准确性。在相同成本下，选择的层优于测试的四个移动窗口。在 13 个未见的低冗余场景中，32 个视图下，LMSA 保持在 5 个 AUC@5 的 1.4 以内，而 AVGGT 为 10.3，SAF3R 为 4.5；与同期的 GPA-VGGT 差异不显著，但其对 AVGGT 的优势通过场景级测试。在 100 个视图下，它保持在 1.9 AUC@5，而其聚合器运行 2.0 倍更快。用事后选择层的统计量改进 GPA-VGGT 为 5% 更多的 FLOPs，未调用时应用于 pi3，它击败了 AVGGT 但仍然更接近于密集准确性。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "VGGT-1B cuts each of N images into P patch tokens and adds five special tokens (one camera, four register), so a frame has T=P+5 tokens ( T=1041 for 392×518 images). It alternates 24 frame blocks with 24 global blocks, numbered 0–23, of 16 heads of width d_h=64; LMSA changes only the global blocks. Fix one query token t with query vector q_t, one head and one layer. A key u with key vector k_u and value v_u has logit, and dense global attention over the set U of all NT tokens returns",
+    "zh": "VGGT-1B 将 N 张图像每张切成 P 个 patch 标记，并添加五个特殊标记（一个相机，四个注册标记），因此一帧有 T=P+5 个标记（392×518 图像为 1041 个标记）。它交替 24 块帧与 24 块全局标记，编号为 0–23，每块宽度 d_h=64；LMSA 只改变全局标记。固定一个查询标记 t 与查询向量 q_t，一个头和一个层。标记 u 与键向量 k_u 和值向量 v_u 有 logit，全局注意力对所有 NT 个标记的集合 U 进行稠密计算。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Setting",
+    "zh": "设定"
+   },
+   {
+    "en": "Why one sparse pattern fails",
+    "zh": "为何一种稀疏模式会失败"
+   },
+   {
+    "en": "One statistic: the mean-token deficit",
+    "zh": "一个统计：平均标记短缺"
+   },
+   {
+    "en": "Diffuse layers: importance-sampled hubs",
+    "zh": "漫射层：重要性采样枢纽"
+   },
+   {
+    "en": "Matching layers stay exact",
+    "zh": "匹配层保持精确"
+   },
+   {
+    "en": "Cost",
+    "zh": "成本"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Efficient attention for 3D reconstruction must preserve each layer’s information, not merely attention mass. Probability-corrected hubs preserve diffuse context; no tested aggressive thinning preserved the few high-deficit matching layers’ query-specific interactions.",
+   "zh": "3D重建中的高效注意力必须保留每一层的信息，而不仅仅是注意力的总量。经过概率校正的枢纽保留了弥漫性上下文；经过测试的任何激进的稀疏化都无法保留少数高缺陷匹配层的查询特定交互。"
+  },
+  {
+   "en": "LMSA is not significantly more accurate than contemporaneous GPA-VGGT. At equal FLOPs, its low-redundancy margin (1.0 AUC@5) misses the pre-registered +5; GPA-VGGT is better on redundant views.",
+   "zh": "LMSA 的准确率并不显著优于同期的 GPA-VGGT。在相同的 FLOPs 数量下，其低冗余优势（1.0 AUC@5）未能达到预先注册的 +5；GPA-VGGT 在冗余视图上表现更好。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Efficient attention for 3D reconstruction must preserve each layer’s information, not merely attention mass. Probability-corrected hubs preserve diffuse context; no tested aggressive thinning preserved the few high-deficit matching layers’ query-specific interactions.",
+   "zh": "3D重建中的高效注意力必须保留每一层的信息，而不仅仅是注意力的总量。经过概率校正的枢纽保留了弥漫性上下文；经过测试的任何激进的稀疏化都无法保留少数高缺陷匹配层的查询特定交互。"
+  },
+  {
+   "en": "LMSA is not significantly more accurate than contemporaneous GPA-VGGT. At equal FLOPs, its low-redundancy margin (1.0 AUC@5) misses the pre-registered +5; GPA-VGGT is better on redundant views.",
+   "zh": "LMSA 的准确率并不显著优于同期的 GPA-VGGT。在相同 FLOPs 的情况下，其低冗余优势（1.0 AUC@5）未能达到预先注册的 +5；GPA-VGGT 在冗余视图上表现更好。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "LMSA on a frozen VGGT-1B. (a) $N$ unposed views (ETH3D courtyard [35]), each $P$ patch and 5 special tokens. (b) Frame attention (grey) is unchanged. The offline statistic $\\bar{\\Gamma}_{\\ell}$ (black bars, once per model, Section 3.3) sets each global layer’s estimator: above 1.5 (dotted), matching layers (blue) keep exact attention; diffuse layers (orange) use 256 or 1024 shared hubs. Block width: keys per query at $N{=}32$ , log scale. (c) Cameras, point cloud and depth predicted by LMSA. (d) A diffuse-layer query (black dot) attends to its own view, all special tokens and $m$ hubs drawn per input (Section 3.4); hub counts to scale, positions illustrative. (e) In a matching layer every token is a key (magenta: true correspondences). (f) Exact cost (Section 3.6); pale: the same layers at dense cost.",
+  "imgs": [
+   "https://arxiv.org/html/2611.23554v2/fig1_overview.png"
+  ],
+  "cap_zh": "LMSA冻结的VGGT-1B。(a) N个未对齐的视图（ETH3D庭院），每个P个patch和5个特殊token。(b) 帧注意力（灰色）不变。离线统计图Gamma_ell（黑色条，每模型一次，第3.3节）设定每个全局层的估计器：高于1.5（虚线），匹配层（蓝色）保持精确的注意力；漫射层（橙色）使用256或1024共享枢纽。块宽度：N=32时的查询数，对数尺度。(c) LMSA预测的相机、点云和深度。(d) 一个漫射层查询（黑色点）关注自己的视图，所有特殊token和m个枢纽按输入绘制（第3.4节）；枢纽计数以比例缩放，位置示意。(e) 在匹配层中，每个token都是一个查询（淡紫色：真实对应关系）。(f) 精确成本（第3.6节）；浅色：在密集成本下的相同层。"
+ }
 }

@@ -3,26 +3,60 @@
  "t": "Seeing to Drive on a Single Board: Attention-Free Depth for Onboard Robot Navigation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度估计",
+  "task": "单目深度估计",
   "core": "Depth Anything V2-Large 用 ResNet-34 U-Net 学生模型再训练",
-  "gain": "在芯片上达到 27.1 FPS，精度接近浮点版本",
+  "gain": "在芯片上达到 27.1 FPS，精度接近 float 版本",
   "kind": "分析研究"
  },
  "about": {
   "en": "A small ground robot can carry one camera and a few watts of compute, but the depth foundation models that could turn that camera into a range sensor are vision transformers sized for GPUs."
  },
- "abs_zh": "小型地面机器人可以携带一台相机和几瓦的计算能力，但能够将这台相机变成测距传感器的深度基础模型是为GPU设计的视觉转换器。我们把一个深度基础模型V2带到搭载Hailo-8L的Raspberry Pi 5上，Hailo-8L是一种能够整数算术运算的加速器，包括注意力机制。经过量化处理后，深度基础模型V2失去了大部分场景信息，我们测量了其中的原因：在449个token中，91%的softmax权重低于一个int8步，同时携带了17%-33%的注意力质量。我们的答案是蒸馏，而不是量化。深度基础模型V2-Large（2450万参数）的注意力自由残差网络34U-Net学生在芯片上运行速度为27.1FPS，其int8输出与float双精度输出匹配（皮尔逊相关系数为0.99993），在模拟的院子里的保留场景中，它是芯片上最准确的深度网络（度量深度为0.269，对比0.354-0.530）。在1000个真实户外行驶的立体验证点上，它的表现与供应商的深度基础模型V2-Small版本没有明显区别，同时运行速度更快（27.1FPS对比21.6FPS）。通过相机高度来识别障碍物只需要一个摄像头，因此，映射、混合A*规划和SLAM可以在Raspberry Pi的CPU上运行。在真实硬件在环测试中，在一个真实的院子的高斯点云重建中，堆栈在10个场景中没有接触就达到了目标，对比9.2±0.4的精确障碍物场景，以及在自己的姿态下，对比模拟的轮子里程表（每个种子10次，对比真实Raspberry Pi和Hailo-8L在环中，每个种子5次）为7.7±0.7。源代码、预训练模型和数据可在https://github.com/itaim18/DANIEL获取。",
+ "abs_zh": "小型地面机器人可以携带一台相机和几瓦的计算能力，但能够将这台相机转化为测距传感器的深度基础模型是为GPU设计的视觉转换器。我们把深度任何事物V2带到搭载Hailo-8L的Raspberry Pi 5上，Hailo-8L是一种能够整数算术运算的加速器，包括注意机制。量化后，深度任何事物V2失去了场景中的大部分内容，我们测量了原因：在449个token中，91%的softmax权重低于一个int8步，同时携带了17%至33%的注意力质量。我们的答案是蒸馏而不是量化。深度任何事物V2-Large（245万个参数）的注意力自由残差网络34U-Net学生在芯片上运行速度为27.1 FPS，其int8输出与float双精度输出匹配（皮尔逊0.99993），在模拟的院子里的保留场景中，它是芯片上最准确的深度网络（AbsRel 0.269，与0.354至0.530相比）。在1000个真实的户外驾驶的立体验证点上，它与供应商的深度任何事物V2-Small构建没有可分辨的不同，同时运行速度更快（27.1 FPS vs 21.6 FPS）。通过相机高度来识别障碍物只需要一个摄像头，因此映射、混合A*规划和SLAM在Raspberry Pi的CPU上运行。在真实时间硬件在环测试中，在一个真实的院子的高斯斑点重建中，堆栈在7.9 ± 1.1个10个场景中到达目标而没有接触，与9.2 ± 0.4个精确障碍物接触相比，与自己的姿态在7.7 ± 0.7个模拟轮式里程表相比（每个种子10个；与真实Raspberry Pi和Hailo-8L在环中接触，每个种子5个）。源代码、预训练模型和数据可在https://github.com/itaim18/DANIEL获取。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Why Transformer Depth Breaks on the Hailo-8L",
+  "paras": [
+   {
+    "en": "The Hailo-8L runs every layer with 8-bit weights and activations, including the matrix products and softmax of attention. We exported Depth Anything V2-Small at 224 ×392 (a 16 ×28 grid of 14-pixel patches plus a class token: 449 tokens), calibrated it on domain images and compiled it. On real robot video the result looked right (median Pearson 0.99 to the float model). On the yard renders it erased obstacles on a third of held-out frames, dissolving a crate or a person into the floor.",
+    "zh": "Hailo-8L 以 8 位权重和激活值运行每一层，包括注意力的矩阵乘法和 softmax。我们导出了 Depth Anything V2-Small，尺寸为 224 × 392（16 × 28 像素块网格加上一个类别标记：449 个 token），在领域图像上对其进行校准并编译。在真实机器人视频上，结果看起来正确（中位数皮尔逊相关系数为 0.99，与浮点模型相比）。在户外渲染上，它消除了三分之一的保留帧中的障碍物，将一个纸箱或一个人溶解到地板上。"
+   },
+   {
+    "en": "A softmax weight lies in $$, and a uniform 8-bit quantiser divides that interval into steps of Delta=1/255. A head that spreads its attention evenly over all N=449 tokens gives each token a weight of 1/N, which is below one step:",
+    "zh": "softmax权重位于$$中，而一个均匀的8位量化器将该区间分成步长为Delta=1/255的步骤。一个将注意力均匀分布在所有N=449个token上的头，给每个token分配权重为1/N，该权重低于一步："
+   },
+   {
+    "en": "Such weights round to zero or to one step.",
+    "zh": "这样的权重会四舍五入到零或一步。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Distillation, not better quantisation. The common assumption is that a foundation model reaches a small NPU through better quantisation. On the Hailo-8L it does not: int8 attention is structurally lossy at a few hundred tokens, for our build and the vendor’s. Distilling into a purely convolutional student turns a quantisation problem into a training problem, and quantisation cost then disappears from the error budget (int8 = float at r= 0.99993).",
+   "zh": "蒸馏，不是更好的量化。通常的假设是，基础模型通过更好的量化在小NPU上达到。在Hailo-8L上并不成立：在几百个token左右，int8注意力结构上是有损失的，无论是我们的构建还是供应商的构建。将知识蒸馏到一个纯粹的卷积学生中，将量化问题转化为训练问题，量化成本则从误差预算中消失（浮点等于int8，r=0.99993）。"
+  },
+  {
+   "en": "Metric navigation without metric depth.",
+   "zh": "无度量深度的指标导航。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "The suite is one reconstructed yard with static obstacles; the wheel encoder and gyro the own-pose results rely on are simulated, and on the real drive the onboard SLAM, tuned in simulation, beats dead reckoning from the commands ( -0.11 vs -0.31) but not the vision SLAM baselines; the student’s metric range on real ground is not calibrated and the camera pitch is measured (3.8∘) but not applied onboard; and the Pi’s camera path, power draw and an autonomous drive of the real car remain to be measured (Section IX is a manual drive).",
+   "zh": "这套系统是一个静态障碍物的重建场地；轮式编码器和陀螺仪所依赖的自身姿态结果是模拟生成的，在真实的驾驶过程中，已调校过的车载SLAM系统在从命令中推算出的位置（-0.11 vs -0.31）上优于未经校正的直觉定位，但在视觉SLAM基线系统上则不占优势；学生在真实地表上的度量范围未进行校准，相机俯仰角被测量（3.8°），但未应用于车载系统；并且，派的相机路径、耗电量以及真实汽车的自主驾驶行为仍待测量（第IX节是手动驾驶）。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "What the car sees: one moment of an exterior drive on the real robot (hand-driven, November 2026). Top left, the robot’s RGB camera (people blurred); top right, relative depth from our attention-free student, computed onboard on the Hailo-8L; bottom left, RealSense D435 stereo depth, recorded only as a reference; bottom right, the D435 left infrared image. Warm colours are near. The header gives the session clock, the steering and throttle sent to the car, and the driving mode. The pole and the pine trunks ahead of the car show up in all four views.",
+  "imgs": [
+   "https://arxiv.org/html/2611.32718v1/figures/fig_drive_views.png"
+  ],
+  "cap_zh": "车看到的：一辆真实机器人（手动驾驶，2026年11月）的某一时刻。左上角，机器人RGB摄像头（人物模糊）；右上角，我们的注意力无关的学生计算的相对深度，板载在Hailo-8L上；左下角，RealSense D435立体深度，仅作为参考记录；右下角，D435左红外图像。暖色调表示近处。标题给出会话时钟、发送给汽车的转向和油门指令，以及驾驶模式。车前方的杆和松树树干出现在所有四个视图中。"
+ }
 }

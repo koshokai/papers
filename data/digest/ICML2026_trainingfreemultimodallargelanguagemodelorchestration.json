@@ -3,26 +3,94 @@
  "t": "Training-Free Multimodal Large Language Model Orchestration",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "pdf",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态对话路由",
-  "core": "LLM控制器用意图推理生成控制标记，选择并调度模态专家，再通过跨模态记忆压缩证据生成结构化记录，统一交互层执行路由和记忆决策",
-  "gain": "在标准评估约束下表现强，低的编排开销和模块化升级性",
+  "task": "多模态交互",
+  "core": "LLM控制器用意图推理生成控制令牌，选择和调度专家，文本跨模态记忆压缩证据以减少重复调用",
+  "gain": "在标准评估约束下性能强，低集成开销，模块化升级",
   "kind": "分析研究"
  },
  "about": {
-  "en": "We present Training-Free Large Language Model Orchestration (LLM Orchestration), a training-free orchestration framework that integrates off-the-shelf modality experts into a unified multimodal input--output system without additional gradient-based training for integration."
+  "en": "We present Training-Free Large Language Model Orchestration (LLM Orchestration), a training-free orchestration framework that integrates off-the-shelf modality experts into a unified multimodal input–output system without additional gradient-based training for integration."
  },
- "abs_zh": "构建交互式多模态助手往往依赖于端到端的多模态对齐来融合异构模态，这会带来巨大的数据和计算成本，并限制扩展性。我们提出训练自由的大语言模型编排（LLM编排），一个无需额外梯度训练集成的多模态输入输出系统的编排框架，该框架整合了现成的模态专家。LLM编排由三个组件组成：（1）一个LLM控制器，它推断用户意图并发射显式的控制令牌以选择和排序专家，从而实现协议约束和可审计的路由；（2）一个以文本为中心的跨模态记忆，它将多模态证据压缩为结构化的记录，以减轻重复专家调用的冗余，减少跨轮次的调用；（3）一个统一的交互层，执行路由和记忆决策以支持一致的模态转换、全双工流式传输和中断感知对话。在多种多模态基准测试中，LLM编排在标准评估约束下实现了强大的性能，同时保持低的编排开销和模块化升级性，为多模态系统提供了一种实用的替代方案，避免了昂贵的联合训练。",
- "contrib": [],
+ "abs_zh": "构建交互式多模态助手往往依赖于端到端的多模态对齐来融合异构模态，这会带来巨大的数据和计算成本，并限制扩展性。我们提出训练自由大型语言模型编排（LLM编排），一种无需额外基于梯度训练集成的多模态输入输出系统的集成式编排框架，将现成的模态专家整合其中。LLM编排由三个组件组成：（1）一个LLM控制器，通过推断用户意图并发射专家选择和序列的显式控制标记，实现协议约束和可审计的路由；（2）一个以文本为中心的跨模态记忆，将多模态证据压缩成结构化的记录，用于轻量级检索和重用，减少跨回合的冗余专家调用；（3）一个统一的交互层，执行路由和记忆决策，以支持一致的模态转换、全双工流式传输和中断感知对话。在多种多模态基准测试中，LLM编排在标准评估约束下实现强性能，同时保持低的编排开销和模块化升级性，提供了一种对昂贵的联合训练的多模态系统来说更为实用的替代方案。邮箱：zhengxiawu@xmu.edu.cn 关键词：多模态大型语言模型；编排；训练自由；跨模态记忆；统一交互",
+ "contrib": [
+  {
+   "en": "route each turn to appropriate modality experts and.",
+   "zh": "将每一步路由到合适的模态专家。"
+  },
+  {
+   "en": "support interaction control (e.g., interruption), while a text-centric memory selectively reuses previously generated multimodal evidence under protocol-enforced rules. Concretely, when the executor verifies that the current turn matches a committed evidence key (e.g., identical image hash / segment id) and reuse is permitted by runtime policies, it retrieves the corresponding cached record instead of re-invoking the expensive modality expert, thereby reducing unnecessary expert calls without relying on ambiguous semantic similarity. Training-free definition: throughout this work, “training-free” means we perform no gradient-based training or fine-tuning for orchestration components (controller, routing logic, memory, and interaction manager); we.",
+   "zh": "支持交互控制（例如，中断），而文本为中心的记忆则根据协议强制的规则有选择地重用先前生成的多模态证据。具体来说，当执行者验证当前回合匹配一个已承诺的证据键（例如，相同的图像哈希/段ID）且重用受运行时策略允许时，它会检索对应的缓存记录，而不是重新调用昂贵的模态专家，从而在不依赖模糊语义相似性的情况下减少不必要的专家调用。无训练定义：在整个工作中，“无训练”意味着我们不对协调组件（控制器、路由逻辑、记忆和交互管理器）进行基于梯度的训练或微调。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Recent omni-modal assistants achieve strong interactive capabilities by aligning audio, vision, and language through substantial training (e.g., VITA).1 While effective, alignment-centric designs are costly and can tightly couple components, making upgrades (e.g., swapping ASR/LLM/TTS) difficult without re-tuning.",
+    "zh": "近期的多模态助手通过同步音频、视觉和语言实现了强大的交互能力，通过了大量训练（例如，VITA）。虽然效果不错，但这些对齐为中心的设计成本高昂，并且会紧密耦合组件，使得升级（例如，更换ASR/LLM/TTS）变得没有重新微调那么容易。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Motivation and Design Goal",
+    "zh": "动机与设计目标"
+   },
+   {
+    "en": "Stage 1: Unified Input",
+    "zh": "Stage 1: 统一输入"
+   },
+   {
+    "en": "Stage 2: LLM Orchestration",
+    "zh": "第二阶段：LLM 集合指挥"
+   },
+   {
+    "en": "Stage 3: Streaming Output with Barge-in Cancellation",
+    "zh": "第三阶段：带插话消噪的流式输出"
+   },
+   {
+    "en": "Multi-turn Full-Duplex Workflow",
+    "zh": "多轮全双工工作流程"
+   },
+   {
+    "en": "Pipeline Overview",
+    "zh": "Pipeline概览"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented a training-free LLM orchestration framework that composes off-the-shelf multimodal experts into",
+   "zh": "我们提出了一种无需训练的LLM编排框架，该框架将现成的多模态专家组合起来，以生成高质量的多模态输出。"
+  },
+  {
+   "en": "a unified full-duplex assistant through a protocol-constrained control interface.",
+   "zh": "一种通过协议约束控制接口实现的全双工统一助手"
+  },
+  {
+   "en": "Future work. Current limitations include sparse temporal sampling for fine-grained events and non-oracle routing in ambiguous cases. Future work will study higher-resolution evidence retention, specialized temporal experts, and lightweight routing refinement while preserving protocol interpretability.",
+   "zh": "未来工作。当前的局限包括细粒度事件的稀疏时空采样以及在模糊情况下的非或acles路由。未来的工作将研究更高分辨率的证据保留、专门的时空专家以及轻量级路由精进，同时保留协议的可解释性。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Current limitations include sparse temporal sampling for fine-grained events and non-oracle routing in ambiguous cases.",
+   "zh": "当前的局限包括细粒度事件的稀疏时空采样以及在模糊情况下的非或acles路由。"
+  },
+  {
+   "en": "Future work will study higher-resolution evidence retention, specialized temporal experts, and lightweight routing refinement while preserving protocol interpretability.",
+   "zh": "未来的工作将研究更高分辨率的证据保留、专门的时序专家，以及轻量级的路由精炼，同时保持协议的可解释性。"
+  }
+ ],
+ "fig": {
+  "num": 1,
+  "cap": "Overview of our training-free MLLM Orchestration pipeline. Stage 1 normalizes multimodal inputs into a unified representation with evidence keys. Stage 2 uses a controller to emit closed-vocabulary control tokens, routes to external experts, and performs cache-or-call retrieval with evidence-keyed memory. Stage 3 streams ordered outputs and supports barge-in by canceling pending jobs.",
+  "imgs": [
+   "figs/ICML2026_trainingfreemultimodallargelanguagemodelorchestration-arch.webp"
+  ],
+  "cap_zh": "本文概述了我们的无训练多模态语言模型（MLLM）编排管道。第1阶段将多模态输入规范化为统一表示，使用证据键。第2阶段使用控制器生成封闭词汇控制标记，路由到外部专家，并使用带有证据键的记忆进行缓存或调用检索。第3阶段流式传输有序输出，并支持通过取消未完成的工作来插入。"
+ }
 }

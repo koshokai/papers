@@ -3,26 +3,66 @@
  "t": "CoRe: Jointly Learning Contextual Representations for Understanding and Generation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像和文本理解与生成",
   "core": "CoRe 使用连续流从高斯噪声生成文本和图像，同时学习上下文表示",
-  "gain": "匹配对比增强基线，生成性能优于对比增强基线",
+  "gain": "匹配对比增强基线，FID 10.10，优于预训练组件",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce CoRe, in which understanding and generation jointly shape one contextual representation for images and one for text, trained from scratch."
  },
- "abs_zh": "我们提出 CoRe，其中理解与生成共同塑造一个用于图像和一个用于文本的上下文表示，从头开始训练。每个表示用于理解，条件其他模态，并且是该模态由从高斯噪声连续流动生成的空间。在训练于 CC12M 的 383M 参数下，CoRe 在全局理解上与一个对比式基线匹配，并在 COCO-30K FID 上达到 10.10，与使用预训练组件构建的更大生成器相当。在等数据和架构的控制比较中，CoRe 在两个方向上（文本到图像和图像到文本）都优于由理解塑造并冻结的表示，并且在遵循提示方面优于在未被理解塑造的空间中生成。在另一个方向上，使用注意力分割探针，在单目深度上，当由冻结的语言模型读取时，CoRe 超过对比式基线：生成添加的信息比更强的读取器到达的更多。因为生成运行在理解表示中，冻结的真实图像探针读取和引导中间状态，并且模型在没有额外训练的情况下对其样本进行排名。因为两个模态都使用连续流动，两个模态也能够提炼为几步。我们的控制表明为什么只需要一个表示：理解使表示语义组织，而生成使其保留更多信息。",
- "contrib": [],
+ "abs_zh": "我们提出 CoRe，其中理解与生成共同塑造了用于图像和文本的两个上下文表示，从零开始训练。每个表示用于理解，条件其他模态，并且是该模态由从高斯噪声连续流生成的空间。在训练于 CC12M 的 383M 参数下，CoRe 在无预训练语言模型、VAE 和推理时的文本编码器的情况下，与对比基线在全局理解上匹配，并达到 COCO-30K FID 10.10，与许多更大的基于预训练组件的生成器相当。在等数据和架构的控制比较中，CoRe 在两个方向上（文本到图像和图像到文本）都优于仅由理解塑造并冻结的表示，并且在遵循提示方面优于未受理解塑造的空间生成。在另一个方向上，使用注意力分割探针，在单目深度上，当由冻结的语言模型读取时，CoRe 超过对比基线：生成添加的信息，更强的读取器能够到达。因为生成运行在理解表示中，冻结的真实图像探针读取和引导中间状态，并且模型在没有额外训练的情况下排名自己的样本。因为两个模态都使用连续流，两个模态也能够提炼到几步。我们的控制表明为什么只需要一个表示：理解使表示语义组织，而生成使其保留更多信息。",
+ "contrib": [
+  {
+   "en": "One representation, shaped jointly by understanding and generation. CoRe learns, from scratch and symmetrically for images and text, one contextual representation that is read for understanding, conditions generation, and is the space in which the generation trajectory runs (Section 3).",
+   "zh": "一个联合生成和理解形成的表示。CoRe 从头开始，对图像和文本对称学习，形成一个用于理解、条件生成并贯穿生成轨迹的空间（第 3 节）。"
+  },
+  {
+   "en": "Joint shaping improves generation and strengthens understanding. At equal data and architecture, joint shaping improves generation in both directions, preserves global understanding, and leads on attentive segmentation, monocular depth, and frozen-LLM VQA (Sections 4 and 5).",
+   "zh": "联合塑造改善生成并加强理解。在相同的数据和架构条件下，联合塑造在双向生成上都表现更好，保留全局理解，并在注意力分割、单目深度和冻结-LLM VQA上表现更好（第4和5节）。"
+  },
+  {
+   "en": "Organization and retention. Generating in a space shaped by understanding outperforms an unaligned space that reconstructs better, and the apparent dense linear-probe gap reverses under stronger readouts (Section 5).",
+   "zh": "组织与保留。生成在一个由理解塑造的空间中表现优于一个重建更好的非对齐空间，而在更强的读取下，看似密集的线性探针差距会逆转（第5节）。"
+  },
+  {
+   "en": "Reading, steering, and ranking generations, with few-step sampling. Because generation runs in the representation that understanding reads, frozen probes read and steer a generation in progress (Figure 5) and the model ranks its own samples. Continuous generation in both modalities also distills to a few steps (Sections 4.4 and 5).",
+   "zh": "阅读、指引和排名生成，使用几步采样。因为生成是在理解中进行的表示中进行的，冻结探针阅读和指引正在进行的生成（图5），模型排名自己的样本。两种模态的连续生成也浓缩为几步（第4.4节和第5节）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Architecture, training, and resource accounting",
+  "paras": [
+   {
+    "en": "Encoders and the contextual representation.",
+    "zh": "编码器与上下文表示。"
+   },
+   {
+    "en": "The visual tower is a 12-layer ViT (width 768, 12 heads) on 16×16 patches of images in $$, with no mean/std normalization and learned absolute positions (no class token). The text tower has 12 layers, width 512, and eight heads over a learned embedding table; token identities follow the T5 SentencePiece tokenizer, whose 32,100 entries are padded to a 32,128-way embedding and output layer. Blocks are pre-norm with GELU MLPs (ratio 4) and QK-RMSNorm. Each tower projects to width 256 and applies non-affine LayerNorm, giving Z_m. Eight learned queries attention-pool Z_m; their outputs are averaged and layer-normalized to the 512-d global readout g_m. Alignment uses the L2-normalized g_m; conditioning uses the layer-normalized output.",
+    "zh": "视觉塔是一个宽度为768、12个头的12层ViT（16×16图像块），没有均值/标准差归一化，且学习绝对位置（没有类别标记）。文本塔有12层，宽度为512，学习嵌入表上的8个头；标记的身份遵循T5 SentencePiece标记器，其32,100个条目被填充到一个32,128维的嵌入层和输出层。块采用预归一化，带有4:1的GELU MLP和QK-RMSNorm。每个塔将宽度投影到256，并应用非仿射LayerNorm，得到Z_m。学习的查询注意力池Z_m的输出被平均并层归一化为512维的全局读取g_m。对齐使用L2归一化的g_m；条件使用层归一化的输出。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Parameters and external resources",
+    "zh": "参数和外部资源"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "CoRe shows that one contextual representation per modality can be shaped jointly by understanding and generation, improving generation in both directions over a representation shaped by understanding alone and then frozen, and strengthening understanding under stronger readouts. For each modality, this representation is read for understanding, conditions generation of the other modality, and is the space in which that modality is generated.",
+   "zh": "CoRe 表明，每个模态可以联合地塑造一个上下文表示，通过理解与生成的理解，从而在两个方向上提高生成质量，而不仅仅是通过理解塑造表示然后冻结，同时增强更强的读取。对于每个模态，该表示用于理解，条件生成其他模态，并且是该模态生成的空间。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We hope this controlled study informs larger-scale pretraining and future work on how one representation can retain and organize the information needed to both understand and create.",
+   "zh": "我们希望这项控制研究能为大规模预训练和未来关于如何一个表示可以保留并组织理解和创造所需信息的工作提供信息。"
+  }
+ ]
 }

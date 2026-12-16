@@ -3,26 +3,65 @@
  "t": "SlipWM: A Transmission-Aware World Model for Robotic Colonoscopy",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人结肠镜操作预测",
-  "core": "SlipWM 用光学流、编码器和命令来推断隐藏状态，再用扩散采样未来图像运动和管尖轨迹",
-  "gain": "预测管尖停顿 AUC 0.93，比基线高",
+  "task": "推车位置预测",
+  "core": "SlipWM 用光学流、编码器和命令来推断隐藏状态，再用扩散采样未来两阶段：先预测相机将看到的图像运动，再预测给定相机运动的推车轨迹",
+  "gain": "预测推车停顿 AUC 0.93，比基线高",
   "kind": "分析研究"
  },
  "about": {
   "en": "We study this problem on a public robotic colonoscopy dataset that records commands, motor encoders, endoscopic video and an electromagnetically (EM) tracked tip, and use the tracker as physical ground truth for what each command did."
  },
- "abs_zh": "世界模型可以忠实遵循命令，但仍可能错误地描述一个灵活的机器人：在内窥镜插入管和其顶端的相机之间隐藏着一个传输状态，如滚轮滑动、轴弯曲或接触顶端，这决定了推压是否真的移动了顶端。我们在一个公开的机器人结肠镜数据集上研究了这个问题，该数据集记录了命令、电机编码器、内窥镜视频和电磁（EM）追踪的顶端，我们使用追踪器作为每个命令的实际效果的物理真值。在机器人在全命令下推压的21%的秒数中，顶端移动少于2毫米，而电机以通常的速度转动。我们提出 SlipWM，一个世界模型，从几秒的光流、编码器和命令中推断出隐藏状态，并以扩散的方式采样未来：首先预测相机将看到的图像运动，然后给定它预测顶端轨迹。因为它的第一阶段不需要追踪器，它能够适应没有EM的新采集集的事件；当训练中的停滞很少且没有这样的事件时，滑动增强，通过从录制的推压中制作反事实的停滞，提供了缺失的条件。作为在部署时不需要顶端追踪的虚拟传感器，它在保留事件中预测一秒钟后的停滞，AUC为0.93（对于新停滞为0.88），优于具有相同编码器和光流和特权EM基线的分类器。在具有稀少停滞的采集集上训练的模型预测其他集中的大多数停滞；一个微调的4B参数视频世界模型在EM历史作为输入时，对于76%的停滞预测推进，在没有它时预测推进的86%。在新集中的事件中没有EM，SlipWM预测29%的停滞，而视频模型预测43%，并且在这些集的保留事件上的停滞AUC从0.82提高到0.92。",
- "contrib": [],
+ "abs_zh": "世界模型可以忠实遵循命令，但仍可能错误地描述一个灵活机器人的行为：在内窥镜插入管的电机和其顶端的相机之间隐藏着一个传输状态，如滚轮滑动、轴弯曲或顶端接触，这决定了推力是否真的使顶端移动。我们在一个公开的机器人结肠镜检查数据集上研究了这个问题，该数据集记录了命令、电机编码器、内窥镜视频和电磁（EM）追踪的顶端位置，并将追踪器作为每个命令的实际效果的物理真值。在机器人在命令下全速推压的21%的秒数中，顶端移动少于2毫米，而电机以常规速度转动。我们提出了一种世界模型 SlipWM，它从几秒的光流、编码器和命令中推断出隐藏状态，并以扩散的方式采样未来：首先预测相机将看到的图像运动，然后预测给定这种图像运动和电机转动的顶端轨迹。因为它的第一阶段不需要追踪器，它能够适应新的采集集，从没有EM的事件中学习；当训练中的停滞很少且没有这样的事件时，通过从录制的推压中缩小未来的顶端位置和图像运动，同时电机继续转动，生成反事实的停滞，来提供缺失的场景。作为在部署时不需要顶端追踪的虚拟传感器，它在保留的事件中预测一秒钟后的停滞，AUC为0.93（对于新停滞为0.88），优于使用相同编码器和光流以及特权EM基线的分类器。在具有稀少停滞的采集集上训练的模型预测其他集中的大多数停滞；一个微调的4B参数视频世界模型在EM历史作为输入时，对于76%的停滞预测了推进，在没有EM历史时，对于86%的停滞预测了推进。在新集中的事件中没有EM，SlipWM预测了29%的停滞，而视频模型在相同的事件和秒数中预测了43%，并且在这些集的保留事件上的停滞AUC从0.82提高到0.92。",
+ "contrib": [
+  {
+   "en": "We propose SlipWM, a world model that acts as a virtual sensor of transmission loss: it needs no EM at test time and factorizes the future into observable image motion and tip motion.",
+   "zh": "我们提出 SlipWM，一个作为传输损耗虚拟传感器的世界模型：它在测试时无需电磁信号，并将未来分解为可观察的图像运动和姿态运动。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "A World Model with a Transmission State",
+  "paras": [
+   {
+    "en": "At frame t the model observes a history H_t of video, encoders and past commands, and receives the commands U_t=u_t:t+59 planned for the next two seconds. It predicts the distribution of the future tip motion Y_t=(y_t,1,dots,y_t,30) at 15 Hz over 2 s, where",
+    "zh": "在帧t时，模型观察到视频的历史H_t、编码器和过去的命令，并接收未来两秒内计划的命令U_t=u_t:t+59。它预测未来2秒内15赫兹下30个点的未来尖端运动分布Y_t=(y_t,1,dots,y_t,30)，其中"
+   },
+   {
+    "en": "is the translation and rotation vector of the tip in its current frame. EM provides Y_t for training and scoring only; it is never part of H_t. The predicted stall probability is the share of K sampled trajectories whose displacement after one second stays below delta:",
+    "zh": "是当前帧尖端的平移向量和旋转向量。EM 仅用于训练和评分；它从未是 H_t 的一部分。预测的卡壳概率是 K 采样轨迹在一秒后的位移保持在 delta 以下的比例份额。"
+   },
+   {
+    "en": "The same samples answer other questions, and the threshold can be changed without retraining.",
+    "zh": "同样的样本可以回答其他问题，且阈值可以改变而无需重新训练。"
+   },
+   {
+    "en": "History encoder and transmission latent.",
+    "zh": "历史编码和传输 latent。"
+   },
+   {
+    "en": "We summarize the history at the 15 Hz rate of the video.",
+    "zh": "我们以15赫兹的频率总结视频的历史。"
+   },
+   {
+    "en": "Observation-first diffusion head.",
+    "zh": "观察驱动的扩散头。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "For a flexible endoscope, a push is a request, not a displacement: on real robot data the tip stalls in a fifth of full-push seconds, and models trained where stalls are rare, including a fine-tuned video world model, predict progress where there is none. A world model that infers the transmission state from motion and predicts the image motion first detects these stalls and learns a new acquisition set without a tracker: a virtual sensor and a step toward autonomous colonoscopy.",
+   "zh": "对于柔性内窥镜，推送是一个请求，而不是位移：在真实机器人数据上，探针在五分之一的全推送秒内停滞，而训练时停滞很少的模型，包括微调的视频世界模型，预测在没有进展的地方有进展。一个从运动中推断传输状态并首先预测图像运动的世界模型检测到这些停滞，并学习了一个新的采集集而无需跟踪器：一个虚拟传感器，朝自主结肠镜检查迈出了一步。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "All data come from colon phantoms, which may not reproduce the looping of a mobile sigmoid colon in patients. The encoders, video and tracker cannot separate roller slip, specific to the robot, from shaft buckling or tip contact, which matter clinically; an idler-wheel encoder would separate the first from the others. The encoder-to-tip delay varies and the tracker updates about every third frame, which one-second windows mitigate; teleoperated data only let us score the logged commands.",
+   "zh": "所有数据来自结肠假体，这可能无法再现患者中移动的乙状结肠的回环。编码器和视频追踪器无法区分机器人特有的滚筒滑动与轴弯曲或尖端接触，这些在临床上很重要；一个惰轮编码器可以区分前者与其他。编码器到尖端的延迟存在差异，追踪器大约每三帧更新一次，这一个秒窗口可以缓解；只有遥控数据让我们评分记录的命令。"
+  }
+ ]
 }

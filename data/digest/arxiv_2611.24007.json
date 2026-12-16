@@ -3,26 +3,57 @@
  "t": "Freeforward4d: Annotation-free feed-forward 4d reconstruction of driving scenes",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "4D重建",
-  "core": "FreeForward4D 用预测的深度和相机校准，将多视图预测注册到一个帧中",
-  "gain": "27.66 dB PSNR，0.836 SSIM",
+  "task": "三维重建",
+  "core": "FreeForward4D 用预训练视觉模型预测相机、深度和对象轨迹，再将多视图预测与单目深度注册到同一帧中",
+  "gain": "在 Waymo 上 PSNR 达到 27.66 dB，SSIM 达到 0.836，同时恢复了无尺度的相机和深度",
   "kind": "新方法"
  },
  "about": {
-  "en": "We present \\textbf{FreeForward4D}, which calibrates overlapping prediction windows against monocular metric depth and registers them into one frame across time."
+  "en": "We present FreeForward4D, which calibrates overlapping prediction windows against monocular metric depth and registers them into one frame across time."
  },
- "abs_zh": "基于前馈的4D重建使自动驾驶仿真能够高效创建可渲染的驾驶场景。然而，大多数现有方法都严重依赖于数据集提供的相机、LiDAR深度或3D框注释，限制了它们在未注释的驾驶视频上的适用性。预训练的视觉模型可以从RGB中预测相机、深度和对象轨迹，但它们的几何结构是互不一致的：多视角预测在短时间内具有独立的尺度和帧，而单目深度仅在图像级别上是度量的。我们的关键见解是，一旦在单个度量帧中重新调整这些先验，它们就可以取代数据集注释进行前馈4D重建。我们提出了\\textbf{FreeForward4D}，该方法通过将重叠预测窗口与单目度量深度校准，并将其在时间上注册到一个帧中。在这一几何结构上，2D轨迹在相机之间关联，并且物体通过层次运动结合共享物体速度和局部高斯修正，使得训练和推理仅使用RGB视频。在Waymo上，FreeForward4D在27.66 dB PSNR和0.836 SSIM下表现良好，同时恢复度量级的相机和深度，而无需进行尺度对齐。它在全图像PSNR上超越了STORM、SLARM-F、UFO、DGGT和StreetForward，后者依赖于数据集注释，并在8秒窗口上达到最佳RGB保真度。RGB仅微调进一步使框架适应nuScenes和Argoverse 2。我们的代码和模型可在https://github.com/Max-luo-song/FreeForward4D处获取。",
- "contrib": [],
+ "abs_zh": "基于前馈的4D重建使自动驾驶仿真能够高效创建可渲染的驾驶场景。然而，大多数现有方法都严重依赖于数据集提供的相机、LiDAR深度或3D框注释，限制了它们在未注释的驾驶视频上的适用性。预训练的视觉模型可以从RGB中预测相机、深度和对象轨迹，但它们的几何结构是相互矛盾的：多视图预测在短时间内以独立的尺度和帧出现，而单目深度仅在图像级别上是度量的。我们的关键见解是，一旦在单个度量帧中重新调整这些先验信息，它们就可以取代数据集注释用于基于前馈的4D重建。我们提出了FreeForward4D，该方法将重叠的预测窗口与单目度量深度校准，并在时间上将其注册到一个帧中。在该几何结构上，2D轨迹在相机之间关联，并且物体通过层次运动结合共享物体速度和局部高斯修正，因此训练和推理都仅使用RGB视频。在Waymo上，FreeForward4D在27.66 dB PSNR和0.836 SSIM上取得了成绩，同时恢复了度量级的相机和深度，而无需进行尺度对齐。它在全图像PSNR上超过了STORM、SLARM-F、UFO、DGGT和StreetForward，后者依赖于数据集注释，并在8秒窗口上取得了最佳的RGB保真度。RGB仅微调进一步使框架适应nuScenes和Argoverse 2。我们的代码和模型可在https://github.com/Max-luo-song/FreeForward4D中获得。",
+ "contrib": [
+  {
+   "en": "metric-consistent geometric prior integration resolves all three inconsistencies: it calibrates the scale of each overlapping window against monocular metric depth, registers the windows into one scene frame, and maps the predicted intrinsics onto the reconstruction grid, yielding metric cameras and depth without ground-truth scale alignment.",
+   "zh": "基于度量一致的几何先验集成解决了所有三个不一致性：它校准每个重叠窗口的尺度与单目度量深度，将窗口注册到一个场景帧中，将预测的内参映射到重建网格上，从而获得无地面真值尺度对齐的度量相机和深度。"
+  },
+  {
+   "en": "geometry-guided dynamic reconstruction exploits this common frame to associate 2D tracks across cameras in 3D and to move each object with a shared velocity refined by local Gaussian trajectories. Source-aware temporal fusion further integrates motion-compensated observations across timestamps for novel-time rendering.",
+   "zh": "基于几何引导的动态重建利用这个公共帧来将2D轨迹在相机的3D空间中配对，并且使每个物体以由局部高斯轨迹精炼的共享速度移动。源感知的时间融合进一步将时间戳跨时间补偿观察结果整合，以实现新颖时间的渲染。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We study offline 4D reconstruction of a multi-view driving video I=I_tv, indexed by time t and camera v, without dataset-provided cameras, LiDAR depth, or 3D box annotations in training or inference, which we refer to as annotation-free. Frozen visual priors process the full video to estimate camera intrinsics widehatK_tv, metric camera-to-world poses widehatT_tv, and 2D object tracks, and provide monocular pseudo-depth for scale calibration and supervision. A feed-forward reconstructor then predicts dynamic Gaussians and their motion from a sparse set of context frames CsubsetI and their derived conditions, which can be rendered at arbitrary target cameras and times. Given the precomputed priors, reconstruction and rendering run in real time (Sec. 4).",
+    "zh": "我们研究了没有标注信息、没有训练或推理时提供LiDAR深度和3D框注释的多视图驾驶视频I=I_tv的离线4D重建，该视频由时间t和相机v索引，我们将其称为无标注。冻结的视觉先验处理整个视频以估计相机内参widehatK_tv、度量相机到世界姿态widehatT_tv以及2D对象跟踪，并提供单目伪深度用于尺度校准和监督。然后，前馈重建器预测来自稀疏上下文帧集CsubsetI及其推导条件的动态高斯分布及其运动，这些分布可以在任意目标相机和时间处渲染。给定预先计算的先验信息，重建和渲染可以在实时中运行（见第4节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Metric-Consistent Geometric Prior Integration",
+    "zh": "基于度量一致的几何先验集成"
+   },
+   {
+    "en": "Geometry-Guided Dynamic Reconstruction",
+    "zh": "基于几何引导的动态重建"
+   },
+   {
+    "en": "Training Objectives",
+    "zh": "训练目标"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented FreeForward4D, an annotation-free feed-forward framework that reconstructs dynamic driving scenes from RGB videos. Reconciling frozen visual priors into a single metric frame enables cross-view object association and shared object motion without 3D box annotations; replacing the calibrated cameras with uncalibrated ones costs 3.93 dB in full-image PSNR.",
+   "zh": "我们提出了FreeForward4D，一个无需标注的前馈框架，该框架从RGB视频中重建动态驾驶场景。将冻结的视觉先验与单一的度量帧相整合，实现了跨视图对象关联和共享对象运动，而无需3D盒标注；用未校准的相机替换校准的相机会导致全图像PSNR降低3.93 dB。"
+  }
+ ],
+ "limits": []
 }

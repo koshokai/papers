@@ -3,26 +3,60 @@
  "t": "TailKeep: Query-Agnostic Visual KV-Cache Compression via Spectral-Tail Selection",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉缓存压缩",
   "core": "TailKeep 通过 Value 能量选择视觉令牌",
-  "gain": "在 75% 和 85% 的视觉令牌保留率下，精确匹配提高 8.75 和 12.35 个百分点",
-  "kind": "新方法"
+  "gain": "提升 8.75-12.35 个百分点",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We present TailKeep, a training-free, query-agnostic method that decides which visual tokens to keep from the cached Value vectors alone."
  },
- "abs_zh": "视觉-语言模型将文档页面编码成数千个视觉标记，其键和值存储在KV缓存中，并在每次生成步骤中被注意。当对同一页面提出多个问题时，需要在任何问题被知之前压缩一次缓存。我们提出TailKeep，一种无需训练且与查询无关的方法，该方法仅根据缓存的值向量决定保留哪些视觉标记。TailKeep根据层和头的能量权重每个标记，并通过带有正则化和对数确定性度量的多样性目标贪婪地保留最后一个层值描述符添加新方向的标记。该目标是一个选择描述符的谱能量的凹函数，因此奖励在弱覆盖方向上添加的能量，而无需计算分解。块级Metal核在每页上执行选择，耗时41到125毫秒。在100个DocVQA页面和583个Qwen2.5-VL-7B问题的保留集合上进行评估，固定了分析计划，TailKeep在75%和85%的视觉标记保留率下分别提高了精确匹配超过图像结束注意力8.75和12.35个百分点，即保留25%和15%的视觉标记，而50%的差异不显著。它还优于能量基线和图像仅SnapKV风格的适应方法在所有三个预算下。开发实验将这些收益归因于保留更多的值谱。代码可在https://github.com/gpavlid/TailKeep获取。",
+ "abs_zh": "视觉-语言模型将文档页面编码成数千个视觉标记，其键和值存储在KV缓存中，并在每次生成步骤中被注意。当对同一页面提出多个问题时，需要在任何问题被知道之前压缩一次缓存。我们提出TailKeep，一种无需训练且与查询无关的方法，该方法决定从缓存的值向量中保留哪些视觉标记。TailKeep根据层和头的能量权重每个标记，并通过一个带有正则化和对数行列式多样性的目标贪婪地保留那些最后一层值描述符添加新方向的标记。该目标是一个选择描述符的谱能量的凸函数，因此它奖励在弱覆盖方向上添加的能量，而无需计算分解。块级Metal核在每页上执行选择，耗时41到125毫秒。在100个DocVQA页面和583个Qwen2.5-VL-7B问题的保留集上进行评估，固定了分析计划，TailKeep在75%和85%的视觉标记保留时，分别在精确匹配上比端点图像注意力提高8.75和12.35个百分点，即保留25%和15%的视觉标记，而在50%时差异不显著。它还优于能量基线和仅基于图像的SnapKV式适应。开发实验将这些收益归因于保留更多的值谱。代码可在https://github.com/gpavlid/TailKeep处获得。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "TailKeep",
+  "paras": [
+   {
+    "en": "Consider a VLM that encodes a document image, such as a scanned or rendered page, into N visual tokens during image-only prefill. For every decoder layer ellin1,dots,L and key-value head hin1,dots,H, the cache holds a key vector K_ell,h,i and a Value vector V_ell,h,i in Rd_h for each visual token i. The image is encoded once and then queried M times, with questions q_1,dots,q_M that arrive only after compression. Given an eviction ratio rhoin(0,1), the goal is to choose a set S of k=lceil(1-rho)Nrceil visual tokens whose keys and values are kept in every layer and head, without seeing any of the questions. All non-visual prefix tokens, such as the system prompt and the end-of-image token, are always kept and do not count toward k.",
+    "zh": "考虑一个对文档图像进行编码的视觉-语言模型（VLM），例如扫描或渲染的页面，将其在图像预填充期间编码为N个视觉标记。对于每个解码层ellin1,dots,L和键值头hin1,dots,H，缓存中存储每个视觉标记i的键向量K_ell,h,i和值向量V_ell,h,i，维度为Rd_h。图像被编码一次，然后被查询M次，而问题q_1,dots,q_M只有在压缩后才出现。给定一个淘汰率rhoin(0,1)，目标是选择一个包含k=lceil(1-rho)Nrceil个视觉标记的集合S，这些键和值在每个层和头中都被保留，而无需看到任何问题。所有非视觉前缀标记，例如系统提示和图像结束标记，始终被保留，不计入k。"
+   },
+   {
+    "en": "with D=Hd_h and head scales",
+    "zh": "深度为Hd_h，头的尺度为D。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "The results support a simple picture of query-agnostic compression on document pages. When the budget is generous, keeping the tokens that the end-of-image token attends to is almost as good as TailKeep, and the two cannot be separated statistically at 50% eviction.",
+   "zh": "结果支持文档页面查询无关压缩的简单图景。当预算充裕时，保持图像结束标记所关注的令牌几乎与TailKeep相当，且在50%丢弃时，二者在统计上无法区分。"
+  },
+  {
+   "en": "More broadly, the results are in line with a point made by SVD-inspired Attention, that the way energy is spread across singular directions matters, and not only how much energy there is.",
+   "zh": "更广泛地说，结果与受SVD启发的注意力提出的观点一致，即能量在单个方向上的分布方式很重要，而不仅仅是能量的多少。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "When the budget is generous, keeping the tokens that the end-of-image token attends to is almost as good as TailKeep, and the two cannot be separated statistically at 50% eviction.",
+   "zh": "当预算充裕时，保持图像结束标记所关注的令牌几乎与TailKeep相同，且在50%的移除率下，两者无法在统计上区分。"
+  },
+  {
+   "en": "Several limitations qualify these conclusions.",
+   "zh": "这些结论受到若干限制的影响。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "Tokens kept at 85% eviction (a, b) and exact match against eviction ratio (c).",
+  "imgs": [
+   "https://arxiv.org/html/2612.18394v1/fig1.png"
+  ],
+  "cap_zh": "保持85%的淘汰率（a、b）和与淘汰率的精确匹配（c）。"
+ }
 }

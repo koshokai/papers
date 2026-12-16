@@ -3,26 +3,65 @@
  "t": "UniScene: A Unified Generative Scene Model for Jointly Predicting Appearance, Geometry, and Semantics from Sparse Views",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "多视角生成",
-  "core": "UniScene 使用预训练的视频生成模型的冻结编码器将 RGB 图像、相对深度图和语义图编码到共同的潜在空间",
-  "gain": "21.18 dB PSNR，55.89% mIoU，0.061 AbsRel",
+  "core": "UniScene 使用预训练的视频生成模型的冻结编码器将 RGB 图像、相对深度编码的彩色图和语义编码的色板图映射到共同的潜在空间",
+  "gain": "21.18 dB 目标视图 PSNR，55.89% 目标视图 mIoU，0.061 目标视图几何 AbsRel",
   "kind": "新方法"
  },
  "about": {
   "en": "We present UniScene, a unified generative framework that models these properties as visual modalities in a shared latent canvas."
  },
- "abs_zh": "联合生成来自稀疏标定RGB观察的新型视角外观、几何和语义地图仍处于探索阶段。我们提出UniScene，一个统一的生成框架，它将这些属性作为视觉模态，在共享的潜在画布中建模。我们使用预训练视频生成模型的冻结编码器，独立地将RGB图像、相对深度图的彩色编码图和语义图的调色板编码图映射到一个共同的潜在空间。他们的潜在空间在空间上拼接，并由一个适应的LoRA视频扩散Transformer共同去噪。来自观察视图的密集DINOv3特征通过专门的跨注意力路径提供视觉观察条件，而地面真实深度在训练期间用于多模态一致性，通过跨视图表面对应关系。在推理时，预训练的生成模型的解码器从生成的潜在空间重建所有三种模态。RGB直接恢复，而从解码的几何和语义图中恢复相对深度值和语义标签不需要单独的任务特定预测头。在ScanNet上，UniScene达到21.18\\,dB目标视图PSNR，55.89%目标视图mIoU，和0.061目标视图几何AbsRel，使用每视图地面真实中位数对齐，优于大多数指标的先前最先进方法。请关注https://tingtingpius.github.io/Uniscene。",
- "contrib": [],
+ "abs_zh": "联合生成来自稀疏标定RGB观察的新型视角外观、几何和语义地图仍处于探索阶段。我们提出UniScene，一个统一生成框架，将这些属性作为视觉模态，共同映射到一个共享的潜在画布上。我们使用预训练视频生成模型的冻结编码器，独立将RGB图像、相对深度图的彩色编码图和语义图的色块编码图映射到一个共同的潜在空间。他们的潜在空间在空间上拼接，并由一个适应的视频扩散Transformer共同去噪。来自观察视图的密集DINOv3特征通过专门的跨注意力路径提供视觉观察条件，而地面真实深度在训练期间用于多模态一致性，通过跨视图表面对应。在推理时，预训练生成模型的解码器从生成的潜在空间重建所有三种模态。RGB直接恢复，而从解码的几何和语义图中恢复相对深度值和语义标签，无需单独的任务特定预测头。在ScanNet上，UniScene在目标视图PSNR达到21.18 dB，目标视图mIoU达到55.89%，目标视图几何AbsRel达到0.061，使用每视图地面真实中位数对齐，优于大多数指标的先前最先进方法。请关注https://tingtingpius.github.io/Uniscene。",
+ "contrib": [
+  {
+   "en": "We develop observation grounded visual conditioning that injects dense DINOv3 features from observed RGB views through a dedicated cross-attention pathway, providing visual guidance for multi-modal generation.",
+   "zh": "我们开发了基于观察的视觉条件，通过专门的跨注意力路径注入来自观察到的RGB视图的密集DINOv3特征，为多模态生成提供视觉指导。"
+  },
+  {
+   "en": "We introduce surface aligned cross-view supervision that uses ground truth depth to establish correspondences, constraining appearance, geometry, and semantic predictions at corresponding 3D locations.",
+   "zh": "我们提出了一种基于地面真实深度的表面对齐跨视图监督方法，利用地面真实深度来建立对应关系，从而在对应3D位置上约束外观、几何和语义预测。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "As shown in figure 2, given sparse calibrated RGB observations, UniScene jointly models scene appearance, geometry, and semantics at observed and target viewpoints. Geometry is represented by per view relative depth maps and the point clouds obtained by back projecting them using camera parameters. Our framework consists of three complementary components: Unified Multi-Modal Latent Canvas, which enables joint modeling of heterogeneous scene properties within a shared generative representation; Observation Grounded Joint Generation, which grounds generation in dense visual information from observed views; and Surface Aligned Cross-View Consistency, which enforces multi-modal consistency through geometric correspondences across viewpoints.",
+    "zh": "如图2所示，给定稀疏的校准RGB观测值，UniScene共同建模观察和目标视点的场景外观、几何结构和语义属性。几何结构通过每视图相对深度图和使用相机参数进行后投影获得的点云来表示。我们的框架由三个互补组件组成：统一多模态潜在画布，它能够在共享生成表示中联合建模异构场景属性；基于观察的联合生成，它将生成与观察视图中的密集视觉信息联系起来；以及表面对齐跨视点一致性，它通过视点间的几何对应关系来强制多模态一致性。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Unified Multi-Modal Latent Canvas",
+    "zh": "统一多模态潜在画布"
+   },
+   {
+    "en": "Observation Grounded Joint Generation",
+    "zh": "基于观察的联合生成"
+   },
+   {
+    "en": "Surface Aligned Cross-View Consistency.",
+    "zh": "跨视图一致性对齐于表面。"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented UniScene, a framework that jointly predicts RGB images, relative depth maps, and semantic maps from sparse RGB observations with known camera parameters. A pretrained video diffusion model denoises all three modalities on a shared latent canvas, conditioned on DINOv3 features from the observed views.",
+   "zh": "我们提出了 UniScene，一个框架，该框架从已知相机参数的稀疏 RGB 观察中同时预测 RGB 图像、相对深度图和语义图。一个预训练的视频扩散模型在共享的潜在画布上去噪这三个模态，条件于观察视图中的 DINOv3 特征。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "Overview of UniScene. A frozen VAE encodes RGB appearance, color encoded relative depth maps, and palette encoded semantics into modality specific latents. Their concatenation forms a unified canvas that a LoRA adapted pretrained video diffusion Transformer jointly denoises. Observed-view DINOv3 features provide visual conditioning, while ground truth depth based correspondences enforce cross-view surface consistency during training.",
+  "imgs": [
+   "https://arxiv.org/html/2612.10796v1/fig/Pipeline.png"
+  ],
+  "cap_zh": "UniScene概览。一个冻结的VAE编码RGB外观、颜色编码的相对深度图和调色板编码的语义信息，生成跨模态特定的潜在变量。它们的连接形成一个统一的画布，一个LoRA适配的预训练视频扩散Transformer共同去噪。观察到视图的DINOv3特征提供视觉条件，而基于真值深度的对应关系在训练过程中强制跨视图表面一致性。"
+ }
 }

@@ -3,26 +3,62 @@
  "t": "EfficientStream: Towards Real-Time Streaming Video Understanding on Mobile Devices",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频理解",
-  "core": "EfficientStream 用混合模型存储每个片段一次，训练模型每事件回答一次，通过缓存上下文和仅从注意力层中移除旧片段来实现",
+  "core": "EfficientStream 用混合模型存储每个片段一次，训练模型每事件回答一次，通过缓存上下文和仅从注意力层中移除旧片段来减少冗余工作",
   "gain": "提高 OVO-Timing F1 7.8%",
   "kind": "新方法"
  },
  "about": {
   "en": "We present EfficientStream, a streaming video LLM that does not rebuild its context at every step, stores each chunk once, and is trained to answer once per event."
  },
- "abs_zh": "手机或智能眼镜上的视频助手必须跟上相机的步伐，检索遥远的事件，并且只有在必要时才发言。当前的流视频LLM们至少错过一个。每一步重建上下文比实时慢，只保留最近的帧就忘记了过去，大多数模型在期待事件发生时就回答，并且在事件发生后继续回答。解决这三者的方法是避免每个片段中的冗余工作。我们提出EfficientStream，一个不重建上下文的流视频LLM，每个片段只存储一次，并且被训练为每个事件回答一次。它缓存上下文，并且在混合模型中，只从注意力层中驱逐旧的片段。被驱逐的键和值被存储在磁盘上，关于过去的提问会将它们放回而不重新编码任何帧。我们追踪了早期和冗余的回答，这些回答来自在回答结束时的训练流，并且不向模型展示它的错误。时间校正将这些流延长到回答之后，并在模型的rollout上进行训练，只重新标记它的错误回答，提高了OVO-Timing F1 7.8%。EfficientStream在流视频LLM中设置了一个新的准确性和延迟前沿。在GPU上，缓存使EfficientStream-0.8B比重建上下文快2.6倍，具有相当的准确度。在iPhone 17 Pro上，EfficientStream-0.8B可以在8%的电池电量下流式播放一小时视频，且第一个token的延迟时间为0.12秒。",
- "contrib": [],
+ "abs_zh": "手机或智能眼镜上的视频助手必须跟上相机的步伐，检索久远的事件，并且只有在必要时才发言。当前的流视频LLM们至少错过一个。每一步重建上下文比实时慢，只保留最近的帧会忘记过去，大多数模型在期待事件发生前就回答，并在事件发生后继续回答。解决这三者的方法是避免每个块中的冗余工作。我们提出EfficientStream，一个不重建上下文的流视频LLM，每个块只存储一次，并且被训练为每个事件回答一次。它缓存上下文，在混合模型中，只从注意力层中驱逐旧的块。被驱逐的键和值被存储在磁盘上，关于过去的提问会将它们放回而不重新编码任何帧。我们追踪早期和冗余的回答到训练流中，这些流在回答后结束，并不展示模型其错误。时间校正将这些流延长到回答之后，并在模型的rollout上进行训练，仅重新标记其错误答案，提高了OVO-Timing F1 7.8%。EfficientStream在流视频LLM中设定新的准确度-延迟前沿。在GPU上，缓存使EfficientStream-0.8B比重建其上下文快2.6倍，具有相当的准确度。在iPhone 17 Pro上，EfficientStream-0.8B在8%的电池电量下流式播放一小时视频，时间到第一个token为0.12秒。",
+ "contrib": [
+  {
+   "en": "We present EfficientStream, a streaming video LLM that addresses all three by avoiding redundant work.",
+   "zh": "我们提出 EfficientStream，一个用于流式视频的 LLM，它通过避免冗余工作来解决所有三个问题。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Video streaming dialogue. Our model receives a video as a stream and, at every step, decides whether to speak and what to say (Fig. 2). We split the stream into chunks of fixed duration, and the model takes one action per chunk. At step t, the model pi_theta receives a user turn u_t with the f frames of that chunk and a time tag, and replies with a state token a_t, optionally followed by text y_t. The stream context is then is the system prompt. The model works in three modes, which use different state tokens a_t. In caption mode, it stays silent (</Silence>) or writes a caption (</Observe>) or an event summary (</Summary>) into its memory. In answer mode, it answers a question (</Response>) from memory and recent frames.",
+    "zh": "视频流对话。我们的模型接收视频作为流，并在每一步骤中决定是否发言以及发言内容（图2）。我们将流分割为固定时长的块，模型每块执行一次操作。在步骤t，模型pi_theta接收一个用户回合u_t，以及该块的f帧和时间标签，并回复一个状态标记a_t，有时还会回复文本y_t。然后，流上下文就是系统提示。模型以三种模式工作，使用不同的状态标记a_t。在描述模式下，它保持沉默（</Silence>）、写入描述（</Observe>）或事件摘要（</Summary>）到其记忆中。在回答模式下，它从记忆和最近帧中回答问题（</Response>）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "预备知识"
+   },
+   {
+    "en": "Streaming cache",
+    "zh": "流式缓存"
+   },
+   {
+    "en": "Two-level memory",
+    "zh": "两级内存"
+   },
+   {
+    "en": "Learning when to speak",
+    "zh": "何时发言的学习"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented EfficientStream, a streaming video LLM that avoids redundant work. It caches its context instead of rebuilding it at every step and, in hybrid models, evicts old chunks only from the attention layers. A question about the past places their keys and values back without re-encoding any frame. Timing correction extends training streams past the answer and trains on the model’s corrected rollouts, reducing early and repeated answers.",
+   "zh": "我们提出了EfficientStream，一个避免冗余工作的流视频LLM。它在每次步骤中不重建上下文，而是缓存上下文。在混合模型中，只从注意力层中移除旧的块。关于过去的问题，它们将键和值放回而不重新编码任何帧。时间校正将训练流扩展到答案之后，并在模型校正的rollout上进行训练，从而减少早期和重复的答案。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "EfficientStream retrieves stored chunks for every question, also when the recent frames already hold the answer. A model that decides by itself when to look back could skip this step. Keeping the keys and values of every chunk needs disk space that grows with the length of the stream. EfficientStream is also not full duplex, so it does not take a new question while it answers one.",
+   "zh": "EfficientStream 会为每一个问题检索存储的块，即使最近的帧已经包含了答案。一个能够自己决定何时回顾的模型可以跳过这一步骤。保存每一个块的键和值需要占用随着流长度增长的磁盘空间。EfficientStream 也不是全双工通信，因此在回答一个问题时不会接受新的问题。"
+  }
+ ]
 }

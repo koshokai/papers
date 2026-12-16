@@ -3,26 +3,90 @@
  "t": "Judge Before You Train: Selecting Label-Correct Synthetic Data with a VLM",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "pdf",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像分类",
-  "core": "VLM 用视觉和语言模型判断生成图像的标签正确性",
-  "gain": "提升 0.4-2.0 点，最高提升 4.7 点",
+  "core": "VLM 判断生成图像标签正确性，再选择训练图像",
+  "gain": "提升 0.4-2.0 点，最多提升 4.7 点",
   "kind": "分析研究"
  },
  "about": {
   "en": "We show that a classifier trained with our selected images outperforms one trained on a random selection of generated images."
  },
- "abs_zh": "图像生成模型被越来越多地用于生产分类任务中的训练数据，而这些真实数据稀缺时。然而，生成的图像并不总是显示它们被生成的类别，训练后的分类器从错误的示例中学习。这样的失败在细粒度识别中很常见，其中类别的差异仅通过微妙的线索来区分，而只有很少的真实图像可用。现有方法改善了生成器或其提示，但它们都是在每张样本图像上进行训练的。相反，我们选择要训练的生成图像。我们采样一个比训练预算更大的池子，并贪婪地选择联合最大化标签正确性和视觉多样性的子集。为了在没有目标类别的分类器的情况下判断标签正确性，这是我们要训练的模型，我们利用视觉-语言模型（VLMs），它们带来了广泛的知识。一个现成的VLM本身就是很强的判断者，通过对比从少数真实图像中抽取的在上下文中的示例，使其更强。我们展示了，使用我们选择的图像训练的分类器优于随机选择的生成图像训练的分类器。在两个少量样本生成器之上，我们的选择在每个设置中提高了三个分类背板的平均准确度，5个真实图像时为0.4-2.0分，2个时为3.1分，对于一个ResNet-50。它还提高了作为分类器微调的VLMs，最多提高了4.7分。真实图像越少，选择帮助越多，被选中的子集经常优于更大的池子。",
- "contrib": [],
+ "abs_zh": "图像生成模型被越来越多地用于生产分类任务中的训练数据，而这些真实数据稀缺时。然而，生成的图像并不总是显示它们被生成的类别，训练后的分类器从错误的示例中学习。这样的失败在细粒度识别中很常见，其中类别的差异仅通过微妙的线索来区分，而只有很少的真实图像可用。现有方法改善了生成器或其提示，但它们都是在每张样本图像上进行训练的。相反，我们选择哪些生成图像进行训练。我们采样一个比训练预算更大的池子，并贪婪地选择联合最大化标签正确性和视觉多样性的子集。为了在没有目标类别的分类器模型的情况下判断标签正确性，我们利用视觉-语言模型（VLMs），这些模型带来了广泛的知识。一个现成的VLM本身就是强大的判别者，通过从少数真实图像中抽取的对比实例使其更强。我们展示了使用我们选择的图像训练的分类器优于随机选择的生成图像训练的分类器。在两个少量样本生成器之上，我们的选择在每个设置中提高了三个分类背板的平均准确度，5个真实图像时为0.4–2.0分，2个真实图像时为3.1分，对于ResNet-50为4.7分。它还提高了作为分类器微调的VLMs，最多提高了4.7分。真实图像越少，选择帮助越多，选择的子集往往优于更大的池子。",
+ "contrib": [
+  {
+   "en": "Label correctness as a selection criterion. We show that a state-of-the-art few-shot generator does not ensure label correctness on fine-grained datasets, and propose to select the synthetic training images by their label correctness.",
+   "zh": "以标签正确性作为选择标准。我们展示了最先进的少量样本生成器在细粒度数据集上无法保证标签正确性，并提出通过标签正确性选择合成训练图像。"
+  },
+  {
+   "en": "VLM as a judge. We propose judging synthetic images for label correctness with a VLM and show its gains.",
+   "zh": "VLM作为评判者。我们提出使用VLM评判合成图像的标签正确性，并展示其优势。"
+  },
+  {
+   "en": "Balancing correctness and diversity. We select the training subset by jointly maximizing label correctness and diversity, and show that both are needed.",
+   "zh": "平衡正确性和多样性。我们通过同时最大化标签正确性和多样性来选择训练子集，并展示两者都是必需的。"
+  },
+  {
+   "en": "Consistent improvements. Our selection improves the training data of two generators on four fine-grained benchmarks, for three standard backbones and three VLM classifiers.",
+   "zh": "一致的改进。我们的选择提高了两个生成器在四个细粒度基准上的训练数据，对于三个标准主干网络和三个VLM分类器。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Suppose we are given K real images of each of C classes, and a classifier fϕ: X →Y to be trained on them, where X is the image space and Y = {1,..., C} is the set of classes. Our goal is to maximize the accuracy of fϕ on real test images. To this end, we use a generator Gθ adapted to the real images by an existing few-shot generation method (e.g.). We treat Gθ as a black box, and make no assumption on how it was adapted. For each class y, it generates a pool Py = {ˆxm}M",
+    "zh": "假设我们被给定每个类别C的K个真实图像，以及一个要在它们上进行训练的分类器fϕ: X →Y，其中X是图像空间，Y = {1,..., C}是类别集。我们的目标是最大化fϕ在真实测试图像上的准确性。为此，我们使用一个由现有几-shot生成方法（例如）适应真实图像的生成器Gθ。我们将Gθ视为一个黑盒，并不假设它是如何被适应的。对于每个类别y，它生成一个池Py = {ˆxm}M"
+   },
+   {
+    "en": "m=1 of M synthetic images ˆx ∼Gθ(y), where the hat marks that ˆx may not depict its intended class. Since many of them indeed do not (Sec. 3), we do not train on the entire pool. Instead, we select from it a subset SN",
+    "zh": "m=1 of M 合成图像 ˆx ∼Gθ(y)，其中带有一顶表示 ˆx 不一定描绘其意图的类别。由于许多确实如此（第 3 节），我们没有对其进行整个池的训练。相反，我们从其中选择一个子集 SN"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Selection for Label Correctness and Diversity",
+    "zh": "标签正确性和多样性的选择"
+   },
+   {
+    "en": "Selection objective",
+    "zh": "选择目标"
+   },
+   {
+    "en": "Greedy selection",
+    "zh": "贪婪选择"
+   },
+   {
+    "en": "Judging label correctness via a VLM",
+    "zh": "通过VLM判断标签正确性"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Synthetic training data from state-of-the-art few-shot generators often does not depict the class it was generated for, especially on fine-grained benchmarks. We showed that much of this can be fixed after generation, without access to the generator, by selecting the training images from a larger pool.",
+   "zh": "合成训练数据往往不能准确描绘生成的类别，尤其是在细粒度基准上。我们展示了，通过从更大的池中选择训练图像，即使没有访问生成器，也可以在生成后修复大部分问题。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "First, both our judge and the generator are bounded by their fine-grained knowledge, which may be scarce in niche domains such as industrial defect detection or medical imaging. Foundation models adapted to the target domain, and the visual reasoning of stronger VLMs, could extend our selection to such domains. Second, our judge scores discrete class labels.",
+   "zh": "首先，我们的裁判和生成器都受限于他们的细粒度知识，这在如工业缺陷检测或医学成像等 niche 领域可能非常稀缺。针对目标领域的预训练模型以及更强的 VLM 的视觉推理，可以扩展我们的选择到这些领域。其次，我们的裁判给定的是离散类别标签。"
+  },
+  {
+   "en": "We used Claude (Anthropic) in this work.",
+   "zh": "本文我们使用了 Claude (Anthropic)。"
+  }
+ ],
+ "fig": {
+  "num": 5,
+  "cap": "The VLM prompt for scoring a synthetic image. An ex- ample from our pipeline, an image generated for the class y = Aca- dian Flycatcher, scored by Qwen2.5-VL-7B. The two in-context turns show the contrastive real shots z+ and z−, each answered with its true label. The length-normalized likelihood of the intended class name tokens is the score (Eq. (6)).",
+  "imgs": [
+   "figs/arxiv_2612.09655-arch.webp"
+  ],
+  "cap_zh": "VL模型对合成图像的提示。我们管道中的一个示例，为类别y=Acadian Flycatcher生成的图像，由Qwen2.5-VL-7B评分。上下文中的两轮显示对比真实镜头z+和z−，每个都用其真实标签回答。意图类名标记的长度归一化似然性是评分（式（6））。"
+ }
 }

@@ -3,26 +3,86 @@
  "t": "MIR-Depth: Multi-Range Refinement for Single-View RGB-D Depth Completion of Transparent Objects",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "单视图RGB-D深度补全",
-  "core": "MIR-Depth 使用 3D 聚合全局逆深度体积和深度轴过滤局部体积，通过多尺度 ConvGRU 迭代更新逆深度",
-  "gain": "在多个数据集上性能优于现有方法",
+  "core": "MIR-Depth 用 3D 聚合全局逆深度体积和深度轴过滤局部体积，再通过多尺度 ConvGRU 迭代更新逆深度",
+  "gain": "在多个数据集上比现有方法表现更好",
   "kind": "新方法"
  },
  "about": {
   "en": "Recovering accurate visible-surface depth from a single RGB-D image and an object mask is essential for robotic grasping and manipulation of transparent objects."
  },
- "abs_zh": "从单张RGB-D图像和对象掩码中恢复准确的可见表面深度对于机器人透明物体的抓取和操作至关重要。镜面反射导致深度缺失，折射使非零返回掺杂背景深度，使得原始测量结果不可靠作为表面锚点。在固定采样预算下，单个搜索区间内对初始单视图预测进行微调或牺牲精细局部分辨率，要么错过大的折射偏移，要么错过局部细节。为解决单视图权衡问题，MIR-Depth构造了坐标感知多范围假设：一个3D聚合的全局逆深度体积和基于先验引导的初始深度周围的深度轴过滤像素级局部体积。选择性递归细化引入了超出范围查找掩蔽和有效性掩蔽软化融合，使用多尺度ConvGRU迭代更新这些体积中的逆深度。最后，空间门控校正应用学习的像素级空间门控到全分辨率残差中，保留准确的初始几何形状而不强制使用原始传感器读数作为硬约束。在TransCG、TODD、TransPose、ClearPose和HouseCat6D上的实验表明，MIR-Depth比Remake、DFNet、BP-Net和PSD的误差更低。真实机器人评估证实了6-DoF抓取姿态预测中的准确表面几何形状。代码和预训练模型将公开提供。",
- "contrib": [],
+ "abs_zh": "从单张RGB-D图像和对象掩码中恢复可见表面的准确深度对于机器人抓取和透明物体的操作至关重要。镜面反射导致深度缺失，折射使非零返回值受到背景深度的污染，使得原始测量值不可靠作为表面锚点。在固定采样预算下，单个搜索区间内对初始单视图预测进行细化，要么错过大的折射偏移，要么牺牲精细的局部分辨率。为了解决单视图的权衡问题，MIR-Depth构造了坐标感知的多范围假设：一个3D聚合的全局逆深度体积和基于先验引导的初始深度周围的深度轴过滤的像素级局部体积。选择性递归细化引入了超出范围的查找遮罩和有效性遮罩软合并，使用多尺度ConvGRU迭代更新这些体积中的逆深度。最后，空间门控校正应用了学习的像素级空间门控，保留了准确的初始几何形状而无需将原始传感器读数作为硬约束。在TransCG、TODD、TransPose、ClearPose和HouseCat6D上的实验证明，MIR-Depth比ReMake、DFNet、BP-Net和PSD的误差更低。真实机器人评估确认了6-DoF抓取姿态预测的准确表面几何形状。代码和预训练模型将公开发布。图1. 机器人抓取中透明物体的单视图深度完成。给定一个由手腕式RGB-D相机捕获的透明杯（左），原始传感器深度受到镜面孔和折射背景读数的影响。得益于基于先验引导的初始锚点，MIR-Depth（中间）将一个共享的全局和两个像素级局部逆深度体积与有效性遮罩的1D查找和空间门控配对，通过单次基线恢复准确的可见表面（右）进行6-DoF抓取姿态预测。",
+ "contrib": [
+  {
+   "en": "We propose Coordinate-Aware Multi-Range Hypotheses, pairing a 3D-aggregated global inverse-depth volume with depth-axis-filtered pixel-wise local volumes to cover large refraction offsets and fine surface detail.",
+   "zh": "我们提出了一种以坐标为中心的多范围假设，将一个3D聚合的全局逆深度体积与深度轴过滤的像素级局部体积配对，以覆盖大折射偏移和精细表面细节。"
+  },
+  {
+   "en": "We design Selective Recurrent Refinement, introducing out-of-bounds lookup masking and validity-masked softmax fusion to iteratively update single-view inverse depth from monocular context and soft raw-depth residuals.",
+   "zh": "我们设计了选择性递归细化，引入了边界外查找遮蔽和有效性掩码软原始深度残差融合，迭代地更新单视点的逆深度，来自单目上下文和软原始深度残差。"
+  },
+  {
+   "en": "We introduce Spatially Gated Correction, learning a full-resolution per-pixel spatial gate to blend recurrent depth residuals into the initial estimate without treating nonzero raw depth as a hard constraint.",
+   "zh": "我们提出了一种空间门控修正方法，学习一个全分辨率的像素级空间门以不将非零原始深度视为硬约束的情况下，将递归深度残差融合到初始估计中。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given an RGB image IinR3×H×W, aligned raw depth D_rawinR1×H×W in meters, and an object mask Min0,11×H×W, MIR-Depth predicts visible-surface depth widehatDinR1×H×W, omitting batch indices throughout. As shown in Fig. 2, MIR-Depth predicts initial depth and multi-scale features, builds global and pixel-wise local candidate volumes with raw depth as soft evidence, refines inverse depth through valid-range lookup fusion, and gates the final residual.",
+    "zh": "给定一个RGB图像I∈R3×H×W，对齐的原始深度D_raw∈R1×H×W（单位为米），以及一个对象掩膜M∈{0,1}1×H×W，MIR-Depth预测可见表面深度宽hatD∈R1×H×W，省略批次索引。如图2所示，MIR-Depth预测初始深度和多尺度特征，构建以原始深度作为软证据的全局和像素级局部候选体积，通过有效范围查找融合细化逆深度，并通过有效范围门控最终残差。"
+   },
+   {
+    "en": "Prior-guided initialization. Let D_raw=0 indicate missing depth and mark nonzero returns. A frozen Depth Anything V2 model produces a relative-depth prior. Following ReMake, the initializer combines this prior with RGB, raw depth, and the object mask:",
+    "zh": "基于先验的初始化。令 D_raw=0 表示缺失深度，并标记非零返回值。冻结的 Depth Anything V2 模型生成一个相对深度先验。遵循 ReMake，初始化器将该先验与 RGB、原始深度和对象掩码相结合："
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A Coordinate-Aware Multi-Range Hypotheses",
+    "zh": "III-A 协议-aware 多范围假设"
+   },
+   {
+    "en": "III-B Selective Recurrent Refinement",
+    "zh": "III-B 选择性循环精进"
+   },
+   {
+    "en": "III-C Spatially Gated Correction",
+    "zh": "III-C 空间防门修正"
+   },
+   {
+    "en": "III-D Training Objective",
+    "zh": "III-D 训练目标"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We present MIR-Depth for single-view RGB-D depth completion of transparent objects through prior-guided initial depth refinement. Coordinate-Aware Multi-Range Hypotheses combine shared global and pixel-wise local volumes to capture large refraction offsets and fine geometry. Selective Recurrent Refinement updates inverse depth through valid-range lookup, while Spatially Gated Correction preserves accurate initial regions.",
+   "zh": "我们提出了一种通过先验引导的初始深度细化来完成透明物体单视RGB-D深度的MIR-Depth。坐标感知多范围假设结合共享的全局和像素级局部体积，以捕获大折射偏移和精细几何结构。选择性递归细化通过有效范围查找更新逆深度，而空间门控校正则保留初始区域的准确区域。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "MIR-Depth recovers visible surfaces from a single RGB-D frame despite mostly missing or refraction-corrupted sensor measurements, but cannot reveal unobserved geometry.",
+   "zh": "MIR-Depth能够在单个RGB-D帧中恢复可见表面，尽管传感器测量大多缺失或因折射而受损，但无法揭示未被观察到的几何结构。"
+  },
+  {
+   "en": "A fully transparent object against a uniform background may have almost no visible boundaries, with its far side hidden; even a human cannot determine its exact shape from that frame.",
+   "zh": "一个完全透明的对象置于均匀背景上，可能几乎看不到边界，其背面被隐藏；即使是人类也无法从那个框架中确定其确切形状。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of MIR-Depth. A frozen Depth Anything V2 model provides the relative-depth prior. Transformer and CNN encoders extract RGB-mask, relative-depth, and raw-depth features, which are summed at each scale. The summed features provide multi-scale context, while a decoder and depth head predict initial depth $D_{0}$ . Coordinate-Aware Multi-Range Hypotheses construct one shared global inverse-depth volume aggregated by a 3D hourglass alongside medium and fine pixel-wise local volumes filtered by depth-axis convolutions. Selective Recurrent Refinement queries these volumes, encodes lookup features together with per-offset validity indicators, and fuses active ranges to update inverse depth through a multi-scale ConvGRU. Spatially Gated Correction weights the full-resolution residual relative to $D_{0}$ to produce completed depth for 6-DoF grasp pose prediction.",
+  "imgs": [
+   "https://arxiv.org/html/2611.25417v2/mir-framework-v7.png"
+  ],
+  "cap_zh": "MIR-Depth概览。一个冻结的Depth Anything V2模型提供了相对深度的先验信息。Transformer和CNN编码器从RGB-mask、相对深度和原始深度中提取特征，并在每个尺度上进行求和。这些求和特征提供了多尺度上下文，而解码器和深度头预测初始深度D_0。基于坐标的空间感知多范围假设构造了一个共享的全局逆深度体积，该体积由一个3D金字塔与通过深度轴卷积过滤的中等和精细像素级局部体积聚合而成。选择性递归细化查询这些体积，将查找特征与每个偏移的有效性指示器一起编码，并通过多尺度ConvGRU融合活跃范围以更新逆深度。空间导向的校正权重全分辨率的残差相对深度到D_0，以生成用于6DoF抓取姿态预测的完成深度。"
+ }
 }

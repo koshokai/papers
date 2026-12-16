@@ -3,26 +3,66 @@
  "t": "Heterogeneous Parallelism for Multimodal Large Language Model Training",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "多模态大语言模型训练",
-  "core": "HeteroParallel 用独立并行布局和秩放置实现模块间的异构并行，支持同构和异构执行",
-  "gain": "同构异构执行分别提升TFLOPS/GPU和聚合token吞吐量",
+  "core": "异构并行用于多模态大语言模型训练",
+  "gain": "",
   "kind": "新方法"
  },
  "about": {
-  "en": "We present heterogeneous parallelism for multimodal large language model training, a training-system abstraction that lets modules in the same end-to-end graph use independent parallel layouts and rank placements, supporting colocated execution, where modules share physical GPUs under different logical grids, and non-colocated execution, where modules occupy disjoint rank sets."
+  "en": "We present heterogeneous parallelism for multimodal large language model training, an abstraction that lets modules in one end-to-end graph use independent layouts and rank placements, supporting colocated execution on shared GPUs and non-colocated execution on disjoint rank sets."
  },
- "abs_zh": "跨堆栈的基座模型训练正朝着多模态发展，从原生多模态的后训练管道到大规模预训练。随着多模态覆盖范围的扩大，上下文窗口增大，编码器-LLM规模分化，单一的LLM为中心的TP/CP/PP/DP/EP布局越来越限制训练吞吐量。这种耦合迫使编码器继承LLM驱动的分片和放置选择，这些选择可能会引入不必要的通信，限制有用的编码器并行性，或者约束LLM的调度；这种不匹配尤其在长上下文时明显，此时LLM的多模态序列并行性需要融合，但编码器输入仍然受限。我们提出多模态大型语言模型训练的异构并行性，这是一种训练系统抽象，让同一端到端图中的模块使用独立的并行布局和排名放置，支持同构执行，其中模块共享物理GPU下的不同逻辑网格，以及异构执行，其中模块占据不同的排名集合。关键的系统挑战是当相邻模块使用独立布局时保留边界张量语义：前向激活必须为目的地布局进行材料化，而后向梯度必须路由回源布局。我们通过边界通信器来解决这个问题，边界通信器是实现这些前向和后向布局变换的运行时原语，以及针对两种放置模式的调度扩展。我们在各种多模态工作负载和GPU规模上评估优化的同构、同构异构和非同构异构配置，以表征每种放置模式在何处有所帮助。在整个扫荡中，同构异构提高了每GPU TFLOPS至多49.3%，而非同构异构提高了聚合token吞吐量至多13.0%和每GPU TFLOPS至多9.6%。我们验证了与同构基线的损失收敛一致，并发布了该系统作为开源的Megatron-LM扩展。",
- "contrib": [],
+ "abs_zh": "摘要：基础模型训练正朝着多模态发展，从后训练管道到大规模预训练。随着模态覆盖范围的扩大、上下文窗口的增大以及编码器-LLM的规模分化，单一的LLM为中心的TP/CP/PP/DP/EP布局越来越限制吞吐量。这种耦合迫使编码器继承LLM驱动的分片和放置选择，这些选择可能会增加通信、限制编码器并行性或约束LLM的调度；这种不匹配在长上下文时最为明显，此时LLM的多模态序列融合需要上下文并行性，但编码器输入仍然受限。我们提出多模态大型语言模型训练的异构并行性，这是一种抽象，让一个端到端图中的模块使用独立布局和排名放置，支持共享GPU上的同构执行和非同构执行在不同的排名集合上。关键挑战是保留独立布局之间的边界张量语义：前向激活必须为目的地布局进行材料化，而后向梯度必须路由回源布局。我们通过实现前向和后向布局变换的边界通信器，以及扩展两种放置模式的调度来解决这个问题。我们在多模态工作负载和GPU规模上评估优化的同构、同构异构和非同构异构配置，以确定添加布局和放置自由度时暴露更好的操作点的时机。在整个扫荡中，同构异构改善了GPU的TFLOPS至高达49.3%，而非同构异构改善了聚合token吞吐量至高达13.0%和GPU的TFLOPS至高达9.6%。我们验证了与同构基线的损失收敛一致，并发布了该系统作为开源的Megatron-LM扩展。",
+ "contrib": [
+  {
+   "en": "We present heterogeneous parallelism for multimodal large language model training as an open-source Megatron-LM extension that lets each module choose its own TP/CP/PP/DP/EP layout and physical rank set while preserving a single end-to-end training graph.",
+   "zh": "我们提出了一种异构并行方法用于多模态大型语言模型训练，作为开源Megatron-LM扩展，允许每个模块选择自己的TP/CP/PP/DP/EP布局和物理秩集，同时保持一个单一的端到端训练图。"
+  },
+  {
+   "en": "We introduce autograd-aware boundary communicators that materialize forward activations in the destination layout and return backward gradients to the source layout.",
+   "zh": "我们提出了一种自适应于autograd边界的通信者，它们在目的地布局中显化前向激活，并将反向梯度返回到源布局。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We view multimodal training as a graph of modules and graph operators connected by activation edges. As shown in Figure 1(a), the graph contains modality encoders, projection layers, an embedding assembly step, and an autoregressive language model. Rather than assigning one parallel layout to the entire graph, our method assigns each module m its own logical layout. The logical layout describes how the module shards or replicates its computation; the rank set describes where that module executes.",
+    "zh": "我们把多模态训练视为由模块和图操作连接的图。如图1(a)所示，图包含模态编码器、投影层、嵌入装配步骤以及自回归语言模型。我们的方法不是为整个图分配一个并行布局，而是为每个模块m分配自己的逻辑布局。逻辑布局描述了模块如何分割或复制其计算；秩集描述了模块执行的位置。"
+   },
+   {
+    "en": "A boundary edge u→v carries one tensor with two distributed representations. The source module produces it according to G_u on ranks R_u, while the destination module consumes it according to G_v on ranks R_v.",
+    "zh": "边界边 u→v 携带一个包含两个分布表示的张量。源模块根据 R_u 上的 G_u 产生它，而目标模块根据 R_v 上的 G_v 消费它。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Non-colocated communicator",
+    "zh": "非共置通信者"
+   },
+   {
+    "en": "Colocated communicator",
+    "zh": "共置通信者"
+   },
+   {
+    "en": "Pipeline orchestration over heterogeneous modules",
+    "zh": "异质模块上的流水线编排"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented heterogeneous parallelism for multimodal training, a runtime abstraction that lets modules in one end-to-end graph use independent layouts and rank placements while boundary communicators and scheduling extensions preserve activation and gradient semantics across colocated and non-colocated pipeline execution.",
+   "zh": "我们提出了多模态训练的异构并行性，这是一种运行时抽象，可以让一个端到端图中的模块使用独立的布局和排名放置，同时边界通信器和调度扩展保留跨同构和异构管道执行的激活和梯度语义。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "The open-source Megatron-LM extension already supports multiple encoders, audio/video, and MoE; future work will evaluate their performance regimes, including how extra encoders and module boundaries shift layout and placement choices.",
+   "zh": "Megatron-LM 的开源扩展已经支持多编码器、音频/视频以及 MoE；未来的工作将评估它们的性能范围，包括额外编码器和模块边界如何影响布局和放置选择。"
+  }
+ ]
 }

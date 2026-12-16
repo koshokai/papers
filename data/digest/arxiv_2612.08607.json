@@ -3,26 +3,70 @@
  "t": "What-If Weights: Adapting a Frozen World Model to Physical Faults with a Few Dials",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "故障适应",
-  "core": "What-If Weights 用基本模拟器中的故障开关切换来预调模型权重，再通过调整机器人上的几个旋钮来适应",
+  "core": "What-If Weights 用基本模拟器中的故障开关切换来预调模型权重，再通过调整旋钮来适应机器人",
   "gain": "",
   "kind": "新方法"
  },
  "about": {
   "en": "We present What-If Weights, which prepares a frozen world model for potential faults before deployment and adapts it on the robot without fine-tuning."
  },
- "abs_zh": "世界模型让机器人在执行命令之前通过预测其命令的后果来计划。然而，一旦训练完成，世界模型就会冻结在训练数据的物理特性上，而部署的机器人在任何时候的物理特性都可能发生变化。例如，当电机开始比以前更强烈地响应时，模型的预测在每一步都会朝着相同的错误方向，规划者在尝试失败后继续失败。现有的补救措施要么从机器人上观察到的少数过渡中重新学习许多参数，这很慢，要么必须内置到训练中，这排除了已经训练好的模型。我们提出What-If Weights，它在部署前为冻结的世界模型准备潜在故障，并在机器人上进行适应，而无需微调。我们的方法不需要来自故障世界的任何数据，而是利用一个基本的模拟器，在其中可以切换故障。我们高效地在该模拟器中重调模型的副本，并记录其与原始权重之间的差异作为what-if 包。在机器人上，一个what-if 包通过一个旋钮进行缩放并添加到冻结的权重中，旋钮在每一步后重新估计，以填补预测和观察结果之间的差距。这个估计只需要在规划者得分的少数坐标中进行。在这些坐标中，包只沿着两个或三个方向移动预测。因此，用1400万权重的模型适应变得只需推断几个旋钮，解决了关键的适应瓶颈问题。在我们的第一个基准设置的五个设置中，三个旋钮将成功从最多2.8%提高到10次尝试后的60.0-80.0%，而在线微调在那时仍然保持在3.3-56.7%。在第二个基准设置中，对其他人的模型应用后，两个旋钮优于我们重新运行的在线适应方法中最好的方法，最多高出22.4分。",
- "contrib": [],
+ "abs_zh": "世界模型让机器人在执行命令之前通过预测其命令的后果来计划。然而，一旦训练完成，世界模型就被固定在训练数据的物理规律上，而部署的机器人在任何时候的物理规律都可能发生变化。例如，当电机响应变得更强烈时，模型的预测在每一步都会朝着相同的方向出错，规划器在每次尝试中都会失败。现有的补救措施要么从机器人上观察到的少数过渡中重新学习许多参数，这很慢，要么必须嵌入到训练中，这排除了已经训练好的模型。我们提出What-If Weights，它在部署前为冻结的世界模型准备潜在故障，并在机器人上进行适应，而无需微调。我们的方法不需要来自故障世界的任何数据，而是利用一个基本的模拟器，在其中可以切换故障。我们高效地在该模拟器中重调模型的副本，并记录其与原始权重之间的差异作为“what-if”包。在机器人上，一个what-if包通过一个旋钮进行缩放并添加到冻结的权重中，旋钮在每一步后重新估计，以填补预测和观察结果之间的差距。这个估计只需要在规划器得分的少数坐标中进行。在这些坐标中，包只沿着两个或三个方向移动预测。因此，用1400万权重的模型适应变得只需推断几个旋钮，解决了关键的适应瓶颈问题。在我们的第一个基准设置上，三个旋钮将成功率从最多2.8%提高到10次尝试后的60.0%至80.0%，而在线微调在那时仍保持在3.3%至56.7%之间。在第二个基准设置上，对其他人发布的模型进行后验应用，两个旋钮比我们重新运行的在线适应方法中的最佳方法高出22.4分。",
+ "contrib": [
+  {
+   "en": "We propose What-If Weights, a method that adapts a frozen world model post hoc, without fine-tuning it on the robot, by inference over a small number (2–5) of dials on simulator-built packages (Sec. 3).",
+   "zh": "我们提出 What-If Weights 方法，该方法在机器人上无需对冻结的世界模型进行微调，通过在模拟构建的包上对 2 至 5 个旋钮进行推理来对其进行后天适应（见第 3 节）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "What-If Weights rests on a simple observation: fine-tuning a copy of the base model in a simulated world with one fault moves its weights in a particular direction. We keep this weight difference as a reusable what-if package, which is prepared once, offline, and can be attached to an already trained model. On the robot, we therefore relearn nothing and only decide how much of each package applies, which is one number per package, its dial. Suppose a motor starts responding more strongly than before. Then the package for that fault, with its dial near one, makes the model predict the stronger response, whereas a dial near zero leaves the model unchanged. Figure 1 illustrates the idea, and Sec. 3 lists the procedure.",
+    "zh": "What-if Weights 基于一个简单的观察：在模拟世界中对基础模型进行微调，引入一个故障，其权重会朝某一方向移动。我们将这种权重差异作为可重用的“如果”包，该包在离线时准备一次，可以附加到已训练好的模型上。在机器人上，因此我们不会重新学习任何东西，而是决定每个包应用多少，每个包都有一个数字，即其旋钮。假设一个电机比以前更强烈地响应。那么，该故障包的旋钮接近1时，模型会预测更强的响应，而旋钮接近0时则不会改变模型。图1展示了这一想法，第3节列出了该过程。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Building packages before deployment",
+    "zh": "构建部署前的包"
+   },
+   {
+    "en": "The adjusted model and its dials",
+    "zh": "调整后的模型及其旋钮"
+   },
+   {
+    "en": "Following a changing fault and reporting an unknown one",
+    "zh": "跟随变化的故障报告未知故障"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "A world model frozen at the physics of its training data fails repeatedly once that physics changes, because its predictions then err in the same direction at every step. Our What-If Weights prepares the model for such changes before deployment instead of retraining it after they occur. A rough simulator turns each anticipated fault into a what-if package, and on the robot the model adapts by inferring a few dials that set how much of each package applies.",
+   "zh": "一个冻结在训练数据物理世界的模型在物理发生变化后反复失败，因为它在每一步都会以相同的方向出错。我们的What-If权重在部署前准备模型，而不是在发生变化后重新训练它。一个粗糙的模拟器将每个预期的故障转化为一个“如果-那么”包，在机器人上，模型通过推断几个旋钮来适应，这些旋钮设置每个包应用的多少。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "A world model frozen at the physics of its training data fails repeatedly once that physics changes, because its predictions then err in the same direction at every step.",
+   "zh": "一个冻结在训练数据物理世界的模型一旦这些物理发生变化，就会反复出错，因为它在每一阶段的预测都会朝着同样的方向出错。"
+  },
+  {
+   "en": "Within these bounds, and in the simulated settings we tested, the results show that a world model need not relearn its physics through repeated failure.",
+   "zh": "在这些限制范围内，在我们测试的模拟设置中，结果显示世界模型无需通过反复失败来重新学习其物理。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "Adapting a frozen world model becomes inference over a few dials. Top: from encoded camera images, the frozen world model predicts the outcome of each candidate command in the coordinates the task scores, e.g., two wrist angles of a robot hand, and the planner executes the best command. A fault (red) changes how the robot responds, so these predictions go wrong. Bottom: before deployment, we fine-tune a copy of the world model in an imperfect simulator with one fault switched on; its weights minus the frozen weights form a what-if package, one per anticipated fault. Middle: on the robot, each package is scaled by its dial and added to the frozen weights, and after every step the dial fit re-estimates the dials from the gap between the predicted and the observed outcome.",
+  "imgs": [
+   "https://arxiv.org/html/2612.08607v1/fig1_method.png"
+  ],
+  "cap_zh": "适应冻结的世界模型成为对几个旋钮的推理。顶部：从编码的相机图像中，冻结的世界模型预测每个候选命令的结果，例如，机器人的手的两个腕关节角度，规划器执行最佳命令。故障（红色）改变机器人的响应方式，因此这些预测会出错。底部：在部署前，我们在一个有故障开启的不完美模拟器中微调世界模型的一个副本；其权重减去冻结的权重形成一个假设情景包，每个假设情景包对应一个预期的故障。中间：在机器人上，每个包按其旋钮进行缩放并添加到冻结的权重，每次步骤后，旋钮拟合重新估计从预测结果和观察结果之间的差距得出的旋钮值。"
+ }
 }

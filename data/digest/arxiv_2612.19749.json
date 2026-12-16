@@ -3,26 +3,97 @@
  "t": "LRTI: Latent Real-Time Iteration for Per-Step Feedback in World-Model Planning",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "世界模型规划",
-  "core": "LRTI 用预测动作块的方法用前向滚动生成修正",
-  "gain": "提升任务成功率为83%",
-  "kind": "分析研究"
+  "core": "LRTI 用前向滚演预测动作块，每两步更新一次计划",
+  "gain": "成功率从69%提升到83%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present latent real-time iteration (LRTI), an execution layer for frozen image world models that predict in action blocks."
  },
- "abs_zh": "基于图像世界模型的搜索很昂贵，因此许多规划器在搜索之间执行多个动作而不依赖于视觉反馈。我们提出了一种名为“隐式实时迭代”的执行层，用于冻结的图像世界模型，该模型能够预测在动作块中的信息。在两个搜索之间每一步，LRTI都会编码最新的图像，并使用一个高斯-牛顿迭代来更新剩余计划，因此后续的动作会在执行前收集多个修正。它仅使用前向滚动，不依赖于反向传播或重新训练，并且可以附着在现有的规划器上。在四个模拟场景的LeWM评估任务中，LRTI在动作噪声、推挤和恒定动作偏差下，将任务成功的平均值从69%提高到83%，平均值为五个世界模型，我们的模型和四个公开模型，每个模型附带一个规划器。当使用我们的模型和规划器时，这一数值从79%提高到91%，而当仅在每5步（1个动作块）应用一次修正时，这一数值为87%。在这种设置下，每25步进行一次搜索，LRTI达到91.0%，而每一步进行缩小搜索的平均值为90.8%，但模型调用次数大约是前者的14倍。",
- "contrib": [],
+ "abs_zh": "基于图像世界模型的搜索很昂贵，因此许多规划器在搜索之间执行多个动作而没有视觉反馈。我们提出了一种名为 latent real-time iteration (LRTI) 的执行层，用于冻结的图像世界模型，该模型预测在动作块中。在两个搜索之间每一步，LRTI 都编码最新的图像，并使用一个 Gauss-Newton 迭代更新剩余计划，因此后来的动作在执行前会收集多个修正。它仅使用前向滚动，不使用反向传播或重新训练，并附着在现有的规划器上。在四个模拟场景的 LeWM 评估任务中，LRTI 在动作噪声、推挤和常量动作偏差下，将任务成功的平均值从 69% 提高到 83%，平均在五个世界模型上，我们的模型和四个公开模型上，每个模型有一个规划器。使用我们的模型和规划器时，这一数值从 79% 提高到 91%，而仅每 5 步（1 块）应用相同的修正时，这一数值为 87%。在这种设置下，每 25 步进行一次搜索与每一步进行缩小搜索，大约多 14 倍的模型调用，LRTI 达到 91.0%，而缩小搜索每一步达到 90.8%。",
+ "contrib": [
+  {
+   "en": "We propose a cheap correction from each new image that needs neither a new search nor a new model.",
+   "zh": "我们提出了一种从每张新图像中廉价的修正方法，该方法既不需要新的搜索，也不需要新的模型。"
+  },
+  {
+   "en": "We present latent real-time iteration (LRTI), an execution layer for an existing planner and a frozen world model.",
+   "zh": "我们提出 latent real-time iteration (LRTI)，一个用于现有计划器和冻结世界模型的执行层。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Problem and Method",
+  "paras": [
+   {
+    "en": "World-model planning. An encoder maps the image at step t to a latent, predicts future latents from the actions a_tinRm, one per step ( theta and phi are the trained weights, m is the action dimension, 5 in Cube and 2 otherwise). As in LeWM, one prediction covers a block of b actions. It reads a short history h_t of recent latents and actions instead of a single state, (25 steps). Our history holds the latents at steps t-10, t-5, t and the two latest action blocks (before step 10 the first latent stands in for the missing ones). Rolled through the predictor from h_t, the plan gives one predicted latent hatz_j after each block j=1,dots,H (step t+jb). With the latent of the goal image,, the plan costs",
+    "zh": "世界模型规划。编码器将第t步的图像映射到一个潜在表示，预测未来从动作a_t中抽取的潜在表示，每个动作一个（θ和φ是训练好的权重，m是动作维度，Cube中为5，其他情况下为2）。正如LeWM一样，一个预测覆盖一个块的b个动作。它读取一个简短的历史h_t，即近期的潜在表示和动作，而不是单一的状态，（25步）。我们的历史记录了t-10、t-5、t和两个最新的动作块（在第10步之前，第一个潜在表示代替了缺失的潜在表示）。通过h_t滚动到预测器，计划给出每个块j=1,…,H（第t+jb步）的一个预测潜在表示hatz_j。有了目标图像的潜在表示，计划的成本"
+   },
+   {
+    "en": "where w_j weights block j and penalizes the normalized actions.",
+    "zh": "权重为 w_j 的块 j，并对标准化动作进行惩罚。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A One Gauss–Newton iteration on a plan",
+    "zh": "III-A 一次高斯-牛顿迭代在一个平面上"
+   },
+   {
+    "en": "III-B MS-GN: a search every 25 steps",
+    "zh": "III-B MS-GN：每25步一次搜索"
+   },
+   {
+    "en": "III-C LRTI: a correction at every step",
+    "zh": "III-C LRTI：每步一次校正"
+   },
+   {
+    "en": "III-D Our world model",
+    "zh": "III-D 我们的世界模型"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "In simulation, the tests so far largely support H1 to H3: a planner can cheaply react to every image between searches.",
+   "zh": "在模拟中，到目前为止的测试大多支持假设H1到H3：一个规划者可以在搜索之间廉价地响应每一张图像。"
+  },
+  {
+   "en": "TABLE II: Planned tests",
+   "zh": "表 II：计划测试"
+  },
+  {
+   "en": "Test Tested so far Planned",
+   "zh": "测试已测试的场景数量计划的场景数量"
+  },
+  {
+   "en": "H1 With the clock running 3 scenes, 2 seeds 4 scenes, 5 seeds†",
+   "zh": "H1 在计时器运行3个场景，2个种子 4个场景，5个种子†"
+  },
+  {
+   "en": "On a real arm, 3 disturbances none 30 shared starts",
+   "zh": "在真实手臂上，3个干扰项，无 30个共享启动"
+  },
+  {
+   "en": "H2 Six rows of Fig. 5a PushT only 4 scenes, 5 seeds",
+   "zh": "H2 图5a中的6行 PushT 只有4个场景，5个种子"
+  },
+  {
+   "en": "Newest image (Fig. 5b) constant bias only all 9 disturbances",
+   "zh": "最新图像（图5b）只有恒定偏差，所有9个干扰项"
+  },
+  {
+   "en": "H3 Per-step, always 25 steps ahead none added to Fig. 5a",
+   "zh": "3 步一步，始终领先 25 步，此处未添加到图 5a"
+  },
+  {
+   "en": "H2 in all four scenes.",
+   "zh": "所有四个场景中的H2。"
+  }
+ ],
+ "limits": []
 }

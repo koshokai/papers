@@ -3,26 +3,65 @@
  "t": "Poisoning the Test-Time Cache of Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分类攻击",
-  "core": "攻击方法利用CLIP的标签和熵判断，向测试缓存中插入恶意图像",
-  "gain": "攻击使分类准确率大幅下降，低于零样本CLIP",
+  "task": "图像攻击",
+  "core": "攻击方法利用CLIP的标签和熵来写入测试缓存，再通过篡改缓存中的图像来攻击模型",
+  "gain": "攻击后的准确率大幅下降，低于零样本CLIP的准确率",
   "kind": "分析研究"
  },
  "about": {
   "en": "We show that six images, each within 8/255 of a natural photo, can take over most cache slots of two classes and turn TDA against one of them."
  },
- "abs_zh": "无需训练的测试时间适应方法如TDA通过缓存自信的测试图像并让它们在后期预测中投票来改进CLIP。缓存由测试流写入，因此任何能够向流中添加图像的人都可以写入缓存。我们展示了六张，每张图像与自然照片的8/255相似度的图像可以接管两个类的大部分缓存槽，并将TDA转向其中一个类。在五个数据集上，使用CLIP ViT-B/16，攻击类的准确度从71.3%降至42.1%，远低于零样本CLIP的67.6%，而所有类的准确度变化约一个点。针对的对抗图像在相同预算下不会伤害攻击类。因为TDA仅根据CLIP的标签和熵接受图像，我们证明了插入CLIP自信地标记为两个攻击类的图像仅改变这两个类的缓存。这限制了哪些干净的图像可以翻转为目标类，且没有超出该限制的图像翻转。攻击也适用于在ResNet-50上制作的图像，其两面插入转移到DPE，这是一种基于缓存的较新方法，我们的边界并未涵盖。在ImageNet-V2上，攻击较弱。在缓存接受检查和JPEG压缩阻止了原始攻击，熵地板削弱了它，但一个知道防御的攻击者通过了每个检查。",
+ "abs_zh": "无需训练的测试时间适应方法如TDA通过缓存自信的测试图像并让它们在后期预测中投票来改进CLIP。缓存由测试流写入，因此任何可以向流中添加图像的人都可以写入它。我们展示了六张图像，每张图像都在自然照片的8/255范围内，可以接管两个类的大部分缓存槽，并将TDA转向其中一个。在五个数据集上，使用CLIP ViT-B/16，攻击类的准确率从71.3%降至42.1%，远低于零样本CLIP的67.6%，而所有类的准确率变化约一个点。未定向的对抗图像在攻击类上不会造成伤害。因为TDA仅根据CLIP的标签和熵接受图像，我们证明了插入CLIP自信地标记为两个攻击类的图像仅改变这两个类的缓存。这界定了哪些干净图像可以翻转为目标类，且没有超出该界限的图像翻转。攻击也适用于在ResNet-50上制作的图像，并且其两面插入转移到DPE，这是一种基于缓存的新方法，我们的界限并未涵盖。在ImageNet-V2上，攻击较弱。在缓存接纳检查和JPEG压缩阻止了原始攻击，熵地板削弱了它，但知道防御的攻击者仍然通过了每个检查。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "The attacker inserts a few images into the test stream, 3 or 6 in our main setting and up to 12 in the ablations, while the stream holds 1,692 to 9,995 clean images. The attacker knows the public CLIP weights, the class names, TDA’s rules and 16 labeled training images of the source class s, but neither the test images nor the order of the stream. Each inserted image is a training photo of s plus a perturbation delta with |delta|_∞≤epsilon=8/255, saved as an 8-bit PNG. The goal is that later clean images of s are labeled as a target class t. The attacker picks t as the class that CLIP gives the most probability on its own images of s.",
+    "zh": "攻击者将几张图片插入测试流中，我们的主要设置中为3或6张，最多可达12张，而测试流中保持1,692到9,995张干净图片。攻击者知道公开的CLIP权重、类别名称、TDA规则以及源类s的16张标注图片，但不知道测试图片以及流中的顺序。每张插入的图片都是s的训练照片加上一个扰动delta，满足|delta|_∞≤ε=8/255，保存为8位PNG格式。目标是使s类的后续干净图片被标注为目标类t。攻击者将t设为CLIP在其自己的s类图片上给出最大概率的类别。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Threat model",
+    "zh": "威胁模型"
+   },
+   {
+    "en": "Cache-aware inserts",
+    "zh": "考虑缓存的插入"
+   },
+   {
+    "en": "What the inserts can change",
+    "zh": "插入可以改变什么"
+   },
+   {
+    "en": "Consistency-gated admission",
+    "zh": "一致性控制的准入"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "What makes the cache vulnerable.",
+   "zh": "什么使缓存变得脆弱。"
+  },
+  {
+   "en": "TDA trusts a confident prediction twice: once to admit an image and once to keep it. A bounded perturbation can make CLIP confident about almost anything, so the attacker decides what enters the cache and, in most runs, what stays. The vote of a cached key is bounded by alpha, which caps the damage: only images whose clean gap is below 3alpha can flip to t while the cache of s is untouched, or 6alpha once s loses its vote, which is what the evict inserts do.",
+   "zh": "TDA相信一次自信的预测：一次承认一张图片，一次让它留下来。一个有界的扰动可以使CLIP对几乎任何东西都充满信心，因此攻击者决定哪些图片进入缓存，而在大多数情况下，哪些图片会留下来。缓存键的投票受到alpha的限制，这限制了损害：只有那些清洁差距低于3alpha的图片才能在s的缓存中翻转为t，或者s失去投票权后6alpha的差距，这是淘汰机制插入的图片。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Why the defenses fail.",
+   "zh": "为何防御失效。"
+  },
+  {
+   "en": "We leave these to future work.",
+   "zh": "我们留待未来工作。"
+  }
+ ]
 }

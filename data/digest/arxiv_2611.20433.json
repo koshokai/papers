@@ -3,26 +3,90 @@
  "t": "ReScene: Incremental Scene Chronology from Sparse Revisits",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "场景时间重建",
+  "task": "场景时间线重建",
   "core": "ReScene 用可变更新存储每个访问，通过权重指导旧 Gaussians 的抑制和新 Gaussians 的细化",
-  "gain": "节省 2.5-4.8 倍的存储空间",
+  "gain": "节省 2.5-4.8 倍存储空间",
   "kind": "新方法"
  },
  "about": {
   "en": "We present ReScene, which stores each visit as an immutable compact update, so that any earlier visit can be recovered exactly by applying the stored updates in order, without retaining past images."
  },
- "abs_zh": "场景序列旨在重建间隔数小时或数天的多次访问中的场景，其间物体的位置、存在或形状可能发生改变。此类重建必须保留每个早期状态，但每次访问通常仅提供几幅图像。存储每个访问的完整模型会复制不变的场景，而更新单个共享模型则会改变早期状态。我们提出 ReScene，它将每个访问作为不可变的紧凑更新存储，使得通过应用存储的更新顺序，任何早期访问都可以精确恢复，而无需保留过去的图像。为了定位每个更新，ReScene 通过其合成权重将先前重建与新图像之间的分歧归因于个体高斯分布。这种归因指导了对过时高斯分布的抑制和对持久高斯分布的精炼，同时新可见表面从学习的多视图深度初始化。我们还引入 Multi-State，一个非刚性变形和部分材料去除的基准，包括具有真值几何的合成场景。ReScene 在 2.5 到 4.8 倍更少的未压缩历史存储量下，与顺序 3DGS 检查点相比实现了更高的质量。在相似的峰值信噪比下，它还将前景深度误差减少了 3.2 倍，相对于顺序 ChronoGS，表明准确渲染并不一定意味着准确几何。代码和基准可在 https://waychin-weiqin.github.io/ReScene/ 获取。",
- "contrib": [],
+ "abs_zh": "场景序列化旨在重建间隔数小时或数天的多次访问中的场景，其间物体的位置、存在或形状可能发生改变。此类重建必须保留每个早期状态，但每次访问通常仅提供几幅图像。存储每个访问的完整模型会重复保存不变的场景，而更新单个共享模型则会改变早期状态。我们提出 ReScene，它将每次访问存储为不可变的紧凑更新，使得通过应用存储的更新顺序恢复任何早期访问可以精确地进行，而无需保留过去的图像。为了定位每个更新，ReScene通过其合成权重将先前重建与新图像之间的分歧归因于个体高斯分布。这种归因指导了对过时高斯分布的抑制和对持久高斯分布的精炼，同时新可见表面从学习到的多视图深度初始化。我们还引入 Multi-State，它是一个非刚性变形和部分材料去除的基准，包括具有真值几何的合成场景。ReScene在2.5至4.8倍压缩历史存储的情况下，其质量高于顺序3DGS检查点，同时在相似的峰值信噪比下，它将前景深度误差降低了3.2倍，相对于顺序ChronoGS，这表明准确渲染并不一定意味着准确几何。代码和基准可在GitHub获取。",
+ "contrib": [
+  {
+   "en": "In this paper, we introduce ReScene, which localises updates to individual Gaussians and stores each visit as a compact update rather than a complete model.",
+   "zh": "本文，我们提出 ReScene，它能够局部化单个高斯分布的更新并以紧凑的更新形式存储每个访问，而不是完整的模型。"
+  },
+  {
+   "en": "We present ReScene, which stores each visit as an immutable compact update, so every earlier visit can be recovered exactly without past images.",
+   "zh": "我们提出 ReScene，它将每次访问存储为不可变的紧凑更新，因此每次之前的访问都可以精确恢复，而无需使用过去的图像。"
+  },
+  {
+   "en": "We propose Gaussian-level change attribution through compositing weights, which bounds suppression to protect persistent surfaces, together with depth-seeded initialisation of newly visible surfaces.",
+   "zh": "我们提出通过组合权重来实现高斯级变化 attribution，该方法通过抑制保护持久表面，同时使用深度引导的初始化来初始化新可见表面。"
+  },
+  {
+   "en": "We introduce Multi-State, to our knowledge the first SC benchmark with non-rigid deformation and partial material removal.",
+   "zh": "我们提出 Multi-State，到目前为止，我们所知的第一个具有非刚性变形和部分材料去除的 SC 基准。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given an initial 3DGS reconstruction G0 built from the images of the first visit ( t=0), each revisit t=1,dots,T provides a limited set of calibrated images in a shared world frame. The scene is static within each visit but may change between visits. At visit t, our goal is to update Gt-1 to a reconstruction Gt of the current scene while keeping every earlier visit exactly recoverable. Crucially, only Dt is available at this visit, as earlier images are not retained. Moreover, each revisit captures far fewer views than the first, so much of the scene may not be observed. As these regions provide no evidence of change, the update retains them as last reconstructed, and a change in such a region is incorporated only once a later visit observes it.",
+    "zh": "给定一个初始的3DGS重建G0，它是从第一次访问（t=0）的图像构建的，每次访问t=1、dots、T提供一组有限的校准图像，这些图像在一个共享的世界框架中。在每次访问中，场景都是静态的，但在不同访问之间可能会发生变化。在访问t时，我们的目标是更新Gt-1为当前场景的重建Gt，同时保持每次早期访问完全可恢复。至关重要的是，只有Dt在本次访问中可用，因为早期图像并未保留。此外，每次访问捕捉的视图远少于第一次，因此场景中的许多部分可能未被观察到。由于这些区域没有提供任何变化的证据，因此它们被保留为最后一次重建，并且只有在以后的访问观察到这些区域的变化时，才会将其纳入更新。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Evidence from the New Visit",
+    "zh": "新访问的证据"
+   },
+   {
+    "en": "Selective Gaussian Updates",
+    "zh": "选择性高斯更新"
+   },
+   {
+    "en": "Optimisation",
+    "zh": "优化"
+   },
+   {
+    "en": "Compact History and Retrieval",
+    "zh": "紧凑的历史和检索"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We introduced ReScene for scene chronology from sparse revisits. It attributes image disagreement to individual Gaussians to guide selective, immutable updates, so every visit is recovered exactly without past images. Our Multi-State benchmark covers non-rigid deformation and partial material removal with ground-truth geometry. ReScene achieves quality comparable to 3DGS checkpointing with 2.5–4.8 ×less storage, and 3.2 ×lower depth error than Seq. ChronoGS at comparable PSNR.",
+   "zh": "我们提出了 ReScene 来从稀疏重访中恢复场景时间顺序。它将图像不一致归因于个体高斯分布，以指导选择性、不可变更新，因此每次重访都能完全恢复而无需使用过去的图像。我们的 Multi-State 基准测试覆盖了非刚性变形和部分材料移除的地面真几何。ReScene 的质量与 3DGS 检查点相当，存储空间节省 2.5 到 4.8 倍，与 Seq. ChronoGS 相当的 PSNR 时深度误差降低 3.2 倍。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Finally, Section S8 presents additional qualitative comparisons on all datasets, together with a failure case on the Plant scene.",
+   "zh": "最后，第S8节提供了所有数据集上的额外定性比较，以及植物场景的一个失败案例。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of ReScene. For each visit $t$ , the preceding reconstruction $G^{t-1}$ is rendered from the viewpoint of the new images, and the disagreement between the renderings and the images is attributed to individual Gaussians as change support $C_{i}$ and stable support $S_{i}$ . A visit-specific MLP $f^{t}$ maps the features $z_{i}^{t}$ of each Gaussian to opacity logits, which suppress Gaussians of moved or removed surfaces and determine the opacity of births. Gaussian offsets refine existing Gaussians, whereas births are initialised from depth seeds, and densified by splitting. The resulting update $\\Delta^{t}$ produces $G^{t}$ , whose rendering after the visit-specific appearance correction $e^{t}$ is compared with the observed images to optimise Eq. (5).",
+  "imgs": [
+   "https://arxiv.org/html/2611.20433v2/workflow.png"
+  ],
+  "cap_zh": "ReScene的概述。对于每次访问t，前一重建Gt-1是从新图像的视角进行渲染的，渲染与图像之间的分歧归因于每个高斯分布的个体高斯分布作为变化支持C_i和稳定支持S_i。针对每个高斯分布的特征z_it，访问特定的MLP ft将高斯分布映射到不透明度日志，以抑制移动或移除表面的高斯分布，并确定出生的不透明度。高斯偏移细化现有高斯分布，而出生则从深度种子初始化，并通过分裂来增稠。最终更新Deltat产生Gt，其在特定于访问的外观修正et后的渲染与观察到的图像进行比较，以优化方程（5）。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Sample data and history storage on Multi-State. Top: deformation of a cloth (synthetic) and material removal from a tomato (real). Bottom: quality and history storage comparison on real Multi-State. Each point averages held-out PSNR over all visits observed so far, each recovered after the latest update. Marker area denotes history storage. ReScene retains the quality of earlier visits at a fraction of the storage required by checkpointing (Seq. 3DGS).",
+  "imgs": [
+   "https://arxiv.org/html/2611.20433v2/storage-teaser-real-previews.png"
+  ],
+  "cap_zh": "样本数据和历史存储在多态中。顶部：合成的布料变形和番茄材料去除（真实）。底部：在真实多态中的质量与历史存储比较。每个点表示迄今为止观察到的所有访问的平均保留PSNR，每个经过最新更新后恢复。标记区域表示历史存储。ReScene保留了早期访问的质量，所需的历史存储量仅为检查点的几分之一（序列3DGS）。"
+ }
 }

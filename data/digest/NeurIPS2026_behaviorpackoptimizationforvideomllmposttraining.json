@@ -3,26 +3,86 @@
  "t": "Behavior Pack Optimization for Video MLLM Post-Training",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频问答",
-  "core": "Behavior Pack Optimization 用行为包用一组针对不同问题类型的选择视图输出代替单一响应，共同评分",
+  "core": "Behavior Pack Optimization 用行为包替代单个响应，包内包含针对不同问题类型的选择视图输出，联合评分",
   "gain": "",
   "kind": "分析研究"
  },
  "about": {
   "en": "We propose Behavior Pack Optimization (BPO), which replaces the single response with a behavior pack of outputs across counterfactual views chosen by question type, scored jointly."
  },
- "abs_zh": "视频多模态大型语言模型（MLLMs）在视频问答基准上不断攀升，但即使打乱帧、遮挡支持答案的段落或遮挡目标对象，它们的预测也几乎不变。准确性依赖于外观和语言先验，而不是问题所要求的时间证据。我们追溯到训练后的单位：奖励是基于原始剪辑的单一响应计算的，因此模型从未被要求在不同视角下表现出一致性。我们提出行为包优化（BPO），它将单一响应替换为基于问题类型选择的多个视角输出的行为包，这些输出被联合评分。行为包奖励要求在干预无关时保持稳定，在关键证据被移除时要求敏感，在没有证据时要求弃权。为了在较小的行为包大小上保持这个目标稳定，BPO使用锚相对优势：原始视图上的响应作为每个提示的参考，而不是混合视图上的组平均值。在TempCompass、MVBench和NExT-QA上，BPO将Qwen2.5-VL-7B-Instruct的宏观准确度提高了4.7个百分点，时间困难子集提高了7.8个百分点，弃权F1值提高了20.0个百分点，相对于来自同一预训练检查点的预算匹配基线GRPO。这些增益在Video-MME、LongVideoBench和LLaVA-Video-7B上转移；消融实验确认它们遵循视图集，而不是滚动次数。我们希望这种包级视角为视频MLLM和多模态后训练社区提供一个有用的起点，随着领域朝着基于证据的视频推理前进。",
- "contrib": [],
+ "abs_zh": "视频多模态大型语言模型（MLLMs）在视频问答基准上不断攀升，但即使打乱帧、遮挡支持答案的段落，或遮挡目标对象，它们的预测结果也几乎不会改变。准确性依赖于外观和语言先验，而不是问题所要求的时间证据。我们追溯到训练后的单位：奖励是基于原始剪辑的单一响应来计算的，因此模型从未被要求在不同视角下表现出一致性。我们提出行为包优化（BPO），将单一响应替换为基于问题类型选择的多个视角输出行为包，这些输出被联合评分。行为包奖励要求在干预无关时保持稳定性，在关键证据被移除时要求敏感性，在无证据剩余时要求弃权。为了使小行为包目标保持稳定，BPO使用锚相对优势：原始视图上的响应作为每个提示的参考，而不是混合视图上的组平均值。在TempCompass、MVBench和NExT-QA上，BPO将Qwen2.5-VL-7B-Instruct的宏观准确度提高了4.7个百分点，时间困难子集提高了7.8个百分点，弃权F1值提高了20.0个百分点，相对于来自同一SFT检查点的预算匹配基线GRPO。这些增益在Video-MME、LongVideoBench和LLaVA-Video-7B上转移；消融实验确认它们遵循视图集，而不是滚动次数。我们希望这种包级视角为视频MLLM和多模态后训练社区提供一个有用的起点，随着领域向基于证据的视频推理迈进。11脚注：贡献相等。†通讯作者。",
+ "contrib": [
+  {
+   "en": "We propose Behavior Pack Optimization (BPO), a video RL post-training framework that optimizes a behavior pack instead of an isolated response.",
+   "zh": "我们提出行为包优化（BPO），这是一种视频强化学习后训练框架，该框架优化行为包而不是孤立的响应。"
+  },
+  {
+   "en": "We introduce BPO, a pack-level objective that combines question-type-conditioned view sets, cross-view behavior contracts, and an anchor-relative advantage estimator.",
+   "zh": "我们提出了一种名为BPO的包级目标，该目标结合了基于问题类型的视图集、跨视图行为合同以及一个基于锚点相对优势估计器。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We cast video RL post-training as cross-view behavior optimization. For each video-question sample, Behavior Pack Optimization (BPO) builds the original view and a small set of question-typed counterfactual views. The policy produces one rollout per view; a verifier scores view-level correctness and cross-view contracts relative to the original-view anchor.",
+    "zh": "我们把视频RL的后训练视为跨视图行为优化。对于每个视频问题样本，行为包优化（BPO）构建原始视图和一组针对问题类型的反事实视图。策略为每个视图生成一个rollout；验证器根据原始视图锚点评分视图级别的正确性和跨视图合同。"
+   },
+   {
+    "en": "Compared with vanilla GRPO, BPO changes both the optimization unit and the baseline: it trains on behavior packs rather than isolated responses, and it uses an anchor-relative advantage rather than a batch-normalized pack baseline. This makes the training signal depend on whether answers change, stay stable, or abstain under evidence interventions. Figure 2 summarizes the pipeline; the following subsections define its components.",
+    "zh": "与 vanilla GRPO 相比，BPO 同时改变了优化单元和基线：它训练在行为包上而不是孤立的响应上，而且它使用的是基于锚点的相对优势而不是批归一化的包基线。这使得训练信号依赖于答案是否变化、是否稳定或在证据干预下是否放弃。图 2 概述了其管道；接下来的几个子节定义了其组件。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Setup and view records",
+    "zh": "基础与视图记录"
+   },
+   {
+    "en": "Behavior packs",
+    "zh": "行为包"
+   },
+   {
+    "en": "Anchor-relative optimization",
+    "zh": "基于锚点的优化"
+   },
+   {
+    "en": "Question-typed counterfactual views",
+    "zh": "问题类型反事实视图"
+   },
+   {
+    "en": "Verifier-grounded contract reward",
+    "zh": "验证器基于真相的合同奖励"
+   },
+   {
+    "en": "Training pipeline",
+    "zh": "训练流水线"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "BPO addresses a failure mode in video post-training: models can answer the original clip correctly while ignoring evidence-masking, reordering, or removal. It optimizes the original and typed counterfactual views as one behavior pack, scores cross-view contracts, and updates non-anchor views relative to the original-view rollout. Under matched compute, the pack objective, anchor-relative advantage, and type-aware view selection improve accuracy, temporal-hard examples, and behavior diagnostics.",
+   "zh": "BPO处理视频后训练中的一个失败模式：模型能够正确回答原始剪辑的问题，而忽略证据遮掩、重新排序或移除。它优化原始和类型化的反事实视图作为一组行为包，评分跨视图合同，并将非锚视图相对于原始视图的滚动更新更新。在匹配计算下，行为包目标、锚视图优势和类型感知视图选择提高了准确性、时间难示例和行为诊断。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "BPO addresses a failure mode in video post-training: models can answer the original clip correctly while ignoring evidence-masking, reordering, or removal.",
+   "zh": "BPO 解决了一个视频后训练中的失败模式：模型能够正确回答原始剪辑的问题，而忽略证据遮掩、重排或移除。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of Behavior Pack Optimization. Stage A installs the structured EST interface with SFT. Stage B routes each question to a question-typed view set, forms a behavior pack across counterfactual views, scores view-specific and cross-view contract rewards, and updates the policy with anchor-relative advantages.",
+  "imgs": [
+   "https://arxiv.org/html/2610.03141v1/bpo.png"
+  ],
+  "cap_zh": "行为包优化概述。阶段A安装了结构化的EST接口与SFT。阶段B将每个问题路由到一个问题类型的视图集合中，形成针对反事实视图的行为包，评分视图特定和跨视图合同奖励，并使用锚相对优势更新策略。"
+ }
 }

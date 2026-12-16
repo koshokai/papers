@@ -3,26 +3,76 @@
  "t": "WordPin: Putting Words Back on the Page for VLM-Based Document OCR",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "文档OCR定位",
-  "core": "WordPin 用 VLM-agnostic 模型用一个前向传播过程恢复页面上的每个单词位置",
-  "gain": "98.2% 的单词准确率，320 倍的处理速度",
+  "core": "WordPin 用 VLM-agnostic 模型通过局部、页邻和邻域上下文实现词定位",
+  "gain": "98.2% 词准确率，320 倍速度提升",
   "kind": "新方法"
  },
  "about": {
-  "en": "We present WordPin, a single VLM-agnostic model that grounds a whole page in one forward pass and breaks these ties by exploiting each word's surrounding context at three widening scopes."
+  "en": "We present WordPin, a single VLM-agnostic model that grounds a whole page in one forward pass and breaks these ties by exploiting each word’s surrounding context at three widening scopes."
  },
- "abs_zh": "基于VLM的OCR系统将文档转录为整洁且布局感知的文本，但生成的结果是无锚的，因为生成过程中丢弃了单词的位置。许多使用转录文本的情况，包括验证、擦除和证据强调，都需要页面上每个单词的位置。我们将其恢复表述为文本作为查询的定位，其中每个转录文本单词作为查询，定位其自身的框。该表述的核心困难是重复，因为文档中有很多重复的单词，相同的单词共享其文本和笔画，因此它们的分数几乎相同。我们提出WordPin，一个单个的VLM无关模型，在一次前向传播中定位整个页面，并通过利用每个单词周围的三种扩大范围的上下文来打破这些重复。局部上下文让每个查询吸收其转录文本邻近词，页面邻接行走（PAW）在学习的阅读顺序图中传播相邻词之间的位置，而无训练依赖的邻接引导分配（AGA）通过偏好在相邻框中连续词的一对一分配来解决剩余的重复。在五个文档领域中，WordPin达到了98.2%的单词准确率，保持在重复单词的半分之内，并且将页面定位320倍快于直接提示VLM。",
+ "abs_zh": "基于VLM的OCR系统将文档转录为整洁且布局感知的文本，但生成的结果是无锚的，因为生成过程中丢弃了单词的位置。许多使用转录文本的情况，包括验证、擦除和证据强调，都需要页面上每个单词的位置。我们将这些位置的恢复形式化为文本作为查询的定位，其中每个转录文本单词作为查询定位其自身的框。该形式化的主要困难是重复，因为文档中有很多重复的单词，相同的单词共享其文本和笔画，因此它们的得分几乎相同。我们提出WordPin，一个单个的VLM无关模型，能够在一次前向传播中定位整个页面，并通过利用每个单词周围的三种扩大范围的上下文来打破这些重复。局部上下文让每个查询吸收其转录文本邻近词，页面邻接行走（PAW）在学习的阅读顺序图中沿相邻单词传播放置，而无训练依赖的邻接引导分配（AGA）通过偏好在相邻框中连续单词的一对一分配来解决剩余的重复。在五个文档领域中，WordPin实现了98.2%的单词准确率，保持在重复单词的半分之差内，并且将页面定位速度提高了320倍，直接提示VLM的速度。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We cast word grounding as text-as-query grounding, in which each transcript word acts as the query that localizes its own box. Let I be a document image and W=(w_1,dots,w_N) the reading-ordered word sequence parsed from a VLM-OCR transcript. For each word w_i, WordPin predicts an axis-aligned box hatb_i and a presence probability hatp_iin that w_i appears on the page,",
+    "zh": "我们将词 grounding 视为文本-as-query grounding，在这种情况下，每段转录文字都充当一个查询，用于定位其自身的框。令 I 为文档图像，W=(w_1,...,w_N) 为从 VLM-OCR 转录中解析出的阅读顺序的单词序列。对于每个单词 w_i，WordPin 都预测一个轴对齐的框 hatb_i 和一个存在概率 hatp_i，表示 w_i 是否出现在页面上。"
+   },
+   {
+    "en": "Each word on the page occupies its own box, and a word the page does not carry, such as a hallucination, is rejected through hatp_i.",
+    "zh": "页面上的每个词都占据一个盒子，页面上不承载的词，如幻觉，通过hatp_i被拒绝。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Architecture",
+    "zh": "架构"
+   },
+   {
+    "en": "The Duplicate Problem",
+    "zh": "重复问题"
+   },
+   {
+    "en": "Page-Adjacency Walk (PAW)",
+    "zh": "页面邻接行走（PAW）"
+   },
+   {
+    "en": "Adjacency-Guided Assignment (AGA)",
+    "zh": "邻接引导分配（AGA）"
+   },
+   {
+    "en": "Training Objective",
+    "zh": "训练目标"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "A VLM-OCR transcript specifies what a page contains but not where. We pose the recovery of these locations as text-as-query grounding and realize it in WordPin, which turns every transcript word into a query and grounds a whole page in one forward pass. Identical words share their text and glyphs, so WordPin separates them by surrounding context at three widening scopes: local context in the query, PAW in the score, and AGA in the assignment.",
+   "zh": "一个VLM-OCR转录说明了页面包含的内容，但没有说明位置信息。我们将其恢复问题定义为文本作为查询的语义对齐，并在WordPin中实现了这一目标，使得转录中的每个单词都变成一个查询，并在一次前向传播中将整个页面定位到正确的位置。相同的单词共享其文本和字形信息，因此WordPin通过在查询中使用局部上下文、在评分中使用PAW，在分配中使用AGA来区分它们。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "WordPin overview. With the VLM-OCR untouched, the text path turns every word of the VLM-OCR transcript into a query, the visual path turns the page into candidate boxes carrying visual keys, and the matcher scores every query against every key. PAW adds neighbor votes to the score matrix along the page-adjacency map $M$ , read off the page and learned with the model, and AGA then resolves the one-to-one assignment training-free at inference.",
+  "imgs": [
+   "https://arxiv.org/html/2612.16237v1/Overview_v3.png"
+  ],
+  "cap_zh": "WordPin 概览。在 VLM-OCR 不被修改的情况下，文本路径将 VLM-OCR 转录中的每个单词都转换为查询，视觉路径将页面转换为携带视觉键的候选框，匹配器将每个查询与每个键进行评分。PAW 在页面邻接图 M 上添加邻近投票到评分矩阵中，并从页面中读取并由模型学习，然后 AGA 在推理时无需训练即可解决一对一的匹配问题。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "From words back to pixels. VLM-OCR produces an accurate transcript but discards word coordinates. Without modifying the VLM, WordPin uses each transcript word as a query to recover its location on the page, including the distinct locations of repeated words such as “Total”.",
+  "imgs": [
+   "https://arxiv.org/html/2612.16237v1/Teaser.png"
+  ],
+  "cap_zh": "从文字回到像素。VLM-OCR 生成了一个准确的转录但丢弃了单词坐标。不修改 VLM，WordPin 使用每个转录单词作为查询来恢复其在页面上的位置，包括重复单词如“Total”的不同位置。"
+ }
 }

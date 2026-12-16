@@ -3,26 +3,86 @@
  "t": "OrthoCities: A Cross-City Aerial Benchmark and Height-Consistent Point Diffusion for Metric Roof Reconstruction",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "屋顶重建",
-  "core": "OrthoDiT 用高度监督的上采样和点去噪方法实现点扩散，保持屋顶的精确高度和细节",
-  "gain": "与深度基础模型相比，高度误差为0.66m，方向误差为3.3°，KID降低一个数量级",
+  "core": "OrthoDiT 用高度监督的上采样和点去噪方法实现点扩散，结合高度一致性损失",
+  "gain": "0.66 m 高度误差，0.705 F1@25 cm，3.3° 方向误差，KID 降低一个数量级",
   "kind": "基准评测"
  },
  "about": {
   "en": "We introduce OrthoCities, a cross-city benchmark that pairs centimeter nadir orthophotos with registered metric LoD2 roof surfaces for 487,332 buildings in 12 cities across 5 countries, standardized from heterogeneous municipal sources into a common metric frame."
  },
- "abs_zh": "单目重建metric LoD2屋顶对于城市数字双胞胎至关重要，然而它缺乏多城市基准，并且面临着建筑高度（米）和屋顶起伏（厘米）之间的垂直尺度差距。我们引入了OrthoCities，一个跨城市基准，它将厘米级正射影像与注册的metric LoD2屋顶表面配对，覆盖了12个国家的5个国家的12个城市中的487,332座建筑，从异质的市政来源标准化为一个共同的度量框架。它定义了区域不相交的分割，一个未见过的城市协议，以及高度、表面形状、面朝向和真实性的分离指标，并评估了四个适应的深度回归器和一个点扩散基线。我们进一步提出了OrthoDiT，一个高度一致的点扩散模型：高度监督的上采样器将屋顶放置在其度量高度，而点去噪器在檐口基准之上生成起伏，并通过高度一致性损失学习上采样器的高度。OrthoDiT达到了与深度基础模型相当的高度误差（0.66米），最佳的F1@25厘米（0.705）和方向误差（3.3°），以及一个数量级更低的KID，保留了回归器平滑掉的锐利面朝向。控制实验表明，地理多样性在固定预算内改善对未见过城市的泛化比额外样本更多，一个小实验表明，由于OrthoDiT是生成性的，它可以扩展到屋顶完成或潜在的去噪等任务。数据、基准和代码将被发布。",
- "contrib": [],
+ "abs_zh": "单目重建metric LoD2屋顶对于城市数字双胞胎至关重要，然而它缺乏多城市基准，并且面临着建筑高度（米）和屋顶起伏（厘米）之间的垂直尺度差距。我们引入了OrthoCities，一个跨城市基准，它将厘米级俯视正射影像与注册的metric LoD2屋顶表面配对，覆盖12个国家的5个国家的12个城市中的487,332座建筑，从异质市政来源标准化为一个共同的度量框架。它定义了区域不相交的分割，一个未见城市协议，以及高度、表面形状、面朝向和真实性的分离指标，并评估了四个适应的深度回归器和一个点扩散基线。我们进一步提出了OrthoDiT，一个高度一致的点扩散模型：高度监督的上采样器将屋顶放置在其度量高度，而点去噪器在檐口基准之上生成起伏，并通过高度一致性损失学习上采样器的高度。OrthoDiT在高度误差方面与深度基础模型（0.66米）相当，最佳F1@25厘米（0.705）和方向误差（3.3°），以及一个数量级更低的KID，保留了回归器平滑掉的锐利面朝向。控制实验表明，地理多样性比固定预算下额外样本更有利于泛化到未见城市，一个小实验表明，由于生成性，OrthoDiT可以扩展到屋顶完成或潜在去噪等任务。代码、数据和基准将在不久后发布，而本文将相应更新。",
+ "contrib": [
+  {
+   "en": "controlled scaling experiments show that under a fixed budget, geographic diversity drives unseen-city generalization far more effectively than adding instances from fewer regions. In summary, we contribute:.",
+   "zh": "控制规模实验表明，在固定预算下，地理多样性驱动未见城市泛化的效果远优于从较少地区添加实例。总结起来，我们做出了如下贡献："
+  },
+  {
+   "en": "OrthoCities, a multi-continent corpus pairing centimeter orthophotos with metric LoD2 roofs.",
+   "zh": "OrthoCities，一个配对厘米级正射影像与米级LoD2屋顶的多大陆语料库。"
+  },
+  {
+   "en": "a decoupled cross-city evaluation protocol.",
+   "zh": "一个解耦的跨城评估协议。"
+  },
+  {
+   "en": "OrthoDiT, a height-consistent point diffusion model for metric roof reconstruction; and.",
+   "zh": "OrthoDiT，一种用于度量屋顶重建的高一致性点扩散模型；和。"
+  },
+  {
+   "en": "empirical insights showing that city diversity is critical to zero-shot 3D generalization.",
+   "zh": "本文展示了实证见解，即城市多样性对于零样本3D泛化至关重要。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method: OrthoDiT",
+  "paras": [
+   {
+    "en": "Given a nadir aerial crop I ( 32×32 m at 12.5 cm GSD) and an aligned instance mask M, OrthoDiT reconstructs the 3D roof surface as a point cloud xinRN×3 ( N=10,000) in canonical metric coordinates (Fig. 3). So that tens of meters of building height do not drown decimeter relief, we decouple elevation into two pathways: a convolutional upsampler decodes denser features under metric height supervision, while a Point Diffusion Transformer (Point-DiT) models fine roof relief relative to a local base datum. A height-consistency loss ties the two together during training; at inference, the height map only places the generated relief at its absolute elevation.",
+    "zh": "给定一个俯视的裁剪块 I（32×32 m，12.5 cm 精度）和一个对齐的实例掩模 M，OrthoDiT 重建屋顶表面为一个点云 xinRN×3（N=10,000）在标准度量坐标系中（图 3）。为了使数十米的建筑高度不至于淹没厘米级的地形，我们将高度分为两个路径：一个卷积上采样器在度量高度监督下解码更密集的特征，而一个点扩散Transformer（Point-DiT）则将细屋顶地形相对于局部基准数据建模。在训练期间，高度一致性损失将两者联系在一起；在推理时，高度图仅将生成的地形放置在其绝对高度上。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Image Encoder and Convolutional Upsampler",
+    "zh": "图像编码器和卷积上采样器"
+   },
+   {
+    "en": "Point Diffusion Transformer",
+    "zh": "点扩散Transformer"
+   },
+   {
+    "en": "Training Objective",
+    "zh": "训练目标"
+   },
+   {
+    "en": "Inference",
+    "zh": "推理"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We introduced OrthoCities, pairing nadir orthophotos with registered, metric roof surfaces for 487,332 buildings across 12 cities, alongside a benchmark that separately evaluates height, shape, roof form, and realism across seen and unseen cities. We also proposed OrthoDiT, a metric point diffusion model that outperforms all height-regressor baselines on F1@25 cm and orientation error at comparable height accuracy, while achieving the lowest height and orientation errors on the held-out city.",
+   "zh": "我们提出了OrthoCities，将12个城市中的487,332栋建筑物的俯视正射影像与注册的、度量的屋顶表面配对，同时附带了一个分别评估 seen 和 unseen 城市中高度、形状、屋顶形式和真实感的基准。我们还提出了OrthoDiT，这是一种在F1@25cm和方向误差方面优于所有高度回归基线的度量点扩散模型，同时在保留的城市中实现了最低的高度和方向误差。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "This section examines the limitations of both our benchmark dataset and OrthoDiT. While our preprocessing pipeline registers ground-truth 3D models to the visible roof in each aerial image (Sec. A.4, validated on synthetic renders in Tab. S5), certain geometric discrepancies between aerial imagery and municipal LoD2 models cannot be removed by 2D rigid alignment alone (Sec. E.1).",
+   "zh": "本节探讨了我们基准数据集和OrthoDiT的局限性。虽然我们的预处理管道将地面真值3D模型注册到每个航空图像的可见屋顶（参见A.4，验证在表S5中的合成渲染），但航空图像与市政LoD2模型之间的某些几何不一致无法仅通过二维刚性对齐来消除（参见E.1）。"
+  }
+ ],
+ "fig": {
+  "num": 3,
+  "cap": "Overview of OrthoDiT, with its outputs for one building. A fine-tuned DINOv2 maps the crop and mask $\\mathbf{M}$ to tokens $\\mathbf{F}$ and an embedding $\\mathbf{g}$ ; a convolutional head upsamples $\\mathbf{F}$ to features $\\mathbf{D}$ and a 0.5 m height map $\\hat{H}$ . The Point-DiT denoises $\\mathbf{x}_{T}$ , and a base height read from $\\hat{H}$ places the cloud. Bottom: one of its $L$ blocks (left) and the height-consistency loss against a fixed $\\hat{H}$ (right).",
+  "imgs": [
+   "https://arxiv.org/html/2612.21146v1/arch.png"
+  ],
+  "cap_zh": "OrthoDiT 的概述，展示了一个建筑的输出。经过微调的 DINOv2 将裁剪块和掩膜 M 转换为标记 F 和嵌入 g；一个卷积头部将 F 上采样为特征 D，一个 0.5 米高度图 hatH 的 0.5 米高度图。Point-DiT 对 x_T 进行去噪，从 hatH 中读取的基底高度放置了云朵。底部：一个 L 块（左）和与固定 hatH 的高度一致性损失对比（右）。"
+ }
 }

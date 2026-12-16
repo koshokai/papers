@@ -3,26 +3,85 @@
  "t": "REFILL: Post-Answer Cache Completion with Pixel Pre-Pruning for Efficient Multi-Turn Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言模型多轮推理",
-  "core": "REFILL 通过像素预剪枝和语言模型层选择，先完成第一轮答案计算，再从存储的隐藏状态中完成剩余池的上层KV缓存，以支持后续问题的不同子集",
-  "gain": "GPU时间上提速1.39-1.43倍或1.16-1.17倍",
+  "core": "REFILL 用像素预剪枝和语言模型层选择，先完成第一轮视觉键值缓存，再从存储的隐藏状态中完成剩余缓存",
+  "gain": "GPU时间上提升1.39-1.43倍，六任务平均精度保持在第一轮和后续轮次无视觉令牌剪枝的1.2分以内",
   "kind": "分析研究"
  },
  "about": {
   "en": "We propose REFILL, a training-free method that separates first-answer computation from reusable visual key-value (KV) cache preparation."
  },
- "abs_zh": "高分辨率的视觉-语言模型处理大量的视觉标记，导致推理计算成本高昂。视觉标记修剪可以降低这种成本，但许多方法都集中在单轮推理上。在多轮互动中，用户可能会就同一张图片提出不同的问题。使用为第一个问题修剪的缓存可能阻止后续获取所需的信息，而重新计算视觉上下文则会带来重复计算的开销。我们提出了一种无需训练的方法REFILL，它将第一个答案的计算与可重用的视觉键值（KV）缓存的准备分离。REFILL在视觉编码之前应用分辨率校正的像素修剪，并在语言模型的中间层选择与问题相关联的标记，以生成第一个答案。之后，它从存储的隐藏状态中完成保留池的上层KV缓存，使得后续问题可以选择不同的子集。在六个基准测试中，包括InternVL3、InternVL3.5和Qwen2.5-VL，REFILL在GPU时间上分别将第一个答案加速1.39-1.43倍和1.16-1.17倍，排除了CPU预处理的时间，同时保持了六任务平均精度在不使用视觉标记修剪的第一个和后续轮次推理中的六分位数误差在1.2分以内。在累积历史的文档对话中，完成显著提高了五个模型-任务对中后续轮次的准确性，比在第一个和后续轮次中使用第一个问题修剪的视觉缓存提高了3.4-22.1分。完成增加了计算，但在足够闲暇时间和备用GPU容量之间可用时，其延迟可以被隐藏。",
+ "abs_zh": "高分辨率的视觉-语言模型处理大量的视觉标记，导致推理计算成本高昂。视觉标记修剪可以降低这种成本，但许多方法集中在单轮推理上。在多轮互动中，用户可能会就同一图像提出不同的问题。使用为第一个问题修剪的缓存可能阻止访问后来需要的信息，而重新计算视觉上下文则会带来重复计算的开销。我们提出REFILL，一种无需训练的方法，它将第一个答案的计算与可重用的视觉键值（KV）缓存的准备分离。REFILL在视觉编码前应用分辨率校正的像素修剪，并在语言模型的中间层选择与问题相关联的标记，以生成第一个答案。之后，它从存储的隐藏状态中完成保留池的上层KV缓存，使得后续问题可以选择不同的子集。在六个基准测试中，包括InternVL3、InternVL3.5和Qwen2.5-VL，REFILL在GPU时间上分别将第一个答案加快1.39-1.43倍和1.16-1.17倍，排除了CPU预处理的时间，同时保持了六任务平均精度在不使用视觉标记修剪的第一个和后续轮次推理中的六分位数误差1.2分以内。在累积历史的文档对话中，完成显著提高了五个模型-任务对的后续轮次准确性，比在第一个和后续轮次中使用第一个问题修剪的视觉缓存提高了3.4-22.1分。完成增加了计算量，但在足够多的空闲时间和备用GPU容量之间可用时，其延迟可以被隐藏。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "REFILL: Answer First, Complete Later",
+  "paras": [
+   {
+    "en": "REFILL first constructs a question-agnostic visual pool P before visual encoding. It then generates the first answer from a question-specific subset and completes the reusable visual KV cache afterward (Fig. 4). Subsequent questions select their own subsets from this cache. Fig. 5 compares the resulting schedule with the existing approaches mentioned in the previous section.",
+    "zh": "REFILL 首先在视觉编码之前构建一个问题无关的视觉池 P。然后从特定问题的子集生成第一个答案，并在之后填充可重用的视觉 KV 缓存（图 4）。后续的问题从这个缓存中选择自己的子集。图 5 比较了结果调度与上一节中提到的现有方法。"
+   },
+   {
+    "en": "Let N denote the number of visual tokens before pruning and D denote the total number of LLM layers. The layers are indexed from 0 to D-1. REFILL selects first-turn visual tokens immediately before layer L, after processing the full pool through the first L layers. Thus, the lower layers are 0,dots,L-1, and the upper layers are L,dots,D-1, comprising D-L layers.",
+    "zh": "令 N 表示修剪前的视觉 token 数，D 表示 LLM 层的总数。层从 0 到 D-1 进行索引。REFILL 在处理前 L 层后的第一轮选择第 L 层之前的第一轮视觉 token。因此，低层为 0，…，L-1，高层为 L，…，D-1，包含 D-L 层。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Content-adaptive pixel pruning before the vision encoder",
+    "zh": "基于视觉编码器之前的像素适配性裁剪"
+   },
+   {
+    "en": "First-turn token selection",
+    "zh": "第一轮标记选择"
+   },
+   {
+    "en": "Post-answer upper-layer cache completion",
+    "zh": "回答后的上层缓存完成"
+   },
+   {
+    "en": "Later-turn token selection",
+    "zh": "后一轮标记选择"
+   },
+   {
+    "en": "Position indices",
+    "zh": "位置索引"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented REFILL, a training-free method that reduces computation for the first answer and then completes the visual KV cache for the retained token pool. REFILL speeds up the first answer by 1.39–1.43 ×on InternVL3 and InternVL3.5 and 1.16–1.17 ×on Qwen2.5-VL in GPU time, excluding CPU preprocessing. The mean accuracy of six tasks differs from inference without visual-token pruning by at most 1.2 points for both first and later turns.",
+   "zh": "我们提出了REFILL，这是一种无需训练的方法，它首先减少第一个答案的计算量，然后填充保留的令牌池中的视觉KV缓存。REFILL在InternVL3和InternVL3.5上将第一个答案速度提高了1.39–1.43×，在Qwen2.5-VL上提高了1.16–1.17×，在GPU时间上，排除了CPU预处理。六项任务的平均精度与不使用视觉令牌修剪的推理相比，最大差异不超过1.2分，无论是第一轮还是后续轮次。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Completion latency can be hidden only when sufficient time and spare GPU capacity are available between turns. If the next question arrives before cache completion is finished, the remaining completion time can delay the next answer. The completed cache is not reused in single-turn sessions. Batched inference and multi-user serving were not evaluated.",
+   "zh": "仅在足够的时间和多余的GPU容量可用的情况下，完成延迟才能被隐藏。如果下一个问题在缓存完成之前到达，剩余的完成时间可能会推迟下一个回答。已完成的缓存不会在单轮会话中被重用。批量推理和多用户服务未进行评估。"
+  },
+  {
+   "en": "The completion of the cache is limited to the retained pool P; it cannot recover visual information that is discarded before the encoder.",
+   "zh": "缓存的完成受保留池P的限制，它无法恢复在编码器之前丢弃的视觉信息。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Typical architecture of a vision-language model.",
+  "imgs": [
+   "https://arxiv.org/html/2612.14464v1/fig_vlm.png"
+  ],
+  "cap_zh": "视觉-语言模型的典型架构。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "First-turn latency without visual-token pruning: (a) Per-stage time and estimated visual-token latency share on DocVQA and GQA; (b) Time to the first answer token versus the number of visual tokens.",
+  "imgs": [
+   "https://arxiv.org/html/2612.14464v1/fig_tokens_vs_latency.png"
+  ],
+  "cap_zh": "第一阶段延迟无需视觉标记修剪：(a) 在DocVQA和GQA上，每个阶段的时间和估计的视觉标记延迟份额；(b) 第一个答案标记的时间与视觉标记数量之间的关系。"
+ }
 }

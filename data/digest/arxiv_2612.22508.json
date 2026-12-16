@@ -3,26 +3,68 @@
  "t": "Borrowing Another Model's Eyes: Zero-Shot Cross-Modal Transfer to Text-Only LLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "跨模态零样本迁移",
-  "core": "PLATO 用 VLM 的隐藏状态回答文本模型的问题",
-  "gain": "39.0% Top-1 准确率",
-  "kind": "新方法"
+  "core": "PLATO 用一个旋转和缩放因子将 VLM 的隐藏状态映射到文本模型",
+  "gain": "Top-1 准确率 39.0%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "In this work, we ask a simpler question: can a text-only LLM answer a question about an image it never saw, using hidden states from a vision-language model (VLM) of another family?"
  },
- "abs_zh": "即使两个语言模型分别训练，它们的内部状态仍然可以对齐。这可以通过使用简单的线性映射来实现：让一个模型使用另一个模型的隐藏状态来回忆事实，而无需任何训练（如柏拉图的钥匙）。到目前为止，这仅在英语文本上进行了测试。在本工作中，我们提出一个更简单的问题：一个只处理文本的LLM能否回答从未见过的图像的问题，使用来自另一个家族的视觉-语言模型（VLM）的隐藏状态？使用一个旋转和一个缩放因子仅在825个文本事实上进行训练，我们配对了两个开放的VLM和三个冻结的文本-only模型。在测试时，VLM看到一张国家旗帜或地标的照片，没有名称在提示中，我们将它的旋转视觉向量丢给盲LLM。在59个验证图像上选择捐赠层，这个只处理文本的零样本映射在Gemma-2-9B-it中达到39.0%的Top-1准确率，在59个未见过的测试图像中选择50个选项时，这个只处理文本的零样本映射还达到30.5%的探索性峰值，在Llama-3.1-8B-Instruct中，而随机旋转、灰度和随机旋转的控制组保持在7%以下。在另一个视觉校准的实验中，该实验从59个验证图像中估计了一个常数的视觉到文本的偏移，准确率提高到Gemma-2-9B-it中的42.4% Top-1和15.3%的第一词精确匹配，在Gemma-4-E4B-it中也转移到了控制组之上。",
+ "abs_zh": "即使两个语言模型分别训练，它们的内部状态仍然可以对齐。这可以通过使用简单的线性映射来实现：让一个模型使用另一个模型的隐藏状态来回忆事实，而无需任何训练（如柏拉图的钥匙）。到目前为止，这仅在英语文本上进行了测试。在本工作中，我们提出一个更简单的问题：一个只处理文本的LLM能否使用来自另一家族视觉-语言模型（VLM）的隐藏状态，回答从未见过的图像的问题？使用一个旋转和一个缩放因子仅在825个文本事实上进行训练，我们配对了两个开放的VLM与三个冻结的只处理文本模型。在测试时，VLM看到一张国家旗帜或地标的照片，没有名称，而在提示中放入旋转后的视觉向量，然后将其丢给盲的LLM。在59个验证图像上选择捐赠层，这个只处理文本的零样本映射在Gemma-2-9B-it中达到39.0%的Top-1准确率，在59个未见过的测试图像中选择50个选项时，首次达到30.5%的探索性峰值，在Llama-3.1-8B-Instruct中，而随机灰度和随机旋转的对照组保持在7%以下。在另一个视觉校准的实验中，该实验从59个验证图像中估计了一个常数的视觉到文本的偏移量，准确率提高到Gemma-2-9B-it中的42.4% Top-1和15.3%的第一词精确匹配，在Gemma-4-E4B-it中，Gemma也超过了对照组。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Let us consider an example from our test set. Take a donor VLM A (Qwen3.5-9B) and a frozen text-only recipient B (Gemma-2-9B-it) that has never processed an image. We first feed both models 825 plain English text facts covering 328 entities across seven categories, such as elements, US states, books, and companies, with zero overlap with our test countries or landmarks. We record hidden vectors from donor layer ell_A and recipient layer ell_B at the last token of each subject, then we compute one orthogonal rotation R and one global scale factor s:",
+    "zh": "让我们考虑一下我们测试集中的一个例子。取一个捐赠的视觉-语言模型A（Qwen3.5-9B）和一个冻结的仅文本接收者B（Gemma-2-9B-it），它从未处理过图像。我们首先分别给两个模型输入825条纯英文文本事实，这些事实涵盖了328个实体，分布在七个类别中，如元素、美国州、书籍和公司，且与我们的测试国家或地标没有重叠。我们记录了捐赠层ell_A和接收层ell_B在每个主题的最后一个token处的隐藏向量，然后我们计算一个正交旋转R和一个全局缩放因子s："
+   },
+   {
+    "en": "hatz_B=mu_B+sR(z_A-mu_A).",
+    "zh": "hat{z}_B=mu_B+sR(z_A-mu_A)."
+   },
+   {
+    "en": "We compute R in one step with orthogonal Procrustes, a standard matrix method that lines up two vector spaces with a pure rotation and no stretching.",
+    "zh": "我们用正交普鲁斯特法在一步内计算 R，这是一种标准矩阵方法，通过纯旋转而无拉伸将两个向量空间对齐。"
+   },
+   {
+    "en": "We compare two ways of aligning the models.",
+    "zh": "我们比较了两种模型对齐的方式。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Because this work is exploratory, there are some limitations. We only tested single-entity facts; testing with busy scenes or multi-step visual reasoning is suggested for a follow-up. The swap needs white-box access to hidden states in both models, and Qwen3-8B did not align even on text, so linear transfer does not hold for every post-training setup.",
+   "zh": "由于本文为探索性研究，存在一些限制。我们仅测试了单实体事实；建议在后续研究中测试繁忙场景或多步骤的视觉推理。交换需要两个模型的白盒访问隐藏状态，而Qwen3-8B在文本层面也无法对齐，因此线性迁移并不适用于所有后的训练设置。"
+  },
+  {
+   "en": "The main takeaway is that visual activations from a VLM can trigger factual recall inside a frozen text-only LLM from a different family.",
+   "zh": "本文的主要结论是，来自视觉-语言模型（VLM）的视觉激活可以触发来自不同家族的仅文本模型中的事实性回忆。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Because this work is exploratory, there are some limitations. We only tested single-entity facts; testing with busy scenes or multi-step visual reasoning is suggested for a follow-up. The swap needs white-box access to hidden states in both models, and Qwen3-8B did not align even on text, so linear transfer does not hold for every post-training setup.",
+   "zh": "由于本文为探索性研究，存在一些限制。我们仅测试了单实体事实；建议在后续研究中测试繁忙场景或多步骤视觉推理。交换需要两个模型的白盒访问隐藏状态，而Qwen3-8B在文本层面也无法对齐，因此线性迁移不适用于所有后的训练设置。"
+  },
+  {
+   "en": "The main takeaway is that visual activations from a VLM can trigger factual recall inside a frozen text-only LLM from a different family.",
+   "zh": "本文的主要结论是，来自视觉-语言模型（VLM）的视觉激活可以触发仅文本语言模型（LLM）中的事实性回忆。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "Cross-modal Plato’s Key protocol and main blind-LLM results. (a) One orthogonal rotation $R$ and scale $s$ are fit on 825 text-only facts, then applied to early-layer visual patch averages from a donor VLM and injected into a frozen text-only LLM. (b) Top-1@50 accuracy on 59 unseen images (95% Wilson CIs) comparing strictly zero-shot text-calibrated transfer, visually calibrated centroid shift (59 validation images), and $16\\times 16$ patch-shuffled controls.",
+  "imgs": [
+   "https://arxiv.org/html/2612.22508v1/fig1_cross_modal_overview.png"
+  ],
+  "cap_zh": "跨模态 Plato 的关键协议和主要盲-LLM 结果。(a) 对 825 条仅文本事实进行一个正交旋转 R 和缩放 s 的拟合，然后应用于捐赠的 VLM 早期层视觉补丁平均值，并注入到一个冻结的仅文本 LLM 中。(b) 在 59 张未见过的图像（95% Wilson CI）上，严格零样本文本校准转移、视觉校准中心偏移（59 张验证图像）和 16×16 补丁打乱对照的 top-1@50 准确率比较。"
+ }
 }

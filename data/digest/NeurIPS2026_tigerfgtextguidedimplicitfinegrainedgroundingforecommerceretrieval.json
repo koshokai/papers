@@ -3,26 +3,90 @@
  "t": "TIGER-FG: Text-Guided Implicit Fine-Grained Grounding for E-commerce Retrieval",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像检索",
   "core": "TIGER-FG 使用文本指导，不进行对象检测，生成目标聚焦的项目表示",
-  "gain": "在嘈杂和多对一检索场景中表现良好",
-  "kind": "分析研究"
+  "gain": "在杂乱布局下达到80.1 Recall@1",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we propose TIGER-FG, a text-guided implicit fine-grained grounding framework for image-to-multimodal e-commerce retrieval."
  },
- "abs_zh": "电商图像检索通常以裁剪图像作为查询，而每个候选者则由完整商品图像和结构化文本表示。这种图像到多模态检索的设置呈现两种不对称性：模态差异——视觉查询必须匹配图像-文本项，粒度差异——裁剪查询必须与包含背景上下文和可能干扰项的完整图像进行比较。基于检测的管道通过显式定位来处理粒度差异，但会增加额外的成本和误差传播；而CLIP风格的编码器避免检测，但容易受到背景或无关项的影响。为解决这些限制，我们提出了一种名为TIGER-FG的文本引导的隐式细粒度定位框架，用于电商图像到多模态检索。TIGER-FG利用项目文本作为语义指导，生成目标聚焦的商品表示，而不进行对象检测进行检索。我们进一步引入了双蒸馏目标，以保留目标区域的空间一致性以及查询-项目相似性结构，从而获得更稳定和区分性的多模态表示。此外，我们构建了ECom-RF-IMMR，一个包含10M对训练集和两个评估基准的现实基准套件，覆盖标准和杂乱商品布局。TIGER-FG在ECom-RF-IMMR-Normal上达到80.1 Recall@1，比最强基线高出6.1个百分点，并在ECom-RF-IMMR-Mosaic上达到75.2 Recall@1，仅使用85.7M查询侧参数和256维嵌入。在公共电商基准上的结果进一步证明了其对嘈杂和一对一检索场景的一般化能力。",
- "contrib": [],
+ "abs_zh": "电商图像搜索通常以裁剪图像作为查询，而每个候选项则由完整商品图像和结构化文本表示。这种图像到多模态检索的设置呈现了两种不对称性：模态差异——视觉查询必须匹配图像-文本项，粒度差异——裁剪查询必须与包含背景上下文和可能干扰项的完整图像进行比较。基于检测的管道通过显式定位来处理粒度差异，但会产生额外的成本和误差传播；而CLIP风格的编码器避免了检测，但容易受到背景或无关项的影响。为了解决这些局限性，我们提出了一种名为TIGER-FG的文本引导的隐式细粒度定位框架，用于电商图像到多模态检索。TIGER-FG利用项目文本作为语义指导，生成目标聚焦的商品表示，而不进行对象检测进行检索。我们进一步引入了双蒸馏目标，以保留目标区域的空间一致性以及查询-项目相似性结构，从而获得更稳定和区分性的多模态表示。此外，我们构建了ECom-RF-IMMR，一个包含10M对训练集和两个覆盖标准和杂乱布局的评估基准的现实基准套件。TIGER-FG在两个评估基准上分别提高了召回率@1，最强基线分别为6.1和34.4个百分点，仅使用85.7M查询侧参数和256维嵌入。在公共电商基准上的结果进一步证明了其对嘈杂和一对一检索场景的一般化。代码和数据将公开发布。",
+ "contrib": [
+  {
+   "en": "We propose a detection-free item encoder that uses structured item text as semantic guidance for visual token interaction.",
+   "zh": "我们提出了一种无需检测的项目编码器，该编码器利用结构化的项目文本作为视觉标记的语义指导。"
+  },
+  {
+   "en": "We introduce two complementary distillation objectives for multimodal item representation learning.",
+   "zh": "我们提出两种互补的多模态项目表示学习的蒸馏目标。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Problem definition. We formalize image-to-multimodal retrieval (IMMR) as follows. The candidate set consists of multimodal item entries. Each entry pairs a full item image, such as title, category, and attributes. The query is a cropped visual region specified by a box bq in a source image IqinRH×W×3, which depicts the target product instance. Given, the task is defined as",
+    "zh": "问题定义。我们正式化图像到多模态检索（IMMR）如下。候选集由多模态项目条目组成。每个条目都配有一张完整的项目图像，例如标题、类别和属性。查询是一个由源图像Iq中矩形框bq指定的视觉区域，该图像描绘了目标产品实例。给定上述条件，任务定义为"
+   },
+   {
+    "en": "This task is characterized by two disparities between the visual query and the multimodal item candidates. The modality disparity arises because the query is purely visual, whereas each candidate entry is represented by both image appearance and structured text semantics.",
+    "zh": "本文任务具有两个视觉查询与多模态候选项之间的差异。模态差异源于查询纯粹是视觉的，而每个候选项则由图像外观和结构化文本语义共同表示。"
+   },
+   {
+    "en": "Framework overview (Fig. 2). TIGER-FG addresses the two disparities with an asymmetric dual-encoder architecture.",
+    "zh": "框架概述（图2）。TIGER-FG通过一个不对称的双编码器架构解决这两方面的不匹配。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Text-Guided Item Representation",
+    "zh": "文本引导的项目表示"
+   },
+   {
+    "en": "Item-Side Regularization",
+    "zh": "Item-Side Regularization"
+   },
+   {
+    "en": "Dual-Encoder Training",
+    "zh": "双编码器训练"
+   },
+   {
+    "en": "Dataset Construction",
+    "zh": "数据集构建"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We study image-to-multimodal item retrieval (IMMR), where a cropped visual query is matched against item candidates represented by full images and structured text. This setting introduces modality and granularity disparities that are not well addressed by standard image–text retrieval models. We propose TIGER-FG, a text-guided retrieval framework that learns target-focused item representations.",
+   "zh": "我们研究图像到多模态项目检索（IMMR）问题，其中裁剪的视觉查询与由完整图像和结构化文本表示的项目候选者进行匹配。该设置引入了模态和粒度差异，标准的图像-文本检索模型难以很好地处理这些差异。我们提出了一种基于文本引导的检索框架TIGER-FG，该框架学习目标聚焦的项目表示。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "TIGER-FG is designed for image-to-multimodal item retrieval. In this work, we instantiate and evaluate it in the e-commerce setting, where each candidate is typically represented by full item images paired with structured item text. This setting provides a practical testbed for studying cross-modal and granularity disparities in fine-grained item retrieval. Further evaluation may consider item entries with different text fields, category systems, and language styles.",
+   "zh": "TIGER-FG 是为图像到多模态商品检索设计的。在本文中，我们在电子商务设置中实例化并评估了它，其中每个候选者通常由与结构化商品文本配对的完整商品图像表示。该设置为研究细粒度商品检索中的跨模态和粒度差异提供了实用的测试床。进一步的评估可能考虑具有不同文本字段、分类系统和语言风格的商品条目。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of the proposed TIGER-FG framework. (a) Dual-encoder retrieval architecture. (b) Text-guided item representation learning. (c) Joint training objectives for item representation and query–item alignment.",
+  "imgs": [
+   "https://arxiv.org/html/2605.18434v1/figure2_architecture.png"
+  ],
+  "cap_zh": "本文提出的TIGER-FG框架概述。(a) 双编码器检索架构。(b) 文本引导的项目表示学习。(c) 用于项目表示和查询-项目对齐的联合训练目标。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Pipeline comparison for IMMR. (a) Detection-based methods localize candidate regions from the full item image and select region features using text. (b) TIGER-FG encodes the full image–text item into a target-focused representation without object detection.",
+  "imgs": [
+   "https://arxiv.org/html/2605.18434v1/figure1.png"
+  ],
+  "cap_zh": "IMMR流程对比。(a) 基于检测的方法从全商品图像中定位候选区域，并使用文本选择区域特征。(b) TIGER-FG将全图像-文本商品编码成一个目标聚焦表示，而不进行对象检测。"
+ }
 }

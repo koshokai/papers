@@ -3,26 +3,94 @@
  "t": "Same Pool, Different Answer: Stable Best-of-N Selection for Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "pdf",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "双目匹配",
-  "core": "DSPA 用对比固定参考模型的 token 评分，再通过训练过滤器防止短路",
-  "gain": "",
+  "core": "DSPA 用固定参考模型对比每个候选答案的 token，平均得分，去除长度累积，保持固定参考尺度，实现稳定性",
+  "gain": "答案翻转率从 44.3% 降低到 24.9%",
   "kind": "分析研究"
  },
  "about": {
   "en": "We show it often isnot."
  },
- "abs_zh": "视觉-语言模型输出改进的常见方式是Best-of-N (BoN) 选择：生成N个候选答案，对每个答案打分，返回得分最高的答案。当候选池和计算预算固定时，选择的答案应该是可以重复的。我们发现这经常不是事实。稍微调整softmax温度，切换概率截断选项，或在评分阶段启用dropout噪声，就能改变41%到47%的测试项目中的获胜答案——即使候选池完全相同。这种失败是特定于基于概率的选择，其中候选答案是根据策略概率或策略/参考概率比进行排名的；一个确定性奖励模型或基于规则（例如RLVR）的重排器根据相同的文本分配相同的评分，并且通过构造保证在固定池中稳定。标准评分将答案质量与两个混淆因素混淆：当令牌级评分相加时，低价值后缀可以改变总分而不提高答案质量，而且每当模型更新时评分的大小都会改变。我们提出DSPA，将两个关注点分离为测试时间选择器和训练时间过滤器。在测试时间，我们通过比较每个候选答案与固定参考模型的每个令牌来对每个候选答案打分，并取平均值，这可以消除加总评分的附加长度积累，并保持所有评分在固定参考尺度上；这是负责选择稳定性的组件。在训练时间，我们过滤偏好对，以防止基于答案长度、batim提示复制或幻象对象的捷径；这个组件提高了候选池的实事实质质量，而不是选择的稳定性。我们通过在相同的冻结池下控制扰动重播评分步骤（我们称之为SRP）来评估稳定性，其中固定锚定选择器将答案翻转率从44.3%降低到24.9%。手动检查显示大约70%剩余的翻转是只在措辞上不同的近似平局。在相同的池中，固定锚定选择器也将幻象对象（POPE）从9.6%降低到6.2%；稳定性收益在13B规模下保持，而实用收益转移到Qwen2.5-VL-7B-Instruct。",
- "contrib": [],
+ "abs_zh": "改善视觉-语言模型输出的常见方法是通过Best-of-N (BoN) 选择：生成N个候选答案，对每个答案打分，返回得分最高的答案。当候选池和计算预算固定时，选择的答案应该是可以重复的。我们发现这经常不是事实。稍微调整softmax温度，切换概率截断选项，或在评分阶段启用dropout噪声，就能改变41%到47%的测试项目中的获胜答案——即使候选池完全相同。这种失败特定于基于似然性的选择方法，其中候选答案按策略似然性或策略/参考似然比进行排名；一个确定性奖励模型或基于规则（例如RLVR）的重排器根据相同的文本分配相同的分数，并且通过构造保证在固定池中稳定。标准评分将答案质量与两个混淆因素混在一起：当令牌级分数相加时，低价值后缀可以改变总分数而不提高答案质量，而且每当模型更新时分数的大小都会改变。我们提出DSPA，将两个关注点分离为测试时间选择器和训练时间过滤器。在测试时间，我们通过将每个候选答案与固定参考模型逐令牌比较并平均结果来对每个候选答案打分，这消除了加总分数的累积效应，并保持所有分数在固定参考尺度上；这是负责选择稳定性的组件。在训练时间，我们过滤偏好对，以防止基于答案长度、字面提示复制或幻象对象的捷径；这个组件提高了候选池的实事实质质量，而不是选择的稳定性。我们通过在受控扰动（我们称为SRP的协议）下重新播放评分步骤来评估稳定性，其中固定锚定选择器将答案翻转率从44.3%降低到24.9%。人工检查显示大约70%的剩余翻转是只在措辞上不同的近似平局。在相同的池中，固定锚定选择器也将幻象对象（POPE）从9.6%降低到6.2%；稳定性收益在130B规模上保持，而实用收益转移到Qwen2.5-VL-7B-Instruct。",
+ "contrib": [
+  {
+   "en": "On an identical cached pool, scoring-only perturbations flip the BoN winner on 41–47% of items, and changing only the selection rule also shifts hallucination outcomes (POPE 9.6%→6.2%; Table 1).",
+   "zh": "在相同的缓存池上，仅评分的扰动使BoN的获胜者在41%至47%的项目上翻转，仅改变选择规则也会改变幻觉结果（POPE从9.6%变为6.2%；表1）。"
+  },
+  {
+   "en": "Using SRP, we show a log-ratio selector is stable exactly when the reference is frozen and sees the full input and scores are averaged per token rather than summed (removing either returns flip-rate to near-baseline; Table 4).",
+   "zh": "利用SRP，我们展示了当参考冻结并看到完整输入时，对数比选择器是稳定的，且评分是按token平均计算而不是按token求和（去除任意一个返回翻转率接近基线；表4）。"
+  },
+  {
+   "en": "We pair this selector with a preference-construction recipe that reduces length, copying, and hallucination confounds in the pool.",
+   "zh": "我们将其与一个能减少池中复制、混淆和偏好构造长度的偏好构造配方配对。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "At test time, we score each candidate against a fixed reference model and average across tokens; this is the component responsible for selection stability. At training time, we filter preference pairs to remove systematic biases from the candidate pool; this component improves the factual quality of the pool rather than the stability of selection. We call the combination DSPA, and we isolate the two effects separately: selection stability in Sec. 5.5 (varying the selector while training is held fixed) and pool factuality in Sec. 5.4 (varying the filters while the selector is held fixed).",
+    "zh": "测试时，我们将每个候选者与固定参考模型进行评分并平均计算；这是负责选择稳定性的组件。训练时，我们过滤偏好对以去除候选池中的系统偏差；这个组件改善了池中的事实质量而不是选择的稳定性。我们将组合称为DSPA，并分别孤立这两个效应：在第5.5节（在固定选择器时变化过滤器）中变化选择稳定性，以及在第5.4节（在固定选择器时变化过滤器）中变化池中的事实性。"
+   },
+   {
+    "en": "Same Pool, Different Answer: Stable BoN Selection for VLMs 7",
+    "zh": "同一池，不同答案：VLMs 中稳定的 BoN 选择"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Test-time selection: the anchored selector",
+    "zh": "测试时间选择：锚定选择器"
+   },
+   {
+    "en": "Training-time filtering",
+    "zh": "训练时间过滤"
+   },
+   {
+    "en": "The interaction between selector and pool",
+    "zh": "选择器与池之间的交互"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "The anchored selector brings the flip-rate from 44.3% down to 24.9%. As noted in the introduction, roughly 29% of remaining flips involve factually different answers — a residual risk of about 6–8%. Here we examine those residual flips in more detail.",
+   "zh": "锚定选择器将翻转率从44.3%降低到24.9%。如引言中所指出的，剩余的翻转中大约有29%涉及事实不同的答案——大约存在6%到8%的残留风险。在这里，我们更详细地探讨这些残留的翻转。"
+  },
+  {
+   "en": "Most remaining flips are harmless.",
+   "zh": "大部分剩余的翻转都是无害的。"
+  },
+  {
+   "en": "71% of flips turned out to be semantically equivalent near-ties.",
+   "zh": "71% 的翻转结果近似地表现出语义等价。"
+  },
+  {
+   "en": "Limitations. SRP evaluates stability within a specific perturbation neighborhood — temperature jitters, probability truncation, dropout.",
+   "zh": "局限性。SRP 在特定扰动邻域内评估稳定性——温度抖动、概率截断、丢弃。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Because a single item can contribute up to three flip cases, these cases are not fully independent, so this interval should be read as conditional on the point flip-rate rather than as a joint confidence interval; a per-item cluster bootstrap is left to future work.",
+   "zh": "因为一个项目最多可以贡献三个翻转案例，所以这些案例并不是完全独立的，因此这个区间应该在点翻转率的条件下读取，而不是作为联合置信区间；一个针对项目的聚类自助法留作未来的工作。"
+  },
+  {
+   "en": "Three sources of residual instability stand out: benign near-ties between semantically equivalent candidates (the most common, inflating the metric without affecting factuality); cross-family references, which compress score margins and widen the confidence interval; and a hard floor — with all training filters removed, the selector avoids length inflation but cannot conjure factual content that was never generated.",
+   "zh": "三种残差不稳定性来源尤为突出：语义等价候选者之间近似相等的良性情况（最常见的，不会影响事实性但会扩大度量指标）；跨家族引用，这会压缩评分差距并扩大置信区间；以及一个硬下限——在移除所有训练过滤器后，选择器避免了长度膨胀但无法创造从未生成的事实内容。"
+  }
+ ],
+ "fig": {
+  "num": 1,
+  "cap": "Overview. Problem: on a fixed candidate pool, small scoring perturbations often change which answer wins (41–47% of items). Solution: we filter preference pairs during training (Sec. 4.2) and, at selection time, score each candidate token-by-token against a fixed reference, average, and return the top candidate in one pass (Sec. 4.1). Audit: SRP replays only the scoring step on the same frozen pool. Numeric values are from the dropout family (n=200); Table 2 averages all three families (n=500).",
+  "imgs": [
+   "figs/ECCV2026_samepooldifferentanswerstablebestofnselectionforvisionlanguagemodels-arch.webp"
+  ],
+  "cap_zh": "概述。问题：在固定候选池中，微小的评分扰动经常改变获胜的答案（41%至47%的项目）。解决方案：在训练期间过滤偏好对（第4.2节）并在选择时间，逐token评分每个候选token，与固定参考、平均值进行比较，然后在一次扫描中返回得分最高的候选者（第4.1节）。审计：SRP仅在相同的冻结池上重播评分步骤。数值来自dropout家族（n=200）；表2平均了所有三个家族（n=500）。"
+ }
 }

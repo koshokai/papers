@@ -3,26 +3,85 @@
  "t": "JevNavAgent: A Single-Forward Visual Navigation Agent with Trajectory-Level RL for Gigapixel Pathology",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "病理导航",
-  "core": "JevNavAgent 用多头注意力机制和滚轮优化实现多步导航",
-  "gain": "在 Clean Visual WSI-VQA 上性能优于前沿模型",
-  "kind": "分析研究"
+  "core": "JevNavAgent 用多头注意力机制和在线轨迹级 GRPO 实现导航",
+  "gain": "在 Clean Visual WSI-VQA 上表现优于前沿 VLM",
+  "kind": "新方法"
  },
  "about": {
-  "en": "We build JevNavAgent, a 2B-parameter agent combining factorized stopping, spatial-candidate, and contextual-bilinear answer heads with overview modality dropout."
+  "en": "On this principle, we build JevNavAgent, a 2B-parameter agent combining factorized stopping, spatial-candidate, and contextual-bilinear answer heads with overview modality dropout."
  },
- "abs_zh": "Gigapixel全-slide图像（WSIs）在细胞分辨率上超过单次视觉-语言模型（VLM）的能力，而多实例学习依赖于离线查询无关的patching，而不进行交互式推理。多步骤VLM导航智能体按需检查区域，但面临两个瓶颈：（1）自回归动作解码产生重延迟，限制了探索和在线多轨迹强化学习；（2）离线蒸馏在正检测和负排除之间存在存在性与普遍性停止不对称，诱导了缩略图和运动学捷径，而使策略容易错过转移性肿瘤而不停止。在Jev（系统一）范式下，模型在一次前向传递（0个生成的token）中预测预定义决策空间的分布，而确定性代码执行导航。我们构建了JevNavAgent，一个2亿参数的智能体，结合因子化停止、空间候选和上下文双线性答案头，以及概述模态丢弃。我们结合了阶段1离线反事实轨迹对齐（缓解深度和平移捷径）和阶段2在线轨迹级GRPO（Traj-GRPO），使用解码自由的rollouts优化分支级病灶发现、在多边形停止和逐步信心增长。在Clean Visual WSI-VQA上，JevNavAgent实现了51.57%的多尺度（50.43%的终端步骤）总体准确率和51.39%的焦点准确率，超越了前沿VLM智能体和4B-11B开源级联，同时运行速度接近12倍（5.63秒 vs. 66.64-70.04秒）。在CAMELYON16官方测试上，Traj-GRPO达到了22.45%的定位（将11/12，或91.7%的访问肿瘤转换为接地停止）的特异性为93.75%，滑块准确率为69.77%，超越了匹配停止规则下的Stage-1 SFT，并且在零样本预算扩展方面表现良好。",
+ "abs_zh": "Gigapixel全-slide图像（WSIs）在细胞分辨率上超过单次视觉-语言模型（VLM）的能力，而多实例学习（MIL）则依赖于全面的、无交互的离线裁剪，而不进行交互式跨尺度推理。自主的多步骤VLM导航智能体按需检查诊断区域，但面临两个核心瓶颈：（1）多回合自回归动作生成导致每步解码延迟加重，限制探索并使在线多轨迹智能体强化学习（RL）昂贵；（2）离线轨迹提炼受正检测和负排除存在性与普遍性停止不对称影响，导致缩略图和运动学捷径，同时使模仿策略容易通过未停止的转移瘤。在Jev（系统一）范式中，模型在每个状态（0个生成标记）中通过一次前向传递预测决策空间的分布，而确定性代码执行空间导航。基于这一原则，我们构建了JevNavAgent，一个2亿参数的智能体，结合了因子化停止、空间候选和上下文双线性答案头，以及概述模态丢弃。我们通过阶段1离线反事实轨迹对齐（缓解深度和缩放捷径）和阶段2在线轨迹级GRPO（Traj-GRPO），使用解码自由的滚轮来优化分支级病变发现、在多边形停止和步进置信度增长，以实现视觉问答和筛查。在Clean Visual WSI-VQA上，JevNavAgent达到51.57%的多尺度（50.43%的终端步骤）总体准确率和51.39%的焦点准确率，优于前沿VLM智能体和4B-11B开源级联，同时运行速度接近前沿API智能体的12倍（5.63秒 vs. 66.64-70.04秒）。在CAMELYON16上，阶段2Traj-GRPO达到22.45%的官方测试定位（将11/12，或91.7%的访问肿瘤转换为接地停止），93.75%的特异性和69.77%的滑块准确率，优于阶段1SFT在匹配停止规则下的零样本预算扩展。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "We formulate gigapixel WSI interpretation as an active sequential decision process over a multi-resolution image pyramid.",
+    "zh": "我们把千兆像素全视域图(WSI)解释形式化为一个多分辨率图像金字塔上的主动顺序决策过程。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A POMDP Formulation and Deterministic Multi-Scale Environment",
+    "zh": "III-A POMDP 模型和确定性多尺度环境的生成"
+   },
+   {
+    "en": "III-A1 Multi-Scale Pyramid and Bounded Observation State",
+    "zh": "III-A1 多尺度金字塔和有界观测状态"
+   },
+   {
+    "en": "III-A2 Candidate Generation and Unrestricted Parent Re-Entry",
+    "zh": "III-A2 候选生成和不受限制的父级重新进入"
+   },
+   {
+    "en": "III-A3 Budget-Decoupled Policy Conditioning",
+    "zh": "III-A3 预算解耦策略条件"
+   },
+   {
+    "en": "III-B JevNavAgent: Single-Forward Decision Architecture",
+    "zh": "III-B JevNavAgent：单向决策架构"
+   },
+   {
+    "en": "III-B1 Scale-Aware Prompt Recency and Tail Re-Anchoring",
+    "zh": "III-B1 规模感知提示近期性和尾部重新锚定"
+   },
+   {
+    "en": "III-B2 Factorized Decision Heads",
+    "zh": "III-B2 分解决策头"
+   },
+   {
+    "en": "III-B3 Stage-1 Hierarchical Overview Modality Dropout",
+    "zh": "III-B3 阶段-1 级别综合模态丢弃"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented JevNavAgent, a 2B-parameter single-forward visual navigation agent for gigapixel whole-slide pathology. Grounded in the Jev (System One) paradigm, JevNavAgent outputs factorized stopping, spatial-candidate, and gated contextual-bilinear answer distributions in one forward pass per state ( 0 generated tokens), delegating candidate generation, parent re-entry, and root switching to deterministic code.",
+   "zh": "我们提出了一种名为JevNavAgent的2B参数单向视觉导航代理，用于处理全尺寸高像素病理切片。基于Jev（系统一）范式，JevNavAgent在每个状态（生成0个标记）的一次前向传播中输出因子化停止、空间候选和门控上下文双线性答案分布，将候选生成、父级重入和根切换委托给确定性代码。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Current limitations include breast-only cohorts (TCGA-BRCA and CAMELYON16), two task-specialized Stage-2 checkpoints, and micrometastasis localization under a 12 -read budget.",
+   "zh": "当前的局限包括乳腺癌专门队列（TCGA-BRCA和CAMELYON16），两个任务特化的Stage-2检查点，以及在12个读预算下微转移灶定位。"
+  },
+  {
+   "en": "Future work will pursue unified multi-task RL, higher-recall search, and multi-stain, multi-organ generalization.",
+   "zh": "未来的工作将追求统一多任务RL、更高召回率搜索以及多染色、多器官的一般化。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of the JevNavAgent architecture and two-stage trajectory alignment framework. (a) Deterministic environment code supplies a multi-scale observation $o_{t}$ (whole-slide thumbnail $I_{\\text{ov}}$ , up to $K=3$ recent crops shown with illustrative nested $2.5\\times\\text{--}40\\times$ fields from a CAMELYON16 Official Test episode, query $Q$ , options $\\mathcal{A}$ , trail $V_{1:t}$ , and candidate pool $C_{t}$ , without $B-t$ prompt counters) to Qwen3-VL-2B-Instruct. Under the Jev (System One) interface, one forward pass ( $0$ generated tokens) yields $p_{\\text{type}}$ , $p_{\\text{cand}}$ (scoring $C_{t}$ ), and $p_{\\text{ans}}$ (reusing shared LM logits with bilinear keys); deterministic orchestration executes READ (next view $v_{t+1}$ ) or STOP (final diagnostic prediction). (b) Stage-1 SFT offline counterfactual alignment balances long-horizon and panning stops via eligible multi-region negatives ( $\\mathcal{M}_{\\text{neg}}$ ), synthetic positives, and stop-decoupled supervision ( $\\mathcal{L}_{\\text{SFT}}$ ). (c) Stage-2 Traj-GRPO rolls out forced-READ groups over restricted pools $\\mathcal{S}_{g,t}$ for two specializations: + GRPO (CAM16) ( $\\mathcal{L}_{\\text{CAM}}^{(2)}$ ) and + GRPO (VQA+KL) ( $\\tilde{\\mathcal{L}}_{\\text{VQA}}^{(2)}+\\text{CAM}$ ).",
+  "imgs": [
+   "https://arxiv.org/html/2611.28766v1/fig2_method_overview.png"
+  ],
+  "cap_zh": "JevNavAgent 架构概述以及两阶段轨迹对齐框架。(a) 确定性环境代码提供了一个多尺度观察 o_t (全景图缩略图 I_ov，最多 K=3 个最近的裁剪块，展示在 CAMELYON16 官方测试序列的示意图中，查询 Q，选项 A，轨迹 V_1:t，候选池 C_t，没有 B-t 提示计数器)给 Qwen3-VL-2B-Instruct。在 Jev (系统一) 接口下，一个前向传递 (0 个生成的 token) 产生 p_type，p_cand (候选池 C_t 的评分)，和 p_ans (共享 LM 的 logits 重用，使用双线性键)；确定性编排执行 READ (下一个视图 v_t+1) 或 STOP (最终诊断预测)。(b) 第一阶段 SFT 离线反事实对齐通过可选多区域负样本 (M_neg)，合成正样本和停止解耦监督 (L_SFT) 平衡了长期和停顿。(c) 第二阶段 Traj-GRPO 在受限池 S_g,t 上滚出强制 READ 组，为两种特殊化：+ GRPO (CAM16) (L_CAM(2)) 和 + GRPO (VQA+KL)。"
+ }
 }

@@ -3,26 +3,65 @@
  "t": "Placing the Bottleneck: Spatial Latent Scene Representations for World Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像重建",
-  "core": "SceneTok 用固定瓶颈将每个潜在槽位分配到3D区域，通过共享的参数自由关系引导写入内存和渲染读取",
-  "gain": "在CLEVR-TR上，空间放置提高平均场景PSNR 3.04 dB",
+  "task": "图像合成",
+  "core": "SceneTok 使用空间放置瓶颈，将每个潜在槽分配到3D区域",
+  "gain": "在CLEVR-TR上，空间放置提高PSNR 3.04 dB",
   "kind": "分析研究"
  },
  "about": {
-  "en": "We investigate how much of this gap arises from limited capacity and how much from losing the geometric relation between memory and renderer."
+  "en": "We explore scene representations that can integrate observations to satisfy repeated queries under novel viewpoints, to give geometrically-consistent predictions."
  },
- "abs_zh": "可靠的物理世界模型必须在预测不同视角的场景时保留几何结构。在新颖视角合成中，高速公路架构保留观察到的特征及其相机出处，以牺牲解码器可见的上下文为代价，实现强大的重建质量。固定瓶颈压缩观察结果为一个有界且可重用的场景内存，通常以牺牲重建质量为代价。我们研究了其中多少差距源于容量有限以及多少源于丢失了内存与渲染器之间的几何关系。在缩小版的SVSM架构中，固定瓶颈即使使用相同的标记数，仍然比高速公路低1.5 dB。我们提出了一种空间放置瓶颈的SceneTok变体，将每个潜在槽分配给一个3D区域。共享的无参数关系引导了对内存的写入和对渲染的读取。在CLEVR-TR上，空间放置使平均场景PSNR提高3.04 dB，使用500个场景标记。遮蔽几何选择的细胞组会产生渲染场景的局部变化。在MultiShapeNet上，空间放置在六种匹配的模型规模和内存容量组合中分别提高了PSNR 0.70至1.08 dB。这些结果表明，紧凑的场景内存既受益于容量，也受益于与渲染器稳定的几何关系。",
- "contrib": [],
+ "abs_zh": "可靠的物理世界模型必须在生成不同视角的预测时保留几何结构。我们探索了能够整合观察结果以满足新视角下的重复查询的场景表示，以给出几何一致的预测。Highway Novel View Synthesis架构保留了观察结果衍生的特征及其相机出处，实现了强大的重建质量，但其表示和解码器可见的上下文随着观察次数的增加而增长。相反，固定瓶颈则将观察结果压缩成一个有界且目标无关的场景记忆，使其作为紧凑且可重用的世界表示具有吸引力，但通常会以降低重建质量为代价。我们探讨了这种高速公路和瓶颈方法之间的性能差距是否仅由信息压缩引起，还是也由场景表示与渲染器之间的显式几何关系的丧失引起。在缩小的SVSM架构中，添加场景标记到固定瓶颈提供了适度的性能提升：即使有同样数量的标记，差距仍然为1.5 dB。然后我们提出了一种SceneTok的空间放置变体，其中每个潜在槽分配了一个3D区域。共享参数无关的中心像素射线与潜在细胞之间的关系引导了上下文到记忆写入和记忆到目标读取。在CLEVR-TR数据集上，空间放置使额外的记忆容量变得非常有用：在具有500个场景标记的模型中，空间放置提高了平均场景PSNR 3.04 dB。所支持的记忆支持局部场景编辑：遮罩几何选择的细胞组会产生渲染场景中的空间集中变化，使潜在记忆具有空间可解释的结构。我们在MultiShapeNet上验证了这种方法，并发现空间变体在六个匹配的模型规模和记忆容量配置中提高了0.70-1.08 dB。总的来说，这些结果表明，紧凑场景记忆的有效性不仅取决于容量（即它们可以存储多少信息），还取决于场景表示与渲染器之间是否共享一个稳定的几何关系。",
+ "contrib": [
+  {
+   "en": "We introduce a spatially-placed latent bottleneck architecture.",
+   "zh": "我们提出了一种空间定位的潜在瓶颈架构。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "From view-anchored features to spatially-placed memory.",
+    "zh": "从基于视点的特征到空间定位的记忆"
+   },
+   {
+    "en": "Let. An image encoder divides each image into P patches, producing N=CP features.",
+    "zh": "让。图像编码器将每张图像划分为P个patch，生成N=CP个特征。"
+   },
+   {
+    "en": "A highway encoder–decoder retains all view-anchored features. A fixed bottleneck instead aggregates them into K target-independent scene tokens z_kinRD. We distinguish the three interfaces as",
+    "zh": "高速公路编码器-解码器保留所有视图锚定特征。固定瓶颈层则将它们聚合为K个目标无关的场景标记z_kinRD。我们区分了三种接口为"
+   },
+   {
+    "en": "Here, M_H is the highway, M_B the unstructured bottleneck, and M_P our spatially-placed bottleneck, with G_k defined below. Placement does not recover the source-view provenance discarded by the writer. Instead, it gives each memory token a shared world-space address to which all context views can write and from which all target views can read.",
+    "zh": "这里，M_H 是高架，M_B 是无结构瓶颈，而 M_P 是我们放置在空间中的瓶颈，其中 G_k 如下定义。放置不会恢复作者丢弃的源视图出处。相反，它给每个记忆令牌分配一个共享的世界空间地址，所有上下文视图都可以写入，所有目标视图都可以从中读取。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We asked whether the performance gap between highway and fixed-bottleneck NVS models is caused only by compression, or also by the loss of an explicit geometric relation between scene memory and the renderer. On CLEVR-TR, spatial placement makes additional memory capacity substantially more useful and improves mean-scene PSNR by 3.65 dB on the larger K=500 model.",
+   "zh": "我们探讨了高速公路和固定瓶颈NVS模型之间的性能差距是否仅由压缩引起，还是也由场景记忆与渲染器之间显式几何关系的丧失引起。在CLEVR-TR上，空间定位使额外的内存容量变得极其有用，并在K=500的大模型上提高了平均场景PSNR 3.65 dB。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work should extend spatially-organized memory to real and dynamic scenes and investigate adaptive layouts for longer-horizon world models.",
+   "zh": "未来的工作应扩展空间组织的记忆到真实和动态场景，并研究适应性布局以用于更长时间段的世界模型。"
+  }
+ ],
+ "fig": {
+  "num": 1,
+  "cap": "Visual overview of the three scene-memory interfaces. (a) A highway preserves view-anchored context features and their camera provenance through the renderer. (b) A fixed bottleneck compresses observations into a bounded set of unstructured scene tokens, removing a direct geometric relation between memory slots and camera rays. (c) Our spatially placed bottleneck assigns each token a fixed 3D address and uses camera rays to guide both memory writes and target-view reads. The grid defines spatial extent for latent tokens and is not rendered explicitly.",
+  "imgs": [
+   "https://arxiv.org/html/2612.11483v1/visual_abstract_figure.png"
+  ],
+  "cap_zh": "图示了三种场景记忆接口的视觉概览。(a) 高速公路通过渲染器保存视点锚定的上下文特征及其相机出处。(b) 固定瓶颈将观察结果压缩为一个有限的无结构场景标记集，从而去除记忆槽与相机射线之间的直接几何关系。(c) 我们的空间放置瓶颈为每个标记分配固定的3D地址，并使用相机射线引导记忆写入和目标视图读取。网格定义了潜在标记的空间范围，但不显式渲染。"
+ }
 }

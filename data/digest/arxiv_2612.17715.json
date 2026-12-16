@@ -3,26 +3,69 @@
  "t": "AnnoAnything3D: Automatically Annotate Anything, Anywhere in 3D",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "3D目标检测",
-  "core": "Selective VLM verifier + 3D几何恢复 + 时序精炼",
-  "gain": "51.0 mAP@0.25 on ScanNet",
+  "core": "AnnoAnything3D 使用 VLM 验证器、几何感知 3D 恢复和轨迹精炼来处理 2D 预测的局限性",
+  "gain": "在多个数据集上显著提高 3D AP",
   "kind": "新方法"
  },
  "about": {
   "en": "We present AnnoAnything3D, a framework that addresses each failure at its source."
  },
- "abs_zh": "3D物体检测器依赖于人工标注的3D框，这些框扩展到新类别和领域成本高昂。一个自然的替代方案是使用2D基础模型生成这些标注，该模型识别超出固定词汇表的对象。然而，它们的预测不是可靠的标签。语义错误，如背景假阳性以及细粒度混淆，会传递到3D框中，并且进入任何训练在这些框上的模型。将它们提升到3D中会引入几何噪声：背景点落在对象掩码内部，帧级框随时间抖动。此外，部分可见对象的稀疏点无法确定其方向。我们提出AnnoAnything3D框架，该框架针对每个失败点源进行解决。一个选择的视觉-语言模型（VLM）验证器保留、重新标记或拒绝低置信度候选者，在它们被提升到3D之前，并保留高置信度的候选者。几何感知的3D恢复通过密度聚类去除背景点，并添加邻近帧中的静态点，而轨迹精炼将每个对象的框在时间上融合和平滑。由于外观在仅覆盖一个表面的情况下揭示了航向，视觉预测的偏航作为拟合到去噪点的框方向的先验。使用相同的冻结模型和设置，在Waymo、nuScenes、ScanNet20以及在CARLA-Air收集的合成无人机数据集上评估AnnoAnything3D。在ScanNet上，没有3D注释，它达到了51.0 mAP@0.25，比零样本Zoo3D高出14.7点。在每个方法的最佳评分阈值下，它大致将Waymo上的车辆3D AP提高了两倍（32.0 vs. 15.0），以及无人机数据集（59.2 vs. 30.6），并超过了AutoExpert 3.7 3D mAP在nuScenes上。代码和模型将被发布。",
- "contrib": [],
+ "abs_zh": "3D物体检测器依赖于人工标注的3D框，这些标注成本高昂且难以扩展到新的类别和领域。一个自然的替代方案是使用2D基础模型生成这些标注，该模型能够识别超出固定词汇表的对象。然而，它们的预测不是可靠的标签。语义错误，如背景的虚假阳性以及细粒度的混淆，会传递到3D框中，并且进入任何训练在这些框上的模型中。将它们提升到3D中会引入几何噪声：背景点落在对象掩码内部，而帧级框随时间抖动。此外，部分可见对象的稀疏点无法确定其方向。我们提出AnnoAnything3D框架，该框架针对每个失败点进行源头解决。一个选择性的视觉-语言模型（VLM）验证器保留、重新标记或拒绝低置信度候选者，在它们被提升到3D之前，并保留高置信度的候选者。几何感知的3D恢复通过密度聚类去除背景点，并从相邻帧中添加静态点，而轨迹精炼将每个对象的框在时间上融合和平滑。由于外观在仅覆盖一个表面的情况下也能揭示航向，因此一个基于视觉预测的俯仰可以作为拟合到去噪点的框方向的先验。使用相同的冻结模型和设置，我们在Waymo、nuScenes、ScanNet20以及在CARLA-Air中收集的合成无人机数据集上评估AnnoAnything3D。在ScanNet上，没有3D标注的情况下，它达到了51.0 mAP25，比零样本Zoo3D高出14.7点。在每个方法的最佳评分阈值下，它大致将Waymo上的车辆AP3D提高了两倍（32.0 vs. 15.0），以及无人机数据集（59.2 vs. 30.6），并超过了AutoExpert 3.7 mAP3D在nuScenes上。代码和模型将被发布。",
+ "contrib": [
+  {
+   "en": "We introduce AnnoAnything3D, a unified framework that meets these requirements (Fig. 1).",
+   "zh": "我们提出 AnnoAnything3D，一个满足这些要求的统一框架（图1）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Our goal is to annotate the objects of a given set of categories C in a scene with 3D bounding boxes. Each category is specified only by its name. Box fitting also uses a size prior (L,W,H), i.e., a typical length, width, and height, for each category, which we set by hand (Tab. 7 in Sec. A.2).",
+    "zh": "我们的目标是为给定类别集C中的场景中的对象标注3D边界框。每个类别仅由其名称指定。边界框拟合也使用一个尺寸先验（L，W，H），即每个类别的典型长度、宽度和高度，我们手动设置（Sec. A.2第7表）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation",
+    "zh": "问题 formulation"
+   },
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Selective VLM Verification",
+    "zh": "选择性 VLM 验证"
+   },
+   {
+    "en": "Visual-Orientation-Guided 3D Box Fitting",
+    "zh": "基于视觉定向的三维盒形拟合"
+   },
+   {
+    "en": "3D Recovery and Trajectory Refinement",
+    "zh": "3D 恢复和轨迹精炼"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented AnnoAnything3D, which annotates open-vocabulary categories with 3D boxes by recognizing objects in 2D and localizing them with LiDAR or reconstructed points.",
+   "zh": "我们提出了AnnoAnything3D，该方法通过识别2D图像中的对象并在LiDAR或重建点上定位它们，为开放词汇类别标注3D框。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 3,
+  "cap": "Overview of AnnoAnything3D. A frozen open-vocabulary detector proposes 2D candidates for the given category names, and a frozen VLM keeps, relabels, or removes the uncertain ones, whose confidence score $s$ is below a threshold $\\tau_{\\text{v}}$ . The accepted and verified candidates form the 2D pseudo-labels, which are lifted into 3D by geometry-aware 3D recovery, fitted with a visual orientation prior, and refined into trajectories. The point cloud comes from LiDAR or from a reconstruction of the images. High-confidence candidates bypass the VLM (dashed). Snowflake: frozen model.",
+  "imgs": [
+   "https://arxiv.org/html/2612.17715v1/pipeline_v7.png"
+  ],
+  "cap_zh": "AnnoAnything3D概述。一个冻结的开放词汇检测器为给定的类别名称提出2D候选，一个冻结的VLM保持、重新标签或移除不确定的候选，其置信度分数s低于阈值tau_v。被接受并验证的候选形成2D伪标签，通过几何感知的3D恢复提升为3D，配以视觉方向先验，并精炼为轨迹。点云来自LiDAR或图像重建。高置信度的候选绕过VLM（虚线）。雪花：冻结模型。"
+ }
 }

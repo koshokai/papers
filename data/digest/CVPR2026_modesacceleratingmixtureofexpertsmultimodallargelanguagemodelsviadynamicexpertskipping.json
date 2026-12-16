@@ -3,26 +3,57 @@
  "t": "MoDES: Accelerating Mixture-of-Experts Multimodal Large Language Models via Dynamic Expert Skipping",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "多模态语言模型匹配",
-  "core": "MoDES 通过 GMLG 机制和 DMT 方法动态跳过专家",
-  "gain": "提升 10.67%，显著提高推理速度",
+  "core": "MoDES 采用 GMLG 机制和 DMT 方法动态跳过专家",
+  "gain": "性能提升10.67%，显著加快推理速度",
   "kind": "新方法"
  },
  "about": {
   "en": "Motivated by these findings, we propose MoDES, the first training-free framework that adaptively skips experts to enable efficient and accurate MoE MLLM inference."
  },
- "abs_zh": "混合专家（MoE）多模态大型语言模型（MLLMs）在视觉-语言任务中表现出色，但它们面临着高计算效率的挑战。为了减少推理开销，已经提出了专家跳过方法，基于当前输入标记来激活冗余专家。然而，我们发现将这些方法应用于MLLMs会导致显著的性能下降。主要原因在于这些方法未能考虑到MoE层中专家的异质贡献以及这些层中标记的模态特异性行为。受此启发，我们提出MoDES，这是第一个无需训练的框架，通过适应性跳过专家来实现高效的准确MoE MLLM推理。它包含了一个全局调制局部路由（GMLG）机制，将全局层级重要性整合到局部路由概率中，以准确估计每个标记的专家重要性。然后应用了双模态阈值（DMT）方法，该方法分别处理来自每个模态的标记，以推导跳过计划。为了设置最优阈值，我们引入了一个利用单调性属性的前沿搜索算法，将收敛时间从几天缩短到几个小时。在13个基准测试中对3个模型系列的广泛实验表明，MoDES远远优于先前的方法。例如，当为Qwen3-VL-MoE-30B-A3B-Instruct跳过88%的专家时，性能提升高达**10.67%**（97.33% vs. 86.66%）。此外，MoDES显著提高了推理速度，将填充时间提高了**2.16倍**，解码时间提高了**1.26倍**。",
- "contrib": [],
+ "abs_zh": "混合专家（MoE）多模态大型语言模型（MLLMs）在视觉-语言任务中表现出色，但它们面临着高计算效率的挑战。为了减少推理开销，已经提出了专家跳过方法，基于当前输入标记来激活冗余专家。然而，我们发现将这些方法应用于MLLMs会导致显著的性能下降。主要原因在于，这些方法未能考虑到MoE层中专家的异质贡献以及这些层中标记的模态特异性行为。受此启发，我们提出了MoDES，这是第一个无需训练的框架，通过适应性跳过专家来实现高效的准确MoE MLLM推理。它包含了一个全局调节局部路由（GMLG）机制，将全局层级重要性整合到局部路由概率中，以准确估计每个标记的专家重要性。然后应用了双模态阈值（DMT）方法，该方法分别处理来自每个模态的标记，以推导跳过计划。为了设置最优阈值，我们引入了一个利用单调性属性的前沿搜索算法，将收敛时间从几天缩短到几个小时。在13个基准测试中针对3个模型系列的广泛实验表明，MoDES远远优于先前的方法。例如，当跳过Qwen3-VL-MoE-30B-A3B-Instruct的88%专家时，性能提升高达10.67%（97.33% vs. 86.66%）。此外，MoDES显著增强了推理速度，将填充时间提高了2.16倍，解码时间提高了1.26倍。我们的代码可在https://github.com/ModelTC/MoDES获取。",
+ "contrib": [
+  {
+   "en": "The contributions of experts to the model outputs vary significantly across layers. Specifically, experts in shallow layers play far more critical roles than those in deeper layers. However, prior works only consider intra-layer information (e.g., Eq.",
+   "zh": "专家对模型输出的贡献在各层间差异显著。具体而言，浅层的专家扮演的角色远比深层的专家更为关键。然而，以往的工作只考虑了同层信息（例如，式）。"
+  },
+  {
+   "en": ") to develop skipping schedules.",
+   "zh": "本文提出开发跳跃调度策略。"
+  },
+  {
+   "en": "Tokens of different modalities (i.e., text and vision) exhibit distinct behaviors as they pass through experts, and experts have a larger effect on updating text tokens. Yet prior works mainly study unimodal LLMs and do not account for this modality gap in MLLMs. These observations underscore the need for a modality-specific expert skipping method that explicitly models layer-specific contributions.",
+   "zh": "不同模态的令牌（例如，文本和视觉）在通过专家时表现出不同的行为，而专家对更新文本令牌具有更大的影响。然而，先前的工作主要研究单模态的LLM，并未考虑在MLLM中的模态差距。这些观察结果突显了需要一种模态特定的专家跳跃方法，该方法明确地建模层特定的贡献。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Motivation",
+  "paras": [
+   {
+    "en": "Existing studies have found that not every selected expert provides essential contributions for tokens. They thus propose to skip the computation of unimportant experts to improve inference efficiency. However, they focus on text-only LLMs. In this study, we have identified that directly adapting these methods to MoE MLLMs overlooks two key factors: Global contribution (Sec. 4.1) and modality gap (Sec. 4.2). Both factors significantly affect the performance and efficiency of expert skipping in MLLMs.",
+    "zh": "现有研究发现，并非所有选中的专家都能为token提供必要的贡献。因此，他们提出跳过计算那些不重要的专家以提高推理效率。然而，他们关注的是仅基于文本的LLMs。在本研究中，我们发现直接将这些方法应用于MoE MLLMs时，忽略了两个关键因素：全局贡献（第4.1节）和模态差距（第4.2节）。这两个因素都显著影响了在MLLMs中跳过专家的性能和效率。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Global Contribution Disregard",
+    "zh": "忽视全球贡献"
+   },
+   {
+    "en": "Modality Gap Matters",
+    "zh": "模态差距有影响"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "In this work, we proposed MoDES, a novel framework for expert skipping in MoE multimodal large language models (MLLMs). First, we identified two key insights: The imbalance of expert contributions across layers and the distinct behaviors between modalities in FFNs.",
+   "zh": "本文，我们提出了一种名为MoDES的新型框架，用于在多模态大型语言模型（MLLMs）中实现专家跳跃。首先，我们识别了两个关键洞见：层间专家贡献的不平衡以及FFN中模态间不同的行为。"
+  }
+ ],
+ "limits": []
 }

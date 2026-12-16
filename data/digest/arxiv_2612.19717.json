@@ -3,26 +3,82 @@
  "t": "KeyTree: Efficient RL Post-Training for Interactive Robot World Models with Adaptive Prefix Trees",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "物理一致性优化",
-  "core": "KeyTree 用适应性前缀树组织每个剪辑的回放，共享关键时刻的缓存，减少计算开销",
-  "gain": "每轮更新速度提升9.0倍，政策成功率提高25%",
+  "core": "KeyTree 用适应性前缀树组织每个剪辑的回放，共享关键时刻的缓存和计算共享前缀，减少计算成本",
+  "gain": "每轮更新速度提升9.0倍，政策在真实机器人任务中的成功率提高",
   "kind": "新方法"
  },
  "about": {
-  "en": "We present KeyTree, which organizes each clip's rollouts as a physics-aware prefix tree: rooted at a key moment, it generates its shared prefix once and branches only where the physical outcomes of its leaves can diverge."
+  "en": "We present KeyTree, which organizes each clip’s rollouts as a physics-aware prefix tree: rooted at a key moment, it generates its shared prefix once and branches only where the physical outcomes of its leaves can diverge."
  },
- "abs_zh": "交互式机器人世界模型让策略能够在不进行真实世界交互的情况下进行训练和评估，但策略的质量取决于其模型中的物理特性。强化学习（RL）在训练后可以优化物理一致性，然而对于这些自回归模型来说，这几乎是不可能实现的，而且大部分时间都是浪费的：关键的物理时刻稀少，因此大部分帧携带的信息很少，但成本与其余帧相同。我们提出KeyTree，它将每个剪辑的rollouts组织为一个物理感知的前缀树：以一个关键时刻为根，它一次生成共享前缀，并仅在叶子的物理结果可以分歧时才分支。rollouts共享一个键值缓存的副本，训练时计算并反向传播每个共享前缀一次。由于共享倾向于晚分支，这会缩小奖励范围，KeyTree根据每个剪辑决定何时分支，使用一个推测分支，只有当其探针不同时才保留分支，并且在何处注入噪声，使用一个噪声头预测奖励敏感区域。在1B参数的DROID世界模型上，与vanilla GRPO相同的帧和评分步骤，KeyTree每更新运行速度可达9.0倍，而使用KeyTree训练的世界模型中的策略在真实机器人试验中成功率为65.0%，而使用预训练的世界模型中的相同策略成功率为40.0%。",
- "contrib": [],
+ "abs_zh": "交互式机器人世界模型让策略无需与真实世界互动就能进行训练和评估，但策略的质量取决于其模型中的物理特性。强化学习（RL）在训练后可以优化物理一致性，然而对于这些自回归模型来说，这代价高昂且大部分时间都浪费了：物理关键时刻稀少，因此大部分帧携带的信息很少，但成本与其余帧相同。我们提出KeyTree，它将每个剪辑的rollouts组织为一个物理感知的前缀树：以一个关键时刻为根，它一次生成共享前缀并仅在叶子的物理结果可以分歧时分支。rollouts共享一个键值缓存的副本，训练时计算并反向传播每个共享前缀一次。由于共享倾向于晚分支，这会缩小奖励范围，KeyTree根据每个剪辑决定何时分支，使用一个推测分支，只有其探针不同才会保留分支，以及在何处注入噪声，使用一个噪声头预测奖励敏感区域。在1B参数的DROID世界模型上，与vanilla GRPO相同的帧和评分步骤，KeyTree每次更新运行速度可达9.0倍，而使用KeyTree训练的世界模型策略在真实机器人试验中成功率为65.0%，而使用预训练世界模型训练的相同策略成功率为40.0%。",
+ "contrib": [
+  {
+   "en": "We present KeyTree, which runs RL post-training of interactive robot world models on a physics-aware prefix tree (Fig. 2): the tree starts just before a key moment of the episode, e.g., the gripper closing on an object, and branches where the physical outcomes of its rollouts start to diverge, e.g., the object is lifted in one rollout and left behind in another, so that sibling rewards differ.",
+   "zh": "我们提出KeyTree，在物理感知前缀树上进行交互式机器人世界模型的RL后训练（图2）：树状结构在一段的某个关键时刻开始，例如抓手抓取物体，然后在物理展开结果开始分岔的地方分支，例如在一次展开中物体被提起而在另一次中被丢弃，因此兄弟奖励不同。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Runtimes on the Prefix Tree",
+  "paras": [
+   {
+    "en": "To pay once for the frames its rollouts share (Sec. 2.3), KeyTree runs both phases of an update on one tree: we define the tree and its cost (Sec. 3.1), then the rollout (Sec. 3.2) and training (Sec. 3.3) runtimes that remove redundant work (Fig. 2(b)).",
+    "zh": "为了在一次帧共享（Sec. 2.3）中支付其滚动生成的帧的更新成本，KeyTree在同一棵树上运行更新的两个阶段：我们定义树及其成本（Sec. 3.1），然后运行滚动生成（Sec. 3.2）和训练（Sec. 3.3）的运行时间，以去除冗余工作（图2(b）。）"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Rollout Tree and Its Cost",
+    "zh": "rollout 树及其成本"
+   },
+   {
+    "en": "Rollout Runtime: A Physics-Aware Prefix Tree of KV Blocks",
+    "zh": "rollout 运行时：一个基于 KV 块的前缀树"
+   },
+   {
+    "en": "Training Runtime: Shared Backpropagation on the Prefix Tree",
+    "zh": "训练运行时：共享前缀树上的前向传播"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented KeyTree, which runs RL post-training of interactive robot world models on a physics-aware prefix tree. Rooted at a key moment of an episode, the tree is both the structure of the rollouts and the unit of execution: the rollout generates and caches the shared prefix once, and training computes and back-propagates each shared history once with the same gradient as scoring every transition separately.",
+   "zh": "我们提出了KeyTree，在物理感知前缀树上进行交互式机器人世界模型的RL后训练。树以一个回合的关键时刻为根，既是回放的结构也是执行单元：回放生成并缓存共享前缀一次，训练则计算并反向传播每个共享历史一次，使用相同的梯度来评分每个单独的过渡。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Richer rewards. KeyTree’s savings come from the tree’s shape, not the reward. We score rollouts with SAM 3 masks in 2D, which capture contact and object changes but not depth; rewards from 3D tracks or physics engines plug into the same tree unchanged and would let post-training fix what masks miss.",
+   "zh": "更丰厚的奖励。KeyTree 的收益来自树的形状，而不是奖励。我们在 2D 上用 SAM 3 个掩模评分，这些掩模捕捉接触和物体的变化，但不捕捉深度；来自 3D 跟踪或物理引擎的奖励直接插入手中的树，不会改变，而且可以在训练后修复掩模遗漏的内容。"
+  },
+  {
+   "en": "Table 8. Real-robot tasks (top) and success (%) of pi_0.5 (bottom) on the Piper platform (left), 20 trials per task: the base policy and the policy after RL in each world model.",
+   "zh": "表 8. 实际机器人任务（上）和 pi_0.5（下）在 Piper 平台（左）上的成功率（每任务 20 次试验）：每个世界模型中的基础策略和经过强化学习后的策略。"
+  },
+  {
+   "en": "An online noise head.",
+   "zh": "在线噪声头。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of KeyTree. (a) Rollout tree: the world model forks a shared prefix twice, into two branches and four leaves; red outlines mark where siblings differ. (b) Physics-aware tree runtime: rollout keeps each committed chunk as one block that the leaves refer to and rebases positions on read; latent replay hands the scored steps to training, which runs one forward and backward pass per node. (c) Branching policies: a speculative fork keeps a branch only if its two probes differ, and a noise head predicts from the clean frame cells where noise spreads the leaf rewards most and adds noise only there.",
+  "imgs": [
+   "https://arxiv.org/html/2612.19717v1/intro_overview.png"
+  ],
+  "cap_zh": "KeyTree概述。(a) Rollout树：世界模型将共享前缀分叉两次，形成两个分支和四个叶子；红色轮廓标记兄弟节点的不同之处。(b) 物理感知树运行时：Rollout保留每个提交块为一个块，叶子引用该块；读取时重定位位置；潜变量重播将评分步骤传递给训练，每个节点运行一次前向和后向传递。(c) 分叉策略：推测分叉仅保留其两个探针不同的分支，并且噪声头从干净帧细胞预测噪声传播到叶子奖励最多的位置，仅在这些位置添加噪声。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Robot world model pipeline: (a) RL post-training, which KeyTree accelerates; (b) policy training in the world model; (c) real-robot evaluation. Fire: trained; ice: frozen.Three panels, each a closed loop. In the first, a world model generates video, a rewarder scores the video, and its physical reward updates the world model. In the second, a policy model sends actions to the physics-aware world model and receives generated video. In the third, the policy model sends actions to a real robot and receives real video.",
+  "imgs": [
+   "https://arxiv.org/html/2612.19717v1/background_loop.png"
+  ],
+  "cap_zh": "机器人世界模型管道：（a）RL后训练，这是KeyTree加速的；（b）世界模型中的策略训练；（c）真实机器人评估。火：已训练；冰：冻结。三幅图，每个都是闭环。第一幅，世界模型生成视频，奖励器评分视频，并将其物理奖励更新世界模型。第二幅，策略模型向物理感知的世界模型发送动作并接收生成的视频。第三幅，策略模型向真实机器人发送动作并接收真实视频。"
+ }
 }

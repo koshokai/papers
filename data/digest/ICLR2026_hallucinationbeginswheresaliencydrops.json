@@ -3,26 +3,65 @@
  "t": "Hallucination Begins Where Saliency Drops",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "文本生成",
-  "core": "LVLMs-Saliency 用融合注意力权重和梯度的方法量化每个输出令牌的接地强度，再通过SGRS和LocoRE机制防止和纠正幻觉",
-  "gain": "显著减少幻觉，提高模型可靠性",
+  "core": "LVLMs-Saliency 用融合注意力权重和梯度的方法量化每个输出标记的接地强度，再通过SGRS和LocoRE动态过滤和强化注意力",
+  "gain": "显著减少 hallucinations，提高模型可靠性",
   "kind": "新方法"
  },
  "about": {
-  "en": "To bridge this gap, we introduce \\textbf{LVLMs-Saliency}, an \\textit{gradient-aware diagnostic tool} that quantifies the grounding strength of each output token by fusing attention weights with their gradients."
+  "en": "To bridge this gap, we introduce LVLMs-Saliency, an gradient-aware diagnostic tool that quantifies the grounding strength of each output token by fusing attention weights with their gradients."
  },
- "abs_zh": "近期的研究探讨了大型视觉-语言模型（LVLMs）中的注意力动态，然而现有的方法在可靠地区分幻觉输出和正确输出方面仍然有限——主要原因在于它们仅依赖于前向传递的注意力，而忽略了能够揭示令牌如何通过模型传播影响力的梯度信号。为了填补这一空白，我们引入了 \\textbf{LVLMs-Saliency}，这是一种基于梯度的诊断工具，能够量化每个输出令牌的接地强度，通过将注意力权重与梯度融合来实现。通过分析，我们发现一个关键模式：\\textit{当先前的输出令牌对下一个令牌预测的注意力较低时，就会发生幻觉}，这表明语境记忆的失败。基于这一见解，我们提出了一个双机制推理时间框架：（1）Saliency-Guided Rejection Sampling（SGRS），在解码过程中动态过滤候选令牌，通过拒绝那些低于上下文适应阈值的令牌，从而防止破坏连贯性的令牌进入序列；（2）Local Coherence Reinforcement（LocoRE），一个轻量级的插件模块，能够从当前令牌加强到其最近输出的注意力，积极对抗由LVLMs-Saliency发现的“遗忘”行为。实验结果表明，我们的方法在多个LVLMs中显著减少了幻觉，提供了一个稳健且可解释的解决方案来提高模型的可靠性。",
- "contrib": [],
+ "abs_zh": "近期的研究探讨了大型视觉语言模型（LVLMs）中的注意力动态，然而现有的方法在可靠地区分幻觉输出和正确输出方面仍然有限——主要原因在于它们仅依赖于前向传播注意力，而忽略了能够揭示令牌如何通过模型传播影响力的梯度信号。为了填补这一空白，我们引入了LVLMs-Saliency，这是一个基于梯度的诊断工具，通过将注意力权重与梯度融合来量化每个输出令牌的接地强度。通过分析，我们识别出一个关键模式：当先前的输出令牌对下一个令牌预测的注意力较低时，就会发生幻觉，这表明上下文记忆的失败。基于这一见解，我们提出了一个双机制推理框架：（1）基于注意力引导的候选过滤采样（SGRS），在解码过程中动态过滤候选令牌，拒绝那些低于上下文适应阈值的注意力的令牌，从而防止破坏连贯性的令牌进入序列；（2）局部连贯强化（LocoRE），一个轻量级的插件模块，从当前令牌到其最近输出的注意力进行增强，积极对抗由LVLMs-Saliency识别的“遗忘”行为。实验结果表明，我们的方法在多个LVLMs中显著减少了幻觉，提供了一个稳健且可解释的解决方案来提高模型的可靠性。代码可以在https://github.com/zhangbaijin/LVLMs-Saliency获取。",
+ "contrib": [
+  {
+   "en": "We propose LVLMs-Saliency, an unsupervised, gradient-based metric for quantifying token-level hallucination in autoregressive LVLMs.",
+   "zh": "我们提出 LVLMs-Saliency，一种无监督的基于梯度的指标，用于量化自回归 LVLMs 中令牌级别的幻觉。"
+  },
+  {
+   "en": "We introduce Saliency-Guided Rejection Sampling (SGRS), the first inference-time mechanism that dynamically filters candidate tokens based on their saliency with respect to prior output context.",
+   "zh": "我们提出了一种名为Saliency-Guided Rejection Sampling（SGRS）的推理时机制，该机制能够基于候选令牌与先前输出上下文的可导性动态过滤令牌。"
+  },
+  {
+   "en": "We introduce Local Coherence Reinforcement (LocoRE), a lightweight, plug-and-play module that strengthens attention from the current token to its most recent w_s predecessors.",
+   "zh": "我们提出 Local Coherence Reinforcement (LocoRE)，一个轻量级且易于插件的模块，它增强了当前令牌与其最近 w_s 个前驱之间的注意力。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "SGRS dynamically evaluates the grounding quality of each candidate token before commitment; the complete algorithm is formalized in Algorithm 1. At the decoding step corresponding to absolute position P, given context x_<P and image I, the model produces logits s(P)inR|V|. We sample K candidates C(P) via top- K sampling. For each c_iinC(P), we compute its hallucination saliency S(c_i) as:",
+    "zh": "SGRS 在提交候选令牌之前动态评估每个候选令牌的定位质量；完整的算法如 Algorithm 1 所示。在对应绝对位置 P 的解码步骤中，给定上下文 x_<P 和图像 I，模型生成 logits s(P)∈R|V|。我们通过 top-K 采样生成 K 个候选令牌 C(P)。对于每个 c_i∈C(P)，我们计算其幻觉清晰度 S(c_i) 为："
+   }
+  ],
+  "parts": [
+   {
+    "en": "Saliency-Guided Rejection Sampling (SGRS)",
+    "zh": "基于 saliency 指导的拒绝采样 (SGRS)"
+   },
+   {
+    "en": "Local Coherence Reinforcement (LocoRe)",
+    "zh": "局部一致性强化 (LocoRe)"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "In this work, we revisit the conventional explanations linking attention sinks to hallucinations and propose a saliency-based framework to complement existing analyses. Our findings reveal that hallucinations frequently correlate with weak saliency in prior output tokens. To this end, we introduce SGRS and LocoRE, a plug-and-play intervention that dynamically boosts visual attention and reinforces local coherence during text generation.",
+   "zh": "本文，我们重新审视了注意力汇聚与幻觉之间的传统解释，并提出了一种基于注意力的框架来补充现有的分析。我们的发现表明，幻觉经常与先前输出标记中的弱注意力相关。为此，我们引入了SGRS和LocoRE，这是一种插件式干预措施，能够在文本生成过程中动态增强视觉注意力并强化局部一致性。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "teaser": {
+  "num": 1,
+  "cap": "Attention vs. Saliency Maps for Correct and Hallucinated Tokens (Qwen2-VL-7B). Left (correct token wallpaper): Attention maps show no distinctive pattern, while our LVLMs-Saliency maps reveal strong, structured grounding to prior outputs. Right (hallucinated token blue): Attention maps remain visually similar, but saliency maps collapse, signaling loss of contextual dependency.",
+  "imgs": [
+   "https://arxiv.org/html/2601.20279v1/introduce_01.png"
+  ],
+  "cap_zh": "注意力图与假阳性标记图对于正确和假阳性标记的词 (Qwen2-VL-7B)。左侧（正确标记壁纸）：注意力图没有明显的模式，而我们的 LVLMs-Saliency 图则揭示了对先前输出的强大、结构化的定位。右侧（假阳性标记蓝色）：注意力图保持视觉相似，但假阳性标记图坍缩，表明缺乏上下文依赖性。"
+ }
 }

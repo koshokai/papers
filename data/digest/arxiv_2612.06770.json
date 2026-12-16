@@ -3,26 +3,86 @@
  "t": "AffineUp: Rethinking Feature Upsampling through Supervision and Representation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "像素级特征上采样",
-  "core": "AffineUp 用混合参考和轻量级有界仿射重建头实现",
-  "gain": "",
+  "task": "像素级分割",
+  "core": "AffineUp 用混合参考和轻量级有界仿射重建头，通过结合原网格特征、跨尺度特征和密度匹配的局部图像特征来重建训练监督，同时放松非负插值为有界仿射组合",
+  "gain": "提升像素级分割、单目深度估计和视觉对应关系",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose AffineUp to address both limitations."
  },
- "abs_zh": "视觉基础模型（VFMs）为密集预测任务提供了强大的表示，然而它们的粗粒度补丁网格需要特征上采样来恢复像素级的空间细节。现有的自监督上采样器在如何构建训练监督以及如何重建特征方面面临两个基本限制。首先，从局部图像裁剪中提取高分辨率代理目标会改变全局自注意力上下文和位置编码，导致同一像素在不同的裁剪窗口中接收不同的目标特征。其次，主流的重建操作使用非负且单位和的权重聚合粗粒度源标记，这将每个上采样特征限制在源标记的凸包内并模糊了清晰的语义边界。我们提出AffineUp来解决这两个限制。为了构建空间详细训练监督，我们结合冻结主干的原网格特征、跨尺度特征和密度匹配的局部裁剪特征。这种混合参考结合了全图像上下文和局部空间细节。为了打破凸包壁垒同时保留冻结VFMs嵌入空间，我们引入了一个轻量级的有界仿射重建头部，该头部在相同的冻结值标记上配对双正和负注意力分支，放松了非负插值到有界仿射组合。在冻结读取和任务训练基准的广泛实验表明，AffineUp在各种视觉主干上一致地改善了语义分割、单目深度估计和视觉对应关系。",
- "contrib": [],
+ "abs_zh": "视觉基础模型（VFMs）为稠密预测任务提供了强大的表示，然而它们的粗粒度补丁网格需要特征上采样器来恢复像素级的空间细节。现有的自监督上采样器在训练监督的构建方式和特征重建方面面临两个基本限制。首先，从局部图像裁剪中提取高分辨率代理目标会改变全局自注意力上下文和位置编码，导致同一像素在不同裁剪窗口中接收不同的目标特征。其次，主流的重建操作使用非负且单位和的权重聚合粗粒度源标记，这将每个上采样特征限制在源标记的凸包内并模糊了清晰的语义边界。我们提出AffineUp来解决这两个限制。为了构建空间详细度训练监督，我们结合冻结主干的原网格特征、跨尺度特征和密度匹配的局部裁剪特征。这种混合参考结合了全图像上下文和局部空间细节。为了打破凸包壁垒同时保留冻结VFMs嵌入空间，我们引入了一个轻量级的有界仿射重建头，该头在相同的冻结值标记上配对双正和负注意力分支，放松了非负插值到有界仿射组合。在冻结读出和任务训练基准的广泛实验表明，AffineUp在各种视觉主干上一致地改善了语义分割、单目深度估计和视觉对应关系。11脚注：通讯作者：Lionel Z. Wang 和 Bin Chen。zhe-leo.wang@connect.polyu.hk，chenbin2020@hit.edu.cn",
+ "contrib": [
+  {
+   "en": "We propose Hybrid Supervision, which combines native-grid, cross-scale, and density-matched local-crop features to provide complementary global context and local spatial detail for feature upsampling.",
+   "zh": "我们提出了一种混合监督方法，该方法结合了原网格特征、跨尺度特征和密度匹配的本地裁剪特征，以提供全局上下文和局部空间细节，用于特征上采样。"
+  },
+  {
+   "en": "We introduce a lightweight bounded affine reconstruction head that expands the output space from the convex hull to bounded affine combinations while preserving the frozen VFM feature space, achieving consistent improvements across semantic segmentation, monocular depth estimation, and multi-backbone benchmarks.",
+   "zh": "我们提出了一种轻量级的有界仿射重建头，该头将输出空间从凸包扩展到有界仿射组合，同时保留了冻结的VFM特征空间，从而在语义分割、单目深度估计以及多主干基准测试中实现一致的改进。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Figure 1 summarizes AffineUp. Hybrid Supervision combines aligned native-grid, cross-scale, and local-crop features from a frozen encoder into a dense training target. An RGB-guided bounded affine upsampler learns to reconstruct this target from coarse features while preserving the original value channels. We first describe the construction of training supervision, and then derive the reconstruction rule and its parameterization.",
+    "zh": "图1总结了AffineUp。混合监督将冻结编码器中的对齐原网格特征、跨尺度特征和局部裁剪特征组合成一个密集的训练目标。受RGB引导的有界仿射上采样器学习从粗特征重建这个目标，同时保留原始值通道。我们首先描述了训练监督的构建过程，然后推导了重建规则及其参数化。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Training Supervision",
+    "zh": "训练监督"
+   },
+   {
+    "en": "Revisiting Existing Training Supervision",
+    "zh": "回顾现有的训练监督"
+   },
+   {
+    "en": "Hybrid Supervision",
+    "zh": "混合监督"
+   },
+   {
+    "en": "Task-balanced Relative Error Reduction",
+    "zh": "任务平衡相对误差减少"
+   },
+   {
+    "en": "Bounded Affine Feature Reconstruction",
+    "zh": "有界仿射特征重建"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "With shared region denominators, Table A2 reports globally unreachable-error rates of 2.465% on boundaries and 10.662% in small regions for AnyUp and JAFAR, versus 0.007450% and 0.329135% for bounded affine reconstruction.",
+   "zh": "共享区域分母的情况下，表A2报告了AnyUp和JAFAR在边界上的全局未到达错误率为2.465%，在小区域中的全局未到达错误率为10.662%，而有界仿射重建的全局未到达错误率分别为0.007450%和0.329135%。"
+  },
+  {
+   "en": "Two limitations remain. Outputs are confined to the affine span of the source features, so directions outside that span remain unreachable.",
+   "zh": "仍有两个限制。输出受限于源特征的仿射空间，因此那些空间之外的方向无法到达。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "With shared region denominators, Table A2 reports globally unreachable-error rates of 2.465% on boundaries and 10.662% in small regions for AnyUp and JAFAR, versus 0.007450% and 0.329135% for bounded affine reconstruction.",
+   "zh": "共享区域分母的情况下，表A2报告了AnyUp和JAFAR在边界上的全局未到达错误率为2.465%，在小区域中的全局未到达错误率为10.662%，而有界仿射重建的全局未到达错误率分别为0.007450%和0.329135%。"
+  },
+  {
+   "en": "Two limitations remain. Outputs are confined to the affine span of the source features, so directions outside that span remain unreachable.",
+   "zh": "仍有两个限制。输出受限于源特征的仿射空间，因此那些空间之外的方向无法到达。"
+  }
+ ],
+ "fig": {
+  "num": 1,
+  "cap": "Overview of AffineUp. (a) Hybrid Supervision combines aligned native-grid, cross-scale, and local-crop features into a dense training target. (b) Two attention branches aggregate unchanged source values; a bounded gate combines their outputs to permit extrapolation beyond the convex hull. (c) The branches share keys and use linearly related queries. Blue modules are trainable; yellow modules are frozen. Dashed lines indicate training supervision. Inference requires only coarse features and RGB guidance.",
+  "imgs": [
+   "https://arxiv.org/html/2612.06770v1/method_overview_restored.png"
+  ],
+  "cap_zh": "AffineUp概述。(a) 混合监督将对齐的原网格特征、跨尺度特征和局部裁剪特征整合为密集训练目标。(b) 两个注意力分支聚合不变的源值；一个有界门控结合它们的输出以允许超出凸包的外推。(c) 两个分支共享密钥并使用线性相关的查询。蓝色模块是可训练的；黄色模块是冻结的。虚线表示训练监督。推理只需要粗略特征和RGB指导。"
+ }
 }

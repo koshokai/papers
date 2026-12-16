@@ -3,26 +3,74 @@
  "t": "LoopVGGT: Training-Free Looped Vision Geometry Transformers",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "几何预测",
-  "core": "LoopVGGT 用 damped 更新方法，再通过跨视图注意力和密集头接口实现",
-  "gain": "提升 HiRoom 重建 F1 从 53.79 到 60.43",
+  "core": "LoopVGGT 用 damped 更新方法在 VGGT 的连续窗口中重放，同时保留原生计算图",
+  "gain": "提高 HiRoom 重建 F1 从 53.79 到 60.43",
   "kind": "新方法"
  },
  "about": {
-  "en": "We investigate training-free looped inference across five geometric foundation models: VGGT, Pi3, Depth Anything~3, MapAnything, and VGGT-Ω."
+  "en": "We investigate training-free looped inference across five geometric foundation models: VGGT, Pi3, Depth Anything 3, MapAnything, and VGGT- Omega."
  },
- "abs_zh": "预训练的前馈模型的几何预测能否在不重新训练或微调的情况下得到改进？我们调查了五个几何基础模型：VGGT、Pi3、Depth Anything 3、MapAnything 和 VGGT-Ω 的无监督循环推理。我们引入了 LoopVGGT 架构，这是一个架构感知框架，它以带有衰减更新的连续窗口重放，同时保留每个主干的原生计算图，包括配对的视图内和跨视图注意力、专门或缩放标记和密集头接口。对于 VGGT，我们还进一步纳入了双流缓存更新，使循环推理扩展到包含 DPT 读出层中间层的窗口。在九个静态和动态基准测试中，每个模型固定配置一次，循环推理产生广泛的综合改进和显著的数据库级收益，将 VGGT 的 HiRoom 重建 F1 从 53.79 提高到 60.43，并改善了 MapAnything 的所有报告重建指标。我们还进一步表征了任务依赖的权衡、任务特化替代方案以及多个主干的回顾性单源转移。在 HiRoom 的诊断分析中，发现 VGGT 和 Pi3 的内窗特征相似性更高与重建收益更大相关，下游特征方向偏差将有益的 VGGT 窗口与有害的区分，一致的缓存更新使循环推理能够在内部 DPT 读出层之间有效进行。我们的代码可在 https://github.com/Visionary-Laboratory/LoopVGGT 公开获取。",
- "contrib": [],
+ "abs_zh": "预训练的前馈模型的几何预测能否在不重新训练或微调的情况下得到改进？我们调查了五个几何基础模型：VGGT、Pi3、Depth Anything 3、MapAnything 和 VGGT- Omega，在五轮无监督推理中的表现。我们引入了 LoopVGGT 架构感知框架，它以带有衰减更新的连续窗口重放方式运行，同时保留每个主干的原生计算图，包括配对的视图内和跨视图注意力、专门或缩放标记以及密集头接口。对于 VGGT，我们还进一步纳入了双流缓存更新，使循环推理扩展到包含 DPT 读出层中间层的窗口。在九个静态和动态基准测试中，每个模型固定配置一次，循环推理产生了广泛的综合改进和显著的数据集级别收益，将 VGGT 的 HiRoom 重建 F1 从 53.79 提高到 60.43，并改善了 MapAnything 的所有报告重建指标。我们还进一步表征了任务依赖的权衡、任务特化替代方案以及多个主干的回顾单源转移。在 HiRoom 的诊断分析中，发现 VGGT 和 Pi3 的内窗特征相似性更高与重建收益更大相关，下游特征方向偏差将有益的 VGGT 窗口与有害的区分，一致的缓存更新使循环在内部 DPT 读出层之间有效运行。我们的代码可在 https://github.com/Visionary-Laboratory/LoopVGGT 公开获取。",
+ "contrib": [
+  {
+   "en": "an architecture-aware training-free looping framework for heterogeneous multi-view geometry backbones, extended to internal DPT readout layers via dual-stream cache updates.",
+   "zh": "一种架构感知的训练无需求框架，用于异构多视图几何主干网络，通过双流缓存更新扩展到内部DPT读出层。"
+  },
+  {
+   "en": "a five-model, nine-benchmark evaluation characterizing gains, task-dependent trade-offs, retrospective single-source transfer, and task-specialist alternatives; and.",
+   "zh": "五模型、九基准的评估，包括对增益、任务依赖性权衡、回顾性单源迁移以及任务专家替代方案的分析。"
+  },
+  {
+   "en": "diagnostic analyses on HiRoom connecting loop effectiveness to intra-window similarity, window placement, downstream feature-direction deviation, and consistent cache updates.",
+   "zh": "HiRoom诊断分析连接循环有效性与窗口内部相似性、窗口位置、下游特征方向偏差以及一致的缓存更新。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Architecture-Aware Computation Reuse",
+  "paras": [
+   {
+    "en": "Figure 3 illustrates the computation flow for VGGT. Let g_s:e=B_ecirc·scirc B_s be a contiguous, shape-preserving window of length L=e-s+1 in a pretrained backbone, with zero-based inclusive start and end indices 0≤s≤e. Depending on the architecture, each B_i is either a paired within-view and cross-view block or a single physical transformer block. The layers before and after the window form the prefix and suffix, followed by prediction heads that decode features into geometric outputs. Given the prefix output h_0, standard inference applies the window once to produce g_s:e(h_0). Adapting damped computation reuse to multi-view geometric backbones, we replace this unlooped window output with K damped loop iterations:",
+    "zh": "图3展示了VGGT的计算流程。设g_s:e=B_ecirc·scirc B_s为预训练主干中长度为L=e-s+1的连续、形状保持的窗口，其中零基索引的起始和结束索引为0≤s≤e。根据架构的不同，每个B_i要么是配对的同一视图和跨视图块，要么是一个物理变换器块。窗口前后的层构成前缀和后缀，之后是解码预测头，将特征解码为几何输出。给定前缀输出h_0，标准推理方法一次应用窗口以产生g_s:e(h_0)。通过将多视图几何主干中的松弛计算重用适应化，我们用K次松弛循环迭代替换这个未循环窗口输出："
+   }
+  ],
+  "parts": [
+   {
+    "en": "Windowed damped updates",
+    "zh": "窗口化衰减更新"
+   },
+   {
+    "en": "Respecting the native computation graph",
+    "zh": "尊重原生计算图"
+   },
+   {
+    "en": "Consistent intermediate caches for dense prediction",
+    "zh": "一致的中间缓存用于密集预测"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We present LoopVGGT, an architecture-aware framework for training-free looped inference across five heterogeneous geometric foundation models with frozen weights. Fixed per-model configurations yield substantial geometric gains on several benchmarks alongside task-dependent trade-offs, while task-specialist configurations offer alternative task-specific operating points.",
+   "zh": "我们提出 LoopVGGT，一个架构感知的框架，用于在五个异构几何基础模型上进行无训练的循环推理，这些模型的权重被冻结。固定的每模型配置在几个基准上带来了显著的几何增益，同时伴随着任务依赖的权衡，而任务专家配置则提供了替代的任务特定操作点。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Developing lightweight, input-adaptive window and iteration selection remains open for future work.",
+   "zh": "开发轻量级、输入自适应窗口和迭代选择仍为未来工作留有空间。"
+  }
+ ],
+ "fig": {
+  "num": 3,
+  "cap": "Architecture-aware computation reuse in VGGT, with $N_{1}$ prefix pairs, $L$ window pairs, and $N_{2}$ suffix pairs. Starting from the prefix output $h_{0}$ , the window $g=g_{s:e}$ is evaluated $K$ times with damped updates while preserving paired frame and global attention; $h_{K}$ enters the unchanged suffix and heads. When DPT feature-cache layers lie inside the window, Section 3.3 updates auxiliary frame and global cache states $(f_{c,j},q_{c,j})$ in parallel (Equation 3, omitted for clarity) so dense head readouts remain consistent with $h_{K}$ .",
+  "imgs": [
+   "https://arxiv.org/html/2611.38227v1/method.png"
+  ],
+  "cap_zh": "基于VGGT架构的计算重用，使用N_1前缀对、L窗口对和N_2后缀对。从前缀输出h_0开始，窗口g=g_s:e会被以衰减更新的方式评估K次，同时保持配对帧和全局注意力；h_K进入不变的后缀和头中。当DPT特征缓存层位于窗口内时，第3.3节会并行更新辅助帧和全局缓存状态（f_c,j,q_c,j）（方程3，为了清晰省略）以确保密集头部读取与h_K保持一致。"
+ }
 }

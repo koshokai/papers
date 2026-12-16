@@ -3,26 +3,72 @@
  "t": "DEWM: Disentangling Physical Dynamics from Sensor Thresholds in Event-Based World Models for Robotic Manipulation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "事件世界模型",
-  "core": "DEWM 用像素计数来预测事件，通过交换相机因素来训练模型，预测未来步骤时不考虑相机设置",
-  "gain": "减少事件薄化和噪声漂移",
+  "core": "DEWM 用像素解耦事件计数与相机阈值，再通过解耦运动状态来预测未来步骤",
+  "gain": "减少 2.3-3.4 倍的未知阈值漂移",
   "kind": "新方法"
  },
  "about": {
-  "en": "We introduce EventManip, a manipulation dataset pairing five thresholds on the same robot motions at 100 and 1600 Hz alongside same-history action forks, and the Disentangled Event World Model (DEWM)."
+  "en": "We introduce EventManip, a manipulation benchmark pairing five contrast thresholds across identical 100 and 1600 Hz robot motions alongside shared-history counterfactual action branches, and propose the Disentangled Event World Model (DEWM)."
  },
- "abs_zh": "事件相机以毫秒级的速度捕捉机器人接触，而不会像帧相机那样产生运动模糊。然而，事件计数同样取决于相机灵敏度和物体速度：改变房间光线、表面反光或相机对比度阈值C会使同一个机器人推力要么变成模糊的轮廓，要么变成事件云。现有的事件世界模型在两种截然不同的方式上都出现了问题。预测从一个隐藏状态中提取的原始事件计数的模型将相机变化误认为是更快或更慢的运动，漂移在未见的阈值上，并错误判断动作；而完全放弃重建的模型则趋向于恒定预测。我们引入了EventManip数据集，该数据集配对了同一机器人动作在100和1600 Hz下的五个阈值，以及同一历史行动分支，以及解耦事件世界模型（DEWM）。DEWM仅使用实际触发的像素来缩放计数，通过在计数解码期间交换相机因素来训练配对阈值，使运动状态停止携带相机设置，并预测未来步骤而不携带相机因素，通过将旅行距离与方向分离来预测。在合成操作基准、真实Prophesee Gen3（EVIMO2）记录以及闭环ManiSkill3推压中，DEWM将未见阈值漂移减少了2.3-3.4倍（到100 Hz保留测试中的0.29 cm），将动作分支轨迹误差降低了8.15 cm（阈值偏移0.22 cm），将真实EVIMO2流中的事件稀释和噪声漂移减少了1.31-1.67 cm（0.3%的隐式偏移），并减少了闭环MPC跨阈值漂移23%-27%（92.2%的成功率）。我们的项目页面可以在这里找到：https://fateaxs.github.io/DEWM/.",
+ "abs_zh": "事件相机以毫秒级的时间分辨率捕捉快速的机器人接触，而不会像帧相机那样产生运动模糊。然而，事件率取决于传感器灵敏度和物理速度：环境光照、表面反射率或对比度阈值C的变化会使相同的机器人操作轨迹变成稀疏轮廓或密集事件云。现有的事件世界模型在两种对比性领域中都失败了。重建原始事件计数的模型将相机灵敏度与物体速度混淆，当未见阈值时漂移，并颠倒候选动作排名；而无重建方法则趋向于几乎恒定的预测。我们提出 EventManip 作为操作基准，配以五种对比阈值，同时共享历史的反事实动作分支，以及 Disentangled Event World Model (DEWM)。DEWM 在活跃细胞上归一化事件率，将共享阈值的潜在状态和物体边缘预测对齐，使预测和线性3D读取在相机灵敏度变化时保持稳定，添加跨视图交换计数预测以保留动作比较和突然阈值切换的精细运动线索，以及使用多尺度位移和方向损失从物理状态zt预测未来运动。在合成操作基准、真实Prophesee Gen3（EVIMO2）减薄和噪声测试以及闭环ManiSkill3推压中，DEWM将未见阈值漂移减少2.3至3.4倍（在保留的100Hz测试中降至0.29cm），将动作分支轨迹误差降低至8.15cm，阈值偏移0.22cm，减少事件减薄和噪声漂移至1.33至1.59cm，以及相对基线（92.2%的成功率）减少闭环控制漂移23%至27%。我们的项目页面可访问于https://fateaxs.github.io/DEWM/.",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method: Disentangled Event World Model (DEWM)",
+  "paras": [
+   {
+    "en": "DEWM starts from a simple physical observation: changing camera sensitivity alters how densely events fire, not how objects move, so predicted trajectories and linear 3D readouts should remain consistent across thresholds. Building on a recurrent latent world model (RSSM), DEWM separates each observation into a dynamics state z_t=(d_t,s_t) and a compact sensor factor u_t (Figures 3–4). Training uses only event streams and robot actions; during forecasting and planning, u_t is omitted so future trajectories evolve exclusively within z_t.",
+    "zh": "DEWM 从一个简单的物理观察出发：改变相机灵敏度会影响事件的密度变化，而不是物体的移动，因此预测的轨迹和线性三维读取应该在阈值变化时保持一致。在基于递归潜在世界模型（RSSM）的基础上，DEWM 将每个观察分为一个动态状态 \\(z_t=(d_t,s_t)\\) 和一个紧凑的传感器因子 \\(u_t\\)（如图 3-4 所示）。训练仅使用事件流和机器人动作；在预测和计划过程中，\\(u_t\\) 被省略，因此未来的轨迹仅在 \\(z_t\\) 内演化。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Active-Cell Event Rate Normalization",
+    "zh": "事件率活跃细胞归一化"
+   },
+   {
+    "en": "Disentangling Physical Motion from Camera Sensitivity",
+    "zh": "分离物理运动与相机敏感性"
+   },
+   {
+    "en": "Multi-Scale Displacement and Gated Directional Rollout ( L_roll)",
+    "zh": "多尺度位移和门控定向滚动生成（L_roll）"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We introduced EventManip and DEWM to keep event-based world models accurate when camera sensitivity changes.",
+   "zh": "我们提出 EventManip 和 DEWM，以保持基于事件的世界模型在相机灵敏度变化时的准确性。"
+  },
+  {
+   "en": "This confounding arises whenever ambient lighting, surface reflectance, or dynamic bias control alters event firing rates in practical perception. Because DEWM learns purely from event streams and robot actions without 3D object pose labels, the framework transfers naturally to manipulation under changing workspace lighting.",
+   "zh": "这种混淆在环境光照、表面反射或动态偏见控制改变实际感知中的事件触发率时就会出现。由于DEWM仅从事件流和机器人动作中学习，而无需3D对象姿态标签，因此该框架自然适用于在工作空间光照变化下的操作。"
+  },
+  {
+   "en": "Future Work. Three promising directions follow naturally.",
+   "zh": "未来工作。自然涌现出了三个有前景的方向。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 3,
+  "cap": "System Architecture of DEWM. During Training, rate-normalized paired streams enter shared encoder $E_{\\phi}$ and factorize into an aligned physical state $z_{t}=(d_{t},s_{t})$ and a sensor factor $u_{t}$ , supervised by edge-density decoder $D_{\\mathrm{geom}}(z_{t})$ and cross-swapped count decoder $D_{\\mathrm{cnt}}(z_{t},u_{t})$ . During Rollout / Inference, future predictions evolve open-loop from physical state $z_{t_{0}}$ alone ( $u_{t}$ excluded).",
+  "imgs": [
+   "https://arxiv.org/html/2612.09639v2/fig3_architecture.png"
+  ],
+  "cap_zh": "DEWM架构。在训练期间，速率归一化的配对流进入共享编码器E_phi，并在物理状态z_t=(d_t,s_t)和传感器因子u_t之间解耦。由几何边密度解码器D_geom(z_t)和交叉交换计数解码器D_cnt(z_t,u_t)监督。在 rollout/推理期间，未来的预测从物理状态z_t_0单独演化（排除u_t）。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Threshold–Velocity Confounding and the DEWM Solution. Left: Changing only the camera contrast threshold $C\\in[0.075,0.30]$ turns an identical 3D push into sparse contours or dense event clouds. Center: When rolling out candidate plans from physical state $z_{t_{0}}$ alone under unseen thresholds, DEWM keeps action branches (Continue, Hold) stable while coupled baselines drift ( $2.7\\times$ ). Right: Active-pixel rate scaling aligns event maps ( $\\rho_{t}$ ), paired cross-threshold disentanglement separates object shape ( $\\hat{g}_{t}$ ) from threshold counts ( $\\hat{n}^{(B)}$ ), and unseen 1600 Hz drift falls by $63\\%$ .",
+  "imgs": [
+   "https://arxiv.org/html/2612.09639v2/fig1_overview.png"
+  ],
+  "cap_zh": "阈值-速度混杂以及DEWM解决方案。左：仅改变相机对比度阈值Cin[0.075,0.30]，相同的3D推就会变成稀疏轮廓或事件云。中：在未见过的阈值下，仅基于物理状态z_t_0滚动候选计划时，DEWM保持动作分支（继续、保持）稳定，而耦合基线则漂移（2.7倍）。右：像素率缩放对齐事件图（ρ_t），配对跨阈值解纠缠分离对象形状（hatg_t）和阈值计数（hatn(B)），而未见过的1600 Hz漂移则减少63%。"
+ }
 }

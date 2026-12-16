@@ -3,26 +3,71 @@
  "t": "GeoAuto: Output-Level Geometry Supervision for Driving VLAs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶规划",
-  "core": "GeoAuto 用预测点云和场景流预测来监督输出级几何信息",
-  "gain": "在不增加推理延迟的情况下提高规划性能",
+  "task": "驾驶场景理解",
+  "core": "GeoAuto 用预测点云和场景流预测来监督输出级几何信息，再移除几何头",
+  "gain": "在 nuScenes 上无 ego 状态场景中，驾驶评分最高",
   "kind": "分析研究"
  },
  "about": {
   "en": "Vision-Language-Action (VLA) models bring the world knowledge of vision-language models (VLMs) to end-to-end autonomous driving, but they are pre-trained on 2D image-text alignment and encode little metric 3D structure."
  },
- "abs_zh": "视觉-语言-行动（VLA）模型将视觉-语言模型（VLMs）的世界知识带到了端到端的自动驾驶中，但它们是基于2D图像-文本对齐进行预训练的，并且编码了很少的度量3D结构。现有方法要么在输入级别提供几何信息，例如激光雷达或估计深度，要么在特征级别提供冻结3D基础模型的特征。然而，它们都存在两个问题：VLM接收几何信息而不是学习几何信息，外部几何信息仍然保留在推理循环中。GeoAuto则在输出级别监督几何信息：VLM预测从自身视觉标记中生成的度量点图，而占位专家预测类别无关的占位信息及其场景流。目标是在离线阶段从激光雷达和3D框构建的，训练后所有几何头都被移除，因此GeoAuto仍然是一个基于相机的VLA，具有其基础模型的输入和延迟。在我们的消融研究中，输出级别的监督在不增加推理成本的情况下提高了规划，而输入和特征级别的注入尽管增加了37-62%的延迟和几乎翻倍的内存使用，但未能提高规划。此外，输出级别的监督只有在目标是类别无关的并且其梯度到达完全训练的视觉编码器时才有效。GeoAuto在nuScenes中没有自车状态的情况下实现了最好的规划结果，在Bench2Drive中获得了最高的驾驶分数，在NAVSIM中获得了最高的PDMS。",
+ "abs_zh": "Vision-Language-Action (VLA)模型将视觉-语言模型（VLMs）的世界知识带到了端到端的自动驾驶中，但它们是基于2D图像-文本对齐进行预训练的，并且编码了很少的度量3D结构。现有方法要么在输入级别提供几何信息，例如激光雷达或估计深度，要么在特征级别提供冻结3D基础模型的特征。然而，它们都存在两个问题：VLM接收几何信息而不是学习它，且外部几何源仍然保留在推理循环中。GeoAuto则在输出级别监督几何信息：VLM预测来自自身视觉令牌的度量点图，而占位专家预测类别无关的占位信息及其场景流。目标是在离线阶段从激光雷达和3D框构建的，且在训练后移除了所有几何头，因此GeoAuto仍然是一个基于相机的VLA，具有其基础模型的输入和延迟。在我们的消融研究中，输出级别的监督在不增加推理成本的情况下改善了规划，而输入和特征级别的注入尽管增加了37-62%的延迟和几乎翻倍的内存使用率，但未能改善规划。此外，输出级别的监督只有在目标类别无关且其梯度到达完全训练的视觉编码器时才有效。GeoAuto在nuScenes中没有ego状态的情况下实现了最好的规划结果，在Bench2Drive中实现了最高的驾驶评分，在NAVSIM中实现了最高的PDMS。",
  "contrib": [],
  "method": {
-  "title": "",
+  "title": "Method",
   "paras": [],
-  "parts": []
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Geometry as Output",
+    "zh": "几何作为输出"
+   },
+   {
+    "en": "Point Map Supervision",
+    "zh": "点图监督"
+   },
+   {
+    "en": "Occupancy and Scene Flow",
+    "zh": "occupancy 和场景流"
+   },
+   {
+    "en": "Training Objective",
+    "zh": "训练目标"
+   },
+   {
+    "en": "Reinforcement Fine-Tuning",
+    "zh": "强化学习微调"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented GeoAuto, which improves the geometric understanding of a driving VLA by requiring it to predict geometry rather than receive it as input. GeoAuto trains the VLM to predict per-pixel point maps, a class-agnostic occupancy volume, and the scene flow of that volume from its own visual tokens. The geometry heads are removed after training, so the deployed model is a camera-only VLA with the same inference cost as its base model.",
+   "zh": "我们提出了GeoAuto，它通过要求VLA预测几何信息而非作为输入接收几何信息，来提高驾驶VLA的几何理解能力。GeoAuto训练VLM预测每个像素的点图、类别无关的体积占有率以及该体积的场景流，从其自身的视觉标记中。训练完成后，移除几何头，因此部署的模型是一个仅依赖相机的VLA，其推理成本与基础模型相同。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "Overview of GeoAuto. Three experts with separate weights interact through masked joint self-attention: the understanding expert (U) processes the image tokens, command, and ego status; the occupancy expert (O) processes $25\\times 25$ BEV occupancy queries and an ego query; and the action expert (A) denoises the trajectory by flow matching. In the block-causal mask (center), rows are queries, columns are keys, and $\\times$ marks blocked attention. During training, a point head predicts a per-pixel point map from the image tokens at layers 4, 14, and 24, while two further heads predict class-agnostic occupancy and its scene flow from the occupancy queries. Their gradients reach the vision encoder (pink). In the color wheel, hue encodes the direction of motion relative to the ego vehicle and brightness its magnitude over 0.5 s. Dashed components are used only during training; scissors mark where the geometry heads are removed.",
+  "imgs": [
+   "https://arxiv.org/html/2612.15210v1/GeoAuto_overview.png"
+  ],
+  "cap_zh": "GeoAuto的概览。三个具有不同权重的专家通过遮挡的联合自注意力交互：理解专家（U）处理图像标记、命令和自身状态；occupancy专家（O）处理25×25 BEV占用查询和自身查询；行动专家（A）通过流匹配去噪轨迹。在块因果遮挡（中心），行是查询，列是键，×标记被遮挡的注意力。在训练过程中，点头在第4、14和24层从图像标记预测每个像素的点图，同时两个额外的头从占用查询预测类别无关的占用及其场景流。它们的梯度到达视觉编码器（粉红色）。在色轮中，色调编码相对于自身车辆的运动方向，亮度编码0. 5秒内的运动强度。虚线部分仅在训练期间使用；剪刀标记几何头被移除的位置。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Where geometry enters a driving VLA. (a) Input-level methods feed LiDAR or estimated depth into the VLM. (b) Feature-level methods inject the features of a frozen 3D foundation model. Both keep an external geometry source in the inference loop, and the VLM receives geometry rather than learning it. (c) GeoAuto supervises geometry at the output level: during training, the VLM must predict 3D geometry (here, a per-pixel point map) from its own image tokens, which makes these tokens geometry-aware. The prediction heads are then removed, so GeoAuto remains camera-only. “No extra cost” refers to inference latency and memory.",
+  "imgs": [
+   "https://arxiv.org/html/2612.15210v1/GeoAuto_fig1.png"
+  ],
+  "cap_zh": "几何进入驱动的视觉-语言模型。(a) 输入级方法将激光雷达或估计深度输入到视觉-语言模型中。(b) 特征级方法注入冻结的3D基础模型的特征。两者都在推理循环中保留外部几何源，视觉-语言模型接收几何信息而非学习几何信息。(c) GeoAuto在输出级别监督几何信息：在训练过程中，视觉-语言模型必须从自身的图像标记中预测3D几何信息（这里是一个像素点图），这使得这些标记具有几何意识。然后移除预测头，因此GeoAuto仅限于相机。“无额外成本”指的是推理延迟和内存。"
+ }
 }

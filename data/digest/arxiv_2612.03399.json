@@ -3,26 +3,81 @@
  "t": "FFSeg: Freeze-and-Fuse for Remote Sensing Reasoning Segmentation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像分割",
-  "core": "FFSeg 方法将 SAM 的多尺度输出软融合，再通过 VLM 重新提示，最后合并得到最终掩码",
-  "gain": "在 EarthReason 数据集上超越最强基线",
+  "core": "ScaleFuse 用多尺度融合方法软融合SAM的多个输出，DualLook 用冻结的几何 VLM 在全图和放大区域重新提示",
+  "gain": "在 EarthReason 数据集上超越最强基线，同时在零样本评估中转移到三个引用遥感数据集",
   "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we propose FFSeg, a plug-and-play module for prompt prediction methods."
  },
- "abs_zh": "本文提出了一种名为FFSeg的插件式模块，用于提升基于提示的预测方法。首先，ScaleFuse模块在问题条件约束下软融合SAM的多个输出，生成一个可以信任不同尺度不同区域的置信图。其次，DualLook模块在全图像和裁剪块上重新提示一个冻结的几何VLM，并通过一个带门控的SoftFuse头将ScaleFuse的置信图与修订的分支合并成最终的掩码。将FFSeg插件到基于提示的预测方法中，FFSeg在EarthReason数据集上提升了这些主机的表现，在每个指标上超越了最强的基线，同时提升了视觉问答（VQA）而不是使其恶化，并在三个参照的遥感数据集上的零样本评估中表现良好。代码可在https://github.com/zhangyifan25/FFSeg获取。",
- "contrib": [],
+ "abs_zh": "本文提出了一种名为FFSeg的模块，用于提升基于提示的方法。首先，ScaleFuse模块软融合了SAM在问题条件下的多个输出，生成一个可以信任不同尺度的不同区域的置信图。其次，DualLook模块在全图像和裁剪的放大视图上重新提示冻结的几何VLM，并通过软融合头将ScaleFuse的置信图与修订的分支合并为最终的掩码。将FFSeg插件到基于提示的方法中，FFSeg在EarthReason数据集上提升了这些主机，同时在每个指标上超越了最强的基线，而不会降低视觉问答（VQA），并且在三个参照的遥感数据集上的零样本评估中表现良好。代码可在https://github.com/zhangyifan25/FFSeg获取。",
+ "contrib": [
+  {
+   "en": "We propose FFSeg, a plug-and-play framework aimed at recovering the multi-scale evidence that SAM already provides, which composes SAM’s hypotheses and revises the composition with a second look.",
+   "zh": "我们提出 FFSeg，一个旨在恢复 SAM 已经提供的多尺度证据的即插即用框架，该框架将 SAM 的假设组合起来，并通过第二次审视来修订组合。"
+  },
+  {
+   "en": "We introduce ScaleFuse, which learns question-conditioned soft fusion over SAM’s multiple outputs, so that every scale SAM offers contributes to the final mask.",
+   "zh": "我们提出 ScaleFuse，它学习在 SAM 的多输出上进行软融合，使得 SAM 提供的每个尺度贡献到最终的掩膜中。"
+  },
+  {
+   "en": "We introduce DualLook, which re-prompts a frozen geometry VLM on full and zoomed views and composes all branches through a gated SoftFuse head.",
+   "zh": "我们提出 DualLook，它在全视图和缩放视图上重新提示冻结的几何 VLM，并通过一个带门控的 SoftFuse 头组合所有分支。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given an RGB image IinR3×H_0×W_0 of height H_0 and width W_0, and a free-form question Q, FFSeg outputs a binary segmentation mask. Our framework is illustrated in Fig. 2. We freeze the host’s geometry VLM frontend and the SAM2 decoder, and train two fusion networks on top, f_B for ScaleFuse and f_star for the SoftFuse head inside DualLook. DualLook also re-prompts the frozen VLM for a second look. All spatial maps are resized to a square canvas of size H×W with H=W=840. The predicted mask is then mapped back to H_0×W_0 by bilinear interpolation for evaluation against the original ground truth resolution.",
+    "zh": "给定一个RGB图像I∈R3×H0×W0，高度为H0，宽度为W0，以及一个自由形式的问题Q，FFSeg输出一个二值分割掩码。我们的框架如图2所示。我们冻结了主机的几何VLM前端和SAM2解码器，并在它们之上训练两个融合网络，f_B用于ScaleFuse，f_star用于DualLook内部的SoftFuse头。DualLook还会重新提示冻结的VLM进行第二次查看。所有空间图都调整为边长为H×W的正方形画布，H=W=840。然后将预测的掩码通过双线性插值映射回H0×W0，以评估其与原始真值分辨率的匹配情况。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "ScaleFuse",
+    "zh": "ScaleFuse"
+   },
+   {
+    "en": "DualLook",
+    "zh": "DualLook"
+   },
+   {
+    "en": "Training protocol",
+    "zh": "训练协议"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "In this work, we introduced FFSeg, a plug-and-play module that turns a host reasoner’s prompt predictions into a final mask while leaving both the language frontend and SAM untouched. Instead of committing to one scale, ScaleFuse learns where each of SAM’s multi-scale outputs can be trusted for the given question. DualLook then looks again, zooming into the fused support and re-prompting the geometry VLM, so small or partially covered targets that a single pass misses can still be recovered.",
+   "zh": "本文，我们提出了一种插件式模块FFSeg，它将主机推理器的提示预测转换为最终掩码，同时保留前端语言和SAM。而不是固定一个尺度，ScaleFuse学习每个SAM多尺度输出在给定问题上可以信赖的地方。DualLook再次查看，放大融合支持，重新提示几何VL\nM，因此主机推理器单次扫描未能捕捉到的小目标或部分覆盖的目标仍然可以恢复。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "Overview of FFSeg. Inference proceeds in three steps: Step 1 A frozen geometry frontend proposes prompts and SAM2 expands them into multi-scale masks, which ScaleFuse soft-fuses under question conditioning. Step 2 DualLook revises prompts on the full image and a zoomed crop, decoded again by SAM2. Step 3 A SoftFuse head within DualLook composes all branches into the final mask.",
+  "imgs": [
+   "https://arxiv.org/html/2612.03399v1/fig_pipeline.png"
+  ],
+  "cap_zh": "FFSeg概述。推理分为三步：第一步，冻结几何前端提出提示并使用SAM2将其扩展为多尺度掩码，然后在问题条件约束下进行软融合。第二步，DualLook在全图像和裁剪块上修订提示，并再次由SAM2解码。第三步，DualLook中的SoftFuse头将所有分支组合成最终掩码。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Reasoning segmentation paradigms. (a) Embedding prediction via a [SEG] token and decoder. (b) Mask-token prediction with discrete mask tokens. (c) Prompt prediction for a frozen SAM. (d) FFSeg performs multi-scale fusion with a second look on top of prompt prediction.",
+  "imgs": [
+   "https://arxiv.org/html/2612.03399v1/fig_teaser.png"
+  ],
+  "cap_zh": "基于推理分割的范式。(a) 通过[SEG]标记和解码器进行嵌入预测。(b) 使用离散掩码标记进行掩码预测。(c) 对冻结的SAM进行提示预测。(d) FFSeg在提示预测之上进行多尺度融合。"
+ }
 }

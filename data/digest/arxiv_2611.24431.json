@@ -3,26 +3,53 @@
  "t": "Let a Small Model Read First: Faster Prefill for Long Interleaved Image-Text Inputs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "预填充",
-  "core": "SkimPrefill 用小混合模型读取整个输入，再用一个早期层的注意力头进行排名",
+  "core": "SkimPrefill 用小混合模型读取整个输入，直到早期层，图像分辨率减半",
   "gain": "",
   "kind": "新方法"
  },
  "about": {
   "en": "Based on these findings, we propose SkimPrefill, which lets the small hybrid model read the whole input first, up to that early layer, with images at half resolution."
  },
- "abs_zh": "视觉-语言模型（VLMs）可以回答关于长交错输入的问题，如多页文档和数百张图片的集合，但它们启动较慢：对于大约100K个标记的输入，预填充的第一输出标记通常需要大部分等待时间。一种常见的方法是通过评分输入中的标记，或者使用与目标模型大小相同的较小模型先写一个答案来修剪输入。然而，这种评分花费了修剪节省的时间。我们发现一个问题的证据存在于几个完整的单位（图像或段落）中，而一个小型混合模型在早期层的一个注意力头中找到它们，即使分辨率仅为一半。基于这些发现，我们提出SkimPrefill，让小型混合模型首先读取整个输入，直到早期层，图像分辨率减半。小型混合模型（Qwen3.5-0.8B）的大部分层以线性时间运行，因此这个过程很短。SkimPrefill然后根据这个头对每个单位进行排名，并将目标作为普通更短的提示给出。一个未训练的选器服务于不同模型家族的目标。在128K标记的MMLongBench上进行了广泛的实验，使用了19个五种任务类型的数据集，显示了SkimPrefill的有效性。保留输入标记的10%，SkimPrefill将Qwen3.5-9B、Gemma-4-12B和Qwen3-VL-32B的预填充速度提高了3.7倍、11.6倍和8.2倍，同时保持了它们的平均准确性。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）可以回答关于长交错输入的问题，如多页文档和数百张图片的集合，但它们启动较慢：对于大约100K个标记的输入，预填充需要大部分等待时间来生成第一个输出标记。一种常见的方法是通过将输入中的标记评分，或者使用与目标模型相同家族的小模型来生成答案。然而，这种评分花费了节省时间的大部分时间。我们发现一个问题的证据存在于几个完整的单位（图像或段落）中，而一个小的混合模型在早期层的一个注意力头中找到它们，即使分辨率仅为一半。基于这些发现，我们提出SkimPrefill，让小的混合模型首先读取整个输入，直到早期层，图像分辨率减半。小的混合模型（Qwen3.5-0.8B）的大部分层运行在线性时间内，因此这个过程很短。SkimPrefill然后根据这个头对每个单位进行排名，并将目标的前几个单位作为普通更短的提示。一个未训练的选择器服务于不同模型家族的目标。在128K标记的MMLongBench上进行了广泛的实验，使用了19个五种任务类型的数据集，显示了SkimPrefill的有效性。在保留输入10%的标记的情况下，SkimPrefill将Qwen3.5-9B、Gemma-4-12B和Qwen3-VL-32B的预填充速度分别提高了3.7倍、11.6倍和8.2倍，同时保持了它们的平均准确性。",
+ "contrib": [
+  {
+   "en": "We propose SkimPrefill, which gives the target the whole images and paragraphs that the head above ranks highest as an ordinary, shorter prompt, so one selector serves targets of different families without training.",
+   "zh": "我们提出SkimPrefill，它给头部排名最高的图像和段落作为普通且较短的提示，从而使一个选择器能够为不同家族的目标服务，而无需训练。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "SkimPrefill lets a small hybrid model read the whole input before the target does. The selector runs up to an early full-attention layer, scores every image and paragraph with one head there, and passes the highest-scoring units, as a whole, to the target as an ordinary, shorter prompt.",
+    "zh": "SkimPrefill 让一个小的混合模型在目标模型开始之前读取整个输入。选择器运行到一个早期的全注意力层，用那里的一个头对每张图片和段落进行评分，然后将得分最高的单元格作为一个普通的较短提示传递给目标模型。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "概述"
+   },
+   {
+    "en": "Selecting the input with a small hybrid model",
+    "zh": "选择小混合模型作为输入"
+   },
+   {
+    "en": "Passing whole units to targets of different families",
+    "zh": "将整个单位传递给不同家族的目标"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented SkimPrefill, which builds on the finding that the evidence for a question lies in a few whole units. A small hybrid model reads the input up to an early layer and ranks its units with one attention head of that layer; the target then prefills only the top-ranked units.",
+   "zh": "我们提出了SkimPrefill，该模型基于一个发现，即问题的答案存在于几个完整的单元中。一个小的混合模型读取输入直到早期的某一层，并使用该层中的一个注意力头对这些单元进行排名；然后目标仅填充排名靠前的单元。"
+  }
+ ],
+ "limits": []
 }

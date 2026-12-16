@@ -3,26 +3,89 @@
  "t": "Selective, Regularized, and Calibrated: Harnessing Vision Foundation Models for Cross-Domain Few-Shot Semantic Segmentation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "跨域少样本语义分割",
-  "core": "HERA 用 HLS 选择最合适的 VFM 层，PGR 优化选择层的交互，PAC 校准像素预测",
-  "gain": "超过 4.1 mIoU 的提升",
-  "kind": "新方法"
+  "core": "HERA 用 HLS 选择最合适的 VFM 层，PGR 通过先验引导正则化选择的表示，PAC 将选择的表示与细化的交互图结合进行像素级校准",
+  "gain": "超过 4.1 mIoU 的性能提升",
+  "kind": "分析研究"
  },
  "about": {
   "en": "To address these issues, we propose Hierarchical Exemplar Representation Adaptation (HERA), a three-stage select-regularize-calibrate VFM-based segmentation framework that learns effectively from limited labels and adapts to novel domains without source-data retraining."
  },
- "abs_zh": "视觉基础模型（VFMs）在各种视觉任务中都取得了强大的性能。然而，将VFMs应用于跨域少量样本分割（CD-FSS）仍然具有挑战性，CD-FSS需要在域变化下仅使用少量标注示例分割新类别的对象。挑战主要由两个因素驱动：（1）相对于VFMs预训练的规模，每个新类别的标注示例有限，使得模型在重新训练时容易过拟合；（2）在预训练期间未充分代表目标域的变化，导致跨域不一致和层间敏感性。为了解决这些问题，我们提出了一种基于三阶段选择-正则化-校准的VFMs分割框架——HERA，该框架能够在有限的标注示例下学习，并在不重新训练源数据的情况下适应新域。首先，我们设计了层次层选择（HLS）来使用数据依赖的示例转移风险（ETR）计算每个候选层的最信息层进行适应性识别。然后，通过先验引导的正则化（PGR）正则化选择的表示，产生良好的局部信号以供后续阶段使用。此外，像素级自适应校准（PAC）将选择的表示与精炼的交互图结合起来进行像素级预测校准，产生一致的掩码。这些阶段共同形成了一个层次选择-正则化-校准管道，引导冻结的VFMs特征在新域中，而在测试时间微调少于2.7%的参数。广泛的实验表明，HERA在多个CD-FSS基准上超过了最先进的方法，超过4.1 mIoU。",
- "contrib": [],
+ "abs_zh": "视觉基础模型（VFMs）在各种视觉任务中取得了强大的性能。然而，将VFMs应用于跨领域少量样本分割（CD-FSS）仍然具有挑战性，该任务在领域偏移下仅使用少量标注示例分割新类别的对象。挑战主要由两个因素驱动：（1）相对于VFMs预训练的规模，每个新类别的标注示例有限，导致模型在重新训练时容易过拟合；（2）在预训练期间未充分代表目标领域的变化，导致跨领域不一致和层间敏感性。为解决这些问题，我们提出了一种基于三阶段选择-正则化-校准的VFMs分割框架——HERA，该框架从有限的标注中有效地学习，并在不重新训练源数据的情况下适应新领域。首先设计了层次层选择（HLS），使用针对每个候选层计算的数据依赖示例转移风险（ETR）来适应性地识别最有信息的VFMs层。然后，通过先验引导的正则化（PGR）正则化选择的表示之间的交互，产生良好的局部信号以供后续阶段使用。此外，像素级自适应校准（PAC）将选择的表示与精炼的交互图结合起来进行像素级预测校准，产生一致的掩码。这些阶段共同形成了一个层次选择-正则化-校准管道，引导冻结的VFMs特征在新领域，而在测试时间微调少于2.7%的参数。广泛的实验表明，HERA在多个CD-FSS基准上超过最先进的方法超过4.1 mIoU。",
+ "contrib": [
+  {
+   "en": "We present HERA, a source-free test-time adaptation framework for CD-FSS with VFMs that organizes adaptation as select, regularize, and calibrate, keeps the backbone frozen while fine-tuning less than 2.7% of parameters at test time in a lightweight manner.",
+   "zh": "我们提出 HERA，一种用于 CD-FSS 的 VFMs 源自由测试时间适应框架，它将适应组织为选择、正则化和校准，并在轻量级方式下以不到 2.7% 的参数量在测试时间微调主干网络。"
+  },
+  {
+   "en": "We introduce Hierarchical Layer Selection (HLS), driven by a data-dependent Exemplar Transfer Risk (ETR), which selects the lowest-risk layer per episode from a few labeled supports and cached forward activations, thereby localizing adaptation to a small parameter subset.",
+   "zh": "我们提出了一种基于数据依赖的示例转移风险（ETR）驱动的层次层选择（HLS）方法，该方法从少量标注的支持和缓存的前向激活中选择每个episode的风险最低的层，从而将适应性局部化到一个较小的参数子集。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Cross-domain few-shot segmentation (CD-FSS) follows an episodic K -shot protocol: given a support–query set, models trained on source domains are evaluated on target domains with disjoint label spaces. Leveraging vision foundation models (VFMs) is attractive. However, under distribution shift, per-episode alignment between support and query becomes unstable, causing errors to cascade from representation to prediction. In addition, VFM transferability varies across layers, and local interactions remain noisy.",
+    "zh": "跨域少样本分割（CD-FSS）遵循周期性K-shot协议：给定支持-查询集，源域训练的模型在目标域上评估，目标域的标签空间不重叠。利用视觉基础模型（VFMs）是很有吸引力的。然而，在分布偏移下，支持集和查询集之间的每期对齐变得不稳定，导致从表示到预测的错误累积。此外，VFMs的可转移性在各层之间不同，局部交互仍然嘈杂。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Architecture Overview",
+    "zh": "架构概述"
+   },
+   {
+    "en": "Hierarchical Layer Selection",
+    "zh": "层级选择的层次结构"
+   },
+   {
+    "en": "Layerwise variability under shift",
+    "zh": "层间变异在移 shift 下"
+   },
+   {
+    "en": "Per-Episode Layer Selection",
+    "zh": "每期层选择"
+   },
+   {
+    "en": "Two-Stage Selection with Lightweight TTA",
+    "zh": "两阶段选择与轻量级TTA"
+   },
+   {
+    "en": "Prior Guided Regularization",
+    "zh": "基于先验引导的正则化"
+   },
+   {
+    "en": "Pixelwise Adaptive Calibration",
+    "zh": "像素级自适应校准"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We identify layer-wise transferability variation and noisy head-level interactions under domain shift, rather than limited representational capacity, as the key bottlenecks when applying VFMs to CD-FSS. We introduce Hierarchical Exemplar Representation Adaptation (HERA), a three-stage select-regularize-calibrate VFM-based segmentation framework that learns effectively from limited labels and adapts to novel domains without source-data retraining.",
+   "zh": "我们识别出在领域偏移下，层间转移可变性和头部噪声级交互作为将VFMs应用于CD-FSS时的关键瓶颈，而非有限的表示能力。我们提出了一种基于三层选择-正规化-校准的HERA（Hierarchical Exemplar Representation Adaptation）分割框架，该框架能够从有限的标签中有效学习，并在无需源数据重新训练的情况下适应新的领域。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "HERA architecture. Hierarchical Layer Selection (HLS) estimates the leave-one-out layer risk $\\mathcal{R}_{\\mathrm{layer}}$ and routes each episode to $\\ell^{\\star}$ , chosen from a single layer $\\ell_{\\mathrm{single}}$ or a local-fusion candidate $\\ell_{\\mathrm{fusion}}$ . At $\\ell^{\\star}$ , Prior Guided Regularization (PGR) calibrates self-attention with entropy-gated Gaussian priors, and Pixelwise Adaptive Calibration (PAC) adds residual logits $\\ell_{\\mathrm{sim}},\\ell_{\\mathrm{attn}},\\ell_{\\mathrm{img}}$ that are fused with the base logit in a select–regularize–calibrate hierarchy. $\\mathcal{L}$ , $\\mathcal{U}$ , and $\\mathcal{H}$ are the numbers of layers, fusion candidates, and attention heads.",
+  "imgs": [
+   "https://arxiv.org/html/2605.19340v1/x2.png"
+  ],
+  "cap_zh": "HERA 架构。层次层选择（HLS）估计留出一层的风险 \\( R_{\\text{layer}} \\) 并将每个会话路由到 \\( \\ell^* \\)，选择自一层 \\( \\ell_{\\text{single}} \\) 或局部融合候选 \\( \\ell_{\\text{fusion}} \\) 的一个。在 \\( \\ell^* \\)，先验引导校正（PGR）使用熵门的高斯先验校正自注意力，而像素级自适应校正（PAC）在选择-校正-校准层次中添加与基础 logits 融合的残差 logits。\\( L \\)、\\( U \\) 和 \\( H \\) 分别表示层的数量、融合候选的数量和注意力头的数量。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Scarce labels and target domain shift co-occur in CD-FSS, making VFMs fragile in deployment. Retraining tends to overfit and misalign representations, thereby destabilizing support–query correspondence. Our method HERA, a three-stage select-regularize-calibrate framework, adapts a frozen VFM at test time with only limited labeled exemplars and no source data, achieving state-of-the-art performance.",
+  "imgs": [
+   "https://arxiv.org/html/2605.19340v1/x1.png"
+  ],
+  "cap_zh": "稀缺标签和目标域偏移在CD-FSS中共存，使得VFMs在部署时脆弱。重新训练往往会过度拟合并使表示失配，从而破坏支持-查询对应关系。我们的方法HERA是一种三阶段选择-正则化-校准框架，在测试时仅使用少量标记示例和无源数据冻结的VFMs进行适应，实现了最先进的性能。"
+ }
 }

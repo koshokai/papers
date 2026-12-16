@@ -3,26 +3,77 @@
  "t": "NullTok: empirical-null token selection for training-free long video understanding",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "NULLTOK 用 64 组无关控制查询构建每个 patch 的实证空分布，再通过 Monte Carlo p 值筛选候选 token",
-  "gain": "在 64 全帧等效下，性能优于基线",
+  "task": "视频摘要",
+  "core": "NULLTOK 用 64 组无关控制查询构建每个片段的实证空分布，再通过 Monte Carlo p 值校准目标相关性",
+  "gain": "在 64 全帧等效下，性能优于所有基线",
   "kind": "分析研究"
  },
  "about": {
-  "en": "In this paper, we study this problem from the perspective of assessing the spatiotemporal distribution of query-specific evidence and propose a novel and training-free approach termed NULLTOK."
+  "en": "In this paper, we study this problem from the perspective of assessing the spatiotemporal distribution of query specific evidence and propose a novel and training-free approach termed NULLTOK."
  },
- "abs_zh": "长视频理解仍然是现有多模态大型语言模型（MLLMs）面临的一大挑战，主要原因在于长视频中累积了大量的视觉标记。目前，帧选择和标记选择是解决这一问题的两种主要范式，两者都旨在选择相关视觉信息以形成紧凑的输入供 MLLMs 使用。一种自然的方法是通过在剪枝标记之前选择帧来结合这两种范式，但帧级相关性估计的噪音会导致不可逆的证据损失。本文从评估查询特定证据的空间时间分布的角度研究了这一问题，并提出了一种新的、无需训练的方法，称为 NULLTOK。对于所有帧中的每个补丁，我们从 64 个组匹配的无关控制查询中构建经验零分布，捕捉在不存在目标特定证据的情况下预期的分数。目标亲和力与这些相同位置的参考进行校准，以生成右尾蒙特卡洛 p 值，这些 p 值在条件交换可性假设下是离散的超均匀分布。校准筛选和高召回语义护盾产生候选标记，用于确定性视觉去重和联合空间时间预算分配。为了验证 NULLTOK，我们将它应用于两种代表性的 MLLMs，并在一组视频基准上进行了广泛的实验。实验结果证明了在视觉标记预算有限的情况下其有效性。例如，在冻结的 LLaVA-Video-7B 和 Qwen3-VL-8B 基础架构下，分别在 64 全帧等效（FFE）的限制下，Video-MME 上的性能达到 65.81% 和 68.85%，无需字幕或音频。这些结果在相同的预算下，分别在两种基础架构上优于所有评估的基础线。代码可在 https://github.com/potato-kitty/NullTok 处获得。",
- "contrib": [],
+ "abs_zh": "长视频理解对现有多模态大型语言模型（MLLMs）来说仍然是一个艰巨的挑战，主要原因在于长视频中累积了大量的视觉标记。目前，帧选择和标记选择是解决这一问题的两种主要范式，两者都旨在选择相关视觉信息以形成紧凑的输入供 MLLMs 使用。一种自然的方法是通过在剪枝标记之前选择帧来结合这两种范式，但帧级相关性估计的噪音会导致不可逆的证据损失。本文从评估查询特定证据的空间时间分布的角度来研究这一问题，并提出了一种新的、无需训练的方法，称为 NULLTOK。对于所有帧中的每个补丁，我们从 64 组匹配的无关控制查询中构建一个经验零分布，以捕捉在不存在目标特定证据的情况下预期的得分。目标亲和力通过与相同位置的参考进行校准，以获得右尾蒙特卡洛 p 值，这些 p 值在条件交换可性假设下是离散的超均匀分布。经过校准的筛选和高召回语义守卫产生候选标记，用于确定性视觉去重和联合空间时间预算分配。为了验证 NULLTOK，我们将其应用于两种代表性的 MLLMs，并在一组视频基准上进行了广泛的实验。实验结果表明，在视觉标记预算有限的情况下，其有效性。例如，在冻结的 LLaVA-Video-7B 和 Qwen3-VL-8B 主干上，分别在 64 全帧等效（FFE）的预算下，它在 Video-MME 上实现了 65.81% 和 68.85%，而无需字幕或音频。这些结果在相同的预算下，分别在两个主干上优于所有评估的基础线。代码可在 https://github.com/potato-kitty/NullTok 处获得。",
+ "contrib": [
+  {
+   "en": "We introduce NullTok, a training-free input compressor that constructs this reference directly from the target video.",
+   "zh": "我们提出 NullTok，一种无需训练的输入压缩器，它直接从目标视频构建参考。"
+  },
+  {
+   "en": "We introduce same-video, same-position empirical-null calibration for query-conditioned token screening, with a finite-sample guarantee under conditional exchangeability and a clearly specified scope.",
+   "zh": "我们提出了一种基于条件交换可保证的同一视频、同一位置的同态零样本校准方法，用于查询条件下的标记筛选，并在条件可交换性下保证有限样本数，并明确指定其适用范围。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given V, b_0, and a token budget K, NullTok assesses all sampled tokens before budget allocation, as shown in Figure 1. The question and options are decomposed into semantic groups (a), and the target and B=64 group-matched controls are scored at identical coordinates using frozen embeddings (b). Local empirical-null calibration and a high-recall semantic guard yield candidates C. Deterministic visual deduplication produces per-frame sets D_t, followed by joint frame-token allocation to select (c). Selected model-native tokens are serialized for the unchanged Video LLM.",
+    "zh": "给定 V、b_0 和一个 token 预算 K，NullTok 在预算分配之前评估所有采样 token，如图 1 所示。问题和选项被分解为语义组（a），目标和 B=64 组匹配的控制在相同坐标上使用冻结嵌入进行评分（b）。局部经验零校准和高召回语义守卫产生候选 C。确定性的视觉去重产生每帧集 D_t，然后联合帧-token 分配以选择（c）。选择的模型原生 token 会被序列化以供不变的 Video LLM 使用。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Query conditioned token statistics",
+    "zh": "查询条件下的标记统计"
+   },
+   {
+    "en": "Empirical-null calibration",
+    "zh": "经验零假设校准"
+   },
+   {
+    "en": "Semantic seeds and visual deduplication",
+    "zh": "语义种子与视觉去重"
+   },
+   {
+    "en": "Unified spatiotemporal allocation",
+    "zh": "统一的空间-时间分配"
+   },
+   {
+    "en": "Sparse serialization",
+    "zh": "稀疏序列化"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We present NullTok, a training-free framework that treats frame selection and token pruning as a unified problem of evidence assessment and budget allocation. By calibrating query-token affinities against same-position empirical controls before selection, the framework allows evidence from all tokens to compete within a shared visual budget. Deterministic redundancy reduction and joint spatiotemporal allocation then turn these local assessments into a compact input for a frozen Video LLM.",
+   "zh": "我们提出 NullTok，一个无需训练的框架，将帧选择和标记修剪统一为一个证据评估和预算分配的问题。通过在选择前将查询标记亲和力校准为同一位置的实证控制，该框架允许所有标记的证据在共享的视觉预算内竞争。随后的确定性冗余减少和联合时空分配将这些局部评估转化为一个冻结的 Video LLM 的紧凑输入。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "teaser": {
+  "num": 1,
+  "cap": "Method schematic of NullTok. Target and control queries are evaluated on identical video coordinates. Calibration precedes deterministic redundancy reduction and joint spatiotemporal selection.",
+  "imgs": [
+   "https://arxiv.org/html/2611.23881v2/figure1.png"
+  ],
+  "cap_zh": "NullTok 的方法示意图。目标查询和控制查询在相同的视频坐标上进行评估。校准先于确定性冗余减少和联合时空选择。"
+ }
 }

@@ -3,26 +3,77 @@
  "t": "QuantVLA: Scale-Calibrated Post-Training Quantization for Vision-Language-Action Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言动作模型量化",
-  "core": "QuantVLA 采用选择性量化布局，将语言主干和DiT中的所有线性层整数化，同时保持注意力投影为浮点数，以保持原操作顺序",
-  "gain": "在LIBERO上超过全精度基线，量化组件相对节省70%内存",
+  "core": "QuantVLA 采用选择性量化布局，将语言主干和DiT中的所有线性层整数化，同时保持注意力投影为浮点数，以保留原始操作顺序",
+  "gain": "在LIBERO上代表模型中超过全精度基线任务成功率，量化组件相对节省约70%内存",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these bottlenecks, we introduce QuantVLA, a training-free post-training quantization (PTQ) framework that, to our knowledge, is the first PTQ approach for VLA systems and the first to successfully quantize a diffusion transformer (DiT) action head."
  },
- "abs_zh": "Vision-language-action (VLA)模型将感知、语言和控制统一起来，用于具身智能体，但其在实际部署中面临显著挑战，主要是由于计算和内存需求的迅速增加，尤其是在模型扩展到更长的时间范围和更大的主干网络时。为解决这些瓶颈，我们引入了QuantVLA，这是一种无训练的后训练量化（PTQ）框架，据我们所知，这是针对VLA系统的第一种PTQ方法，也是首次成功量化扩散变换器（DiT）动作头的PTQ方法。QuantVLA包含三个缩放校准组件：（1）一种选择性量化布局，它将语言主干和DiT中的所有线性层整数化，同时保持注意力投影在浮点数中以保留原始操作序列；（2）一种轻量级的每头缩放机制，注意力温度匹配，它稳定注意力对数，并在推理时折叠到去量化尺度中；（3）输出头平衡，一种每层的残差接口校准，以缓解后投影能量漂移。该框架不需要额外的训练，只使用一个小的无标签校准缓冲区，并支持低比特权重和激活的整数内核，同时保持架构不变。在LIBERO上的代表VLA模型上，QuantVLA在任务成功率上超过全精度基线，量化组件上实现约70%的相对内存节省，为在严格计算、内存和功耗约束下实现可扩展的低比特具身智能提供了实用途径。",
- "contrib": [],
+ "abs_zh": "Vision-language-action (VLA)模型将感知、语言和控制统一起来，用于 embodied agents，但面临显著的挑战，尤其是在模型规模扩大到更长的时间范围和更大的主干网络时，计算和内存需求急剧增加。为解决这些瓶颈，我们提出QuantVLA，一种无需训练的后训练量化（PTQ）框架，据我们所知，这是针对VLA系统和成功量化扩散变换器（DiT）动作头的首个PTQ方法。QuantVLA包含三个可缩放组件：（1）一种选择性量化布局，它将语言主干和DiT中的所有线性层整数化，同时保持注意力投影为浮点数以保留原始操作序列；（2）一种轻量级的每头缩放机制，注意力温度匹配，它稳定注意力对数，并在推理时折叠到去量化尺度中；（3）输出头平衡，一种每层的残差接口校准，以缓解后投影能量漂移。该框架无需额外训练，仅使用一个小的未标记校准缓冲区，并支持低比特权重和激活的整数内核，同时保持架构不变。在LIBERO上的代表VLA模型上，QuantVLA超过全精度基线的任务成功率，量化组件大约实现70%的相对内存节省，为在严格计算、内存和功率约束下实现可扩展的低比特 embodied智能提供了一条实用途径。",
+ "contrib": [
+  {
+   "en": "We propose QuantVLA, the first rotation-based, training-free PTQ framework for VLA models, achieving state-of-the-art performance under low-precision inference while enabling substantial memory savings under low-precision deployment.",
+   "zh": "我们提出 QuantVLA，第一个基于旋转的无训练正则化框架，用于 VLA 模型，能够在低精度推理下达到最先进的性能，同时在低精度部署下实现显著的内存节省。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We study Vision–Language–Action (VLA) systems whose action head is a Diffusion Transformer (DiT). At each control step, a short history of RGB frames is embedded via a pretrained vision encoder, such as SigLIP2 or DINOv2, to produce image tokens. Concurrently, the natural language instruction is tokenized and embedded by a pretrained language backbone. The visual and textual tokens are projected into a shared transformer space, where attention merges perception with the instruction context to form a task-conditioned representation F_VL.",
+    "zh": "我们研究了包含视觉-语言-行动（VLA）系统动作头的扩散变换器（DiT）的系统。在每个控制步骤中，通过预训练的视觉编码器，如SigLIP2或DINOv2，将一段RGB帧的历史嵌入到图像标记中。同时，自然语言指令被标记化并嵌入到预训练的语言主干中。视觉标记和文本标记被投影到共享的变换器空间中，在该空间中，注意力将感知与指令上下文合并，形成任务条件的表示F_VL。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries on Diffusion-based VLA Models",
+    "zh": "扩散为基础的VLA模型的初步概述"
+   },
+   {
+    "en": "Post-Training Quantization Setup and Emergent DiT Sensitivity",
+    "zh": "后训练量化设置和新兴DiT敏感性"
+   },
+   {
+    "en": "DuQuant Reparameterization.",
+    "zh": "DuQuant 重参数化。"
+   },
+   {
+    "en": "Challenges in Implementing Quantization for VLA",
+    "zh": "实现量化对于VLA的挑战"
+   },
+   {
+    "en": "QuantVLA Framework",
+    "zh": "QuantVLA框架"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We present QuantVLA, the first PTQ framework for VLA models that surpasses full precision baselines without any additional training. Using a selective layout, it integerizes the language backbone and the feedforward blocks of the diffusion transformer while attention projections remain in floating point. Two lightweight calibration scalars align the attention temperature and restore the output energy, thereby stabilizing low-bit inference.",
+   "zh": "我们提出 QuantVLA，第一个超越全精度基线的 VLA 模型的量化前训练（PTQ）框架，无需额外训练。通过选择性布局，它将语言主干和扩散Transformer的前馈块量化为整数，而注意力投影保持在浮点数。通过两个轻量级的校准标量调整注意力温度并恢复输出能量，从而稳定低比特推理。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "Overview of QuantVLA for VLAs with a DiT-based action head. The framework is training-free and preserves the original architecture and operator schedule. It combines: (1) a selective quantization layout that integerizes all linear layers in the LLM and all MLP layers in the DiT while keeping the attention projections $Q$ , $K$ , $V$ , $O$ in floating point; (2) Attention Temperature Matching (ATM), a per-head scalar $\\alpha$ that aligns teacher–student logits and is folded into dequantization scales; and (3) Output Head Balancing (OHB), a per-layer scalar $\\beta$ that matches post-projection energy at the residual interface.",
+  "imgs": [
+   "https://arxiv.org/html/2602.20309v4/framework_figure.png"
+  ],
+  "cap_zh": "QuantVLA 框架针对带有 DiT 基础动作头的 VLAs 进行概述。该框架无需训练且保留了原始架构和操作调度。它结合了：（1）一种选择性量化布局，该布局将 LLM 中的所有线性层和 DiT 中的所有 MLP 层整数化，同时保持注意力投影 Q、K、V、O 在浮点数；（2）注意力温度匹配（ATM），一种每头的标量 alpha，用于对齐教师和学生 logits，并将其折叠到去量化尺度中；以及（3）输出头平衡（OHB），一种每层的标量 beta，用于匹配投影后的能量在残差接口。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Comparison of representative VLA efficiency frameworks. (1) TinyVLA focuses on compact multimodal transformers and lightweight diffusion-policy heads for architectural efficiency; (2) EfficientVLA accelerates inference by pruning redundant language layers and reusing intermediate representations; (3) VLA-Cache improves throughput through key–value reuse and static caching of vision tokens; (4) MoLe-VLA adopts mixture-of-layers routing to dynamically skip computation in the language module; and (5) QuantVLA introduces a training-free PTQ framework that low-bit quantizes both language and action modules without altering the model architecture.",
+  "imgs": [
+   "https://arxiv.org/html/2602.20309v4/work_comparison_figure.png"
+  ],
+  "cap_zh": "代表VLAs效率框架的比较。(1) TinyVLA专注于紧凑的多模态变换器和轻量级的扩散策略头，以实现架构效率；(2) EfficientVLA通过剪枝冗余的语言层和重用中间表示来加速推理；(3) VLA-Cache通过重用关键-值对和静态缓存视觉标记来提高吞吐量；(4) MoLe-VLA采用混合层路由策略，以动态跳过语言模块中的计算；(5) QuantVLA引入了一种无需修改模型架构的训练自由的量化框架，该框架将语言和行动模块量化到低比特位。"
+ }
 }

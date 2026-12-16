@@ -3,26 +3,64 @@
  "t": "Keystone: Proper Refinement Matters More Than Accurate SfM Initialization",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "相机姿态估计",
-  "core": "VGGT 用特征匹配和多次迭代优化改进初始姿态",
+  "task": "相机位姿估计",
+  "core": "VGGT 用特征匹配和多次迭代优化实现",
   "gain": "",
-  "kind": "新方法"
+  "kind": "分析研究"
  },
  "about": {
   "en": "In this paper, we explore a much simpler alternative."
  },
- "abs_zh": "前馈重建网络，例如VGGT，能够在单个前向传播中预测一组图像的相机姿态和稠密几何结构。它们非常高效，使其成为基于局部特征匹配的经典结构从运动（SfM）方法的有吸引力的替代方案。然而，它们的相机姿态估计明显不如基于特征的SfM方法准确。因此，最近的工作提出了越来越复杂的管道，将前馈预测与经典SfM相结合。本文中，我们探索了一个更简单的替代方案。我们从任何方法（例如现成的重建网络）获取初始相机姿态，并通过多次三角化和束调整迭代地对其进行细化。对于太大而不能在单个前向传播中处理的场景，我们将其预测为重叠块的两个交错分区，通过平均共享图像上估计的相似变换来放置在共同框架中，并且然后作为一个整体进行细化。尽管其简单性，这种称为 Keystone 的方法在前馈、经典和混合初始化方面都显著提高了性能，并将其准确性提高到几乎相同。特别是，前馈网络的嘈杂姿态足够好：从它们开始，Keystone 在标准基准测试中优于经典SfM和（显著更复杂的）最近的混合管道，包括涉及镜头畸变和长视频序列的具有挑战性的设置。鉴于其简单性和强大的结果，Keystone 成为未来研究中前馈方法准确3D重建和实用SfM系统坚实的基础。代码和项目页面：https://keystone-refine.github.io/.",
+ "abs_zh": "基于前馈重建网络的方法，例如VGGT，能够在一次前向传播中预测一组图像的相机姿态和稠密几何结构。它们非常高效，使其成为基于局部特征匹配的经典结构从运动（SfM）方法的有吸引力的替代方案。然而，它们的相机姿态估计明显不如基于特征的SfM方法准确。因此，最近的工作提出了越来越复杂的管道，将前馈预测与经典SfM相结合。本文中，我们探索了一种更简单的方法。我们从任何方法（例如现成的重建网络）获取初始相机姿态，并通过多次三角化和束调整迭代地对其进行细化。对于太大而不能一次前向传播的场景，我们将其预测为两个重叠块的交错分区，通过平均共享图像上估计的相似变换来放置在同一个框架中，并且然后作为一个整体进行细化。尽管其简单性，这种称为 Keystone 的方法在前馈、经典和混合初始化方面都显著提高了性能，并将其精度提高到几乎相同。特别是，前馈网络的嘈杂姿态足够好：从它们开始，Keystone 在标准基准测试中（包括涉及镜头失真和长视频序列的具有挑战性的设置）优于经典SfM和（显著更复杂的）最近的混合管道。鉴于其简单性和强大的结果，Keystone 成为未来研究中基于前馈方法的准确3D重建和实用SfM系统的一个坚实基础。互联网照片IMC2021 · 10张图像DVLT视频序列，分块ETH3D-SLAM · 303张图像Pi3X扭曲、未校准的Rotunda · 62张图像Pi3X大场景，分块ZipNeRF · 1,511张图像VGGT- Omega 前馈细化 Keystone R",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Problem setup. Given a set of images I_i_i=1N, we estimate for each image a world-to-camera rotation R_iin SO(3), a camera center c_iinR3, and intrinsic parameters K_i, which include radial distortion coefficients k_iinR2 for images with lens distortion. Keystone starts from initial estimates of these cameras, which may come from classical SfM, a hybrid pipeline, or an FF network, and treats their source as a black box (Fig. 2). It then matches local features between the images and refines all cameras over R rounds of triangulation and bundle adjustment (Sec. 3.1).",
+    "zh": "问题设定。给定一组图像 I_i_i=1N，我们为每张图像估计一个世界到相机的旋转 R_iin SO(3)，一个相机中心 c_iinR3，以及内参 K_i，包括径向畸变系数 k_iinR2，用于具有镜头畸变的图像。Keystone 从这些相机的初始估计开始，这些估计可能来自经典 SfM、混合管道或 FF 网络，将其视为黑盒处理（图 2）。然后，它在 R 轮的三角化和束调整过程中匹配图像中的局部特征，并对所有相机进行精炼（第 3.1 节）。"
+   },
+   {
+    "en": "Feed-forward initialization. An FF network f takes a set V of at most M images and predicts, for each image iinV, a rotation hatR_i, a center hatc_i, and intrinsics hatK_i, together with a depth map and a confidence map.",
+    "zh": "前馈初始化。一个FF网络f接受一个最多包含M张图像的集合V，并为V中的每张图像i预测一个旋转hatR_i、一个中心hatc_i和内参hatK_i，以及一个深度图和一个置信图。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Iterative Feature-based Refinement",
+    "zh": "基于迭代特征的细化迭代"
+   },
+   {
+    "en": "Scaling to Large Scenes",
+    "zh": "对大型场景进行扩展"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We studied a simple refinement of initial cameras with local feature correspondences, repeated triangulation, and bundle adjustment with track updates, and analyzed which of its design choices matter for pose accuracy. Keystone significantly improves the cameras of a wide range of methods, from classical SfM and hybrid pipelines to feed-forward networks, across diverse settings, and brings them to nearly the same accuracy.",
+   "zh": "我们研究了对初始相机进行简单细化的方法，包括局部特征对应、重复三视图以及带有跟踪更新的束调整，并分析了哪些设计选择对姿态精度至关重要。Keystone 显著改善了多种方法的相机，包括经典结构从感知方法和混合管道到前馈网络，无论是在多样化的设置下，都能将其精度提升至几乎相同水平。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Poor initialization. Keystone needs only roughly correct initial cameras: it corrects imprecise cameras, but not outliers (Fig. 7). On ETH3D’s exhibition hall, VGGT- Omega starts below 4 AUC@1∘ with every camera degrees off, and Keystone brings it to 78. Pi3X starts from a nearly random layout: Keystone recovers most of its cameras, but in this symmetric hall a fifth stay turned the wrong way, and the accuracy stays below 50 even with more rounds.",
+   "zh": "初始化不良。Keystone 只需要大致正确的初始相机：它纠正不精确的相机，但不纠正异常值（图 7）。在 ETH3D 的展览大厅，VGGT- Omega 的 AUC@1∘ 在每台相机偏离 4 度时都低于 4，而 Keystone 将其提升到 78。Pi3X 开始于几乎随机的布局：Keystone 修复了大部分相机，但在这个对称的展厅中，有五分之一的相机转错了方向，即使经过更多的迭代，准确率也低于 50。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of Keystone. Keystone refines initial cameras from any method: classical SfM, a hybrid pipeline, or an FF network, which predicts at most $M$ images per pass. Larger scenes are predicted in two interleaved partitions of chunks (Fig. 3) and placed in one frame by similarity averaging. All cameras are then refined with local feature matches in $R$ rounds of triangulation, bundle adjustment, and track updates. The point clouds show the FF depth maps unprojected with the cameras of each stage.",
+  "imgs": [
+   "https://arxiv.org/html/2611.39121v1/fig/overview/berlin_input0.jpg",
+   "https://arxiv.org/html/2611.39121v1/fig/overview/berlin_input1.jpg",
+   "https://arxiv.org/html/2611.39121v1/fig/overview/berlin_input2.jpg",
+   "https://arxiv.org/html/2611.39121v1/fig/overview/berlin_input3.jpg"
+  ],
+  "cap_zh": "Keystone 通过对任何方法生成的初始相机进行精炼：经典结构从方法、混合管道或 FF 网络，该网络最多每过一次预测 M 张图像。较大的场景在两个交错分区的块（图 3）中进行预测，并通过相似性平均放置在一张帧中。然后在 R 轮三角化、束调整和跟踪更新中对所有相机进行精炼。点云显示的是每个阶段相机投影的 FF 深度图。"
+ }
 }

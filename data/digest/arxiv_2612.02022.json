@@ -3,26 +3,90 @@
  "t": "GeoSCORE: Geometry-Aware Scoring for Structured Visual Prediction in Large Multimodal Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "结构化视觉预测",
-  "core": "GeoSCORE 用几何匹配损失优化序列交叉熵，通过匹配解码预测的几何平均表示和注释的几何平均表示来实现",
+  "core": "GeoSCORE 用几何感知评分，通过匹配解码预测的几何平均表示到注释的几何平均表示来实现",
   "gain": "提升 State-of-the-Art (SOTA) 性能",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we introduce a GeoSCORE objective that matches the mean geometric representation of decoded predictions to that of the annotation."
  },
- "abs_zh": "结构化的视觉预测在大型多模态模型（LMMs）中越来越被形式化为自回归标记生成。虽然这种形式化提供了一个统一的接口来处理视觉学习任务，但精确标记监督并不能明确地区分几何相似的预测与远距离错误。此外，不同的标记序列可能描述相同的视觉结构，尽管它们的似然损失不同。本文提出了一种新的几何感知评分（GeoSCORE）方法来处理LMM中的结构化视觉预测。特别地，我们首先描述了LMM中序列交叉熵的两个局限性：（1）固定目标似然下的几何漠视，（2）在几何损失d(g(s),g(s*))下对等序列的敏感性，其中g将序列解码为视觉结构，d衡量它们的几何差异。为了解决这些局限性，我们引入了一个GeoSCORE目标，该目标将解码预测的平均几何表示匹配到注释的平均几何表示。我们的理论分析建立了表示不变性，一个表示一致性的超额评分身份，以及度量损失的几何宽容度。此外，我们推导出一个无偏的自回归梯度估计器来优化我们的GeoSCORE，而无需通过离散解码进行区分。我们在视觉基础、指称对象点和关键点定位基准测试上的实验表明，我们的方法达到了最先进的水平。",
- "contrib": [],
+ "abs_zh": "结构化的视觉预测在大型多模态模型（LMMs）中越来越被形式化为自回归标记生成。虽然这种形式化提供了一个统一的接口来处理视觉学习任务，但精确标记监督并不能明确地区分几何相似的预测与远处的错误。此外，不同的标记序列可能描述相同的视觉结构，尽管它们的似然损失不同。本文提出了一种新的几何感知评分（GeoSCORE）方法来处理LMM中的结构化视觉预测。特别地，我们首先描述了LMM中序列交叉熵的两个局限性：（1）在固定目标似然下对几何的无偏性，（2）在几何损失d(g(s),g(s*))下对等价序列化的敏感性，其中g将序列解码为视觉结构，d衡量它们的几何差异。为了解决这些局限性，我们引入了一个GeoSCORE目标，该目标将解码预测的平均几何表示匹配到注释的几何表示。我们的理论分析建立了表示不变性，一个表示一致性的超额评分身份，以及度量损失的几何容忍度边界。此外，我们推导出一个无偏的自回归梯度估计器来优化我们的GeoSCORE，而无需通过离散解码进行区分。我们在视觉基础、指称对象指向和关键点定位基准测试上的实验表明，我们的方法达到了最先进的水平。",
+ "contrib": [
+  {
+   "en": "we formally characterize two limitations of token likelihood. Predictions with the same target likelihood can differ in geometric error, while sequences that describe the same visual structure can receive different losses.",
+   "zh": "我们正式刻画了令牌似然度的两个局限性。具有相同目标似然度的预测在几何误差上可以不同，而描述相同视觉结构的序列可以收到不同的损失。"
+  },
+  {
+   "en": "to address these limitations, we introduce a new GeoSCORE objective function that represents each decoded structure by its task losses against a set of reference structures. The objective matches the mean representation of the model’s predictions to that of the annotation. We show that the resulting score is invariant to equivalent serializations and derive a geometric tolerance bound when the model assigns probability to a nearby erroneous structure.",
+   "zh": "为了解决这些限制，我们引入了一个新的GeoSCORE目标函数，该目标函数将每个解码结构表示为其与一组参考结构的任务损失。目标函数将模型预测的平均表示与注释的表示匹配。我们展示了该结果得分对等价序列化是不变的，并推导出当模型为一个附近的错误结构分配概率时的几何容差边界。"
+  },
+  {
+   "en": "we derive a kernel formulation and an unbiased gradient estimator that allow us to train GeoSCORE from sampled sequences while retaining the LMM’s autoregressive output head.",
+   "zh": "我们推导出一种核公式和一个无偏梯度估计器，使我们能够从采样的序列中训练 GeoSCORE 并保留 LMM 的自回归输出头。"
+  },
+  {
+   "en": "our experimental results on box prediction, keypoint estimation, and object pointing benchmarks show the effectiveness of our approach.",
+   "zh": "我们的实验结果表明，在框预测、关键点估计和目标指认基准上的表现，验证了我们方法的有效性。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "The Proposed GeoSCORE Approach",
+  "paras": [
+   {
+    "en": "Given an LMM pi_theta, let contains an image and an instruction, and s* encodes a visual annotation. A fixed decoder g converts a valid token sequence into a structure y=g(s) (e.g., a box, a point, or a keypoint). Our goal is to improve geometric supervision while preserving the autoregressive model. We first identify two limitations of token likelihood, then introduce the geometric representation and learning objective that address them. Finally, we show how the objective is computed and optimized through discrete sequences. The proofs of our propositions and theorems are provided in the appendix.",
+    "zh": "给定一个LMM pi_theta，它包含一幅图像和一个指令，以及s*编码一个视觉注释。固定解码器g将一个有效的令牌序列转换为结构y=g(s)（例如，一个框、一个点或一个关键点）。我们的目标是改善几何监督同时保留自回归模型。我们首先识别令牌似然性的两个局限性，然后引入解决这些问题的几何表示和学习目标。最后，我们展示了如何通过离散序列来计算和优化目标。附录中提供了我们的命题和定理的证明。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Limitations of Token Likelihood for Structured Visual Prediction",
+    "zh": "结构化视觉预测中 token 似然性的局限性"
+   },
+   {
+    "en": "Geometry-Aware Learning over Decoded Structures",
+    "zh": "基于解码结构的几何-aware学习"
+   },
+   {
+    "en": "Computing GeoSCORE from the Task Loss",
+    "zh": "从任务损失计算GeoSCORE"
+   },
+   {
+    "en": "Autoregressive Optimization",
+    "zh": "自回归优化"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "This paper presented GeoSCORE, a geometry-aware learning framework for structured visual prediction in LMMs. Unlike conventional token-level supervision, which treats structured predictions as serialized sequences, our approach directly evaluates their decoded geometric representations. We introduced a task-compatible scoring objective that accounts for geometric discrepancies while remaining invariant to equivalent output representations.",
+   "zh": "本文提出了GeoSCORE，一个用于LMMs结构化视觉预测的几何感知学习框架。不同于传统的基于令牌级监督的方法，该方法将结构化预测视为序列化序列，我们的方法直接评估解码后的几何表示。我们引入了一个与任务兼容的评分目标，该目标考虑了几何差异性同时保持对等输出表示不变。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "This paper presented GeoSCORE, a geometry-aware learning framework for structured visual prediction in LMMs. Unlike conventional token-level supervision, which treats structured predictions as serialized sequences, our approach directly evaluates their decoded geometric representations. We introduced a task-compatible scoring objective that accounts for geometric discrepancies while remaining invariant to equivalent output representations.",
+   "zh": "本文提出了一种名为GeoSCORE的几何感知学习框架，用于在LMMs中进行结构化视觉预测。不同于传统的基于令牌级监督的方法，该方法将结构化预测视为序列化序列，我们的方法直接评估解码后的几何表示。我们引入了一种任务兼容的评分目标，该目标考虑了几何差异，同时保持对等效输出表示不变。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Our proposed GeoSCORE learning approach. The task loss $d$ defines geometric comparisons, while $g$ identifies equivalent serializations. A single distributional score is optimized using sampled complete structures.",
+  "imgs": [
+   "https://arxiv.org/html/2612.02022v1/framework_V2.png"
+  ],
+  "cap_zh": "我们提出的GeoSCORE学习方法。任务损失d定义了几何比较，而g识别等价序列化。使用采样的完整结构，优化单个分布式得分。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Our Geometry-Aware approach to Structured Visual Prediction in LMMs. Sequence likelihood evaluates an annotated serialization. Our GeoSCORE instead scores the distribution of decoded structures under the task geometry. Our approach separates valid output support from geometry-aware supervision, while retaining standard autoregressive inference.",
+  "imgs": [
+   "https://arxiv.org/html/2612.02022v1/figures/teaser_V4.jpg"
+  ],
+  "cap_zh": "我们的结构视觉预测在LMMs中的几何-aware方法。序列似然性评估标注的序列化。我们的GeoSCORE则是在任务几何下解码结构分布进行评分。我们的方法将有效输出支持与几何-aware监督分离，同时保留标准自回归推理。"
+ }
 }

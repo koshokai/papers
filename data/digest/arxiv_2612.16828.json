@@ -3,26 +3,98 @@
  "t": "CaL-VCD: Candidate-Aware Localized Visual Contrastive Decoding for Hallucination Mitigation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像生成校正",
-  "core": "CaL-VCD 用候选级别概率变化测量来局部校准犹豫不决的候选者",
-  "gain": "在多个 LVLM 上改进了图像生成校正",
-  "kind": "分析研究"
+  "core": "CaL-VCD 用候选级别犹豫度测量和局部校准来调整候选者",
+  "gain": "在多个 LVLM 上提高图像生成校正",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce candidate-aware localized visual contrastive decoding (CaL-VCD), a training-free, model-agnostic, candidate-aware decoding method for hallucination mitigation."
  },
- "abs_zh": "大型视觉-语言模型（LVLMs）可以生成包含输入图像中未支持的对象、属性或关系的流畅响应。现有视觉对比解码方法通常将一个扰动的视觉输入应用于整个下一个标记分布，忽略了竞争候选可能依赖不同的图像区域。这导致粒度不匹配：由不同视觉证据支持的候选者接受相同的分布级校正。我们提出候选感知局部视觉对比解码（CaL-VCD），一种无需训练、模型无关、候选感知解码方法，用于缓解幻觉。在每个解码步骤中，CaL-VCD测量候选者的概率在选定解码器层之间的变化，并仅对犹豫不决的候选者应用局部校准。对于每个选定的候选者，它推导出一个候选者条件的视觉掩模，构建局部对照假想图像，并使用由此产生的logit变化来估计局部视觉敏感性。独立的视觉空分支进一步抑制那些在均匀灰度视觉空输入下概率保持高的候选者。这两个选择性调整与原始logits结合，同时保持LVLM参数不变。在CHAIR、POPE、AMBER、MME和MMHal-Bench等多个LVLM主干上，CaL-VCD在无需训练的基础上改善了幻觉缓解，同时保留了响应质量。",
- "contrib": [],
+ "abs_zh": "大型视觉-语言模型（LVLMs）能够生成包含输入图像中未提及的对象、属性或关系的流畅响应。现有视觉对比解码方法通常将一个扰动的视觉输入应用于整个下一个标记分布，忽略了候选者可能依赖不同的图像区域。这导致粒度不匹配：由不同视觉证据支持的候选者接受相同的分布级校正。我们提出候选者感知局部视觉对比解码（CaL-VCD），一种无需训练、模型无关、候选者感知的解码方法，用于缓解幻觉。在每个解码步骤中，CaL-VCD测量候选者级犹豫从选定解码层的概率变化，并仅对犹豫的候选者应用局部校准。对于每个选定的候选者，它推导出一个候选者条件的视觉掩码，构建局部反事实图像，并使用结果的嵌入变化来估计局部视觉敏感性。独立的视觉空分支进一步抑制在均匀灰度视觉空输入下概率保持高的候选者。两种选择性调整与原始嵌入结合，同时保持LVLM参数不变。在CHAIR、POPE、AMBER、MME和MMHal-Bench等多个LVLM主干上，CaL-VCD在无需训练的基础上改善了幻觉缓解，同时保留了响应质量。",
+ "contrib": [
+  {
+   "en": "a candidate-level analysis showing that competing next-token candidates can exhibit distinct localization patterns, together with the identification of layer-wise probability variation and visual-null persistence as complementary signals for selective intervention.",
+   "zh": "一种候选级别分析表明，竞争的下一个词候选词可以表现出不同的定位模式，同时识别层间概率变化和视觉空洞持久性作为选择性干预的互补信号。"
+  },
+  {
+   "en": "hesitation-gated candidate-aware contrastive decoding that constructs a separate candidate-conditioned localized counterfactual and correction for each hesitant candidate.",
+   "zh": "基于犹豫门控候选意识对比解码的方法，为每个犹豫不决的候选生成一个单独的条件局部反事实和修正。"
+  },
+  {
+   "en": "an independent selective visual-null persistence gate for high-confidence candidates with strong visual-null retention; and.",
+   "zh": "一种独立的选择性视觉空值持久性门以保留强视觉空值的高置信度候选者。"
+  },
+  {
+   "en": "evaluation across multiple LVLMs on hallucination benchmarks CHAIR, POPE, AMBER, MME, and MMHal-Bench, showing improved hallucination mitigation over strong training-free baselines while preserving generation quality.",
+   "zh": "在多个LVLMs上对hallucination基准CHAIR、POPE、AMBER、MME和MMHal-Bench的评估，展示了与强大的训练无基线相比，hallucination抑制的改进，同时保持了生成质量。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "We propose CaL-VCD, a training-free decoding method applicable across compatible white-box LVLMs that evaluates visual sensitivity separately for competing next-token candidates, as shown in Figure 3. At each generation step, per-candidate layer-wise probability variation selects candidates for candidate-conditioned localized calibration, while an independent visual-null branch suppresses high-confidence candidates that remain probable without image-specific evidence. Both branches modify only selected candidate logits, leaving the underlying LVLM frozen.",
+    "zh": "我们提出了一种名为CaL-VCD的训练自由解码方法，适用于兼容的白盒LVLMs，该方法在竞争的下一个令牌候选者之间分别评估视觉敏感性，如图3所示。在每次生成步骤中，逐层概率变异选择候选者进行候选者条件化的局部校准，而独立的视觉空分支抑制那些在没有图像特定证据的情况下仍然可能的高置信度候选者。两个分支仅修改选定候选者的 logits，而保持底层的 LVLM 冻结。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Preliminaries",
+    "zh": "预备知识"
+   },
+   {
+    "en": "Hesitation-Gated Candidate-Localized Calibration",
+    "zh": "犹豫门控候选局部校准"
+   },
+   {
+    "en": "Candidate Visual-null Persistence Suppression",
+    "zh": "候选视图空洞持久性抑制"
+   },
+   {
+    "en": "Final Decoding Score",
+    "zh": "最终解码得分"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We introduced candidate-level visual perturbation as a new perspective for hallucination mitigation in large vision-language models. Rather than applying one shared perturbation to the entire next-token distribution, this formulation allows competing candidate tokens to be evaluated against distinct localized visual evidence.",
+   "zh": "我们提出了候选级视觉扰动作为大型视觉-语言模型幻觉缓解的新视角。不同于对整个下一个标记分布应用一个共享扰动，这种表述允许竞争候选标记在不同的局部视觉证据下进行评估。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "CaL-VCD can only directly calibrate candidates that appear in the top- K candidate set. If the visually correct token is absent from this set, it cannot receive a direct contrastive adjustment, although it remains selectable in the full-vocabulary decoding distribution. A stronger candidate proposal mechanism could improve calibration coverage.",
+   "zh": "CaL-VCD 只能直接校准出现在 top- K 候选集中的候选项。如果视觉正确的标记不在这个集合中，它将无法直接接受对比调整，尽管它仍然可以在完整的词汇解码分布中被选择。更强的候选项提议机制可以改善校准覆盖范围。"
+  },
+  {
+   "en": "CaL-VCD introduces additional computation because candidate-specific counterfactuals require extra forward passes.",
+   "zh": "CaL-VCD 引入了额外的计算，因为候选特定的反事实需要额外的前向传递。"
+  }
+ ],
+ "fig": {
+  "num": 3,
+  "cap": "Overview of CaL-VCD at decoding step $t$ . I. The frozen LVLM produces the top- $K$ candidate set $\\mathcal{C}_{t}$ . IIa. Candidate-level hesitation selects high hesitant candidates “guitar” and “violin” for localized counterfactual calibration, producing candidate-specific localized contrastive effects $\\Delta_{t,c}$ . IIb. In parallel, the candidate “viola” exhibits a high retention with a visual-null input and satisfies all the visual-null gate criteria, activating $g_{t,c}^{\\mathrm{null}}$ and receiving a penalty. III. The original logits, localized contrastive effects, and visual-null penalty, are combined into final scores $s_{t}$ , selecting the visually supported next token $y_{t}=\\text{``violin.''}$",
+  "imgs": [
+   "https://arxiv.org/html/2612.16828v1/3_Methodology.png"
+  ],
+  "cap_zh": "CaL-VCD 在解码步骤 t 的解码概述。I. 冻结的 LVLM 产生候选集 C_t。IIa. 候选级别犹豫选择高犹豫候选词“吉他”和“小提琴”，用于局部反事实校准，产生候选特定的局部对比效应 Delta_t,c。IIb. 同时，候选词“大提琴”在视觉空输入下表现出高保留，并满足所有视觉空门控标准，激活 g_t,cnull 并受到惩罚。III. 原始 logits、局部对比效应和视觉空惩罚结合成最终得分 s_t，选择视觉支持的下一个标记 y_t=“小提琴”。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "High-level comparison between global-level perturbation, step-level localization, and CaL-VCD. Unlike prior perturbation strategies that use a single counterfactual view, CaL-VCD constructs candidate-level localized counterfactuals and evaluates each candidate separately. This helps favor the visually supported candidate “Dog” over “Person”. Bar plots are illustrative and ordered by the candidate list.",
+  "imgs": [
+   "https://arxiv.org/html/2612.16828v1/1_Motivation.png"
+  ],
+  "cap_zh": "高阶比较全局级扰动、步级定位以及CaL-VCD。不同于先前的扰动策略，这些策略使用单一的反事实视图，CaL-VCD构建候选级局部化的反事实视图，并分别评估每个候选视图。这有助于偏好视觉支持的候选“狗”而非“人”。条形图是示意性的，并按候选列表顺序排列。"
+ }
 }

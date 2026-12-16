@@ -3,26 +3,105 @@
  "t": "DipMem: Hour-Scale Narrative Video Generation via Text-Guided Retrieval of Diversity-Preserving Memory",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频生成",
-  "core": "DipMem 用 AR 模型添加记忆，每个镜头作为紧凑的记忆存储，包括一个空间参考帧和一些多样化的标记，文本引导检索选择相关镜头的记忆",
-  "gain": "提升美学质量、提示契合度和镜头切换精度",
+  "core": "DipMem 用 AR 模型添加记忆，每个镜头作为紧凑的镜头记忆存储，包括一个空间参考帧和一些多样化的标记，文本引导检索选择相关镜头的记忆",
+  "gain": "提升美学质量、提示遵守和镜头切换精度",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose DipMem, a training-free method that adds such a memory to existing AR video models."
  },
- "abs_zh": "自回归（AR）视频扩散可以生成任意长度的视频，但现有无训练方法主要关注单一提示。多提示叙事会改变提示，并且常常在提示窗口之外很久之后才会回到之前的角色和地点。因此，生成器需要记忆之前的镜头，但保留完整的键值（KV）历史是冗余的，并且随着视频长度的增长而增长。我们提出DipMem，一种无训练方法，它将这种记忆添加到现有的AR视频模型中。DipMem将每个镜头存储为紧凑的镜头记忆：一个镜头汇，它保持一个完整的帧作为空间参考，以及一些多样化的标记，覆盖镜头的变化。对于每个新的提示，文本引导的检索会询问大型语言模型（LLM）哪些之前的镜头是相关的，并只读取它们的镜头记忆。由于每个镜头记忆都有固定大小，因此记忆的增长仅随镜头数量的增长，这支持小时级的叙事。在ST-Bench上，DipMem在美学质量、提示适应性和镜头切换准确性方面优于原生Self Forcing和LongLive 2.0骨干，当故事返回时，它更一致地再现了之前的主题。",
- "contrib": [],
+ "abs_zh": "自回归（AR）视频扩散可以生成任意长度的视频，但现有无训练方法主要关注单一提示。多提示叙事会改变提示，并且常常在角色和地点离开注意窗口后很久才返回。因此，生成器需要记忆早期镜头，然而，保存完整的键值（KV）历史是冗余的，并且随着视频长度的增长而增长。我们提出DipMem，一种无训练方法，它将这种记忆添加到现有的AR视频模型中。DipMem将每个镜头存储为紧凑的镜头记忆：一个镜头汇，它保持一个完整的帧作为空间参考，以及一些多样化的标记，覆盖镜头的变化。对于每个新的提示，文本引导的检索会询问大型语言模型（LLM）哪些早期镜头是相关的，并仅读取它们的镜头记忆。由于每个镜头记忆都有固定大小，因此记忆的增长仅与镜头数量有关，这支持小时级的叙事。在ST-Bench上，DipMem在美学质量、提示适应性和镜头切换准确性方面优于原生Self Forcing和LongLive 2.0骨干，当故事返回时，它更一致地再现早期主题。",
+ "contrib": [
+  {
+   "en": "We present DipMem, a training-free method that adds such a memory to existing AR video models (Fig. 4).",
+   "zh": "我们提出 DipMem，一种无需训练的方法，它能够在现有的 AR 视频模型中添加这样的记忆（图 4）。"
+  },
+  {
+   "en": "We propose DipMem, a training-free memory that stores each shot as a shot sink and diverse tokens selected by DPC, and reads relevant shots through text-guided retrieval for each new prompt (Sec. 3).",
+   "zh": "我们提出了一种名为DipMem的训练自由型记忆机制，它将每一张截图存储为截图源，并通过DPC选择的多样化令牌，为每个新的提示进行文本引导的检索以读取相关截图（见3.）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Algorithm 1 DipMem inference with online DPC",
+    "zh": "算法1 DipMem 的在线 DPC 推理"
+   },
+   {
+    "en": "Frozen G_theta; per-shot capacity C≥1",
+    "zh": "冻结的 G_theta；每批容量 C≥1"
+   },
+   {
+    "en": "A: shot memory bank; H: completed-shot prompts",
+    "zh": "单样本记忆银行；H：已完成样本提示"
+   },
+   {
+    "en": "for each shot prompt p_n do",
+    "zh": "对于每一帧提示 p_n do"
+   },
+   {
+    "en": "for each chunk t in shot n do",
+    "zh": "对于每一块 t 在镜头 n 中 do"
+   },
+   {
+    "en": "for each KV pair i of shot j leaving the window do",
+    "zh": "对于每个离开窗口的拍摄 j 中的 KV 对 i 对象对"
+   },
+   {
+    "en": "Add to S_j if in the first frame of j, else DPC(D_j,i)",
+    "zh": "在帧 j 的第一帧中，若存在则将 S_j 增加，否则将 DPC(D_j,i) 增加"
+   },
+   {
+    "en": "procedure DPC( D,i) triangleright per shot and layer; heap Q",
+    "zh": "DPC( D,i)三角形右上角：单张图像和层级别"
+   },
+   {
+    "en": "Table 1: Multi-shot generation on ST-Bench. Metrics are defined in Sec. 4.1; higher is better. Best/second best within each training-free backbone. Gray rows are bidirectional references.",
+    "zh": "表1：在ST-Bench上的多视角生成。指标定义在第4.1节；数值越高越好。同一训练自由主干网络中最好的/第二好的。灰色行是双向参考。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Shot Memory Encoding",
+    "zh": "基于单-shot的记忆编码"
+   },
+   {
+    "en": "Online Diversity-Preserving Compression",
+    "zh": "在线多样性保持压缩"
+   },
+   {
+    "en": "Text-Guided Retrieval",
+    "zh": "文本引导的检索"
+   },
+   {
+    "en": "Causal Generation and Memory Update",
+    "zh": "因果生成与记忆更新"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented DipMem, a training-free method for multi-shot narrative generation with pretrained AR video models. DipMem stores each shot as a shot sink and diverse tokens selected by DPC, and text-guided retrieval chooses which shot memories each new prompt reads. On ST-Bench, it improves both backbones and leads all three returning-shot metrics among the evaluated methods.",
+   "zh": "我们提出了DipMem，一种使用预训练的AR视频模型进行多镜头叙事生成的无训练方法。DipMem将每段镜头存储为镜头汇，并选择由DPC生成的多样化标记，文本引导的检索选择每个新的提示读取的镜头记忆。在ST-Bench上，它在评估方法中提高了主干模型和所有三个返回镜头指标。"
+  },
+  {
+   "en": "The router sees only prompts and can select the wrong shot for an ambiguous prompt.",
+   "zh": "路由器只能看到提示并可能为含糊的提示选择错误的帧。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 4,
+  "cap": "Overview of DipMem. (a) Shot memory encoding stores each shot as a shot sink and at most $C$ diverse tokens selected by DPC, together with its ID and prompt. (b) Text-guided retrieval: a text-only LLM router compares the new prompt with the prompts of completed shots and returns the IDs of relevant shots, whose shot memories are read. (c) The frozen AR generator attends to the retrieved shot memories alongside its local window. Frames leaving the window are encoded by (a) into the shot memory of their shot. Colored maps visualize latent features with the decoded frame inset; squares denote KV tokens.",
+  "imgs": [
+   "https://arxiv.org/html/2612.14514v1/fig_framework.png"
+  ],
+  "cap_zh": "DipMem概述。(a) 剧照记忆编码将每一张剧照存储为一个剧照源，并选择最多C个由DPC选出的多样化标记，连同其ID和提示一起存储。(b) 文本引导的检索：一个仅基于文本的LLM路由器将新提示与已完成剧照的提示进行比较，并返回相关剧照的ID，这些剧照的剧照记忆会被读取。(c) 冻结的AR生成器同时关注检索到的剧照记忆及其局部窗口。离开窗口的帧会被编码为它们剧照的剧照记忆。彩色地图可视化解码帧的潜在特征，方块表示KV标记。"
+ }
 }

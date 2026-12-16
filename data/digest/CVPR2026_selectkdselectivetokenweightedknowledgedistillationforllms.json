@@ -3,26 +3,98 @@
  "t": "SelecTKD: Selective Token-Weighted Knowledge Distillation for LLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "模型压缩",
-  "core": "SelecTKD 用学生提出并验证的 token 作为焦点，通过两种方式：贪婪 Top-k 和非贪婪 Spec-k，来分配损失",
-  "gain": "在多个设置中，包括指令跟随、数学推理、代码生成和 VLM，SelecTKD 都能提高基线结果",
+  "core": "SelecTKD 用学生提出并验证的 token 作为教师的监督，通过两种方式：贪婪 Top-k 和非贪婪 Spec-k，来选择应用学习",
+  "gain": "在多个任务中提升性能，达到最先进的结果",
   "kind": "新方法"
  },
  "about": {
-  "en": "We introduce SelecTKD, a plug-and-play Selective Token-Weighted distillation framework that shifts the focus from \"how to measure divergence\" to \"where to apply learning\"."
+  "en": "We introduce SelecTKD, a plug-and-play Selective Token-Weighted distillation framework that shifts the focus from “how to measure divergence” to “where to apply learning”."
  },
- "abs_zh": "知识蒸馏（KD）是将大型语言模型（LLMs）压缩成紧凑的学生模型的标准途径，然而大多数管道在应用时对教师信心均一视同仁，统一采用token-wise损失。这种不分轻重的监督会放大噪声和高熵信号，尤其是在教师和学生容量差距较大的情况下尤为有害。我们提出SelecTKD，一种可插拔的选优token加权蒸馏框架，将焦点从“如何度量分歧”转移到“在哪里应用学习”。在每个步骤中，学生提出经教师通过稳健的提出-验证程序验证的token，该程序有两种变体：贪婪的Top-k和非贪婪的Spec-k。接受的token将获得全损失，而被拒绝的token将被遮蔽或降权。这种目标无关的设计适用于在线和离线数据，诱导出由Token Acceptance Rate（TAR）量化的学习隐式课程，并稳定优化。在遵循指令、数学推理、代码生成以及VLM设置中，SelecTKD始终能改善强大的基线，并在不进行架构更改或额外参考模型的情况下实现小型模型的最先进的结果。",
- "contrib": [],
+ "abs_zh": "知识蒸馏（KD）是将大型语言模型（LLMs）压缩成紧凑的学生模型的标准途径，然而大多数管道在应用时对教师信心均一视同仁，统一采用逐词损失。这种不分轻重的监督会放大噪声和高熵信号，尤其在大型教师-学生容量差距较大的情况下危害更大。我们提出SelecTKD，一种可插拔的选词加权蒸馏框架，将焦点从“如何度量分歧”转移到“在哪里应用学习”。在每次迭代中，学生提出通过一个稳健的提出-验证程序验证的令牌，该程序有两种变体：贪婪的Top-k和非贪婪的Spec-k。接受的令牌将获得全部损失，而被拒绝的令牌将被遮蔽或降权。这种目标无关的设计适用于在线和离线数据，通过令牌接受率（TAR）量化隐式课程，并稳定优化。在遵循指令、数学推理、代码生成以及VLM设置中，SelecTKD始终改进了强大的基线，并在小型模型上实现了最先进的结果——无需架构更改或额外参考模型。",
+ "contrib": [
+  {
+   "en": "We reframe KD from “how to measure divergence” to “where to apply supervision”, introducing a selective token-weighted mechanism that emphasizes teacher-consistent tokens.",
+   "zh": "我们重新定义了KD，从“如何度量差异”转变为“在哪里应用监督”，引入了一种选择性标记加权机制，该机制强调与教师一致的标记。"
+  },
+  {
+   "en": "We present a robust verification scheme—greedy Top- k and non-greedy Spec- k —with a single intuitive hyperparameter k and a rejected-token weight beta.",
+   "zh": "我们提出了一种鲁棒的验证方案——贪婪的Top-k和非贪婪的Spec-k——使用单一的直观超参数k和被拒绝标记权重beta。"
+  },
+  {
+   "en": "We provide theoretical support showing monotonic improvement of TAR and discuss its link to smoother loss landscapes and better generalization.",
+   "zh": "我们提供了理论支持，表明TAR的单调改进，并讨论了其与平滑损失景观和更好的泛化之间的联系。"
+  },
+  {
+   "en": "We demonstrate consistent gains across instruction following, math, code, and a VLM setting—achieving SOTA results for small models—while remaining plug-and-play and compatible with KL, RKL, SKL, and SRKL.",
+   "zh": "我们展示了在指令跟随、数学、代码和一个VLM设置中的一致性增益，实现了小模型的最先进结果，同时保持插件式和兼容KL、RKL、SKL和SRKL。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "In this section, we present SelecTKD, our proposed framework designed to address the limitations of uniform, indiscriminate loss application in conventional knowledge distillation, as shown in Figure 2. Drawing inspiration from speculative decoding, SelecTKD introduces a dynamic, token-level verification mechanism that selectively filters the distillation signal, focusing learning on tokens where the student and teacher are sufficiently aligned.",
+    "zh": "本文中，我们提出了SelecTKD，我们的提议框架旨在解决传统知识蒸馏中均匀、无选择性损失应用的局限性，如图2所示。受到推测解码的启发，SelecTKD引入了一个动态的、基于token的验证机制，该机制选择性地过滤蒸馏信号，专注于学生和教师在足够对齐的token上进行学习。"
+   },
+   {
+    "en": "Formally, the SelecTKD loss is defined with a generic token-wise divergence D(·|·) (e.g., KL/RKL/SKL/SRKL):",
+    "zh": "形式上，SelecTKD 损失通过一个通用的 token-wise 分歧 D(·|·)（例如，KL/RKL/SKL/SRKL）来定义："
+   },
+   {
+    "en": "where are the teacher and student distributions at position t, and V_tin0,beta,1 is a token-level verification weight determined by a verifier V(·) 11 1",
+    "zh": "t时刻教师和学生分布的位置，以及由验证器V(·)确定的token级验证权重V_tin0,beta,1"
+   },
+   {
+    "en": "Note, V(·) will pass a detach operation to implement the stop-gradient operator..",
+    "zh": "注意，V(·) 会通过执行分离操作来实现停止梯度的操作。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Verification Mechanisms in SelecTKD",
+    "zh": "SelecTKD中的验证机制"
+   },
+   {
+    "en": "Hellinger-Based Verification",
+    "zh": "基于赫尔令距离的验证"
+   },
+   {
+    "en": "Greedy Top- k Token Verification",
+    "zh": "贪婪的Top-k token验证"
+   },
+   {
+    "en": "Non-Greedy Spec- k Verification",
+    "zh": "非贪婪特异性验证"
+   },
+   {
+    "en": "Token Acceptance Rate (TAR)",
+    "zh": "Token Acceptance Rate (TAR)"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We identify a central limitation of conventional LLM distillation: uniform, indiscriminate token-wise supervision that forces students to imitate high-entropy or noisy teacher predictions, which is especially detrimental when there are large capacity gaps. We introduce SelecTKD, a plug-and-play framework using a simple Top- k propose-and-verify token mechanism—via greedy and non-greedy Spec- k variants—to determine where to apply learning.",
+   "zh": "我们识别了传统LLM蒸馏的一个核心限制：对所有标记进行统一、不分区的监督，迫使学生模仿高熵或嘈杂的教师预测，尤其是在存在较大容量差距的情况下，这尤其有害。我们提出SelecTKD，一个简单的插件式框架，使用一种基于简单Top-k提出和验证标记机制的Top-k贪婪和非贪婪Spec-k变体，来确定学习应用的位置。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Firstly, our experiments evaluate SelecTKD with LLM teachers of up to 9B parameters and an 8B VLM teacher, scaling up to frontier-scale models remains an open challenge. Additionally, we currently use a fixed Top- k and a global rejected-token weight beta; adaptively learning k / beta, or conditioning them on token- or context-level uncertainty, may further enhance stability and efficiency.",
+   "zh": "首先，我们的实验评估了SelecTKD模型，使用了参数量高达9B的LLM教师和一个8B的VLM教师，扩大到前沿规模的模型仍然是一项未解之谜。此外，我们目前使用固定的Top-k和全局拒绝标记权重beta；适配性地学习k或beta，或者在标记或上下文级别不确定性上对其进行条件化，可能会进一步增强稳定性和效率。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of SelecTKD, a “propose-and-verify” framework for selective token-level knowledge distillation. Left: Dataset Generation. Both teacher $p(\\boldsymbol{x},\\boldsymbol{y})$ and student $q_{\\theta}(\\boldsymbol{x},\\boldsymbol{y})$ can produce responses, enabling on- and off-policy data. Middle: Model Prediction and Token Sampling. Two variants are supported: (a) Greedy Top- $k$ : the student proposes a greedy token $\\hat{y}_{t}$ (argmax) and the teacher returns its Top- $k$ set; (b) Non-greedy Spec- $k$ : the student samples $k$ candidate tokens and the teacher is queried only on these candidates to compute acceptance indices following speculative sampling [30, 7]. Right: Verification and Loss Computation. A token is accepted if it is in the teacher’s Top- $k$ (greedy) or passes the speculative acceptance test (non-greedy). Accepted tokens receive full loss; rejected tokens are masked or down-weighted by $\\beta$ . The loss is objective-agnostic and works with KL, RKL, SKL, and SRKL. This design focuses learning on reliable, teacher-aligned tokens and yields a stable, curriculum-like training dynamic.",
+  "imgs": [
+   "https://arxiv.org/html/2510.24021v2/SpecKD_framwork.png"
+  ],
+  "cap_zh": "SelecTKD 的概述，一种用于选择性令牌级知识蒸馏的“提出并验证”框架。左：数据集生成。教师和学生都能生成响应，支持正向和反向策略数据。中：模型预测和令牌采样。支持两种变体：（a）贪婪Top-k：学生提出一个贪婪令牌haty_t（argmax），教师返回其Top-k集合；（b）非贪婪Spec-k：学生采样k个候选令牌，教师仅针对这些候选令牌进行查询，以计算通过推测采样测试的接受性指数。右：验证和损失计算。如果令牌在教师的Top-k（贪婪）中，或者通过推测接受性测试（非贪婪），则接受。接受的令牌获得全损失；拒绝的令牌被遮蔽或通过β进行降权。损失是客观无关的，适用于KL、RKL、SKL和SRKL。这种设计专注于学习可靠的、与教师对齐的令牌，并产生一个稳定的、类似课程的训练动态。"
+ }
 }

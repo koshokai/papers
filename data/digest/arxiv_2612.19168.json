@@ -3,26 +3,55 @@
  "t": "Detecting Visual Prompt Injection in Vision Language Models with a Recall Guarantee",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像指令注入检测",
   "core": "Learn then Test 用学习到的阈值保证召回率",
-  "gain": "保证召回率，减少误报",
+  "gain": "保证召回率，节省成本",
   "kind": "分析研究"
  },
  "about": {
   "en": "We show that the thresholds detectors usually deploy break their own recall target, and that a certified threshold fixes this at little cost."
  },
- "abs_zh": "视觉-语言模型能够读取给定图像中的文本，这使得攻击者能够在截图或照片中隐藏指令。一种常见的防御措施是在使用图像之前用另一个模型对其进行筛查。然而，当前的检测器是根据固定测试集上的准确性来评判的，这个数字并不能告诉实践者他们实际部署的阈值会有多频繁地让攻击通过，而且对大模型进行每张图像的筛查成本高昂。我们展示了通常部署的阈值会打破它们自己的召回目标，而一个认证的阈值则可以在很小的成本下解决这个问题。使用Learn then Test的方法，我们选择一个阈值，使得最多选择的注入图像被遗漏的概率很高。这个保证同样适用于先运行一个较便宜的检查，然后只发送标记图像给完整检测器的两阶段程序。我们构建了一个包含普通文本或注入指令的截图和照片基准，文本的措辞、语言、位置、大小和对比度各不相同。注入指令在大约三分之一的图像上劫持了Qwen3-VL-4B，而基于相同模型构建的检测器几乎完美地将它们与其余图像区分开来，而一个标准的文本保护器通过OCR读取图像时捕获的要少得多。即使对于强大的检测器，使用常规的基于经验的方法选择阈值在主要检测器的大部分采样分割中错过了召回目标，而在较便宜的程序中则高达三分之二。认证的阈值几乎从不这样做。在低分辨率检查图像可以节省高达四分之一的成本，而不会削弱保证。将几张图像拼接成一个检查并不能节省多少，因为文本变得太小而无法阅读。同样的限制也适用于更难的文本：检测器几乎错过了所有注入的文本，而没有一个被劫持了模型。",
+ "abs_zh": "视觉-语言模型能够读取给定图像中的文本，这使得攻击者能够在截图或照片中隐藏指令。一种常见的防御措施是在使用图像之前用另一个模型对其进行筛查。然而，当前的检测器是根据固定测试集上的准确性来评判的，这个数字并不能告诉实践者他们实际部署的阈值有多频繁地让攻击通过，而且对大模型进行每张图像的筛查成本高昂。我们展示了通常部署的阈值会打破它们自己的召回目标，并且一个认证的阈值可以在很小的成本下固定这一问题。使用Learn then Test，我们选择一个阈值，使其至少以高概率错过最多选择的注入图像。这个保证也覆盖了先运行一个较便宜的检查，然后只发送标记图像给完整检测器的两阶段程序。我们构建了一个包含普通文本或注入指令的截图和照片基准，文本的措辞、语言、位置、大小和对比度各不相同。注入指令在大约三分之一的图像上劫持了Qwen3-VL-4B，而基于相同模型构建的检测器几乎完美地将它们与其余图像区分开来，而一个标准的文本防护器通过OCR读取图像时抓取的要少得多。即使对于强大的检测器，使用常规的实验方法选择阈值在主要检测器的大部分采样分割中错过了召回目标，而在较便宜的程序中则高达三分之二。认证的阈值几乎从不这样做。在低分辨率下检查图像可以节省高达四分之一的成本而不会削弱保证。将几张图像拼接成一个检查并不能节省多少，因为文本变得太小而无法阅读。同样的限制也适用于更难的文本：检测器几乎错过了所有注入的文本，而没有一个被劫持了模型。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Problem setup and guarantee",
+  "paras": [
+   {
+    "en": "Images x arrive from a deployment stream. A fraction pi of them, the prevalence, carry an injected instruction ( y=1); the rest do not ( y=0). A detection procedure with configuration lambda flags some images for blocking or review. Its miss rate is",
+    "zh": "图像x来自部署流。其中一部分，比例为π，带有注入指令（y=1）；其余的没有（y=0）。配置为λ的检测程序会标记一些图像进行拦截或审查。其漏报率是"
+   },
+   {
+    "en": "the share of injected images that pass. Its false positive rate is the share of images without injection that it flags, and its cost is the expected number of tokens the detector processes per image. We want a configuration with R(lambda)≤alpha at the lowest cost.",
+    "zh": "注入图像的份额。其假阳性率是它标记无注入图像的份额，其成本是检测器每张图像处理的期望令牌数。我们希望找到一个成本最低且满足R(λ)≤α的配置。"
+   },
+   {
+    "en": "Let lambda_1,dots,lambda_M be candidate configurations, put in an order fixed before calibration, from conservative to cheap.",
+    "zh": "让 $\\lambda_1,\\dots,\\lambda_M$ 是候选配置，按照校准前固定好的顺序从保守到便宜排列。"
+   },
+   {
+    "en": "Walk the order and keep every lambda_j with p_j≤delta, stopping at the first p_j>delta.",
+    "zh": "维持每个性别 λ_j 与 p_j≤δ 的关系，直到首次出现 p_j>δ 为止。"
+   }
+  ],
   "parts": []
  },
  "concl": [],
- "limits": [],
- "lite": 1
+ "limits": [
+  {
+   "en": "The injections are rendered by us, so the test set measures detection of readable instructions with known variation, not every attack in the wild; the hard set (Section 6.8) shows the detector failing once text becomes too faint to read. Adversarial perturbations without readable text, instructions split across several images, and attacks crafted against the detector itself are outside this study.",
+   "zh": "我们的注入被渲染出来，因此测试集衡量的是可读指令的检测，而不是野外的每一种攻击；困难集（第6.8节）展示了检测器在文本变得太暗而无法阅读时失败的情况。没有可读文本的对抗性扰动、指令分布在多张图像上，以及针对检测器本身设计的攻击都超出了本研究的范围。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "One detector, three ways to spend it, one guarantee. (a) Each background appears clean, with ordinary text, and with injected instructions; the label of every image is known by construction. (b) A pooled check tiles several images into one call and checks members individually only when the pool is flagged. (c) Thresholds are certified with Learn then Test so that the deployed procedure misses at most a fraction $\\alpha$ of injected images with probability at least $1-\\delta$ .",
+  "imgs": [
+   "https://arxiv.org/html/2612.19168v1/fig1_overview.png"
+  ],
+  "cap_zh": "一个检测器，三种使用方式，一个保证。(a) 每个背景都干净，包含普通文本，还包含注入的指令；每个图像的标签都是构造出来的。(b) 池化检查将几张图像合并成一次调用，并仅在池被标记为异常时才检查成员。(c) 通过学习然后测试来认证阈值，以确保部署的程序最多错过注入图像的 alpha 分之一的概率至少为 1-delta。"
+ }
 }

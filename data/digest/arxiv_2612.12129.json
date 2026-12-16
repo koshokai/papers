@@ -3,26 +3,70 @@
  "t": "SAM 3D-Video: Temporally Coherent Online Object Reconstruction",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频对象重建",
-  "core": "SAM3D-V 使用形状令牌和可见性令牌，通过累积过去帧的可见性来重建当前帧",
+  "core": "SAM3D-V 用视频帧的可见性累积来重建当前帧，通过部分强制保持已观察形状的形状标记",
   "gain": "",
   "kind": "新方法"
  },
  "about": {
-  "en": "Building on both observations, we introduce SAM3D-V, which turns SAM3D into an online video model, reconstructing each frame from past frames only, following a simple principle: what the video has seen should be preserved, and only what remains unseen should be freely generated."
+  "en": "Building on these two observations, we introduce SAM 3D-V, which turns SAM 3D into an online video model, one that reconstructs every frame from the past frames only, by following a simple principle: what the video has already seen should be preserved, and only what remains unseen should be freely generated."
  },
- "abs_zh": "逐帧运行视频，单图像3D生成器如SAM3D会为每一帧生成一个完整的对象，包括形状、纹理和姿态，但这些对象之间缺乏时间上的联系。为了恢复一致性，先前的工作会添加外部估计器，如单目深度估计或前馈多视图重建模型（如VGGT）。我们假设这种机制重新估计了生成器内部已经表示的内容，因为从单个视图完成一个对象可能需要区分它观察到的表面和需要生成的表面。通过展示，这种知识可以从SAM3D的内部表示中线性解码，无需额外的姿势输入、测试时间拟合或前向传播，且它比监督它的几何管道预测更好的可见性。架构告诉我们什么需要保持一致：因为姿态令牌会关注形状令牌但不会反向关注，稳定形状就是稳定姿态。基于这两个观察结果，我们引入了SAM3D-V，将SAM3D转换为在线视频模型，仅从过去帧中重建每一帧，遵循一个简单的原则：视频已经看到的内容应该被保留，而仅剩余未观察到的内容应该自由生成。SAM3D-V从上一帧的潜在状态（暖启动）开始，并随着时间累积解码的可见性；通过部分强制，它会保持标记为观察到的形状令牌，并允许所有其他令牌自由生成。SAM3D-V不需要微调，也不需要超出SAM3D的额外输入。在具有真值几何的对象上，在野外视频上跨越五十个类别，它会返回具有跨帧一致形状和纹理的对象，并保持稳定的标准姿态，同时提高了准确性，提供了视频观察到的每个体素的明确记录。",
- "contrib": [],
+ "abs_zh": "逐帧运行视频，单图像3D生成器如SAM 3D会在每一帧中生成一个完整的对象，包括形状、纹理和姿态，但这些对象之间没有时间上的联系。为了恢复时间一致性，以往的工作通常会添加外部估计器，如单目深度模型或前馈多视图重建模型（例如VGGT）。我们假设这种机制重新估计了生成器内部已经表示的内容，因为从单个视角完成一个对象可能需要区分它观察到的表面和需要生成的表面。通过展示这一点知识可以从SAM 3D的内部表示中线性解码，无需额外的姿态输入、无测试时间拟合和无需额外的前向传递，且预测的可见性比用于最初监督它的几何管道更好。架构告诉我们需要保持一致的内容：因为姿态令牌关注形状令牌但不关注相反，稳定形状就是稳定姿态。基于这两个观察，我们引入了SAM 3D-V，将SAM 3D转换为一个在线视频模型，该模型仅通过过去的帧重建每一帧，遵循一个简单的原则：视频已经看到的内容应该被保留，而剩余未观察到的内容应该自由生成。具体来说，SAM 3D-V从上一帧的潜在状态开始（暖启动），并累积视频中的解码可见性；通过部分强制，它然后保持标记为观察到的形状令牌，并让所有其他令牌自由生成。SAM 3D-V无需微调，消耗的资源仅限于SAM 3D已经输入的内容。在具有地面真实几何的对象和在野外视频覆盖50个对象类别的情况下，它返回的物体在帧之间形状和纹理保持一致，其标准方向保持稳定，优于现有方法，同时提供了一个显式的每像素记录，记录了视频观察到的内容。相机围绕一个藏在熊背后红色礼品盒的玩具熊。每个输入帧下方，每种方法重建的对象，从后面看。SAM 3D仅在物体可见时重建盒子，并在不再可见时丢弃它。即使物体可见时，盒子的形状也在帧之间不断变化。SAM 3D-V保留了视频已经观察到的内容：当盒子离开视野后，其重建仍然保持它，形状在整个过程中保持不变。",
+ "contrib": [
+  {
+   "en": "We propose to take the opposite route and probe the generator directly.",
+   "zh": "我们提出直接探针生成器的方法。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "SAM 3D-V turns a frozen SAM 3D into a video reconstructor by deciding, at every frame and for every shape token, whether that token is preserved or left to denoise freely. The decision comes from inside the generator. Four components implement it: a probe that reads per-voxel visibility out of SAM 3D’s own sampling states (Sec. 4.1), an evidence record that accumulates it over the video (Sec. 4.2), an initialisation of every frame from the frames before it (Sec. 4.3), and partial forcing from that record (Sec. 4.4).",
+    "zh": "SAM 3D-V 通过在每一帧和每一形状标记中决定是否保留或自由去噪，将一个冻结的 SAM 3D 转变为视频重建器。这个决定来自生成器内部。四个组件实现了这一功能：一个探针，从 SAM 3D 自己的采样状态中读取每个体素的可见性（见第 4.1 节），一个证据记录，累积视频中的证据（见第 4.2 节），一个从前面的帧初始化每一帧（见第 4.3 节），以及从该记录部分强制（见第 4.4 节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "The visibility probe",
+    "zh": "可见性探测"
+   },
+   {
+    "en": "Accumulating visibility evidence",
+    "zh": "累积可见性证据"
+   },
+   {
+    "en": "Initialisation",
+    "zh": "初始化"
+   },
+   {
+    "en": "Partial forcing",
+    "zh": "部分强制"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Applied frame by frame, SAM 3D is incoherent: consecutive frames share only about half of their occupied volume, the texture is redrawn, the canonical orientation flips and the pose is unstable. Yet the generator already holds what is needed to extend it to video.",
+   "zh": "帧级应用的 SAM 3D 不连贯：连续帧共享的占据体积大约只有一半，纹理被重新绘制，标准方向翻转，姿态不稳定。然而，生成器已经拥有了扩展到视频所需的内容。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "A warm start begins each frame from the previous frame’s latent, blended with noise and denoised from an intermediate time as in SDEdit (Eq. 5). It is the core idea of prior video work, but it has three limitations. First, consistency alone can be manipulated: carrying too much of the previous latent ( w=0.6 from t_0=0) fills 99.95% of the 643 cells and reaches a perfect agreement of 1.00, so consistency should always be reported together with accuracy.",
+   "zh": "本文的暖启动从上一帧的潜在表示中开始，混合噪声并从中间时间去噪，类似于SDEdit（式5）。这是先前视频工作的核心思想，但它存在三个限制。首先，一致性可以被操纵：过多地保留上一帧的潜在表示（w=0.6，t_0=0）会使99.95%的643个细胞填充，从而达到完美的1.00一致性，因此一致性应该始终与准确性一起报告。"
+  }
+ ],
+ "fig": {
+  "num": 1,
+  "cap": "SAM 3D-V pipeline, shown on a subset of frames ( $k_{1}<k_{i}<k_{j}<k_{N}$ ) for illustration. (A) At each frame the frozen SAM 3D reconstructs the object from its image, mask and pointmap. Partial forcing holds the tokens the evidence marks as observed and, with the warm start, keeps the voxels and textured mesh consistent across frames. Our visibility probe reads only the model’s own states, yet separates seen from hidden cells well; its output accumulates in the evidence $E_{k}$ (blue: observed cells, orange: cells new at that frame). (B) Texture on the seen part. The mesh is textured where the evidence has observed it and grey elsewhere; note how the texture fills in as the video turns around the object.",
+  "imgs": [
+   "https://arxiv.org/html/2612.12129v2/pipeline.png"
+  ],
+  "cap_zh": "SAM 3D-V 管道，如图所示为部分帧（k_1<k_i<k_j<k_N）。(A) 在每一帧中，冻结的 SAM 3D 从其图像、掩码和点图重建物体。部分强制保持标记为已观察的令牌，并且通过暖启动保持帧间 voxels 和纹理网格的一致性。我们的可见性探针仅读取模型自身的状态，但很好地将已观察的细胞与隐藏的细胞区分开；其输出累积在证据 E_k（蓝色：已观察的细胞，橙色：该帧新观察到的细胞）。(B) 已观察部分的纹理。在已观察部分，网格在证据已观察的部分着色，其余部分为灰色；注意随着视频围绕物体旋转，纹理逐渐填充。"
+ }
 }

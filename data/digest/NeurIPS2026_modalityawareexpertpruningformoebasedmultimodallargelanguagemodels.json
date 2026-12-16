@@ -3,26 +3,69 @@
  "t": "Modality-Aware Expert Pruning for MoE-Based Multimodal Large Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "模型压缩",
-  "core": "MAEP 方法通过模态分解专家重要性，使用 Delta-H 输出和低注意力视觉标记进行训练",
-  "gain": "在多模态基准上优于基线，同时保持文本任务竞争力，减少专家权重占用",
+  "core": "MAEP 方法通过模态分解专家重要性，使用 Delta-H 输出和低注意力视觉标记",
+  "gain": "减少 27 GB 的专家权重，单 GPU 容量提升",
   "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose MAEP (Modality-Aware Expert Pruning), a training-free framework that decomposes expert importance by modality in a single forward pass."
  },
- "abs_zh": "Mixture-of-Experts (MoE) 使多模态大型语言模型（MLLMs）能够高效地扩展容量，但专家参数在内存中占据主导地位，即使只有少数专家被激活每个 token：它们占现代 MoE-MLLMs（例如，BF16 中的 InternVL3.5-30B-A3B 和 Qwen3-VL-30B-A3B，总大小约为 58 GB）模型大小的 90% 以上。专家修剪已经作为一种有效的压缩策略出现，但现有方法在 token 之间均匀聚合重要性，忽略了同一个专家可能在视觉处理和语言处理中扮演不同的角色。为了解决这个问题，我们提出 MAEP（模态感知专家修剪），一个无需训练的框架，在单个前向传递中将专家重要性分解为模态。MAEP 引入了（1）Delta-H 输出（Delta H），一个重新分配意识的度量，测量当一个专家被移除时 MoE 输出的变化，以及（2）低注意力视觉 token 作为视觉侧修剪信号，该信号在不同数据集中保持稳定：其专家重要性排名在不同数据集中保持稳定。文本侧的重要性作为保留信号，而视觉侧的重要性作为修剪信号，专家在层间全局排名。在三个基于 MoE 的 MLLMs 上对多模态和文本基准进行实验表明，MAEP 在大多数多模态基准上优于模态无关基线，同时在文本仅任务上保持竞争力，将 BF16 专家权重足迹减少约 27 GB（约 47% 的总内存），使得一个约 58 GB 的模型的完整权重足迹能够在单个 40 GB GPU 上容纳。代码可在 https://github.com/nota-github/MAEP 处获得。",
+ "abs_zh": "Mixture-of-Experts (MoE) 使多模态大型语言模型（MLLMs）能够高效扩展容量，但专家参数在内存中占据主导地位，即使只有少数专家被激活每个token：它们占现代 MoE-MLLMs（例如，BF16 中的 InternVL3.5-30B-A3B 和 Qwen3-VL-30B-A3B，总大小约为 58 GB）模型大小的 90% 以上。专家修剪已经出现为一种有效的压缩策略，但现有方法在 token 之间均匀聚合重要性，忽略了同一专家可能在视觉和语言处理中扮演不同的角色。为了解决这个问题，我们提出 MAEP（模态感知专家修剪），一个无需训练的框架，在单个前向传递中将专家重要性分解到模态中。MAEP 引入了（1）Delta-H 输出（Delta H），一个重新分配意识的指标，测量当一个专家被移除时 MoE 输出的变化，以及（2）低注意力视觉 token 作为视觉侧修剪信号，该信号在数据集上稳定：其专家重要性排名在不同数据集之间保持稳定。文本侧重要性作为保留信号，而视觉侧重要性作为修剪信号，专家在层间全局排名。在三个基于 MoE 的 MLLMs 上对多模态和文本基准进行的实验表明，MAEP 在大多数多模态基准上优于模态无关基线，同时在文本仅任务上保持竞争力，将 BF16 专家权重足迹减少 ~27 GB（总内存的 ~47%），使得 ~58 GB 模型的完整权重足迹能够在单个 40 GB GPU 上容纳。代码可在 https://github.com/nota-github/MAEP 处获得。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Proposed Method",
+  "paras": [
+   {
+    "en": "Building on the observations in Section 4, this section formally defines the Delta H proxy and presents the pruning framework (Figure 1). The overall pipeline is entirely training-free: given a small calibration set11 1",
+    "zh": "基于第4节的观察，本节正式定义了Delta H代理，并介绍了剪枝框架（图1）。整个管道完全是训练自由的：给定一个小的校准集11 1"
+   },
+   {
+    "en": "We use 1K samples from ShareGPT4V, selected by text length; see Appendix D for details., the full pipeline (importance scoring, modality decomposition, and global pruning) completes within a single forward pass per sample.",
+    "zh": "我们使用 ShareGPT4V 中的 1K 样本，根据文本长度进行选择；见附录 D 以获取详细信息。整个管道（重要性评分、模态分解和全局剪枝）可在每个样本的单个前向传递中完成。"
+   },
+   {
+    "en": "Scope. MAEP applies to MoE architectures with top- k routing ( k≥2, required by the redistribution counterfactual; Section 5.1). For architectures that additionally employ always-active shared experts (e.g., DeepSeek-VL2, Kimi-VL), MAEP targets only the routed experts: shared experts are excluded from importance scoring and pruning.",
+    "zh": "范围。MAEP 应用到采用 top- k 路由机制（ k≥2，需要重新分配反事实；第 5.1 节）。对于采用始终活跃共享专家（例如，DeepSeek-VL2、Kimi-VL）的架构，MAEP 只针对路由专家进行重要性评分和剪枝：共享专家不参与重要性评分和剪枝。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Delta-H Output: Expert Importance Metric",
+    "zh": "Delta-H 输出：专家重要性度量"
+   },
+   {
+    "en": "Why Delta H: Connection to KL Divergence",
+    "zh": "为什么选择ΔH：与KL散度的联系"
+   },
+   {
+    "en": "Low-Attention Vision Scoring",
+    "zh": "低注意力视觉评分"
+   },
+   {
+    "en": "Combined Scoring and Global Pruning",
+    "zh": "结合评分与全局剪枝"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented MAEP, a training-free framework for pruning MoE experts in MLLMs by decomposing their importance into text and vision contributions. By combining a redistribution-aware importance metric ( Delta H) with low-attention vision tokens as a stable pruning signal, MAEP helps identify which experts can be removed with reduced risk of disproportionately degrading either modality.",
+   "zh": "我们提出了一种名为MAEP的训练自由框架，用于在预训练的多模态语言模型（MLLM）中通过分解其重要性为文本和视觉贡献来修剪MoE专家。通过结合一种重新分配感知的重要性度量（Delta H）与低注意力视觉标记作为稳定的修剪信号，MAEP有助于识别哪些专家可以被修剪而不会增加任何模态被不成比例地降级的风险。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "MAEP applies a fixed prune mask per layer, without modeling the joint removal of experts that back each other up or input-conditional sparsity. Moreover, the adaptive alpha rule is empirically validated rather than derived from a theoretical optimum. Finally, MAEP also targets the training-free setting; fine-tuning (e.g., LoRA) is orthogonal and could recover residual gaps.",
+   "zh": "MAEP 对每一层应用固定的剪枝掩码，而不建模支撑彼此的专家或输入条件稀疏性联合移除。此外，适应性 alpha 规则是基于经验验证而非从理论最优值推导得出。最后，MAEP 也针对无训练设置进行目标；微调（例如，LoRA）是 orthogonal 的，可以恢复剩余的差距。"
+  },
+  {
+   "en": "Pairwise redundancy and one-shot scoring.",
+   "zh": "一对一对的冗余和单次评分。"
+  }
+ ]
 }

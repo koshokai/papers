@@ -3,26 +3,70 @@
  "t": "3D-VCD: Hallucination Mitigation in 3D-LLM Embodied Agents through Visual Contrastive Decoding",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D 幻觉缓解",
-  "core": "3D-VCD 用 3D 误导性解码通过 3D 场景图直接应用新扭曲",
-  "gain": "Yes-rate 从 99.9% 降至 75.1%，同时提高 precision 到 62.2%",
+  "task": "3D hallucination缓解",
+  "core": "3D-VCD 用直接对3D场景图应用新扭曲实现",
+  "gain": "Yes-rate 从99.9%降至75.1%，同时提高精度至62.2%",
   "kind": "新方法"
  },
  "about": {
-  "en": "In this paper, we embarked on the ambitious goal of being the very first to bridge this gap by introducing a VCD framework for 3D embodied agents."
+  "en": "We introduce 3D-VCD, the first inference-time visual contrastive decoding framework for hallucination mitigation in 3D embodied agents. 3D-VCD constructs a distorted 3D scene graph by applying semantic and geometric perturbations to object-centric representations, such as category substitutions and coordinate or extent corruption."
  },
- "abs_zh": "大型语言模型越来越多地集成为3D 具身智能体的认知核心，以实现复杂的环境推理。然而，这些智能体往往继承了幻觉这一关键缺陷，常常无法将他们的回答与3D视图联系起来。虽然视觉对比解码（VCD）是一种强大的无训练方法，用于缓解基于2D图像的模型中的幻觉问题，但它尚未被适应到复杂的3D 具身环境中。本文中，我们设定了一个雄心勃勃的目标，即成为第一个填补这一缺口的人，通过引入一种3D 具身智能体的VCD框架。我们的方法在推理时间运行，通过生成一个“负面”的3D上下文，而不是通过模糊图像，而是通过直接应用新的扭曲到3D场景图，例如交换对象类别标签或噪音位置坐标。我们在标准评估基准上评估了我们的方法，并发现它始终优于现有模型。例如，在3D-POPE的随机类别中，我们的3D-VCD方法将Yes率从99.9%降低到75.1%，同时将精确率从50.0%提高到62.2%。这些结果表明，我们的无训练方法有效地抑制了幻觉，从而使得3D智能体更加可靠和接地。",
- "contrib": [],
+ "abs_zh": "大型多模态模型越来越多地用作在3D环境中操作的嵌入式代理的推理核心，然而它们仍然容易产生幻觉，这些幻觉可能导致产生不安全且无据的决策。现有用于推理时幻觉缓解的方法主要针对2D的视觉-语言设置，而不适用于嵌入式3D推理，其中失败源于对象存在、空间布局和几何基础而非像素级不一致。我们引入3D-VCD，这是第一个用于3D嵌入式代理推理时的视觉对比解码框架的幻觉缓解方法。3D-VCD通过应用语义和几何扰动到对象为中心表示中，如类别替换和坐标或范围破坏，来构造一个扭曲的3D场景图。通过对比在原始和扭曲的3D上下文下的预测，我们的方法抑制对有据场景证据不敏感的标记，因此这些标记很可能受到语言先验的驱动。我们在3D-POPE和HEAL基准上评估3D-VCD，并展示它在不重新训练的情况下始终改善了有据推理，确立了在结构化3D表示上的对比解码推理作为提高可靠嵌入式智能的有效且实用途径。PLAN Lab https://plan-lab.github.io/3d-vcd",
+ "contrib": [
+  {
+   "en": "We introduce 3D-VCD, the first training-free, inference-time contrastive decoding framework for hallucination mitigation in 3D embodied agents.",
+   "zh": "我们提出3D-VCD，第一个无训练、推理时对比解码框架，用于3D embodied智能体中的幻觉缓解。"
+  },
+  {
+   "en": "We propose a simple and effective 3D counterfactual grounding mechanism that constructs distorted scene graphs through semantic and geometric perturbations, and uses dual-context logit fusion to suppress predictions unsupported by the underlying 3D evidence.",
+   "zh": "我们提出了一种简单的有效3D反事实 grounding 机制，通过语义和几何扰动构造扭曲的场景图，并使用双语境logit融合来抑制由基础3D证据不支持的预测。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We consider an embodied 3D reasoning setting in which an MLLM agent must answer natural-language queries conditioned on a structured perception of the surrounding 3D environment, that the agent observes at timestep t, encompassing multi-view RGB/D or point cloud observations. Given a natural-language query or referential question x_t and a structured 3D scene representation G_t, the MLLM agent produces next-token logits and generates a textual response autoregressively.",
+    "zh": "我们考虑一个嵌入式3D推理设置，在该设置中，一个MLLM智能体必须在观察到的周围3D环境的结构化感知基础上，基于自然语言查询生成文本响应。该环境在时间步t时被观察，包括多视角RGB/D或点云观察。给定自然语言查询或指代性问题x_t和结构化的3D场景表示G_t，MLLM智能体产生下一个token的logits并自回归生成文本响应。"
+   },
+   {
+    "en": "However, 3D-MLLMs frequently over-rely on linguistic priors, assigning high probabilities to objects that are textually plausible but absent from the underlying 3D environment.",
+    "zh": "然而，3D-MLLMs 经常过度依赖于语言先验，为文本上合理的对象赋予高概率，而这些对象在底层的 3D 环境中是不存在的。"
+   },
+   {
+    "en": "Hallucination can arise from weak perceptual grounding, distributional language biases, or spurious correlations learned during pretraining.",
+    "zh": "幻觉可能源于感知基础薄弱、分布语言偏见，或在预训练期间学习到的虚假相关。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "3D Visual Contrastive Decoding (3D-VCD)",
+    "zh": "3D视觉对比解码（3D-VCD）"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We introduce 3D-VCD, an inference-time framework for mitigating hallucinations in 3D multimodal language models through a novel contrastive decoding strategy over structured scene representations. Unlike prior approaches that rely on retraining or pixel-space perturbations, 3D-VCD introduces a dual-scene contrastive process that operates on structured 3D scene graphs.",
+   "zh": "我们提出了一种名为3D-VCD的推理时框架，用于通过结构化场景表示上的新颖对比解码策略来缓解3D多模态语言模型中的幻觉问题。不同于先前的方法，这些方法依赖于重新训练或像素空间扰动，3D-VCD引入了一种双场景对比过程，该过程作用于结构化的3D场景图上。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work can explore extending this paradigm to temporal reasoning in dynamic 3D scenes.",
+   "zh": "未来的工作可以探索将这一范式扩展到动态3D场景中的时间推理。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "3D-VCD Overview. Given 3D environment observations, 3D-VCD builds a structured 3D scene graph ( ${\\mathcal{G}}$ ) encoding object categories, centroids, and extents, and injects controlled semantic and geometric perturbations to obtain a distorted version of the environment ( $\\hat{\\mathcal{G}}$ ). The MLLM agent processes both contexts in parallel, given the textual query ( $\\mathbf{x}$ ). 3D-VCD contrastively fuses their logits to reveal and suppress hallucination-prone tokens. This training-free procedure enforces 3D-grounded reasoning at inference time.",
+  "imgs": [
+   "https://arxiv.org/html/2604.08645v1/3D-VCD-Method.png"
+  ],
+  "cap_zh": "3D-VCD概述。给定3D环境观察，3D-VCD构建一个编码对象类别、质心和尺寸的结构化3D场景图（G），并注入可控的语义和几何扰动以获得环境的扭曲版本（ ）。MLLM智能体同时处理这两个上下文，给定文本查询（x）。3D-VCD通过对比融合它们的logits来揭示和抑制易产生幻觉的token。这种无训练的流程在推理时强制执行3D grounded推理。"
+ }
 }

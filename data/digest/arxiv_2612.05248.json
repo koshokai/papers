@@ -3,26 +3,86 @@
  "t": "CoTAC: Codec-Prior-Guided Token Triage and Compression for Streaming Video Understanding",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频理解",
-  "core": "CoTAC 用编码器先验指导帧采样、帧内帧保留、帧间帧采样、帧内帧分类和缓存压缩",
-  "gain": "减少峰值GPU内存使用和TTFT时间",
+  "core": "CoTAC 用编码器先验指导帧采样、帧内帧保留、帧间帧采样和视觉令牌分类压缩",
+  "gain": "减少峰值GPU内存使用和TTFT",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we propose CoTAC (Codec-Prior-Guided Token Triage and Compression for Streaming Video Understanding), a strictly causal, training-free, and plug-and-play framework that uses codec priors to guide sampling, token triage, and KV cache compression."
  },
- "abs_zh": "多模态大型语言模型（MLLMs）在视频理解方面取得了显著进展。然而，持续积累的流式输入中的视觉标记会不断增加计算和内存成本。现有的流式方法通常在视觉编码或预填充后选择或压缩标记，这在在线推理期间留下大量的前端开销。最近的研究探索了编码器先验，这些先验自然编码了视频的时空冗余，但这些方法通常需要昂贵的训练，并且很少设计用于因果流式场景。为了解决这些限制，我们提出了一种严格因果、无需训练且插件式的框架CoTAC（编码器先验引导的标记筛选和压缩用于流式视频理解），使用编码器先验来指导采样、标记筛选和KV缓存压缩。具体来说，CoTAC根据编码成本适应性地采样帧：所有I帧都被保留作为场景锚点，而P帧在快速变化的段中密集采样，在静态段中稀疏采样。然后使用宏块级运动向量将视觉标记分类为动态细节、静态细节和背景。最后，CoTAC应用类型感知的KV缓存压缩来从静态和动态记忆中去除时空冗余。这种设计保持了任意长度视频流的内存使用量的边界。在相同的6K KV缓存预算下，与我们在评估中最有效的竞争方法相比，CoTAC将峰值GPU内存减少了多达8.3%，将时间到第一个标记（TTFT）减少了多达26.4%。它进一步实现了0.429的稳态实时因子，并在无训练方法中取得了强大的准确性，分别在StreamingBench上达到81.96%，在OVO-Bench上达到62.32%。",
- "contrib": [],
+ "abs_zh": "多模态大型语言模型（MLLMs）在视频理解方面取得了显著进展。然而，持续积累的流式输入中的视觉标记在在线推理期间产生了不断增加的计算和内存成本。现有的流式方法通常在视觉编码或预填充后选择或压缩标记，这在在线推理期间留下了大量的前端开销。最近的研究探索了编码器先验，这些先验自然编码了视频的时空冗余，但这些方法通常需要昂贵的训练，并且很少为因果流式场景设计。为了解决这些限制，我们提出了一种严格因果、无需训练且易于插件的框架CoTAC（编码器先验引导的标记筛选和压缩，用于流式视频理解），使用编码器先验来指导采样、标记筛选和KV缓存压缩。具体而言，CoTAC根据其编码成本适应性地采样帧：所有I帧都被保留作为场景锚点，而P帧在快速变化的段中密集采样，在静态段中稀疏采样。然后使用宏块级运动向量将视觉标记分类为动态细节、静态细节和背景。最后，CoTAC应用类型感知的KV缓存压缩来从静态和动态记忆中去除时空冗余。这种设计保持了任意长度视频流的内存使用量的界。在相同的6K KV缓存预算下，与我们在评估中最有效的竞争方法相比，CoTAC将峰值GPU内存减少了高达8.3%，将时间到第一个标记（TTFT）减少了高达26.4%。它进一步实现了0.429的稳态实时因子，并在无训练方法中取得了强大的准确性，分别在StreamingBench上达到81.96%，在OVO-Bench上达到62.32%。哈尔滨工业大学",
+ "contrib": [
+  {
+   "en": "We introduce frame-level bits and motion vectors as unified streaming decision priors that jointly address three core questions in streaming video understanding: when to sample, what to retain, and how long to remember.",
+   "zh": "我们提出帧级比特和运动向量作为统一的流式决策先验，共同解决流式视频理解中的三个核心问题：何时采样、保留什么以及记住多长时间。"
+  },
+  {
+   "en": "We propose CoTAC, a strictly causal, training-free, and plug-and-play framework for streaming video understanding.",
+   "zh": "我们提出 CoTAC，一个严格因果、无需训练且即插即用的框架，用于流式视频理解。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Proposed Method",
+  "paras": [
+   {
+    "en": "Let V=f_1,f_2,ldots denote a theoretically unbounded video stream whose frames arrive sequentially over time. A user query may arrive at an unknown time t_q, so the model can only access frames observed before t_q, and cannot rely on future frames or complete-video statistics when deciding what to keep. Under uniform frame sampling, each sampled frame produces N visual tokens. Consequently, both the accumulated visual tokens and the KV cache grow linearly over time. This increases prefill latency and eventually exhausts the context window or GPU memory. Our goal is to match the long-term visual token ingress rate of a uniform frame sampling baseline. At the same time, we bound the KV cache and preserve the critical spatiotemporal information needed for answering user queries.",
+    "zh": "令 \\( V = f_1, f_2, \\ldots \\) 表示一个理论上无界的视频流，其帧按时间顺序连续到达。用户查询可能在未知时间 \\( t_q \\) 到达，因此模型只能访问在 \\( t_q \\) 之前观察到的帧，无法依赖未来的帧或整个视频的统计信息来决定保留哪些帧。在均匀帧采样情况下，每个采样帧产生 \\( N \\) 个视觉标记。因此，累积的视觉标记和 KV 缓存随着时间线性增长。这会增加预填充延迟，最终耗尽上下文窗口或 GPU 内存。我们的目标是匹配均匀帧采样基线的长期视觉标记入站速率。同时，我们限制 KV 缓存并保留回答用户查询所需的必要时空信息。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries and Overview",
+    "zh": "概述与初步概念"
+   },
+   {
+    "en": "Bit-Triggered Non-Uniform Sampling",
+    "zh": "基于位触发的非均匀采样"
+   },
+   {
+    "en": "Motion-Guided Token Triage",
+    "zh": "基于运动引导的标记分拣"
+   },
+   {
+    "en": "Type-Aware KV Cache Compression",
+    "zh": "类型-aware KV 缓存压缩"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "This paper presented CoTAC, a training-free framework for streaming video understanding driven by compressed-video bitstream priors. CoTAC exploits frame-level bit counts and macroblock-level motion vectors to jointly guide temporal non-uniform sampling, spatial token triage, and type-aware KV compression. By coordinating these three stages, CoTAC regulates the visual-token ingress rate while keeping the long-term KV cache stably bounded within a prescribed budget.",
+   "zh": "本文提出 CoTAC，一个基于压缩视频流先验的流式视频理解训练无需求框架。CoTAC 利用帧级位数和宏块级运动向量来联合引导时空非均匀采样、空间标记筛选以及类型感知 KV 压缩。通过协调这三个阶段，CoTAC 调节视觉标记的 ingress 率，同时保持长期 KV 缓存稳定地在预设预算内。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We discuss three limitations of CoTAC.",
+   "zh": "我们讨论了CoTAC的三个局限性。"
+  },
+  {
+   "en": "First, on tasks that require retrieving detailed evidence from far in the past, CoTAC does not obtain the best result among the compared training-free methods. On OVO-Bench with LLaVA-OneVision-7B, HERMES achieves the highest Backward Tracing average of 48.80%, followed by CausalMem at 48.15%, compared with 46.22% for CoTAC, and the gap is largest on Hallucination Detection ( 27.42% for CausalMem and 26.34% for HERMES versus 19.35% for CoTAC; Table 11).",
+   "zh": "首先，在需要从遥远的过去检索详细证据的任务上，CoTAC 在比较的无训练方法中未能获得最佳结果。在使用 LLaVA-OneVision-7B 的 OVO-Bench 上，HERMES 的向后追溯平均值最高为 48.80%，其次是 CausalMem 的 48.15%，与 CoTAC 的 46.22% 相比，差距最大（CausalMem 的 27.42% 和 HERMES 的 26.34% 与 CoTAC 的 19.35% 相比；表 11）。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of the proposed CoTAC framework. CoTAC consists of three cascaded modules: bit-triggered non-uniform sampling, motion-guided token triage, and type-aware KV cache compression.",
+  "imgs": [
+   "https://arxiv.org/html/2612.05248v3/CoTAC.png"
+  ],
+  "cap_zh": "本文提出的CoTAC框架由三个级联模块组成：触发的非均匀采样、运动引导的令牌分拣以及类型感知的KV缓存压缩。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Comparison between a conventional streaming MLLM pipeline and CoTAC. CoTAC uses codec priors to guide non-uniform sampling, token triage, and bounded memory management.",
+  "imgs": [
+   "https://arxiv.org/html/2612.05248v3/CoTAC_intro.png"
+  ],
+  "cap_zh": "传统流式 MLLM 管道与 CoTAC 的对比。CoTAC 使用编码器先验来引导非均匀采样、令牌分类以及限定内存管理。"
+ }
 }

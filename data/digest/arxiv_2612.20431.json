@@ -3,26 +3,61 @@
  "t": "MIGPruner: Exploring Adaptive Visual Token Allocation via Marginal Information Gain for Efficient MLLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像编码剪枝",
-  "core": "MIGPruner 用 VMIG 和 SEG 分别在预训练和 LLM 内部进行视觉令牌分配和剪枝",
-  "gain": "压缩后性能损失小，剪枝灵活",
+  "task": "视觉令牌修剪",
+  "core": "MIGPruner 用 VMIG 和 SEG 通过联合考虑视觉信息和剩余信息增益来动态调整样本级别的令牌预算和池分配",
+  "gain": "压缩设置下保持 96.1% 的性能，仅保留 32 个视觉令牌",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we propose MIGPruner, a training-free progressive visual token pruning framework guided by marginal information gain."
  },
- "abs_zh": "多模态大型语言模型（MLLMs）将图像编码为数百或数千个视觉标记，这会带来显著的计算和内存开销。在LLM之前修剪视觉标记可以减少整个语言骨干的成本，但静态预算难以应对变化的视觉复杂性，而过于激进的早期修剪可能会丢弃与任务相关的证据。相反，在LLM浅层层修剪视觉标记可以利用文本上下文，但在跨模态语义仍然不足且注意力得分受位置偏见影响的情况下，修剪仍然不可靠。为了解决这些限制，我们提出了一种名为MIGPruner的训练自由的渐进式视觉标记修剪框架，该框架由边际信息增益指导。在LLM之前，视觉边际信息增益（VMIG）将标记分为显著和非显著池，并通过同时考虑标记相对于选定集的显著性和边际信息增益来评估候选标记，使用余差增益停止来适应性地确定样本级标记预算和池分配。在LLM内部，语义涌现增益（SEG）结合跨层注意力增加与语义涌现层的绝对注意力相关性，从而实现任务感知修剪并减轻位置效应。这些得分在更深的层中进一步重用而不需额外的重要性估计。在三个代表性MLLM和六个基准测试实验中，MIGPruner在压缩设置下表现出一致的优势。在LLaVA-1.5-7B上，仅保留32个视觉标记即可保留96.1%的未修剪平均性能，而保留160个标记在LLaVA-NeXT-7B上减少了38.4%的延迟和83.4%的TFLOPs。",
- "contrib": [],
+ "abs_zh": "多模态大型语言模型（MLLMs）将图像编码为数百或数千个视觉标记，这导致了显著的计算和内存开销。在LLM之前修剪视觉标记可以减少整个语言骨干的成本，但静态预算难以应对视觉复杂性的变化，而过于激进的早期修剪可能会丢弃与任务相关的证据。相反，在LLM浅层层修剪视觉标记可以利用文本上下文，但在跨模态语义仍然不足且注意力分数受到位置偏见影响的情况下，这仍然是不可靠的。为了解决这些限制，我们提出了一种名为MIGPruner的训练自由的渐进式视觉标记修剪框架，该框架由边际信息增益指导。在LLM之前，视觉边际信息增益（VMIG）将标记分为显著和非显著池，并通过同时考虑标记相对于选定集的显著性和边际信息增益来评估候选标记，使用余差增益停止来适应性地确定样本级别的标记预算和池分配。在LLM内部，语义涌现增益（SEG）结合跨层注意力增加与语义涌现层的绝对注意力相关性，从而实现任务感知修剪并减轻位置效应的影响。这些得分在更深的层面上进一步重用而不进行额外的重要性估计。在三个代表性MLLM和六个基准测试实验中，MIGPruner在压缩设置下表现出一致的优势。在LLaVA-1.5-7B上，MIGPruner保留了96.1%的未修剪平均性能，仅保留32个视觉标记，而在LLaVA-NeXT-7B上保留了160个标记，分别减少了延迟和TFLOPs 38.4%和83.4%。",
+ "contrib": [
+  {
+   "en": "We propose MIGPruner, a training-free progressive framework pairing adaptive VMIG for visual redundancy reduction with SEG for emergence-aware semantic pruning under attenuated positional bias.",
+   "zh": "我们提出 MIGPruner，一个结合自适应 VMIG 用于视觉冗余减少与 SEG 用于语义涌现感知语义修剪的训练自由渐进框架，以在减弱的位置偏见下工作。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Given an image X and a textual query Q, a vision encoder encodes X into visual tokens V=v_i_i=1N, which are projected into the LLM together with textual tokens. Before the LLM, visual redundancy varies across both images and token groups, making a uniform retention budget prone to under-pruning simple inputs or over-compressing information-rich ones. Inside the LLM, cross-modal interaction reveals query-conditioned relevance unavailable from visual features alone, whereas postponing all pruning leaves substantial prefill computation unreduced.",
+    "zh": "给定一张图像X和一个文本查询Q，视觉编码器将X编码为视觉令牌V=v_i_i=1N，这些令牌与文本令牌一起投影到LLM中。在LLM之前，图像和令牌组之间的视觉冗余各不相同，使得统一的保留预算容易过度修剪简单的输入或压缩信息丰富的输入。在LLM内部，跨模态交互揭示了从视觉特征中无法获得的查询条件相关性，而推迟所有修剪则会留下大量的预填充计算未减少。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation and Method Overview",
+    "zh": "问题 formulation 和方法 overview"
+   },
+   {
+    "en": "Visual Marginal Information Gain",
+    "zh": "视觉边缘信息增益"
+   },
+   {
+    "en": "Semantic Emergence Gain",
+    "zh": "语义出现增益"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We present MIGPruner, a training-free framework for progressive visual token pruning in MLLMs. Our empirical analysis reveals heterogeneous visual redundancy across samples and token pools, alongside query-conditioned semantic emergence after sufficient cross-modal interaction. Guided by these findings, VMIG removes intrinsic visual redundancy before the LLM while adaptively determining both the count and composition of retained tokens.",
+   "zh": "我们提出了一种名为MIGPruner的训练自由框架，用于在MLLMs中进行逐步视觉标记修剪。我们的实证分析揭示了样本和标记池之间的视觉冗余的异质性，以及在充分的跨模态交互之后查询条件下的语义涌现。受这些发现的指导，VMIG在LLM之前去除固有的视觉冗余，并根据保留标记的数量和组成进行自适应确定。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "teaser": {
+  "num": 1,
+  "cap": "Motivation of MIGPruner. (a) VMIG removes intrinsic visual redundancy before the LLM, while SEG removes task-irrelevant evidence after semantic emergence. (b) Visual redundancy varies across images, requiring sample-adaptive token budgets. (c) Query-relevant semantics become distinguishable at a characteristic intermediate layer, suggesting emergence-aware pruning with reduced positional effects.",
+  "imgs": [
+   "https://arxiv.org/html/2612.20431v1/Figure1.png"
+  ],
+  "cap_zh": "MIGPruner动机。(a) VMIG在LLM之前去除固有的视觉冗余，而SEG在语义出现之后去除任务无关的证据。(b) 视觉冗余在图像之间变化，需要针对样本的标记预算。(c) 相关查询语义在某个特征中间层变得可区分，表明应使用具有减少位置效应的语义感知修剪。"
+ }
 }

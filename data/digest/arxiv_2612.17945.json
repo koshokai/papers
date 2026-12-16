@@ -3,26 +3,82 @@
  "t": "Look Again: Interactive Gaussian Scene Segmentation with Agent-Guided Correction",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "3D场景分割",
-  "core": "DINOv3特征与点变换器结合，通过点击注意力优化预测概率和图像掩码",
+  "core": "Look Again 使用点变换器结合点击注意力，预测概率投影到每个视图并由RGB解码器细化",
   "gain": "3D和2D实例mIoU最高，3D IoU所有语义基准最高",
   "kind": "新方法"
  },
  "about": {
   "en": "We present Look Again, an interactive Gaussian segmentation framework in which a learned segmentor and a visual agent operate on one shared primitive target."
  },
- "abs_zh": "在3D高斯场景中选择一个对象需要每个注册图像中的一个一致的原语集和密集掩码，而修正这种选择则需要从多个视角进行检查。我们提出了一种交互式高斯分割框架Look Again，在其中，一个学习的分割器和一个视觉智能体共同作用于一个共享的原语目标。冻结的DINOv3描述符被提升到高斯上，并由一个带有符号点击注意力的点变换器处理。预测的原语概率被投影到每个视图中，并由一个RGB解码器进行细化，因此每次修正都首先更新3D目标，然后更新其图像掩码。全区域图像监督和对应受限一致性联合训练两个输出，独立的类别词汇表扩展了相同的架构以实现自动语义分割。然后，一个多模态智能体则利用训练好的网络作为工具：它检查注册的视图，放置与高斯所有者精确对应的点击，并决定何时停止，而无需真值反馈或重新训练。分割器在室内和空中基准测试中实现了最高的3D和2D实例mIoU，同时在所有三个语义基准测试中实现了最高的3D IoU。从一个相同的单击初始化开始，在78个目标上，智能体在居所场景的3D和图像IoU上提高了5.07和4.94分，包括在它从未观察到的视图中，而桌面上的收益较小。",
- "contrib": [],
+ "abs_zh": "在3D高斯场景中选择一个对象需要每张注册图像中的一个一致的原语集和密集掩码，而修正这种选择则需要从多个视角检查场景。我们提出了一种交互式高斯分割框架Look Again，在其中学习的分割器和视觉智能体共同作用于一个共享的原语目标。冻结的DINOv3描述符被提升到高斯上，并由一个带有符号点击注意的点变换器处理。预测的原语概率被投影到每个视图中，并由一个RGB解码器进行细化，因此每次修正都首先更新3D目标，然后更新其图像掩码。全区域图像监督和对应受限一致性联合训练两个输出，独立的类别词汇表扩展了相同的架构以实现自动语义分割。然后，一个多模态智能体则利用训练好的网络作为工具：它检查注册视图，放置与高斯所有者精确对应的点击，并决定何时停止，而无需真值反馈或重新训练。分割器在室内和空中基准测试的3D和2D实例mIoU最高，而在所有三个语义基准测试中的3D IoU最高。从一个相同的单击初始化开始，在78个目标上，智能体在包括从未观察到的视图在内的居所场景中提高了3D和图像IoU各5.07和4.94分，在桌面场景中提高较小。",
+ "contrib": [
+  {
+   "en": "a Gaussian primitive–image segmentation network that couples contextual point prediction to dense RGB refinement through predicted probabilities.",
+   "zh": "一种耦合了上下文点预测与通过预测概率实现稠密RGB细化的高斯基本单元图像分割网络。"
+  },
+  {
+   "en": "a target-conditioning and learning formulation that combines signed click attention, exact-anchor supervision, full-region image learning, and shared-class consistency, with an optional semantic feature path; and.",
+   "zh": "一种结合了符号点击注意力、精确锚点监督、全区域图像学习和共享类别一致性，并可选地包含语义特征路径的目标条件和学习形式；和。"
+  },
+  {
+   "en": "a view–inspect–correct agent loop built on this learned tool, evaluated with complete-scene, complete-view, and unobserved-view measurements.",
+   "zh": "一个基于此学习工具构建的视图-检查-修正代理循环，通过完整的场景、完整的视图和未观察视图的测量进行评估。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Let G=g_i_i=1N be a fixed Gaussian reconstruction with centers x_i and registered RGB views I_v_vinV. We predict both primitive labels and image masks. For interactive selection, a box B and signed primitive anchors C+,C- identify one target, and both heads predict target versus background. For semantic labeling, spatial windows replace target boxes and clicks are omitted. In both cases, the Gaussian geometry, camera calibration, and reconstruction remain fixed.",
+    "zh": "令 \\( G = g_i \\quad i=1N \\) 为固定高斯重建，其中 \\( x_i \\) 为中心，注册的 RGB 视图 \\( I_v \\in V \\) 为视图。我们同时预测基本标签和图像掩码。对于交互式选择，一个框 \\( B \\) 和符号基本锚点 \\( C^+,C^- \\) 识别一个目标，两个头预测目标与背景。对于语义标签，空间窗口代替目标框，点击被省略。在两种情况下，高斯几何、相机校准和重建保持不变。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "A Shared Target Across Primitives and Images",
+    "zh": "共享目标跨基本单元和图像"
+   },
+   {
+    "en": "From Image Descriptors to Editable Gaussians",
+    "zh": "从图像描述符到可编辑高斯"
+   },
+   {
+    "en": "From Primitive Probabilities to Dense Image Masks",
+    "zh": "从基本概率到密集图像掩码"
+   },
+   {
+    "en": "Learning Both Outputs with Different Support",
+    "zh": "不同支持学习两个输出"
+   },
+   {
+    "en": "A Visual Agent Acting on the Shared Target",
+    "zh": "一个视觉智能体作用于共享目标"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented Look Again, which couples Gaussian segmentation with agent-guided correction through a single shared target. Click-conditioned point context defines the target on Gaussian primitives, while probability projection and RGB decoding turn it into dense image masks; independent class heads with shared-class agreement extend the same model to automatic semantics.",
+   "zh": "我们提出了 Look Again，该方法通过共享目标将高斯分割与基于代理引导的修正耦合在一起。点击条件下的点上下文定义了高斯原语上的目标，而概率投影和RGB解码将其转换为密集的图像掩码；独立的类别头与共享类别一致性扩展了同一模型以实现自动语义。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Our evaluation covers correction after a supplied box and seed; autonomous target discovery, studies with human users, and matched reruns of other agent systems remain future work.",
+   "zh": "我们的评估涵盖了对提供框和种子后的修正；自主目标发现、与人类用户的研究以及对其他代理系统进行匹配重跑，均属于未来的工作。"
+  }
+ ],
+ "fig": {
+  "num": 1,
+  "cap": "Overview of Look Again. The learned segmentor predicts Gaussian labels from lifted descriptors and signed clicks, then projects its probabilities into a dense RGB decoder. Full-region supervision trains the image output, and valid owner correspondences define shared-class agreement. At inference, a fixed visual controller observes RGB and both predictions, inspects registered cameras, and updates primitive-anchored clicks through the same tool. Optional DINO skip inputs are used only in semantic experiments; the interactive and agent checkpoints use RGB/probability decoding.",
+  "imgs": [
+   "https://arxiv.org/html/2612.17945v1/structure.png"
+  ],
+  "cap_zh": "Look Again 的概述。学习的分割器从提升的描述符和签名点击预测高斯标签，然后将其概率投影到稠密的 RGB 解码器中。全区域监督训练图像输出，而有效的所有者对应关系定义共享类的一致性。在推理时，固定视觉控制器观察 RGB 和两个预测，并检查注册的相机，通过相同的工具更新基于基础的点击。可选的 DINO 跳过输入仅用于语义实验；交互式和智能体检查点仅使用 RGB/概率解码。"
+ }
 }

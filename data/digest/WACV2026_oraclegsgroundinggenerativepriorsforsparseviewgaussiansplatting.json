@@ -3,26 +3,73 @@
  "t": "OracleGS: Grounding Generative Priors for Sparse-View Gaussian Splatting",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "三维视角合成",
-  "core": "OracleGS 使用预训练的3D-aware扩散模型提出完整场景，再用MVS模型验证生成视图的3D不确定性",
-  "gain": "在Mip-NeRF 360和NeRF合成数据集上优于现有方法",
+  "task": "三维视角生成",
+  "core": "OracleGS 用预训练的 3D 模型提出完整场景，再用 MVS 模型验证生成视角的不确定性",
+  "gain": "在 Mip-NeRF 360 和 NeRF 合成数据集上优于现有方法",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose OracleGS, a novel framework that reconciles generative completeness with regressive fidelity for sparse view Gaussian Splatting."
  },
- "abs_zh": "稀疏视角新颖视角合成由于严重的几何模糊性而本质上是不相容的。当前的方法陷入了权衡：回归模型几何上忠实但不完整，而生成模型可以完成场景但常常引入结构性不一致。我们提出OracleGS，一种新的框架，它在稀疏视角下实现了生成完整性和回归忠实性的调和，用于处理高斯点扩散。不同于使用生成模型来填补不完整的重建，我们的“提出-验证”框架首先利用预训练的3D感知扩散模型合成新颖视角，以提出一个完整的场景。然后，我们将多视角立体（MVS）模型重新设计为3D感知的超验者，以验证生成视角的3D不确定性，利用其注意力图揭示生成视角在多视角证据支持的区域与在由于遮挡、缺乏纹理或直接不一致而产生高不确定性区域之间的差异。这种不确定性信号直接指导3D高斯点扩散模型的优化，通过加权损失来传递不确定性信号。我们的方法将强大的生成先验条件于多视角几何证据上，过滤幻觉伪影同时保留在约束不足区域中的合理完成，优于包括Mip-NeRF 360和NeRF合成在内的现有方法。",
- "contrib": [],
+ "abs_zh": "稀疏视角新颖视角合成由于严重的几何模糊性而本质上是 ill-posed 的。当前的方法陷入了两难：回归模型几何上忠实但不完整，而生成模型可以完成场景但经常引入结构性不一致。我们提出 OracleGS，一种新的框架，它在稀疏视角 Gaussian Splatting 中 reconciles 生成的完整性与回归的忠实性。我们不使用生成模型来填补不完整的重建，而是利用预训练的 3D 知觉扩散模型来合成新颖视角，以提出一个完整的场景。然后，我们将多视立体模型重新设计为一个 3D 知觉 oracle，以验证生成视角的 3D 不确定性，使用其注意力图来揭示生成视角在多视证据支持的区域与在由于遮挡、纹理缺乏或直接不一致而产生高不确定性的区域之间的区别。这种不确定性信号直接指导 3D Gaussian Splatting 模型的优化，通过加权损失进行引导。我们的方法将强大的生成先验条件于多视几何证据上，过滤幻觉伪影同时保留在不足约束区域中的合理完成，优于包括 Mip-NeRF 360 和 NeRF 合成在内的现有方法。",
+ "contrib": [
+  {
+   "en": "We introduce a novel framework that repurposes a multi-view stereo (MVS) model as a 3D uncertainty oracle, using its attention maps to formulate a new uncertainty-weighted loss for guiding generative novel view synthesis.",
+   "zh": "我们提出了一种新的框架，该框架将多视立体（MVS）模型重新设计为3D不确定性占位符，利用其注意力图来制定一个新的不确定性加权损失，以指导生成新视图合成。"
+  },
+  {
+   "en": "We introduce a training curriculum that treats synthetic views as a temporary structural scaffold.",
+   "zh": "我们提出了一种训练课程，将合成视图视为临时的结构性支架。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "3D Gaussian Splatting (3DGS) is an explicit scene representation that uses a collection of 3D Gaussians for high-fidelity, real-time novel view synthesis. Each Gaussian is defined by a set of optimizable attributes: a position (mean) muinR3, a covariance matrix SigmainR3×3, an opacity alphain, and a color cinR3. To model view-dependent effects, the color is typically represented by Spherical Harmonics (SH) coefficients. For efficient optimization, the covariance matrix Sigma is parameterized by a 3D scaling vector s and a rotation quaternion q. To render a novel view, the 3D Gaussians are projected onto the 2D image plane and then blended in depth-sorted order. The final color C for a pixel is computed via alpha-blending:",
+    "zh": "3D Gaussian Splatting (3DGS) 是一种显式场景表示方法，使用一组3D高斯分布来实现高保真度的实时新颖视角合成。每个高斯分布由一组可优化属性定义：一个位置（均值）mu∈R3，一个协方差矩阵SigmainR3×3，一个透明度alphain，以及一个颜色cinR3。为了建模视图依赖效应，颜色通常由球谐函数（SH）系数表示。为了实现高效的优化，协方差矩阵Sigma被参数化为一个3D缩放向量s和一个四元数q。为了渲染一个新颖视角，3D高斯分布被投影到2D图像平面上，然后按深度排序进行混合。对于一个像素，最终颜色C通过alpha混合计算得到："
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "预备知识"
+   },
+   {
+    "en": "View Augmentation & Uncertainty Estimation",
+    "zh": "视角增强与不确定性估计"
+   },
+   {
+    "en": "Uncertainty-Enforced 3DGS Optimization",
+    "zh": "基于不确定性的3DGS优化"
+   },
+   {
+    "en": "Progressive Augmentation Schedule",
+    "zh": "逐步增强计划"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "In this work, we introduced OracleGS, a ”propose-and-validate” framework that resolves the trade-off between generative completion and regressive fidelity in sparse-view novel view synthesis. Our method uses a pretrained 3D-aware diffusion model to propose complete scenes and repurposes an MVS model as an oracle to validate them.",
+   "zh": "本文，我们提出了一种名为OracleGS的“提出-验证”框架，用于解决稀视新视角合成中生成完成性和回归真值之间的权衡问题。我们的方法使用预训练的3D感知扩散模型来提出完整的场景，并将MVS模型重新用于作为验证器。"
+  },
+  {
+   "en": "Murat Tekalp acknowledges support from Turkish Academy of Sciences (TUBA).",
+   "zh": "Murat Tekalp 获得土耳其科学院（TUBA）的支持。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "Overview. Given sparse input views with poses, we first estimate initial point cloud and depth maps. Afterwards, a 3D-Aware generative model proposes novel synthetic views, while the 3D-Aware Oracle’s attention maps are used as a proxy for 3D uncertainty. Finally, we train the 3DGS model using a standard loss on the GT views and our novel uncertainty-guided loss on the synthetic views. We employ a progressive augmentation strategy over the course of the optimization to control the ratio of GT and synthetic images at each iteration, which helps to stabilize training and guide scene structure.",
+  "imgs": [
+   "https://arxiv.org/html/2509.23258v2/pipeline.png"
+  ],
+  "cap_zh": "概述。给定具有姿态的稀疏输入视图，我们首先估计初始点云和深度图。之后，3D-aware生成模型提出新颖的合成视图，而3D-aware Oracle的注意力图则用作3D不确定性的代理。最后，我们使用标准损失在真值视图上训练3DGS模型，并使用我们的不确定性引导损失在合成视图上。在优化过程中，我们采用逐步增强策略来控制每次迭代中真值图像和合成图像的比例，这有助于稳定训练并引导场景结构。"
+ }
 }

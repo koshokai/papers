@@ -3,26 +3,61 @@
  "t": "One Rollout Is Enough: Offline On-Policy Distillation for Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态推理",
-  "core": "R$^3$-OPD 用一个缓存的推理链替换在线生成，通过放大图像注意力定位关键位置，再用六事件目标指定具体的视觉替代",
-  "gain": "在所有基准上达到最高准确率，节省10.5-11.7倍的训练GPU小时",
+  "task": "双目匹配",
+  "core": "R$^3$-OPD 用一个缓存的滚动来代替在线滚动生成，通过压缩视觉敏感的词来替代在线重采样",
+  "gain": "在多个基准测试中达到最高准确率，节省了10.5-11.7倍的GPU小时",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce R3-OPD, a one-rollout offline OPD framework built on the insight that one rollout already aligns on-policy prefixes, so explicitly redirecting only sparse visually sensitive tokens replaces online resampling."
  },
- "abs_zh": "本文通过将在线生成的推理链评分，以及使用视觉在线泛化方法对比原始视图和降质视图来提高小的视觉-语言模型（VLMs）在多模态推理中的性能。然而，这两种范式在线每一步都会重新生成和评分完整的推理链，这成为自回归推理生成的主要训练瓶颈。将OPD离线化，通过一次缓存初始学生推理链来消除重复生成，但会去除需要的在线采样，用于标量视觉重加权。没有采样，缓存的视觉错误会将剩余的概率转移到学生自己的次优错误，而将整个词汇分布缓存则会超出存储限制。我们提出R3-OPD，一种基于一个推理链的离线OPD框架，利用一个推理链已经对齐在线前缀的见解，仅针对稀疏的视觉敏感标记进行显式重定向。给定每个输入一个缓存的推理链，Reread进行一次训练免费的反事实遍历，放大图像注意力以定位全分布偏移最大的词汇位置；Redirect将这些位置的重读分布压缩成一个六事件目标，指定显式的视觉替代；并重用教师进行离线训练学生，整个过程中没有推理开销。在十个数学推理和视觉理解基准和4B-32B教师上，R3-OPD在每个基准上都达到了最高的准确率，同时比在线视觉OPD减少了10.5×-11.7×的训练GPU小时。代码可在https://github.com/Pureeeee/R3-OPD处获取。",
- "contrib": [],
+ "abs_zh": "基于策略的蒸馏（OPD）通过为学生生成的rollout评分，改善了小的视觉-语言模型（VLMs）在多模态推理中的表现，并且视觉OPD方法进一步对比原始和降质视图，以提高视觉敏感token的权重。然而，两种范式在线每一步都会重新生成和评分完整的推理链，使得自回归rollout生成成为主要的训练瓶颈。将OPD离线化，通过一次缓存初始学生rollout来消除重复生成，但会去除需要的在线采样，用于标量视觉重加权。没有采样，缓存的视觉错误会将剩余的概率转移到学生自己的次优错误，而缓存整个词汇分布则会存储上瘾。我们引入了R3-OPD，一个基于一个rollout的离线OPD框架，利用一个rollout已经对策略前缀对齐的见解，仅将稀疏的视觉敏感token重新定向，取代在线采样。给定每个输入一个缓存的rollout，Reread进行一次训练免费的反事实遍历，放大图像注意力以定位词汇位置上最大的全分布偏移；Redirect将这些位置上的重读分布压缩成一个六事件目标，指定明确的视觉替代；而Reuse卸载教师进行离线的训练，学生在整个epoch中没有推理开销。在十个数学推理和视觉理解基准和4B-32B教师上，R3-OPD在每个基准上都达到了最高的准确性，同时将训练GPU小时减少了10.5×-11.7×在线视觉OPD。代码可在https://github.com/Pureeeee/R3-OPD。",
+ "contrib": [
+  {
+   "en": "We present the first study of offline OPD for VLMs, reveal why scalar visual reweighting fails without online resampling, and propose the Reread–Redirect–Reuse paradigm for one-rollout distillation.",
+   "zh": "我们提出了一项关于VLMs的离线OPD的第一项研究，揭示了为什么在没有在线重采样的情况下，标量视觉重加权无法成功，同时提出了一个一 rollout蒸馏的重读–重定向–重用范式。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Overview. Given a training set D and a frozen teacher pi_phi, R3-OPD instantiates one-rollout distillation for offline OPD (Fig. 3). For each input xinD, the initial student pi_theta_0 samples a single response y~pi_theta_0(·mid x) once, and the teacher provides visually targeted guidance on y so that the resulting cache can be reused across every training epoch. Because a fixed cached response never explores what the student would write after a correction, the teacher’s feedback on y must be both well placed and well directed before offline training begins.",
+    "zh": "概述。给定训练集 D 和一个冻结的教师 pi_phi，R3-OPD 实现了一种离线 OPD 的单轮次蒸馏（图 3）。对于每个输入 x∈D，初始学生 pi_theta_0 一次采样一个单一的响应 y~pi_theta_0(·mid x)，而教师提供视觉定向的指导，使结果缓存能够在每个训练 epoch 中重复使用。由于固定缓存的响应从未探索学生在修正后会写的什么，教师在离线训练开始前对 y 的反馈必须既放置得当又指导得当。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Reread: Locating Where to Correct",
+    "zh": "重读：定位何处修正"
+   },
+   {
+    "en": "Redirect: Specifying What to Correct To",
+    "zh": "重定向：指定如何修正"
+   },
+   {
+    "en": "Reuse: Offline Training on the Cache",
+    "zh": "重用：在线缓存中离线训练"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented R3-OPD, a one-rollout offline on-policy distillation framework for vision-language models built around Reread, Redirect, and Reuse. By locating sparse visually sensitive tokens via training-free image rereading and supplying compact six-event candidate targets on a single initial-student rollout, R3-OPD eliminates online rollout regeneration and teacher co-loading while preserving on-policy prefix alignment at zero deployment overhead.",
+   "zh": "我们提出了 R3-OPD，一种基于 Reread、Redirect 和 Reuse 的视觉-语言模型的离线单轮次在线下策略蒸馏框架。通过在无需训练的图像重读过程中定位稀疏的视觉敏感标记，并在单个初始学生轮次中提供紧凑的六事件候选目标，R3-OPD 消除了在线轮次再生和教师共载，同时在零部署开销下保留了在线策略前缀对齐。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 3,
+  "cap": "Overview of R3-OPD. Stage I (Cache once): on a single rollout $y\\sim\\pi_{\\theta_{0}}(\\cdot\\mid x)$ from the initial student, Reread contrasts the teacher’s normal ( $\\pi_{\\phi}$ ) and $2\\times$ image-attention ( $\\tilde{\\pi}_{\\phi}$ ) passes to locate visually sensitive positions ( $m_{t}=1$ ), and Redirect stores compact six-event targets there alongside scalar scores $\\log\\pi_{\\phi}(y_{t})$ . Stage II (Reuse): the teacher is unloaded and the student trains offline on the cache across epochs with no new rollouts.",
+  "imgs": [
+   "https://arxiv.org/html/2612.21623v1/overview.png"
+  ],
+  "cap_zh": "R3-OPD概述。第一阶段（单次缓存）：从初始学生生成的单个rollout y~pi_theta_0(mid x)，Reread对比教师的正常(pi_phi)和2×图像注意力(tildepi_phi)两遍，以定位视觉敏感位置(m_t=1)，Redirect在这些位置存储紧凑的六事件目标，并附有分数logpi_phi(y_t)的标量得分。第二阶段（重用）：卸载教师，学生在线下使用缓存进行跨epoch的训练，无需新的rollout。"
+ }
 }

@@ -3,26 +3,69 @@
  "t": "Knowledge Insulating Vision-Language-Action Models: Train Fast, Run Fast, Generalize Better",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言动作模型训练",
-  "core": "知识绝缘方法用预训练的视觉语言模型作为骨干，再通过扩散匹配专家实现连续控制",
+  "core": "扩散匹配专家用扩散模型替换专家模块，再通过冻结 VLM 主干网络实现知识隔离",
   "gain": "",
   "kind": "分析研究"
  },
  "about": {
   "en": "In this paper, we study this question in the context of VLAs that include a continuous diffusion or flow matching action expert, showing that naively including such experts significantly harms both training speed and knowledge transfer."
  },
- "abs_zh": "视觉-语言-行动（VLA）模型为训练物理系统（如机器人）的控制策略提供了一种强大的方法，通过结合端到端学习与从大规模视觉-语言模型（VLM）训练中转移语义知识。然而，实时控制的约束往往与VLM的设计相悖：最强大的VLM拥有数十亿或数百亿个参数，这成为实时推理的障碍，且操作的是离散标记而非机器人控制所需的连续值输出。为解决这一挑战，最近的VLA模型使用了专门模块以实现高效的连续控制，例如行动专家或连续输出头，这些模块通常需要在预训练的VLM主干网络中添加新的未训练参数。虽然这些模块改善了实时性和控制能力，但一个开放问题是它们是否保留或损害了预训练的VLM中的语义知识，以及它们对VLA训练动态的影响。本文在包括一个连续扩散或流匹配行动专家的VLA模型的背景下研究这一问题，发现简单地包括这些专家显著损害了训练速度和知识转移。我们提供了各种设计选择的广泛分析，它们对性能和知识转移的影响，以及提出了一种技术，以在VLA训练期间隔离VLM主干网络，以缓解这一问题。视频可在https://pi.website/research/knowledge_insulation获取，开源模型权重可在https://github.com/Physical-Intelligence/openpi获取。",
- "contrib": [],
+ "abs_zh": "视觉-语言-行动（VLA）模型提供了一种强大的方法来训练物理系统的控制策略，例如机器人，通过结合端到端学习与从大规模视觉-语言模型（VLM）训练中转移语义知识。然而，实时控制的约束往往与VLM的设计相矛盾：最强大的VLM拥有数十亿或数百亿个参数，这成为实时推理的障碍，且操作的是离散标记而非需要控制机器人的连续值输出。为解决这一挑战，最近的VLA模型使用了专门模块以实现高效的连续控制，例如行动专家或连续输出头，通常需要在预训练的VLM主干网络中添加新的未训练参数。虽然这些模块改善了实时性和控制能力，但一个开放问题是它们是否保留或损害了预训练的VLM中的语义知识，以及它们对VLA训练动态的影响。本文在包括一个连续扩散或流匹配行动专家的VLA模型的背景下研究这一问题，发现简单地包括这些专家显著损害了训练速度和知识转移。我们提供了各种设计选择的广泛分析，它们对性能和知识转移的影响，以及提出了一种在VLA训练期间绝缘VLM主干的技术，以缓解这一问题。视频可在https://pi.website/research/knowledge_insulation获取。",
+ "contrib": [
+  {
+   "en": "using an action expert still enables fast inference.",
+   "zh": "使用动作专家仍然能够实现快速推理。"
+  },
+  {
+   "en": "our recipe enables us to co-train a model on general vision-language data, bringing the advantages of VLAs back into our model. Our experimental evaluation provides an extensive analysis of the various modeling choices in continuous-action VLAs, building on the pi_0 model architecture. We evaluate on complex, long-horizon robotic manipulation tasks, including mobile bimanual robots, as well as open-source benchmarks such as DROID and LIBERO.",
+   "zh": "我们的配方使我们能够在通用的视觉-语言数据上联合训练模型，将VLAs的优势带回我们的模型中。我们的实验评估提供了对连续动作VLAs中各种建模选择的广泛分析，基于pi_0模型架构。我们在复杂的、长期视野的机器人操作任务上进行评估，包括移动的双手机器人，以及如DROID和LIBERO等开源基准。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Standard vision-language-action (VLA) model training recipes",
+  "paras": [
+   {
+    "en": "We describe standard recipes for building and training vision-language-action models (VLAs). The idea in training a VLA pi is to adapt a vision-language model (VLM) to output robot actions ainRd conditioned on image observations I_1:V, the robot’s proprioceptive state qinRs, and a natural language instruction ell as input, i.e. a~pi(·|I_1:V,q,ell). The promise of VLAs is to inherit knowledge of the underlying VLM pre-trained on internet-scale data when finetuning it to robot actions.",
+    "zh": "我们描述了构建和训练视觉-语言-行动模型（VLAs）的标准食谱。在训练VLAs pi 的想法是，将一个视觉-语言模型（VLM）适配为输出机器人动作 ainRd，条件于图像观察 I_1:V、机器人的本体感觉状态 qinRs 和自然语言指令 ell 作为输入，即 a~pi(·|I_1:V,q,ell)。VLAs 的潜力在于，在微调以适应机器人动作时，能够继承 VLM 预训练于互联网规模数据时所获得的知识。"
+   },
+   {
+    "en": "Action representations. Robot actions ainRd are, in most cases, real-valued vectors that typically represent robot joint angles or end-effector coordinates. A common strategy is to employ so-called action chunking, i.e. to predict a trajectory of robot actions a_1:H relative to the current robot state.",
+    "zh": "动作表示。大多数情况下，机器人动作 ainRd 是实值向量，通常表示机器人的关节角度或末端执行器坐标。一种常见的策略是采用所谓的动作切块方法，即预测相对于当前机器人状态的机器人动作序列 a_1:H。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We analyze the performance, generalization, and language following capabilities of continuous-action VLAs that fine-tune VLMs to output continuous actions, show that such models suffer from a significant loss of pre-trained knowledge, and propose a method that can greatly mitigate this degradation by shielding the pre-trained VLM backbone during VLA training.",
+   "zh": "我们分析了将VLAs微调到输出连续动作的VLMs以提升其性能、泛化能力和语言跟随能力，展示了这些模型在训练过程中会显著丢失预训练知识，并提出了一种方法，可以在VLAs训练过程中通过屏蔽预训练的VLM主干网络来大大缓解这种退化。"
+  },
+  {
+   "en": "Our method provides an effective recipe for training continuous-action VLAs, but does have limitations.",
+   "zh": "我们的方法为训练连续动作的VLAs提供了一种有效的配方，但也有一定的局限性。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We analyze the performance, generalization, and language following capabilities of continuous-action VLAs that fine-tune VLMs to output continuous actions, show that such models suffer from a significant loss of pre-trained knowledge, and propose a method that can greatly mitigate this degradation by shielding the pre-trained VLM backbone during VLA training.",
+   "zh": "本文分析了对VLM进行微调以输出连续动作的连续动作VLAs的性能、泛化能力和语言跟随能力，展示了这些模型在训练过程中会显著丧失预训练知识，并提出了一种方法，可以在VLA训练过程中通过屏蔽预训练的VLM主干网络来大大缓解这种退化。"
+  },
+  {
+   "en": "Our method provides an effective recipe for training continuous-action VLAs, but does have limitations.",
+   "zh": "我们的方法为训练连续动作的VLAs提供了一种有效的配方，但也有局限性。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "The key idea of our approach is to train the VLM backbone with a next-token prediction loss on discretized actions and general VLM data to learn good representations, while the action expert is trained with flow-matching on continuous actions. Gradients do not flow from the action expert to the backbone, insulating the knowledge of the backbone. At inference time, generating continuous actions with the smaller action expert is desirable for fast and precise control, while representation learning with discrete actions and general VLM data makes the model train fast and leads to better generalization by transferring knowledge from VLM data into robot actions. As experiments show, having both action representations at training time is crucial.",
+  "imgs": [
+   "https://arxiv.org/html/2505.23705v1/model_v2.png"
+  ],
+  "cap_zh": "本文的关键思想是，通过在离散动作和通用视觉语言模型数据上训练VLM主干网络，使其学习良好的表示，同时通过流匹配训练动作专家。梯度不会从动作专家流向主干网络，从而隔绝主干网络的知识。在推理时，使用较小的动作专家生成连续动作是快速且精确控制的优选，而使用离散动作和通用视觉语言模型数据进行表示学习可以使模型快速训练，并通过将知识从视觉语言模型数据转移到机器人动作中实现更好的泛化。实验表明，在训练时同时拥有动作表示是至关重要的。"
+ }
 }

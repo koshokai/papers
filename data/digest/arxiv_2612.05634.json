@@ -3,26 +3,77 @@
  "t": "DriveSink: Visual Token Compression with Attention-Sink Compensation for Driving MLLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉标记压缩",
-  "core": "DriveSink 用统一的关联分数从视觉证据和视图场景重要性导出，指导压缩分支保留多样性和任务相关的视觉证据",
-  "gain": "仅保留 10%~25% 的视觉标记，提速 3.19 倍",
+  "core": "DriveSink 用统一的关联分数从视觉标记的实用性和视图级场景重要性导出信息，压缩分支保留多样且任务相关的视觉证据",
+  "gain": "仅保留 10%~25% 的视觉标记，实现 3.19 倍的预填充速度提升，无额外开销",
   "kind": "新方法"
  },
  "about": {
   "en": "Motivated by this observation, we propose DriveSink, a visual token compression framework that separates token selection from information compensation."
  },
- "abs_zh": "自动驾驶的 MLLMs 从多台高分辨率摄像头获取长视频作为视觉输入。这些输入被编码成大量的视觉标记序列，这大大增加了计算成本和推理延迟。现有方法通过保留高排名标记并丢弃其余标记来减少这种开销。然而，丢弃的标记可能共同编码了互补的场景上下文信息，这些信息对于驾驶相关的推理仍然有价值。鉴于这一观察，我们提出了一种视觉标记压缩框架 DriveSink，该框架将标记选择与信息补偿分离。DriveSink 首先从标记的实用性和视图级场景重要性中推导出一个统一的相关性评分。在该评分的指导下，压缩分支保留多样且任务相关的视觉证据，而注意力汇聚分支将剩余信息总结成 BOS 注意力汇聚点。这种独立的设计在标记大幅减少的情况下保留了更广泛的场景信息。在四个驾驶基准测试上的实验表明，DriveSink 在仅保留 10% 到 25% 的视觉标记的情况下保持了稳健的性能，并实现了高达 3.19 倍的填充速度提升，而额外开销几乎可以忽略不计。代码可在 https://github.com/msls38/DriveSink 处获得。",
- "contrib": [],
+ "abs_zh": "自动驾驶的 MLLMs 从多台高分辨率摄像头获取长视频作为视觉输入。这些输入被编码成大量的视觉标记序列，这大大增加了计算成本和推理延迟。现有方法通过保留高排名标记并丢弃其余标记来减少这种开销。然而，丢弃的标记可能共同编码互补的场景上下文，这些信息对于驾驶相关的推理仍然有价值。鉴于这一观察，我们提出 DriveSink，一个视觉标记压缩框架，它将标记选择与信息补偿分离。DriveSink 首先从标记的实用性和视图级场景重要性中推导出一个统一的相关性评分。在该评分的指导下，压缩分支保留多样且任务相关的视觉证据，而注意力汇聚分支将剩余信息总结成 BOS 注意力汇聚点。这种独立的设计在激进的标记减少下保留了更广泛的场景信息。在四个驾驶基准测试上进行的实验表明，DriveSink 在仅保留 10% 到 25% 的视觉标记的情况下保持了稳健的性能，并实现了高达 3.19 倍的预填充速度提升，而额外开销几乎为零。代码可在 https://github.com/msls38/DriveSink 处获得。",
+ "contrib": [
+  {
+   "en": "from a practical driving perspective, discarding information from certain views may have little impact on specific tasks. However, such fixed or static view-discarding strategies are ill-suited to continuously evolving real-time driving environments and may lead to the loss of safety-critical information.",
+   "zh": "从实际驾驶的角度来看，丢弃某些视角的信息可能对特定任务的影响不大。然而，这种固定或静态的视角丢弃策略不适合不断演变的实时驾驶环境，可能会导致丢失安全关键信息。"
+  },
+  {
+   "en": "although existing pruning methods can preserve informative visual content to some extent, their ability to identify and retain essential information often degrades substantially under aggressive pruning. Consequently, they struggle to simultaneously achieve high compression ratios and reliable driving decisions.",
+   "zh": "尽管现有的剪枝方法能够在一定程度上保留重要的视觉内容，但它们在进行激进剪枝时识别和保留关键信息的能力往往大幅下降。因此，它们难以同时实现高压缩比和可靠的驾驶决策。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given a multi-view driving input, the visual encoder and projector produce a sequence of visual tokens V=v_i_i=1N, which are concatenated with language tokens and processed by the LLM. Keeping all visual tokens through every decoder layer is computationally expensive, yet directly excluding low-score tokens can remove visual evidence that remains useful for downstream reasoning. DriveSink addresses this tension with two independent operations that only share the same attention score. The Attention-Sink branch uses low-score visual tokens as background tokens and transfers their summarized information into the BOS attention sink. The compression branch separately selects visual tokens through attention-calibrated diversity sampling for subsequent decoder layers.",
+    "zh": "给定一个多视图驾驶输入，视觉编码器和投影器生成一个视觉标记序列 V=v_i_i=1N，这些标记与语言标记拼接后由LLM处理。在每一层解码器中都保留所有视觉标记计算成本高昂，但直接排除低分标记会去除仍然对下游推理有用的视觉证据。DriveSink通过两种独立的操作来解决这一矛盾，这些操作仅共享相同的注意力分数。注意力-沉井分支将低分视觉标记作为背景标记，并将它们总结的信息转移到BOS注意力沉井。压缩分支通过注意力校准的多样性采样分别选择视觉标记用于后续的解码器层。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Method Overview",
+    "zh": "方法概述"
+   },
+   {
+    "en": "Attention Score Estimation",
+    "zh": "注意力得分估计"
+   },
+   {
+    "en": "Attention-Sink Visual Compensation",
+    "zh": "注意力-沉降视觉补偿"
+   },
+   {
+    "en": "Spatiotemporal Saliency Token Compression",
+    "zh": "时空 saliency 标记压缩"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented DriveSink, a training-free visual token compression framework for autonomous-driving MLLMs that decouples attention-sink compensation from diversity-aware token selection, preserving complementary visual context through BOS injection. Experiments across four driving benchmarks demonstrate a favorable accuracy–efficiency trade-off.",
+   "zh": "我们提出了一种名为DriveSink的训练自由的视觉标记压缩框架，用于自动驾驶的MLLMs，该框架解耦了注意力沉降补偿与多样性感知标记选择，通过BOS注入保留互补的视觉上下文。在四个驾驶基准测试中进行的实验表明，具有良好的准确度-效率权衡。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "Overview of the DriveSink pipeline. DriveSink first estimates attention scores at the compression layer. The Attention-Sink branch aggregates low-score background tokens and injects their summarized information into BOS, while the compression branch selects informative and diverse visual tokens for efficient decoding.",
+  "imgs": [
+   "https://arxiv.org/html/2612.05634v1/pipeline.png"
+  ],
+  "cap_zh": "DriveSink 的管道概述。DriveSink 首先在压缩层估计注意力分数。Attention-Sink 分支将低分背景标记聚合并注入 BOS，而压缩分支则选择用于高效解码的有信息性和多样性的视觉标记。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Motivating observation for DriveSink. The BOS token consistently attracts attention despite encoding little visual information. DriveSink repurposes it as a compact carrier of visual context under aggressive compression.",
+  "imgs": [
+   "https://arxiv.org/html/2612.05634v1/teaser.png"
+  ],
+  "cap_zh": "DriveSink 的观察动机。尽管 BOS 令牌编码了很少的视觉信息，它仍然能够吸引注意力。DriveSink 将其重新设计为在强迫性压缩下紧凑的视觉上下文载体。"
+ }
 }
