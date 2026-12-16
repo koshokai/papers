@@ -3,26 +3,77 @@
  "t": "BADAS-3-Edge: A Driving World Model That Runs on the Dashcam",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "碰撞预测",
-  "core": "BADAS-3-Edge 用因果视频变换器用少量参数和内存运行在 dashcam 上",
-  "gain": "碰撞风险预测精度接近大型模型",
+  "core": "BADAS-3-Edge 用因果视频变换器用少量参数和内存实现碰撞风险预测",
+  "gain": "碰撞风险预测准确率接近大型模型",
   "kind": "新方法"
  },
  "about": {
-  "en": "We present BADAS-3-Edge, a 29M-parameter causal video transformer that carries all four outputs of the 1.04B-parameter BADAS-3.0 model (collision risk, six candidate trajectories with a selector, ego pose and speed) onto a dashcam with a 1 GB NPU."
+  "en": "We present BADAS-3-Edge, a 29M-parameter causal video transformer that carries all four outputs of the 1.04B-parameter BADAS-3.0 model (collision risk, six candidate trajectories with a selector, ego pose and speed) onto a dashcam with a 1 GB NPU."
  },
- "abs_zh": "驾驶世界模型学习场景如何演变的丰富表示，并且基于它们构建的模型能够预知碰撞、预测未来轨迹并从单个后视摄像头估计自身运动。然而，它们的规模、输入分辨率以及每帧窗口重新计算量，都远远超出了生产后视摄像头内廉价处理器的能力。我们提出BADAS-3-Edge，一个29M参数的因果视频变换器，将BADAS-3.0模型（碰撞风险、六个候选轨迹及其选择器、自身姿态和速度）的四个输出携带到一个带有1GB NPU的后视摄像头。学生模型从一个域内驾驶世界模型初始化，并从教师模型蒸馏而来。一个键值缓存和两个相位偏移、权重共享的流取代了窗口重新计算，每帧输出一次，以8赫兹的速度运行一小时，没有超过帧周期的步骤。学生模型将碰撞风险排名在模型大几十到上百倍的情况下，仅差几个百分点，选择其中一个候选计划而不是平均它们，将它重建的真实碰撞数量翻倍。控制研究显示，域内世界模型先验的重要性与深度一样，训练通过缓存恢复了窗口训练模型在流式传输时丢失的大部分轨迹准确性。学生模型作为托管模型提供。",
+ "abs_zh": "驾驶世界模型学习场景如何演变的丰富表示，并且基于它们构建的模型能够预判碰撞、预测未来轨迹并从单个后视摄像头估计自身运动。然而，它们的规模、输入分辨率以及每帧窗口重新计算量，都远远超出了生产后视摄像头内廉价处理器的能力。我们提出BADAS-3-Edge，一个29M参数的因果视频变换器，将BADAS-3.0模型（碰撞风险、六个候选轨迹及其选择器、自身姿态和速度）的四个输出携带到一个配备1GB NPU的后视摄像头中。学生模型从一个域内驾驶世界模型初始化，并从教师模型蒸馏而来。一个关键值缓存和两个相位偏移、权重共享的流取代了窗口重新计算，每帧输出一次，频率为8Hz；在相机持续运行一小时的过程中，没有一个步骤超过帧周期。学生模型将碰撞风险排名在比十到三十六倍其规模更大的模型少几个百分点之内，而且选择其中一个候选计划而不是平均它们，将它重建的真实碰撞数量翻倍。控制实验表明，对于如此小的模型，域内世界模型先验的重要性与深度一样，通过缓存训练恢复了窗口训练模型在流式传输时丢失的大部分轨迹准确性。学生模型被提供为托管模型。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "From a world model to a dashcam",
+  "paras": [
+   {
+    "en": "The student keeps the teacher’s interface: four outputs from one pass. The risk head pools the trunk tokens with attention and keeps a memory of its last 8 ticks, which at one stream’s 4 Hz covers the 2 s of stream time before the window. The trajectory head emits six candidates of 64 points over 6.4 s, each parameterised as acceleration and curvature controls rolled out at a speed. It ranks them twice: its own linear classifier gives the head’s pick, and a K-way selector, a small classifier that also reads the risk head’s logit and readout, gives the pick the car would drive. Letting the selector see the risk estimate is a deliberate choice: the plan should become cautious when the scene does. A pose head reads the ego pose over the window and a speed head the current speed.",
+    "zh": "学生保持老师的界面：一次过就得到四个输出。风险头将主干标记与注意力机制结合，并保留其最后8个时间点的记忆，这在一个流的4赫兹下覆盖了流时间前2秒的内容。轨迹头在6.4秒内生成六个候选点，每个候选点都以加速度和曲率控制的形式表示，并以一定的速度展开。它两次进行排序：其自身的线性分类器给出头的选取，而一个K方式的选择器，一个小的分类器，也读取风险头的logit和读出结果，给出汽车会选取的选取。让选择器看到风险估计是一个有意识的选择：当场景变得谨慎时，计划应该变得谨慎。姿态头在窗口内读取自身姿态，速度头读取当前速度。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "What the student keeps",
+    "zh": "学生保持什么"
+   },
+   {
+    "en": "The student",
+    "zh": "学生"
+   },
+   {
+    "en": "Distillation",
+    "zh": "蒸馏"
+   },
+   {
+    "en": "Making it stream",
+    "zh": "使其流畅"
+   },
+   {
+    "en": "Speed at deployment",
+    "zh": "部署速度"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Capacity and prior knowledge. The studies point to a division of labour. The in-domain world model supplies the representation of driving scenes; in our pilots a small student did not make up for it with more training steps or a public initialisation. Distillation contributes mainly through the teacher’s outputs.",
+   "zh": "容量与先验知识。研究指出存在分工。域内世界模型提供驾驶场景的表示；在我们的试点中，一个小学生通过更多的训练步骤或公共初始化无法弥补这一不足。蒸馏主要通过教师的输出来贡献。"
+  },
+  {
+   "en": "Limitations. The architecture, initialisation and loss-term studies are 6 000-step pilots, about 2% of the 259 000-step recipe, with one to three seeds.",
+   "zh": "局限性。架构、初始化和损失项的研究仅是为期6000步的试点，约占259000步配方的2%，使用了一到三个种子。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Capacity and prior knowledge. The studies point to a division of labour. The in-domain world model supplies the representation of driving scenes; in our pilots a small student did not make up for it with more training steps or a public initialisation. Distillation contributes mainly through the teacher’s outputs.",
+   "zh": "能力与先验知识。研究指出存在分工。域内世界模型提供驾驶场景的表示；在我们的试点中，一个小学生通过增加训练步骤或使用公开的初始参数无法弥补这一不足。蒸馏主要通过教师的输出发挥作用。"
+  },
+  {
+   "en": "Limitations. The architecture, initialisation and loss-term studies are 6 000-step pilots, about 2% of the 259 000-step recipe, with one to three seeds.",
+   "zh": "局限性。架构、初始化和损失项的研究仅是为期6000步的试点，约占259000步配方的2%，使用了一到三个种子。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "A large driving world model teaches a compact student that streams on a dashcam. (1) Six frames, 0.25 s apart, of a crash clip from the public challenge test split; the model reads 8 fps. (2) At each 125 ms tick a stream embeds only its newest tubelet (64 tokens) and attends to the cached keys and values of its seven older ones; two streams give one output per frame. The 29.1M student starts from the world model of the 1.04B teacher and is distilled from it. (3) The deployed student’s outputs on this clip: the cached stream’s risk with the teacher’s, alerting 4.66 s before the event (teacher 2.66 s); the six 4-s plans, the selected one in orange; the 2-s pose path; the speed head, 2.9 m/s, from video alone.",
+  "imgs": [
+   "https://arxiv.org/html/2612.25011v1/fig_teaser.png"
+  ],
+  "cap_zh": "一个大型驾驶世界模型教导一个紧凑的学生，该学生在车载相机上实时运行。(1) 从公共挑战测试中分割出的一段车祸片段的六帧，每隔0.25秒；模型以8 fps的速度读取。(2) 每隔125毫秒，流将其最新的管段（64个token）嵌入其中，并关注其七个更早管段的缓存键和值；两个流每帧输出一个。2910万的学生从10.4亿教师的世界模型中开始，并从它那里蒸馏而来。(3) 在该片段上的部署学生输出：缓存流的风险与教师的，提前4.66秒警告事件（教师2.66秒）；六项4秒计划中的选定一项用橙色表示；2秒姿态路径；仅从视频中获得的速度头，2.9米/秒。"
+ }
 }
