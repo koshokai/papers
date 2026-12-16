@@ -3,26 +3,61 @@
  "t": "VisHead-Spec: Head-Routed Visual Attention for Multimodal Speculative Decoding",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "多模态推测解码",
-  "core": "VisHead-Spec 用固定 KV 头选择性地关注目标模型的高层层图像特征",
-  "gain": "在批大小 64 时，通过率提升 16.0%",
+  "core": "VisHead-Spec 用固定头选择目标模型的顶层层图像特征来关注所有模态的草稿模型",
+  "gain": "在批大小64时，通过自回归解码的吞吐量提升16.0%",
   "kind": "分析研究"
  },
  "about": {
-  "en": "Speculative decoding accelerates vision-language models(VLMs) while preserving the target model's outputs, but its speedup diminishes under high concurrency serving as the system becomes more compute bounded as the batch size increases."
+  "en": "Speculative decoding accelerates vision-language models (VLMs) while preserving the target model’s outputs, but its speedup diminishes under high concurrency serving as the system becomes more compute bounded as the batch size increases."
  },
- "abs_zh": "speculative decoding加速了视觉-语言模型(VLMs)，同时保留了目标模型的输出，但其加速效果在高并发下会减弱，因为随着批量大小增加，系统变得越来越计算受限。对于多模态 speculative decoding，由于提示中图像标记的长距离显著增加了草稿标记预测期间的计算成本，这一问题尤为明显。块扩散草稿器（例如 DFlash、DSpark）通过在一次前向传播中预测多个草稿标记，有效地提高了草稿模型的效率，但它们在高并发下的对VLMs的加速效果仍然有限（<9%）。为了理解这一差距，我们分析了目标模型和草稿模型之间不同模态的信息流动，并识别了目标和草稿模型之间视觉注意力的稀疏模式：只有草稿模型中的少量关键值头需要直接对目标模型顶部层的视觉特征进行注意力，而目标模型顶部层的视觉特征需要在上下文中被注意。因此，我们提出了VisHead-Spec，它选择一个小型、固定的键值（KV）头集来关注目标模型顶部层的所有图像特征，并限制剩余头关注文本特征。在Qwen3-VL-8B和MMSpec上，VisHead-Spec-8让草稿模型中的8个KV头读取目标模型顶部层的所有图像特征，同时保持接受长度与块扩散草稿模型基线（例如 DSpark）的0.3%以内（即 DSpark）。在批量大小为64时，其相对于自回归解码的吞吐量增益增加到16.0%，而DSpark的增益为9.5%；在批量大小为1时，其速度提升仍然与DSpark相当。",
- "contrib": [],
+ "abs_zh": "speculative decoding加速了视觉-语言模型（VLMs），同时保留了目标模型的输出，但其加速效果在高并发下会减弱，因为随着批量大小增加，系统变得越来越计算受限。对于多模态 speculative decoding，提示中的图像标记的长距离显著增加了草稿标记预测期间的计算成本。块扩散草稿器（例如 DFlash、DSpark）通过在一次前向传播中预测多个草稿标记，有效地提高了草稿模型的效率，但它们在高并发下的对VLMs的加速效果仍然有限（<9%）。为了理解这一差距，我们分析了目标模型和草稿模型之间不同模态的信息流动，并识别了目标和草稿模型之间视觉注意力的稀疏模式：只有草稿模型中的少量关键-值头需要直接对目标模型的顶层层的视觉特征进行注意力，而目标模型的顶层层的视觉特征需要在上下文中进行注意力。因此，我们提出了 VisHead-Spec，它选择了一个小的固定关键-值（KV）头集来关注目标模型的顶层层的所有图像特征，并限制剩余的头关注文本特征。在Qwen3-VL-8B和MMSpec上，VisHead-Spec-8让草稿模型中的8个KV头读取图像，同时保持接受长度在块扩散草稿模型基线（例如 DSpark）的0.3%以内（即 DSpark）。在批量大小为64时，其相对于自回归解码的吞吐量增益增加到16.0%，而DSpark为9.5%；在批量大小为1时，其加速仍然与DSpark相当。",
+ "contrib": [
+  {
+   "en": "We introduce VisHead-Spec, which reduces image-context construction and attention costs by selecting image features from 2 sampled layers and a fixed set of KV heads, without adding parameters or changing target verification.",
+   "zh": "我们提出 VisHead-Spec，它通过从2层采样特征和固定KV头集选择图像特征，来减少图像上下文构建和注意力成本，而不增加参数或改变目标验证。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Image attention is costly under high concurrency. Every layer of a full-image block-diffusion drafter attends to injected image context at every draft step, so the cost grows with drafter depth and the number of concurrent requests. TextVQA illustrates this effect: images encoded by Qwen3-VL occupy about 94% of the prompt, or 765 of 816 positions on average. In our A100 serving measurements at batch size 64, drafting accounts for 16.4% of E2E wall time. With drafter weights held fixed, blocking all attention to image context reduces full-batch draft time by 8.10 ms, or 40.8% of the full-image draft step. Complete removal also lowers acceptance; Section 4.4 compares it with selective image attention.",
+    "zh": "图像注意力在高并发下成本高昂。全图像块扩散生成器的每一层都会在每一生成步骤中关注注入的图像上下文，因此生成器的深度和并发请求的数量都会增加成本。TextVQA展示了这一影响：由Qwen3-VL编码的图像占据了提示的约94%，平均每个提示有765个位置。在批次大小为64的A100服务测量中，生成器占用了E2E墙时间的16.4%，即16.4%。在固定生成器权重的情况下，将所有注意力限制在图像上下文中，可以将全批生成时间减少8.10毫秒，即全图像生成步骤的40.8%。完全移除也降低了接受率；第4.4节将它与选择性图像注意力进行比较。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Image-attention cost",
+    "zh": "图像注意力成本"
+   },
+   {
+    "en": "Visual information flow and impacts on speculative decoding",
+    "zh": "视觉信息流及其对推测解码的影响"
+   },
+   {
+    "en": "KV heads routing",
+    "zh": "KV 头路由"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "Block-diffusion drafters avoid sequential draft passes, but their repeated attention to image-heavy context can limit speculative speedup under concurrent VLM serving. Our study shows that text representations contain useful visual information, but removing image-token context from the draft model can hurt the speedup performance. A further investigation shows that a small set of KV heads preserve much of the acceptance gained from direct image attention.",
+   "zh": "块级扩散草案者避免了顺序草案阶段，但它们对图像密集上下文的反复关注可能限制了同时为视觉-语言模型服务时的推测加速。我们的研究表明，文本表示包含有用的视觉信息，但从草案模型中移除图像标记上下文会损害加速性能。进一步的研究表明，一小部分KV头保留了从直接图像关注中获得的大部分接受度。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "teaser": {
+  "num": 1,
+  "cap": "Context construction and KV-head routing. Both panels show hidden states cached at layers in the target model S = {1, 9, 17, 25, 33} during normal target computation. I and T denote image- and text-token hidden states. (a) DSpark constructs both image and text rows from all five taps and lets all 40 KV heads in its five draft layers attend to image context. (b) VisHead-Spec-8 constructs image rows from the two highest-index sampled layers, 25 and 33, while text rows still use all five. Four KV heads in each of draft layers 2 and 3 retain image access, shown first in each row, and the other heads attend to text context only. Each cell represents one KV head and its four query heads; all heads retain ordinary block attention.",
+  "imgs": [
+   "https://arxiv.org/html/2611.21839v1/figures/figure1.png"
+  ],
+  "cap_zh": "上下文构造和KV-head路由。两图均显示目标模型S={1, 9, 17, 25, 33}在正常目标计算过程中各层缓存的隐藏状态。I和T分别表示图像和文本标记隐藏状态。(a) DSpark从所有五个采样点构造图像和文本行，并让其五个草稿层中的所有40个KV头关注图像上下文。(b) VisHead-Spec-8从两个最高索引采样层25和33构造图像行，而文本行仍使用所有五个。草稿层2和3中的每个KV头保留图像访问，如每行第一列所示，其余KV头仅关注文本上下文。每个单元格表示一个KV头及其四个查询头；所有头都保留普通块注意力。"
+ }
 }

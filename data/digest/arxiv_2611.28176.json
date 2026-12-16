@@ -3,26 +3,81 @@
  "t": "Med-Agentic: Distilling Agentic Medical Reasoning with Internalized Meta-Capabilities",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "医学诊断",
-  "core": "Med-Agentic 用内部化元能力在单链式思考中选择和组合参数化内化的推理单元",
+  "core": "Med-Agentic 用内部化元能力在单链式思考中选择和组合参数化推理单元",
   "gain": "在公共医学影像数据集上提高诊断准确率",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose internalized meta-capabilities: atomic, parametrically internalized, and composable reasoning units that an LLM can select and combine within a single chain-of-thought (CoT)."
  },
- "abs_zh": "大型语言模型（LLMs）在专家领域面临代理工具使用与端到端专化的权衡，前者通过脆弱的多轮次运行时间外部化专业知识，后者仅在任务粒度级别上隐式内部化专业知识。我们提出内化元能力：原子、参数化内部化且可组合的推理单元，LLMs可以在单一链式思考（CoT）中选择和组合这些单元。我们以医疗视觉诊断为例，将模型在一次前向传播中发出带有能力标签的结构化CoT，将能力调用转变为标记生成，而非外部工具调用。在训练方面，Med-OPD执行多教师按策略式蒸馏，条件于图像和当前能力标签的令牌级双因素教师路由，严格泛化按提示教师路由。我们展示，这种路由给出与相同预期教师KL梯度一致的无偏估计器。在涵盖九种解剖结构和八种模态的公共医学影像数据集上，Med-Agentic在内分布和外分布诊断准确性上均优于强竞争对手。",
- "contrib": [],
+ "abs_zh": "大型语言模型（LLMs）在专家领域面临代理工具使用与端到端专门化之间的权衡，前者通过脆弱的多轮运行时将专家知识外部化，后者仅在任务粒度级别上隐式内化专家知识。我们提出内化元能力：原子的、参数化内化的、可组合的推理单元，LLMs可以在单一的链式思考（CoT）中选择和组合这些单元。我们以医疗视觉诊断为例，将模型在一次前向传播中发出带有能力标签的结构化CoT，将能力调用转变为标记的令牌生成，而不是外部工具调用。对于训练，Med-OPD执行多教师在策略上的双因素教师路由，基于图像和当前能力标签的令牌级双因素教师路由，严格泛化每提示教师路由。我们表明，这种路由提供了一个无偏的教师KL梯度估计器。在涵盖九种解剖结构和八种模态的公共医学成像数据集上，Med-Agentic在内分布和外分布诊断准确性上始终优于强竞争者。11脚注：贡献相等。",
+ "contrib": [
+  {
+   "en": "We introduce internalized meta-capabilities as a third paradigm between agentic tool use and end-to-end specialization, and formalize the three properties (atomicity, internalization, compositionality) that distinguish it from both prior paradigms.",
+   "zh": "我们提出内部化元能力作为代理工具使用与端到端专门化之间的第三种范式，并正式化了区分于两种先有范式的三种属性（原子性、内部化、组合性）。"
+  },
+  {
+   "en": "We propose capability-tagged structured CoT, a single-pass interface that compiles agentic capability invocation into a token sequence over the model’s existing vocabulary and admits segment-level supervision without any external runtime.",
+   "zh": "我们提出能力标记的结构化CoT，这是一种单次过接口，将代理能力调用编译成模型现有词汇表上的标记序列，并且在无需任何外部运行时的情况下接受段级监督。"
+  },
+  {
+   "en": "We design Med-OPD, a multi-teacher on-policy distillation procedure for multimodal, structured-CoT trajectories whose central methodological novelty is a token-level dual-factor teacher routing that strictly generalizes per-prompt static routing while remaining an unbiased estimator of the same expected teacher KL gradient.",
+   "zh": "我们设计了 Med-OPD，一种用于多模态、结构化-CoT轨迹的多教师在策略式知识蒸馏方法，其方法论上的新颖之处在于采用令牌级双因素教师路由，严格泛化了针对每个提示的静态路由，同时保持为相同的期望教师KL梯度的无偏估计器。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Internalized Meta-Capabilities for Agentic Reasoning",
+  "paras": [
+   {
+    "en": "We now make the paradigm precise. Throughout, x denotes an input (possibly multimodal), ctx a context, and pi_theta an autoregressive LLM with parameters theta.",
+    "zh": "我们现在使范式变得精确。在整个过程中，x 表示输入（可能为多模态），ctx 表示上下文，而 pi_theta 是一个自回归的 LLM，参数为 theta。"
+   },
+   {
+    "en": "A meta-capability of pi_theta in an expert domain D is a function kappa that, given xinD and a context ctx, produces an output token sequence y=kappa(x,ctx) representing one observation about x and satisfying the three properties below.",
+    "zh": "专家领域D中的pi_theta的元能力是一个函数kappa，给定xinD和上下文ctx，产生一个输出token序列y=kappa(x,ctx)，表示关于x的一个观察，并满足以下三个属性。"
+   },
+   {
+    "en": "kappa corresponds to a single indivisible observational dimension of D; further decomposition would not yield reusable units.",
+    "zh": "κ对应于D的单一不可分割观测维度；进一步分解不会产生可重用的单位。"
+   },
+   {
+    "en": "kappa is implemented by the parameters theta themselves: invocation kappa(x,ctx) is a generation step under pi_theta, not a call to an external API.",
+    "zh": "κappa 通过自身的参数 θ 实现：调用 kappa(x,ctx) 是在 π_θ 下的一个生成步骤，而非调用一个外部 API。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Agentic composition via capability-tagged CoT",
+    "zh": "通过能力标记的CoT实现代理组合"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "Existing agentic systems such as ReAct, Toolformer, ARTIST, ReTool, role-specialized multi-agent frameworks such as MAGIS, and medical variants including Octopus and MedAgent-Pro externalize expertise as LLM-planned tool orchestration, whereas Med-Agentic internalizes reusable clinical capabilities as tagged CoT segments.",
+   "zh": "现有的代理系统如ReAct、Toolformer、ARTIST、ReTool、角色特化多代理框架如MAGIS，以及包括Octopus和MedAgent-Pro在内的医疗变体，通过LLM计划的工具编排来外部化专业知识，而Med-Agentic则将可重用的临床能力内化为标记的CoT段落。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 3,
+  "cap": "Med-Agentic training pipeline. Stages 1-2 produce a cold-start $M_{\\mathrm{cot}}$ that emits well-formed capability-tagged CoT. Stage 3 (Med-OPD) is the core methodological contribution.",
+  "imgs": [
+   "https://arxiv.org/html/2611.28176v1/fig2_pipeline.png"
+  ],
+  "cap_zh": "Med-Agentic训练管道。第1-2阶段产生一个冷启动M_cot，能够生成结构良好的能力标记的CoT。第3阶段（Med-OPD）是核心方法论贡献。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Three paradigms for deploying LLMs in expert domains. Med-Agentic realizes agentic capability composition as a single-pass capability-tagged CoT, without external tool runtime or multi-turn scaffolding. Capabilities are internalized in the LLM parameters and selected dynamically at the token level.",
+  "imgs": [
+   "https://arxiv.org/html/2611.28176v1/fig1_teaser.png"
+  ],
+  "cap_zh": "专家领域部署LLM的三种范式。Med-Agentic将代理能力的组合视为一个单次标记标记的能力标签对话，无需外部工具运行或多轮支架。能力内置于LLM参数中，并在标记级别动态选择。"
+ }
 }

@@ -3,26 +3,68 @@
  "t": "Rewriting Without a Rewriter: Distilling Prompt Enhancement into the Text Encoder",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像提示重写",
-  "core": "Subtext 用文本编码器微调，再通过速度匹配和集合匹配损失实现",
-  "gain": "在推理提示上恢复了两倍的改进",
+  "core": "Subtext 用文本编码器微调，冻结图像生成器",
+  "gain": "匹配重写器在八个多细节提示上的表现，两次恢复推理提示的份额",
   "kind": "新方法"
  },
  "about": {
-  "en": "We introduce Subtext, which distills the rewriter into the T2I model's text encoder: with the image generator frozen, the encoder is finetuned so that the plain prompt induces the denoising trajectory of the rewritten prompt."
+  "en": "We introduce Subtext, which distills the rewriter into the T2I model’s text encoder: with the image generator frozen, the encoder is finetuned so that the plain prompt induces the denoising trajectory of the rewritten prompt."
  },
- "abs_zh": "使用LLMs重写图像提示可以提高文本到图像（T2I）模型的语义对齐，尤其是在需要推断图像内容的情况下。然而，在部署时，额外的LLM调用是昂贵的。我们引入了Subtext，它将重写器提炼到T2I模型的文本编码器中：在图像生成器冻结的情况下，编码器被微调，使得原始提示诱导重写提示的去噪轨迹。在该设置中，速度匹配是最标准的提炼目标，可以恢复需要更多细节（扩展提示）的重写器在提示上的收益，但在需要推理的提示上则难以弥合差距。因此，我们添加了一个集合匹配损失，将编码器的填充输出拉向重写器添加的单词。在SD3.5-Medium上，微调的编码器在八个扩展基准上匹配重写器，在五个推理基准上，集合匹配损失使编码器恢复的份额是速度匹配损失的两倍，而无需额外的部署时计算。我们的编码器还与重写器互补：当部署时计算允许LLM重写时，将其喂给我们的编码器优于喂给基础模型。因为只有编码器改变，它在共享相同基础编码器的更大模型（SD3.5-Large，FLUX.1-schnell）中转移，保持相似的推理收益份额。我们的配方在相同参数数量上优于速度匹配和生成器侧提炼，与具有两倍可训练参数和1.5倍训练计算的变体匹配。该配方还适用于具有LLM文本编码器的生成器：在FLUX.2-klein和Qwen-Image-2.1上，它显著提高了两种提示类型，并再次在推理上击败了速度匹配提炼。收益在域内和域外的14个基准上进行测量，使用强验证的裁判，报告显著性水平。",
+ "abs_zh": "用LLMs重写图像提示可以提高文本到图像（T2I）模型的语义对齐，尤其是在需要推断图像内容时。然而，在部署时，额外的LLM调用是昂贵的。我们引入了Subtext，将重写器整合到T2I模型的文本编码器中：在图像生成器冻结的情况下，编码器被微调，使得原始提示诱导重写提示的去噪轨迹。在该设置中，标准的蒸馏目标（即速度匹配）仅在需要更多细节（即扩充提示）时恢复重写器在提示上的优势，但在需要推理时则难以跨越差距。因此，我们添加了一个集合匹配损失，将编码器的填充输出拉向重写器添加的单词。在SD3.5-Medium上，微调的编码器在八个扩充基准上匹配重写器，在五个推理基准上恢复两倍于仅速度蒸馏恢复的份额，而无需额外的部署时计算。更好的是，我们的编码器与重写器互补：当部署时计算允许LLM重写时，将其喂给我们的编码器优于喂给基础模型。由于只有编码器改变，它在共享相同基础编码器的更大模型（SD3.5-Large，FLUX.1-schnell）中转移，保持与SD3.5-Medium相同的推理部分重写器的份额。广泛的实验和消融显示，在相同参数计数下，我们的配方优于仅速度蒸馏和生成器侧蒸馏，并且在具有两倍可训练参数和1.5倍训练计算的变体中匹配。该配方还适用于具有LLM文本编码器的生成器：在FLUX.2-klein和Qwen-Image-2.1上，它显著提高了两种提示类型，并再次在推理上击败了仅速度蒸馏。收益在域内和域外的14个基准上进行测量，使用强验证的裁判，报告显著性水平。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We first define notation for T2I models and flow matching (Section 3.1), then describe how we distill a prompt rewriter into the text encoder (Section 3.2), the set-matching loss that gives the encoder room for the content a rewrite adds (Section 3.3), and the combined objective (Section 3.4). Figure 2 summarizes the method.",
+    "zh": "我们首先定义了T2I模型和流匹配的记号（第3.1节），然后描述了如何将提示重写器提炼到文本编码器中（第3.2节），描述了给编码器留下内容重写所添加的内容空间的集合匹配损失（第3.3节），以及综合目标（第3.4节）。图2总结了该方法。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "概述"
+   },
+   {
+    "en": "Distilling a rewriter into the text encoder",
+    "zh": "将重写器蒸馏到文本编码器"
+   },
+   {
+    "en": "Set-matching loss on encoder slots",
+    "zh": "编码槽的集合匹配损失"
+   },
+   {
+    "en": "Training objective",
+    "zh": "训练目标"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Limitations. Our ablations and seeds are most complete on SD3.5-M; FLUX.2-klein and Qwen-Image-2.1 cost 2-6 times as much to train (Section 4), so we only compare the recipe with its uncentered variant and with velocity-only training, not the full set of ablations. Subtext also inherits its teacher: it learns what the 32B rewriter adds, including its mistakes, and still trails the rewriter on reasoning on every model we train (41–58% kept).",
+   "zh": "局限性。我们的消融和种子在SD3.5-M上最为完整；FLUX.2-klein和Qwen-Image-2.1的成本是训练2-6倍（第4节），所以我们只比较它的未居中变体和仅使用速度的训练，而不是完整的消融集。子文本也继承了其教师：它学习了32B重写器添加的内容，包括其错误，并且在我们训练的所有模型上，其推理保持在41%到58%之间。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Limitations. Our ablations and seeds are most complete on SD3.5-M; FLUX.2-klein and Qwen-Image-2.1 cost 2-6 times as much to train (Section 4), so we only compare the recipe with its uncentered variant and with velocity-only training, not the full set of ablations. Subtext also inherits its teacher: it learns what the 32B rewriter adds, including its mistakes, and still trails the rewriter on reasoning on every model we train (41–58% kept).",
+   "zh": "局限性。我们的消融和种子在SD3.5-M上最为完整；FLUX.2-klein和Qwen-Image-2.1的成本是训练2-6倍（第4节），因此我们只比较其未居中变体和仅使用速度的训练方法，而不是完整的消融集。子文本也继承了其教师：它学习了32B重写器添加的内容，包括其错误，并且在我们训练的所有模型上，其推理性能都落后于重写器（41%-58%保留）。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "Prompts whose content must be inferred (more in Appendix O). The base model renders the prompt literally (the sentence as text, spring blossoms, a clear mirror). A 32B LLM rewrite fixes this; Subtext does so from the plain prompt, on SD3.5-M and on two other T2I models whose base models also fail all three prompts.",
+  "imgs": [
+   "https://arxiv.org/html/2611.38550v1/figures/teaser_idiom_chew_base.jpg",
+   "https://arxiv.org/html/2611.38550v1/figures/teaser_idiom_chew_rewrite.jpg",
+   "https://arxiv.org/html/2611.38550v1/figures/teaser_idiom_chew_ours_sd35m.jpg",
+   "https://arxiv.org/html/2611.38550v1/figures/teaser_idiom_chew_ours_klein.jpg"
+  ],
+  "cap_zh": "内容需要推断的提示（详见附录O）。基础模型直接呈现提示的内容（作为文本，春花，一面清晰的镜子）。一个32B的LLM可以修复这个问题；Subtext也能从原始提示中修复，分别在SD3.5-M和另外两个T2I模型上，这些模型的基础模型也未能正确处理这三个提示。"
+ }
 }

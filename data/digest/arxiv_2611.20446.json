@@ -3,26 +3,73 @@
  "t": "LEDGE: Separating Critic and Editor Failures in Text-to-Image Self-Correction",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像编辑错误诊断",
-  "core": "LEDGE 使用 oracle 编辑指令分离批评和编辑的瓶颈",
-  "gain": "",
+  "core": "LEDGE 使用 oracle 编辑指令来分离编辑器和批评者之间的瓶颈",
+  "gain": "提高编辑指令诊断准确率和生成图像评价",
   "kind": "分析研究"
  },
  "about": {
   "en": "We introduce LEDGE (Learning Error Diagnosis in Generation and Editing), a framework that separates these bottlenecks."
  },
- "abs_zh": "文本到图像（T2I）自修正结合了一个诊断错误并提出指令的视觉-语言模型（VLM）评判者和一个执行这些指令的图像编辑器。端到端的评估掩盖了失败是否源于不正确的诊断还是编辑器无法执行有效的指令。我们引入了LEDGE（在生成和编辑中学习错误诊断）框架，该框架将这些瓶颈分离出来。LEDGE从GenEval中编译了oracle编辑指令，同时保持生成的图像和编辑器固定，从而隔离编辑器的修正能力与评判者的诊断准确性。在Stable Diffusion 3.5 Large上，oracle指令将GenEval从72.0%提高到81.2%，而基准VLM评判者为74.1%。然而，仍有435/644个失败图像未修复，暴露了编辑器的显著差距。我们还使用来自不同训练提示的oracle标签来监督评判者。oracle监督将精确诊断从33.3%（我们的结构输出的同一VLM，未训练）提高到70.8%。使用相同的编辑器，结果评判者在Stable Diffusion 1.5上将GenEval从42.2%提高到59.4%，而基准评判者为50.9%，在Stable Diffusion 3.5 Large上从72.0%提高到76.0%，尽管只在Stable Diffusion 1.5上训练。改进在未见对象类别、第二个编辑器和独立的T2I-CompBench评判者和提示上转移。小规模的人类评估确认了估计净修正的排名，但建议比基于检测器的评估的收益较小。因此，LEDGE区分了自修正的两个极限：知道要修复什么和有能力修复它。",
- "contrib": [],
+ "abs_zh": "文本到图像（T2I）自修正结合了一个诊断错误并提出指令的视觉-语言模型（VLM）评判者和一个执行这些指令的图像编辑器。端到端的评估掩盖了错误是否由不正确的诊断或编辑器无法执行有效的指令引起。我们引入了LEDGE（在生成和编辑中诊断错误的学习），一个框架，它将这些瓶颈分离出来。LEDGE从GenEval中编译了oracle编辑指令，同时保持生成的图像和编辑器固定，隔离了编辑器的修正能力与评判者的诊断准确性。在Stable Diffusion 3.5 Large上，oracle指令将GenEval从72.0%提高到81.2%，而基准VLM评判者为74.1%。然而，仍有435/644个失败图像未修复，暴露了一个编辑器的显著差距。我们还使用来自不同训练提示的oracle标签监督评判者。oracle监督将精确诊断从33.3%（我们的结构输出的同一VLM，未训练）提高到70.8%。使用相同的编辑器，结果的评判者在Stable Diffusion 1.5上将GenEval从42.2%（未修正）提高到59.4%，而基准评判者为50.9%，在Stable Diffusion 3.5 Large上从72.0%提高到76.0%，尽管只在Stable Diffusion 1.5上训练。改进在未见对象类别、第二个编辑器和独立的T2I-CompBench评判者和提示上转移。小规模的人类评估确认了估计净修正的排名，但建议比基于检测器的评估的收益较小。因此，LEDGE区分了自我修正的两个极限：知道要修复什么和能够修复它。",
+ "contrib": [
+  {
+   "en": "In this paper, we introduce LEDGE (Learning Error Diagnosis in Generation and Editing), which separates the two causes using a simple observation.",
+   "zh": "本文，我们提出 LEDGE（学习生成和编辑中的误差诊断），通过一个简单的观察将两种原因分离。"
+  },
+  {
+   "en": "We introduce LEDGE, which holds the images and the editor fixed and compiles oracle instructions from GenEval’s verdicts.",
+   "zh": "我们提出 LEDGE，它固定了图像和编辑器，并从 GenEval 的裁决中编译了裁决指令。"
+  },
+  {
+   "en": "We propose oracle-supervised critics, trained by LoRA on labels compiled automatically from prompts disjoint from the benchmark.",
+   "zh": "我们提出基于LoRA训练的oracle监督批评者，这些批评者通过从与基准无关的提示自动编译的标签进行训练。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Problem Setup",
+  "paras": [
+   {
+    "en": "We first define the correction loop and the quantities that LEDGE measures. A generator G produces an image x for prompt p. A critic C returns a decision (Figure 1).",
+    "zh": "我们首先定义了LEDGE测量的修正循环及其测量的量。生成器G为提示p生成图像x。评判器C返回一个决策（如图1所示）。"
+   },
+   {
+    "en": "For each image, a repair is V(x,p)=0wedge V(xprime,p)=1 and a regression is V(x,p)=1wedge V(xprime,p)=0. We report both and test paired differences with an exact McNemar test on the discordant images, i.e., a two-sided binomial test of repairs against regressions.",
+    "zh": "对于每张图像，一种修复是 V(x,p)=0∧V(x',p)=1，一种回归是 V(x,p)=1∧V(x',p)=0。我们报告并测试配对差异，使用精确的 McNemar 检验来检验不一致的图像，即对立的二项式检验，比较修复与回归。"
+   },
+   {
+    "en": "GenEval’s overall score is the macro average of its six task accuracies (single object, two objects, counting, colors, position and color attribution); the micro score is the fraction of all images that pass.",
+    "zh": "GenEval的整体得分是其六个任务准确率的宏平均值；微得分是所有通过图像的比例。"
+   },
+   {
+    "en": "Instruction and editor gaps.",
+    "zh": "指令和编辑差距。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "In this paper, we introduced LEDGE, which separates the two bottlenecks of text-to-image self-correction by holding the images and the editor fixed and compiling oracle instructions from the benchmark’s requirements. Oracle instructions repair far more failures than the baseline critic, yet 61% of SD1.5 and 68% of SD3.5 failures remain unrepaired under oracle instructions. The same oracle that exposes the instruction gap also helps close it.",
+   "zh": "本文，我们提出了LEDGE，它通过固定图像和编辑器，从基准的要求中编译出oracle指令，来分离文本到图像自我矫正的两个瓶颈。oracle指令修复了更多的失败，比基线批评者修复的失败多，但在oracle指令下，SD1.5和SD3.5的61%和68%的失败仍然无法修复。那个揭示了指令差距的oracle也帮助弥合了这个差距。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Oracle instructions repair far more failures than the baseline critic, yet 61% of SD1.5 and 68% of SD3.5 failures remain unrepaired under oracle instructions.",
+   "zh": "Oracle指令修复的失败次数远多于基线批评者，然而在Oracle指令下，SD1.5和SD3.5的61%和68%的失败仍然无法修复。"
+  },
+  {
+   "en": "Given structured requirements and a verifier that identifies failures, LEDGE can evaluate different generators, critics, and editors.",
+   "zh": "给定结构化的要求和一个能够识别失败的验证器，LEDGE 可以评估不同的生成器、评判者和编辑器。"
+  },
+  {
+   "en": "Correction methods should report repairs and regressions next to an oracle reference: on SD1.5, a generic instruction repairs more failures than the baseline critic, whose advantage comes from abstaining on correct images.",
+   "zh": "矫正方法应报告参考值的修复和回归：在SD1.5上，通用指令的修复比基线批评者修复了更多的失败，后者的优势来自于在正确图像上选择性地回避。"
+  }
+ ]
 }

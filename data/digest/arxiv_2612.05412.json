@@ -3,26 +3,73 @@
  "t": "When Action History Overrides Vision: Understanding and Mitigating Late-Layer Copying in Multimodal Game Agents",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "pdf",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动作历史对齐",
-  "core": "LoRA adapters 用历史冲突损失训练，替换改变通道的输出",
+  "task": "双目匹配",
+  "core": "LoRA adapters 用历史冲突损失训练，再通过反向遮罩改变通道",
   "gain": "",
   "kind": "分析研究"
  },
  "about": {
   "en": "Vision-language-action (VLA) agents in 3D games condition each step on recent video frames and their own past actions to sustain motion across occlusions."
  },
- "abs_zh": "3D游戏中的VLA智能体在每一步上都基于最近的视频帧和自己的过去动作来维持遮挡下的运动。然而，当场景突然改变时，过去的动作可能会覆盖当前的视觉信息：在Minecraft中，一个智能体可以注意到目标消失，但仍会发出重复的攻击命令。通过对三个公开的VLA骨干网络（2B到9B参数）进行研究，我们发现晚期隐藏状态仍然线性编码视觉目标方向，但是一小部分晚期Softmax注意力头驱动了过时动作的重复。在OpenHA-7B微调的相同相机转动剪辑中，交换那些头的输出从冲突的历史中导致了19个20个错误方向的转弯，而相反的交换则恢复了所有20个方向。为了抑制过时的复制而不冻结其他动作通道，我们在配对的历史中训练LoRA适配器，使用反事实损失将遮挡变化的通道屏蔽。在匹配的预算下，所有三个骨干网络的过渡准确性都有所提高，而OpenHA-7B在没有Doom微调的情况下解决了21个27个闭环的Minecraft世界，而真实历史训练的则为12个。在ViZDoom中，一个Minecraft训练的GameScaling-2B适配器将空空气射击从51.1%降低到4.6%。",
- "contrib": [],
+ "abs_zh": "3D游戏中的VLA智能体在每一步上都根据最近的视频帧和自己的过去动作来维持遮挡下的运动。然而，当场景突然改变时，那些过去的动作可能会覆盖当前的视觉信息：在Minecraft中，一个智能体可以注意到目标消失，但仍会发出重复的攻击命令。研究了三个参数从2B到9B的公开VLA骨干网络，我们发现晚期隐藏状态仍然线性编码视觉目标方向，但是一小部分晚期Softmax注意力头驱动了陈旧动作的重复。在OpenHA-7B微调的相同摄像机旋转剪辑中，交换那些头的输出来自冲突的历史，导致19个20个方向错误的转弯，而相反的交换恢复了所有20个转弯。为了抑制陈旧的复制而不冻结其他动作通道，我们在配对的历史中训练LoRA适配器，使用反事实损失屏蔽变化通道。在匹配的预算下，所有三个骨干网络的过渡准确性都有所提高，在OpenHA-7B中，Minecraft训练的GameScaling-2B适配器在不进行Doom微调的情况下，将空空气射击从51.1%降低到4.6%。",
+ "contrib": [
+  {
+   "en": "RQ1 (Localization): Which model components drive stale-action repetition when visual target direction remains linearly decodable?",
+   "zh": "RQ1 (定位): 哪些模型组件在目标方向线性可解的情况下驱动重复的不准确动作？"
+  },
+  {
+   "en": "RQ2 (Selective Mitigation): Can paired-history training suppress stale copying on changing action channels without supervising unrelated channels to freeze?",
+   "zh": "RQ2 (Selective Mitigation): 可否通过配对历史训练抑制在动作通道变化时的 stale copying，而无需监督无关通道冻结？"
+  },
+  {
+   "en": "RQ3 (Closed-Loop, Transfer, and RL): Do transition gains carry over to closedloop Minecraft worlds and to ViZDoom without Doom fine-tuning, and how does binary terminal-outcome reinforcement learning affect stale copying?",
+   "zh": "RQ3 (闭环、迁移和RL): 过渡收益是否能转移到封闭式Minecraft世界和ViZDoom中，而不进行Doom微调，以及二元终端结果强化学习如何影响复制僵化？"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Where Does Stale-Action Repetition",
+  "paras": [
+   {
+    "en": "3.1 Readouts, Probes, and Activation Patching",
+    "zh": "3.1 输出、探针和激活块修补"
+   },
+   {
+    "en": "Stale repetition could arise either because visual state changes fail to reach late hidden representations, or because late layers override decodable visual signals when reading past actions. To distinguish the two, we inspected residual states at",
+    "zh": "重复停滞可能源于视觉状态的变化未能到达后期隐藏表示，或者后期层在读取过去动作时覆盖了可解码的视觉信号。为了区分这两种情况，我们检查了残留状态。"
+   },
+   {
+    "en": "(a) Causal Interventions on Selected Late Softmax Heads at Query Position q",
+    "zh": "(a) 查询位置 q 的选定位延迟 softmax 头的因果干预"
+   },
+   {
+    "en": "Conflicting History Turn Right (+18°)",
+    "zh": "历史冲突右转 (+18°)"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Conditioning 3D game agents on their own past actions creates a sharp tension when scenes change: history sustains motion across brief occlusions, yet sparse late Softmax heads can copy stale actions over linearly decodable visual targets. On identical video clips, swapping the outputs of those heads reversed an adapted agent’s camera turn.",
+   "zh": "对3D游戏智能体进行条件化使其记住自己的过去动作，在场景变化时会产生尖锐的张力：历史延续了短暂遮挡中的运动，但稀疏的后期Softmax头可以复制过时的动作，而这些动作可以通过线性可解的视觉目标来复制。在相同的视频剪辑上，交换这些头的输出会逆转一个适应后的智能体的相机转动。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Downstream Mediation and Patching Asymmetry. Patching selected late Softmax heads changed decoded turn direction in the adapted policies, and GameScaling-9B responded asymmetrically (denoising restored all seven missed turns, whereas noising lowered the turn margin without flipping its sign).",
+   "zh": "下游中介和补丁不对称性。选择性地修改了后期Softmax头的补丁改变了适应后的策略解码方向，而GameScaling-9B则表现出不对称性（去噪恢复了所有七个遗漏的转弯，而扰动则降低了转弯的幅度而不改变其符号）。"
+  },
+  {
+   "en": "Scope of Sparse Head-KV Gating. On visible states and single-frame occlusions, masking all heads during decoding matched or exceeded sparse Head-KV Gate.",
+   "zh": "稀疏头-键门控的作用范围。在可见状态和单帧遮挡上，解码过程中遮挡所有头与稀疏头-键门控匹配或超过。"
+  },
+  {
+   "en": "Single Training Seed and Continuation Cost.",
+   "zh": "单训练种子和延续成本。"
+  }
+ ]
 }

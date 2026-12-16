@@ -3,26 +3,64 @@
  "t": "V-CAST: Video Curvature-Aware Spatio-Temporal Pruning for Efficient Video Large Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频理解",
-  "core": "V-CAST 用局部曲率作为低成本的时空转换代理，通过路由预算到过渡区域来减少冗余视觉标记",
-  "gain": "98.2% 的原始性能，25% 的视觉标记，51.2% 的预填充延迟，13.0% 的峰值内存使用",
+  "core": "V-CAST 用帧表示作为语义轨迹，使用局部曲率作为低成本的时空转换代理，通过路由令牌预算到过渡区域来减少冗余视觉标记",
+  "gain": "减少51.2%的预填充延迟，降低13.0%的峰值内存使用",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these issues, we propose V-CAST (Video Curvature-Aware Spatio-Temporal Pruning), a training-free, plug-and-play pruning policy for long-context video inference."
  },
- "abs_zh": "视频大语言模型（VideoLLMs）在视频理解方面表现出强大的能力，但长上下文推理仍然被预填充阶段的大量冗余视觉标记所主导。我们从预算紧张的角度重新审视视频LLMs中的标记压缩，并识别了一个关键瓶颈，即缺乏足够的时空信息覆盖。现有方法通常通过粗粒度的逐帧分配或场景分割引入不连续的覆盖，并且在基于MRoPE的离散（t,h,w）绑定方式下的标记合并会进一步导致时空坐标失准。为了解决这些问题，我们提出了一种名为V-CAST（视频曲率感知时空修剪）的训练自由、即插即用的修剪策略，用于长上下文视频推理。V-CAST将帧表示视为语义轨迹，并使用局部曲率作为时空转弯的低成本代理，通过不依赖解码器注意力来路由标记预算到过渡区域。它还采用了双锚点的空间选择机制，以保留多样性和显著的视觉证据，同时保持保留的标记在原始坐标上以保持位置对齐。在多个不同架构和规模的VideoLLMs的广泛实验中，V-CAST仅保留了25%的视觉标记，就保留了98.2%的原始性能，同时将预填充延迟降低了51.2%，将峰值内存使用量降低了13.0%。",
+ "abs_zh": "视频大语言模型（VideoLLMs）在视频理解方面表现出强大的能力，但长上下文推理仍然受制于预填充阶段大量冗余的视觉标记。我们从预算紧张的角度重新审视视频LLMs中的标记压缩，并识别了一个关键瓶颈，即缺乏足够的时空信息覆盖。现有方法通常通过粗略的帧级分配或场景分割引入不连续的覆盖，并且在基于MRoPE的离散（t,h,w）绑定下，标记合并可能会进一步错位时空坐标。为了解决这些问题，我们提出了一种名为V-CAST（视频曲率感知时空修剪）的训练自由、即插即用的修剪策略，用于长上下文视频推理。V-CAST将标记压缩视为轨迹逼近问题，并引入一个基于曲率的时空分配模块，该模块将帧级标记预算路由到语义转和事件边界。它还采用了双锚点的空间选择机制，该机制在不引入注意力干预的情况下保留高熵的视觉证据，同时保持保留的标记在原始坐标上以保持位置对齐。在多个不同架构和规模的VideoLLMs的广泛实验中，V-CAST实现了原始性能的98.6%，平均优于第二好的方法1.1%，并降低了峰值内存和总延迟至Qwen3-VL-8B-Instruct的86.7%和86.4%。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "VideoLLM Pipeline. Standard VideoLLMs follow the “ViT–Projector–LLM” paradigm with three stages. (i) Vision encoding. Given a video VinRT×H×W×3 with T frames, height H, and width W, a vision encoder phi(·) produces patch features is the number of patch tokens per frame and D is the feature dimension. A projector g(·) maps them into the LLM feature space, yielding visual tokens visual tokens. (ii) LLM pre-filling. Let YinRM×Dprime denote M text tokens. The LLM processes the concatenated sequence and caches layer-wise key-value (KV) pairs, the model attends to cached KV pairs and generates. Repeating this auto-regressively yields the final response.",
+    "zh": "VideoLLM 算法流程。标准的 VideoLLM 遵循“ViT–Projector–LLM”范式，分为三个阶段。(i) 视频编码。给定一个视频 VinRT×H×W×3，其中 T 为帧数，H 为高度，W 为宽度，一个视觉编码器 phi(·) 生成 patch 特征，每个帧的 patch 数量为 is，D 为特征维度。一个投影器 g(·) 将它们映射到 LLM 特征空间，得到视觉 tokens。(ii) LLM 预填充。设 YinRM×Dprime 为 M 个文本 tokens。LLM 处理拼接后的序列，并缓存层级的键值 (KV) 对，模型关注缓存的 KV 对并生成。重复这个自回归过程得到最终响应。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminary",
+    "zh": "初步"
+   },
+   {
+    "en": "V-CAST: Curvature-Aware Spatio-Temporal Pruning",
+    "zh": "V-CAST: 基于曲率感知的空间-时间修剪"
+   },
+   {
+    "en": "Curvature-Guided Temporal Allocation",
+    "zh": "基于曲率引导的时间分配"
+   },
+   {
+    "en": "Dual-Anchor Spatial Token Selection",
+    "zh": "双锚点空间标记选择"
+   },
+   {
+    "en": "Theoretical Insight on Spatio-temporal Coverage",
+    "zh": "时空覆盖的理论洞察"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "In this work, we revisit token compression for VideoLLMs under tight budgets and identify two critical issues: discontinuous spatio-temporal information coverage caused by coarse allocation or segmentation, and spatio-temporal misalignment introduced by token merging under MRoPE. Based on these insights, we propose V-CAST, a training-free and plug-and-play token pruning framework that casts compression as an optimal trajectory approximation problem.",
+   "zh": "本文，我们在有限预算下重新审视视频LLMs中的令牌压缩，并识别了两个关键问题：由于粗略的分配或分割导致的不连续的空间-时间信息覆盖，以及由于在MRoPE下合并令牌引入的空间-时间对齐问题。基于这些见解，我们提出了一种名为V-CAST的训练自由且即插即用的令牌修剪框架，将压缩视为一个最优轨迹逼近问题。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 4,
+  "cap": "Overview of V-CAST. V-CAST formulates token pruning for VideoLLMs as an optimal semantic-trajectory approximation problem under a fixed budget. It applies Curvature-Guided Temporal Allocation to assign per-frame budgets by tracking semantic transitions, and then performs Dual-Anchor Spatial Token Selection to retain diverse and salient tokens within each frame while preserving their original on-grid coordinates.",
+  "imgs": [
+   "https://arxiv.org/html/2603.27650v1/overview.png"
+  ],
+  "cap_zh": "V-CAST概述。V-CAST将视频LLMs中的令牌修剪形式化为一个在固定预算下语义轨迹近似问题。它应用曲率引导的时间分配来通过跟踪语义转换为每一帧分配预算，然后进行双锚点空间令牌选择以在每一帧中保留多样性和显著的令牌，同时保留它们的原网格坐标。"
+ }
 }

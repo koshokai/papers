@@ -3,7 +3,7 @@
  "t": "Teaching Time Without Losing General Retrieval: Adapting Multimodal Embeddings for Time-Sensitive Video Retrieval",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
@@ -15,14 +15,48 @@
  "about": {
   "en": "In text-to-video retrieval, MLLM-based embedding models do well when the text describes the scene (general retrieval), but poorly when it describes actions and their direction (time-sensitive retrieval)."
  },
- "abs_zh": "在文本到视频检索中，基于MLLM的嵌入模型在描述场景（通用检索）时表现良好，但在描述动作及其方向（时间敏感检索）时表现不佳。TARA是一项开创性工作，它通过在文本三元组上微调模型来处理时间敏感检索中的困难负样本；这提高了时间敏感检索的效果，但降低了通用检索的效果（在我们的重新运行中，使用Qwen3-VL-Embedding-8B基准测试的六个基准测试的平均R@1从58.4降至44.8），并且其发布的模型在与Qwen3-VL-Embedding ensemble时仅保留了通用检索。我们的目标是使用一个模型和一个视频片段的向量实现强大的通用和时间敏感检索。三个发现导致了三个简单的组件。保持损失：通用检索遵循输出嵌入与基础模型之间的距离，而不是权重移动的距离；因此，我们保持它们接近基础模型，即使没有通用领域的数据，也能保持大部分通用检索。对齐损失：动作描述及其反方向版本的文本嵌入很好地分离，但视频片段及其反向副本的视频嵌入接近；因此，我们扩大每个视频片段的视频嵌入之间的差距，方向为它们两个文本嵌入之间的差异。中间层LoRA：帧在中间层中组合，时间信息在它们之后或接近它们；因此，我们仅在这些层上训练LoRA，这几乎与训练大多数时间敏感基准上的所有权重的0.15%参数数量相同，并且保持了更好的通用检索。通用R@1保持在58.4，而带有每个视频片段反向副本的R@1从55.5升至63.2；这些收益也适用于未见基准和InternVL2-8B-RA。保持损失也是TARA配方的补救措施（通用R@1：44.8->57.8），并且与Ours ensemble的TARA给出了最高的RTime和未见CiA评分。",
+ "abs_zh": "在文本到视频检索中，基于MLLM的嵌入模型在描述场景（一般检索）时表现良好，但在描述动作及其方向（时间敏感检索）时表现不佳。TARA是一项开创性工作，它通过在文本三元组上微调模型来处理时间敏感检索中的困难负样本；这提高了时间敏感检索的效果，但降低了一般检索的效果（在我们的重新运行中，使用Qwen3-VL-Embedding-8B基准测试的平均R@1：58.4→44.8），并且其发布的模型在与Qwen3-VL-Embedding ensemble时仅保持一般检索效果。我们的目标是使用一个模型和一个视频片段的向量实现强大的一般性和时间敏感检索。三个发现导致了三个简单的组件。保持损失：一般检索遵循输出嵌入与基础模型的偏差程度，而不是权重移动的距离；因此，我们保持它们靠近基础模型，即使没有一般领域的数据，也能保持大部分一般检索效果。对齐损失：动作描述的文本嵌入与其逆方向版本的文本嵌入很好地分离，但视频片段的视频嵌入与其逆副本的视频嵌入接近；因此，我们扩大每个视频片段的视频嵌入之间的差距，方向为它们两个文本嵌入之间的差异。中层LoRA：帧在中间层中组合，时间信息在它们之后或接近它们；因此，我们仅在这些层上训练LoRA，这几乎与在大多数时间敏感基准上训练所有权重相比参数少0.15%的效果接近，并且保持了一般检索效果更好。一般R@1保持在58.4，而带有每个视频片段逆副本的画廊中的R@1从55.5上升到63.2；这些收益也适用于未见基准和InternVL2-8B-RA。保持损失也是TARA配方的补救措施（一般R@1：44.8→57.8），并且与Ours ensemble的TARA在RTime和未见CiA上获得了最高的分数。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We start from a pretrained embedder (Fig. 4). Two low-rank output heads, f for video and g for text, map each final embedding to the retrieval space:.11 1",
+    "zh": "我们从一个预训练嵌入器开始（图4）。两个低秩输出头f和g分别将每个最终嵌入映射到检索空间：11 1"
+   },
+   {
+    "en": "The factorized form has 2dr parameters ( 2.1 M for d=4096) instead of d2 ( 16.8 M), and its update lies in a shared r -dimensional subspace, which limits how far the head can move the embeddings. With V_v=V_t=0, both heads start as L2 normalization alone. The text side of the model stays frozen, and each clip and each query is one vector from the final layer.",
+    "zh": "因子化形式有2dr个参数（d=4096时为2.1M），而不是d2（16.8M），其更新发生在一个共享的r维子空间中，这限制了头部如何移动嵌入。当V_v=V_t=0时，两个头部都开始时只有L2归一化。模型的文本侧保持冻结状态，每一帧和每一个查询都是来自最终层的一个向量。"
+   },
+   {
+    "en": "Three losses form the base, as in earlier training with reversed clips. L_nce is a text-to-video InfoNCE loss with temperature tau=0.05, whose negatives include the clip in the opposite direction and a shuffled clip.",
+    "zh": "三种损失作为基础，正如之前使用反向剪辑进行训练那样。L_nce 是一种文本到视频的 InfoNCE 损失，温度为 tau=0.05，其负样本包括反方向的剪辑和一个打乱的剪辑。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "With one vector per clip, training for time-sensitive retrieval can keep general R@1. General R@1 tracks how close the output embeddings stay to those of the base model, not how far the weights move. This holds whether a keep loss keeps them close during training or weight interpolation restores them after training. Keeping the weights near their initial values during training (L2-SP or a lower learning rate) preserves less general R@1 than the keep loss.",
+   "zh": "以一维向量为单位进行时间敏感检索的训练可以保持一般的R@1。一般的R@1跟踪输出嵌入与基模型嵌入保持接近的程度，而不是权重训练期间移动的距离。无论是在训练期间通过保持损失保持它们接近，还是在训练后通过权重插值恢复它们，这一原则都适用。在训练期间保持权重接近其初始值（L2-SP或较低的学习率）比保持损失保留的R@1更少。"
+  },
+  {
+   "en": "Use of Generative AI",
+   "zh": "生成式AI的使用"
+  }
+ ],
+ "limits": [
+  {
+   "en": "With one vector per clip, training for time-sensitive retrieval can keep general R@1. General R@1 tracks how close the output embeddings stay to those of the base model, not how far the weights move. This holds whether a keep loss keeps them close during training or weight interpolation restores them after training. Keeping the weights near their initial values during training (L2-SP or a lower learning rate) preserves less general R@1 than the keep loss.",
+   "zh": "以一维向量为一组视频进行训练，时间敏感检索的训练可以保持一般的 R@1。一般的 R@1 跟踪输出嵌入与基模型嵌入保持接近的程度，而不是跟踪训练期间权重移动的距离。无论是在训练期间保持它们接近（L2-SP 或较低的学习率）还是在训练后通过权重插值恢复它们，这一原则都适用。在训练期间保持权重接近其初始值（L2-SP 或较低的学习率）比保持损失更少地保持一般的 R@1。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "Training for time-sensitive retrieval usually lowers general retrieval; Ours gains without this drop. (a) The forward and reversed clips show the same frames in reverse order, and their text queries differ only in one word; the base model barely separates such clips (mean cosine $0.95$ on RTime). (b) General R@1 (mean of six) against the mean of five time-sensitive scores (RTime Hard and Binary, SSv2-T, and unseen CiA-Charades and CiA-EPIC Chiral; Sec. 3), three seeds. Plain: no keep or pair loss. Ours and Plain (LoRA) use LoRA on the middle layers. The arrow adds our keep loss to our rerun of the TARA recipe. $\\oplus$ : the released TARA model ensembled with the base model or Ours (Tab. 2).",
+  "imgs": [
+   "https://arxiv.org/html/2611.32971v1/fig1_teaser_v5.png"
+  ],
+  "cap_zh": "本文通常通过训练以适应时间敏感的检索会降低一般的检索效果；我们的方法则在不降低的情况下取得了这一成果。(a) 前向和逆向的剪辑显示的是相同帧以相反顺序出现，它们的文本查询只在单词上有所不同；基线模型几乎无法区分这些剪辑（RTime上的均值余弦相似度为0.95）。(b) 与时间敏感检索的平均R@1（六个的均值）相比，使用平均值（RTime Hard和二进制、SSv2-T以及未见的CiA-Charades和CiA-EPIC Chiral；第3节），三个种子。普通：没有保留或配对损失。普通和我们的方法（LoRA）在中间层使用了LoRA。箭头添加了我们的保留损失到我们的TARA配方重新运行中。集成：与基线模型或我们的方法（表2）进行集成。"
+ }
 }

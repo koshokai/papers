@@ -3,26 +3,74 @@
  "t": "Balanced Twin Weight Factorization for Efficient MLLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "模型权重分解",
-  "core": "BTWF 用共享基础分解模型，结合FCB和BCB提高性能",
+  "core": "BTWF 使用共享基础分解方法，结合FCB和BCB提高性能",
   "gain": "2-6% gain",
   "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose Balanced Twin Weight Factorization (BTWF), which uses the unique structure of factorized models to simultaneously lower latency and increase learning capacity."
  },
- "abs_zh": "权重因子化（WF）方法旨在减少模型的延迟、内存或两者。这些方法通常将预训练模型分解为两个或多个因子，这些因子用较少的参数和浮点运算（FLOPs）来近似原始模型权重。然而，在实践中，将较少的FLOPs转化为更低的延迟对于权重因子化方法来说是具有挑战性的，因为用多个较小的矩阵替换单个较大的权重矩阵会引入额外的开销。为了解决这个问题，我们提出了一种平衡双权重因子化（BTWF），它利用分解模型的独特结构，同时降低延迟并增加学习能力。具体来说，BTWF在共享基础权重（WF）设置中操作，其中两个或多个层被分解为共享基础矩阵和层特定混合矩阵。如果这些共享层具有相同的输入（即为孪生层），那么我们只需执行一次共享前向传播，从而减少推理时间。然而，孪生层通常有不同的大小，而先前工作的方法倾向于优先考虑较大的层。相比之下，我们的方法通过结合因子组件平衡（FCB），确保每个共享成员在选择的因子中得到充分表示，与块贡献平衡（BCB），考虑下游模型的影响来提高性能。此外，我们还表明，一个超参数化的BTWF，在训练期间某些层的因子导致的FLOPs高于原始值，但在测试时间不需要额外资源即可提高任务性能。在六个模型和九个基准测试上进行的实验表明，BTWF在没有昂贵微调的情况下，与最先进的方法相比，可以获得2%-6%的增益（有微调时为1%-3.5%），在相似的计算成本下与最先进的方法相比具有相似的计算成本。",
- "contrib": [],
+ "abs_zh": "Weight Factorization (WF) 方法旨在减少模型的延迟、内存或两者。这些方法通常将预训练模型分解为两个或多个因子，这些因子用较少的参数和浮点运算（FLOPs）来近似原始模型权重。然而，在实践中，将较少的 FLOPs 转换为更低的延迟对于 WF 方法来说是具有挑战性的，因为用多个较小的矩阵替换单个较大的权重矩阵会引入额外的开销。为了解决这个问题，我们提出了一种平衡双权重因子化方法（BTWF），它利用因子化模型的独特结构，同时降低延迟并增加学习能力。具体来说，BTWF 在共享基础 WF 设置中操作，其中两个或多个层被分解为共享基础矩阵和层特定混合矩阵。如果这些共享层具有相同的输入（即为双层），那么我们只需执行一次共享前向传递，从而减少推理时间。然而，双层通常有不同的大小，而先前工作的方法倾向于偏爱较大的层。相比之下，我们的方法通过结合因子组件平衡（FCB），确保每个共享成员在选择的因子中得到充分表示，与块贡献平衡（BCB），考虑下游模型的影响来提高性能。此外，我们还表明，一个超参数化的 BTWF，在训练期间某些层的因子导致的 FLOPs 高于原始值，但在测试时间不需要额外资源即可提高任务性能。在六个模型和九个基准测试上进行的实验表明，BTWF 在不进行昂贵微调的情况下（1-3.5% 的增益，1-3.5% 的增益与之相比），在相似的计算成本下比最先进的方法获得 2-6% 的增益。",
+ "contrib": [
+  {
+   "en": "We propose BTWF, a shared WF approach that uses FCB to minimize the bias favoring larger layers suffered by prior work, resulting in gains of 2-6% without expensive finetuning and 1-3.5% with it.",
+   "zh": "我们提出 BTWF，一种共享 WF 方法，利用 FCB 来最小化先前工作所遭受的偏见，即偏爱更大层，从而在不进行昂贵微调的情况下获得 2-6% 的增益，在进行微调的情况下获得 1-3.5% 的增益。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Balanced Twin Weight Factorization (BTWF)",
+  "paras": [
+   {
+    "en": "Given a set of pretrained weights factorization that approximates every member of W with a shared input factor, i.e.,",
+    "zh": "给定一组预训练权重，这些权重通过共享输入因子近似了W的每一个成员，即"
+   },
+   {
+    "en": "B is a shared basis for the group’s input, whereas (unshared) mixing matrix A_k captures unique member information.",
+    "zh": "B 是组输入的共享基础，而（未共享）混合矩阵 A_k 捕获了成员的特定信息。"
+   },
+   {
+    "en": "Following, we group layers that read the same input tensor and factorize other layers as singletons. E.g., query, key and value projections all read the normalized hidden state entering attention, as do the gate and up projections of a SwiGLU MLP. Thus, the projection z=Bx is computed once and reused by every member, y_k=A_kz. BTWF makes two primary improvements over prior work. First, Sec. 3.1 discusses FCB, which balances shared factors between members of different sizes.",
+    "zh": "以下，我们将读取相同输入张量的层分组，并将其他层作为单体因子化。例如，查询、键和值投影都读取进入注意力的归一化隐藏状态，同样读取SwiGLU MLP的门和上投影。因此，投影 \\(z = Bx\\) 仅计算一次，并由每个成员重复使用，\\(y_k = A_kz\\)。BTWF 对先前的工作做出了两大主要改进。首先，第3.1节讨论了FCB，它平衡了不同大小成员之间的共享因素。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Factor Component Balancing (FCB)",
+    "zh": "因素组件平衡 (FCB)"
+   },
+   {
+    "en": "Block Contribution Balancing (BCB)",
+    "zh": "块贡献平衡 (BCB)"
+   },
+   {
+    "en": "Setting Rank r",
+    "zh": "设置秩 r"
+   },
+   {
+    "en": "Overparameterized Groups (OG)",
+    "zh": "超参数化组 (OG)"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "This paper introduced Balanced Twin Weight Factorization (BTWF), a shared-basis WF method that computes a single basis once for each group of twin layers, so more of the FLOPs it removes translate into lower latency. BTWF uses FCB to remove a bias suffered by prior work in favor of larger group members, and BCB keeps factors that matter most for each block’s output.",
+   "zh": "本文介绍了一种名为平衡双权重因子化（BTWF）的共享基底权重因子化方法，该方法为每组孪生层计算一次基础权重，从而使得它移除的更多FLOPs转化为更低的延迟。BTWF利用FCB移除先前工作中的偏见，以更大的成员为代价，同时使用BCB保留每个块输出最重要的因子。"
+  },
+  {
+   "en": "Row weights Seen Unseen All Seen Unseen All Seen Unseen All",
+   "zh": "行权重见过未见过全见过未见过全见过未见过"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work could explore mechanisms to leverage more of the OG capacity, or more fully explore combinations with related tasks for further gains.",
+   "zh": "未来的工作可以探索机制以更充分利用OG容量，或者更全面地探索与其他任务的组合以获得进一步的收益。"
+  }
+ ]
 }

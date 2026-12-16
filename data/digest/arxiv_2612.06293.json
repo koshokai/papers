@@ -3,26 +3,80 @@
  "t": "Not All Tokens Are Worth Seeing: The Role of Background Tokens in Object-Centric Video Reasoning",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "Qwen3-VL-8B 用直接注意力机制在周围令牌中定位对象，再通过 HaloTok 方法保留这些对象及其周围令牌",
-  "gain": "在合成和真实视频中表现与全令牌模型相当，使用约一半的令牌，训练速度提高两倍",
+  "task": "视频因果推理",
+  "core": "HaloTok 方法用预测物体位置的小头预测周围令牌，保留那些令牌及其光环，删除所有其他图像片段",
+  "gain": "在合成和真实视频中表现与全令牌模型相当，使用约一半的令牌和两倍的训练速度",
   "kind": "分析研究"
  },
  "about": {
   "en": "For this analysis, we build two synthetic video benchmarks with training splits and exact per-object masks, one on physical plausibility, and one on causes, counterfactuals and counts."
  },
- "abs_zh": "许多基于视频的视觉问答（VQA）任务依赖于物体如何移动、变化和相互作用的具体信息，比如哪一个物体移动了、哪一个物体击中了它、多少个物体落入了篮筐中，或者所发生的事情是否具有物理上的合理性。一个人可以从只显示物体的剪辑中回答这些问题，其他部分则空白。那么，对于视频语言模型（VLM）来说，仅仅这些信息够吗？如果不够，还需要看到什么？为了解决这个问题，我们分析了VLM中的对象为中心的推理，追踪哪些视觉标记携带了关于个体物体的信息。为此分析，我们构建了两个合成视频基准，包括训练分割和精确的每个物体遮罩，一个基准关注物理上的合理性，另一个关注原因、反事实和计数。我们使用单一的配方，仅在训练分割上训练了两个最先进的VLM，Qwen3-VL-8B和InternVL3.5-8B，分别在两个基准的训练分割上进行训练，仅改变它们看到的视觉标记。我们发现，单独的物体标记不足以达到全标记的对应物，但添加每个物体周围的标记可以缩小差距。我们的分析表明，视觉编码器将物体信息放置在周围的标记中，通过直接关注物体来选择这些标记，而不是通过图像内容。在此基础上，我们提出了HaloTok方法，这是一种使用小型训练头来预测物体位置的标记修剪方法，保留那些标记及其光环，删除所有在视觉编码器之前的所有标记。在两个合成基准和感知测试中的真实视频中，HaloTok在两个VLM上表现得与全标记模型相当，没有任何显著的设置损失，使用大约一半的标记，并且在训练速度上提高了两倍。",
- "contrib": [],
+ "abs_zh": "许多基于视频的视觉问答（VQA）任务依赖于特定物体的移动、变化和交互，如哪一个物体移动了、什么击中了它、多少个物体落入篮中，或者所发生的事情是否具有物理上的合理性。一个人可以从只显示物体的剪辑中回答这些问题，其余部分空白。对于视频语言模型（VLM），这是否足够，如果不是，它还需要看到什么？为了解决这个问题，我们分析了VLM中的对象为中心的推理，追踪哪些视觉标记携带关于个体物体的信息。为此分析，我们构建了两个合成视频基准，包括训练分割和精确的每个对象遮罩，一个关于物理合理性，另一个关于原因、反事实和计数。我们使用单一配方在两个基准的训练分割上训练了两个最先进的VLM，Qwen3-VL-8B和InternVL3.5-8B，仅在它们看到的视觉标记方面有所不同。我们发现，单独的物体标记不足以达到全标记的对应物，但添加每个物体周围的标记可以弥补差距。我们的分析表明，视觉编码器将物体信息放置在周围的标记中，通过直接关注物体来选择标记，而不是图像内容。在此基础上，我们提出HaloTok，一种使用小型训练头来预测物体位置的标记修剪方法，保留那些标记及其光环，删除所有在视觉编码器之前的所有标记。在两个合成基准和感知测试中的真实视频中，HaloTok在两个VLM上表现相当，没有任何显著的设置损失，使用大约一半的标记量，训练速度提高两倍以上。",
+ "contrib": [
+  {
+   "en": "We propose HaloTok, a pruning method that does exactly this, using a small trained head to predict object locations.",
+   "zh": "我们提出 HaloTok，一种使用小型预训练头部预测物体位置的剪枝方法。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "What Does the Model Need to See?",
+  "paras": [
+   {
+    "en": "Table 2: Which inputs are enough? Accuracy (%) on Plausibility’s implausible clips and on Cause and Count, each model trained and tested on the input of its row (Sec. 4). Pictures: the tokens each input keeps from one frame, yellow for the halo, gray for blanked pixels. Random tokens with the coarse view are as many as Objects + coarse view keeps.",
+    "zh": "表 2：哪些输入是足够的？在可置信性的不真实片段以及因果与计数上的准确率（百分比），每个模型训练和测试其行中的输入（见 4.1 节）。图片：每一输入保留一帧中的一个 token，黄色代表光环，灰色代表被遮挡的像素。粗略视图中的随机 token 数量等于对象数加上粗略视图保留的像素数。"
+   },
+   {
+    "en": "Plausibility Cause and Count",
+    "zh": "合理性原因与计数"
+   },
+   {
+    "en": "What the model sees",
+    "zh": "模型所见"
+   },
+   {
+    "en": "Qwen3-VL InternVL Qwen3-VL InternVL",
+    "zh": "Qwen3-VL InternVL Qwen3-VL InternVL"
+   },
+   {
+    "en": "every token, background pixels gray",
+    "zh": "每个 token，背景像素为灰度"
+   },
+   {
+    "en": "whole frame resized to 16 tokens (4 ×4)",
+    "zh": "整个帧以16个 token（4 × 4）大小缩放"
+   },
+   {
+    "en": "random tokens + whole frame resized to 16 tokens",
+    "zh": "随机 token + 整个帧以16个 token（4 × 4）大小缩放"
+   },
+   {
+    "en": "One token per object",
+    "zh": "每个对象一个 token"
+   }
+  ],
   "parts": []
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We asked whether a VLM, like a person, can answer questions about specific objects from the objects alone. Almost. The objects carry most of what it needs, but in two ViT-based VLMs part of what the encoder knows about an object sits in the halo of tokens next to it, and which tokens carry that information follows their positions in the encoder rather than their pixels, since they attend to the object directly.",
+   "zh": "我们问了一个视觉-语言模型（VLM），就像人一样，是否可以从对象本身就能回答关于特定对象的问题。几乎可以。对象承载了大部分所需信息，但在两个基于ViT的VLM中，编码器关于一个对象的知识的一部分储存在与其相邻的令牌的光环中，而这些令牌携带这些信息的位置则遵循编码器中它们的位置，而不是像素位置，因为它们直接关注对象。"
+  },
+  {
+   "en": "We study two frozen ViT encoders, neither with register tokens.",
+   "zh": "我们研究了两个冻结的ViT编码器，它们都不包含注册令牌。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "teaser": {
+  "num": 1,
+  "cap": "Are the objects enough? A person can tell which object the duckie toy moves first by watching the objects alone. A VLM trained only on the object tokens cannot keep up with the same model trained on every token. We investigate why, and trace the missing information to the background. The vision encoder places part of what it knows about each object in the tokens right next to it, so background tokens are not all equal. Keeping that halo of tokens along with the objects closes the gap with far fewer tokens. Top right: accuracy against visual tokens. Bottom: what the VLM sees under each input.",
+  "imgs": [
+   "https://arxiv.org/html/2612.06293v1/figs/fig_teaser_analysis.jpg"
+  ],
+  "cap_zh": "对象够吗？一个人可以通过观察物体本身来判断鸭子玩具最先移动的是哪个物体。仅使用对象标记训练的 VLM 无法跟上使用所有标记训练的相同模型。我们调查了原因，并追踪了缺失的信息来自背景。视觉编码器将关于每个物体的部分知识放在标记旁边，因此背景标记并不都相同。保留这些标记与对象一起，用更少的标记就能缩小差距。图的右上角：与视觉标记的准确性对比。图的底部：每个输入下 VLM 看到的内容。"
+ }
 }

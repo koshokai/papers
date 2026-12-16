@@ -3,26 +3,81 @@
  "t": "ConVeRT: Verifying Offline VLM Constraints for Weather-Aware Driving Policy Fine-Tuning",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶约束验证",
-  "core": "ConVeRT 用 VLM 提供的约束和规则验证器进行约束验证",
-  "gain": "验证器拒绝不安全的约束",
+  "task": "交通场景约束验证",
+  "core": "ConVeRT 用 VLM 提供的约束条件验证 RL 规划器的安全性",
+  "gain": "验证后的 RL 规划器在红灯通过率上提高",
   "kind": "分析研究"
  },
  "about": {
   "en": "Vision-language models (VLMs) can reason about driving scenes but are too slow for a control loop, while reinforcement learning (RL) planners run in real time with safety thresholds set by hand."
  },
- "abs_zh": "视觉-语言模型（VLMs）可以推理驾驶场景，但速度太慢不适合控制回路，而强化学习（RL）规划者可以在设定安全阈值的情况下实时运行。我们让一个冻结的VLM在nuScenes帧上离线提出场景相关的驾驶约束，并在这些约束下微调一个RL规划者，这样只有规划者在测试时运行。VLM从固定目录中选择约束并设置阈值，基于规则的验证器会拒绝低于安全地板、遗漏必要约束、在雨天或夜晚比晴天限制宽松的提案，或者在简化的一秒检查中失败的提案。我们在CARLA中使用PPO-Lagrangian微调预训练的CaRL规划者，其中雨天降低轮胎摩擦力，夜晚限制可见度，并将VLM约束与手工编写天气表进行比较。在仅基于奖励的微调后，在Town05中，38%的episode中规划者会闯红灯，这是在微调期间未使用的。受约束的组共享闯红灯的成本并闯红灯较少。来自任何来源的约束相对于CaRL减少碰撞，但会降低进度，这取决于拉格朗日乘子的上限；大多数速率乘子达到这个上限，速率预算未满足。在较低的上限下，受任何来源微调的规划者达到相似的驾驶评分，但受VLM约束的规划者碰撞较少（在设置和种子池中，每公里0.15 vs. 0.29次），且驾驶速度更慢。当所有六个组都使用天气输入重新训练演员时，这种优势不明显，因此我们不能将此归因于VLM的判断。验证器仅在原始更高上限的运行中表现更好，种子之间的成功差异较小。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）能够推理驾驶场景，但速度太慢以适应控制回路，而强化学习（RL）规划器可以在实时环境下运行，并且安全阈值由人工设定。我们让一个冻结的VLM在nuScenes帧上离线提出场景相关的驾驶约束，并在这些约束下微调一个RL规划器，这样只有规划器在测试时运行。VLM从固定目录中选择约束并设定其阈值，基于规则的验证器会拒绝低于安全地板的提议，遗漏必要的约束，或者在雨天或夜晚比晴天的限制更宽松，或者在简化的一秒检查中失败。我们使用PPO-Lagrangian在CARLA中微调预训练的CaRL规划器，其中雨天会降低轮胎摩擦力，夜晚会限制可见度，并将VLM的约束与手工编写的天气表进行比较。在仅基于奖励的微调后，在Town05中，规划器在38%的序列中会闯红灯，这是在微调期间被排除的序列。受约束的组共享闯红灯的成本，并且闯红灯的频率较低。来自任何来源的约束相对于CaRL减少碰撞，但会增加进度，这取决于拉格朗日乘子的上限；大多数速率乘子都达到了这个上限，而速率预算没有被满足。在较低的上限下，受任何来源微调的规划器达到相似的驾驶评分，但受VLM约束的规划器碰撞较少（在设置和种子上汇总，每公里0.15次 vs. 0.29次），并且驾驶速度更慢。当所有六个组都使用天气输入到演员进行重新训练时，这种优势不明显，因此我们无法将其归因于VLM的判断。在验证器仅在原始较高上限的运行中，成功率在种子之间变化较少。",
+ "contrib": [
+  {
+   "en": "We propose a pipeline in which a frozen VLM suggests weather- and scene-dependent constraints offline, a rule-based verifier screens them, and an RL planner is fine-tuned under them; only the planner runs at deployment.",
+   "zh": "我们提出了一种管道，在该管道中，冻结的视觉-语言模型（VLM）在线下建议天气和场景相关的约束，基于规则的验证器对其进行筛选，而强化学习规划器在这些约束下进行微调；只有规划器在部署时运行。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "As shown in Fig. 2, the proposed method has three stages. Offline, a frozen VLM proposes constraints for nuScenes frames, and a rule-based verifier screens them. During fine-tuning in CARLA, the nearest proposal that passed the static checks is retrieved at every step, checked against the current state and turned into costs for PPO-Lagrangian. At deployment, only the fine-tuned planner runs.",
+    "zh": "如图2所示，所提出的方法分为三个阶段。离线阶段，冻结的视觉-语言模型（VLM）为nuScenes帧提出约束，基于规则的验证器对其进行筛选。在CARLA的微调阶段，每次迭代都会检索通过静态检查的最近提案，并将其与当前状态进行比较，作为PPO-Lagrangian的成本。在部署阶段，只有微调后的规划器运行。"
+   },
+   {
+    "en": "We fine-tune a policy pi on the CMDP",
+    "zh": "我们对 CMDP 进行策略 pi 的微调"
+   },
+   {
+    "en": "for i=1,dots,9, where t counts 20 Hz simulator steps, T is the episode length, c_i,tin0,1 marks a violation at step t, and the sum is not discounted.",
+    "zh": "对于 i=1,2,...,9，其中 t 计数 20Hz 模拟步骤，T 是一个episode长度，c_i,t∈[0,1]表示在步骤 t 时违反了规则，而该和未被折扣。"
+   },
+   {
+    "en": "The catalog is fixed because each constraint needs its own cost, cost critic and multiplier.",
+    "zh": "因为每个约束都需要自己的成本、成本批评者和乘数，所以目录是固定的。"
+   },
+   {
+    "en": "Clear Rain Night Allowed rate",
+    "zh": "允许的清雨夜晚率"
+   },
+   {
+    "en": "Speed cap limit limit - 10 km/h limit 0.005",
+    "zh": "速度限制 - 10 km/h 限制 0.005"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "For each fine-tuned group, we trained three policies from the same CaRL checkpoint using different random seeds. We report descriptive comparisons across these seeds. Without a hand-written scene-dependent rule set on the same seven features and a VLM run without images, we cannot tell how much of the difference between M2 and B2 comes from the VLM’s judgement; the unverified library at cap 1/6 was trained only with the weather input.",
+   "zh": "对于每个微调组，我们使用不同的随机种子，从同一个CaRL检查点训练了三种策略。我们报告了这些种子之间的描述性比较。没有编写一个手写的与七种特征相同的场景依赖规则集，也没有在没有图像的情况下运行一个VLM，我们无法确定M2和B2之间的差异中有多大来自VLM的判断；在cap 1/6上训练的未验证库只使用了天气输入。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "For each fine-tuned group, we trained three policies from the same CaRL checkpoint using different random seeds. We report descriptive comparisons across these seeds. Without a hand-written scene-dependent rule set on the same seven features and a VLM run without images, we cannot tell how much of the difference between M2 and B2 comes from the VLM’s judgement; the unverified library at cap 1/6 was trained only with the weather input.",
+   "zh": "对于每个微调组，我们使用不同的随机种子从同一个CaRL检查点训练了三个策略。我们报告了这些种子之间的描述性比较。没有编写一个与相同七特征相关的手写规则集，也没有在没有图像的情况下运行一个VLM，我们无法确定M2和B2之间的差异中有多大来自VLM的判断；在cap1/6上训练的未验证库仅使用了天气输入。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Framework. (1) Offline, a frozen VLM proposes a constraint formulation for each nuScenes frame (shown: the frame of Fig. 1a), and static checks keep for retrieval the proposals that respect the safety floors and weather monotonicity. (2) In CARLA, the formulation for the current state is retrieved, checked again and turned into costs for PPO-Lagrangian fine-tuning; otherwise the unchecked weather table is used. In our main runs, only the critics receive the weather. (3) Only the fine-tuned actor is deployed.",
+  "imgs": [
+   "https://arxiv.org/html/2612.04460v1/fig1_pipeline.png"
+  ],
+  "cap_zh": "框架。(1) 离线时，冻结的 VLM 为 nuScenes 每一帧提出约束形式化，并静态检查以保持检索符合安全地板和天气单调性的提案。(2) 在 CARLA 中，当前状态的约束形式化被检索并再次检查，以生成用于 PPO-Lagrangian 细调的代价；否则，未检查的天气表被使用。在我们的主要运行中，只有批评者接收天气信息。(3) 只有经过细调的行动者被部署。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Two training frames with their camera images, the LiDAR sweep seen from above, the metric quantities given to the VLM and its answer (rationale excerpted). (a) On a rainy night near a bus stop, the VLM asks for longer gaps and more pedestrian clearance. The proposal passes the offline checks. (b) A minivan stands 3.5 m ahead, but the VLM leaves TTC off. The proposal fails the offline activation check.",
+  "imgs": [
+   "https://arxiv.org/html/2612.04460v1/fig1_teaser.png"
+  ],
+  "cap_zh": "两帧训练图像及其相机图像，从上方看到的激光雷达扫掠，给VLM及其答案（摘录的度量值）。(a)在一个靠近公交站的雨夜，VLM要求更大的间隔和更多的行人通行空间。该提议通过了离线检查。(b)一辆迷你货车在前方3.5米处，但VLM没有提到TTC。该提议通过了离线激活检查。"
+ }
 }

@@ -3,26 +3,86 @@
  "t": "RadContour: Can Frozen Multimodal LLMs Segment 3D Medical Images?",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "3D医学图像分割",
-  "core": "Frozen MLLM 用文本提示进行 3D 分割",
-  "gain": "在多个基准上超过 50% 的 Dice 分数",
-  "kind": "新方法"
+  "core": "RadContour 使用冻结的多模态大语言模型（MLLM）进行文本提示的3D分割",
+  "gain": "在多个基准测试中，Dice系数显著提高",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We present RadContour, a training-free pipeline that turns a frozen MLLM into a text-prompted 3D segmenter of CT, MRI, and PET volumes, drawing outlines on slices, much as radiologists contour a lesion."
  },
- "abs_zh": "3D医学图像中的解剖结构和病变分割在诊断、治疗计划和疾病监测中至关重要。然而，密集的3D标签在医学中是最稀缺的数据之一，而基于这些标签训练的分割模型在训练分布之外的泛化能力较差。通用多模态大型语言模型（MLLMs）并未被训练分割体积，但它们已经知道临床医生用文字描述的大部分解剖结构和放射学知识。我们提出RadContour，一个无需训练的管道，将冻结的MLLM转化为CT、MRI和PET体积的文本提示3D分割器，就像放射科医生用轮廓标记病变一样。MLLM是唯一的视觉组件。它从自由文本提示中计划目标，在粗略到精细的3D中定位它，并在几个关键帧上绘制闭合轮廓。确定性几何体随后将轮廓组装成3D掩码。我们在17个公共的CT、MRI和PET基准上零样本评估RadContour，涵盖923个体积。在九个肿瘤和病变基准上，RadContour与训练的最先进的模型在相同案例的平均Dice值相匹配（58.7 vs. 58.4），并且比所有其他训练的文本提示模型高出两倍。在软组织肉瘤上，它几乎将最佳训练模型的Dice值翻倍（76.5 vs. 39.3）。在25个主干MLLM中，准确性遵循主干强度，而管道保持不变。",
- "contrib": [],
+ "abs_zh": "3D医学图像中的解剖结构和病变分割在诊断、治疗计划和疾病监测中至关重要。然而，密集的3D标签在医学中是最稀缺的数据之一，而基于这些标签训练的分割模型在训练分布之外的泛化能力较差。通用的多模态大型语言模型（MLLMs）并不被训练来分割体积，但它们已经知道临床医生用文字描述的大部分解剖和放射学知识。我们提出RadContour，一个无需训练的管道，将冻结的MLLM转化为CT、MRI和PET体积的文本提示3D分割器，就像放射科医生用轮廓标记病变一样。MLLM是唯一的视觉组件。它从自由文本提示中计划目标，在粗略到精细的3D中定位它，并在几个关键帧上绘制封闭的轮廓。确定性几何体随后将轮廓组装成3D掩码。我们在17个公共的CT、MRI和PET基准上零样本评估RadContour，涵盖923个体积。在九个肿瘤和病变基准上，RadContour与训练的最先进的模型在相同的案例上匹配平均的Dice分数（58.7 vs. 58.4），并且比所有其他训练的文本提示模型几乎翻倍。在软组织肉瘤上，它几乎翻倍了最佳训练模型的Dice分数（76.5 vs. 39.3）。在25个主干MLLM上，准确性遵循主干强度，而管道保持不变。",
+ "contrib": [
+  {
+   "en": "We propose RadContour, the first training-free pipeline that segments CT, MRI, and PET volumes from free text with a frozen, general-purpose MLLM as its only vision component.",
+   "zh": "我们提出 RadContour，第一个无需训练的管道，能够从自由文本中分割 CT、MRI 和 PET 体积，其唯一视觉组件是一个冻结的通用 MLLM。"
+  },
+  {
+   "en": "Evaluated zero-shot on 17 public benchmarks, RadContour matches the mean Dice of the trained state of the art on nine tumor and lesion benchmarks (58.7 vs. 58.4 on identical cases). On soft-tissue sarcoma, it nearly doubles that score (76.5 vs. 39.3).",
+   "zh": "本文在17个公共基准上评估零样本性能，RadContour在九个肿瘤和病灶基准上匹配训练的最先进的平均Dice分数（58.7 vs. 58.4在相同案例上）。在软组织肉瘤上，它几乎将其分数提高了一倍（76.5 vs. 39.3）。"
+  },
+  {
+   "en": "We analyze every stage of the pipeline thoroughly. Across 25 backbone MLLMs, accuracy follows the strength of the backbone with no change to the pipeline.",
+   "zh": "我们仔细分析了管道中的每一个阶段。在25个MLLM主干网络中，准确性遵循主干网络的强度，而管道本身没有发生变化。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "RadContour maps a 3D volume V:R3→R (CT, MRI, or PET) and a free-text prompt q to a binary mask M:R3→0,1 (Figure 3). Here, z is the position of an axial slice along the body axis, and u=(u,v) is a pixel within the slice, so V(u,z) is one voxel. A frozen MLLM F is the only vision component, and it never sees raw voxels or features. Each call receives rendered 2D views of V, captioned with their positions, and returns a JSON object with boxes or point lists in view pixels that are mapped back to (u,z). The design answers the failure of slice-by-slice segmentation (Figure 2). The MLLM first decides what to look for and where the target lies in 3D. Only then does it trace on a few keyframes instead of every slice, while geometry, not F, keeps neighboring slices consistent.",
+    "zh": "RadContour 将 3D 体积 V:R3→R（CT、MRI 或 PET）和自由文本提示 q 映射到二值掩码 M:R3→0,1（图 3）。其中，z 是沿身体轴的轴切片位置，u=(u,v) 是切片中的一个像素，因此 V(u,z) 是一个体素。冻结的 MLLM F 是唯一的视觉组件，它从未看到原始体素或特征。每次调用都接收 V 的渲染 2D 视图，并附有它们的位置，返回一个包含视图像素中的框或点列表的 JSON 对象。设计回答了切片级分割失败的问题（图 2）。MLLM 首先决定要寻找什么以及目标在 3D 中的位置。然后，它只在几个关键帧上进行追踪，而不是每一片，而几何结构保持相邻片的一致性，而不是 F。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Planning the target from text",
+    "zh": "从文本规划目标"
+   },
+   {
+    "en": "Coarse-to-fine localization",
+    "zh": "粗粒度到细粒度定位"
+   },
+   {
+    "en": "Keyframe contouring",
+    "zh": "关键帧轮廓化"
+   },
+   {
+    "en": "3D assembly",
+    "zh": "3D组装"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented RadContour, a training-free pipeline in which a frozen, general-purpose MLLM segments 3D CT, MRI, and PET volumes from text. Running a 2D MLLM segmenter on every slice fails. RadContour instead lets the MLLM plan the target, localize it from coarse to fine, and trace a few keyframes, while deterministic geometry assembles the outlines.",
+   "zh": "我们提出了一种名为RadContour的训练自由管道，在该管道中，一个冻结的通用MLLM能够从文本中分割3D CT、MRI和PET体积。将2D MLLM分割器应用于每一层失败。RadContour则让MLLM计划目标、从粗略到精细地定位目标，并追踪几帧关键帧，而确定性的几何结构则组装轮廓。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We presented RadContour, a training-free pipeline in which a frozen, general-purpose MLLM segments 3D CT, MRI, and PET volumes from text. Running a 2D MLLM segmenter on every slice fails. RadContour instead lets the MLLM plan the target, localize it from coarse to fine, and trace a few keyframes, while deterministic geometry assembles the outlines.",
+   "zh": "我们提出了一种名为RadContour的训练自由管道，在该管道中，一个冻结的通用MLLM能够从文本中分割3D CT、MRI和PET体积。将2D MLLM分割器应用于每一层失败。RadContour则让MLLM计划目标、从粗略到精细地定位目标，并追踪几帧关键帧，而确定性的几何体则组装轮廓。"
+  }
+ ],
+ "fig": {
+  "num": 3,
+  "cap": "Overview of RadContour. From a text prompt $\\mathbf{q}$ and a volume $\\mathbf{V}$ , a frozen MLLM $\\mathbf{F}$ first plans the target. Next, it localizes the target coarsely on sparse views and finely on dense slices to fix the extent $[z_{\\min},z_{\\max}]$ . It then traces closed outlines on keyframes $z_{k}$ , each shown as a full slice plus a zoomed crop. Deterministic geometry code interpolates the keyframe curves $\\mathbf{C}_{k}$ through signed distances $\\boldsymbol{\\phi}_{k}$ into a 3D mask and snaps its boundary to the image, giving $\\mathbf{M}$ . The steps follow how radiologists contour a lesion by hand. They find it while scrolling through the volume, check it in other views, and draw its boundary on selected slices. Thumbnails are real intermediate outputs of one case.",
+  "imgs": [
+   "https://arxiv.org/html/2611.36109v1/pipeline.png"
+  ],
+  "cap_zh": "RadContour综述。从文本提示q和一个体积V出发，冻结的MLLM F首先规划目标。接下来，它在稀疏视图上粗略定位目标，并在密集切片上精细定位目标，以固定范围[z_min,z_max]。然后，在关键帧z_k上绘制封闭轮廓，每个轮廓显示为一个完整的切片加上一个放大裁剪。确定性的几何代码通过符号距离phi_k插值关键帧曲线C_k，生成一个3D掩膜，并将其边界对准图像，得到M。这些步骤遵循放射科医生用手绘制病灶的方式。他们通过滚动浏览体积找到它，在其他视图中检查它，并在选定的切片上绘制其边界。这些是单个病例的真实中间输出。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "3D medical segmentation from text with a frozen, general-purpose MLLM. RadContour turns an MLLM that was not built for 3D segmentation into an accurate zero-shot, text-prompted 3D segmenter of CT, MRI, and PET volumes. The MLLM reads rendered slices and returns boxes and point outlines, which deterministic geometry assembles into a 3D mask.",
+  "imgs": [
+   "https://arxiv.org/html/2611.36109v1/teaser.png"
+  ],
+  "cap_zh": "3D医学分割从文本中，使用一个冻结的通用MLLM。RadContour将一个并非为3D分割设计的MLLM转化为准确的零样本文本提示3D分割器，用于CT、MRI和PET体积。该MLLM读取渲染的切片，并返回边界框和点轮廓，这些确定性几何体组装成3D掩码。"
+ }
 }

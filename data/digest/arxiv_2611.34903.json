@@ -3,26 +3,65 @@
  "t": "ProbFaS: Probabilistic Video Frame Selection for MLLMs via Multi-Fidelity Calibration",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频帧选择",
-  "core": "ProbFaS 用 co-kriging 统一 ITA 信号和 MLLM 判断，再用 TDP 选择关键帧",
-  "gain": "在多个数据集上超过最强基线",
+  "core": "ProbFaS 用多 fidelity Gaussian process 融合 ITA 信号和 MLLM 判断，进行帧选择",
+  "gain": "在多个数据集上超过 3.1 个百分点",
   "kind": "分析研究"
  },
  "about": {
-  "en": "However, we show that ITA signals correspond poorly with the MLLM's true needs: their rankings correlate weakly with downstream accuracy and are even negatively correlated on over 40% of questions, whereas the MLLM's internal yes/no judgment yields a much stronger signal."
+  "en": "However, we show that ITA signals correspond poorly with the MLLM’s true needs: their rankings correlate weakly with downstream accuracy and are even negatively correlated on over 40% of questions, whereas the MLLM’s internal yes/no judgment yields a much stronger signal."
  },
- "abs_zh": "处理长视频中的多模态大型语言模型（MLLMs）训练成本高昂，因此选择具有信息性的关键帧对于准确理解视频至关重要。默认的均匀采样往往遗漏任务相关的关键帧，而最近的无训练选择器则通过每个帧如何匹配图像文本对齐（ITA）评分来选择帧。然而，我们发现ITA信号与MLLM的真实需求对应不佳：它们的排名与下游准确性相关性弱，并且在超过40%的问题上甚至呈负相关，而MLLM内部的“是”/“否”判断则提供了一个更强的信号。我们提出ProbFaS，一个无需训练和标签的概率管道，它融合了这两种信号以选择关键帧。ProbFaS将密集的ITA分数视为廉价且偏倚的测量，将稀疏的MLLM判断视为准确且昂贵的测量，通过联合kriging，一种多精度高斯过程，来校准所有帧的相关性。然后，一个时序的决定性点过程选择捕捉相关性峰值的帧，同时保留时间覆盖。在Video-MME、MLVU和LongVideoBench上，ProbFaS在14个最先进的无训练选择器和均匀采样中是最准确的，在15个设置中的13个（8-128帧）中优于最强的基础线，最高可达3.1个百分点。在MLVU和LongVideoBench上，32个ProbFaS帧匹配或超过128帧和均匀采样中的最高基础线，最多可达768帧。",
- "contrib": [],
+ "abs_zh": "处理长视频中的多模态大型语言模型（MLLMs）是昂贵的，因此选择具有信息性的关键帧对于准确理解视频至关重要。默认的均匀采样往往遗漏了任务相关的关键帧，而最近的无训练选择器则通过每个帧如何匹配图像-文本对齐（ITA）评分来选择帧。然而，我们发现ITA信号与MLLM的真实需求对应较差：它们的排名与下游准确性相关性弱，并且在超过40%的问题上甚至呈负相关，而MLLM内部的“是/否”判断则提供了一个更强的信号。我们提出ProbFaS，一个无需训练和标签的概率管道，它融合了这两种信号来选择关键帧。ProbFaS将密集的ITA分数视为廉价且偏倚的测量，将稀疏的MLLM判断视为准确且昂贵的测量，通过联合kriging，一种多精度高斯过程，来校准所有帧的相关性。然后，一个时间决定性的点过程选择捕捉相关性峰值的帧，同时保留时间覆盖。在Video-MME、MLVU和LongVideoBench上，ProbFaS在14个最先进的无训练选择器和均匀采样中是最准确的，在13个设置中（8–128帧）优于最强的基线，最高达到3.1个百分点。在MLVU和LongVideoBench上，32个ProbFaS帧在128帧和均匀采样最多128帧时匹配或超过最强基线。",
+ "contrib": [
+  {
+   "en": "We introduce ProbFaS (probabilistic frame selection), which treats the relevance of a frame as a latent function of time observed through two measurements of different fidelity (Fig. 4): dense alignment scores, which serve as a cheap but biased prior, and yes/no judgments of the answering MLLM on a small subset of frames, which act as accurate but costly references.",
+   "zh": "我们提出 ProbFaS（概率帧选择），它将帧的相关性视为通过两种不同精度测量得出的时间相关函数（图4）：密集对齐分数，作为廉价但偏倚的先验，以及对小帧子集的回答 MLLM 的是/否判断，作为准确但昂贵的参考。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "ProbFaS aims at selecting k frames for a frozen MLLM that most effectively support the model in answering a question (Fig. 4). We cast selection as a probabilistic surrogate (Sec. 4.1), infer the relevance it needs by fusing cheap alignment scores with a few MLLM probes (Secs. 4.2 and 4.3), and select frames with a temporal DPP (Sec. 4.4).",
+    "zh": "ProbFaS旨在选择k帧来支持冻结的MLLM回答一个问题（图4）。我们将其作为概率性代理来处理（第4.1节），通过融合廉价对齐分数和少量MLLM探针来推断其需要的相关性（第4.2节和第4.3节），并通过时间DPP来选择帧（第4.4节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem formulation",
+    "zh": "问题 formulation"
+   },
+   {
+    "en": "Candidate grid and probes",
+    "zh": "候选网格和探针"
+   },
+   {
+    "en": "Co-kriging calibration",
+    "zh": "共kriging校准"
+   },
+   {
+    "en": "Temporal DPP",
+    "zh": "时序 DPP"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "Our findings show that the image–text alignment scores behind training-free frame selectors correlate poorly with an MLLM’s true downstream utility, whereas the model’s own yes/no judgment provides a much stronger selection signal.",
+   "zh": "我们的发现表明，训练自由帧选择器背后的图像-文本对齐分数与模型的真正下游实用性之间相关性较差，而模型自身的是/否判断提供了一个更强的选择信号。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 4,
+  "cap": "ProbFaS pipeline. An image–text alignment model first scores every frame of a one-frame-per-second candidate grid against the question, and then the answering MLLM judges $m$ of these frames with a label-free yes/no question. Co-kriging calibrates the low-fidelity alignment scores to these judgments on every frame, and a temporal DPP selects the $k$ frames that the MLLM answers from.",
+  "imgs": [
+   "https://arxiv.org/html/2611.34903v1/ProbFaS_pipeline.png"
+  ],
+  "cap_zh": "ProbFaS流水线。一种图像-文本对齐模型首先对候选网格中的每一帧评分，以评估问题，然后由无标签的“是/否”问题判断这些帧中的m帧。共kriging校准这些帧上的低精度对齐评分，然后时空DPP选择MLLM回答的k帧。"
+ }
 }

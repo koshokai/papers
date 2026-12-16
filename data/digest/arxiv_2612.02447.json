@@ -3,26 +3,82 @@
  "t": "SpatialPaw: Delegating Spatial Reasoning for Fast, Lightweight Training-Free Agents",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D推理",
-  "core": "SpatialPaw 用 VLM 选择关键对象、帧和视角，然后通过文本图总结 3D 位置和运动，外部模块计算 3D 空间",
+  "task": "3D空间推理",
+  "core": "SpatialPaw 用 VLM 选择关键对象、帧和视角，然后通过外部模块计算和总结 3D 位置和运动，再用一次 KV 缓存生成多个答案并进行投票",
   "gain": "2.7x-10.6x 更快",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose SpatialPaw, a training-free agentic framework that delegates 3D spatial computation from the VLM to external modules, replacing multi-turn code generation with direct answering from compact text."
  },
- "abs_zh": "多步骤空间智能体通过在回合间规划和编写工具调用代码，实现了强大的3D/4D推理能力，但这种迭代循环在大型模型上也会产生沉重的多回合解码和工具延迟，并且在轻量级视觉-语言模型（VLMs）上由于未恢复的代码错误、重复的感知调用和视觉输出误读而挣扎。我们提出SpatialPaw，一个无需训练的代理框架，将3D空间计算从VLM委托给外部模块，用直接回答替换多回合代码生成。给定一个问题，VLM会选择相关对象、关键帧和视角，其3D位置和运动则被计算并总结为紧凑的文本图。VLM仅预填充视频、问题和文本图一次，并利用结果的KV缓存并行生成多个答案以供多数投票，从而大幅减少冗余计算和推理延迟。SpatialPaw无需任何训练，即可在0.8B到125B的模型家族和主干上泛化。使用4B主干时，它在七个基准上排名第一，优于空间微调模型和基于训练的代理，同时运行速度比训练自由代理快2.7倍至7.1倍，并在125B时达到与近期多步骤代理相当的准确性，同时运行速度可达10.6倍。",
- "contrib": [],
+ "abs_zh": "多步骤空间智能体通过在回合间规划和编写工具调用代码，实现了强大的3D/4D推理能力，但这种迭代循环在大型模型上也会产生沉重的多回合解码和工具延迟，并且在轻量级视觉-语言模型（VLMs）上由于未恢复的代码错误、重复的感知调用和视觉输出误读而挣扎。我们提出SpatialPaw，一个无需训练的代理框架，将3D空间计算从VLM转移到外部模块，用直接回答替代多回合代码生成。给定一个问题，VLM会选择相关的对象、关键帧和视角，其3D位置和运动则被计算并总结在一个紧凑的文本图中。VLM仅预填充一次视频、问题和文本图，并使用结果的KV缓存并行生成多个答案以供多数投票，从而大幅减少冗余计算和推理延迟。SpatialPaw无需训练即可跨模型家族和主干从8B到125B泛化。使用4B主干时，它在七个基准中排名第一，优于空间微调模型和基于训练的代理，而运行速度比训练自由代理快2.7×-7.1×，而在125B时，其准确性与近期多步骤代理相当，同时运行速度可达10.6×更快。",
+ "contrib": [
+  {
+   "en": "We propose SpatialPaw, a training-free agentic framework that delegates 3D spatial computation from the VLM to deterministic vision modules, replacing multi-turn code generation with direct answering from compact text (Figure 1b).",
+   "zh": "我们提出 SpatialPaw，一个无需训练的代理框架，该框架将3D空间计算从VLM转移到确定性视觉模块中，取代了多轮代码生成直接从紧凑文本中回答（图1b）。"
+  },
+  {
+   "en": "We propose SpatialPaw, a training-free framework that delegates 3D spatial computation to external modules.",
+   "zh": "我们提出 SpatialPaw，一个无需训练的框架，将3D空间计算委托给外部模块。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given an input video V and a question Q, SpatialPaw proceeds in three stages, invoking the VLM only for initial grounding and final answering (Figure 3). First, the VLM grounds the query by selecting the relevant objects O, their visible keyframes, and the reference viewpoint r (Section 4.1). Next, a deterministic perception pipeline reconstructs the scene once, tracks O in a single pass, and compiles their viewpoint-centered 3D trajectories into a compact text graph G (Section 4.2; Figure 4). Finally, the same VLM reads V, Q, and G in a shared prefill to sample n parallel answers and aggregates them via majority voting (Section 4.3).",
+    "zh": "给定一个输入视频 V 和一个问题 Q，SpatialPaw 通过三个阶段进行处理，仅在初始定位和最终回答时调用 VLM（图 3）。首先，VLM 通过选择相关对象 O、它们的可见关键帧以及参考视角 r 来定位查询（第 4.1 节）。接下来，一个确定性的感知管道重建场景一次，单次跟踪 O，并将它们基于参考视角的 3D 轨迹编译成紧凑的文本图 G（第 4.2 节；图 4）。最后，在共享预填充中，相同的 VLM 读取 V、Q 和 G，以样本 n 个并行答案，通过多数投票进行聚合（第 4.3 节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Question-Conditioned Selection",
+    "zh": "基于问题的选择"
+   },
+   {
+    "en": "Text Graph Construction",
+    "zh": "文本图构建"
+   },
+   {
+    "en": "Parallel Answering with Majority Vote",
+    "zh": "平行回答与多数投票"
+   },
+   {
+    "en": "PawPrints Benchmark",
+    "zh": "PawPrints基准"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented SpatialPaw, a training-free framework that mitigates the multi-turn decoding latency, repeated perception calls, and code-execution errors of multi-step spatial agents by performing spatial reasoning on the VLM’s behalf in a single pass.",
+   "zh": "我们提出了一种名为SpatialPaw的训练自由框架，该框架通过在单次遍历中代表VLM执行空间推理，来缓解多步骤空间代理的多轮解码延迟、重复感知调用和代码执行错误。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Limitations. A possible bottleneck of SpatialPaw is the quality of the perception models that it composes. The text graph states the geometry predicted by the reconstruction and tracking models as given, so errors in this geometry may carry over to the answer in some cases. Stronger reconstruction, segmentation, and vision-language models could reduce such cases, and since SpatialPaw uses these models without training, they can replace the current ones directly.",
+   "zh": "局限性。SpatialPaw 的一个可能瓶颈是它组合的感知模型的质量。文本图表示重建和跟踪模型预测的几何形状为给定，因此在这种几何形状中出现的错误可能会影响某些情况的答案。更强的重建、分割和视觉-语言模型可以减少这种情况，由于 SpatialPaw 不进行训练就使用这些模型，因此可以直接替换当前的模型。"
+  }
+ ],
+ "fig": {
+  "num": 3,
+  "cap": "Overview of SpatialPaw. Given a video and a question, (1) the VLM selects the queried objects, keyframes, and reference viewpoint, (2) vision foundation models and geometry routines reconstruct the scene, track the selected objects, and compile compact viewpoint-centered text evidence, and (3) the same model reads the evidence together with the video and the question in parallel to decide the final answer by majority vote.",
+  "imgs": [
+   "https://arxiv.org/html/2612.02447v1/fig3_overview_img.png"
+  ],
+  "cap_zh": "SpatialPaw综述。给定一段视频和一个问题，（1）VLM选择查询的对象、关键帧和参考视角，（2）视觉基础模型和几何程序重建场景，跟踪选定的对象，并编译紧凑的视角中心文本证据，（3）同一模型同时阅读证据、视频和问题，通过多数投票决定最终答案。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Multi-step agents vs. SpatialPaw. (a) Existing spatial agents [7] repeatedly decode tool-calling code and revise it from execution feedback across turns. (b) SpatialPaw restricts the VLM to a short selection while external modules build a compact text graph in one pass, which the VLM reads in a shared prefill to answer by parallel majority voting. (c) Average accuracy across seven benchmarks versus median time per question. Each arrow goes from SpatialClaw [7] to SpatialPaw with the same backbone (4B, 27B, and 125B) and is labeled with the reduction in time.",
+  "imgs": [
+   "https://arxiv.org/html/2612.02447v1/fig1_multistep_agents_img.png"
+  ],
+  "cap_zh": "多步骤智能体 vs. SpatialPaw。(a) 现有空间智能体在回合间反复解码工具呼叫代码，并从执行反馈中修订代码。(b) SpatialPaw限制VLM进行短选的同时，外部模块在一次扫描中构建紧凑的文本图，VLM在共享预填充中读取以通过并行多数投票回答问题。(c) 在七个基准测试中的平均准确率与每个问题的平均时间。每个箭头都指向SpatialPaw，箭头上的标记表示时间的减少。"
+ }
 }

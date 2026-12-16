@@ -3,26 +3,82 @@
  "t": "Cross-Model Circuit Discovery",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "模型对比",
-  "core": "Universal Circuits (UCs) 用跨层转换器 (CLTs) 实现跨模型电路比较",
-  "gain": "",
+  "core": "Universal Circuits (UCs) 用跨层转换器 (CLTs) 将两个模型的电路连接起来，通过损失函数鼓励稀疏性和输出一致性",
+  "gain": "找到共享的电路特征，恢复大部分分类准确性",
   "kind": "新方法"
  },
  "about": {
   "en": "In this work, we introduce Universal Circuits (UCs), enabling model diffing at the circuit level."
  },
- "abs_zh": "考虑两个大型的视觉模型。它们处理同一张图片，并且都正确预测出“兔子”这一类。在其中路上有多少电路计算是共享的？模型对比提供了一个自然的视角来探讨这个问题。然而，到目前为止，它主要是在单层和表示层面操作，而不是在电路层面。在本文中，我们引入了通用电路（UCs），使模型对比能够在电路层面进行。具体来说，我们扩展了跨层转换器（CLTs）到两个层和模型上，损失鼓励稀疏性以实现可解释性和输出一致性。我们训练了UCs之间的成对大型预训练视觉模型。我们发现，通常每类几百个通用（共享）特征的紧凑跨模型交集，能够恢复大多数情况下大部分电路分类准确性，而另一种互补的通用特征（每类几百个）仅由一个模型的电路保留，反映了每个模型如何在自己的表示中以不同的方式权重共享概念。为了展示UC的一个下游用途，我们将线性探针从一个模型转移到另一个模型，通过共享概念空间，而无需在新模型中进行梯度步骤。更广泛地说，我们的工作展示了大型视觉模型如何利用多层算法的共享来实现下游性能，而这些算法可以在模型之间发现、比较和重用。代码：https://github.com/YorkUCVIL/UniversalCircuits",
- "contrib": [],
+ "abs_zh": "考虑两个大型的视觉模型。它们处理同一张图像，并且都正确预测了“兔子”这一类。在这一过程中，有多少电路计算是共享的？模型对比提供了一个自然的视角来探讨这个问题。然而，到目前为止，模型对比大多集中在单层和表示层面，而不是电路层面。在本文中，我们引入了通用电路（UCs），使得在电路层面进行模型对比成为可能。具体来说，我们扩展了跨层转换器（CLTs）到两个层和两个模型上，损失函数鼓励稀疏性以实现可解释性和输出一致性。我们训练UCs在大型预训练视觉模型之间。我们发现，通过修剪后的类电路的紧凑交叉模型集合，通常每类几百个通用（共享）特征，可以恢复大多数情况下大部分电路分类准确性，而另一种互补的通用特征（每类几百个）仅保留在一个模型的电路中，反映了每个模型如何以不同的方式在自己的表示中权重共享概念。为了展示通用电路在下游应用，我们将线性探针从一个模型转移到另一个模型，通过共享概念空间，无需在新模型中进行梯度步骤。更广泛地说，我们的工作展示了大型视觉模型如何利用多层算法的共享来实现下游性能，并且这些算法可以在模型之间发现、比较和重用。代码：github.com/YorkUCVIL/UniversalCircuits。",
+ "contrib": [
+  {
+   "en": "aligned models converge on small shared subcircuits that account for a disproportionate share of classification ability.",
+   "zh": "对齐模型在共享的小子电路中收敛，这些小子电路占据了分类能力的不成比例份额。"
+  },
+  {
+   "en": "universal features kept by only one model’s circuit are less functionally relevant, while model-specific features become more relevant as models diverge, and.",
+   "zh": "单一模型电路中保持的通用特征在功能上不太相关，而模型特定特征在模型分化时变得越来越相关，。"
+  },
+  {
+   "en": "the earliest layers hold the largest share of shared circuitry, and per-layer agreement declines with depth for the more divergent pairs while staying roughly constant for ViT–ViT. We further show that this shared feature space supports zero-shot probe transplantation for held-out classes via a closed-form residual-stream readout, enabling class-level per-model circuit comparison for novel classes and demonstrating a practical use of the framework.",
+   "zh": "最早的层持有最大的共享电路份额，而随着深度增加，对于更加分歧的对，每层的一致性下降，而对于ViT–ViT保持大致不变。我们进一步展示了这种共享特征空间通过闭形式的残差流读出支持零样本探针移植，使得可以对保留类别的模型进行类别的电路比较，从而实现对新类别的实用用途。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "In this section, we first review the cross-layer transcoder (CLT) (§3.1), originally developed for tracing computational circuits in language models (see §A.3 for the full self-contained recap of the CLT architecture and the per-image circuit discovery pipeline we adopt for each model individually). Its defining property, and the reason we use it over single-layer sparse autoencoders, is that a CLT learns how features write across layers, enabling the tracing of cross-layer circuits representing model computation. We then describe our proposed extension across models, Universal Circuits (§3.2).",
+    "zh": "本文，我们首先回顾了跨层转码器（CLT）（§3.1），最初是为语言模型中的计算电路追踪而开发的（参见§A.3，我们对每个模型单独采用的图像级电路发现管道的完整自包含CLT架构回顾）。其定义特性，以及我们使用它的原因，是CLT学习特征如何在层间写入，从而实现跨层电路的追踪，这些电路代表了模型的计算。然后，我们描述了我们提出的跨模型扩展，即通用电路（§3.2）。"
+   },
+   {
+    "en": "Vectors and matrices are bold ( z,D); scalars and indices are plain.",
+    "zh": "向量和矩阵为粗体（z、D）；标量和索引为普通体。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Background: Cross-Layer Transcoders (CLTs)",
+    "zh": "背景：跨层转换器（CLTs）"
+   },
+   {
+    "en": "Universal Circuits",
+    "zh": "通用电路"
+   },
+   {
+    "en": "Model Architecture",
+    "zh": "模型架构"
+   },
+   {
+    "en": "UC Training",
+    "zh": "UC 训练"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We introduced UC, a framework for discovering shared and model-specific multi-layer circuits between pairs of trained models. Our experiments revealed three findings. First, across pairs of ViT, DinoV1, and SigLIP, a small set of universal features per class (136–485) recovers 78–99% of full-circuit classification accuracy on ImageNet-100 in both models of every pair, with the SigLIP side of SigLIP–ViT as the one exception.",
+   "zh": "我们提出了一种名为UC的框架，用于发现两对训练模型之间共享和模型特定的多层电路。我们的实验揭示了三个发现。首先，在ViT、DinoV1和SigLIP对中，每类的小集合通用特征（136–485个）在SigLIP–ViT的SigLIP一侧作为唯一例外，能够恢复每对模型中所有模型的78%至99%的全电路分类准确性，在ImageNet-100上。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Finally, UC inherits the limitations of CLTs.",
+   "zh": "最后，UC 继承了 CLTs 的限制。"
+  }
+ ],
+ "fig": {
+  "num": 1,
+  "cap": "Overview of cross-model circuit discovery. (A) We introduce a learning-based framework for discovering concept-based circuits that exist in common between separately trained deep neural networks. We achieve this by learning to align a per-layer concept basis, allowing us to construct comparable circuits from a shared pool of interpretable concepts across layers. (B) We demonstrate that cross-model circuits are functionally important through zero-shot transplant of a concept-space probe trained on one model to the other and visualize the corresponding cross-model circuit.",
+  "imgs": [
+   "https://arxiv.org/html/2612.06811v1/teaser_final.png"
+  ],
+  "cap_zh": "跨模型电路发现概述。(A) 我们提出了一种基于学习的框架，用于发现存在于单独训练的深度神经网络之间的基于概念的电路。我们通过学习层级概念基础来实现这一点，从而能够在层之间共享的可解释概念池中构建可比较的电路。(B) 我们通过将一个模型上训练的概念空间探针零样本移植到另一个模型上，并可视化相应的跨模型电路，证明了跨模型电路在功能上是重要的。"
+ }
 }

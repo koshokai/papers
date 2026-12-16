@@ -3,26 +3,58 @@
  "t": "BEARING: Who Is Talking to Whom? Grounding Acoustic Direction in Vision for Online Multi-Party Conversation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多目视听对话识别",
-  "core": "BEARING 使用麦克风阵列方向信号，通过流式学习将方向注册到摄像头图像中",
-  "gain": "方向提示提高说话人识别准确率从54%到74%",
+  "task": "多目配对",
+  "core": "BEARING 使用方向信号将音频和视频配对",
+  "gain": "",
   "kind": "分析研究"
  },
  "about": {
   "en": "We propose BEARING, a geometry-first alternative built on one measured signal: the direction from which a microphone array beside the camera hears a sound."
  },
- "abs_zh": "理解一组对话意味着从视频和音频中确定谁在说话以及向谁说话。现有的领先系统在单通道剪辑上离线处理这些任务，并将模型与自我评估奖励对齐。我们提出 BEARING，一种基于一个测量信号的几何优先替代方案：摄像机旁的麦克风阵列听到的声音方向。从流中学习的方向注册将方向注册到摄像机图像中，无需注册。注册的方向作为（i）视觉提示给视觉-语言模型，作为发言者标记或指向屏幕外来源的箭头；（ii）视觉主动发言人检测的可靠性加权融合的一个输入，对于来自麦克风阵列同一方向的发言者；（iii）一个可验证的奖励：被命名的发言者必须坐在声音来自的地方，置信度必须匹配这个检查，总是回答“群体”没有任何奖励。每个决策都是在线的，前瞻视为一个显式的参数。在三个AMI站点和自我的EasyCom的9498个有接收者标注的发言中，方向提示将发言者准确度从54%提高到74%；接收者准确度大约提高两分，因为确定一个接收者相对于群体取决于词语更多而不是人们的位置。对于AVDIAR上的同位置发言者，视觉主动发言人检测在95%的地方，而仅靠方向降至59%。可验证的奖励在GRPO、奖励排名微调和DPO下击败自我评估；将前瞻从5秒缩小到0.5秒在AMI上损失4.5个DER点，而在线学习注册导致系统在最初的两分钟内落后于视觉。代码和评估协议将被发布。",
- "contrib": [],
+ "abs_zh": "理解一个群体对话意味着从视频和音频中确定谁在说话以及向谁说话。现有的领先系统在单通道剪辑上离线处理这些任务，并将模型与自我评估奖励对齐。我们提出 BEARING，一种基于一个测量信号的几何优先替代方案：摄像机旁的麦克风阵列听到的声音方向。从流中学习的方向注册到摄像机图像中，无需注册。注册的方向作为（i）一个视觉提示给视觉-语言模型，一个指向说话者的标记或指向屏幕外来源的箭头；（ii）视觉主动说话检测的一个输入，用于来自麦克风阵列同一方向的说话者；（iii）一个可验证的奖励：命名说话者必须坐在声音来自的地方，置信度必须匹配这个检查，总是回答“群体”没有任何奖励。每个决策都是在线的，前瞻视为一个显式参数。在三个AMI站点和自我的EasyCom的9498个有收听者标注的发言中，方向提示将说话者的准确性从54%提高到74%；收听者准确性提高约2点，因为确定一个收听者相对于群体更多依赖于说话的内容而不是人们的位置。对于AVDIAR上的同位置说话者，视觉主动说话检测在方向上保持95%，而在方向上仅降至59%。可验证的奖励在GRPO、奖励排名微调和DPO下击败自我评估；将前瞻从5秒缩小到0.5秒在AMI上损失26.5到31.0点DER，学习在线注册在系统超过视觉之前损失前两分钟的准确性。代码和评估协议将被发布。a 麦克风阵列听到哪里ABCDB谁在说话？CT向谁？声音方向麦克风阵列B说：“……移动遥控器，你有灯光。”b 它告诉模型谁相机只有模型说C → B ×错误相机 +声音方向模型说B → C✓正确c 我们的四个贡献1方向作为视觉提示说话者的准确性5474+20.6相机只有+方向2视觉当声音共享方向时说话者的面部召回5995+36方向只有+视觉3一个可以验证的奖励说话者的准确性6065+4.6收听者F11539+23.6自我评估测量4在线决策误差（DER）下降26.531.0+4.55秒前瞻0.5秒",
+ "contrib": [
+  {
+   "en": "We introduce a reward built on the measured direction (direction consistency for the speaker, a calibration penalty on the stated confidence, and an addressee term that no constant answer can exploit) and show that it beats a self-evaluation reward under GRPO, reward-ranked fine-tuning and DPO.",
+   "zh": "我们提出了一种基于测量方向的奖励（发言人的方向一致性、针对陈述信心的校准罚分，以及一个解读者项，任何常数答案都无法利用），并展示了它在GRPO、奖励排序微调和DPO下优于自我评估奖励。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "At time t the system maintains a conversational state: participant positions and head poses, a partition of the faces into identities, the current speakers and the addressee. The tasks are speaker detection (assign the active voice to a visible face or off-screen), addressee detection (one participant or group) and diarization (who speaks when) as an online read-out. Decisions are causal: a decision at t may use evidence up to t+Delta, where the lookahead Delta is the experimental variable and Delta=∞ is the offline reference. We report the online cost as the rise in diarization error rate (DER) from the longest lookahead we test ( 5 s) to a shorter one.",
+    "zh": "在时间 t 时，系统维持一个会话状态：参与者的位置和头部姿态、人脸的分区为身份、当前的说话者和收听者。任务包括说话者检测（将活跃的声音分配给可见的脸或屏幕外的脸）、收听者检测（一个参与者或一组参与者）和会话分割（谁何时说话）作为在线读出。决策具有因果性：在 t 时的决策可能使用到 t+Delta 的证据，其中前瞻 Delta 是实验变量，Delta=∞ 是离线参考。我们报告的在线成本是我们在最长前瞻（5 秒）测试时的分割错误率（DER）上升。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Online Registry, Direction and Commitment",
+    "zh": "在线注册、方向和承诺"
+   },
+   {
+    "en": "Direction Prompt and Evidence Card",
+    "zh": "方向提示和证据卡"
+   },
+   {
+    "en": "Verifiable Reward and Alignment",
+    "zh": "可验证奖励和对齐"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "A verifiable geometry signal helps exactly where a single modality fails, and the corpora isolate these complementary failure modes. In EasyCom, 68% of overlap frames have a concurrent speaker off-camera; the array flags 78% of them as off-screen, where vision recovers none, so direction rescues vision. In AVDIAR, concurrent speakers are co-located and visible, so vision rescues direction.",
+   "zh": "一个可验证的几何信号在单模态失效的地方帮助我们，而语料库则隔离了这些互补的失效模式。在EasyCom中，68%的重叠帧有同时在镜头外的说话者；阵列标记其中78%为不在屏幕内，而视觉识别完全无法做到这一点，因此方向识别拯救了视觉识别。在AVDIAR中，同时说话者位置相同且可见，因此视觉识别拯救了方向识别。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "The speaker and addressee experiments use reference transcripts, the speaker labels of the preceding turns and annotated utterance boundaries, so speech recognition and segmentation are outside the evaluation. The label-free registration needs a camera on which the seated faces are resolved; on the low-resolution room views of Edinburgh and TNO the surveyed seat directions are used instead. The addressee term of the reward relies on a critic trained with labels from other sites.",
+   "zh": "说话者和听者实验使用参考转录文本，前一回合的说话标签和标注的语句边界，因此语音识别和分割不在评估范围内。标签自由的注册需要一张能够解析坐席上人脸的相机；在爱丁堡和TNO的低分辨率房间视图上，使用调查的坐席方向代替。奖励中听者的标签依赖于在其他站点上使用标签训练的批评者。"
+  }
+ ]
 }

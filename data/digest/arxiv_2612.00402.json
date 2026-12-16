@@ -3,26 +3,102 @@
  "t": "MELT: Multimodal Efficient Layer Trimming without Labels",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "模型剪枝",
-  "core": "MELT 用贪婪算法去除隐藏层，再用低秩适配器修复",
-  "gain": "保留 84%~90% 原有性能，去除 25% 隐藏层",
+  "core": "MELT 用贪婪算法去除层，再用低秩适配器修复",
+  "gain": "保留 84%~90% 原有性能，去除 25% 层",
   "kind": "新方法"
  },
  "about": {
   "en": "We present MELT, a method that trims the decoder of a large multimodal model without ground-truth responses."
  },
- "abs_zh": "多模态模型不断进步，很大程度上是通过增大模型规模。这种增长使它们在需要在本地硬件上运行的场景中变得不可达，尤其是在医学领域，因为隐私原因。我们提出了一种名为MELT的方法，该方法可以修剪大型多模态模型的解码器，而无需使用真实响应。MELT通过跳过一层并测量所有后续层的隐藏状态与原始模型的隐藏状态偏离程度来评估每一层。通过贪婪算法移除层，并在每次移除后重新计算分数。修剪后的模型通过在移除层周围仅放置低秩适配器进行修复，首先在隐藏状态上，然后在原始模型的输出分布上。相同的配方和超参数适用于视觉-语言、音频-语言和音频-视觉语言模型。在27个基准测试中，修剪后的模型保留了原始性能的84%到90%，同时移除了25%的层，MELT在所有三种模型家族中均在比较的层选择方法中获得了最高的总体性能。恢复训练了0.5%的权重，并在单个GPU上不到一小时内完成Qwen3-VL-8B。",
- "contrib": [],
+ "abs_zh": "多模态模型不断进步，很大程度上是通过增大模型规模。这种增长使得它们在需要在本地硬件上运行的场景中变得不可达，尤其是在医学领域，因为隐私原因。我们提出了一种名为MELT的方法，该方法可以修剪大型多模态模型的解码器，而无需使用真实响应。MELT通过跳过一层并测量所有后续层的隐藏状态与原始模型的隐藏状态偏离程度来评估每一层。通过贪婪算法移除层，并在每次移除后重新计算评分。修剪后的模型通过在移除层周围仅使用低秩适配器进行两阶段修复，首先在隐藏状态上，然后在原始模型的输出分布上。相同的配方和超参数适用于视觉-语言、音频-语言和音频-视觉-语言模型。在27个基准测试中，修剪后的模型在移除25%的层后保留了原始性能的84%到90%，并且在所有三个模型家族中，MELT在比较的层选择方法中获得了最高的总体性能。恢复训练了0.5%的权重，并在单个GPU上不到一小时内完成Qwen3-VL-8B。",
+ "contrib": [
+  {
+   "en": "We propose MELT, short for Multimodal Efficient Layer Trimming.",
+   "zh": "我们提出 MELT，缩写为多模态高效层修剪。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Algorithm 1 MELT: layer selection and recovery",
+    "zh": "算法1 MELT：层选择与恢复"
+   },
+   {
+    "en": "decoder layers 0,dots,L-1, calibration set D, candidate layers C, number of layers to remove K",
+    "zh": "解码器层 0，点，L-1，校准集 D，候选层 C，要移除的层数 K"
+   },
+   {
+    "en": "generate the answer of the dense model for every xinD",
+    "zh": "为每个 xinD 生成密集模型"
+   },
+   {
+    "en": "for k=1,dots,K do triangleright selection, one layer per stage",
+    "zh": "for k=1,...,K do 三角形右上角：选择，每一阶段一层"
+   },
+   {
+    "en": "for all ellinCsetminusR do",
+    "zh": "对于所有 ∈ R\\ do"
+   },
+   {
+    "en": "compute S(ell) with Eq. (2)",
+    "zh": "根据 Eq. (2) 计算 S(ell)"
+   },
+   {
+    "en": "remove the layers in R and add gap adapters triangleright recovery",
+    "zh": "从 R 中移除层并添加三角 adapters"
+   },
+   {
+    "en": "train the adapters of each gap with L_local, Eq. (4)",
+    "zh": "训练每个缝隙的适配器与 L_local，式 (4)"
+   },
+   {
+    "en": "train all adapters together with L_final, Eq. (5)",
+    "zh": "将所有适配器与 L_final 一起训练，式 (5)"
+   },
+   {
+    "en": "fold the adapters into the weights",
+    "zh": "将适配器融入权重中"
+   },
+   {
+    "en": "return the trimmed model",
+    "zh": "返回裁剪后的模型"
+   },
+   {
+    "en": "MELT removes whole layers from the language decoder of a multimodal model and leaves the rest of the model untouched. The models we study share one layout.",
+    "zh": "MELT从多模态模型的语言解码器中移除整个层，并且保留其余的模型不变。我们研究的模型共享一种布局。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Scoring a layer without labels",
+    "zh": "不带标签层评分"
+   },
+   {
+    "en": "Greedy selection",
+    "zh": "贪婪选择"
+   },
+   {
+    "en": "Recovery with gap adapters",
+    "zh": "带间隔适配器的恢复"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented MELT, which trims the language decoder of a multimodal model without ground-truth responses. MELT scores a layer by the drift of the later hidden states when it is skipped, removes layers greedily with rescoring, and repairs the trimmed model with small adapters around each gap, trained in two passes against the dense model. The same recipe and hyperparameters apply to vision-language, audio-language and audio-vision-language models.",
+   "zh": "我们提出了MELT，它通过跳过语言解码器时后来隐藏状态的变化来修剪多模态模型，而不使用真实响应。MELT按贪婪方式逐层去除，通过重新评分修复修剪后的模型，并在两个阶段中通过密集模型对其进行微调。同样的配方和超参数适用于视觉-语言、音频-语言和音频-视觉-语言模型。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Choosing calibration data that reflects the target tasks, finding the best weighting of the layers, and extending MELT to the encoders are directions for future work.",
+   "zh": "选择反映目标任务的校准数据，找到层的最佳权重，以及将MELT扩展到编码器，是未来工作的方向。"
+  }
+ ]
 }

@@ -3,26 +3,48 @@
  "t": "Look Again, Then Trust: Question-Conditioned Zooming for Low-Resolution VLM Inference",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言模型推理",
-  "core": "Q-Conditioned Zooming 用问题引导的视觉放大",
-  "gain": "与全分辨率推理相比，预测一致性和稳定性更好",
+  "core": "Q-Conditioned视觉放大",
+  "gain": "与全分辨率推理相比，预测一致性更好",
   "kind": "分析研究"
  },
  "about": {
-  "en": "We study a training-free second look, question-conditioned visual zooming: the question-to-image attention already computed in the low-resolution pass selects a region, and the full-resolution tokens of that region are appended to the same KV cache, at about 0.45x the full-image time."
+  "en": "We study a training-free way of looking harder, question-conditioned visual zooming: the question-to-image attention already computed in the low-resolution pass selects a region, and the full-resolution tokens of that region are appended to the same KV cache, at about 0.45 ×the full-image time and with no new detail beyond it."
  },
- "abs_zh": "视觉-语言模型（VLMs）在推理成本中大部分花费在视觉标记上，因此一种自然策略是先从低分辨率视角作答，只有在需要时才回看。我们研究了一种无训练的第二次视角，即基于问题的视觉放大：低分辨率阶段计算的问题到图像注意力选择一个区域，该区域的全分辨率标记被附加到相同的KV缓存中，大约需要0.45倍全图像时间。在匹配的测量时间内，它与ViCrop风格的裁剪相比表现相当，后者在全分辨率阶段重新编码该区域，并预先填充大约一半的视觉标记；裁剪在给定更多时间时更准确。我们的主要发现是第二次视角揭示了什么：第二次视角的稳定性，即答案是否在放大后仍然有效，比信心预测更好（在六种模型的四个家族中预注册，有例外），比随机放大、重新提示、采样一致性、P(True)和语义熵测试更好；删除该区域的像素会消除优势。作为一种行动，放大在全分辨率上限以上的图像上支付：在V*和HR-Bench 4K/8K上，它在匹配的时间上优于均匀提高分辨率的Qwen2.5-VL-3B和-VL-7B，而且在门控下优于一个模型的置信级联；门控本身贡献不大。我们报告了再次查看不支付的情况，并列出所有注册的测试，包括失败。",
+ "abs_zh": "视觉-语言模型（VLMs）在推理成本中大部分花费在视觉标记上，因此一种自然的方法是先从低分辨率视角回答问题，只有在需要时才仔细查看。我们研究了一种无需训练的查看更仔细的方法，即基于问题的视觉放大：在低分辨率阶段已经计算的问题到图像注意力选择一个区域，该区域的全分辨率标记被附加到相同的KV缓存中，大约花费0.45倍全图像时间，且没有额外细节。这是查看再次的最便宜方法：在匹配测量时间上，它与ViCrop风格的裁剪（计划描述：+0.9/+0.3分在Qwen2.5-VL-3B/7B，差距-1）相当，而且裁剪更准确，即使比全图更准确，也需要更多时间。我们的主要发现是，第二次查看揭示了什么。第二次查看稳定性，即答案是否在放大后仍然有效，预测了低分辨率答案与全图推理相比是否更好（在六种模型的四大家族上预注册，有例外；在Qwen2-VL上仅在信心上），以及与同等大小的随机放大、重提示、采样一致性、P(True)或语义熵测试相比更好。擦除该区域的像素后，优势消失（Qwen），但大部分优势在低分辨率细节上保留：重要的是重读问题关注的区域，而不是添加的细节。对第一个答案的一次预填充教师评分X0更强。作为一种行动，放大在全图上限远高于全图：在V*和HR-Bench 4K/8K上，它在匹配测量时间上优于均匀提高分辨率的Qwen2.5-VL-3B和-7B（预注册），并且，通过一个门，它在一个模型上优于另一个模型（3B：+3.1分，Holm p < 0.001，+3.0在从未用于设计的行上；7B同号，不显著）。收益主要来自放大本身；门添加的收益很少（+0.4分）。我们报告了放大不划算的情况（≈1-MP文档，接近上限图像，以及具有全局注意力的编码器Qwen2-VL，放大和重编码的裁剪都给出小收益），并列出所有注册测试，包括失败。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Question-conditioned zoom (the second look).",
+    "zh": "基于问题的缩放（第二次审视）。"
+   },
+   {
+    "en": "A VLM answers question q about image I. The full-image pass (REF) encodes I into N visual tokens. In the low-resolution pass (R4), I is resized by 1/2 per side ( ≈N/4 tokens) with position ids (M-RoPE for Qwen) kept in the original frame; InternVL uses fewer tiles instead (Appendix G). Greedy decoding gives a_0 and the sequence confidence c_0. Attended zoom (ATT) reads question-to-image attention from this prefill (layers [8,20) of 28 for 7B, same relative depth for 3B), ranks 4×4 token blocks and appends the full-image tokens of the top blocks (a budget of 2lceil N/16rceil tokens) to the same KV cache. Random zoom (RND) uses as many tokens in random blocks.",
+    "zh": "一个视觉-语言模型（VLM）回答关于图像I的问题q。全图像阶段（REF）将I编码为N个视觉标记。在低分辨率阶段（R4），I的边长缩小一半（约N/4个标记），保留原帧中的位置ID（Qwen使用M-RoPE）；InternVL使用更少的块（见附录G）。贪婪解码给出a_0和序列置信度c_0。注意力缩放（ATT）从这个预填充（第8到第20层，7B为28层，3B相同相对深度）中读取问题到图像的注意力，排名4×4个标记块，并将顶部块的完整图像标记附加到相同的KV缓存中。随机缩放（RND）使用随机块中的标记数。"
+   },
+   {
+    "en": "T4 (ablation): probe, then zoom if doubtful.",
+    "zh": "T4 (剔除实验): 先探针测试，若怀疑再放大观察。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Question-conditioned zooming appends the attended region’s tokens to the low-resolution KV cache. Its main value is diagnostic: whether the answer survives this second look predicts agreement with full-image inference beyond confidence, on six models (RQ1). As an action it beats a uniformly higher resolution at matched time and is on par with a re-encoded crop, which is more accurate at higher cost; a gate adds little (RQ2).",
+   "zh": "基于问题的聚焦操作将注意区域的令牌附加到低分辨率的KV缓存中。其主要价值在于诊断：通过预测第二看后答案是否仍然有效，可以判断其与全图像推理的共识，这在六个模型上（RQ1）是有意义的。作为一种操作，它在匹配的时间内优于均匀更高的分辨率，并与重新编码的裁剪块相当，后者在更高成本下更准确；一个门限制了其作用（RQ2）。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Cropping is the stronger action at higher cost. A ViCrop-style crop is on par with T4+ at matched time but more accurate, even than REF, when given more time (a planned but descriptive comparison on seen benchmarks); we claim the zoom as the cheapest second look, not the most accurate. The gate is not a contribution.",
+   "zh": "裁剪在更高成本的情况下是更强的动作。一个ViCrop风格的裁剪在匹配的时间上与T4+相当，但更准确，甚至比REF更准确（一个计划但描述性的在已知基准上的比较）；我们声称缩放是第二看的最便宜，而不是最准确。门控不是贡献。"
+  }
+ ]
 }

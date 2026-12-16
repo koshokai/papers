@@ -3,26 +3,69 @@
  "t": "From Overhead to Memory: Consolidating Visual Evidence into Timestamps for Temporal-Aware Token Compression in Streaming Video LLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频帧压缩",
-  "core": "CoverFold 用因果剪枝保护时间变化，选择代表覆盖多样视觉内容，将相似丢弃特征折叠到代表中",
-  "gain": "提高 Charades-STA mIoU 9.03 个百分点，达到 94.7% 的原始精度，延迟增加 6.7%",
-  "kind": "分析研究"
+  "core": "CoverFold 用因果剪枝保护时间变化，选择代表覆盖多样视觉内容，将相似丢弃特征折叠到它们中",
+  "gain": "Charades-STA mIoU 提升 9.03%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To make retained visual tokens effective evidence carriers, we propose CoverFold, a causal pruner that protects temporal changes, selects representatives spanning diverse visual content, and folds similar discarded features into them."
  },
- "abs_zh": "Streaming视频 Large Language Models (LLMs) 注视于不断增长的视觉历史，随着视频长度的增加，它们增加了 Key--Value (KV) 缓存和每帧的注意力成本，并威胁到实时处理。近期的视频 LLMs 引入了文本时间戳，这改善了时间定位但进一步压缩了令牌预算。现有压缩方法保留了每帧中的选定视觉令牌，同时丢弃了时间戳未充分利用的证据作为内存。相反，我们把压缩视为证据整合：丢弃的视觉信息应在保留的视觉令牌和时间戳中生存，而无需训练或额外的长期 KV 缓存位置。为了使保留的视觉令牌成为有效的证据载体，我们提出 CoverFold，一种因果修剪器，它保护了时间变化，选择了跨越多样视觉内容的代表，并将相似的丢弃特征折叠到它们中。为了在折叠可能掩盖的精细细节中保留这些证据，我们进一步引入了时间戳证据整合 (TEC) 模块，这是一个插件式模块，它利用冻结的 LLM 的现有时间戳-注意力路径，在丢弃之前将原始丢弃令牌证据转移到时间戳中。与 CoverFold 一起，它在 Charades-STA mIoU 上提高了 9.03 个百分点，达到了 94.7% 的无修剪准确性，保留率为 12.5%，额外增加了每步 6.7% 的延迟，达到 1 小时。我们的完整方法在 10 分钟内实现了 4.6 倍的每帧处理速度，并支持仅 14.44 GB GPU 内存的 1 小时长流。代码将在 https://github.com/JiaqiLi404/TEC 发布。",
- "contrib": [],
+ "abs_zh": "Streaming视频 Large Language Models (LLMs) 注视于不断增长的视觉历史，随着视频长度增加，它们对 Key–Value (KV) 缓存和每帧注意力成本进行扩展，并威胁实时处理。近期的视频 LLMs 引入了文本时间戳，这改善了时间定位但进一步压缩了令牌预算。现有压缩方法保留每帧中的选定视觉令牌，同时丢弃时间戳未充分利用的证据作为内存。相反，我们把压缩视为证据整合：丢弃的视觉信息应在保留的视觉令牌和时间戳中生存，而无需训练或额外的长期 KV 缓存位置。为了使保留的视觉令牌成为有效的证据载体，我们提出 CoverFold，一种因果修剪器，它保护时间变化、选择跨越多样视觉内容的代表，并将相似丢弃特征折叠到它们中。为了在折叠可能掩盖的精细细节中保留证据，我们进一步引入 Timestamp Evidence Consolidation (TEC)，一个插件式模块，它利用冻结 LLM 的现有时间戳-注意力路径，在被移除之前将原始丢弃令牌证据转移到时间戳中。与 CoverFold 一起，它使 Charades-STA mIoU 提高了 9.03 个百分点，达到了 94.7% 的未修剪准确性，同时增加了每步 6.7% 的延迟，达到一小时。我们的完整方法在 10 分钟内比未修剪推理快 4.6 倍，并支持仅 14.44 GB GPU 内存的长达一小时的流。代码将在 https://github.com/JiaqiLi404/TEC.git 发布。",
+ "contrib": [
+  {
+   "en": "We propose CoverFold, a causal visual-token compressor that preserves temporal changes and selects representatives to fold similar discarded features.",
+   "zh": "我们提出了一种因果视觉标记压缩器 CoverFold，它可以保留时间变化，并选择代表以折叠相似的丢弃特征。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "CoverFold",
+  "paras": [
+   {
+    "en": "We consider streaming video compression, where frames arrive at a fixed rate f. A frozen visual encoder converts each incoming frame into N_t=h×w visual tokens X_t, where h and w denote the grid dimensions. Each frame is accompanied by a textual timestamp (e.g., <4.3 seconds>), a start marker, and an end marker, collectively denoted as S_t with |S_t|=m_t. Given a retention rate r, the compressor preserves all timestamp tokens S_t and selects q_t=r(N_t+m_t)-m_t visual tokens R_tsubseteq X_t, discarding the rest. The retained tokens are processed by the frozen LLM and stored in its layer-wise Key–Value (KV) cache. When a question arrives, the model retrieves from this memory to generate an answer. Importantly, compression must be causal, without access to future frames or queries.",
+    "zh": "我们考虑流式视频压缩问题，其中帧以固定速率f到达。冻结视觉编码器将每个进入的帧转换为N_t=h×w个视觉标记X_t，其中h和w表示网格维度。每个帧都伴随着一个文本时间戳（例如，<4.3秒>）、开始标记和结束标记，这些标记共同表示为S_t，其中|S_t|=m_t。给定一个保留率r，压缩器保留所有时间戳标记S_t，并选择q_t=r(N_t+m_t)-m_t个视觉标记R_t⊆X_t，丢弃其余的。保留的标记由冻结的LLM处理，并存储在它的层级Key–Value（KV）缓存中。当一个问题到来时，模型从这个记忆中检索以生成答案。重要的是，压缩必须是因果的，没有对未来帧或查询的访问。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Definition",
+    "zh": "问题定义"
+   },
+   {
+    "en": "Change-Aware Coverage and Folding",
+    "zh": "变化感知覆盖与折叠"
+   },
+   {
+    "en": "Timestamp Evidence Consolidation",
+    "zh": "时间戳证据整合"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We shift the focus of streaming video compression from selecting tokens to consolidating discarded visual evidence. To this end, we propose CoverFold, which protects temporal changes and folds discarded features into visual representatives, and TEC, which further integrates original discarded evidence into retained states, particularly timestamps, through early-layer LLM attention.",
+   "zh": "本文将流媒体视频压缩的关注点从选择标记转移到整合丢弃的视觉证据。为此，我们提出了一种名为CoverFold的方法，该方法保护了时间变化，并将丢弃的特征折叠到视觉代表中；以及一种名为TEC的方法，该方法通过早期层的LLM注意力将原始丢弃证据整合到保留的状态中，特别是时间戳。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 3,
+  "cap": "Overview. (a) In streaming LLM, each incoming frame attends to historical KV to build its cache. Maintaining a compact KV cache is thus essential. CoverFold compresses frames before LLM, where TEC enriches retained representations. (b) CoverFold prioritizes temporal changes, selects representatives maximizing visual coverage, and folds discarded features into them. (c) TEC allows retained tokens, particularly timestamps, to attend to recently discarded evidence in early LLM layers before evicting their temporary KV.",
+  "imgs": [
+   "https://arxiv.org/html/2611.41777v1/overview.png"
+  ],
+  "cap_zh": "概述。(a) 在流式 LLM 中，每个新帧都关注历史 KV 来构建其缓存。因此，保持紧凑的 KV 缓存至关重要。CoverFold 在 LLM 之前压缩帧，其中 TEC 丰富了保留的表示。(b) CoverFold 优先考虑时间变化，选择最大化视觉覆盖的代表，并将丢弃的特征折叠到它们中。(c) TEC 允许保留的标记，特别是时间戳，能够在早期 LLM 层丢弃临时 KV 之前，关注最近丢弃证据。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Textual timestamps strengthen temporal grounding but tighten the visual-token budget. (a) Performance of Qwen2.5-VL-7B with positional time encoding versus textual timestamps on TimeLens [59]. (b) The line shows the proportion of visual tokens among retained tokens at different retention ratios; the bars compare the mIoU of NovaCov [14] and our method.",
+  "imgs": [
+   "https://arxiv.org/html/2611.41777v1/intro_charts.png"
+  ],
+  "cap_zh": "文本时间戳加强了时间定位，但收紧了视觉标记预算。(a) Qwen2.5-VL-7B 在 TimeLens 上，使用位置时间编码与文本时间戳的性能对比。(b) 线表示不同保留比下保留标记中视觉标记的比例；条形图比较了 NovaCov 和我们方法的 mIoU。"
+ }
 }

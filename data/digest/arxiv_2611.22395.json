@@ -3,26 +3,74 @@
  "t": "CoBoVLA: Decoupling Language from Action with Discrete Codes for Robust and Interpretable Robot Manipulation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操作",
-  "core": "CoBoVLA 通过学习离散解释性代码将语言理解、规划和控制分离",
+  "task": "机器人操作指令理解",
+  "core": "CoBoVLA 通过学习离散解释性代码，将语言理解、规划和控制分离",
   "gain": "在 LIBERO-Para 上比 SmolVLA 提升 4.6 个百分点",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we introduce CoBoVLA, or CodeBookVLA, a 250M-parameter VLA that decouples language understanding, planning, and control through learned discrete interpretable codes."
  },
- "abs_zh": "VLA模型在LIBERO基准上取得了高成功率，但仍然对同义句敏感。现有VLAs参数量从0.6B到7.5B不等，在LIBERO-Para上性能下降22-52分，而SmolVLA的降幅更大，从83%下降到8%。由于大多数VLAs同时学习语言理解和动作生成，很难确定失败是由于误解指令还是执行错误。为解决这些挑战，我们提出CoBoVLA，或CodeBookVLA，这是一种250M参数的VLAs，通过学习离散可解释代码来解耦语言理解、规划和控制。文本编码器将指令映射到共享步骤代码，视觉规划器再将这些代码转换为由语言无关的执行者执行的动作代码序列。这种设计提高了对指令同义句的鲁棒性，同时允许失败归因于个别阶段。它还通过一次编码指令并使用紧凑的离散表示来使每个组件保持轻量级，从而实现了高效的实时控制。在LIBERO-Goal上，CoBoVLA的准确率为91.4%，而SmolVLA为82.8%，在匹配的协议下，每一步控制操作的延迟为17毫秒。在LIBERO-Para上，它在4,092个未见同义句上达到了81.1%，在匹配的场景上达到了78.5%，而SmolVLA LoRA在同义句上微调后的准确率为36.5%。在没有两步演示的情况下，CoBoVLA完成了160个自由形式两步任务的48.8%。最后，当指令正确编码时，成功率达到了91%，否则则为27.2%，这表明语言理解是剩余失败的主要来源。这些结果共同展示了解耦语言理解和控制可以提高指令鲁棒性，同时使VLA失败更容易诊断。",
- "contrib": [],
+ "abs_zh": "视觉-语言-行动（VLA）模型在LIBERO基准上取得了高成功率，但仍然对同义句敏感。现有VLAs参数量从0.6B到7.5B不等，LIBERO-Para上性能下降22–52分，而SmolVLA的下降更大，从83%降至8%。此外，大多数VLAs都同时学习语言理解和动作生成，难以确定失败是由于误解指令还是执行错误。为解决这些挑战，我们引入了CoBoVLA，或代码书VLA，一个2.5B参数的VLA，通过学习离散可解释代码来解耦语言理解、规划和控制。文本编码器将指令映射到共享步骤代码，视觉规划器再将其转换为由语言无关执行器执行的动作代码序列。这种设计提高了对指令同义句的鲁棒性，同时允许失败归因于个别阶段。它还通过仅编码一次指令并使用紧凑的离散表示来使每个组件保持轻量级，从而实现了高效的实时控制。CoBoVLA在LIBERO-Goal上达到了91.4%的成功率，而SmolVLA为82.8%，在匹配的协议下，每一步控制延迟为17毫秒。在LIBERO-Para上，它在4,092个未见同义句上达到了81.1%，在匹配的场景上达到了78.5%，而SmolVLA LoRA在同义句上微调后的成功率仅为36.5%。在没有两步演示的情况下，CoBoVLA也完成了160个自由形式两步任务的48.8%。最后，当指令正确编码时，成功率达到了91%，否则则降至27.2%，识别出语言理解是剩余失败的主要来源。总的来说，这些结果表明解耦语言理解和控制可以提高指令鲁棒性，同时使VLA失败更容易诊断。",
+ "contrib": [
+  {
+   "en": "We propose CoBoVLA, a VLA which connects language understanding and control only through discrete step codes and learned action codes, designed to run in real time on a laptop GPU (Sec. 3).",
+   "zh": "我们提出 CoBoVLA，这是一种仅通过离散步码和学习动作码连接语言理解和控制的 VLA 架构，设计为能在笔记本电脑 GPU 上实时运行（见第 3 节）。"
+  },
+  {
+   "en": "We present a code-level failure analysis on LIBERO-Para which separates understanding, planning and execution errors, and places most of the remaining paraphrase gap in the language stage (Sec. 4.5).",
+   "zh": "我们提出了对LIBERO-Para的代码层面失效分析，该分析将理解、规划和执行错误分开，并将剩余的同义句生成缺口主要放置在语言阶段（第4.5节）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "CoBoVLA maps an instruction ell and observations o_t to actions a_t through two discrete interfaces (Fig. 2), where t indexes control steps. The observation o_t consists of two camera images (front and wrist) and the robot state s_tinR8 (end-effector position and orientation and the two gripper-finger positions), and the action a_tinR7 is a change of end-effector position and orientation and a gripper command. Stage 1 maps ell to a sequence of step codes z_1:S, where S is the number of steps in the instruction and each z_k is a tuple of M=6 discrete codes (Sec. 3.2). For the current step k, the planner maps (z_k,o_t) to a chain of action codes c_t:t+H: the codes of the motion segment that is executing at step t and of the segments that follow it, H=3 segments in total (Sec. 3.3).",
+    "zh": "CoBoVLA通过两个离散接口将指令椭圆和观测值o_t映射到动作a_t（图2），其中t表示控制步骤的索引。观测值o_t由两个相机图像（前视和手腕）和机器人状态s_tinR8（末端执行器位置和方向以及两个夹爪指位置）组成，动作a_tinR7是末端执行器位置和方向的变化以及夹爪命令。阶段1将椭圆映射为步码序列z_1:S，其中S是指令中的步数，每个z_k是一个由M=6个离散代码组成的元组（第3.2节）。对于当前步骤k，规划器将（z_k,o_t）映射为一个动作码链c_t:t+H：执行在步骤t的运动段的代码以及紧随其后的段的代码，总共H=3段（第3.3节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Action codes from MDL segmentation",
+    "zh": "MDL 分割的动作代码"
+   },
+   {
+    "en": "Stage 1: instructions to step codes",
+    "zh": "阶段 1:指令到步骤代码"
+   },
+   {
+    "en": "Planner: step codes to action-code chains",
+    "zh": "规划器:步骤代码到动作代码链"
+   },
+   {
+    "en": "Actor: action codes to motor commands",
+    "zh": "行动者:动作代码到运动命令"
+   },
+   {
+    "en": "Multi-step instructions",
+    "zh": "多步骤指令"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We introduced CoBoVLA, a framework that connects language understanding, planning, and robotic control through discrete, learnable codes. Its architecture is chosen to run in real time on resource-constrained hardware: the instruction is encoded once by a small text encoder, and because the discrete codes absorb the errors of small models, every stage stays small, so that CoBoVLA needs 74 ms per inference call and 1.0 GB of GPU memory on a laptop GPU.",
+   "zh": "我们提出了一种名为CoBoVLA的框架，该框架通过离散且可学习的代码连接了语言理解、规划和机器人控制。其架构被选择在资源受限的硬件上实时运行：指令由一个小的文本编码器一次编码，因为离散代码吸收了小模型的错误，每个阶段都保持较小，因此CoBoVLA每进行一次推理调用需要74毫秒，而在笔记本电脑的GPU上需要1.0GB的GPU内存。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Following ParaVLA, we trained and evaluated CoBoVLA only on LIBERO-Goal, as LIBERO-Para is constructed from this suite. Furthermore, all the experiments were conducted in simulation.",
+   "zh": "遵循ParaVLA，我们仅在LIBERO-Goal上训练和评估CoBoVLA，因为LIBERO-Para是基于这个套件构建的。此外，所有实验均在仿真环境中进行。"
+  },
+  {
+   "en": "One limitation of LIBERO-Para is that it contains paraphrases of only 10 underlying instructions. A simpler approach could be to identify the closest matching instruction from the original set and pass it to an existing strong policy. We haven’t evaluated this alternative.",
+   "zh": "LIBERO-Para的一个局限是它只包含10个基础指令的 paraphrases。一个更简单的方法是识别最匹配的基础指令，并将其传递给现有的强大策略。我们还没有评估这个替代方案。"
+  }
+ ]
 }

@@ -3,26 +3,66 @@
  "t": "Fold the Loop: Decoding-Time KV Memory for Looped Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像编码",
   "core": "FoldCache 用模块内分组压缩视觉KV，共享同一模块内的KV",
-  "gain": "大约一半的前缀KV内存，支持更大的批处理大小",
+  "gain": "节省约一半的前缀KV内存",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose FoldCache, which compresses visual KV along the recurrent axis while preserving the full prefill computation."
  },
- "abs_zh": "循环视觉-语言模型（VLMs）通过反复应用权重绑定模块来加深视觉推理。然而，它们的解码记忆随着递归深度的增加而增长，限制了能够容纳在固定内存预算中的图像大小和批大小。每个递归步骤都会产生自己的键值（KV）状态，因此缓存中会持有同一图像的多个副本。我们发现，在精确预填充之后，早期步骤仍然需要访问视觉信息，但可以重用同一模块中的最终视觉KV。我们提出FoldCache，该模型在递归轴上压缩视觉KV的同时保留完整的预填充计算。FoldCache将每个模块内的递归步骤分为组，并保留每个组的最终视觉KV供其成员在解码期间共享。共享活动保持在模块边界内，而问题和答案的KV则保持分离，每个步骤独立。组的粒度控制了压缩的程度，折叠可以与令牌淘汰和量化结合使用，以进一步减少内存使用。在LoopVL上，FoldCache大约将前缀KV内存减半，同时在五个开放性基准测试上匹配全缓存的准确性。这些内存节省支持批大小达到相同GPU内存预算下的1.7倍，以及2.6倍的更激进的FoldCache-Lite。",
- "contrib": [],
+ "abs_zh": "循环视觉-语言模型（VLMs）通过反复应用权重绑定模块来加深视觉推理。然而，它们的解码记忆随着递归深度的增长而增长，并限制了能够容纳在固定内存预算中的图像大小和批大小。每个递归步骤都会产生自己的键值（KV）状态，因此缓存中会保存同一图像的多个副本。我们发现，在精确预填充之后，早期步骤仍然需要访问视觉信息，但可以重用同一模块中的最终视觉KV。我们提出FoldCache，它在递归轴上压缩视觉KV的同时保留完整的预填充计算。FoldCache将每个模块内的递归步骤划分为组，并保留每个组的最终视觉KV供其成员在解码期间共享。共享保持在模块边界内，而问题和答案的KV则保持分离，每个步骤都有自己的KV。组的粒度控制了压缩的程度，而折叠可以与令牌驱逐和量化结合使用，以进一步减少内存使用。在LoopVL上，FoldCache大约将前缀KV内存减半，同时在五个开放性基准测试中匹配完整缓存的准确性。这些内存节省支持批大小达到相同GPU内存预算下的1.7倍，以及2.6倍的更激进的FoldCache-Lite。",
+ "contrib": [
+  {
+   "en": "We propose FoldCache, which compresses visual KV along the recurrent axis through grouped sharing within modules while preserving prefill and recurrent computation.",
+   "zh": "我们提出 FoldCache，通过在模块内组内共享压缩视觉 KV 沿着递归轴，同时保留预填充和递归计算。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "A looped VLM concatenates N_v visual tokens from a vision encoder, N_q question tokens and the generated answer into one sequence, and processes it with M weight-tied modules f_1,dots,f_M, each with L_s layers. A schedule invokes these modules R times in total. We index invocations by r_0,dots,r_R-1 and write m(r) for the module of invocation r and last(m) for the last invocation of module m. Single-stack looped LMs have M=1, and hierarchical designs have M>1. Only the output of the final invocation is passed to the language-model head. The prefix (visual and question tokens) does not attend to the answer, so its states are fixed once prefill ends.",
+    "zh": "一个循环的视觉-语言模型（VLM）将来自视觉编码器的N_v个视觉标记、来自问题编码器的N_q个问题标记以及生成的答案拼接成一个序列，然后使用M个权重共享的模块f_1、f_2、…、f_M进行处理，每个模块包含L_s层。调度器总共调用这些模块R次。我们用r_0、r_1、…、r_R-1来索引这些调用，用m(r)表示第r次调用的模块，用last(m)表示模块m的最后一次调用。单栈循环语言模型（LM）中M=1，而层次结构设计中M>1。只有最终调用的输出传递给语言模型头。前缀（视觉和问题标记）不会关注答案，因此在预填充结束时其状态就被固定了。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries: Looped VLMs",
+    "zh": "基础概述：循环式视觉-语言模型"
+   },
+   {
+    "en": "Redundancy along the Recurrent Axis",
+    "zh": "沿递归轴的冗余"
+   },
+   {
+    "en": "FoldCache: Folding the Recurrent Axis",
+    "zh": "FoldCache：折叠递归轴"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Recurrence gives vision-language models depth without parameters, but it multiplies the KV cache by the number of invocations, and in VLMs most of this cache stores the image. We showed that this recurrent axis is redundant at decoding time. After an exact prefill, the visual KV of a module’s last invocation can stand in for that of its earlier invocations. Earlier invocations still use the image. Skipping their visual KV costs 1.7–3.6 points, and reading the kept copy matches FullKV.",
+   "zh": "Recurrence使得视觉-语言模型在不增加参数的情况下获得深度，但它会将KV缓存乘以调用次数，而在VLMs中大部分缓存存储的是图像。我们展示了在解码阶段，这个递归轴是冗余的。经过精确填充后，模块最后一次调用的视觉KV可以代替其早期调用的KV。早期调用仍然使用图像。跳过它们的视觉KV会损失1.7到3.6分，而读取保留的副本与FullKV匹配。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Validating the rule on other hierarchical looped VLMs, once their weights are public, is left for future work. The aggressive granularity is more sensitive on text-dense images (Appendix E). The reliance of answer tokens on the last states also suggests self-speculative decoding with shallow drafts and full-depth verification.",
+   "zh": "验证该规则在其他层级循环的VLMs上的有效性，一旦其权重公开，留待未来工作。较高的粒度在文本密集图像上更为敏感（附录E）。答案令牌对最后状态的依赖性也暗示了使用浅层草稿和深度验证的自我推测解码。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "Folding the visual KV of a looped VLM. LoopVL runs its two modules eight times, $(\\mathrm{L\\,L\\,L\\,H})\\times 2$ , and each invocation stores its own visual KV. After an exact prefill, FoldCache keeps only the visual KV of the last invocation of each module in each cycle. The other invocations of that module read this copy (cycle 1 shown, where $r_{0}$ and $r_{1}$ read $r_{2}$ ) but never the copy of another module (crossed arrow), and question KV stays separate for every invocation. Left: prefix KV memory on ChartQA and average accuracy over five benchmarks. Last-step sharing from Ouro [75] serves every invocation from the final one, across modules and for question tokens, and loses 24.6 points, whereas FoldCache stores 52% of the FullKV prefix cache at the same accuracy.",
+  "imgs": [
+   "https://arxiv.org/html/2611.25369v2/teaser_elastic_v12.png"
+  ],
+  "cap_zh": "将循环VLM的视觉KV折叠到一个循环VLM中。LoopVL运行其两个模块八次，（L,L,L,H）×2，每次调用存储自己的视觉KV。经过精确填充后，FoldCache在每个周期中只保留每个模块最后一次调用的视觉KV。其他调用的模块从这个副本（如图1所示，其中r_0和r_1读取r_2）中读取，但从未读取另一个模块的副本（交叉箭头），并且问题KV保持为每个调用独立。左侧：在ChartQA上的前缀KV内存和五个基准的平均准确性。来自Ouro的最后一步共享为每个调用提供服务，跨模块和问题标记，导致24.6分损失，而FoldCache在相同准确性下存储了52%的FullKV前缀缓存。"
+ }
 }

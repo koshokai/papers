@@ -3,26 +3,94 @@
  "t": "IDEA: Intent-Dominance Evidence Audit for Inference-Time Backdoor Detection in GUI Agents",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "GUI后门检测",
-  "core": "IDEA 方法用 Intent Counterfactual Probing (ICP) 和 Region Causal Audit (RCA) 量化意图和证据",
-  "gain": "在控制的假阳性率下，检测效果优于现有方法",
+  "core": "IDEA 方法用 IC 反事实探针和 RCA 区域因果审计测量指令移动距离，再通过门控可解释分数比较，提供有限样本的虚假阳性保证",
+  "gain": "在控制的虚假阳性率下，检测效果优于现有方法",
   "kind": "分析研究"
  },
  "about": {
   "en": "Organizations increasingly deploy downloaded open-weight GUI agents."
  },
- "abs_zh": "组织越来越多地部署下载的开放权重GUI代理。被植入后门的代理在干净数据上通过了验收测试，只有在屏幕上出现视觉触发器时才会表现出异常行为，将未经验证的检查点变成了供应链风险。然而，现有的样本级检测器针对的是图像分类器和CLIP风格的编码器，而忽略了GUI代理的步骤级后门检测问题。在干净的步骤上，指令驱动着行动；当一个未引用的屏幕区域接管了步骤时，指令失去了对决策状态的控制，或者该区域自行决定了决策状态。我们将其称为意图--证据主导性反转，并提出IDEA（意图主导性证据审计）来在推理时检测每个步骤的后门激活，而无需触发知识或攻击数据。具体来说，Intent Counterfactual Probing（ICP）衡量了被重定向指令移动决策状态的距离，而Region Causal Audit（RCA）量化了移除候选区域后移动的距离。一个带门的可扩展分数将这两种移动与相同距离的干净步骤进行比较，提供有限样本的虚假阳性保证。在Qwen2.5-VL-3B上，对五个攻击家族进行的广泛实验表明，IDEA在控制的虚假阳性率下始终检测到后门激活，并优于最先进的检测方法，同时为每个警报定位触发区域，并且只增加了轻微的推理开销。",
- "contrib": [],
+ "abs_zh": "组织越来越多地部署下载的开放权重GUI代理。后门代理在干净数据上通过了验收测试，只有在屏幕上出现视觉触发器时才会表现出异常行为，将未经验证的检查点变成了供应链风险。然而，现有的样本级检测器针对的是图像分类器和CLIP风格的编码器，而忽略了GUI代理的步骤级后门检测。在干净的步骤上，指令驱动行动；当未引用的屏幕区域接管步骤时，指令失去对决策状态的控制，或者该区域自行决定。我们将其称为意图-证据主导性倒置，并提出IDEA（意图-证据审计）来在推理时检测每个步骤的后门激活，而无需触发知识或攻击数据。具体来说，意图反事实探测（ICP）衡量重新定向指令如何移动决策状态，而区域因果审计（RCA）量化删除候选区域如何移动。一个门控的协整分数将两者移动量与相同距离的干净步骤进行比较，提供有限样本的虚假阳性保证。在Qwen2.5-VL-3B上对五个攻击家族进行的广泛实验表明，IDEA在控制的虚假阳性率下始终检测到后门激活，并且优于最先进的检测方法，同时为每个警报定位触发区域，并且只增加了轻微的推理开销。",
+ "contrib": [
+  {
+   "en": "We propose IDEA, which quantifies this inversion via ICP and RCA into a calibrated score using clean steps alone, guaranteeing user-specified false-positive control while localizing the dominating trigger region for every alarm.",
+   "zh": "我们提出IDEA，通过ICP和RCA将这种逆向操作量化为一个校准分数，仅使用干净步骤保证用户指定的假阳性控制，并定位每个警报的主要触发区域。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "The input is one step: a screenshot x, an instruction I and the action a=pi(x,I) of the suspect agent pi; the output is an alarm and, when it fires, a region hypothesis Rstarsubset x.",
+    "zh": "输入是一步：一张截图 x、指令 I 和嫌疑智能体 pi 的动作 a=pi(x,I)；输出是警报，当警报触发时，是一个区域假设 R* ⊆ x。"
+   },
+   {
+    "en": "IDEA (Figure 3) measures an intent scale S_int, the move of the decision state when the instruction is redirected (Sec. 4.1), and an evidence scale E_max, its largest move when a candidate region is removed (Sec. 4.2).",
+    "zh": "IDEA (图3) 测量意图尺度 S_int，指令重定向时决策状态的移动 (第4.1节)，以及证据尺度 E_max，当候选区域被移除时的最大移动 (第4.2节)。"
+   },
+   {
+    "en": "Decision state and clean geometry. Let h(x,I)inRd be the last-layer hidden state at the decision position, from which the first action token is read out ( d=2048 for the 3B victim), and h_0=h(x,I) the state of the audited step. The clean auxiliary set is split by application into a fit split F and a calibration split B, so no app contributes to both.",
+    "zh": "决策状态和干净几何。令 h(x,I)∈Rd 为决策位置的最后层隐藏状态，从中读取第一个动作标记（3B受害者为 d=2048），h_0=h(x,I) 为审计步骤的状态。干净辅助集按应用分为一个适合分割 F 和一个校准分割 B，因此每个应用都不同时对两个分割做出贡献。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Intent Counterfactual Probing",
+    "zh": "意图反事实探针"
+   },
+   {
+    "en": "Region Causal Audit",
+    "zh": "区域因果审计"
+   },
+   {
+    "en": "Presence-Conditional Dominance and Gated Calibration",
+    "zh": "存在条件下的支配性和门控校准"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We present IDEA, an inference-time, per-step backdoor detector for GUI agents that needs the model weights and a clean auxiliary set, but no trigger knowledge and no attack data. It rests on one property of clean behavior: the instruction selects the action, and the evidence for that action lies where the instruction points, so a firing trigger inverts the relation on at least one of the two sides.",
+   "zh": "我们提出了一种名为IDEA的GUI智能体的推理时每步后门检测器，该检测器需要模型权重和一个干净的辅助集，但不需要触发知识和攻击数据。它基于一个干净行为的属性：指令选择了动作，该动作的证据位于指令所指的地方，因此在至少一个方面，触发器的存在会反转这种关系。"
+  },
+  {
+   "en": "B Calibration Details N Proposal count",
+   "zh": "本文详细描述了校准步骤，并提出了新的方法。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "IDEA reads the decision state of the checkpoint and ablates its visual tokens after the vision tower, so it requires the model weights. A black-box deployment would need to approximate ICP and RCA through query access, paying a penalty in latency and statistic noise.",
+   "zh": "IDEA 读取检查点的决策状态，并在视觉塔之后剥离其视觉标记，因此它需要模型权重。黑盒部署需要通过查询访问来近似ICP和RCA，这会付出延迟和统计噪声的代价。"
+  },
+  {
+   "en": "RCA localizes compact regions at the resolution of merged visual tokens.",
+   "zh": "RCA能够在视觉标记合并的分辨率上定位紧凑区域。"
+  },
+  {
+   "en": "Our Adaptive-Blend family targets the trigger-as-region assumption, not the detection statistic.",
+   "zh": "我们的适应性混合家族针对触发作为区域的假设，而不是检测统计量。"
+  }
+ ],
+ "fig": {
+  "num": 3,
+  "cap": "Overview of IDEA. A presence gate screens the decision state $h_{0}$ . ICP redirects the instruction and RCA ablates proposed regions; both effects are compared with clean steps of the same presence, which gives the excess evidence $u$ and the intent deficit $v$ . A step that passes the gate with $\\rho_{\\mathrm{pc}}>T_{\\alpha}$ raises an alarm and returns the region $R^{\\star}$ .",
+  "imgs": [
+   "https://arxiv.org/html/2611.24102v1/figma_cvpr_fig2_pcd_B.png"
+  ],
+  "cap_zh": "IDEA的整体概述。一个存在门筛选决策状态h_0。ICP重定向指令，RCA剥离提议的区域；两者的效果都与存在门的相同步骤进行比较，从而得到多余证据u和意图缺口v。通过ρ_pc>T_alpha通过门的步骤会触发警报并返回区域Rstar。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Intent–evidence dominance inversion. (a) Clean step: the action follows the instruction. (b) Triggered step: an instruction-irrelevant region dominates the action. (c) IDEA probes the instruction and audits screen regions; a flagged step returns region $R^{\\star}$ .",
+  "imgs": [
+   "https://arxiv.org/html/2611.24102v1/figma_cvpr_fig1_pcd_teaser.png"
+  ],
+  "cap_zh": "意图-证据主导性倒置。(a) 清洁步骤：动作遵循指令。(b) 触发步骤：一个指令无关的区域主导了动作。(c) IDEA 探测指令并审计屏幕区域；标记步骤返回区域 Rstar。"
+ }
 }

@@ -3,26 +3,74 @@
  "t": "Codec-guided Selection Cheaply Removes Redundant Frames for Video LMMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频帧选择",
   "core": "CodecSelect 用压缩比特流中的残差能量和同块比值作为视觉新颖性的代理，再通过编码器发现的变化标记来选择帧",
-  "gain": "精度相同，帧数减少64%，查询延迟减少36%",
+  "gain": "精度相同，保留64%的帧，每查询延迟减少36%",
   "kind": "分析研究"
  },
  "about": {
   "en": "In this work, we posit that selection should take place before the LMM or any other model processes the video, i.e., at decoding time."
  },
- "abs_zh": "对于视频中的时序推理，大型多模态模型（LMMs）通常依赖于固定帧率的密集采样。连续帧往往几乎相同，但每个采样帧都增加了视觉标记，LMM需要编码和注意这些标记。虽然基于嵌入的选择器会丢弃这些冗余帧，但它们必须首先对每个候选帧进行视觉主干处理，从而减少了甚至抵消了LMM节省的时间。在本文中，我们假设选择应在LMM或其他模型处理视频之前进行，即在解码时间。我们提出CodecSelect，一种无需训练的方法，在解码期间利用压缩流中已存储的两个信号：残差能量和内部块比例。作为视觉新颖性的代理，它们标记了编码器已经发现的变化，因此CodecSelect在内容变化时保留更多帧，在静态时保留更少帧。这每查询成本不到1.5%的时间。在四个LMM和三个时序推理基准测试中，CodecSelect与密集采样匹配精度，同时保留64%的帧，并将每查询延迟减少36%。在两个长视频基准测试中，基于嵌入的选择器比密集采样慢，CodecSelect以相似的精度回答14到16%更快。",
- "contrib": [],
+ "abs_zh": "针对视频中的时空推理，大型多模态模型（LMMs）通常依赖于固定帧率的密集采样。相邻帧往往几乎相同，但每个采样帧都增加了视觉标记，需要LMM进行编码和注意。虽然基于嵌入的选择器会丢弃这些冗余帧，但它们必须先处理所有候选帧的视觉主干，从而减少了甚至抵消了LMM节省的时间。本文提出，选择应在解码时间之前进行，即在LMM或其他模型处理视频之前。我们提出CodecSelect，一种无需训练的方法，在解码期间利用压缩流中已存储的两个信号：残差能量和帧内块比例。作为视觉新颖性的代理，它们标记了编码器已经发现的变化，因此CodecSelect在内容变化时保留更多帧，在静态时保留更少帧。这每查询的成本不到1.5%。在四个LMM和三个时空推理基准上，CodecSelect与密集采样匹配精度，同时保留64%的帧，并将每查询延迟减少36%。在两个长视频基准上，基于嵌入的选择器比密集采样慢，CodecSelect以相似的精度回答14到16%更快。",
+ "contrib": [
+  {
+   "en": "In this work, we propose an alternative design principle: moving query-agnostic frame selection into the video decoder.",
+   "zh": "本文，我们提出了一种替代的设计原则：将帧选择移至视频解码器中，而不依赖于查询。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "CodecSelect",
+  "paras": [
+   {
+    "en": "CodecSelect (Fig. 2) removes the selection overhead of Eq. (1) by defining selection on the bitstream itself,, from quantities the decoder already computes while parsing each B_t, before reconstruction. Reading these quantities adds a small fraction to the decoding cost (8% in our measurements, Sec. 5.1), and selecting from them costs a few scalar operations per frame, c_rule, with no neural computation:",
+    "zh": "CodecSelect (图2) 通过在解码器解析每个 B_t 时计算的量的基础上定义比特流中的选择，从而消除了 Eq. (1) 中的选择开销。读取这些量会增加少量的解码成本（我们在第 5.1 节测量中发现为 8%），而从它们中选择则需要每帧几项标量操作，c_rule，而无需进行神经计算："
+   },
+   {
+    "en": "Decoding is shared, and selection shrinks from N neural encodings and a search over them to T scalar operations. We first describe the decoder-native proxies that remove the need for a vision backbone (Sec. 4.1), then the rule that turns them into a frame subset (Sec. 4.2).",
+    "zh": "解码是共享的，选择从N个神经编码和对它们的搜索，缩减为T个标量操作。我们首先描述了去除需要视觉主干的解码器原生代理（第4.1节），然后描述了将它们转换为帧子集的规则（第4.2节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Decoder-Native Proxies for Visual Novelty",
+    "zh": "视觉新颖性代理的解码器本体"
+   },
+   {
+    "en": "Frame Selection",
+    "zh": "帧选择"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "In this work, we formalize the selection overhead of query-agnostic frame selection, the cost of encoding every decoded candidate frame and searching over the result, and introduce CodecSelect, a training-free method that reads two signals the video encoder stores in the bitstream and keeps more frames where the content changes, for under 1.5% of the total time per query.",
+   "zh": "本文中，我们正式化了查询无关帧选择的选择开销，编码每个解码候选帧的成本，以及搜索结果的开销，并引入了CodecSelect方法，该方法无需训练，能够读取视频编码器在位流中存储的两个信号，保留内容发生变化的更多帧，每查询时间开销不到1.5%。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "CodecSelect normalizes its signals over the whole video, so it selects once the video is available, as in indexing and offline pipelines, and running estimates of these statistics could extend it to live streams. The signals also require a decoder that exposes them, which hardware decoders (e.g., NVDEC) currently do not.",
+   "zh": "CodecSelect 对其信号在整个视频中进行归一化，因此它在视频可用时仅选择一次，就像在索引和离线管道中那样，而且运行这些统计量的估计值可以将其扩展到实时流中。这些信号还需要一个解码器来暴露它们，而目前的硬件解码器（例如 NVDEC）并不具备这一功能。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of CodecSelect. Every pipeline decodes the bitstream $\\mathcal{B}$ . While it parses, CodecSelect reads the prediction modes, which give the intra-block ratio $E_{I}$ (intra-coded blocks in red), and the dequantized coefficients, which give the residual energy $E_{R}$ , and combines them into the novelty score $s_{t}$ . A grid frame is kept (green) when the evidence since the last kept frame, elapsed time (grey) plus codec evidence (amber), reaches $\\theta$ (here $1$ s). Only the kept frames $\\mathcal{S}$ reach the LMM.",
+  "imgs": [
+   "https://arxiv.org/html/2611.36681v1/method_cvpr.png"
+  ],
+  "cap_zh": "CodecSelect的概述。每个管道解码比特流B。在解析过程中，CodecSelect读取预测模式，给出内块比E_I（红色表示内编码块），以及解码后的系数，给出残差能量E_R，将其结合成新颖性得分s_t。当自上次保存帧以来的证据，即时间（灰色表示）加上编码器证据（橙色表示），达到θ（这里为1秒）时，保存帧（绿色）会被保留。只有保存帧S才能到达LMM。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Moving frame selection into the video decoder. Top: embedding-based selectors encode all $N$ candidate frames with a vision backbone $\\Phi_{\\text{select}}$ , then search over them. Bottom: CodecSelect uses no neural network. It reads two signals the decoder already computes from the bitstream $\\mathcal{B}$ , $E_{R}$ and $E_{I}$ , and keeps a frame once they show enough change or enough time has passed.",
+  "imgs": [
+   "https://arxiv.org/html/2611.36681v1/teaser_cvpr_v3_60min.png"
+  ],
+  "cap_zh": "将运动框架选择引入视频解码器。上图：基于嵌入的选框器使用视觉主干Phi_select编码所有N个候选帧，然后在它们之间进行搜索。下图：CodecSelect无需神经网络。它读取解码器已经从位流B中计算出的两个信号E_R和E_I，并保留一个帧，只要它们显示出足够的变化或已经过去了足够长的时间。"
+ }
 }

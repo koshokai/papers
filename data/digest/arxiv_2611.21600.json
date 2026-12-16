@@ -3,26 +3,47 @@
  "t": "How VLMs Plan What's Next",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像描述顺序",
-  "core": "Qwen3-VL模型通过绑定头、选择头和注视头实现顺序规划",
-  "gain": "验证了机制的有效性，跨输入格式和语言",
+  "task": "视觉语言任务",
+  "core": "Qwen3-VL模型通过绑定头、选择头和注视头机制决定图像中的下一个查看区域",
+  "gain": "验证了机制在不同输入格式、自然照片和语言中的有效性",
   "kind": "新方法"
  },
  "about": {
   "en": "When a vision-language model describes an image, it names one object at a time and it rarely repeats itself, yet how the model plans this order is far from obvious."
  },
- "abs_zh": "当一个视觉-语言模型描述一幅图像时，它一次命名一个对象，很少重复，然而模型如何规划这个顺序远未显而易见。我们描述了视觉-语言模型如何决定在查看之前查看哪个区域的机制。该机制有四个主要部分。首先，绑定头部将相关的文本标记与图像匹配，并将其解析为指向匹配图像区域的指针。其次，相同的绑定头部将每个写出的答案绑定到它来自的区域，并将其转化为进度信号：图像中的光标，列表中已写入的图像位置。第三，选择步骤选择光标之后最近未写入的区域，或者停止。最后，注视头部执行选择的指针，并返回一个概念，即在那里绘制的内容，语言头部和后期MLP将其转化为问题语言中的一个词。我们通过因果遮罩在Qwen3-VL模型上的合成视觉检索任务中验证了该机制的每一部分，并测试了我们的机制与其他假设。我们进一步表明，该机制在输入格式、自然照片和语言中都适用，并且绑定、传递和注视头部在从2B到32B的每个模型大小中都出现。这项工作使我们能够研究一个视觉-语言模型如何将一个问题和一幅图像转化为一系列答案，逐层逐词。更广泛地说，它为研究模型规划复杂多步骤任务提供了途径，这些任务具有长期的rollout。我们的项目可在https://plan.baulab.info/获取。",
+ "abs_zh": "当一个视觉-语言模型描述一幅图像时，它一次命名一个对象，很少重复，然而模型如何规划这个顺序远未显而易见。我们描述了视觉-语言模型如何在查看之前决定看向何处的机制。该机制由四个主要部分组成。首先，绑定头部将相关文本标记与图像匹配，并将其解析为指向匹配图像区域的指针。其次，相同的绑定头部将每个写入的答案绑定到它来自的区域，并将其转化为进度信号：图像中的光标，列表中已写入的图像位置。第三，选择步骤选择光标之后最接近未写入的区域，或者停止。最后，注视头部执行选择的指针，并返回一个概念，即在那里绘制的内容，语言头部和后期MLP将其转化为问题语言中的一个词。我们通过因果遮罩在Qwen3-VL模型上的合成视觉检索任务中验证了该机制的每一部分，并测试了我们的机制与其他假设。我们进一步表明，该机制在输入格式、自然照片和语言中都适用，并且在从2B到32B的每个模型大小中，绑定、传递和注视头部都出现。这项工作使我们能够研究一个视觉-语言模型如何将一个问题和一幅图像转化为一系列答案，逐层逐词。更广泛地说，它为研究模型在长滚动步骤的复杂多步骤任务中规划提供了途径。我们的项目可在plan.baulab.info获取。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Setup and Notation",
+  "paras": [
+   {
+    "en": "We primarily study the language backbone of the Qwen3-VL-8B-Instruct model. Its language backbone has 36 layers with 32 attention heads per layer. We do not intervene on the vision encoder; the image inputs are encoded once and cached. We test other model sizes and model families in Appendices G.1 and G.2.",
+    "zh": "我们主要研究Qwen3-VL-8B-Instruct模型的语言主干。其语言主干有36层，每层32个注意力头。我们不对视觉编码器进行干预；图像输入被编码一次并缓存。我们在附录G.1和G.2中测试了其他模型大小和模型家族。"
+   },
+   {
+    "en": "We build a synthetic visual retrieval task where each image is a strip of blank panels. Each panel consists of a shape and a letter label, RTPK, as shown in Figure 1a. The user input contains the image followed by the prompt “Answer with the letter only. What is the letter inside the star?”. We prefill the assistant turn with “Answer:” to force the next generated token to be the answer token, T. In this setup, four types of tokens are relevant to our experiments.",
+    "zh": "我们构建了一个合成的视觉检索任务，其中每张图片都是空白面板的条带。每个面板包含一个形状和一个字母标签，如图1a所示。用户输入包含图片以及提示“只用字母作答。星内是什么字母？”。在助手回合中，我们预先填充“答案：”以强制下一个生成的标记为答案标记T。在这种设置中，与我们的实验相关的四种标记类型非常重要。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We find a structured plan inside VLMs for describing images. The model recomputes this plan at every answer to decide which region to describe next, then reads that region and narrates what it sees. At the shape token, binding heads match the user-requested text against the image to resolve a pointer to every matching image region. Relay heads carry this pointer to the current token, where gaze heads execute it and retrieve the visual content.",
+   "zh": "我们发现 VLMs 内部存在一种结构化的描述图像的方法。该模型在每次回答时都会重新计算这个方法，以决定下一步要描述的区域，然后阅读该区域并叙述所见内容。在形状标记处，绑定头将用户请求的文本与图像进行匹配，以解析指向每个匹配图像区域的指针。传递头携带该指针到当前标记，注视头执行它并检索视觉内容。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "teaser": {
+  "num": 1,
+  "cap": "(a) Task setup: We provide an image strip with each panel containing a shape and a letter. We ask the model to retrieve the label of the panel that contains the queried shape. (b) The mechanism, with tokens across and layers down. The model solves the task early, at the shape token star, well before it answers: (1) binding heads match the request against the image and resolve a pointer to the matching panel. (2) Relay heads carry that pointer to the “:” token, where the answer has to be produced, and (3) gaze heads execute it to retrieve the letter from that panel. (4) Once T is written, binding heads bind it to its panel, and the model calculates its progress and (5) selects what answer to mention next (by repeating steps 3-5) or to stop if none is left.",
+  "imgs": [
+   "https://arxiv.org/html/2611.21600v1/mechanism_single.png"
+  ],
+  "cap_zh": "(a) 任务设置：我们为每块提供一张包含形状和字母的图像。我们要求模型检索包含查询形状的面板的标签。(b) 机制，横向排列形状标记，纵向排列层。模型在形状标记处早期解决了任务，远早于给出答案：(1) 绑定头将请求与图像匹配，并解析指向匹配面板的指针。(2) 传递头将该指针传递到“：”标记处，答案必须在此生成，(3) 眼神头执行它以从该面板检索字母。(4) 当 T 写下时，绑定头将其绑定到其面板，模型计算其进度，并 (5) 选择要提及的下一个答案（重复步骤 3-5），或如果不再有答案则停止。"
+ }
 }

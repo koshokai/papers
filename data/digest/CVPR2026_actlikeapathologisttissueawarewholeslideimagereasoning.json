@@ -3,26 +3,94 @@
  "t": "Act Like a Pathologist: Tissue-Aware Whole Slide Image Reasoning",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "病理图像问答",
-  "core": "HistoSelect 用问题导向的组采样和细粒度选择器实现，通过选择最相关的细粒度区域来提高效率",
-  "gain": "平均减少 70% 的视觉标记使用，同时在三个病理 QA 任务中提高准确率",
+  "core": "HistoSelect 用问题导向的组采样和细粒度采样，实现高效检索",
+  "gain": "平均减少70%视觉标记使用，提高3个任务准确率",
   "kind": "分析研究"
  },
  "about": {
   "en": "In this work, we try to bring models closer to how humans actually examine slides."
  },
- "abs_zh": "近年来，计算病理学取得了快速进展，这得益于领域特定的图像编码器和使用视觉-语言模型来回答关于疾病的自然语言问题日益增长的兴趣。然而，病理学问题回答的核心问题仍未解决，因为一张千兆像素的切片包含的多余信息远远超过一个给定问题所需的信息量。病理学家自然通过广泛扫描来导航组织和形态的复杂性，并根据临床问题选择性地放大。相比之下，当前的模型依赖于均匀的采样或广泛的注意力图，往往同时关注无关区域，而忽视关键的视觉证据。在本文中，我们试图使模型更接近人类实际检查切片的方式。我们提出了一种基于问题引导、组织意识和粗细结合检索框架——HistoSelect，该框架由两个关键组件组成：一个组采样器，用于识别问题相关的组织区域，随后是一个采样器，用于在这些区域中检索最具有信息性的碎片。通过仅选择最具有信息性的碎片，我们的方法变得显著更高效：平均减少70%的视觉标记使用量，同时在三个病理学QA任务中提高准确性。在356,000个问题-答案对上进行评估，我们的方法优于现有方法，并产生基于可解释的、病理学家一致的区域的答案。我们的结果表明，将人类式的搜索和注意力模式引入WSI推理是一个有前途的方向，用于构建实用且可靠的病理学VLMs。代码可在https://github.com/winston52/HistoSelect处获得。",
- "contrib": [],
+ "abs_zh": "近年来，计算病理学取得了迅速发展，这得益于领域特定的图像编码器和使用视觉-语言模型来回答关于疾病的问题的日益增长的兴趣。然而，病理学问题回答的核心问题仍未解决，因为一张千兆像素的切片包含的比给定问题所需的信息量要多得多。病理学家自然通过广泛扫描来导航组织和形态的复杂性，根据临床问题有选择地放大。相比之下，当前的模型依赖于均匀的采样块或广泛的注意力图，往往同时关注无关区域，而忽视关键的视觉证据。在本文中，我们试图使模型更接近人类实际检查切片的方式。我们提出了一种基于问题引导、组织意识和粗细检索框架的HistoSelect，该框架由两个关键组件组成：一个组采样器，用于识别问题相关的组织区域，随后是一个采样器，从这些区域内检索最具有信息性的采样块。通过仅选择最具有信息性的采样块，我们的方法变得显著更高效：平均减少70%的视觉标记使用量，同时在三个病理学QA任务中提高准确性。在356,000个问题-答案对上进行评估，我们的方法优于现有方法，并产生基于可解释的、病理学家一致的区域的答案。我们的结果表明，将人类式的搜索和注意力模式引入WSI推理是一个有前途的方向，用于构建实用且可靠的病理学VLMs。代码可在https://github.com/winston52/HistoSelect处获得。",
+ "contrib": [
+  {
+   "en": "We introduce HistoSelect, a hierarchical, question-guided, and tissue-aware selection framework based on the IB theory, which effectively prunes question-irrelevant tokens to increase the proportion of question-relevant tokens fed into the LLM for reasoning, thereby enhancing the model’s interpretability.",
+   "zh": "我们提出了一种基于IB理论的层次化、问题引导式且组织学感知式的选择框架HistoSelect，该框架能有效修剪与问题无关的标记，增加传递给LLM进行推理的与问题相关的标记比例，从而提高模型的可解释性。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methods",
+  "paras": [
+   {
+    "en": "Our HistoSelect framework is shown in Figure 3. It mainly consists of two core components designed to select question-related patches for downstream multimodal reasoning. The first part is tissue segmentation, where the WSI is partitioned into distinct spatial regions corresponding to M different tissue types (e.g., tumor, stromal, lymphocyte, as illustrated) using pathologist-designed prompts. The second part is the hierarchical selector, which enhances model explainability and token efficiency by selecting patch tokens most relevant to the question. This hierarchical selector includes a group sampler and a patch selector, both taking the question embedding as input.",
+    "zh": "我们的HistoSelect框架如图3所示，主要由两个核心组件组成，用于选择下游多模态推理相关的问题区域补丁。第一部分是组织分割，其中WSI被划分为M种组织类型（例如肿瘤、基质、淋巴细胞，如图所示）对应的不同的空间区域，使用病理学家设计的提示。第二部分是层次选择器，通过选择最相关的补丁标记来增强模型的可解释性和标记效率。层次选择器包括一个组采样器和一个补丁选择器，两者都以问题嵌入为输入。"
+   },
+   {
+    "en": "Preliminaries. Given a WSI and a question Q, the WSI is initially divided into a collection of N non-overlapping patches.",
+    "zh": "预备知识。给定一个WSI和一个问题Q，WSI最初被划分为一个包含N个非重叠patch的集合。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Tissue Segmentation",
+    "zh": "组织分割"
+   },
+   {
+    "en": "Group Sampler",
+    "zh": "组采样器"
+   },
+   {
+    "en": "Patch Selector",
+    "zh": "块选择器"
+   },
+   {
+    "en": "Hierarchical IB for Patch Selection",
+    "zh": "块选择的层次级IB"
+   },
+   {
+    "en": "Loss Function and Implementation",
+    "zh": "损失函数与实现"
+   },
+   {
+    "en": "Differentiable Hard Selection",
+    "zh": "可微的硬选择"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "In this work, we introduce HistoSelect, a question-aware framework addressing explainability and redundancy in current pathology VQA models. By mimicking the coarse-to-fine diagnostic strategy of human pathologists, HistoSelect efficiently prunes question-irrelevant patches, thereby increasing the signal-to-noise ratio for the downstream MLLM. This targeted selection process provides transparent and attributable visual evidence for prediction.",
+   "zh": "本文，我们提出了一种基于问题的框架HistoSelect，以解决当前病理学VQA模型中的可解释性和冗余问题。通过模仿人类病理学家的粗略到精细的诊断策略，HistoSelect高效地修剪与问题无关的像素块，从而提高了下游MLLM的信噪比。这种有针对性的选择过程为预测提供了透明且可追溯的视觉证据。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "While our proposed method demonstrates promising results and improved efficiency in histopathology VQA, we acknowledge several limitations that outline directions for future research.",
+   "zh": "虽然我们提出的方法在病理学 VQA 中展示了优秀的结果并提高了效率，但我们认识到几个限制，指出了未来研究的方向。"
+  },
+  {
+   "en": "Evaluation on Other Datasets. First, our current experimental validation primarily focuses on the TCGA dataset and our in-house private dataset. While this covers a significant amount of variation, the heterogeneity of pathological data across different organs and scanning protocols is vast.",
+   "zh": "其他数据集的评估。首先，我们目前的实验验证主要集中在TCGA数据集和我们的内部私有数据集上。虽然这涵盖了相当程度的变异，但不同器官和扫描协议导致的病理数据异质性非常大。"
+  }
+ ],
+ "fig": {
+  "num": 3,
+  "cap": "Overview of HistoSelect. The framework operates in two stages: Tissue Segmentation partitions the WSI into $M$ tissue types (e.g., tumor, stromal, lymphocyte) using pathologist-designed prompts. The Hierarchical Selector then uses the question feature to dynamically select the top $K$ most relevant patch tokens, which are subsequently passed to the LLM for multi-modal answer generation.",
+  "imgs": [
+   "https://arxiv.org/html/2603.00667v3/image/framework.png"
+  ],
+  "cap_zh": "HistoSelect的概述。该框架分为两阶段操作：组织分割将WSI划分为M种组织类型（例如，肿瘤、基质、淋巴细胞）使用病理学家设计的提示。然后，层次式选择器使用问题特征动态选择最相关的前K个patch token，这些token随后被LLM用于多模态答案生成。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Illustration of our HistoSelect framework. (a) The baseline method feeds a large number of patches indiscriminately into the VLM, leading to high redundancy and question-irrelevance. (b) Our question-guided tissue-aware selection method. The question guides the model to select a relevant and sparse subset of informative patches, which are then fed to the VLM for reasoning.",
+  "imgs": [
+   "https://arxiv.org/html/2603.00667v3/image/idea.png"
+  ],
+  "cap_zh": "我们的HistoSelect框架示意图。(a) 基线方法不分轻重地将大量补丁输入到VLM中，导致高冗余和问题无关性。(b) 我们的问题引导组织感知选择方法。问题指导模型选择一个相关且稀疏的补丁子集，这些补丁随后被输入到VLM中进行推理。"
+ }
 }

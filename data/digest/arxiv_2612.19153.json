@@ -3,26 +3,73 @@
  "t": "When Do Tools Help? Post-Training a 4B Vision-Language Agent for Brain MRI Lesion Localisation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "脑MRI病灶定位",
   "core": "RL 用 Python 代码增强 VLM，再用固定占位符替换工具输出",
-  "gain": "工具增强从 2.5 点提升到 11.0 点",
+  "gain": "工具增强 11.0 点，比监督微调提升 8.5 点",
   "kind": "分析研究"
  },
  "about": {
   "en": "We study brain MRI lesion localisation: a 4B VLM reads one 2D slice, may run Python on its pixels for up to seven turns, and then answers with boxes and confidences."
  },
- "abs_zh": "强化学习（RL）可以改进使用视觉工具的视觉-语言模型（VLMs），但使用工具带来的收益并不一定来自工具本身。我们研究了脑MRI病灶定位：一个4B VLM读取一个2D切片，可能运行Python在像素上进行七次迭代，然后用框和置信度作答。在外部NOVA基准测试上，工具带来的好处（AP@0.3无工具减去有工具）从监督微调后2.5分提高到RL主运行后的11.0分，用固定占位符或数字重采样的假数据替换工具输出使RL检查点比监督检查点多损失3.2分和4.2分。两个复制的RL运行使工具带来的好处减少（分别减少0.9和3.2分），通过两种模式的变化，没有增加对返回输出的依赖；平均起来，这种额外的依赖与零没有区别。单次运行中，答案轮次优先的自我蒸馏限制了搜索并逆转了工具带来的好处，而将搜索轮次的信用为支持代理自身答案会提高假阳性并降低AP。一个监督检测器在分布上定位得更好，MedGemma 2 26B-A4B，在被后验答案阅读者提示时，在NOVA下更强。我们发布代码、数据、权重和轨迹。",
+ "abs_zh": "强化学习（RL）可以改进使用视觉工具的视觉-语言模型（VLMs），但使用工具带来的收益并不一定来自工具本身。我们研究了脑MRI病灶定位：一个4B VLM读取一个2D切片，可能运行Python对其像素进行七次迭代，然后用框和置信度作答。在外部NOVA基准测试上，工具带来的收益（AP@0.3无工具减去有工具）从监督微调后2.5分提高到RL主运行后的11.0分，用固定占位符或数字重采样的假样本替换工具输出会使RL检查点比监督检查点多损失3.2分和4.2分。两个重复的RL运行使工具带来的收益减少（分别减少0.9分和3.2分），通过两种模式的变化，且没有增加对返回输出的依赖；平均起来，这种额外的依赖与零没有区别。在单次运行中，答案轮次优先的自我蒸馏限制了搜索并逆转了工具带来的收益，而将搜索轮次的信用给它们对代理答案的支持会增加假阳性并降低AP。一个监督检测器在分布上定位得更好，MedGemma2 26B-A4B，在被后验答案读取者处理时，被NOVA更强。我们发布代码、数据、权重和轨迹。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Setup",
+  "paras": [
+   {
+    "en": "The input is one MRI slice resampled to 480×480 pixels (axial in training; NOVA mixes planes); the output is a JSON object whose box list holds at most ten boxes [x_1,y_1,x_2,y_2], each with a confidence in $$; an empty list reports no lesion. In tools mode the model may, in each of up to seven turns before answering, write a Python cell that runs on the slice as a float array with a NumPy subset and six helpers: crop statistics, a left-right comparison against the mirrored region, thresholded connected regions, intensity windows, line profiles, and a focal-anomaly helper that ranks blocks by contrast against a surrounding ring and against the mirrored block. In direct mode the model answers in one turn, from the same prompt minus the tool description.",
+    "zh": "输入是一个重采样的MRI切片，大小为480×480像素（训练时为轴向；NOVA混合切面）；输出是一个JSON对象，其box列表最多包含十个框 [x_1,y_1,x_2,y_2]，每个框都有一个置信度；空列表表示没有病灶。在工具模式下，模型可以在回答前最多七次迭代中，每次迭代写一个Python单元格，该单元格在作为浮点数组运行于切片上时，使用NumPy子集和六个辅助函数：裁剪统计信息、与镜像区域的左右比较、阈值连通区域、强度窗口、线剖面以及一个聚焦异常辅助函数，该辅助函数按对比度排名块相对于周围环和镜像块。在直接模式下，模型在一次迭代中回答，从相同的提示中除去工具描述。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Task, data and environment",
+    "zh": "任务、数据和环境"
+   },
+   {
+    "en": "Training objective and protocol",
+    "zh": "训练目标和协议"
+   },
+   {
+    "en": "Evaluation and tool-output interventions",
+    "zh": "评估和工具输出干预"
+   },
+   {
+    "en": "Statistical protocol",
+    "zh": "统计协议"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Three points follow. First, the tool benefit alone does not identify what RL changed: it rose in all three runs, for different reasons, and only the joint comparison of real, placeholder, sham and direct runs separated dependence on returned information from intrinsic or direct-mode changes.",
+   "zh": "三点结论。首先，工具效益本身并不能识别RL改变了什么：它在三次运行中都提高了，原因不同，只有将真实、占位符、假的和直接运行的比较结合起来，才能区分依赖于返回信息和内在或直接模式的变化。"
+  },
+  {
+   "en": "Weights, training data, test split, code and trajectories are public.11 1",
+   "zh": "权重、训练数据、测试分割、代码和轨迹公开。11 1"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Three points follow. First, the tool benefit alone does not identify what RL changed: it rose in all three runs, for different reasons, and only the joint comparison of real, placeholder, sham and direct runs separated dependence on returned information from intrinsic or direct-mode changes.",
+   "zh": "三点结论。首先，工具效益本身并不能识别RL改变了什么：它在三次运行中都提高了，原因不同，只有将真实、占位符、假对照和直接运行的比较结合起来，才能区分依赖于返回信息与内在或直接模式的变化。"
+  },
+  {
+   "en": "Weights, training data, test split, code and trajectories are public.11 1",
+   "zh": "权重、训练数据、测试分割、代码和轨迹公开。11 1"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "Task, training and headline result. (a) The agent reads one 2D MRI slice (radiological orientation; R marks the patient’s right), writes Python that runs on the pixel array and reads back numbers, for up to seven turns, then answers with boxes and confidences. The zoomed answer, on the test-split slice of Appendix Figure 5b, shows the released checkpoint’s boxes (solid) against the reference boxes (dashed): three lesions are matched and one is missed. (b) Training lineage. Answer distillation replaces the first 40-step outcome-RL phase, own-answer credit the second 25-step phase, and stage 2 adds 25 steps to outcome RL; the dashed box is outcome RL repeated at training seeds 11 and 12. Padlocks mark the nine models of the frozen evaluation (Table 1). (c) NOVA AP@0.3 of the same checkpoint without tools, with tool outputs replaced by a placeholder or a digit-resampled sham, and with real outputs. (d) Change against SFT in the tool benefit and in the real-minus-sham and real-minus-placeholder margins, with case-clustered 95% intervals; the three-run mean holds the checkpoints fixed.",
+  "imgs": [
+   "https://arxiv.org/html/2612.19153v1/fig_overview.png"
+  ],
+  "cap_zh": "任务、训练和headline结果。(a) 智能体读取一个2D MRI切片（放射学方向；R标记患者右侧），运行基于像素阵列的Python代码并读回数字，最多进行七轮回答，然后用框和置信度作答。测试分片附录图5b中的放大回答显示释放的检查点框（实线）与参考框（虚线）对比：有三个病灶匹配，一个被遗漏。(b) 训练 lineage。答案蒸馏取代了最初的40步结果-RL阶段，自己答案的信用取代了第二阶段的25步阶段，阶段2增加了25步的结果-RL阶段；虚线框是结果-RL在训练种子11和12重复的阶段。锁标记了冻结评估的九个模型（表1）。(c) NOVA AP@0.3在没有工具的情况下，工具输出用占位符或数字重采样假值替换，以及真实输出。(d) 工具带来的好处和真实值与假值、真实值与占位符之间的差异变化，按案例聚类的95%置信区间；三轮平均值固定了检查点。"
+ }
 }

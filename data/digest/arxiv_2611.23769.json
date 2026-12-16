@@ -3,26 +3,58 @@
  "t": "Keep the Reasoning, Read the Image: On-Demand Visual KV for Multi-Turn Reasoning VLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉问答",
-  "core": "ShelfKV 用 CPU 内存保留图像，每次解码时将最高得分的图像交换到最低得分的文本注意力槽",
+  "core": "ShelfKV 用 CPU 内存保留图像，每次解码时将最高得分的图像替换到最低得分的文本注意力槽",
   "gain": "在 GPU 内存匹配的情况下，提高 20.3 分",
   "kind": "分析研究"
  },
  "about": {
   "en": "Based on this finding, we propose ShelfKV, a training-free method that works on top of existing retention policies."
  },
- "abs_zh": "推理视觉-语言模型（VLMs）在回答问题前需要思考数千个token，保留策略通过修剪KV缓存来保持其经济性。我们发现这种修剪会牺牲多轮对话中的图像：图像和推理共享一个预算，因此推理的增长会挤出视觉信息。一个在第一轮问题中丢失8分的图表问题在第二轮推理后丢失24分。保护一个小的视觉储备免于被替换，可以恢复大部分损失，而将相同的槽位添加到共享预算中只能恢复较少。因此，图像缺乏保护，而不是容量。基于这一发现，我们提出ShelfKV，一种无需训练的方法，它建立在现有的保留策略之上。它将每个视觉条目保留在CPU内存中，并在每次解码步骤中，将当前查询得分最高的视觉条目交换到得分最低的文本条目的注意力槽中。图像永远不会被替换，但它只在被读取时占据注意力槽。我们在四个基准上评估了ShelfKV，其中三个是对话基准，使用了两种保留策略和两种推理VLMs。在对话中，它在匹配的GPU内存上将最强的现有策略DBTrimKV提高了多达20.3分，并且在DBTrimKV使用两倍内存时仍然领先8.7分。它还在这些设置中始终优于固定大小的视觉储备，而不会损害单独问题的准确性。这些结果表明，图像应该受到推理的保护，而只在需求时读取。",
- "contrib": [],
+ "abs_zh": "推理视觉-语言模型（VLMs）在回答问题前需要思考数千个token，保留策略通过修剪缓存来保持其经济性，随着推理的增长而修剪。我们发现这种修剪会牺牲多轮对话中的图像：图像和推理共享一个预算，因此增长中的推理会挤出视觉条目。一个在第一轮提问时丢失8分的图表问题在推理一轮后提问时会丢失24分。保护一个小的视觉储备免于被驱逐可以恢复大部分损失，而将相同的槽位添加到共享预算中则恢复得少得多。因此图像缺乏保护，而不是容量。基于这一发现，我们提出 ShelfKV，一种无需训练的方法，它建立在现有的保留策略之上。它将每个视觉条目保留在CPU内存中，并在每个解码步骤中将当前查询得分最高的视觉条目交换到得分最低的文本条目的注意力槽中。图像永远不会被驱逐，但它只在被读取时占据注意力槽。我们在四个基准上评估了 ShelfKV，其中三个是对话式的，使用了两种保留策略和两种推理VLMs。在对话中，它在匹配的GPU内存下将最强的现有策略DBTrimKV改进了20.3分，并且在DBTrimKV使用两倍内存时仍领先8.7分。它还在这些设置中始终优于固定大小的视觉储备，而不会损害单独问题的准确性。这些结果表明，图像应该在推理时受到保护，而在需要时才被读取。**(a) 第一轮：推理第二轮：保留策略第二轮：ShelfKV 左图显示了什么趋势？右图的最低y轴刻度是多少？右图的最低y轴刻度是多少？长推理0.40.20.40.2在推理过程中被删除保留0.40.20.4Shelf (CPU)从未被删除桌面 (GPU)被读取注意力读取按需停放0.2 第一次提问−8.3 vs. 全部在推理后−24.3 vs. 全部79.361.385.381.787.785.7准确性（%）（b）相同的问题和GPU内存DBTrimKVShelfKV相对于DBTrimKVFull cache **脚注：贡献相等。姓名按姓氏字母顺序列出。",
+ "contrib": [
+  {
+   "en": "We propose ShelfKV, a training-free method that keeps the image in CPU memory and reads it on demand.",
+   "zh": "我们提出 ShelfKV，一种无需训练的方法，该方法将图像保留在 CPU 内存中，并按需读取。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "The Reasoning Crowds Out the Image",
+  "paras": [
+   {
+    "en": "After a round of reasoning, the image is unchanged, but what the model can still read from its cache may not be. Under a fixed KV budget, generated text keeps entering the cache while visual entries may be evicted. We ask whether this competition harms follow-up answers, and whether the image needs more room or protection from the reasoning.",
+    "zh": "经过一轮推理后，图像本身并未改变，但模型仍可以从其缓存中读取的内容可能并不相同。在固定的KV预算下，生成的文本会不断进入缓存，而视觉内容可能会被移除。我们问这是否损害了后续的回答，以及图像是否需要更多的空间或保护以抵御推理。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "预备知识"
+   },
+   {
+    "en": "The image is evicted during reasoning",
+    "zh": "推理期间图像被驱逐"
+   },
+   {
+    "en": "Protection, not capacity",
+    "zh": "保护而非容量"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We studied what KV retention does to the image when a reasoning VLM continues a conversation. The image and the reasoning share one budget, so the growing reasoning crowds the visual entries out of the cache before a later question needs them. A small visual reserve that the policy cannot evict recovers most of this loss, more than the same slots in a shared budget. We then proposed ShelfKV, a training-free method that runs on top of existing retention policies.",
+   "zh": "我们研究了在推理的视觉-语言模型继续对话时，KV保留对图像的影响。图像和推理共享一个预算，因此推理的增长会挤出视觉条目进入缓存，直到后来的问题需要它们。一个小型的视觉储备，政策无法驱逐，能够恢复大部分这种损失，比共享预算中的相同槽位多。然后我们提出了ShelfKV，一种不需要训练的方法，它运行在现有保留策略之上。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "ShelfKV trades decoding time for GPU memory and does not reduce total memory: all visual KV stays in CPU memory, the prefill peak is unchanged, and each decoding step is slower. It also protects only the image: the host still deletes text for good, so with a weak host such as R-KV, ShelfKV stays far below the full cache. Protecting the image pays off only when a question needs regions that the earlier reasoning did not use.",
+   "zh": "ShelfKV 在解码时间上换取了GPU内存，并未减少总的内存使用：所有视觉KV都保留在CPU内存中，预填充峰值不变，每个解码步骤变慢。它也只保护图像：主机仍然会删除文本以保持整洁，因此在主机较弱的情况下，如R-KV，ShelfKV仍然远低于完全缓存。只保护图像只有在问题需要之前推理未使用的区域时才划算。"
+  }
+ ]
 }

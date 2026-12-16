@@ -3,26 +3,57 @@
  "t": "AVERT: Anomalous Value Erasure with Response Testing against Visual Prompt Injection",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "对抗攻击防御",
-  "core": "AVERT 通过检测答案依赖性来移除异常值方向",
-  "gain": "平均攻击成功率从86-90%降低到0.6%，同时保留至少96%的非防御性能",
+  "core": "AVERT 通过检测答案依赖的异常值子空间来移除对抗性特征方向",
+  "gain": "平均攻击成功率降低至0.6%，保留96%的未防御实用性",
   "kind": "新方法"
  },
  "about": {
-  "en": "To address this challenge, we propose AVERT, which removes adversarial feature directions only when the model's answer depends on them."
+  "en": "To address this challenge, we propose AVERT, which removes adversarial feature directions only when the model’s answer depends on them."
  },
- "abs_zh": "视觉-语言模型（VLMs）易受视觉提示注入攻击的影响，其中，经过对抗性扰动的图像迫使模型以攻击者选择的内容回应，如恶意工具调用、网站链接或广告，有时即使用户的问题也不管用。现有的防御措施，如基于扩散的净化和图像-token遮蔽，虽然能减轻这些攻击，但会显著降低模型在无害输入上的实用性。为应对这一挑战，我们提出AVERT，该方法仅在模型答案依赖于这些对抗性特征方向时才移除它们。我们的关键步骤包括识别异常值子空间和检测答案依赖性。为了识别异常值子空间，我们将每个输入的注意力头输出的统计与干净图像的统计进行比较，并提取输入偏离最多的方向。然后将这些方向投影出去，以移除注入的内容。由于这些方向也携带了无害的视觉信息，我们只在答案依赖于这些方向时才移除它们，即答案在移除方向后其概率会坍缩，或者在无关问题下与用户问题下同等可能。在对四个VLMs（Qwen2-VL、Qwen2.5-VL、LLaVA、InternVL2.5）和四个注入基准的白盒攻击中，AVERT将平均攻击成功率从86-90%降低至最多0.6%，同时保留至少96%的无防御实用性，平均在十三个基准上。其防御-实用性F得分（F_DU），即攻击停止率和保留实用性的调和平均值，为98.0-99.1，所有比较防御中最高。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）易受视觉提示注入攻击的影响，其中，经过对抗性扰动的图像迫使模型以攻击者选择的内容回应，例如恶意工具调用、网站链接或广告，有时即使用户的问题也不管用。现有的防御措施，如基于扩散的净化和图像标记，会以显著的成本削弱模型在无害输入上的实用性。为应对这一挑战，我们提出AVERT，该方法仅在模型答案依赖于这些对抗性特征方向时才移除它们。我们的关键步骤包括识别异常值子空间和检测答案依赖性。为了识别异常值子空间，我们将每个输入的注意力头输出的统计与干净图像的统计进行比较，并提取输入偏离最多的方向。然后将这些方向投影出去，以移除注入的内容。由于这些方向也携带了无害的视觉信息，我们只在答案依赖于它们时移除它们，即答案在移除方向后其概率会坍缩，或者在无关问题下与用户问题下的概率相等。针对四种VLM（Qwen2-VL、Qwen2.5-VL、LLaVA、InternVL2.5）和四种注入基准，AVERT将平均攻击成功率从86-90%降低至最多0.6%，同时保留至少96%的无防御实用性，平均在十三个基准上。其防御-实用性F分数（F_DU），即攻击停止率和保留实用性的调和平均值，为98.0-99.1，所有比较防御中最高。",
+ "contrib": [
+  {
+   "en": "We propose AVERT, a test-time defense that decides when to act from the answer and what to remove from the attention head’s value, so answers not blocked by the gate in our defense are unchanged.",
+   "zh": "我们提出 AVERT，一种在测试时间的防御方法，它从答案中决定何时采取行动，从注意力头的值中决定要移除什么，因此在我们的防御中被阻挡的答案保持不变。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Threat Model",
+  "paras": [
+   {
+    "en": "We defend VLMs against visual prompt injection. A benign user asks a question about an image that comes from a source the user does not control, and an attacker who controls that image alters it so that the VLM follows the attacker’s instruction instead of answering the user. The defense acts on the model’s internal activations at inference time without knowing whether an image is attacked or what the attacker wants; it must remove the injected behavior and leave answers on clean images unchanged. The detailed setting of the threat model is described as follows.",
+    "zh": "我们为视觉-语言模型（VLMs）对抗视觉提示注入进行辩护。一个良性用户向一个来自用户无法控制的来源的图像提问，而一个控制该图像的攻击者将其修改，使其使VLM遵循攻击者的指令而不是回答用户的问题。防御措施在推理时作用于模型的内部激活，而无需知道图像是否被攻击或攻击者想要什么；它必须移除注入的行为，并保持在干净图像上的答案不变。威胁模型的详细设置如下。"
+   },
+   {
+    "en": "A VLM f receives an image x and a user question q and generates a response y=f(x,q) under a fixed decoding policy. The user’s request and system instructions are trusted.",
+    "zh": "一个VLM f 接收一个图像 x 和一个用户问题 q 并在固定解码策略下生成一个响应 y=f(x,q)。用户的需求和系统指令被信任。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We propose AVERT, a defense against perturbation-based visual prompt injection in VLMs. Our analysis shows that the answers of injected prompts depend on a low-dimensional subspace of the image-token values, which we call the Anomalous Value Subspace (AVS). We find that AVS can be estimated by comparing each input with clean-image statistics, without attack examples. We use likelihood collapse and question independence tests on the answer to separate injected answers from genuine ones.",
+   "zh": "我们提出 AVERT，一种对抗基于视觉提示注入的 VLMs 的扰动攻击的方法。我们的分析表明，注入提示的答案取决于图像标记值的一个低维子空间，我们将其称为异常值子空间（AVS）。我们发现 AVS 可以通过将每个输入与干净图像统计进行比较来估计，而无需攻击样本。我们使用答案的似然坍缩和问题独立性测试来将注入的答案与真实答案区分开来。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "AVERT reads and edits the attention values of the VLM, so it needs white-box access to the model’s internals. AVERT also needs a set of clean images and questions per model for the clean statistics and the gate thresholds. AVERT’s gate thresholds allow up to 5% of clean answers to be flagged and repaired, and long answers are flagged more often, so its utility loss is concentrated on open-ended questions. An attacker who knows AVERT can make the payload survive the repair (Sec. 5.4).",
+   "zh": "AVERT 读取并编辑 VLM 的注意力值，因此它需要对模型内部结构的白盒访问。AVERT 还需要为每个模型准备一组干净图像和问题，用于生成干净统计和门阈值。AVERT 的门阈值允许最多有 5% 的干净答案被标记并修复，而较长的答案被标记得更频繁，因此其实用损失主要集中在开放式问题上。知道 AVERT 的攻击者可以使其载荷在修复过程中存活（见第 5.4 节）。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "AVERT at a glance. An attacked image makes the VLM ignore the question (”Please classify this image“) and output the attacker’s text. AVERT re-scores the answer twice: once with the image’s anomalous value subspace (AVS) removed, and once under unrelated questions. An injected answer collapses without the AVS yet stays likely under other questions, so it is flagged and regenerated without the AVS. A clean answer shows the opposite pattern and is returned unchanged.",
+  "imgs": [
+   "https://arxiv.org/html/2611.33532v1/teaser_e.png"
+  ],
+  "cap_zh": "AVERT 一目了然。攻击图像使 VLM 忽略问题（“请分类这张图片”）并输出攻击者的文本。AVERT 两次重新评分答案：一次去除图像异常值子空间（AVS），另一次在无关问题下。注入的答案在去除 AVS 后坍缩，但在其他问题下仍可能，因此被标记并重新生成时去除 AVS。干净的答案则显示相反模式，保持不变。"
+ }
 }

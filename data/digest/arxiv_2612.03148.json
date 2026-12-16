@@ -3,26 +3,102 @@
  "t": "VLA-ED: View-Level Asymmetric Environmental Change Detection via Adaptive Gaussian Splatting and Probabilistic Mask Learning",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "环境变化检测",
-  "core": "VLA-ED 使用 3D Gaussian Splatting，先重建参考场景，再学习删除掩码，最后重建剩余添加，通过相机特定目标优化掩码参数",
-  "gain": "在场景级评估协议下提升平均 mIoU，保持竞争力 F1，尤其在大视角变化场景中表现更好",
-  "kind": "分析研究"
+  "core": "VLA-ED 使用 3D Gaussian Splatting，学习删除掩码，再重建剩余添加",
+  "gain": "提升 mIoU，保持 F1 竞争力",
+  "kind": "新方法"
  },
  "about": {
-  "en": "We present VLA-ED(\\textbf{V}iew-\\textbf{L}evel \\textbf{A}symmetric \\textbf{E}nvironmental \\textbf{D}etection), a 3D Gaussian Splatting based framework that formulates change detection as an asymmetric decomposition problem."
+  "en": "We present VLA-ED(View-Level Asymmetric Environmental Detection), a 3D Gaussian Splatting based framework that formulates change detection as an asymmetric decomposition problem."
  },
- "abs_zh": "多视图环境变化检测具有挑战性，因为视角变化引入了严重的投影模糊，并且直接的2D比较不可靠。现有方法要么依赖于视角敏感的图像差异，要么将所有场景变化联合建模，这通常会将删除和添加线索交织在一起。我们提出了一种基于3D高斯抽样框架VLA-ED（\\textbf{V}iew-\\textbf{L}evel \\textbf{A}symmetric \\textbf{E}nvironmental \\textbf{D}etection），将变化检测问题表述为不对称分解问题。该方法首先从之前的视图重建参考场景，然后在锚定的参考表示上学习删除掩码，最后从观测后的视图重建剩余添加。为了实现多视图一致的变化定位，我们在3D高斯中附加上可学习的掩码参数，并使用与相机特定目标优化它们，以分离重建保真监督与变化寻求监督。我们进一步使用保守的双线索修剪来抑制不可靠的变化原语。在PASLCD上的实验表明，VLA-ED在采用的场景级评估协议下提高了平均mIoU，同时保持了竞争力的F1值，特别是在视角变化较大的场景中特别明显。这些结果表明不对称的3D分解对于姿态无关的环境变化检测是一个有用的方向。",
- "contrib": [],
+ "abs_zh": "多视点环境变化检测具有挑战性，因为视角变化引入了严重的投影模糊，并且直接的二维比较不可靠。现有方法要么依赖于视角敏感的图像差异，要么将所有场景变化联合建模，这通常会将删除和添加线索混在一起。我们提出了一种基于3D高斯填充的框架VLA-ED（View-Level Asymmetric Environmental Detection），将变化检测问题表述为一个不对称分解问题。该方法首先从之前的视图中重建一个参考场景，然后在锚定的参考表示上学习删除掩码，最后从之后的状态观察中重建剩余的添加。为了实现多视点一致的变化定位，我们在3D高斯中附加了可学习的掩码参数，并使用与相机特定目标优化它们，以将重建保真度监督与变化寻求监督区分开来。此外，我们还使用保守的双线索修剪来抑制不可靠的变化原语。在PASLCD上的实验表明，VLA-ED在采用的场景级评估协议下提高了平均mIoU，同时保持了有竞争力的F1值，特别是在视角变化较大的场景中特别明显。这些结果表明，不对称的3D分解对于姿态无关的环境变化检测是一个有用的方向。",
+ "contrib": [
+  {
+   "en": "a View-Level Asymmetric Decomposition Framework: a \"deletion-first\" paradigm that first leverages the reference scene to precisely identify deleted components, simplifying the subsequent task of modeling newly added objects from novel viewpoints.",
+   "zh": "一种视图级不对称分解框架：一种“先删除后添加”的范式，首先利用参考场景精确识别被删除的组件，简化从新视角建模新增物体的后续任务。"
+  },
+  {
+   "en": "Dual-Parameter Gaussian Segmentation: the spatial-appearance parameterization introduced above, optimized through multi-view consistent differentiable rendering and combined via conservative AND-logic thresholding (both alpha_ndel>0.5 and f_ndel>0.5) to prune only high-confidence changed Gaussians while preserving 3D geometric integrity.",
+   "zh": "双参数高斯分割：上述引入的空间-外观参数化通过多视图一致的可微渲染进行优化，并通过保守的AND逻辑阈值相结合（即alpha_ndel>0.5和f_ndel>0.5）仅保留高置信度变化的高斯，同时保留3D几何完整性。"
+  },
+  {
+   "en": "Disentangled Multi-Stage Optimization with Asymmetric Camera-Losses: a training protocol that sequentially learns deletion masks, added geometry, and addition masks, with a camera-aware loss design that prevents gradient conflicts between before-state and after-state cameras.",
+   "zh": "解耦多阶段优化与不对称相机损失：一种逐步学习删除掩码、添加几何体和添加掩码的训练协议，以及一种相机感知损失设计，以防止在前状态和后状态相机之间的梯度冲突。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We focus on multi-view environmental change detection where a 3D scene undergoes discrete semantic changes between two temporal states. Let denote the set of calibrated \"before\" images with known camera poses C_before, and the corresponding \"after\" images with poses C_after. Typically, N_c≈M_c~40-50 images per temporal state.",
+    "zh": "本文关注多视角环境变化检测任务，其中三维场景在两个时间状态之间经历离散的语义变化。令表示具有已知相机姿态的“之前”图像的集合C_before，以及对应的“之后”图像的集合C_after。通常，每个时间状态包含大约N_c≈M_c~40-50张图像。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Setup and Definitions",
+    "zh": "问题设定与定义"
+   },
+   {
+    "en": "Framework Overview",
+    "zh": "框架概述"
+   },
+   {
+    "en": "Reference Scene Construction",
+    "zh": "参考场景构建"
+   },
+   {
+    "en": "Asymmetric Change Decomposition",
+    "zh": "不对称变化分解"
+   },
+   {
+    "en": "Deletion Learning via Dual-Parameter Parameterization",
+    "zh": "通过双参数参数化进行删除学习"
+   },
+   {
+    "en": "Addition Learning via Residual Reconstruction",
+    "zh": "通过残差重建的添加学习"
+   },
+   {
+    "en": "Consistent Mask Prediction and Gaussian Segmentation",
+    "zh": "一致遮罩预测与高斯分割"
+   },
+   {
+    "en": "Inference - Unified Change Prediction",
+    "zh": "推理 - 统一变化预测"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "VLA-ED’s gains stem from three design choices. First, single-parameter predictions are ambiguous—a low value may mean geometric conservation, poor appearance match, or a weak training signal—so we require consensus between spatial ( alpha_ndel) and appearance ( f_ndel) cues via AND-logic thresholding (Eq. 12).",
+   "zh": "VLA-ED的提升源于三个设计选择。首先，单参数预测是模棱两可的——低值可能意味着几何保真度差、外观匹配不佳或训练信号弱——因此，我们通过AND逻辑阈值化（式12）要求空间（alpha_ndel）和外观（f_ndel）线索的一致性。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "VLA-ED targets discrete, rigid changes rather than continuous deformation, remains sensitive to strong illumination shifts and non-stationary reflections, and incurs non-trivial offline training cost—directions we leave to future work.",
+   "zh": "VLA-ED针对的是离散、刚性的变化而非连续的变形，仍然对强光照变化和非稳态反射敏感，并且需要非 trivial 的离线训练成本——这些方向留待未来工作探讨。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "VLA-ED Overview. The pipeline has three stages, namely reference reconstruction from before-state views, asymmetric deletion/addition learning with camera-aware objectives, and final mask fusion for inference. This design enforces 3D geometric consistency for multi-view change localization.",
+  "imgs": [
+   "https://arxiv.org/html/2612.03148v1/overview.png"
+  ],
+  "cap_zh": "VLA-ED 概览。该管道分为三个阶段，即从之前状态视图重建参考模型、使用相机感知目标的不对称删除/添加学习，以及最终融合掩码用于推理。这种设计确保了多视图变化定位的三维几何一致性。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Conceptual Illustration of Asymmetric Change Detection. Under viewpoint changes, the same scene contains both deletion and addition. VLA-ED uses a deletion-first pipeline—reference reconstruction, deletion localization, and addition modeling—to decouple change types, while explicitly segmenting deleted and newly added objects with reduced cross-view projection ambiguity.",
+  "imgs": [
+   "https://arxiv.org/html/2612.03148v1/intro.png"
+  ],
+  "cap_zh": "基于视角变化的不对称变化检测概念示意图。在视角变化下，同一场景中包含删除和添加。VLA-ED采用先删除后添加的流水线——参考重建、删除定位和添加建模——来解耦变化类型，并通过减少跨视图投影模糊性来明确地分割删除和新添加的对象。"
+ }
 }

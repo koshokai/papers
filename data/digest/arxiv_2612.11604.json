@@ -3,26 +3,74 @@
  "t": "AnyContrast: Representing Anything with General-Purpose Contrastive Supervision",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "多模态检索",
-  "core": "AnyContrast 用 Mixture-of-Experts (MoE) 结构，根据每个任务的指令进行对比学习，统一处理检索和决策任务",
+  "core": "AnyContrast 用 Mixture-of-Experts (MoE) 做任务依赖的对比学习，再通过调整损失和负样本适应每个任务的标签结构",
   "gain": "在多个基准测试中达到最先进的结果",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce AnyContrast, a general-purpose Mixture-of-Experts (MoE) embedder that, following the instruction of each task, unifies bi-encoder retrieval and Jev-style decision making (choosing among options listed in the prompt)."
  },
- "abs_zh": "近期的通用多模态嵌入（UME）模型已经将表示学习扩展到多样且遵循指令的检索任务中。然而，现有的模型仍然表现出专长性：它们依赖于每个任务固定的指令，并在某些基准和指令上表现良好，而在其他任务上则落后。我们提出 AnyContrast，一种通用的混合专家（MoE）嵌入器，它遵循每个任务的指令，将双向编码器检索和Jev风格的决策制定（从提示中列出选项中选择）统一起来。由于任务在标签结构和批次内假阴性率上差异很大，单一的损失加上均匀的负样本不适合统一训练；我们的任务依赖对比学习适应每个任务的标签结构。仅使用38M样本训练的AnyContrast在广泛的基准测试中实现了最先进的或竞争性结果，包括多模态和文本检索（MMEB-V2，MMEB-V3，MTEB，MVEB，RTEB，MRMR），世界模型，视觉-语言-行动（VLA）和细粒度视觉任务（如物体干预，机器人序列和掩码块检索），以及Jev风格的决策制定（JEVBench，MMLU-Pro，MMMU-Pro）。",
- "contrib": [],
+ "abs_zh": "近期的通用多模态嵌入（UME）模型已将表示学习扩展到多样且遵循指令的检索任务中。然而，现有模型仍然表现出专长性：它们依赖于每个任务固定的指令，并在某些基准和指令上表现良好，而在其他任务上则落后。我们提出 AnyContrast，一种通用的混合专家（MoE）嵌入器，它遵循每个任务的指令，将双编码器检索和Jev风格的决策制定（从提示中列出选项中选择）统一起来。由于任务在标签结构和批次内假阴性率方面差异很大，单一的损失加上均匀的负样本不适合统一训练；我们的任务依赖对比学习适应每个任务的标签结构。仅使用38M样本训练的AnyContrast在广泛的基准测试套件中实现了最先进的或竞争性结果，包括多模态和文本检索（MMEB-V2，MMEB-V3，MTEB，MVEB，RTEB，MRMR），世界模型，视觉-语言-行动（VLA）和细粒度视觉任务（如物体干预，机器人序列和掩码块检索），以及Jev风格的决策制定（JEVBench，MMLU-Pro，MMMU-Pro）。",
+ "contrib": [
+  {
+   "en": "AnyContrast, one embedder for open-corpus retrieval and Jev-style decision making (Secs. 3–4).",
+   "zh": "AnyContrast，一个用于开放语料库检索和Jev风格决策的嵌入器（Secs. 3–4）。"
+  },
+  {
+   "en": "Task-dependent contrastive learning with instruction pools and listwise queries (Sec. 3).",
+   "zh": "任务依赖的对比学习 with 指令池和列表wise查询 (Sec. 3)"
+  },
+  {
+   "en": "State-of-the-art or competitive results (Fig. 1, Sec. 5): among compared models of about 2–3B active parameters, AnyContrast-A3B leads eight of nine benchmark suites, all seven held-out world-model, VLA and fine-grained visual test sets and most decision benchmarks; under unseen instruction paraphrases, AnyContrast keeps its mean score, while WeMM-Emb-2B loses 2.73 points (14 tasks) and BToks-2B 4.15 points (12 MMEB tasks).",
+   "zh": "最先进的或竞争性结果（图1、第5节）：在约2–3B个活跃参数的比较模型中，AnyContrast-A3B在九个基准套件中领先八套，所有七个保留的世界模型、VLA和细粒度视觉测试集以及大多数决策基准；在未见过的指令同义句下，AnyContrast保持其平均得分，而WeMM-Emb-2B损失2.73分（14任务），BToks-2B损失4.15分（12个MMEB任务）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "AnyContrast",
+  "paras": [
+   {
+    "en": "To support both open-corpus retrieval and decisions over listed options with one model, AnyContrast frames both as ranking independently embedded candidates for a query (Fig. 2). Formally, a query q=(iota,x,A) pairs a task instruction iota with an input x (text, image, video, document page or GUI screenshot) and a possibly empty list of options A. An encoder e_theta maps queries and candidates to unit vectors. Given a candidate set K(q), inference selects",
+    "zh": "为了支持既开放语料库检索又对列出选项进行决策，AnyContrast 将两者都视为独立嵌入查询候选人的排名（图 2）。形式上，一个查询 q=(iota,x,A) 包括一个任务指令 iota 与一个输入 x（文本、图像、视频、文档页面或 GUI 截图）以及可能为空的选项列表 A。编码器 e_θ 将查询和候选者映射到单位向量。给定一个候选集 K(q)，推理选择"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Unified Formulation",
+    "zh": "统一形式化"
+   },
+   {
+    "en": "Task-Dependent Contrastive Learning",
+    "zh": "任务依赖的对比学习"
+   },
+   {
+    "en": "Varied Instructions and Query Formats",
+    "zh": "多种指令和查询格式"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We introduced AnyContrast, a sparse MoE embedder that unifies open-corpus retrieval and Jev-style decision making through task-dependent contrastive learning, diverse instruction pools, and listwise query formatting. Among models with 2–3B active parameters, AnyContrast-A3B leads on most evaluation suites and decision benchmarks, outperforms all baselines across our held-out perception and embodied test sets, and preserves its accuracy under unseen instruction paraphrases.",
+   "zh": "我们提出了一种名为AnyContrast的稀疏MoE嵌入器，通过任务依赖的对比学习、多样化的指令池和列表式查询格式，将开放语料库检索和Jev风格的决策制定统一起来。在具有2–3B个活跃参数的模型中，AnyContrast-A3B在大多数评估套件和决策基准上表现最佳，其在我们保留的感知和嵌入测试集上超越了所有基线，且在未见过的指令变体下也能保持其准确性。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Extending this robustness to arbitrary, open-ended user prompts remains future work.",
+   "zh": "将这种鲁棒性扩展到任意、开放-ended的用户提示仍为未来工作。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of AnyContrast. One general-purpose sparse MoE embedder serves open-corpus retrieval, closed-set retrieval, and Jev-style decision making across a wide variety of tasks by ranking independently embedded candidates.",
+  "imgs": [
+   "https://arxiv.org/html/2612.11604v1/fig_arch.png"
+  ],
+  "cap_zh": "AnyContrast概览。一种通用的稀疏MoE嵌入器服务于开放语料库检索、封闭集检索以及Jev风格的决策制定，能够在多种任务中通过排名独立嵌入的候选者来完成。"
+ }
 }

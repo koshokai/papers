@@ -3,26 +3,78 @@
  "t": "StreamingTOM: Streaming Token Compression for Efficient Video Understanding",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频理解",
-  "core": "StreamingTOM 用因果时间压缩和在线量化内存，通过预填充预算和在线检索，实现视频理解的实时性",
+  "core": "StreamingTOM 用因果时间压缩和在线量化内存，处理和存储视频帧中的视觉令牌，压缩 kv-cache",
   "gain": "15.7x kv-cache 压缩比，2x 更快的 TTFT",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce StreamingTOM, a training-free, plug-and-play two-stage framework that addresses both pre-LLM and post-LLM bottlenecks."
  },
- "abs_zh": "不同于离线处理，流式视频的视觉-语言模型面临两个基本限制：因果性和累积性。因果性阻止访问未来帧，而离线方法可以利用，累积性导致令牌无界增长，造成效率瓶颈。然而，现有的方法仅调节LLM后的kv缓存，而未改变昂贵的预LLM预填充。我们提出StreamingTOM，一种无需训练的、即插即用的两阶段框架，解决了预LLM和后LLM的瓶颈问题。因果性时间减少固定每个帧的预算，并基于相邻帧的变化和令牌的可感知性选择令牌，大幅减少每个帧的预填充成本，仅处理视觉令牌的紧凑子集，确保预测的延迟。在线量化内存以4位格式存储令牌，按需检索相关组，并进行去量化，无论流的长度如何，保持活跃的kv缓存有界。实验表明，我们的方法实现了15.7倍的kv缓存压缩比；与先前的SOTA（LiveVLM）相比，它提供了1.2倍更低的峰值内存和2倍更快的TTFT。StreamingTOM在无需训练的方法中实现了最先进的准确性，平均在离线基准上为63.8%，在RVS上为55.8%的准确性和3.7分。这些结果表明，通过有界活跃内存实现实时流式视频理解是可行的，无需模型重新训练。",
- "contrib": [],
+ "abs_zh": "不同于离线处理，流式视频的视觉-语言模型面临两个基本限制：因果性和累积性。因果性阻止访问离线方法利用的未来帧，而累积性导致令牌无限制增长，从而造成效率瓶颈。然而，现有的方法仅调节LLM kv缓存后的部分，而预训练后的填充量保持不变。我们提出StreamingTOM，这是一种无训练、即插即用的两阶段框架，能够解决预训练后的瓶颈和后LLM的瓶颈问题。因果性时间减少施加每帧预算，并基于相邻帧的变化和令牌的显要性选择令牌，大幅减少每帧的预填充成本，仅处理视觉令牌的紧凑子集，确保预测的延迟。在线量化内存以4位格式存储令牌，按需检索相关组，并进行去量化，无论流的长度如何，保持活跃的kv缓存有界。实验表明，我们的方法实现了15.7×的kv缓存压缩比；与先前的SOTA（LiveVLM）相比，它提供了1.2×更低的峰值内存和2×更快的TTFT。StreamingTOM在无训练方法中实现了最先进的准确性，平均在离线基准上为63.8%，在RVS上为55.8%的准确性和3.7分。这些结果表明，通过无模型重新训练实现实时流式视频的理解和有界活跃内存是可行的。",
+ "contrib": [
+  {
+   "en": "We propose StreamingTOM, a training-free framework that reduces visual tokens before the LLM for streaming video understanding.",
+   "zh": "我们提出 StreamingTOM，一个无需训练的框架，用于在LLM之前减少流视频理解中的视觉标记。"
+  },
+  {
+   "en": "We introduce strictly causal pre-LLM token reduction for streaming video understanding, reducing prefill complexity from O(tNLd2) to O(tGLd2) through a fixed per-frame budget G that ensures predictable latency.",
+   "zh": "我们提出严格因果预-LLM token 减少方法，用于流式视频理解，通过固定每帧预算 G，将预填充复杂度从 O(tNLd2) 降低到 O(tGLd2)，从而确保可预测的延迟。"
+  },
+  {
+   "en": "We propose StreamingTOM, a training-free two-stage framework unified by a frame-aligned group abstraction of G tokens that coordinates CTR for pre-LLM compression with OQM for bounded post-LLM memory, ensuring temporal coherence across compression and retrieval.",
+   "zh": "我们提出 StreamingTOM，一个统一了由 G 个帧对齐抽象的 G 模块组成的两阶段训练无需求框架，该框架协调预-LLM 压缩的 CTR 与有界后-LLM 内存的 OQM，确保了压缩与检索之间的时空一致性。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Streaming video understanding must operate under strict causality when processing an unbounded stream, the system can only access past frames V_≤t while remaining prepared for arbitrary future queries within bounded memory M. This constraint rules out iterative refinement or retrospective reprocessing, since both rely on unavailable future information; instead, each frame must be processed in a single pass and finalized immediately. In this context, most training-free streaming adaptations of VLMs adopt kv-cache reuse, leveraging the causal transformer decoder to realize the efficient paradigm of “process once, reuse many”.",
+    "zh": "视频流理解在处理无界流时必须遵循严格的因果性，系统只能访问时间戳≤t之前的帧V_≤t，同时准备好在有限的内存M中处理任意未来的查询。这一约束排除了迭代精炼或回顾性重处理，因为两者都依赖于不可用的未来信息；相反，每一帧必须在单次处理后立即完成。在这种背景下，大多数无训练流适应的VLMs采用kv缓存重用，利用因果变换器解码器实现“一次性处理，多次重用”的高效范式。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminary",
+    "zh": "初步"
+   },
+   {
+    "en": "Our Method: StreamingTOM",
+    "zh": "我们的方法：StreamingTOM"
+   },
+   {
+    "en": "Causal Temporal Reduction (CTR)",
+    "zh": "因果时间减少（CTR）"
+   },
+   {
+    "en": "Online Quantized Memory (OQM)",
+    "zh": "在线量化记忆（OQM）"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "This paper presents StreamingTOM, the first training-free framework to perform pre-LLM token reduction for streaming video understanding. Unlike existing methods that only manage post-LLM kv-cache, StreamingTOM addresses pre-LLM computation and post-LLM memory bottlenecks through a unified two-stage design. CTR enforces strict causality with a fixed per-frame budget, reducing prefill complexity, while OQM bounds post-LLM memory through 4-bit quantization and retrieval.",
+   "zh": "本文提出 StreamingTOM，这是第一个无需训练的框架，用于执行预LLM token的流视频理解预处理。不同于现有的仅管理LLM kv缓存后端的方法，StreamingTOM通过统一的两阶段设计来解决预LLM计算和LLM后端内存瓶颈问题。CTR通过固定每帧预算来严格保证因果关系，从而减少预填充复杂性，而OQM通过4位量化和检索来限制LLM后端内存。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Despite the compression and efficiency gains achieved in a training-free setting, the underlying multimodal backbone fundamentally constrains the overall performance of StreamingTOM. Compression or memory management algorithms alone cannot resolve intrinsic limitations regarding fine-grained perception or long-range reasoning. Adopting stronger or task-adapted backbones would directly raise the performance ceiling, making the joint tuning of the backbone with CTR and OQM a logical extension.",
+   "zh": "尽管在无训练设置中实现了压缩和效率提升，但 StreamingTOM 的基础多模态主干仍然从根本上限制了其整体性能。仅依靠压缩或内存管理算法无法解决关于细粒度感知或长距离推理的内在限制。采用更强或任务适应型主干将直接提高性能上限，主干与CTR和OQM的联合调优成为合乎逻辑的扩展。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of the StreamingTOM architecture. The framework consists of two coordinated pipelines. The vision pipeline encodes each frame and applies Causal Temporal Reduction to condense redundant tokens into compact groups, which are written to an online memory for reuse. The query pipeline processes questions and drives the decoder to interact with the memory through Online Quantized Memory, which stores groups at 4-bit precision, retrieves at most $k$ groups on demand, and dequantizes them for efficient generation.",
+  "imgs": [
+   "https://arxiv.org/html/2510.18269v2/Method.png"
+  ],
+  "cap_zh": "StreamingTOM 架构概述。该框架由两个协调的管道组成。视觉管道将每帧编码，并应用因果时间缩减来压缩冗余标记为紧凑的组，这些组被写入在线内存以供重用。查询管道处理问题并驱动解码器通过在线量化内存与内存交互，该内存以4位精度存储组，按需最多检索k个组，并对其进行去量化以实现高效的生成。"
+ }
 }

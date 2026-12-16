@@ -3,26 +3,86 @@
  "t": "AVIS: Adaptive Test-Time Scaling for Vision–Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言模型推理优化",
-  "core": "AVIS 通过自适应视觉推理缩放实现 VCS 和 VRS，使用 KDV 去除冗余视觉标记和学习难度预测器选择推理轮次数",
-  "gain": "在多个基准测试中提高准确度-计算权衡，保持低计算和延迟",
+  "core": "AVIS 通过自适应视觉推理缩放实现视觉上下文缩放和视觉推理缩放",
+  "gain": "在多个基准测试中提高准确性和计算效率",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce Adaptive Visual Inference Scaling (AVIS), a lightweight policy that adapts both VCS and VRS per query."
  },
- "abs_zh": "现代视觉-语言模型（VLMs）受益于链式思维提示和测试时间缩放，但这些收益往往因大量视觉上下文和长解码链而带来高昂的推理成本。我们通过两个耦合轴来审视这一成本：视觉上下文缩放（VCS），控制向语言模型传递多少视觉证据；视觉推理缩放（VRS），控制推理时间推理搜索的多少。现有方法通常一次优化一个轴，对这些轴上的计算量联合分配探索不足。我们引入了适应性视觉推理缩放（AVIS），一种轻量级策略，该策略针对每个查询同时适应VCS和VRS。AVIS通过关键多样性视觉（KDV）剪枝实现VCS，这是一种无需训练的O(N)基于关键的规则，用于在预填充之前去除冗余的视觉标记，并通过适应性自我一致性实现VRS，使用学习的难度预测器选择推理滚轮的数量。AVIS部署友好，兼容共享预填充推理，其中所有滚轮都重用单一预填充传递和KV缓存。在多样化的图像和视频推理基准上，AVIS相对于仅使用VCS和仅使用VRS的基线提高了准确度-计算权衡，并在顶上RL后训练的VLMs时保持计算和延迟低效。",
- "contrib": [],
+ "abs_zh": "现代视觉-语言模型（VLMs）受益于链式思维提示和测试时的扩展，但这些收益往往因大量视觉上下文和长解码链而带来高昂的推理成本。我们通过两个耦合轴来审视这一成本：视觉上下文扩展（VCS），控制向语言模型传递多少视觉证据；视觉推理扩展（VRS），控制推理时多少推理搜索工作被执行。现有方法通常一次优化一个轴，而对这些轴之间的计算资源分配探索不足。我们引入了适应性视觉推理扩展（AVIS），一种轻量级策略，该策略针对每个查询同时适应VCS和VRS。AVIS通过关键多样性视觉（KDV）剪枝实现VCS，这是一种无需训练的O(N)键基规则，用于在预填充前去除冗余视觉标记，同时实现VRS通过自适应自一致性，使用学习的难度预测器选择推理滚轮的数量。AVIS部署友好，兼容共享预填充推理，其中所有滚轮都使用单一预填充传递和KV缓存。在多样图像和视频推理基准上，AVIS相对于仅使用VCS和仅使用VRS的基线提高了准确度-计算权衡，并在顶上使用强化学习后训练的VLMs时保持计算和延迟低。项目页面：https://avis-vlm.github.io/",
+ "contrib": [
+  {
+   "en": "We present Adaptive Visual Inference Scaling (AVIS), a lightweight, sample-dependent policy for test-time compute allocation in VLMsf.",
+   "zh": "我们提出 Adaptive Visual Inference Scaling (AVIS)，一种轻量级且依赖样本的测试时间计算分配策略，适用于 VLMsf。"
+  },
+  {
+   "en": "We introduce a unified view of VLM inference along two coupled axes, Visual Context Scaling (VCS) and Visual Reasoning Scaling (VRS), and characterize their interaction and trade-offs.",
+   "zh": "我们提出了一种统一的视角，即在视觉上下文缩放（VCS）和视觉推理缩放（VRS）这两个耦合轴上进行VLMI推理，并描述了它们的相互作用和权衡。"
+  },
+  {
+   "en": "We propose AVIS, a lightweight policy that adaptively prunes redundant visual context and scales reasoning search, enabling sample-dependent compute allocation.",
+   "zh": "我们提出 AVIS，一种轻量级策略，能够自适应地修剪冗余的视觉上下文，并调整推理搜索的规模，从而实现样本依赖的计算分配。"
+  },
+  {
+   "en": "We introduce KDV, a training-free O(N) visual token pruning rule for VCS, together with a lightweight difficulty predictor for VRS.",
+   "zh": "我们提出了一种名为KDV的训练自由的O(N)视觉标记修剪规则，用于VCS，同时提供了一种轻量级的难度预测器用于VRS。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Problem Setup",
+  "paras": [
+   {
+    "en": "We consider a multimodal query x=(I,Q), where I is an image or video and Q is a textual prompt. A VLM encodes I into visual embeddings E_vinRn_v×d and tokenizes Q into text embeddings E_qinRn_q×d. Conditioned on this multimodal prefix, the language model generates y~P_phi(·mid I,Q), which may include reasoning tokens and a final answer a(y).",
+    "zh": "我们考虑一个多模态查询 x=(I,Q)，其中 I 是一张图像或视频，Q 是一个文本提示。一个 VLM 将 I 编码为视觉嵌入 E_v∈Rn_v×d，将 Q 分词为文本嵌入 E_q∈Rn_q×d。在该多模态前缀的条件下，语言模型生成 y~P_phi(·mid I,Q)，可能包括推理标记和最终答案 a(y)。"
+   },
+   {
+    "en": "At test time, inference compute is spent in three places: (i) the vision encoder forward pass, (ii) a prefill pass over the multimodal prefix that builds the KV cache, and (iii) autoregressive decoding. We focus on two sample-dependent inference levers that govern this cost: VCS, which controls how much visual evidence is passed to the language model, and VRS, which controls how much inference-time reasoning search is performed.",
+    "zh": "测试时，推理计算花费在三个地方：(i) 视觉编码器前向传播、(ii) 多模态前缀上的预填充过一遍以构建KV缓存、(iii) 自回归解码。我们关注两个依赖于样本的推理杠杆，以控制这一成本：VCS，控制向语言模型传递多少视觉证据，以及VRS，控制在推理时执行多少推理时间的推理搜索。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Adaptive Compute Objective",
+    "zh": "适应性计算目标"
+   },
+   {
+    "en": "Visual Context Scaling",
+    "zh": "视觉上下文放大"
+   },
+   {
+    "en": "Visual Reasoning Scaling",
+    "zh": "视觉推理放大"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We studied adaptive visual reasoning in VLM inference through the joint allocation of visual context and reasoning compute. We introduced AVIS, a deployment-friendly policy that prunes visual context with lightweight KDV and reallocates the saved compute to parallel self-consistency via a difficulty-aware rollout selector.",
+   "zh": "我们通过联合分配视觉上下文和推理计算，研究了在VLM推理中的自适应视觉推理。我们提出了一种部署友好的策略AVIS，通过轻量级KDV修剪视觉上下文，并通过一个难度感知的滚动生成选择器重新分配保存的计算资源，以实现并行自我一致性。"
+  },
+  {
+   "en": "AVIS is a first instantiation of adaptive VCS–VRS allocation. Predicting per-sample difficulty is itself a challenging problem, which we do not claim to solve fully.",
+   "zh": "AVIS 是适应性 VCS-VRS 分配的第一个实例。而预测样本级别的难度本身就是一个具有挑战性的问题，我们并不声称完全解决了这个问题。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "AVIS is intentionally a lightweight, deployment-friendly instantiation of adaptive VCS–VRS allocation, and several of its design choices open natural directions for future work.",
+   "zh": "AVIS 是有意设计为轻量级且便于部署的自适应 VCS-VRS 分配实例，其设计中的几个选择为未来的工作提供了自然的方向。"
+  },
+  {
+   "en": "Joint VCS–VRS policies. AVIS factorizes the inference policy into a vision-side pruning step (KDV) and a difficulty-aware rollout selector. This factorization is what makes both decisions runnable before LM prefill and is central to the compute savings we report.",
+   "zh": "联合VCS-VRS策略。AVIS将推理策略分解为一个视觉侧剪枝步骤（KDV）和一个难度感知滚动选择器。这种分解使得两个决策可以在LM预填充之前运行，并是我们在基准中报告的计算节省的核心。"
+  },
+  {
+   "en": "Text-aware difficulty prediction.",
+   "zh": "文本-aware难度预测。"
+  }
+ ]
 }

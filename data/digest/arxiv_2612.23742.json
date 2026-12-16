@@ -3,26 +3,74 @@
  "t": "Learning Affinities, Optimizing Identities: Minimum Cost Multicut for 3D Object Mapping",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "3D对象映射",
-  "core": "Minimum Cost Multicut 优化多视图关联",
+  "core": "Minimum Cost Multicut 用多视图关联建模，再通过几何和外观线索生成偏好的边权重",
   "gain": "",
   "kind": "新方法"
  },
  "about": {
   "en": "Instead of relying on monolithic end-to-end learning, we show that the core of this task can be formulated as a structured combinatorial problem."
  },
- "abs_zh": "三维物体映射---将多视角RGB观察到的静态三维环境解析为持久且局部化的物体实体---是空间智能的核心。近期的研究努力越来越多地在精心制作的三维实例注释上训练大型端到端模型，然而这些模型往往难以泛化到未见过的环境。即使是专有前沿的视觉-语言模型也可能错过物体或在杂乱场景中无法一致地关联视图中的身份。相反，我们展示了这个任务的核心可以被形式化为一个结构化的组合问题。具体来说，给定由现成的图像检测器提取的每帧对象掩码，通过将多视角关联视为最小成本多切问题来建立一致的身份：在表示个体掩码的无向图上找到全局一致的划分，其节点代表个体掩码，其边权重由配对亲和力决定。为了向多切优化提供无偏的亲和力估计，我们引入了一个新的变换器模型，该模型同时处理多视角二维观察中的外观和几何线索。尽管仅在合成室内数据上训练，该模型在域外场景中仍能可靠地泛化。优化多切对预测的亲和力进行优化，比先前的启发式方法获得显著更好的聚类。最后，将我们的身份关联方法与现代现成的图像检测器配对，实现了下游三维实例分割和边界框估计上的最先进的零样本性能，甚至超越了一个前沿的VLM基线管道。我们的结果表明，当任务具有清晰的数学结构时，结合学习的局部感知与原则性的全局优化提供了一个替代扩大端到端三维训练的有吸引力的选项。",
- "contrib": [],
+ "abs_zh": "3D物体映射——将多视角RGB观察到的静态3D环境中的物体实例标注解析为持久且局部化的对象实体，是空间智能的核心。近期的研究努力越来越多地在精心标注的3D实例标注上训练大型端到端模型，然而这些模型往往难以泛化到未见过的环境。即使是专有前沿的视觉-语言模型也可能错过物体或在杂乱场景中无法一致地关联视图中的身份。相反，我们展示了这个任务的核心可以被形式化为一个结构化的组合问题。具体来说，给定由现成图像检测器提取的每帧对象掩膜，通过将多视角关联问题形式化为最小成本多切割问题来建立一致的身份：在一个无向图上进行全局一致的划分，该图的节点代表个体掩膜，而边的权重由配对亲和力决定。为了为多切割优化提供无偏的亲和力估计，我们引入了一个新颖的Transformer模型，该模型同时处理多视角二维观察中的外观和几何线索。尽管仅在合成室内数据上训练，该模型在域外场景中仍能可靠地泛化。优化多切割在预测亲和力上实现了显著更好的聚类效果，优于先前基于启发式的方法。最后，将我们的身份关联方法与现代现成的图像检测器配对，实现了下游3D实例分割和边界框估计上的最先进的零样本性能，甚至超越了前沿的VLM基线管道。我们的结果表明，当任务具有清晰的数学结构时，结合学习的局部感知与原则性的全局优化提供了一个替代扩大端到端3D训练的有吸引力的替代方案。项目页面：multicut-3dobjmap.github.io 海港音乐工作室厨房台户外花园 **脚注：在ETH Zurich的交流项目期间完成的工作。",
+ "contrib": [
+  {
+   "en": "We introduce IDFormer, a multi-view transformer trained solely on synthetic indoor data that predicts both attractive and repulsive affinities and generalizes reliably out of domain.",
+   "zh": "我们提出 IDFormer，一个仅使用合成室内数据训练的多视图变换器，该模型能够预测吸引性和排斥性的亲和力，并且在域外具有可靠的泛化能力。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given an RGB video VinRT×H×W×3 of a static 3D scene and an open-vocabulary class query q_c, our goal is to identify and localize all target objects as a set of 3D geometric proxies X_n in a shared global coordinate frame:",
+    "zh": "给定一个静态3D场景的RGB视频VinRT×H×W×3和一个开放词汇类别查询q_c，我们的目标是识别并定位所有目标对象为一组共享全局坐标系的3D几何代理X_n："
+   },
+   {
+    "en": "where each proxy X_n is represented either as a 3D point cloud or a 3D bounding box (3DBB), and the total number of instances N is unknown a priori.",
+    "zh": "每个代理 \\( X_n \\) 或者表示为一个 3D 点云，或者表示为一个 3D 箱体（3DBB），并且实例总数 \\( N \\) 是未知的。"
+   },
+   {
+    "en": "Rather than relying on end-to-end architectures, we decouple local visual perception from global identity association (Fig. 2). First, we extract per-frame 2D mask proposals and 3D scene geometry using off-the-shelf foundation models (Sec. 3.1). Next, we associate multi-view 2D proposals with persistent object identities.",
+    "zh": "而非依赖于端到端架构，我们分离局部视觉感知与全局身份关联（图2）。首先，我们使用现成的基础模型从帧级提取2D掩码提议和3D场景几何（第3.1节）。接下来，我们将多视角的2D提议与持久的对象身份进行关联。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "2D Observation Proposals and 3D Geometry",
+    "zh": "2D 观察提议和 3D 几何"
+   },
+   {
+    "en": "IDFormer: Learning Identity Affinities",
+    "zh": "IDFormer: 学习身份亲和力"
+   },
+   {
+    "en": "Global Identity Optimization via Multicut",
+    "zh": "通过多裁剪优化全局身份"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We tackle 3D object mapping as a structured combinatorial problem. Given extracted 2D masks, we design IDFormer to infer affinities and adopt minimum cost multicut to group masks into identity-consistent clusters. Our principled association significantly outperforms prior heuristic-based methods and our overall framework achieves strong zero-shot downstream performance.",
+   "zh": "我们把3D物体配准问题视为一个结构化的组合问题。给定提取的2D掩膜，我们设计IDFormer来推断相似性，并采用最小成本多切分来将掩膜分组为具有身份一致性簇。我们的原则性关联显著优于先前基于启发式的方法，我们的整体框架在零样本下游任务中表现出强大的性能。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We tackle 3D object mapping as a structured combinatorial problem. Given extracted 2D masks, we design IDFormer to infer affinities and adopt minimum cost multicut to group masks into identity-consistent clusters. Our principled association significantly outperforms prior heuristic-based methods and our overall framework achieves strong zero-shot downstream performance.",
+   "zh": "我们把3D物体配准问题视为一个结构化的组合问题。给定提取的2D掩模，我们设计IDFormer来推断亲和力，并采用最小成本多切法将掩模分组为具有身份一致性簇。我们的原则性关联显著优于先前基于启发式的方法，我们的整体框架在下游实现了强大的零样本性能。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview. Given an RGB video and an open-vocabulary query, we first employ Gemma 4 [54] and SAM 3 [7] to propose per-frame 2D masks $M$ (Sec. 3.1). Next, we introduce IDFormer $\\psi$ to jointly process appearance, context, and geometric tokens across multi-view proposals and predict pairwise affinities $\\mathbf{c}$ (Sec. 3.2), forming a graph $G=(M,E)$ with attractive (blue) and repulsive (red) edges. Then, we solve a minimum cost multicut ( $\\min_{\\mathbf{y}\\in\\mathcal{Y}_{G}}\\mathbf{c}^{\\top}\\mathbf{y}$ ) to obtain a globally consistent partition $\\mathbf{y}^{*}$ into disjoint identity clusters $\\{C_{n}\\}$ (Sec. 3.3). Finally, we lift each cluster via estimated cameras $\\Pi$ and depths $D$ into 3D object point clouds and bounding boxes.",
+  "imgs": [
+   "https://arxiv.org/html/2612.23742v1/method.png"
+  ],
+  "cap_zh": "概述。给定一个RGB视频和一个开放词汇查询，我们首先使用Gemma 4和SAM 3提出每帧的2D掩码M（Sec. 3.1）。接下来，我们引入IDFormer psi来跨多视图提案同时处理外观、上下文和几何标记，并预测成对的亲和力c（Sec. 3.2），形成一个图G=(M,E)，其中包含吸引性（蓝色）和排斥性（红色）边。然后，我们通过求解最小成本多切分问题，获得一个全局一致的分区y*，将其划分为不相交的身份簇C_n（Sec. 3.3）。最后，我们通过估计的相机Pi和深度D将每个簇提升为3D物体点云和边界框。"
+ }
 }

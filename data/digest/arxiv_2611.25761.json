@@ -3,26 +3,61 @@
  "t": "AdaptReg: Skip-level FiLM Adapter for Task-Specific Adaptation of a Frozen Registration Foundation Model",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "PET/CT注册",
-  "core": "AdaptReg 用轻量级可训练适配分支通过 FiLM 式像素级仿射调制对冻结的注册基础模型进行任务特定适应",
-  "gain": "提升 DSC 0.05，减少 MTV/TLG 错误",
+  "core": "Skip-level FiLM Adapter 用冻结的总分割器编码器生成模态，再通过身份保持初始化应用到冻结的长时序PSMA-PET/CT注册基础模型的解码器",
+  "gain": "CT DSC 0.816，PET DSC 0.598，MTV/TLG误差4.02%/3.46%",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose AdaptReg, which adapts a frozen registration foundation model to such task-specific requirements through a lightweight trainable adapter branch with identity-preserving initialization."
  },
- "abs_zh": "纵向PSMA-PET/CT配准是评估前列腺癌治疗反应的关键步骤，它不仅需要一般的对齐精度，还需要变形能够保留病灶体积，使得测量的代谢肿瘤体积（MTV）和总病变糖酵解（TLG）变化反映治疗反应而非配准伪影。我们提出AdaptReg，通过一个轻量级可训练的适配分支，该分支通过身份保持初始化适应于此类任务特定要求，来适应一个冻结的注册基础模型。保持uniGradICON完全冻结，我们在其解码器跳跃连接处应用FiLM风格的每体素仿射调制（γ，β），该调制由一个冻结的TotalSegmentator编码器的解剖语义特征生成，并由一个病灶体积保留损失监督。在官方Codabench验证集（20对）上，AdaptReg实现了DSC 0.7585，HD95 6.33 mm，MTV/TLG误差为1.68%/2.11%，以及0.0022%的非光滑体素，相对于uniGradICON +实例优化基线提高了+0.05 DSC，并将MTV/TLG误差降低了70.9%/67.7%。在隐藏的官方测试集（160对）上，AdaptReg实现了CT DSC 0.816，PET DSC 0.598，以及MTV/TLG误差为4.02%/3.46%，在最终的PSMAReg评估中排名第四。代码：https://github.com/shishuyue/AdaptReg",
+ "abs_zh": "前列腺癌治疗反应评估中的纵向PSMA-PET/CT配准是一个关键步骤，需要的不仅仅是通用的对齐精度：变形必须保留病灶体积，以便测量的代谢肿瘤体积（MTV）和总病变糖酵解（TLG）变化反映治疗效果而非配准伪影。我们提出AdaptReg，通过一个轻量级可训练的适配分支来适应这种任务特定的要求，该适配分支具有保持身份的初始化。保持uniGradICON完全冻结，我们在其解码器跳跃连接中应用FiLM风格的每体素仿射调制（gamma，beta），该调制由冻结的TotalSegmentator编码器的解剖语义特征生成，并由病灶体积保留损失监督。在官方Codabench验证集（20对）上，AdaptReg实现了DSC 0.7585，HD95 6.33 mm，MTV/TLG误差为1.68%/2.11%，以及0.0022%的非光滑体素，相对于uniGradICON +实例优化基线提高了+0.05 DSC，并将MTV/TLG误差降低了70.9%/67.7%。在隐藏的官方测试集（160对）上，AdaptReg实现了CT DSC 0.816，PET DSC 0.598，以及MTV/TLG误差为4.02%/3.46%，在最终的PSMAReg评估中排名第四。代码：https://github.com/shishuyue/AdaptReg。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given a moving image IA and a fixed image IB, a registration model predicts the transformation PhiAB that maps IA onto IB. We register the CT volumes; PET and CT are acquired in alignment, so the predicted field transfers to the PET and lesion masks annotated on PET are valid in CT space. Instead of training such a model from scratch, we control the transformation predicted by a foundation model so that it additionally fulfills a task-specific requirement, here lesion-region volume preservation. We use uniGradICON, a cascade of four U-Nets, as a fully frozen backbone and attach an adapter branch (Fig. 1).",
+    "zh": "给定一个移动图像IA和一个固定图像IB，注册模型预测出将IA映射到IB的变换PhiAB。我们注册CT体积；PET和CT是同步获取的，因此预测出的场在CT空间中的病变体积掩码是有效的。而不是从头开始训练这样的模型，我们控制由基础模型预测出的变换，使其额外满足特定任务的要求，这里是指病变区域体积的保留。我们使用uniGradICON作为全冻结主干，它是一个四层U-Net的级联，并附加了一个适配分支（图1）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Frozen Backbone and Adapter Branch",
+    "zh": "冻结的主干和适配器分支"
+   },
+   {
+    "en": "Skip-level FiLM Modulation",
+    "zh": "跳级 FiLM 调节"
+   },
+   {
+    "en": "Training Losses",
+    "zh": "训练损失"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "AdaptReg specializes the frozen uniGradICON foundation model to longitudinal PSMA-PET/CT registration: initialized near identity, skip-level FiLM modulation starts adaptation from the backbone’s behavior, while an adapter branch driven by anatomical semantics and a lesion volume-preservation loss steers it toward volume conservation. It surpasses the uniGradICON + IO baseline on DSC, HD95, MTV, and TLG on the official validation set, and ranks fourth among 16 teams on the hidden test set.",
+   "zh": "AdaptReg 将冻结的 uniGradICON 基础模型专门用于纵向 PSMA-PET/CT 注册：初始化接近于身份，跳层 FiLM 调节从主干的行为开始适应，而由解剖语义驱动的适配分支和病变体积保持损失引导它朝体积保持方向前进。它在 DSC、HD95、MTV 和 TLG 上超越了 uniGradICON + IO 基线，在官方验证集上，以及在隐藏测试集上，它排名第四，共有 16 支队伍。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work will explore incorporating PET images into the conditioning branch to improve lesion localization, particularly for small lesions that exhibit metabolic abnormalities on PET but lack clear anatomical changes on CT.",
+   "zh": "未来的工作将探索将PET图像纳入条件分支中，以改善病灶定位，特别是对于在PET上表现出代谢异常但在CT上缺乏明显解剖变化的小病灶。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "(a) Without AdaptReg, the foundation model is trained with similarity and regularization losses only. (b) AdaptReg adds an adapter branch (frozen encoder + trainable FiLM generator modulating the decoder skips) and a task loss (lesion volume preservation). (c) Skip-level FiLM modulation detail.",
+  "imgs": [
+   "https://arxiv.org/html/2611.25761v1/fig_controlreg_arch.png"
+  ],
+  "cap_zh": "(a) 不使用 AdaptReg，基础模型仅使用相似性和正则化损失进行训练。(b) AdaptReg 添加了一个适配分支（冻结的编码器加上可训练的 FiLM 生成器调节解码器跳跃部分）和一个任务损失（病变体积保存）。(c) 跳层 FiLM 调节细节。"
+ }
 }

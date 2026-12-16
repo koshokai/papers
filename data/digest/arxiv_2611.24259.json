@@ -3,7 +3,7 @@
  "t": "Do VLMs Need to Keep Looking at Long Videos? Write It Down, Then Look Away",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "pdf",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
@@ -15,14 +15,57 @@
  "about": {
   "en": "Vision-language models (VLMs) reason about long videos over hundreds to thousands of tokens."
  },
- "abs_zh": "视觉-语言模型（VLMs）在数百到数千个标记量级上推理长视频。每次解码步骤都会重新读取整个视频的关键值（KV）缓存。模型在推理时必须一直查看吗？LookAway提出，模型首先在问题所需的内容上写上时间戳的笔记，然后将视频收起来。一旦笔记完成，推理引擎将隐藏视频的KV缓存，直到整个响应结束。在混合注意力和纯注意力VLMs中，对视频的依赖集中在响应的早期阶段。在Qwen3.6-27B上，写笔记比在相同撤回步骤时自由推理更准确。用另一个视频的笔记替换它们会损害准确性，而将视频与模型自己的笔记一起保持则不会带来显著的好处。没有额外训练，LookAway在0.12-0.13倍其模型解码成本下几乎匹配全视频推理的准确性。为了缩短这个初始查看，我们对模型进行微调，使其使用自己的正确LookAway响应。强化学习则奖励正确的答案，惩罚KV读取。训练后的模型在中位数66-68个标记量后将视频收起来。在三个保留基准测试中，它比同样训练的全视频模型多写了27-35%的标记量，但只读取了相同准确度下的27-35%的KV位置。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）在数百到数千个标记量级上推理长视频。因为每一解码步骤都要重新读取视频的关键-值（KV）缓存，内存带宽流量和解码延迟与视频和推理长度均呈正相关。模型在推理时必须一直查看吗？LookAway模型首先在问题需要什么方面记录时间戳的笔记，然后将视频收起来，因此推理引擎在剩余响应中隐藏其KV缓存。未经训练，LookAway在Qwen3.6-27B上几乎匹配了全视频思考的准确性，其模型解码成本为0.12–0.13倍。在混合和纯注意力VLM的控制探针中，我们展示了原因：视觉依赖集中在早期，而笔记之后的推理依赖于记录的笔记。用另一个视频的笔记替换它们会显著降低准确性，而将视频收起来后保持笔记则不会带来显著的益处。为了缩短这个初始查看，我们在模型的正确LookAway响应上进行微调，并应用奖励正确答案而惩罚KV读取的强化学习。训练后的模型在66–68个标记量级后将视频收起来。在三个保留基准测试中，它比同样训练的全视频模型写入更多标记量级，但仅读取27–35%的KV位置以匹配准确性。代码：https://github.com/TiezMind/LookAway 联系邮箱：lipengyu.tiez@stu.xjtu.edu.cn",
+ "contrib": [
+  {
+   "en": "We introduce LookAway, a protocol for recording question-specific notes before hiding the video’s KV cache. An inference-engine plugin supports both thinking and non-thinking modes (Section 4).",
+   "zh": "我们提出 LookAway 协议，在隐藏视频的 KV 缓存之前记录针对问题的具体笔记。推理引擎插件支持思考模式和非思考模式（第 4 节）。"
+  },
+  {
+   "en": "We show that dependence on the video is concentrated early in both a hybrid and a pure-attention VLM. Subsequent answers rely primarily on the notes (Sections 6.1 and 6.2).",
+   "zh": "我们展示了，无论是混合式还是纯注意力的视觉-语言模型（VLM），对视频的依赖都集中在早期阶段。后续的回答主要依赖于笔记（第6.1节和第6.2节）。"
+  },
+  {
+   "en": "We train note-taking and withdrawal timing jointly with self-distillation SFT and read-cost RL (Section 4.3), cutting KV reads through cheaper steps rather than shorter reasoning (Section 6.4).",
+   "zh": "我们联合训练记笔记和撤回时间，采用自蒸馏SFT和读成本RL（参见4.3节），通过更便宜的步骤而不是更短的推理来减少KV读取（参见6.4节）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "LookAway lets a VLM read a long video only while writing down the evidence needed for the question (Figure 2). The protocol defines how the model records notes and puts the video away (Section 4.1). The",
+    "zh": "LookAway 让 VLM 只在撰写回答所需证据时阅读长视频（图 2）。该协议定义了模型记录笔记并将视频收起来的方式（第 4.1 节）。"
+   },
+   {
+    "en": "inference engine then hides the video KV blocks during decoding (Section 4.2). Finally, read-cost training teaches the model to gather evidence and stop looking earlier (Section 4.3).",
+    "zh": "推理引擎在解码时隐藏视频KV块（第4.2节）。最后，读取成本训练教会模型收集证据并更早停止寻找（第4.3节）。"
+   },
+   {
+    "en": "4.1 Write It Down, Then Look Away",
+    "zh": "4.1 将其写下来然后移开视线"
+   },
+   {
+    "en": "The prompt defines a single tool, put_away_video, that takes notes as a string argument. The instructions ask the model to record question-relevant evidence from the video with one timestamped entry per line. The model then answers from its notes and the question alone. Compared with the full-video prompt, only the tool definition and this instruction differ.",
+    "zh": "提示定义了一个单一工具put_away_video，该工具接受一个字符串作为参数。指令要求模型从视频中记录与问题相关的证据，每行一条带有时间戳的记录。然后模型仅根据笔记和问题本身进行回答。与全视频提示相比，只有工具定义和这一指令不同。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Hiding the Video at Decode Time",
+    "zh": "在解码时隐藏视频"
+   },
+   {
+    "en": "Learning to Look Briefly",
+    "zh": "学习短暂地看"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "On long videos, a VLM need not keep looking throughout its reasoning. Across both hybrid and pure-attention VLMs, visual dependence is concentrated early in the response. LookAway records timestamped notes before hiding the video’s KV cache. Without training, it nearly matches full-video accuracy on Qwen3.6-27B at low decode cost while outperforming matched-step free reasoning. Post-note answers rely primarily on the notes, while keeping clips visible adds no significant benefit.",
+   "zh": "在长视频中，VLM 不需要在整个推理过程中都查看视频。无论是混合注意力还是纯注意力的 VLM，视觉依赖性都集中在响应的早期。LookAway 在隐藏视频的 KV 缓存之前记录了时间戳注释。未经训练时，它在低解码成本下几乎能匹配 Qwen3.6-27B 的全视频准确率，同时在自由推理中优于匹配步长的推理。注释后的答案主要依赖于注释内容，而保持片段可见性对显著增加收益并无帮助。"
+  }
+ ],
+ "limits": []
 }

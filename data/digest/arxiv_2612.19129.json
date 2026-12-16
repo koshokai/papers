@@ -3,26 +3,55 @@
  "t": "Image Detail Lets Models Read What a Table Would Say",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "表格问答",
-  "core": "方法名使用模糊图像保持视觉令牌数量，通过提示生成无文本内容再评分",
-  "gain": "质量更高的图像使模型能读取数据，但提示中的真实数据表会抵消部分优势",
+  "core": "Qwen3-VL 使用模糊图像保持视觉令牌数量不变，配对每个推理步骤与其对应的提示，不生成文本，对每个答案进行评分",
+  "gain": "模糊图像保持视觉令牌数量不变，推理步骤与提示配对，提高模型准确率",
   "kind": "分析研究"
  },
  "about": {
   "en": "A vision-language model can be presented with either a higher quality image or a reasoning prompt when answering a chart-related question."
  },
- "abs_zh": "视觉-语言模型在回答图表相关问题时，可以使用高质量图像或推理提示。两者都会增加推理的计算成本，因此了解推理是否能弥补细节上的损失很重要。通常，高质量图像会增加视觉标记的数量，而推理提示改变了输入，因此两种效果混合在一起。因此，我们使用模糊图像来保持视觉标记的数量不变，将每个推理过程与一个不生成文本的提示配对，并为每个答案使用相同的是/否评分器。在三个公开模型（Qwen3-VL-8B、InternVL3.5-8B和Gemma 3 12B）和两个图表基准（PlotQA和ChartBench）上，细节通常是有益的。然而，推理的好处取决于模型和问题类型，有些类型推理有助于更清晰的图像，而其他类型则有助于更模糊的图像。高质量图像的好处是模型可以读取数据，但这也主要被提示中的真实数据表所抵消。例如，Qwen3-VL在PlotQA上的准确率从模糊图像的85.03%提高到有表格的87.37%，而没有表格的准确率从77.41%提高到87.24%。有表格时，逐步推理不再从细节中受益。在PlotQA上，表格只有在完全包含时才有效。如果表格只包含名称或只包含值，那么Qwen3-VL和InternVL仍然主要依赖细节。这表明高质量图表的好处是模型可以读取哪个数字对应哪个标签，而不是推理数字。",
+ "abs_zh": "视觉-语言模型在回答与图表相关的问题时，可以使用高质量的图像或推理提示。两者都会增加推理的计算成本，因此了解推理是否能弥补细节上的损失很重要。通常，高质量的图像会增加视觉标记的数量，而推理提示改变了输入，因此两种效果混合在一起。因此，我们使用模糊图像来保持视觉标记的数量不变，为每个推理过程配对一个不生成文本的提示，并用相同的“是/否”评分器评估每个答案。在三个公开模型（Qwen3-VL-8B、InternVL3.5-8B和Gemma 3 12B）和两个图表基准（PlotQA和ChartBench）上，细节通常是有益的。然而，推理的好处取决于模型和问题类型的不同，有些类型的推理在更清晰的图像上更有帮助，而有些则在更模糊的图像上更有帮助。高质量图像的好处是模型可以读取数据，但这也主要被提示中的真实数据表所抵消。例如，Qwen3-VL在PlotQA上的准确率从模糊图像提升到有表格时的85.03%上升到87.37%，而没有表格时的准确率从77.41%上升到87.24%，对比有表格时的87.24%。有表格时，逐步推理不再从细节中受益。在PlotQA上，表格只有完全包含时才有效。如果表格只包含名称或只包含值，那么Qwen3-VL和InternVL仍然主要依赖细节。这表明高质量图表的好处是模型可以识别哪个数字对应哪个标签，而不是推理数字。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Experimental Design",
+  "paras": [
+   {
+    "en": "Image detail and models.",
+    "zh": "图像细节与模型。"
+   },
+   {
+    "en": "We vary the visible image detail, holding the canvas size constant. All chart images are resized such that the maximum image dimension is 512 px, and image height and width are rounded to nearest multiples of 32. For each degraded condition, we downsample to a maximum dimension of 128 or 256 px, then upscale back to the same canvas (Lanczos both ways; Fig. 2, panel 1). We precompute all image views for inference and validate that all models consume an equivalent number of image tokens at each of the 3 resolutions per chart. Fixed versions of Qwen3-VL-8B-Instruct, InternVL3.5-8B and Gemma 3 12B are used, run in bfloat16 and with greedy decoding.",
+    "zh": "我们改变可见图像的细节，保持画布大小不变。所有图表图像均被调整大小，使其最大图像维度为512像素，图像高度和宽度均四舍五入为32的倍数。对于每个降质条件，我们将其降采样至最大维度为128或256像素，然后回采至相同的画布（双方向均使用兰切兹插值；图2，第1面板）。我们预先计算所有图像视图用于推理，并验证所有模型在每个图表的3个分辨率级别上消耗的图像标记数相同。固定版本的Qwen3-VL-8B-Instruct、InternVL3.5-8B和Gemma 3 12B被使用，以bfloat16格式运行，并使用贪婪解码。"
+   },
+   {
+    "en": "The image remains in the context for answer-evaluation.",
+    "zh": "图像仍保留在上下文中用于答案评估。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "These models benefit from a clearer chart by being able to see what value corresponds to which label. Once the true table is provided via the prompt, more detail does not provide much additional benefit to the models. The reasoning does not benefit from more detail in one direction. In fact, for two of the models, the reasoning results depended on the type of question.",
+   "zh": "这些模型受益于能够看到哪个标签对应哪个值的清晰图表，因此在提供提示后，真正的表格提供给模型后，更多的细节对模型并没有提供太多额外的好处。推理并不从一个方向获得更多的细节。事实上，对于其中两个模型，推理结果取决于问题的类型。"
+  },
+  {
+   "en": "Each question was only answered once using greedy decoding.",
+   "zh": "每个问题都仅使用贪婪解码方式一次性作答。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "teaser": {
+  "num": 1,
+  "cap": "One PlotQA question at 128 and 512 px. Blurred, the legend no longer shows which bar is Burundi, and Qwen3-VL-8B answers no; sharp, it answers yes. A typed table rescues the blurred chart only with both names and values. Bars show p(yes).",
+  "imgs": [
+   "https://arxiv.org/html/2612.19129v1/fig_teaser.png"
+  ],
+  "cap_zh": "一幅图QA问题在128和512像素。模糊时，图例不再显示布隆迪的条形图，Qwen3-VL-8B无法回答；清晰时，它能回答。仅靠打字的表格才能在模糊的图表中显示所有名称和值。条形图显示p(yes)。"
+ }
 }

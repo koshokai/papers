@@ -3,7 +3,7 @@
  "t": "Spool: Low-Latency Streaming Inference for Hybrid Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
@@ -13,16 +13,54 @@
   "kind": "分析研究"
  },
  "about": {
-  "en": "We present Spool, a training-free framework that caches per-frame state transformations and composes them efficiently as the window advances, removing expired frames from each recurrent layer's state without replaying frames through the backbone."
+  "en": "We present Spool, a training-free framework that caches per-frame state transformations and composes them efficiently as the window advances, removing expired frames from each recurrent layer’s state without replaying frames through the backbone."
  },
- "abs_zh": "应用如视觉无障碍代理和机器人技术，需要在过去的帧数（例如，最近的两分钟）内迅速回答关于近期视频内容的问题。混合视觉-语言模型（VLMs），如Gated DeltaNet（GDN）交织的注意力与线性递归层，对于这种设置是吸引人的，但维护滑动窗口是昂贵的。原因在于递归层将所有过去的帧合并为共享状态，因此过期旧帧通常需要重新运行整个窗口通过模型。我们观察到递归更新是状态的仿射变换，输入依赖的系数，因此每个帧的效果可以作为一种组合变换来捕捉。我们提出Spool，一个无需训练的框架，缓存每帧状态变换，并在窗口前进时高效地组合它们，去除过期帧而不播放帧通过主干。去除是每个层内的精确；就像注意力中的键值淘汰一样，过期帧可以通过早期层计算的缓存输入保留残留影响。我们设计了一个专门的数据结构和GPU内核，以实现低缓存和组合开销。在五个开源混合VLM和四个视频推理基准测试中，Spool在所有20个模型基准测试中实现最低的p95时间到第一个令牌，比更快的两个最近vLLM基线减少几何平均6.6倍，同时平均提高准确度2.3个百分点。",
+ "abs_zh": "应用如视觉无障碍代理和机器人技术，需要迅速回答最近视频内容的问题，且这些问题限定在过去帧的窗口内（例如，最近的两分钟）。混合视觉-语言模型（VLMs），如使用门控差分网络（GDN）的线性递归层进行交织的模型，对于这种设置是吸引人的，但维护滑动窗口是昂贵的。原因在于递归层将所有过去的帧合并为共享状态，因此过期旧帧通常需要重新运行整个窗口通过模型。我们观察到递归更新是状态的仿射变换，具有输入依赖的系数，因此每个帧的效果可以作为一种组合变换来捕捉。我们提出Spool，一个无需训练的框架，该框架缓存每帧状态变换，并在窗口前进时高效地组合这些变换，无需重新播放帧通过主干。移除是逐层精确的；就像早期层计算的缓存输入保留的残留影响一样，过期帧可以在缓存的输入中保留一定的影响力。我们设计了一个专门的数据结构和GPU内核来实现低缓存和组合的开销。在五个开源混合VLM和四个视频推理基准测试中，Spool在所有20个模型-基准测试中实现了最低的p95时间到第一个令牌，比更快的两个最近vLLM基线减少几何平均6.6倍，同时平均提高了2.3个百分点的准确性。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Design",
+  "paras": [
+   {
+    "en": "Spool is a training-free inference engine that efficiently maintains a bounded video context window for VLMs. Spool centers around using internal state of previously processed processed frames. In particular, Spool has two complementary mechanisms: (1) recurrent state reconstruction, which caches transformations of previously processed video blocks to maintain accurate recurrent state, and (2) attention cache reclamation, which minimizes data movement for expiring KV entries.",
+    "zh": "Spool 是一个无需训练的推理引擎，能够高效地维持视频上下文窗口以支持 VLMs。Spool 以先前处理的帧的内部状态为中心。特别是，Spool 有两个互补机制：（1）使用先前处理的视频块的变换来缓存状态，以保持准确的递归状态；（2）注意力缓存回收机制，用于最小化过期 KV 元素的数据移动。"
+   },
+   {
+    "en": "We first describe Spool’s execution model (§3.1), followed by recurrent state reconstruction (§3.1), its efficient implementation (§3.3), and attention cache reclamation (§3.4).",
+    "zh": "我们首先描述了Spool的执行模型（§3.1），然后是递归状态重建（§3.1），其高效的实现（§3.3），以及注意力缓存回收（§3.4）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Streaming Execution Model",
+    "zh": "流式执行模型"
+   },
+   {
+    "en": "Maintaining Windowed Recurrent State",
+    "zh": "维护窗口化递归状态"
+   },
+   {
+    "en": "Maintaining Recurrent State Efficiently",
+    "zh": "高效维护递归状态"
+   },
+   {
+    "en": "Maintaining Windowed Attention State",
+    "zh": "维护窗口化注意力状态"
+   },
+   {
+    "en": "KV tail filling",
+    "zh": "KV尾部填充"
+   },
+   {
+    "en": "RoPE rebasing",
+    "zh": "RoPE重基"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Hybrid VLMs need to expire old frames without replaying retained context. Spool does so without retraining through cached affine transformations, segment tree reconstruction, and KV tail filling. Across five VLMs and four benchmarks, it achieves the lowest p95 TTFT in all 20 model–benchmark tests, with a geometric mean speedup of 6.6×, and an average online accuracy gain of 2.3 percentage points, each against the stronger baseline for that metric.",
+   "zh": "混合型视觉-语言模型需要在不重新播放保留上下文的情况下过期旧帧。Spool通过缓存仿射变换、段树重建和KV尾部填充来实现这一目标，无需重新训练。在五个视觉-语言模型和四个基准测试中，Spool在所有20个模型-基准测试中均实现了最低的p95 TTFT，几何平均速度提升为6.6倍，平均在线准确性提升为2.3个百分点，相对于该指标的更强基线。"
+  }
+ ],
+ "limits": []
 }

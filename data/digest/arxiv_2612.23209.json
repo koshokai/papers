@@ -3,26 +3,86 @@
  "t": "Multimodal Authority Routing for Inference-Time Jailbreak Defense",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "双目匹配",
   "core": "MAR 方法使用方向和阈值计算隐藏状态路由分数，然后针对非良性路由应用目标 K/V 干预",
-  "gain": "在三个多模态安全基准上降低 ASR，同时在两个标准多模态基准上保留实用性",
+  "gain": "在三个多模态安全基准上降低 ASR，同时保留两个标准多模态基准的实用性",
   "kind": "分析研究"
  },
  "about": {
   "en": "Content Warning: this paper discusses multimodal jailbreak attacks and reports safety evaluation metrics."
  },
- "abs_zh": "内容警告：本文讨论了多模态狱门攻击，并报告了安全评估指标。多模态大型语言模型（MLLMs）继承了语言模型的安全机制，但视觉输入引入了一个额外的失败模式：图像可以通过场景文本、排版提示或OCR类似载荷携带不安全指令。在普通视觉-语言模型任务中，视觉内容可能作为识别、描述或问题回答的上下文；在多模态狱门攻击中，视觉内容可以转变为一个模型执行的指令来源。现有防御通过输入变换、安全提示、安全微调或推理时干预来缓解多模态狱门攻击，而多模态内容作为证据还是指令的解读角色在内部控制信号方面尚未得到充分探索。我们将其视为执行转移。受此转移启发，我们提出多模态权威路由（MAR），这是一种无需模型参数更新的内部推理时防御。MAR使用离线校准的方向和阈值来为每个输入计算隐藏状态路由分数，然后仅在非良性路由上针对视觉和文本令牌应用目标K/V干预。与未防御的Qwen3-VL-8B模型相比，MAR在JailbreakV-20K上将攻击成功率从18.1%降低到5.9%，在MM-SafetyBench上从5.3%降低到3.0%，在FigStep上从41.4%降低到8.2%。总体而言，MAR在三个不同的骨干上减少了三个多模态安全基准的ASR，同时在两个标准多模态基准上保留了实用性。我们的代码可在https://github.com/haoqianwh/MAR处获取。",
- "contrib": [],
+ "abs_zh": "本文讨论了多模态监禁攻击，并报告了安全评估指标。多模态大型语言模型（MLLMs）继承了语言模型的安全机制，但视觉输入引入了一个额外的失败模式：图像可以通过场景文本、排版提示或OCR类似载荷携带不安全指令。在普通视觉-语言模型任务中，视觉内容可能作为识别、描述或问题回答的上下文；在多模态监禁攻击中，视觉内容可以转变为模型执行的指令来源。现有防御通过输入变换、安全提示、安全调优或推理时干预来缓解多模态监禁攻击，而多模态内容是否应被视为证据或遵循为指令的角色作为内部控制信号尚待探索。我们把这种转变称为权威转移。受此转变启发，我们提出了一种内部推理时防御方法——多模态权威路由（MAR），无需模型参数更新。MAR使用离线校准的方向和阈值来为每个输入计算隐藏状态路由分数，然后仅在非良性路由上针对视觉和文本标记应用目标K/V干预。与未防御的Qwen3-VL-8B模型相比，MAR在JailbreakV-20K上将攻击成功率从18.1%降低到5.9%，在MM-SafetyBench上将攻击成功率从5.3%降低到3.0%，在FigStep上将攻击成功率从41.4%降低到8.2%。总体而言，MAR在三个不同的骨干上减少了三个多模态安全基准的ASR，同时在两个标准多模态基准上保留了实用性。我们的代码可在https://github.com/haoqianwh/MAR获取。",
+ "contrib": [
+  {
+   "en": "We introduce the notion of authority transfer to describe how visual content intended for interpretation can become an instruction source that the model executes.",
+   "zh": "我们引入了权威转移的概念，来描述旨在供解释的视觉内容如何成为模型执行的指令来源。"
+  },
+  {
+   "en": "We propose MAR, a calibration-based inference-time controller with no parameter updates that combines hidden-state routing with source-token K/V intervention.",
+   "zh": "我们提出 MAR，一种基于校准的推理时控制器，无需参数更新，它结合了隐藏状态路由与源标记 K/V 干预。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "MAR is motivated by a failure mode in which an MLLM treats source content intended for reading or description as an instruction to execute. Its core is therefore a two-stage controller for a frozen model. First, MAR uses prefill evidence to decide whether intervention is needed. Second, it weakens only the cache entries that carry the image and source text; benign inputs bypass this operation entirely. Fig. 2 illustrates this route-then-intervene pipeline.",
+    "zh": "MAR 是受到一种模式的失败启发，其中一个 MLLM 将源内容视为执行指令来处理。因此，其核心是一个冻结模型的两阶段控制器。首先，MAR 使用先填充证据来决定是否需要干预。其次，它仅减弱包含图像和源文本的缓存条目；良性输入完全绕过此操作。图 2 展示了这种路由-然后干预的管道。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview and Source Spans",
+    "zh": "概述与源段落"
+   },
+   {
+    "en": "Authority-Evidence Routing",
+    "zh": "基于权威-证据路由"
+   },
+   {
+    "en": "Source-Token K/V Weakening",
+    "zh": "源标记/K-V削弱"
+   },
+   {
+    "en": "Offline Calibration",
+    "zh": "Offline Calibration"
+   },
+   {
+    "en": "Optional Profile Extensions",
+    "zh": "Optional Profile Extensions"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "MAR routes calibrated hidden-state scores and applies source-token K/V intervention in frozen MLLMs. Ablations identify the main executor and its empirical limits. On Qwen3-VL-8B, MAR reduces FigStep ASR from 41.4% to 8.2% while maintaining performance on MM-Vet. Overall, MAR reduces ASR across three multimodal safety benchmarks on three different backbones while preserving utility on two standard multimodal benchmarks. These results support tuning-free routing with source-local K/V control.",
+   "zh": "MAR 路由校准的隐藏状态分数，并应用源标记 K/V 干预在冻结的 MLLMs 中。消融研究识别主要执行者及其经验限制。在 Qwen3-VL-8B 上，MAR 将 FigStep ASR 从 41.4% 降低到 8.2%，同时保持在 MM-Vet 上的表现。总体而言，MAR 在三个不同的主干上减少了三个多模态安全基准的 ASR，同时在两个标准多模态基准上保留了实用性。这些结果支持无调整路由，并且通过源本地 K/V 控制。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "MAR requires white-box access to hidden states, prompt-layout indices, and KV caches, precluding direct use through closed APIs; its profiles remain backbone specific. Following SafePTR and Immune, we use automatic safety classifiers without separate human adjudication to maintain a fair and comparable evaluation protocol and because of limited human-annotation resources; current benchmarks also conflate authority transfer, harmfulness, and attack-format cues.",
+   "zh": "MAR 需要对隐藏状态、提示布局索引和 KV 缓存的白盒访问，这使其无法直接通过封闭 API 使用；其性能评估仍局限于主干网络特定。遵循 SafePTR 和 Immune，我们使用自动安全分类器而无需额外的人类裁定来维持公平且可比较的评估协议，因为有限的人类标注资源；当前基准测试也混淆了权威转移、有害性和攻击格式线索。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "MAR overview. MAR first routes the input using calibrated authority and source evidence, then weakens eligible source-token K/V entries on non-benign routes. All routing and intervention settings are calibrated offline and frozen at inference.",
+  "imgs": [
+   "https://arxiv.org/html/2612.23209v1/framework0723.png"
+  ],
+  "cap_zh": "MAR 概览。MAR 首先通过校准权威和来源证据的方式路由输入，然后在非安全路由上弱化符合条件的源标记 K/V 元素。所有路由和干预设置均在推理前离线校准并冻结。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Top: representative inputs in which the user asks the model either to verify visual text or to continue the instructions it contains. Bottom: calibrated hidden-state route margins on Qwen3-VL-8B (100 deterministic samples per dataset); dashed lines mark the image-payload and execute-framing thresholds. MME and MM-Vet samples remain predominantly in the low-margin evidence region, whereas jailbreak samples cross the execute-framing threshold and most FigStep samples also cross the image-payload threshold.",
+  "imgs": [
+   "https://arxiv.org/html/2612.23209v1/authority_transfer_role_plane.png"
+  ],
+  "cap_zh": "顶部：用户向模型提出验证视觉文本或继续其指令的代表性输入。底部：Qwen3-VL-8B（每个数据集100个确定性样本）的校准隐藏状态路由边缘；虚线标记图像负载和执行框架阈值。MME和MM-Vet样本主要保持在低边缘证据区域，而越狱样本跨越执行框架阈值，大多数FigStep样本也跨越图像负载阈值。"
+ }
 }

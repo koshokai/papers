@@ -3,26 +3,64 @@
  "t": "Open-Vocabulary 3D Object Detection with Co-Distillation Discovery and Dual Guidance Robust Training",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "pdf",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "3D物体检测",
-  "core": "Co-Distillation 用匈牙利匹配方法提炼高质量的新对象，再通过双引导学习方案增强模型训练的鲁棒性",
-  "gain": "",
+  "core": "Co-Distillation策略用匈牙利匹配结合几何一致性、结构对象性和语义确定性综合评分来提升新对象发现的可靠性",
+  "gain": "在SUN RGB-D和ScanNetV2上显著提升性能",
   "kind": "新方法"
  },
  "about": {
   "en": "Recently, open-vocabulary 3D object detection (3D-OVD)has gained increasing attention for its ability to detect unseen objects in3D scenes."
  },
- "abs_zh": "近日，开放词汇的3D物体检测（3D-OVD）因其在3D场景中检测未见过物体的能力而受到越来越多的关注。现有方法通常采用两阶段管道，首先使用基础模型发现新对象，然后基于这些发现的对象训练3D-OVD模型。尽管有效，但该管道在发现阶段经常遭受定位不准确和分类不匹配的问题，这随后限制了模型训练阶段的性能。为解决这些问题，我们提倡提高新对象发现的可靠性和模型训练的鲁棒性，并提出了一种创新框架。具体而言，为了提高新对象发现的可靠性，我们提出了一种共蒸馏策略，通过应用匈牙利匹配在综合评分中整合几何一致性、结构对象性和语义确定性，来蒸馏高质量的新对象。为了增强模型训练的鲁棒性，我们进一步提出了一种双引导学习方案，将场景感知引导的不确定性正则化纳入回归头，并将LLM引导的层次对齐纳入分类头，有效地缓解了不精确的3D边界框和语义模糊的负面影响。在SUN RGB-D和ScanNetV2的广泛实验中，我们的方法在性能上显著优于最先进的方法。代码可在https://github.com/shangboyuan/Co-3DGT获取。",
+ "abs_zh": "近期，开放词汇3D物体检测（3D-OVD）因其在3D场景中检测未见过物体的能力而受到越来越多的关注。现有方法通常采用两阶段管道，首先使用基础模型发现新对象，然后基于这些发现的对象训练3D-OVD模型。尽管有效，但该管道在发现阶段经常遭受定位不准确和分类不匹配的问题，这随后限制了模型训练阶段的性能。为解决这些问题，我们提倡提高新对象发现的可靠性和模型训练的鲁棒性，并提出了一种创新框架。具体而言，为了提高新对象发现的可靠性，我们提出了一种联合蒸馏策略，通过应用匈牙利匹配在综合评分中整合几何一致性、结构对象性和语义确定性，来蒸馏高质量的新对象。为了增强模型训练的鲁棒性，我们进一步提出了一种双引导学习方案，将场景感知引导的不确定性正则化纳入回归头，并将LLM引导的层次对齐纳入分类头，有效地缓解了不精确的3D边界框和语义模糊的负面影响。在SUN RGB-D和ScanNetV2的广泛实验表明，我们的方法在性能上显著优于最先进的方法。代码可在https://github.com/shangboyuan/Co-3DGT获取。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Problem Definition. A 3D scene is represented by point cloud P = {P ∈ RN×3} and corresponding RGB-D images (Irgb ∈R3×H×W, Idepth ∈R1×H×W) with known camera intrinsics K ∈R3×3, rotation and translation extrinsics (R ∈R3×3, t ∈R3). Each 3D object in the scene is parameterized as (b, c), where b denotes the bbox defined as b = (x, y, z, l, w, h, θ). Here, (x, y, z) is the center coordinate, (l, w, h) are the dimensions, and θ is the orientation around the vertical axis. The category label is c ∈C, where C is the set of object categories.",
+    "zh": "问题定义。场景用点云 \\( P = \\{P \\in \\mathbb{R}^{N \\times 3}\\} \\) 和对应的 RGB-D 图像（\\( I_{rgb} \\in \\mathbb{R}^{3 \\times H \\times W}, I_{depth} \\in \\mathbb{R}^{1 \\times H \\times W}\\)）表示，其中已知相机内参 \\( K \\in \\mathbb{R}^{3 \\times 3} \\)，外参包括旋转矩阵 \\( R \\in \\mathbb{R}^{3 \\times 3} \\) 和平移向量 \\( t \\in \\mathbb{R}^{3} \\)。场景中的每个3D对象用参数 \\( (b, c) \\) 表示，其中 \\( b \\) 表示一个长方体 \\( b = (x, y, z, l, w, h, \\theta) \\)，其中 \\( (x, y, z) \\) 是中心坐标，\\( (l, w, h) \\) 是尺寸，\\( \\theta \\) 是围绕垂直轴的旋转角度。类别标签为 \\( c \\in C \\)，其中 \\( C \\) 是对象类别的集合。"
+   },
+   {
+    "en": "Unlike closed-set 3D object detection, open-vocabulary 3D object detection is only provided with base objects Obase = {bi, ci | ci ∈Cbase}, while the goal is to",
+    "zh": "不同于封闭集3D物体检测，开放词汇3D物体检测仅提供基础对象Obase = {bi, ci | ci ∈Cbase}，目标是"
+   },
+   {
+    "en": "‘organize them into hierarchy levels based on their similarity’",
+    "zh": "‘根据它们的相似性将其组织成层次级别’"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Co-Distillation Discovery",
+    "zh": "协同蒸馏发现"
+   },
+   {
+    "en": "Scene-Awareness-Guided Uncertainty Regularization",
+    "zh": "场景意识引导的不确定性正则化"
+   },
+   {
+    "en": "LLM-Guided Hierarchical Alignment",
+    "zh": "LLM引导的分层对齐"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "In this work, we propose an innovative framework for 3D-OVD, focusing on reliable novel object discovery and robust model training. For reliable discovery,",
+   "zh": "本文，我们提出了一种创新的框架用于3D-OVD，重点在于可靠的新对象发现和鲁棒的模型训练。对于可靠发现，"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "Framework Overview of our Co-3DGT. In Co-Distillation Discovery stage: (a) a class-agnostic 3D detector generates 3D boxes, while a 2D open-vocabulary detector produces class-aware 2D boxes which are back-projected and to co-distill reliable class-aware 3D boxes. In Dual Guidance Robust Training stage: (b) Scene- Awareness-Guided Uncertainty Regularization exploits the scene-aware uncertainty from base classes to regularize the uncertainties for novel classes, dynamically weight- ing the 3D bbox regression. (c) LLM-Guided Hierarchical Alignment leverage LLM to form super-categories that increase structural semantic supervision beyond original categories, promoting the model to achieve robust classification.",
+  "imgs": [
+   "figs/ECCV2026_openvocabulary3dobjectdetectionwithcodistillationdiscoveryanddualguidancerobusttraining-arch.webp"
+  ],
+  "cap_zh": "Co-3DGT 框架概述。在 Co-Distillation 发现阶段：（a）一个类无关的 3D 探测器生成 3D 箱，而一个 2D 开放词汇探测器产生类感知的 2D 箱，这些 2D 箱被后投影并联合蒸馏以生成可靠的类感知 3D 箱。在双引导鲁棒训练阶段：（b）基于场景的感知引导不确定性正则化利用基础类的场景感知不确定性来正则化新类的不确定性，动态地加权 3D 箱回归。（c）LLM 引导的分层对齐利用 LLM 形成超类别，从而在原始类别之外增加结构性语义监督，促进模型实现鲁棒分类。"
+ }
 }

@@ -3,26 +3,94 @@
  "t": "POKE: Probe Offline, Keep Efficiently for Vision-Language-Action Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉动作模型剪枝",
-  "core": "POKE 用在线计算全图动作敏感性，再将结果蒸馏到学生模型中",
-  "gain": "在 LIBERO 上比其他剪枝方法快 1.85 倍和 1.26 倍，成功率更高",
+  "core": "POKE 方法用在线下计算全图动作敏感性，再将结果压缩到一个学生模型中",
+  "gain": "在 LIBERO 上比其他剪枝方法快 1.85 倍，成功率高",
   "kind": "新方法"
  },
  "about": {
-  "en": "Visual token pruning reduces the inference cost of Vision-Language-Action (VLA) models, but attention-based scores do not directly measure a token's effect on the predicted action."
+  "en": "Visual token pruning reduces the inference cost of Vision-Language-Action (VLA) models, but attention-based scores do not directly measure a token’s effect on the predicted action."
  },
- "abs_zh": "视觉标记修剪降低了Vision-Language-Action（VLA）模型的推理成本，但基于注意力的得分并不能直接衡量一个标记对预测动作的影响。我们定义了动作敏感性，即当一个标记被其相机的均值标记替换时，动作变化的第一阶幅度，并通过单个反向传播计算所有标记的动作敏感性。在线计算它成本高昂：在完整的（未修剪）图上进行评分需要在每个控制步骤额外进行一次前向传播。使用修剪后的前向传播进行评分更便宜，但会导致评分图锁定：被移除的标记在后续层中失去了直接路径，倾向于收到较低的评分，使得那些位置返回的可能性降低。在重播观察时，即使使用随机条件掩码，修剪图评分也会重新选择59%的掩码标记，而随机选择6%的可能性；注意力历史显示类似的偏见。POKE（离线探针，高效保持）离线计算完整的动作敏感性，并将其提炼到一个参数不到0.3M的学生中。在推理时，学生无需反向传播或之前的掩码进行评分，并且通过评分引导的多样性选择保留标记。在LIBERO上保持32个512个视觉标记，POKE在OPENVLA-OFT上达到了95.2%的成功率，在π_0.5上达到了90.8%，在1.85×和1.26×的速度提升下优于基于注意力、多样性和蒸馏的修剪器，LIBERO-Plus上具有更大的优势。",
- "contrib": [],
+ "abs_zh": "视觉标记修剪降低了Vision-Language-Action（VLA）模型的推理成本，但基于注意力的得分并不能直接衡量一个标记对预测动作的影响。我们定义了动作敏感性，即当一个标记被其相机的平均标记替换时，动作变化的第一阶幅度，并通过单个反向传播估计所有标记的动作敏感性。在线计算它成本高昂：在完整的（未修剪）图上进行评分需要在每个控制步骤中额外进行一次前向传播。使用修剪后的前向传播进行评分更便宜，但会导致评分图锁定：被移除的标记在后续层中失去了直接路径，并倾向于收到较低的评分，使得那些位置返回的可能性降低。在重播观察时，即使使用随机的条件掩码，修剪图评分也会重新选择59%的掩码标记，而6%是随机选择的期望值；注意力历史显示类似的偏见。POKE（离线探针，高效保留）离线计算完整的动作敏感性，并将其提炼到一个参数不到0.3M的学生中。在推理时，学生不使用反向传播或之前的掩码对当前观察进行评分，并通过评分引导的多样性选择保留标记。在LIBERO上保留32个512个视觉标记，POKE在OpenVLA-OFT上达到95.2%的成功率，在pi_0.5上达到90.8%，速度提升1.85倍和1.26倍，优于基于注意力、多样性和蒸馏的修剪器，LIBERO-Plus上具有更大的优势。",
+ "contrib": [
+  {
+   "en": "We propose POKE (Probe Offline, Keep Efficiently), which separates importance estimation from inference.",
+   "zh": "我们提出 POKE（离线探针，保持高效），该方法将重要性估计与推理分离。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Let denote the visual tokens at the projector output, ell the language input, and p the proprioceptive state. The tokens come from C cameras, with index set I_c for camera c and camera assignment c(i) for token i; we retain B of them in total. The frozen policy outputs an action chunk a_theta(X,ell,p)inRA, which for flow-based policies is the final chunk integrated from fixed initial noise; we omit ell and p when unambiguous. A control step t is one policy call on a new camera frame, with visual tokens X_t and state p_t. Figure 2 gives an overview.",
+    "zh": "令C相机的视觉标记为投影器输出，ell为语言输入，p为本体感觉状态。标记来自C台相机，相机索引集为I_c，相机分配为i的标记c(i)；我们总共保留B个标记。冻结的策略输出一个动作块a_theta(X,ell,p)，在基于流的策略中，它是固定初始噪声集成的最终块；当上下文明确时，我们省略ell和p。控制步骤t是一个新相机帧的新策略调用，带有视觉标记X_t和状态p_t。图2给出了一个概述。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Action Sensitivity",
+    "zh": "动作敏感性"
+   },
+   {
+    "en": "Single-Probe Estimation",
+    "zh": "单探针估计"
+   },
+   {
+    "en": "Full-Graph Teacher",
+    "zh": "全图教师"
+   },
+   {
+    "en": "Lightweight Student",
+    "zh": "轻量级学生"
+   },
+   {
+    "en": "Score-Guided Selection",
+    "zh": "基于评分引导的选择"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Lock-in is a property of the scoring graph. Our interventions (§4.5) suggest that methods reusing temporal signals need a mask-independent entry path or full-graph scoring to avoid lock-in. Reusing a mask over several control steps causes a separate problem: the policy cannot attend to newly relevant regions until the mask is refreshed, and success decreases at longer reuse intervals in our tests (Table 24).",
+   "zh": "锁定是评分图的一种属性。我们的干预措施（§4.5）表明，使用时间信号的方法需要一个独立于掩码的入口路径或全图评分，以避免锁定。在多次控制步骤中重复使用掩码会引起另一个问题：策略无法在掩码刷新之前关注到新相关区域，我们的测试表明（表24），在较长的重复间隔内成功率下降。"
+  },
+  {
+   "en": "Why can the student match or exceed online probes?",
+   "zh": "为何学生能匹配或超过在线探针？"
+  },
+  {
+   "en": "How many probes for the teacher?",
+   "zh": "如何为教师模型设置探针？"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Reusing a mask over several control steps causes a separate problem: the policy cannot attend to newly relevant regions until the mask is refreshed, and success decreases at longer reuse intervals in our tests (Table 24).",
+   "zh": "重复使用掩模在多个控制步骤中会导致一个问题：策略无法在掩模刷新之前关注到新的相关区域，而在我们的测试中，随着重复使用间隔的增加，成功率会下降（表24）。"
+  },
+  {
+   "en": "Lock-in explains why online pruned-graph probing fails and why history-based pruners degrade at small budgets.",
+   "zh": "锁定现象解释了为什么在线修剪图探针失败，以及为什么基于历史的修剪器在预算较小的情况下性能会下降。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Method overview. (a) Offline training: a frozen full-graph VLA produces single-probe action-sensitivity labels, which are distilled into a lightweight student. (b) Inference: student predicts token scores, and MMDP selects diverse tokens from scoring candidates.",
+  "imgs": [
+   "https://arxiv.org/html/2611.21033v1/final2.png"
+  ],
+  "cap_zh": "方法概述。(a) 离线训练：冻结的全图 VLA 产生单一探针动作敏感标签，这些标签被提炼成轻量级的学生。(b) 推理：学生预测 token 得分，MMDP 从评分候选中选择多样化的 token。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Motivation on OpenVLA-OFT. (a) LIBERO-Goal, 64/512 tokens; rows: third-person/wrist; clear patches: retained. Attention misses the target plate kept by action sensitivity. (b) LIBERO-Long, $B=32$ , 9 closed-loop episodes (mean, IQR). Left: cumulative number of distinct tokens ever retained; pruned-graph scoring keeps returning to the same tokens. Right: share of score assigned to tokens outside the previous mask; 19% on the pruned graph vs. 77% on the full graph (dotted: uniform scores).",
+  "imgs": [
+   "https://arxiv.org/html/2611.21033v1/intro_motivation/motivation_frame7.png"
+  ],
+  "cap_zh": "OpenVLA-OFT动机。(a) LIBERO-Goal，64/512 tokens；行：第三人称/手腕；清晰区域：保留。注意力未能捕捉到由动作敏感性保持的目标板。(b) LIBERO-Long，B=32，9个闭环episode（均值，四分位间距）。左：累计保留过的不同token数量；修剪图评分始终返回相同的token。右：分配给先前掩码之外的token份额；修剪图上的19% vs. 全图上的77%（虚线：均匀评分）。"
+ }
 }

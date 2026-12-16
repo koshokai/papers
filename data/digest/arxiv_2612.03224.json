@@ -3,26 +3,65 @@
  "t": "Seen but Overruled: Why Multimodal LLM Judges Miss Visual Errors and What Repairs Them",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "双目匹配",
-  "core": "CrossExam 用线性读取隐藏状态判断正确率，再通过激活碎片追踪图像到判决",
-  "gain": "",
+  "core": "CrossExam 用线性读取隐藏状态判断句子，再通过注意力机制和强化学习调整偏见",
+  "gain": "读取隐藏状态的线性模型改善了所有测试的法官表现",
   "kind": "分析研究"
  },
  "about": {
-  "en": "Multimodal LLM judges score model outputs and supply training rewards, yet they often reward fluent responses that contradict the image."
+  "en": "Multimodal LLM (MLLM) is widely used to judge model outputs and supply training rewards, yet it’s known that they often reward fluent responses which actually contradict the image."
  },
- "abs_zh": "多模态LLM评判模型输出并提供训练奖励，但它们经常奖励与图像矛盾的流畅响应。评判者是否对此矛盾视而不见，还是即使看到矛盾也仍然判定错误？我们通过三步回答。测量：CrossExam，5713对，交叉两个配对图像和两个响应，每个响应恰好对应一个图像，因此正确判定必须遵循图像，评判者的评分分为视觉证据和对一个响应的偏好；11个开放评判者和4个封闭评判者通过APIs各错判37%至84%的对子，其中大多数错判的证据有正确符号，但偏好与之相匹配或压倒它。解释：在每个开放评判者中，隐藏状态的线性读出正确地排名比评判者的判定多6至41分，激活补丁追踪图像到判定：断言标记在中深度读取，10个注意力头携带它，晚期MLP将其与压倒它的响应偏好一起写入评分。修复：采用一个点对点协议，让评判者更仔细地查看，放大这条路线和强化学习去偏，但不修复；重新阅读自己的状态。与评分融合的读出，使用基准的反事实标签拟合，测试了所有6个评判者，提高了5.5至29.1分（不计错误时为4.3至27.1分），并转移到自然错误，相同的信号在分布中支持了弃权，并附有风险保证。",
- "contrib": [],
+ "abs_zh": "多模态LLM（MLLM）广泛用于评估模型输出并提供训练奖励，然而，它们往往奖励流畅的回答，而这些回答实际上与图像相矛盾。这样的评判器是否无视这种矛盾，还是在规则中反对它呢？我们通过三个步骤来回答这个问题。测量（第3节）：CrossExam，5713对，将两个配对的图像与两个回应进行交叉，每个回应都恰好对应一个图像，因此正确的裁决必须遵循图像，而评判者的分数可以分为视觉证据和对一个回应的偏好。我们在开源和闭源模型上进行了测试，这些模型错误地判断了37%至84%的对子，其中大多数情况下证据有正确的符号，但偏好与之匹配或超过它。解释（第4节）：在每个开源评判器中，隐藏状态的线性探针正确地排名比评判器自己的裁决更常见，高出6到41分，并且激活补丁追踪图像到裁决：断言标记在中深度读取，注意力头携带它，而晚期MLP与响应偏好的权重一起写入评分。修复（第5节）：在一种点对点协议下，让评判器看更仔细，放大这条路线和强化学习去偏，不修复它；重新阅读自己的状态。将评分与之融合，使用基准的反事实标签拟合的读出器改善了测试的六个评判器5.5到29.1分，并转移到自然错误，同样的信号在分布中支持了弃权并附带风险保证。",
+ "contrib": [
+  {
+   "en": "We built CrossExam, a counterfactual benchmark separating the visual evidence from the response preference in any score a judge gives or holds, and evaluated both open and closed source judges.",
+   "zh": "我们构建了CrossExam，一个分离任何评分者给出或持有的评分中视觉证据与响应偏好的反事实基准，并评估了开源和闭源的评分者。"
+  },
+  {
+   "en": "We performed a careful causal account of how the evidence reaches the verdict position, and of where the preference joins it.",
+   "zh": "我们进行了一个仔细的因果分析，以了解证据如何达到裁决位置，以及偏好是如何加入其中的。"
+  },
+  {
+   "en": "We conducted systematically calibrated comparison of different remedies under one protocol, clarifing why looking harder does not repair a judge, and re-reading its own state does.",
+   "zh": "我们系统地校准了不同方法的比较，澄清了为什么投入更多努力并不能修复法官的状态，以及重新阅读自己的状态。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "CrossExam: Do Judges Follow the Image?",
+  "paras": [
+   {
+    "en": "We are curious about whether a judge’s verdict follows the image when a response contradicts it, and whether failures arise because visual evidence is absent from its scores or outweighed by other signals. A pair of responses to one image cannot say: its margin mixes what the judge reads from the image with what it prefers to read in a response, thus we developed the benchmark CrossExam.",
+    "zh": "我们对法官的裁决是否遵循图像，当回应与其裁决相矛盾时，以及失败是否因视觉证据在评分中缺失或被其他信号压倒感到好奇。对一幅图像的两组回应不能说：它们的差距混合了法官从图像中读取的内容和它们更喜欢从回应中读取的内容，因此我们开发了基准CrossExam。"
+   },
+   {
+    "en": "Method. A judge receives an image v, an instruction q and a response r, and returns a score from 1 to S. Its verdict is the expected score over the score tokens at the verdict position tau, the last token before the score; it is a graded signal, such as a reward model passes on.",
+    "zh": "方法。一名法官收到一张图像 \\( v \\)、一个指令 \\( q \\) 和一个响应 \\( r \\)，并返回一个从 1 到 \\( S \\) 的评分。其裁决是位于裁决位置 \\( \\tau \\) 的评分令牌的期望评分，该位置紧接在评分之前；它是一种分级信号，例如奖励模型传递的信号。"
+   },
+   {
+    "en": "Read from the probabilities",
+    "zh": "从概率中读取"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "An MLLM judge that passes a visually false response has, in most cases, seen the contradiction. Each of the fifteen judges we test misjudges 37–84% of the CrossExam quadruples; in the open judges we trace, the image reaches the verdict along one route, at the end of which the modules that write the score under-use the evidence and write a response preference with it.",
+   "zh": "一个预训练的视觉虚假响应判别器在大多数情况下已经看到了矛盾。我们测试的十五个判别器中有15个判别器错误地判断了交叉检查四元组中的37%至84%；在我们追踪的公开判别器中，图像沿着一条路径到达判决，在判决的末尾，负责写分的模块过度使用证据并写出了一个响应偏好。"
+  },
+  {
+   "en": "Discussion. The account rests on four kinds of evidence, each closing a gap the one before leaves open.",
+   "zh": "讨论。这一论述基于四种证据，每一种证据都填补了前一种证据所留下的空白。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "In most failures the scores show evidence of the right sign that a preference matches or outweighs, but not whether the judge perceived more than it scored; the read-outs show that it did, but what can be decoded need not be used; the interventions show the evidence reaching the verdict position and under-used where the score is written; and the remedies bear out what this predicts.",
+   "zh": "大多数失败中，分数显示有正确的迹象表明偏好匹配或超过，但并不表明法官感知到的是否超过了分数；读数显示它确实如此，但可以解码的内容不一定被使用；干预措施显示证据达到裁决位置，而在分数被写下的情况下证据被低估；补救措施证实了这一点的预测。"
+  }
+ ]
 }

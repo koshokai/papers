@@ -3,26 +3,56 @@
  "t": "TriSegAgent: Context-Efficient 3D Annotation with MLLMs via Tri-Planes",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "3D标注",
-  "core": "TriSegAgent 使用 tri-planes 作为输入，MLLM 判断 tri-planes 的情况，再通过代码将判断转化为 3D 点击",
+  "core": "TriSegAgent 使用 tri-planes 作为输入，让 MLLM 在 2D 视图中观察 3D 体积",
   "gain": "提升 Dice 关系 10 点",
   "kind": "新方法"
  },
  "about": {
   "en": "In this work, we focus on letting these agents run this loop on 3D volumes."
  },
- "abs_zh": "交互式分割模型通过几下点击就能在多个领域做出分割预测，因此标注员只需决定哪些预测需要修正。标注因此成为一个检查预测并再次点击的循环过程。这个循环中的每一阶段都是一个视觉判断，这适合于通用的多模态大型语言模型（MLLM）智能体。在本工作中，我们专注于让这些智能体在3D体积上运行这个循环。然而，这样的MLLM只接受2D图像作为输入，因此智能体必须以2D方式观察3D体积。由于循环需要多次调用MLLM，因此这种观察必须足够紧凑以保持每次调用的成本低廉，同时又足够详细以显示3D预测中的错误区域。我们通过三平面来满足这两个需求，三平面是体积中相交于一点的三个正交平面。我们既从理论上也从经验上展示了三平面既高效又包含足够的细节以显示3D预测中的错误区域。基于三平面，我们引入了TriSegAgent，这是一种迭代改进3D预测的MLLM智能体。在智能体内部，MLLM仅在三平面中判断预测，而一个视觉框架将每个判断转换为代码中的3D动作。为了使循环可靠，框架将每个点击精确放置在体积中的一个体素上，并检查是否接受3D预测。为了评估智能体，我们构建了一个由35个公共医学数据集中的690个感兴趣区域（ROI）组成的多样化基准。使用前沿MLLM，TriSegAgent的整体Dice分数高出最强基准约10分，其领先优势甚至更大，特别是在3厘米以下的目标上。使用闪存级MLLM，它优于最近构建在前沿MLLM上的3D分割智能体。",
+ "abs_zh": "交互式分割模型通过几下点击将预测扩展到多个领域，使标注员仅需决定哪些预测需要修正。因此，标注过程成为一个检查预测并再次点击的循环。这个循环中的每一步都是一个视觉判断，这适合于通用的多模态大型语言模型（MLLM）智能体。本文中，我们专注于让这些智能体在3D体积上运行这个循环。然而，这样的MLLM只接受2D图像作为输入，因此智能体必须在2D中观察3D体积。由于循环多次调用MLLM，因此这种观察必须足够紧凑以保持每次调用的成本低廉，同时又足够详细以显示3D预测中的错误区域。我们通过三平面来满足这两个需求，三平面是体积中相交于一点的三个正交平面。我们既从理论上又从实验上证明，三平面既具有上下文效率，又足够详细以显示3D预测中的错误区域。基于三平面，我们引入了TriSegAgent，这是一种迭代改进3D预测的MLLM智能体。在智能体内部，MLLM仅在三平面中判断预测，而视觉支架将每个判断转换为代码中的3D动作。为了使循环可靠，支架将每个点击放置在体积中的精确体素上，并检查是否接受3D预测。为了评估智能体，我们构建了一个由35个公共医学数据集中的690个感兴趣区域（ROIs）组成的多样化基准。使用前沿MLLM，TriSegAgent的整体Dice分数高出最强基准约10分，其优势甚至更大于3cm以下的目标。使用闪存级MLLM，它优于最近构建在前沿MLLM上的3D分割智能体。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Viewing properties of 3D volumes. A 3D volume V is defined on a regular voxel grid with spacing h. To observe such a volume, image viewers often display 2D planes through a chosen point. They render these planes from a view v=(c,F), a cubic sub-region of V with center c and side length F. Each plane is resampled onto an n×n pixel grid with pixel spacing F/n, so at a fixed grid size, F sets both the visible region and the finest visible detail (see Sec. C.4 for anisotropic spacing). Because a single view cannot provide both wide context and fine detail, where and at what scale to look must be balanced.",
+    "zh": "3D体积的视图属性。定义在均匀的体素网格上的3D体积V。为了观察这样的体积，图像查看者通常会显示通过选定点的2D平面。它们从视点v=(c,F)渲染这些平面，视点v是一个立方体子区域，中心为c，边长为F。每个平面都重新采样到一个n×n像素网格上，像素间距为F/n，因此在固定网格大小的情况下，F既决定了可见区域，也决定了最细的可见细节（参见C.4节的异质间距）。由于单个视点无法同时提供广泛的上下文和精细细节，因此查看的位置和尺度必须进行平衡。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminary",
+    "zh": "初步"
+   },
+   {
+    "en": "Tri-planes as a context-efficient observation",
+    "zh": "三平面作为高效的上下文观察工具"
+   },
+   {
+    "en": "A harness for acting on tri-planes",
+    "zh": "三平面作用的驾驭装置"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented TriSegAgent, an MLLM agent that annotates 3D volumes through an interactive loop with a segmentation model. The agent observes the volume through tri-planes, which keep each MLLM call compact yet likely to show error regions in the 3D prediction. Within the agent, the MLLM only judges the prediction on tri-planes, while the harness turns each judgment into a 3D action in code and checks each 3D prediction from several views before the agent accepts it.",
+   "zh": "我们提出了一种通过交互式循环与分割模型进行标注的TriSegAgent，这是一种MLLM代理。代理通过三平面观察体积，三平面保持每个MLLM调用紧凑且可能显示3D预测中的错误区域。在代理内部，MLLM仅对三平面的预测进行评判，而框架将每个评判转换为代码中的3D动作，并在代理接受之前从多个视角检查每个3D预测。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 3,
+  "cap": "Overview of TriSegAgent. Given a volume $V$ and a text goal $q$ , the agent refines a 3D prediction until it passes multi-view verification. (a) The localization model $f_{\\mathrm{loc}}$ locates the target, and preprocessing turns its prior into the initial prediction $M_{0}$ in view $v_{0}$ . (b) The MLLM judges the tri-planes $o_{t}$ of view $v_{t}$ with $M_{t}$ as an overlay: if it reports an error, the interactive segmentation model $f_{\\mathrm{seg}}$ turns a click $a_{t}$ into $M_{t+1}$ ; otherwise, verification starts. (c) The MLLM judges up to $K$ verification views in turn; the first view with an error becomes $v_{t+1}$ , and the agent outputs $M_{T}$ once all views pass. (d) Click selection from candidates: 1 the MLLM marks the error with a box; 2 the harness places candidates in it on the correct side of the prediction boundary; 3 the MLLM picks one, which the harness maps to a 3D click $a_{t}$ ; 4 $f_{\\mathrm{seg}}$ proposes a prediction, which becomes $M_{t+1}$ only if the MLLM confirms it; otherwise, the MLLM picks another point.",
+  "imgs": [
+   "https://arxiv.org/html/2611.30240v1/workflow.png"
+  ],
+  "cap_zh": "TriSegAgent的概述。给定一个体积V和一个文本目标q，该智能体不断细化3D预测，直到通过多视角验证。(a) 标注模型f_loc定位目标，预处理将其先验转化为初始预测M_0在视图v_0。(b) MLLM对视图v_t的三平面o_t进行判断，以M_t作为重叠：如果报告错误，交互式分割模型f_seg将点击a_t转化为M_t+1；否则，开始验证。(c) MLLM依次判断至多K个验证视图；第一个报告错误的视图成为v_t+1，智能体在所有视图通过后输出M_T。(d) 点击选择候选：1 MLLM用框标记错误；2 拖拉将候选点放置在正确预测边界的正确一侧；3 MLLM选择一个点，拖拉将其映射为3D点击a_t；4 f_seg提出一个预测，只有MLLM确认它时，该预测才成为M_t+1；否则，MLLM选择另一个点。"
+ }
 }

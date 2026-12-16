@@ -3,26 +3,65 @@
  "t": "LesionAgent: Training-Free Agentic Tumor Tracking and Response Assessment in Longitudinal CT",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "癌症追踪",
-  "core": "LesionAgent 使用 LLM 代理冻结的 3D 模型进行病变检测、分割、注册和跟踪",
-  "gain": "在四个公开的纵向 CT 数据集上，LesionAgent 比所有自动基线检测到更多的病变和更准确地测量它们",
+  "task": "肿瘤跟踪",
+  "core": "LesionAgent 使用 LLM 作为工具，通过坐标标注的视图操作，冻结的 3D 模型作为辅助，记忆每个病灶，验证依赖的模型输出，遵循临床指南",
+  "gain": "在临床随访 CT 上，与放射科医生的响应一致 20 次，准确率 89.0%",
   "kind": "分析研究"
  },
  "about": {
   "en": "We introduce LesionAgent, an LLM agent that performs this read end to end without task-specific training."
  },
- "abs_zh": "每几个月，癌症患者的CT扫描决定治疗是否继续。3D基础模型现在可以检测、分割、配准和跟踪病灶，然而，其中没有任何一个模型像放射科医生那样阅读这些扫描。放射科医生决定哪些发现是病灶，哪些是几个月后相同的病灶，以及新出现的斑点是否意味着进展，并且检查每个决策是否符合临床指南的广泛规则。我们引入了LesionAgent，这是一个LLM代理，它能够从头到尾执行这种阅读任务，无需特定任务的训练。它使用冻结的3D模型作为工具，在坐标标注的视图中操作3D，记住注册中的每个病灶，验证它依赖的每个模型输出，并将每个数字留给一个确定性的指南引擎。在四个公共纵向CT数据集上，LesionAgent跟踪的病灶更多，测量得更准确，比每个自动基线都多，而且当固定规则链接的3D模型在36次随访中错误地判断进展时，它这样做两次。在临床随访CT上，它与放射科医生的响应在23次随访中一致，包括每次响应的变化，并且没有在DeepLesion上进行训练，它比每个在它上训练的追踪器检索到的病灶更多（89.0% vs. 87.4%）。它的操作方式，而不是其LLM，使差异产生：给定相同的LLM和3D模型，但没有操作方式，Claude Code的检测F1值为41%，而LesionAgent为78%，并且一个可以运行在医院内的开放权重LLM从6%上升到73%。LesionAgent和任何LLM的napari阅读应用程序可在https://github.com/MIC-DKFZ/LesionAgent处获取。",
- "contrib": [],
+ "abs_zh": "每几个月，癌症患者的CT扫描决定治疗是否继续。3D基础模型现在可以检测、分割、配准和跟踪病灶，然而，其中没有任何一个模型像放射科医生那样阅读这些扫描。放射科医生决定哪些发现是病灶，哪些是几个月后相同的病灶，以及新出现的斑点是否意味着进展，并且检查每个决定是否符合临床指南的广泛规则。我们引入了LesionAgent，一个LLM代理，它能够从头到尾执行这种阅读任务，无需特定任务的训练。它使用冻结的3D模型作为工具，在坐标标注的视图中操作3D，记住每次就诊中的每个病灶，验证它依赖的每个模型输出，并将每个数字留给一个确定性的指南引擎。在四个公共纵向CT数据集上，LesionAgent跟踪的病灶更多，测量得更准确，比每个自动基线都多，而且在3D模型按固定规则错误地判断进展的33次中，它也这样做两次。在临床随访CT上，它在20次随访中与放射科医生的响应一致，包括每次响应的变化，而且没有在DeepLesion上进行训练，它比那些在它上训练的追踪器多提取89.0%的病灶（87.4%）。其控制，而不是其LLM，使差异产生：给定相同的LLM和3D模型，但没有控制，Claude Code的检测F1值为41%，而LesionAgent为78%，一个可以在医院内部运行的开放权重LLM从6%提高到73%。LesionAgent和任何LLM的napari阅读应用程序可在https://github.com/MIC-DKFZ/LesionAgent处获取。",
+ "contrib": [
+  {
+   "en": "We introduce LesionAgent, an LLM agent that performs this read end to end, from the CT scans to the response at every visit, without any task-specific training.",
+   "zh": "我们提出 LesionAgent，一个能够在 CT 扫描到每次就诊的响应之间端到端执行的 LLM 智能体，无需任何任务特定的训练。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "LesionAgent",
+  "paras": [
+   {
+    "en": "Given a patient’s CT scans from several visits, LesionAgent finds, tracks and measures the lesions and assesses the response at every follow-up (Fig. 2). We first define this task, the read, and then describe the agent, its tools and lesion registry, the views through which it acts in 3D, its self-verification and the selection of target lesions.",
+    "zh": "给定患者多次就诊的CT扫描，LesionAgent能够识别、追踪并测量病灶，并在每次随访中评估反应（图2）。我们首先定义了这项任务，然后描述了这个代理、它的工具和病灶注册表，它在3D中的作用方式、自我验证以及选择目标病灶的过程。"
+   },
+   {
+    "en": "A patient study is a series of CT scans s_1,dots,s_T, one per visit, with baseline s_1. At every follow-up, RECIST 1.1 compares the sum of the diameters of up to five target lesions with its baseline value and with its smallest value so far. A decrease of 30% is a partial response and the disappearance of all lesions a complete response.",
+    "zh": "一项患者研究是一系列CT扫描s_1,dots,s_T，每次就诊一次，以s_1为基线。在每次随访时，RECIST 1.1比较最多五个靶病变直径之和与基线值以及迄今为止最小值。直径之和减少30%为部分响应，所有病变消失为完全响应。"
+   },
+   {
+    "en": "LesionAgent splits the read by the kind of decision. 3D foundation models perceive the lesions.",
+    "zh": "LesionAgent 根据决策类型来拆分阅读。3D 基础模型感知病灶。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "LesionAgent is the strongest method end to end.",
+   "zh": "LesionAgent 是最强的端到端方法。"
+  },
+  {
+   "en": "Given only the images, LesionAgent tracks more lesions and measures them more accurately than every automatic baseline on all four datasets (Tab. 2). On HCUCH, its detection F1 is 16 points above that of the pipeline built from the same 3D models, at less than half its measurement error. The gains hold across repeated reads, as even the weakest of three TumorMap reads beats every other automatic method in detection, tracking and response (Tab. S3).",
+   "zh": "仅基于图像，LesionAgent 在所有四个数据集上的表现都优于所有自动基线，追踪更多病灶并更准确地测量它们（表 2）。在 HCUCH 上，其检测 F1 值比基于相同 3D 模型构建的管道高出 16 分，且其测量误差不到其检测误差的一半。这些优势在重复读取中仍然存在，即使最弱的三个 TumorMap 读取也胜过所有其他自动方法的检测、追踪和响应（表 S3）。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Most of the gap between interactive and automatic reads lies in detection, since a lesion that is never found cannot be tracked.",
+   "zh": "大部分交互式阅读和自动阅读之间的差距在于检测阶段，因为从未被发现的病灶无法被追踪。"
+  },
+  {
+   "en": "A fixed rule cannot tell a new lesion from a baseline lesion that detection missed, whereas the agent compares every new finding with the baseline before it records a new lesion.",
+   "zh": "固定规则无法区分新病灶和遗漏的基线病灶，而智能体在记录新病灶之前，会将每个新发现与基线进行比较。"
+  },
+  {
+   "en": "LesionAgent uses the same models as LongiTrack, so the gain comes from what it does when they fail.",
+   "zh": "LesionAgent 使用的是与 LongiTrack 相同的模型，因此其优势来自于模型失效时它所做的事情。"
+  }
+ ]
 }

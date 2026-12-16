@@ -3,26 +3,74 @@
  "t": "EdgeWAM: An Efficient One-Step World Action Model for Low-Cost Edge Device Manipulation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "双目匹配",
   "core": "EdgeWAM 用浅层视频骨干块和动态层混合共享投影、注意力和归一化，提取所有剩余层的动作相关表示",
-  "gain": "在Jetson Orin NX上实现122.0毫秒/块，8.6倍快于π0.5",
+  "gain": "在Jetson Orin NX上每块122.0ms，8.6倍于π0.5",
   "kind": "新方法"
  },
  "about": {
   "en": "World Action Models (WAMs) built on pretrained video generation models inherit strong physical priors, and usually outperform Vision-Language-Action (VLA) models on hard bimanual manipulation tasks."
  },
- "abs_zh": "基于预训练的视频生成模型构建的世界动作模型（WAMs）继承了强大的物理先验，通常在困难的双手操作任务上优于视觉-语言-动作（VLA）模型。然而，全深度的视频主干占用大量内存，即使经过一次前向传播，剩余的大部分延迟来自动作解码器的迭代去噪，这使得在低成本边缘设备上部署几乎不可能。为了解决这些问题，EdgeWAM重新审视了生成动作任务所需的视频主干深度，并仅保留浅层的主干块。然后，EdgeWAM通过分组动态层混合读取每个保留的块，共享相邻块的投影、注意力和规范化，以便有效地提取所有剩余层的动作相关表示用于动作解码。通过仅使用当前帧的伪RGB点图的训练监督，增强了空间感知，既不增加参数也不增加推理成本。然后，一个基于关节运动学的一步解码器取代了ActionDiT，并在单次前向传播中生成整个动作块，通过前向关节姿态损失缓解关节空间监督的同质性。EdgeWAM在RoboTwin 2.0 C2C上达到80.4%的平均成功率为，LIBERO上达到98.9%，LIBERO-Plus上达到73.6%。值得注意的是，EdgeWAM在Jetson Orin NX上以每块122.0毫秒和6.0GB的内存实现了现实世界的双手操作，比π0.5快8.6倍。",
- "contrib": [],
+ "abs_zh": "基于预训练的视频生成模型构建的世界动作模型（WAMs）继承了强大的物理先验，并通常在困难的双手操作任务上优于视觉-语言-动作（VLA）模型。然而，全深度的视频主干网络占用大量内存，即使经过一次前向传播，剩余的大部分延迟仍然来自动作解码器的迭代去噪过程，这使得在低成本边缘设备上部署几乎不可能。为了解决这些问题，EdgeWAM重新审视了动作生成任务所需的视频主干深度，并仅保留浅层的主干块。然后，EdgeWAM通过分组动态层混合读取保留的每个块，共享相邻块的投影、注意力和归一化，这样可以有效地提取所有剩余层的动作相关表示用于动作解码。通过仅在当前帧的伪RGB点图上进行训练，增强了空间感知，既不增加参数也不增加推理成本。然后，一个基于运动学的一步解码器取代了ActionDiT，并在单次前向传播中生成整个动作块，前向运动学姿态损失缓解了关节空间监督的同质性。EdgeWAM在RoboTwin 2.0 C2C上达到80.4%的平均成功率为，LIBERO上达到98.9%，LIBERO-Plus上达到73.6%。值得注意的是，EdgeWAM在Jetson Orin NX上实现了122.0毫秒/块的实时双手操作，内存为6.0GB，比pi_0.5快8.6倍。图1：EdgeWAM是针对边缘设备的一步实时世界动作模型。左：在NVIDIA Jetson Orin NX上使用AgileX PiPER双臂机器人进行现实世界部署。EdgeWAM在8.6倍更低的设备延迟和较少的内存下与pi_0.5具有相似的成功率，而Fast-WAM耗尽内存。右：在RoboTwin 2.0 C2C（清洁到清洁）上的成功率与对数尺度的推理延迟，气泡区域表示峰值GPU内存。右图的延迟和内存是在单个H800 GPU上测量的，排除了文本编码器。",
+ "contrib": [
+  {
+   "en": "We design a dynamic layer-mixing mechanism with adjacent-layer parameter sharing to better extract the representations of the video generation model, and we treat the pointmaps corresponding to the video data as pseudo-RGB images and feed them into a frozen VAE to obtain spatial supervision latents.",
+   "zh": "我们设计了一个动态层混合机制，并在相邻层共享参数，以更好地提取视频生成模型的表示，我们将视频数据对应的点图视为伪RGB图像，并将其喂入一个冻结的VAE以获得空间监督嵌入。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Overview. We propose EdgeWAM, a world action model designed for edge deployment, illustrated in Fig. 2. Built on the video generation model Wan2.2-TI2V-5B, EdgeWAM removes the three obstacles that prevent a WAM from running on an edge device. First, to reduce the memory usage, we revisit how many video backbone blocks action generation actually needs (Sec. 3.1) and keep only the shallow blocks at inference. Second, to preserve task performance under this compact design, grouped dynamic layer mixing (Sec. 3.2) aggregates all retained blocks into features that can be decoded into actions directly, while a training-only spatial supervision (Sec. 3.3) injects action-beneficial spatial representations into the video backbone at no inference cost.",
+    "zh": "概述。我们提出 EdgeWAM，这是一种为边缘部署设计的世界动作模型，如图2所示。基于视频生成模型 Wan2.2-TI2V-5B，EdgeWAM消除了阻碍WAM在边缘设备上运行的三个障碍。首先，为了减少内存使用，我们重新审视了动作生成实际上需要多少视频主干块（第3.1节），并在推理时只保留浅层块。其次，为了在这一紧凑设计下保留任务性能，分组动态层混合（第3.2节）将所有保留的块聚合为可以直接解码成动作的特征，而仅在训练阶段的时空监督（第3.3节）则在不增加推理成本的情况下向视频主干注入动作有益的时空表示。"
+   },
+   {
+    "en": "EdgeWAM is trained end-to-end with",
+    "zh": "EdgeWAM 是端到端训练的"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Revisiting Video Backbone Depth",
+    "zh": "回顾视频主干网络深度"
+   },
+   {
+    "en": "Grouped Dynamic Layer Mixing",
+    "zh": "动态层混合分组"
+   },
+   {
+    "en": "Training-Only Spatial Supervision",
+    "zh": "仅训练监督的空间监督"
+   },
+   {
+    "en": "Kinematics-Aware One-Step Action Decoding",
+    "zh": "基于运动学的一次性动作解码"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented EdgeWAM, a compact one-step world action model for edge deployment. A depth probe shows that action generation needs only about half of a pretrained video backbone, and that keeping 16 of the 30 blocks is no worse than keeping 24. Reading all retained blocks with grouped dynamic layer mixing, rather than a few hand-picked ones, keeps the action-relevant representation of the truncated backbone.",
+   "zh": "我们提出了EdgeWAM，一种适用于边缘部署的紧凑型一步世界动作模型。深度探针显示，动作生成只需要一个预训练视频主干网络的一半，而保留30个块中的16个与保留24个块的效果相当。通过分组动态层混合读取所有保留的块，而不是选择几个手工挑选的块，可以保持截断主干网络的相关动作表示。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work will extend EdgeWAM to dynamic manipulation, where objects keep moving while the policy computes, and low latency therefore becomes critical.",
+   "zh": "未来的工作将扩展EdgeWAM到动态操作中，其中对象在策略计算时保持移动，因此低延迟变得至关重要。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "Overview of EdgeWAM. Left: the multi-view observation is encoded by the frozen video VAE, and the instruction and proprio state form the conditioning context of the Wan2.2-5B video DiT. All 30 blocks are trained under a first-frame-causal mask, with the video flow-matching loss on the noised future frames and a pointmap supervision on the clean current frame. At inference, only the clean current frame is processed once by the first 16 blocks. Grouped dynamic layer mixing(GDLM) reads the retained blocks, and a lightweight one-step decoder outputs the action chunk. Right: grouped dynamic layer mixing. Action queries read the current-frame tokens of every retained block. Adjacent blocks form a group that shares one projection, cross-attention and LayerNorm. The group states are concatenated and fused into action-ready features.",
+  "imgs": [
+   "https://arxiv.org/html/2612.08581v2/methods.png"
+  ],
+  "cap_zh": "EdgeWAM概览。左侧：冻结的视频VAE编码多视图观察，指令和本体状态构成Wan2.2-5B视频DiT的条件上下文。所有30个块在第一帧因果掩码下训练，未来噪声帧上的视频流匹配损失和当前帧上的点图监督。在推理时，仅对保留的前16个块中的当前干净帧进行一次处理。组动态层混合(GDLM)读取保留的块，轻量级的一步解码器输出动作块。右侧：组动态层混合。动作查询读取每个保留块的当前帧标记。相邻块形成一个共享投影、交叉注意力和层规范化组。组状态被拼接并融合成动作就绪特征。"
+ }
 }

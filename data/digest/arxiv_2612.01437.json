@@ -3,26 +3,75 @@
  "t": "Anchored and Aging: A Deep Dive into What Attention Sinks Do in Next-Scale Visual Autoregression",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "图像生成",
-  "core": "Next-scale autoregression 用 1D 序列和 2D 网格结合写入和读取注意力机制",
-  "gain": "发现注意力 sink 的位置和行为",
+  "core": "Next-scale autoregression 用 1D 序列结合位置、写入时间与内容，2D 网格 KV 缓存写一次读所有",
+  "gain": "发现注意力 sink 位置、写入时间与内容的关联",
   "kind": "分析研究"
  },
  "about": {
-  "en": "We build an analysis lens with separate controls for position, write time and content."
+  "en": "We build an analysis lens that gives each of the three properties its own control."
  },
- "abs_zh": "注意力汇聚是吸引大量注意力的标记。前沿的LLM现在通过设计处理这些汇聚点，因为它们已经被解剖。接下来的规模视觉自回归，作为图像生成的主要途径，也需要同样的基础工作。这也有助于汇聚点更容易被隔离。一个1D序列将位置、写入时间和内容绑定在一起。接下来的规模预测则将它们分离：每个尺度占据一个2D网格，其单元格可以自由持有不同的图像内容，而其KV缓存仅写一次，被所有更精细的尺度读取。先前的研究已经定位了汇聚点并测试了生成如何对扰动做出反应。缓存方法保留了最早的尺度，但为什么这有效仍然是开放的问题。为LLM汇聚点构建的工具在这里可能会误导，因为一个softmax会将不同大小的尺度进行归一化。我们构建了一个分析框架，分别控制位置、写入时间和内容。在Infinity-2B的512个头中，它显示汇聚点是锚定和老化。早期的汇聚点会随着图像内容的移动而跟随模型的网格，它们仍然携带图像内容。随着更精细的尺度被添加，我们跟随的每个冻结缓存，从4x4到24x24，会逐步从合成新的内容转向作为图像已经包含的粗略参考。在四个进一步的下一个规模模型（Infinity-8B、STAR、Switti和自回归-扩散混合HART）中，汇聚点不再领先携带参考，每个模型都有一个特定的网格，超过这个网格汇聚点不再领先。因此，下一个规模模型中的汇聚点不是空洞的出口，而是模型读回其自身过去的地点，未来用于下一个规模预测的架构应该建立在这一先前的基础上。",
+ "abs_zh": "注意力汇聚是吸引大量注意力的标记。前沿的LLM现在通过设计处理这些汇聚点，因为它们已经被解剖。接下来的规模视觉自回归，通往图像生成的主流路线，也需要同样的基础：汇聚点的行为应该决定架构如何进化。这也是分析汇聚点的理想位置。1D序列将标记的位置、写入时间甚至内容绑定在一起；接下来的规模预测将它们拆解，将每个尺度放在一个2D网格上，网格的单元格不绑定特定的图像内容，每次写入缓存并重新读取更精细的尺度。然而，这些汇聚点仍然未被解剖：现有的研究记录它们出现的位置以及当它们被扰动时生成的反应，而缓存方法保留了最早的尺度而不解释为什么。另一方面，为LLM汇聚点构建的工具在这里误导，因为单个softmax同时规范化了大小相差极大的标记。我们构建了一个分析框架，为每个属性提供自己的控制。在Infinity-2B的512个头中，它显示汇聚点是锚定和老化的。早期的汇聚点锚定在模型自身的网格上，而不是图像所显示的内容，但它们仍然携带图像内容。晚期的汇聚点正在老化：随着更精细的尺度被添加，我们追踪的每个冻结缓存，从4×4到24×24，逐步从合成新内容转向作为图像已包含内容的参考。因此，接下来的规模模型中的汇聚点不是空洞的出口，而是模型读回自身过去的地点，未来用于预测的规模架构应该建立在这一先验之上。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "An Analysis Lens for Next-Scale Sinks",
+  "paras": [
+   {
+    "en": "The three controls of the lens share the sink criterion and the one-step readout defined below.",
+    "zh": "镜头的三个控制遵循下面定义的吞吐量准则和一步读取。"
+   },
+   {
+    "en": "Infinity-2B generates 13 token maps s_0,dots,s_12 with side lengths 1, 2, dots, 40, 48 and 64, then decodes the sum of their upsampled codes. At step r the model predicts all positions of scale r in parallel. Its queries attend, in a single softmax, to the cached keys of s_0,dots,s_r-1 and to scale r itself; at the final step this is N=10,521 keys. We call each scale, seen as cached keys and values, a source s. Its K/V is computed from the image accumulated up to s-1, before its own tokens are sampled, and is never updated. Relative to step r, a source s is current ( s=r), previous ( s=r-1) or history ( 2≤s≤r-2); s_0 and s_1 are the early sources.",
+    "zh": "Infinity-2B 生成 13 个大小分别为 1、2、…、40、48、64 的 token 图像 s_0, dots, s_12，然后解码它们上采样的代码之和。在第 r 步时，模型并行预测所有尺度 r 的位置。其查询在一次 softmax 中同时关注 s_0, dots, s_r-1 缓存的键以及尺度 r 本身；在最后一步时，这有 N=10,521 个键。我们将每个尺度视为缓存的键和值，称为源 s。其 K/V 是从 s-1 之前积累的图像中计算得到的，而在其自身的键被采样之前从未更新。相对于第 r 步，源 s 是当前（ s=r）、先前（ s=r-1）或历史（ 2≤s≤r-2）的；s_0 和 s_1 是早期的源。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Adaptive no-op account",
+   "zh": "适应性无操作账户"
+  },
+  {
+   "en": "Next-scale (this work)",
+   "zh": "下一规模（本文）"
+  },
+  {
+   "en": "few strong early sinks on the grid; many weak later ones",
+   "zh": "网格上的几强早期汇点；许多弱后期汇点"
+  },
+  {
+   "en": "massive activations, large key norm",
+   "zh": "大量激活，键范数较大"
+  },
+  {
+   "en": "position phase on identical inputs (Eq. 3); norms fixed by ell_2",
+   "zh": "相同输入上的位置阶段（式 3）；范数通过 L2 固定"
+  },
+  {
+   "en": "small; removable without consequence",
+   "zh": "较小；移除不会产生后果"
+  },
+  {
+   "en": "normal norms; content and a shared write",
+   "zh": "正常的范数；内容和共享写入"
+  },
+  {
+   "en": "role tied to the slot",
+   "zh": "与槽绑定的角色"
+  },
+  {
+   "en": "one frozen cache, read differently as it ages",
+   "zh": "一个冻结缓存，随着年龄不同读取"
+  },
+  {
+   "en": "Table 1: How next-scale sinks differ from the adaptive no-op account of language-model sinks.",
+   "zh": "表1：解释不同规模语言模型的sink与适应性无操作sink的不同之处。"
+  }
+ ],
+ "limits": []
 }

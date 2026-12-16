@@ -3,26 +3,77 @@
  "t": "GlanceNav: Efficient Vision-and-Language Navigation with Streaming Memory and Counterfactual Rewind",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言导航",
-  "core": "Gated DeltaNet 层通过常量成本每步记忆整个序列，注意力层保持最近观察和关键帧的小窗口",
-  "gain": "在 R2R-CE 和 RxR-CE 上达到 70% 以上成功率，比最强单 RGB 方法快 104 毫秒每步",
+  "core": "Gated DeltaNet 层通过常量成本每步记忆整个序列，注意力层保留最近观察和关键帧",
+  "gain": "71.9% 和 73.6% 的成功率",
   "kind": "新方法"
  },
  "about": {
   "en": "We present GlanceNav, a streaming navigator built on a hybrid MLLM."
  },
- "abs_zh": "多模态大型语言模型（MLLMs）已成为视觉与语言导航（VLN）的强大策略。然而，大多数模型在每个决策时都会再次编码过去帧的样本，并且在孤立的决策上进行训练，因此计算冗余且可使用的历史记录较短。它们还通过结果奖励学习自己的错误，这种奖励给予整个事件一个标量。我们问一个导航器是否可以仅在每次步骤中编码每一帧，并且仍然记住重要的内容并高效地从自己的错误中学习。我们提出了一种名为GlanceNav的流式导航器，它基于混合MLLM。其带有递归状态的门控差分网络层贯穿整个事件，而其注意力层则保留最近观察的短窗口和少量关键帧，这些关键帧由每个帧如何改变递归状态来选择。这种固定大小的记忆保持每次步骤的成本固定，并允许在与推理相同的记忆上训练整个事件。由于整个记忆也可以在常量时间内复制，我们进一步提出了反事实回溯（CoRe）阶段，该阶段回溯一个漂移的 rollout 到其最接近目标的位置，让专家纠正几项行动，并通过结果变化来奖励决策。仅在R2R-CE和RxR-CE训练分组上进行训练，使用1000个指令进行强化学习，4B的GlanceNav在R2R-CE和RxR-CE验证未见集上达到71.9%和73.6%的成功率。在R2R-CE上，它比没有外部数据训练的最强单RGB方法高出9.1个百分点，而每次步骤运行时间为104毫秒。",
- "contrib": [],
+ "abs_zh": "多模态大型语言模型（MLLMs）已成为视觉与语言导航（VLN）的强大策略。然而，大多数模型在每个决策时都会再次编码过去帧的样本，并且在孤立的决策上进行训练，因此计算冗余且可使用的历史记录较短。它们还会通过结果奖励来学习自己的错误，这种奖励给予整个事件一个标量值。我们问是否一个导航器可以仅在每次步骤中编码每帧一次，并仍然记住重要的内容并高效地从自己的错误中学习。我们提出了一种名为GlanceNav的流式导航器，它基于混合MLLM。其带有递归状态的门控差分网络层贯穿整个事件，而其注意力层则保持最近观察的短窗口和少量关键帧，这些关键帧由每个帧如何改变递归状态来选择。这种固定大小的记忆保持每次步骤的成本固定，并允许在推理时使用相同的记忆进行整个事件的训练。由于整个记忆也可以在常量时间内复制，我们进一步提出了反事实回溯（CoRe）阶段，该阶段会回溯一个漂移的滚动执行到其最接近目标的位置，让专家纠正几项行动，并通过结果变化来奖励决策。仅使用R2R-CE和RxR-CE训练分割中的1,000条指令进行强化学习，4B GlanceNav在R2R-CE和RxR-CE验证未见集上的成功率分别为71.9%和73.6%。在R2R-CE上，它比没有外部数据训练的最强单RGB方法高出9.1个百分点，而每次步骤运行时间为104毫秒。",
+ "contrib": [
+  {
+   "en": "We propose a constant-size streaming memory for hybrid MLLM navigators, which keeps keyframes selected by a parameter-free state-change score, and an episode-level training scheme that matches deployment and encodes 8.6×fewer frames than step-wise training.",
+   "zh": "我们提出了一种用于混合MLLM导航器的恒定大小流式内存，该内存保留由一个无参数状态变化分数选择的关键帧，并提出了一种与部署相匹配的集级别训练方案，该方案编码的帧数仅为分步训练的8.6倍。"
+  },
+  {
+   "en": "We propose Counterfactual Rewind, an RL method that branches from a rollout’s closest approach to the goal using an O(1) memory snapshot, and credits the expert’s corrections and the policy’s continuation by their counterfactual outcome.",
+   "zh": "我们提出了一种名为Counterfactual Rewind的RL方法，该方法从回放接近目标的最近一步出发，使用一个O(1)记忆快照，并通过其反事实结果来归因于专家的修正和策略的延续。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Task Formulation. Given a natural-language instruction I, the agent navigates using egocentric RGB observations o_t received at each time step t. It selects an action a_t from. Navigation succeeds when the agent issues STOP within a predefined radius of the goal. We consider an RGB-only setting without access to depth, odometry, or panoramic observations.",
+    "zh": "任务 formulation。给定一个自然语言指令 I，智能体使用在每个时间步 t 接收到的自视角 RGB 观察 o_t 进行导航。它从一组动作 a_t 中选择一个动作。导航成功当智能体在预定义的半径内发出 STOP 指令。我们考虑一个仅基于 RGB 的设置，没有深度、里程计或全景观察的访问权。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "概述"
+   },
+   {
+    "en": "Streaming memory",
+    "zh": "流式内存"
+   },
+   {
+    "en": "Training",
+    "zh": "训练"
+   },
+   {
+    "en": "Counterfactual Rewind",
+    "zh": "反事实回溯"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented GlanceNav, a VLN agent that encodes each frame once and keeps a constant-size streaming memory: the recurrent state of a hybrid MLLM, a short window of recent observations, and a bank of keyframes that changed the state the most. Because the memory is causal and bounded, GlanceNav is trained on whole episodes with its deployment memory, runs at a constant cost per step, and can copy its full memory in O(1).",
+   "zh": "我们提出了 GlanceNav，一个对每一帧进行编码并保持固定大小流式内存的 VLN 智能体：一个混合 MLLM 的递归状态、最近观察的短窗口以及对状态变化影响最大的关键帧银行。由于内存是因果且有界的，GlanceNav 在其部署内存上训练整个会话，每步运行的成本恒定，并且可以以 O(1) 的时间复制其完整内存。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "Overview of GlanceNav. (a) Each frame is encoded once. GDN layers update recurrent states, while attention retains the instruction prefix $\\mathcal{P}$ , recent steps, and selected keyframes within a fixed memory budget. (b) Frames are scored once by their relative recurrent-state change $\\delta_{s}$ (Eq. 2). On leaving the recent window, they compete for a layer-specific top- $F$ bank. (c) CoRe (training only). After the main rollout ends, CoRe restores the pose and full memory at $k^{\\star}$ , the closest checkpoint before the first drift trigger $t^{\\dagger}$ . An expert supplies at most $H$ corrective actions before the policy resumes. The branch–main return difference, $R_{b}-R_{m}$ , determines positive-only expert credit and signed policy credit.",
+  "imgs": [
+   "https://arxiv.org/html/2611.30900v2/method_graphic.png"
+  ],
+  "cap_zh": "GlanceNav概览。(a) 每帧编码一次。GDN层更新递归状态，而注意力保留指令前缀P、最近步骤和选定的关键帧在固定内存预算内。(b) 每帧通过其相对递归状态变化量(delta_s，式2)评分。离开最近窗口后，它们竞争特定层的前F个银行。(c) CoRe(仅训练)。在主要回滚结束时，CoRe在kstar处恢复姿态和完整的记忆，kstar是最接近的触发第一漂移tdagger前的最后一个检查点。专家最多提供H次矫正动作，政策才继续。分支-主回滚差异(R_b-R_m)决定正向专家信用和向量政策信用。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "GlanceNav at a glance. (a) Step-wise navigators repeatedly encode sampled historical frames at each decision. (b) GlanceNav encodes each frame once, maintaining a recurrent state alongside a fixed-size window of recent observations and selected keyframes. This design enables episode-level training with the same memory mechanism used at inference. Step latency is measured on an RTX PRO 6000, using StageVLN [7] with a similarly sized backbone as the baseline. (c) Success rates (SR) of single-RGB navigators on R2R-CE val-unseen (see Tab. 1). Arrows indicate improvements across our three training stages. $+$ 1B denotes an additional geometry encoder.",
+  "imgs": [
+   "https://arxiv.org/html/2611.30900v2/teaser_graphic.png"
+  ],
+  "cap_zh": "GlanceNav 一目了然。(a) 步骤式导航器在每个决策时反复编码采样的历史帧。(b) GlanceNav 一次性编码每一帧，并在固定大小的近期观察和选定的关键帧窗口中保持一个递归状态。这种设计使训练时能够使用与推理时相同的记忆机制。步长延迟在 RTX PRO 6000 上测量，使用与基线类似大小的骨干结构的 StageVLN。(c) 单帧 RGB 导航器在 R2R-CE val-unseen 上的成功率（SR），见表 1。箭头表示我们在三个训练阶段上的改进。+ 1B 表示额外的几何编码。"
+ }
 }

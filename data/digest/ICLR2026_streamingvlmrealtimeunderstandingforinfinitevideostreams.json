@@ -3,26 +3,77 @@
  "t": "StreamingVLM: Real-Time Understanding for Infinite Video Streams",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视频实时理解",
-  "core": "StreamingVLM 用 SFT 策略在短视频片段上进行全注意力计算，再通过 KV 缓存维持实时推理",
+  "core": "StreamingVLM 用 SFT 策略在短视频片段上应用全注意力，再通过 KV 缓存维持状态，实现实时推理",
   "gain": "在 Inf-Streams-Eval 上实现 66.18% 的胜率",
   "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we introduce StreamingVLM, a model designed for real-time, stable understanding of infinite visual input."
  },
- "abs_zh": "视觉-语言模型（VLMs）能够为实时助手和自主智能体提供支持，但它们面临一个关键挑战：在不增加延迟和内存使用的情况下理解无限的视频流。使用全注意力处理整个视频会导致二次计算成本，并且在处理长视频时性能不佳。同时，简单的滑动窗口方法也有缺陷，因为它们要么破坏连贯性，要么由于冗余计算导致高延迟。本文中，我们提出StreamingVLM，一个为实时、稳定理解无限视觉输入而设计的模型。我们的方法是一种统一框架，将训练与流式推理对齐。在推理过程中，我们通过重复使用注意力汇点的状态、最近视觉标记的短窗口和最近文本标记的长窗口来维护一个紧凑的KV缓存。这种流式能力通过一个简单的监督微调（SFT）策略来实现，该策略在重叠的视频片段上应用全注意力，从而在不训练不可行的长上下文的情况下有效地模仿推理时的注意力模式。对于评估，我们构建了Inf-Streams-Eval新基准，该基准的视频平均时长超过两小时，需要帧与文本之间的密集、每秒对齐。在Inf-Streams-Eval上，StreamingVLM在与GPT-4O mini的66.18%胜率上获胜，并在单个NVIDIA H100上保持稳定、实时性能直到8 FPS。值得注意的是，我们的SFT策略还增强了通用的VQA能力，而无需任何VQA特定的微调，性能在LongVideoBench上提高了+4.30，在OVOBench Realtime上提高了+5.96。发布后将发布代码。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）能够为实时助手和自主智能体提供支持，但它们面临一个关键挑战：在不增加延迟和内存使用的情况下理解无限的视频流。使用全注意力处理整个视频会导致二次计算成本，并且在处理长视频时性能不佳。同时，简单的滑动窗口方法也有缺陷，因为它们要么破坏连贯性，要么由于冗余计算导致高延迟。本文中，我们提出StreamingVLM，一种为实时、稳定理解无限视觉输入而设计的模型。我们的方法是一种统一框架，将训练与流式推理对齐。在推理过程中，我们通过重复使用注意力汇点的状态、最近视觉标记的短窗口和最近文本标记的长窗口来维护一个紧凑的KV缓存。这种流式能力通过一种简单的监督微调（SFT）策略来实现，该策略在短重叠的视频片段上应用全注意力，从而在不训练过长上下文的情况下有效地模拟推理时的注意力模式。对于评估，我们构建了Inf-Streams-Eval新基准，该基准的视频平均时长超过两小时，需要帧与文本之间的密集、每秒对齐。在Inf-Streams-Eval上，StreamingVLM在GPT-4O mini上取得了66.18%的胜利率，并在单个NVIDIA H100上保持了至多8 FPS的稳定实时性能。值得注意的是，我们的SFT策略还增强了通用的VQA能力，而无需任何VQA特定的微调，性能在LongVideoBench上提高了+4.30，在OVOBench Realtime上提高了+5.96。",
+ "contrib": [
+  {
+   "en": "Train the VLM with full attention on short, overlapped video chunks.",
+   "zh": "使用全注意力机制训练以短重叠视频块为中心的视觉-语言模型。"
+  },
+  {
+   "en": "At inference, use an attention sink and a sliding window with to handle infinite video, aligned with training.",
+   "zh": "推理时使用注意力汇和滑动窗口来处理无限视频，与训练一致。"
+  },
+  {
+   "en": "Reuse past KV states and use contiguous position IDs to keep inference stable.",
+   "zh": "复用过去的KV状态，并使用连续的位置ID以保持推理的稳定性。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "In this section, we introduce our method for the model and the data. This part has three components: (1) inference scheme for vision–language processing that supports low-latency updates on infinite video used by StreamingVLM; (2) a training strategy that equips StreamingVLM with streaming inference capability; and (3) the data curation pipelines that provides long-horizon, real-time data for training and a new benchmark, Inf-Streams.",
+    "zh": "本文，我们介绍了模型和数据的方法。这部分有三个组成部分：（1）支持无限视频中低延迟更新的视觉-语言处理推理方案，该方案由StreamingVLM使用；（2）为StreamingVLM提供流式推理能力的训练策略；（3）提供了用于训练的长期实时数据的标注管道，以及一个新的基准，Inf-Streams。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Inference Scheme of StreamingVLM",
+    "zh": "推理机制的StreamingVLM"
+   },
+   {
+    "en": "Training Strategy",
+    "zh": "训练策略"
+   },
+   {
+    "en": "Data Curation Pipeline",
+    "zh": "数据整理流水线"
+   },
+   {
+    "en": "Video Collection and ASR",
+    "zh": "视频收集与ASR"
+   },
+   {
+    "en": "Data Cleaning",
+    "zh": "数据清理"
+   },
+   {
+    "en": "SFT and Evaluation Data Segmentation",
+    "zh": "SFT和评估数据分割"
+   },
+   {
+    "en": "High-quality Annealing Data",
+    "zh": "高质量退火数据"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "In this paper, we introduce StreamingVLM, a unified training–inference framework that brings real-time streaming perception to existing VLMs. We first present an efficient strategy for training streaming VLMs and a data curation pipeline that together boost performance on both streaming tasks and VQA. We then show on real-world cases that our inference design enables real-time video understanding, delivering stable commentary for over 3 hours at up to 8 FPS on a single NVIDIA H100.",
+   "zh": "本文，我们提出StreamingVLM，一个统一的训练-推理框架，将实时流式感知引入现有的视觉-语言模型（VLMs）。我们首先介绍了一个训练实时VLM的高效策略，以及一个共同提升流式任务和VQA性能的数据整理管道。然后，我们通过实际案例展示了我们的推理设计能够实现实时视频理解，在单个NVIDIA H100上以高达8 FPS稳定地提供超过3小时的评论。"
+  }
+ ],
+ "limits": []
 }

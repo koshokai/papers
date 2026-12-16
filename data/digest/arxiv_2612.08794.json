@@ -3,26 +3,104 @@
  "t": "The Canvas Reads the Tail: Diagnosing and Fixing Stopping in Masked-Diffusion VLMs for Table-to-LaTeX",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "表格到LaTeX生成",
-  "core": "Canvas-Decoupled Tail (CDT) 用随机化填充程度的方法实现",
-  "gain": "平均提高TEDS-Struct 33.4分",
+  "core": "Canvas-Decoupled Tail (CDT) 用随机化填充范围的方法实现，不改变模型架构或解码算法",
+  "gain": "TEDS-Struct 提升 33.4 点",
   "kind": "分析研究"
  },
  "about": {
   "en": "We investigate this sensitivity in table-to-LaTeX generation with LLaDA-V and identify the padding-tail distribution used during supervised fine-tuning as a major factor."
  },
- "abs_zh": "遮罩扩散的视觉-语言模型在预分配的遮罩标记网格内生成响应，这使得终止过程对可用生成空间敏感。我们以LLaDA-V为例，研究了这种敏感性，并识别出在监督微调过程中使用的填充尾部分布作为主要因素。在预测终止时，已经存在明显的与网格相关的偏差，在第一轮去噪步骤之前就已经存在。在300个验证表格上，描述性网格读取斜率从没有任务特定微调的LLaDA-V的0.86降至短尾微调的0.31，再到长尾微调的0.04。我们引入了Canvas-Decoupled Tail（CDT）这一简单的数据准备方法，该方法随机化填充范围而不修改模型架构或解码算法。在三个训练种子上，CDT相对于短尾基准平均提高了TEDS-Struct 33.4分（每个种子分别为38.4、31.0和30.9分），接近给定答案长度的原模型性能。给定答案长度的干预恢复了31.6分中的35.7分。长尾变体也提高了从两个额外数据源的1000个表格的TEDS-Struct 39.6分。尽管终止过程有所改善，多行表头的扁平化（在长尾种子上从22%提高到92%）和显著的种子变异仍然存在，这将长度相关的生成失败与结构识别错误区分开来。",
+ "abs_zh": "遮罩扩散的视觉-语言模型在预分配的遮罩标记符画布上生成响应，这使得终止过程对可用生成空间敏感。我们以LLaDA-V为例，研究了这种敏感性，并识别出在监督微调过程中使用的填充尾部分布作为主要因素。在预测终止时，已经存在很强的画布依赖偏见，甚至在第一次去噪步骤之前就已经存在。在300个验证表格中，描述性画布读取斜率从没有任务特定微调的LLaDA-V的0.86降至短尾微调的0.31，再到长尾微调的0.04。我们引入了Canvas-Decoupled Tail（cdt）这一简单的数据准备方法，该方法随机化填充范围而不修改模型架构或解码算法。在三个训练种子上，cdt将TEDS-Struct平均提高了33.4分（每个种子38.4分、31.0分和30.9分），接近给定答案长度的原模型性能。给定答案长度的干预恢复了31.6分中的35.7分。长尾变体也使从两个额外数据源的1,000个表格中提高了TEDS-Struct 39.6分。尽管终止过程有所改善，多行表头扁平化（在长尾种子中从22%到92%）和种子间变异仍然存在，这将长度相关的生成失败与结构识别错误区分开来。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Setup",
+  "paras": [
+   {
+    "en": "Table 1: Four pad tails, one training recipe. Each training answer is the LaTeX, one end token and n pad tokens, with room r=1,408-ell-1 for an answer of ell tokens. Everything else is shared: 4,500 image-LaTeX pairs, LoRA rank 64, 500 steps at batch 8 on one GPU. Mean n is simulated on the training set.",
+    "zh": "表1：四个裁剪块，一个训练配方。每个训练答案都是LaTeX、一个结束标记和n个裁剪块标记，裁剪块大小r=1,408-ell-1，以容纳长度为ell的答案。其余部分共享：4,500张图片-LaTeX对、LoRA秩64、在8个批次上使用一个GPU的500步。平均n在训练集上模拟。"
+   },
+   {
+    "en": "Recipe Pad tokens n after the end token Loss on the pads Mean n",
+    "zh": "Recipe Pad tokens n 在结束标记之后的损失垫子的平均 n"
+   },
+   {
+    "en": "C1 short tail n~U0,dots,64 weight 1 each 32",
+    "zh": "C1 短尾 n~U0,dots,64 每个权重 1 32"
+   },
+   {
+    "en": "Batch-8 padding pad to the longest of 8 answers weight 1 each 581∗",
+    "zh": "批次大小为8的填充，将最长的答案扩展至8个答案的长度，每个答案权重为1，581∗"
+   },
+   {
+    "en": "Capped long tail as CDT 32 in total 761",
+    "zh": "封顶长尾作为 CDT 32 总计 761"
+   },
+   {
+    "en": "CDT (ours) n=r w.p. tfrac12, else n~U0,dots,r weight 1 each 761",
+    "zh": "本文提出的CDT n=r w.p. tfrac12, else n均匀分布于0到r之间，每个n权重为1 761"
+   },
+   {
+    "en": "∗median 523, and 12.6% of answers get no pad at all.",
+    "zh": "523为中位数，且有12.6%的答案完全未填充。"
+   },
+   {
+    "en": "Model. LLaDA-V, built on LLaDA-8B, fine-tuned with LoRA on 3,000 arXiv tables and 1,500 synthetic tables. Only the pad tail differs between recipes (Table 1).",
+    "zh": "模型。LLaDA-V，基于LLaDA-8B，使用LoRA微调了3,000篇arXiv表格和1,500篇合成表格。配方之间只有尾部填充有所不同（表1）。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Table 3: What the evidence supports. Each claim with its decisive number and its scope.",
+   "zh": "表3：证据支持的内容。每项主张及其决定性的数字及其范围。"
+  },
+  {
+   "en": "The training tail shapes stopping",
+   "zh": "训练尾部塑造停止"
+  },
+  {
+   "en": "A long random tail fixes stopping",
+   "zh": "长随机尾固定停止"
+  },
+  {
+   "en": "3 cdt seeds vs. 1 C1 run",
+   "zh": "3 cdt种子 vs. 1 C1运行"
+  },
+  {
+   "en": "Long tails perform within seed variance",
+   "zh": "长尾表现处于种子变异范围内"
+  },
+  {
+   "en": "within 1.5 points of each other and gold-length base",
+   "zh": "相差不超过1.5分，彼此接近，与黄金长度基底相差不超过1.5分"
+  },
+  {
+   "en": "The fix transfers off distribution",
+   "zh": "分布转移的固定转换"
+  },
+  {
+   "en": "capped tail, 1 run each",
+   "zh": "capped尾，每队1次得分"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Table 3: What the evidence supports. Each claim with its decisive number and its scope.",
+   "zh": "表3：证据支持的内容。每项主张及其决定性的数字及其范围。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "The canvas reads the tail. 1 One validation table on the 1,408-token canvas, 32 tokens per cell. The base repeats \\usepackage to the canvas end, C1 writes the header and then 101 empty rows, and cdt stops three tokens after the gold end. Outputs are the models’ own LaTeX, compiled. 2 C1 ends every training sequence within 64 tokens of the end token. cdt lets the tail run to the canvas end. 3 Over 300 tables the readout slope falls from 0.86 to 0.31 to 0.04. 4 cdt over three seeds. A fixed rule picks the example (Appendix F).",
+  "imgs": [
+   "https://arxiv.org/html/2612.08794v1/fig1_hero.png"
+  ],
+  "cap_zh": "画布读尾。1 在1,408-token画布上有一个验证表，每单元格32个token。基础模型重复至画布尾部，C1写表头然后101行空行，cdt在黄金尾部三token后停止。输出是模型自身的LaTeX，编译而成。2 每个训练序列在结束token前64token内结束。cdt让尾部运行至画布尾部。3 在300多张表中，读出斜率从0.86降至0.31再降至0.04。4 在三个种子上。固定规则选择示例（附录F）。"
+ }
 }

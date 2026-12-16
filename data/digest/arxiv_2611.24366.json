@@ -3,26 +3,101 @@
  "t": "SCOUT: Spending a Foundation Model Where Tissue Detection Fails",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "组织检测",
-  "core": "SCOUT 用小审计网络检测风险最高的窗口，再用冻结的模型进行预测，最后通过共识融合结果",
+  "task": "组织切片图像分析中的组织检测",
+  "core": "SCOUT 用小审计网络筛选风险最高的窗口，再由基础模型处理，最后融合结果并标记失败的切片",
   "gain": "",
   "kind": "分析研究"
  },
  "about": {
-  "en": "Tissue detection is the first step of almost every whole-slide image analysis, and its errors pass silently downstream."
+  "en": "Background and objective: Tissue detection is the first step of almost every whole-slide image analysis, and its errors pass silently downstream."
  },
- "abs_zh": "组织检测是几乎所有的全片图像分析的第一步，其错误会悄悄地传递到下游。发布的检测器是通过与手动掩码的平均重叠来评判的，这可能会隐藏遗漏的淡组织或碎片。我们问了他们的掩码需要多少次修正，以及仅在廉价检测器可能错误的地方运行病理学基础模型是否会使检测在未见过的来源上更可靠。在公共的组织问题基准上，我们比较了，根据操作性校正标准，五个发布的检测器（阈值和后处理在开发数据上调整），一个在相同掩码上训练的U-Net，以及SCOUT。SCOUT将小型审计网络排名风险最高的缩略窗口发送给冻结的基础模型，通过共识融合，并用校准分数标记滑块。我们分别保留了五个来源中的每一个，并测试了十个外部滑块。即使经过调整，发布的检测器在病例组中失败了29.2%至94.7%，主要是因为遗漏免疫组织化学组织。SCOUT在18.6%的失败率上失败，就像U-Net（19.5%）。在保留的来源上，SCOUT失败了28.0%，U-Net失败了38.3%，重新调整的HEST失败了29.9%；两者比较都依赖于一个来源。在外部滑块上，HEST失败了9次中的10次，SCOUT失败了1次。审查标记捕捉了61.9%的失败病例组。发布的组织检测器需要更频繁的修正，远多于它们的重叠所暗示的。在熟悉的来源上，通过训练在目标惯例掩码上，大多数失败被去除。在一种配置下，SCOUT在熟悉的、保留的和外部滑块上的失败率最低，它标记滑块进行审查，并作为验证的、可pip安装的包发布。",
- "contrib": [],
+ "abs_zh": "背景与目标：组织检测是几乎所有的全片图像分析的第一步，其错误会悄悄地在下游传播。发布的检测器是根据开发数据调优后的阈值和后处理与手动掩码的平均重叠来评判的，这可能会隐藏遗漏的淡色组织或碎片。我们问的是他们的掩码需要多少次修正，以及仅在廉价检测器可能错误的地方运行病理学基础模型是否会使检测在未见过的来源上更可靠。方法：在公共的组织问题基准上，我们比较了，在操作性校正标准下，五个发布的检测器（阈值和后处理在开发数据上调优）、一个在相同掩码上训练的U-Net，以及SCOUT。SCOUT将小审计网络排名风险最高的缩略窗口发送给冻结的基础模型，通过共识融合，并用校准分数标记滑块。我们依次保留了五个来源中的每一个，并测试了十个外部滑块。结果：即使调优后，发布的检测器在病例组中失败了29.2%至94.7%，主要原因是遗漏免疫组织化学组织。SCOUT失败了18.6%，就像U-Net（19.5%）。在保留的来源上，SCOUT失败了28.0%，U-Net失败了38.3%，重新调优的HEST失败了29.9%；两者比较都依赖于一个来源。在外部滑块上，HEST失败了9次中的10次，SCOUT失败了1次。审查标记捕捉了61.9%的失败病例组。结论：发布的组织检测器比其重叠显示的失败次数要多得多。在熟悉的来源上，训练在目标惯例掩码上会使大多数失败消失。在一种配置下，SCOUT在熟悉的、保留的和外部滑块上的失败率最低，它标记滑块进行审查，并作为验证的可pip安装包发布。",
+ "contrib": [
+  {
+   "en": "We present SCOUT (Selective Correction Of Uncertain Tissue), an open-source cascade that uses a learned audit of a cheap thumbnail mask to send only the riskiest windows to a frozen FM (Fig. 1).",
+   "zh": "我们提出 SCOUT（不确定组织的选选修正），一个开源级联，它使用一个学习的审计来廉价的缩略图掩码，只将风险最大的窗口发送给一个冻结的 FM（图 1）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "SCOUT separates tissue detection into initial segmentation, selective correction, and review. Fig. 1 illustrates how these stages interact: a thumbnail detector provides an initial mask, an audit network identifies regions likely to contain errors, and a frozen pathology foundation model refines only the highest-risk regions. Consensus fusion constrains the corrections, while a slide-level review flag identifies potentially unreliable outputs. Algorithm 1 summarizes the complete inference procedure. The output mask has a resolution of 8 µm/px, and spatial parameters are specified in physical units.",
+    "zh": "SCOUT 将组织检测分为初始分割、选择性校正和审查阶段。图 1 展示了这些阶段的交互方式：缩略图检测器提供了一个初始掩码，审计网络识别可能包含错误的区域，而冻结的病理基础模型仅对最高风险区域进行细化。共识融合约束了校正结果，而滑块级别的审查标志识别可能不可靠的输出。算法 1 总结了整个推理过程。输出掩码的分辨率是 8 µm/px，空间参数以物理单位指定。"
+   },
+   {
+    "en": "Algorithm 1 SCOUT on one slide",
+    "zh": "算法 1 SCOUT 在一张幻灯片上"
+   },
+   {
+    "en": "WSI; audit head A; frozen FM F with decoder D; thresholds t, tau",
+    "zh": "WSI; 审核头 A; 冻结 FM F 与解码器 D；阈值 t, tau"
+   },
+   {
+    "en": "tissue mask M at 8 µm/px; review flag",
+    "zh": "8 µm/px 的组织掩码 M；审查标志"
+   },
+   {
+    "en": "C≤ftarrow 448 µm windows within 0.5 mm of B",
+    "zh": "C≤ftarrow 448 µm 窗口位于 B 的 0.5 mm 范围内"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Risk-guided tissue correction",
+    "zh": "风险导向组织校正"
+   },
+   {
+    "en": "Consensus fusion",
+    "zh": "共识融合"
+   },
+   {
+    "en": "Failure definition and calibrated review",
+    "zh": "失败定义和校准审查"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Measured by how often a mask needs correction, tissue detection is not solved: released detectors fail on a large share of case groups even after their threshold and post-processing are tuned to the benchmark, almost always by missing tissue that is pale, sparse or stained with something other than H&E, and their mean Dice hides it.",
+   "zh": "以一个掩膜需要修正的次数来衡量，组织检测尚未解决：发布的检测器即使调整了阈值和后处理，也仍然在大量病例组中失效，几乎总是因为遗漏了那些颜色较浅、稀疏或被非H&E染色的组织，而它们的平均Dice分数掩盖了这一事实。"
+  },
+  {
+   "en": "What distinguishes SCOUT is consistency rather than a large margin in any single setting.",
+   "zh": "SCOUT 的区别在于一致性而非任何单一设置中的较大差距。"
+  },
+  {
+   "en": "These results suggest a simple rule for practice.",
+   "zh": "这些结果提出了一条简单的实践规则。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Measured by how often a mask needs correction, tissue detection is not solved: released detectors fail on a large share of case groups even after their threshold and post-processing are tuned to the benchmark, almost always by missing tissue that is pale, sparse or stained with something other than H&E, and their mean Dice hides it.",
+   "zh": "以一个掩膜需要修正的频率来衡量，组织检测尚未解决：发布的检测器即使调整了阈值和后处理，仍然在大量病例组中表现不佳，几乎总是因为遗漏了颜色较浅、稀疏或被非H&E染色的组织，而它们的平均Dice分数掩盖了这一事实。"
+  },
+  {
+   "en": "The first practical consequence is that a detector should be adapted to the annotation convention of its target data: on sources represented in training, a plain U-Net trained on the benchmark’s masks removes most failures and is statistically indistinguishable from SCOUT.",
+   "zh": "第一个实际后果是，检测器应该适应其目标数据的注释惯例：在训练源上，使用基准的掩码训练的普通U-Net几乎消除了大多数失败，并且在统计上与SCOUT不可区分。"
+  },
+  {
+   "en": "On held-out sources the U-Net and the same cascade without an FM degrade more than SCOUT, while the re-tuned HEST fails as often as SCOUT overall but on different sources: it is better on ACROBAT and worse on the others, and both the gap to the U-Net and the parity with HEST rest substantially on ACROBAT.",
+   "zh": "在隔离源上，U-Net 和不使用 FM 的相同级联比 SCOUT 更差，而重新微调的 HEST 在总体上与 SCOUT 出现的频率相同，但在不同的源上：它在 ACROBAT 上表现更好，在其他源上表现更差，而 U-Net 与 HEST 之间的差距以及 HEST 与自身之间的平衡在很大程度上都依赖于 ACROBAT。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "SCOUT on a Ki67 slide. The audit head selects high-risk windows for frozen-FM inference; consensus fusion refines the mask, and a calibrated score determines review. Images are contrast-enhanced for display.",
+  "imgs": [
+   "https://arxiv.org/html/2611.24366v2/figures/overview/thumb.png",
+   "https://arxiv.org/html/2611.24366v2/figures/overview/thumb.png",
+   "https://arxiv.org/html/2611.24366v2/figures/overview/base.png",
+   "https://arxiv.org/html/2611.24366v2/figures/overview/windows.png"
+  ],
+  "cap_zh": "SCOUT 在 Ki67 滑标上。审阅头选择高风险窗口进行冷冻-FM 推理；共识融合精炼掩膜，而校准评分决定复查。图像用于显示而增强对比度。"
+ }
 }

@@ -3,26 +3,69 @@
  "t": "LinearSpec: Drafting from the Target's Memory for Long-Context Speculative Decoding in Hybrid Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "文本摘要生成",
-  "core": "LinearSpec 用目标模型的固定大小状态和注意力层的 KV 缓存直接读取，而不是自己构建 KV 缓存",
+  "core": "LinearSpec 用目标模型的固定大小状态和注意力层的KV缓存直接读取，不需要自己的KV缓存",
   "gain": "17%更快，9%更快",
-  "kind": "分析研究"
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose LinearSpec, a drafter that reads this memory in place instead of building its own."
  },
- "abs_zh": "基于推测解码的视觉-语言模型（VLMs）在不改变输出的情况下提高了解码速度，但块草案如DFlash在上下文规模上的表现不佳：每个草案都保留其自身的键值（KV）缓存，这会占用GPU内存和预填充，并且随着文档的增长，其接受率下降。已经混合的VLMs已经保留了上下文的记忆：它们Gated DeltaNet（GDN）层的固定大小状态和几个全注意力层的KV缓存。我们提出了一种名为LinearSpec的草案，它可以在现有记忆中读取而不是构建自己的记忆。它的四层从目标VLM的顶部四层（三个GDN层和最后一个注意力层）开始，继续目标的GDN状态并关注该注意力层的KV缓存，因此LinearSpec不需要自己的KV缓存或预填充。一个入口投影估计了这些层的输入，而一个顺序的GDN头部则根据之前的草案条件每个草案。在与DFlash和DSpark（DFlash的骨干加上顺序头部）相同的训练数据上训练，并在Qwen3.5-4B上运行在SGLang中，LinearSpec在短提示上与DFlash匹配。在给定为页面图像的128K-token文档上，它比DFlash快17%，比DSpark快9%。这种优势适用于关于表格、图表和图形的问题，但在没有字幕的视频上较小。由于没有草案KV缓存，更多的并发请求可以容纳在GPU内存中。这些收益也适用于Qwen3.5-2B和9B。",
- "contrib": [],
+ "abs_zh": "基于推测解码的视觉-语言模型（VLMs）在不改变输出的情况下提高了解码速度，但块草案如DFlash在上下文规模上的表现不佳：每个草案都保留其自身的键值（KV）缓存，这会占用GPU内存并增加预填充计算，且其接受度随着文档的增长而下降。已经混合的VLMs已经保留了上下文的记忆：它们Gated DeltaNet（GDN）层的固定大小状态和几个全注意力层的KV缓存。我们提出了一种名为LinearSpec的草案，它可以在现有记忆中读取而不是构建自己的记忆。它的四层从目标VLM的顶部四层（三个GDN层和最后一个注意力层）开始，继续目标的GDN状态并关注该注意力层的KV缓存，因此LinearSpec不需要自己的KV缓存或预填充。一个入口投影估计了这些层的输入，而一个顺序的GDN头部则根据之前的草案条件每个草案。在与DFlash和DSpark（DFlash的骨干加上顺序头部）相同的训练数据上进行训练，并在Qwen3.5-4B上运行在SGLang中，LinearSpec在短提示上与DFlash匹配。在作为页面图像给出的128K-token文档上，它比DFlash快17%，比DSpark快9%。这种优势适用于关于表格、图表和图形的问题，但在没有字幕的视频上较小。由于没有草案KV缓存，更多的并发请求可以容纳在GPU内存中。这些收益也适用于Qwen3.5-2B和9B。",
+ "contrib": [
+  {
+   "en": "We propose LinearSpec, a drafter for hybrid VLMs that reads the target’s memory in place (Sec. 4).",
+   "zh": "我们提出 LinearSpec，一种用于混合 VLMs 的阅读器，能够在目标内存中读取（见第 4 节）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "LinearSpec replaces a block drafter’s draft layers and draft KV cache with the target’s memory (Fig. 2).",
+    "zh": "LinearSpec 将绘图师的草图层和草图 KV 缓存替换为目标的内存（图 2）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Reading the target’s memory in place",
+    "zh": "在目标的记忆中读取位置"
+   },
+   {
+    "en": "A sequential GDN head for later slots",
+    "zh": "用于后期槽位的顺序GDN头部"
+   },
+   {
+    "en": "Exact context lookups",
+    "zh": "精确的上下文查找"
+   },
+   {
+    "en": "Training and serving",
+    "zh": "训练和提供"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "LinearSpec drafts from a hybrid VLM’s own memory, so it needs no draft KV cache and its acceptance decays less with context than that of drafters with their own cache. We will release the checkpoints and training and evaluation code.",
+   "zh": "LinearSpec 从混合视觉-语言模型自身的记忆中生成草稿，因此它不需要草稿KV缓存，其接受度随着上下文的增加衰减程度也小于拥有自己缓存的草稿器。我们将发布检查点和训练与评估代码。"
+  },
+  {
+   "en": "LinearSpec needs a hybrid target with a full-attention layer among its top layers; we test only Qwen3.5 (2B–9B) on A100 GPUs in SGLang and report decode speed at batch size 1.",
+   "zh": "LinearSpec 需要一个包含全注意力层的混合目标；我们在 SGLang 上仅测试了 Qwen3.5（2B–9B），并在 A100 GPU 上报告批量大小为 1 时的解码速度。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "teaser": {
+  "num": 1,
+  "cap": "LinearSpec drafts from the memory a hybrid VLM already keeps, and decodes long page-image documents faster. (a) The drafter inherits the target’s top four layers (blue box) and reads its GDN states and the KV cache of its last attention layer. (b) Relative decode speed of LinearSpec over each baseline on 128K-token page-image documents. (c) Acceptance length (AL) on multi-page documents, whose prompts ask to quote the relevant text (Sec. C.4): DSpark has the highest AL at 8K and LinearSpec from 32K on; labels give LinearSpec’s relative AL at 128K. Qwen3.5-4B, drafters after the multimodal phase (Sec. 5.1).",
+  "imgs": [
+   "https://arxiv.org/html/2612.02985v1/teaser_v2.png"
+  ],
+  "cap_zh": "LinearSpec 从记忆中抽取一个已经由混合型视觉-语言模型保持的架构，并更快地解码长页面图像文档。(a) 拟稿器继承目标的前四层（蓝色框）并读取其 GDN 状态和其最后注意力层的 KV 缓存。(b) LinearSpec 在 128K 令牌页面图像文档上的相对解码速度，相对于每个基线：DSpark 在 8K 上有最高的接受长度（AL），LinearSpec 从 32K 开始；标签给出 LinearSpec 在 128K 上的相对 AL。Qwen3.5-4B，多模态阶段之后的拟稿器。"
+ }
 }

@@ -3,26 +3,98 @@
  "t": "Adaptive Token Allocation for Long Video Understanding",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "长视频问答",
-  "core": "Token Allocation 用多级token分配方法，通过贪婪算法和训练自由的权重调整",
-  "gain": "token-accuracy提升",
+  "task": "长视频理解",
+  "core": "Adaptive Token Allocation 用多级token分配方法，根据帧对问题的相关性和覆盖度进行调整",
+  "gain": "在多种问题类型上，token分配策略提高了准确性",
   "kind": "新方法"
  },
  "about": {
   "en": "Large vision-language models (VLMs) are increasingly applied to long-video question answering, but inference remains constrained by visual-token cost."
  },
- "abs_zh": "大型视觉-语言模型（VLMs）越来越多应用于长视频问答任务，但推理仍然受限于视觉标记成本。现有方法主要通过帧选择来解决这一挑战，即选择固定分辨率的帧。然而，这种方法将固定预算分配给每个选定帧，即使有些帧需要高分辨率才能有用，而有些帧在低分辨率下也能贡献同样多的价值。相反，我们把长视频理解问题形式化为一个标记分配问题：给定全局标记预算，为每个候选帧分配标记数，其中零标记表示排除，更高标记数对应更高分辨率的编码。基于贪婪的子模重相关覆盖目标，我们将其二元、固定分辨率的包含推广为多级标记分配：每个贪婪步骤应用具有最大标记收益的分辨率升级，同时决定在给定标记预算下包含哪些帧和分辨率。我们进一步使相关性覆盖权衡问题适应性更强，使用训练过程中对问题证据在帧间分布的无监督估计，以及视频多样性的估计，来为每个问题/视频对设置相关性和覆盖权重。针对不同类型的提问，我们发现标记准确性的行为以及因此的最佳分配方式是系统性变化的，我们的适应性权重正是为此优化设计的。",
- "contrib": [],
+ "abs_zh": "大型视觉-语言模型（VLMs）越来越多应用于长视频问答任务，但推理仍然受限于视觉标记成本。现有方法主要通过帧选择来解决这一挑战，即选择固定分辨率的帧。然而，这将每个选中的帧分配相同的标记预算，即使有些帧需要高分辨率才能有用，而有些帧在低分辨率下也能贡献同样多的价值。相反，我们把长视频理解问题形式化为一个标记分配问题：给定全局标记预算，为每个候选帧分配来自离散层级的标记数量，其中零标记表示排除，更高数量对应更高分辨率的编码。基于贪婪的子模重相关覆盖目标，我们将其二元固定分辨率的包含推广到多层级标记分配：每个贪婪步骤应用具有最大标记边际增益的分辨率升级，同时确定在标记预算下包含哪些帧和分辨率。我们进一步使相关性-覆盖性权衡问题适应性更强，利用训练过程中对问题证据在帧间分布的无监督估计，以及视频多样性的估计，为每个问题/视频对设置相关性和覆盖性权重。针对不同类型的问题，我们发现标记-准确性行为以及因此的最佳分配方式是系统性变化的，我们的自适应权重正是为此优化设计的。",
+ "contrib": [
+  {
+   "en": "Token allocation formulation: we recast long-video understanding as discrete token allocation over frames and resolution levels, recovering fixed-resolution frame selection as the uniform-allocation special case.",
+   "zh": "Token分配公式：我们重新表述长视频理解为帧和分辨率级别上的离散token分配，恢复固定分辨率帧选择为均匀分配的特殊情况。"
+  },
+  {
+   "en": "Gain-per-token greedy optimization: we propose a greedy algorithm that jointly optimizes frame inclusion and per-frame resolution under a monotone submodular relevance–coverage objective, scoring each resolution upgrade by its marginal gain per token.",
+   "zh": "Gain-per-token贪婪优化：我们提出了一种联合优化帧包含和每帧分辨率的贪婪算法，在相关性-覆盖目标下进行优化，为每帧分辨率升级评分时考虑其每token的边际收益。"
+  },
+  {
+   "en": "Difficulty-driven relevance–coverage weighting: we propose a training-free mechanism that adapts (alpha,beta) per question from the Participation Ratio of the relevance distribution and the video’s visual diversity, replacing discrete preset selection with a continuous, difficulty-driven rule.",
+   "zh": "基于难度驱动的相关性-覆盖权重：我们提出了一种无需训练的机制，根据相关性分布的参与率和视频的视觉多样性，为每个问题自适应地调整（α，β），取代了离散的预设选择，采用一个基于难度的连续规则。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We propose a token allocation framework for efficient long-video understanding. Existing approaches typically formulate video understanding as a frame selection problem: a subset of frames is selected and each selected frame is encoded at a fixed resolution. While effective, this formulation assumes that every selected frame consumes the same number of visual tokens. In practice, however, different frames contribute differently to answering a question. Some frames contain critical evidence and benefit from high-resolution encoding, while others provide only coarse contextual information.",
+    "zh": "我们提出了一种用于高效长视频理解的令牌分配框架。现有方法通常将视频理解视为帧选择问题：选择一组帧，并对每帧进行固定分辨率编码。虽然有效，但这种形式化假设每选择的帧消耗相同的视觉令牌数量。然而，在实践中，不同帧对回答一个问题的贡献不同。有些帧包含关键证据，受益于高分辨率编码，而其他帧仅提供粗略的上下文信息。"
+   },
+   {
+    "en": "To address this limitation, we reformulate long-video understanding as a budgeted token allocation problem.",
+    "zh": "为了解决这一限制，我们重新 formulated 长视频理解为一个预算化 token 分配问题。"
+   },
+   {
+    "en": "We first construct multi-resolution visual representations for all candidate frames.",
+    "zh": "我们首先为所有候选帧构造多分辨率的视觉表示。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A Token Allocation Formulation",
+    "zh": "III-A 命-token 分配形式"
+   },
+   {
+    "en": "III-B Allocation Objective",
+    "zh": "III-B 命-token 分配目标"
+   },
+   {
+    "en": "III-C Greedy Token Allocation",
+    "zh": "III-C 命-token 分配算法"
+   },
+   {
+    "en": "III-D Question-Adaptive Weighting",
+    "zh": "III-D 命-token 分配权重适应性"
+   },
+   {
+    "en": "III-D1 Relevance weight from query concentration.",
+    "zh": "III-D1 查询集中度相关权重。"
+   },
+   {
+    "en": "III-D2 Coverage weight from video diversity.",
+    "zh": "视频多样性从二阶D2覆盖权重"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We revisited long-video understanding and formulated it as a visual-token allocation problem rather than frame selection. By distributing a fixed token budget across frames and resolution levels, our approach generalizes conventional frame selection and enables joint optimization of frame inclusion and fidelity.",
+   "zh": "我们重新审视了长视频理解问题，并将其形式化为一个视觉标记分配问题，而不是帧选择问题。通过在帧和分辨率级别上分配固定标记预算，我们的方法扩展了传统的帧选择方法，并实现了帧包含和保真度的联合优化。"
+  },
+  {
+   "en": "While we focus on the allocation problem under a fixed budget, the results suggest that different questions require different token budgets.",
+   "zh": "虽然我们专注于固定预算下的分配问题，但结果表明，不同的问题需要不同的标记预算。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Extending allocation with per-question budget adaptation is therefore a promising direction for future work.",
+   "zh": "对问题级预算适应的分配扩展因此是未来工作的有前途方向。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "The example above shows an example of a long video from MLVU [1] where the question depends on a few important frames (indicated by the yellow star). Uniform frame selection finds irrelevant frames which cause the VLM to incorrectly answer the question while our method allocates the majority of the tokens to the most important frame, allowing the VLM to answer the question correctly.",
+  "imgs": [
+   "https://arxiv.org/html/2612.00990v1/figures/intro-fig.png"
+  ],
+  "cap_zh": "如上图所示，这是来自MLVU的一个长视频的例子，问题依赖于几个重要的帧（用黄色星号标记）。均匀帧选择会选中与问题无关的帧，导致VLM错误回答问题，而我们的方法则将大部分标记分配给最重要的帧，使VLM能够正确回答问题。"
+ }
 }

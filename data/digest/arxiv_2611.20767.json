@@ -3,26 +3,78 @@
  "t": "UNITE: Consolidating Embodied VLM Specialists via Shared-Anchor One-Bit Factorization",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言匹配",
-  "core": "UNITE 通过共享锚点的一比特因子化整合专家",
+  "task": "视觉语言专家合并",
+  "core": "UNITE 通过共享锚点和单比特因子化整合专家",
   "gain": "",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce UNITE, a framework that consolidates such specialists into a compact shared-backbone mixture of experts."
  },
- "abs_zh": "本文提出了一种框架UNITE，它将视觉-语言专家合并到一个紧凑的共享主干混合专家中。UNITE保持每个专家的前馈块作为可路由专家，并通过共享锚点的一比特因子化来表示专家库：一个共享的浮点锚点加上专家特定的行缩放二进制偏差。锚点通过闭形式的交替更新优化，仅使用源权重而无需校准数据。路由器适应则在冻结主干和专家的情况下调整令牌级别的专家选择，更新少于0.6M参数（占88B活跃参数的0.01%）。由四个Qwen3-VL-8B专家构建的完整UNITE模型占用20.3GB，比一个密集专家占用的存储空间多1.16倍，比未压缩的MoE少59.6%。在22个基准和R2R Val-Unseen上，UNITE在最佳专家性能保留的平均保留上与六种静态合并方法匹配，在Scan2Cap、ScanQA和所有四个导航指标上都优于它们，并在所有五个3D场景理解基准（最高+19.1分在Scan2Cap）和R2R导航上都优于所有来源专家。相对于未压缩的MoE，因子化在21个基准上几乎无损；例外是VSI-Bench，帧计数实验表明跨帧证据的使用受损。因此，UNITE将互补的嵌入式能力近似为单模型存储。",
- "contrib": [],
+ "abs_zh": "具身能力如视觉基础、空间推理、导航和驾驶理解通常由从一个共同预训练模型微调的视觉-语言专家专门开发。分别部署这些专家会增加存储需求，而将它们合并到一个密集模型中则会迫使任务更新共享参数，从而丢失每个专家的部分专长。我们引入了UNITE框架，该框架将这些专家整合到一个紧凑的共享主干混合专家中。UNITE保持每个专家的前馈块作为可路由专家，并通过共享锚点的一比特因子化来表示专家银行：共享的浮动点锚点加上专家特定的行缩放二进制偏差。锚点通过闭形式交替更新与尺度和符号一起优化，仅使用源权重而无需校准数据。路由器适应则在冻结主干和专家的情况下调整令牌级专家选择，更新参数少于0.6M（占88B活跃参数的0.01%）。由四个Qwen3-VL-8B专家构建的完整UNITE模型占用20.3GB，比一个密集专家占用的空间多1.16倍，比未压缩的MoE少59.6%。在22个基准和R2R Val-Unseen上，UNITE在最佳专家性能保留的平均保留上与六种静态合并方法匹配，在Scan2Cap、ScanQA和所有四个导航指标上都领先它们，并在所有五个3D场景理解基准（最高+19.1分在Scan2Cap）上超越每个源专家。相对于未压缩的MoE，因子化在21个基准上几乎无损；例外是VSI-Bench，帧计数实验表明跨帧证据的使用受损。因此，UNITE将互补的具身能力近似为单模型存储。",
+ "contrib": [
+  {
+   "en": "a shared-anchor one-bit factorization with closed-form updates that jointly optimize the anchor and expert-specific binary deviations using only source weights.",
+   "zh": "共享锚点的一比特分解及其闭式更新，该方法同时优化锚点和专家特定的二进制偏差，仅使用源权重进行优化。"
+  },
+  {
+   "en": "UNITE, a shared-backbone MoE framework with compressed specialist FFNs and supervised router adaptation, achieving 1.16×the storage of a single dense model; and.",
+   "zh": "UNITE，一个共享主干MoE框架，具有压缩的专门FFN和监督路由器适应，实现了单一密集模型存储的1.16倍。"
+  },
+  {
+   "en": "a stage-wise evaluation across 22 embodied understanding benchmarks and R2R navigation, which identifies the gains and losses from expert construction, factorization, and router adaptation.",
+   "zh": "本文在22个具身理解基准上进行阶段式评估，这能够识别专家构建、因子化和路由器适应带来的收益与损失。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We consider E dense vision-language specialists for complementary embodied capabilities, including grounding, spatial reasoning, navigation, and driving understanding. They share an architecture and are fine-tuned from a common pretrained model. UNITE consolidates them into a shared-backbone mixture of experts (MoE), reducing weight duplication while retaining conditional access to specialist transformations.",
+    "zh": "我们考虑了E个密集的视觉-语言专家，以互补具身能力，包括定位、空间推理、导航和驾驶理解。它们共享一个架构，并从一个共同的预训练模型中微调。UNITE将其整合为一个共享主干混合专家（MoE），在保留有条件访问专家转换的同时，减少了权重的重复使用。"
+   },
+   {
+    "en": "The three stages serve distinct roles (Fig. 3). First, expert construction retains complete specialist feed-forward blocks and merges the remaining parameters into the shared backbone. Second, shared-anchor one-bit factorization compresses the expert weights using source weights alone.",
+    "zh": "三阶段各自承担不同的角色（图3）。首先，专家构建保留完整的专家前馈块，并将剩余参数合并到共享主干中。其次，共享锚点一比特因子化仅使用源权重压缩专家权重。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A Shared-Backbone Expert Construction",
+    "zh": "III-A 共用主干专家构建"
+   },
+   {
+    "en": "III-B Joint Shared-Anchor One-Bit Factorization",
+    "zh": "III-B 联合共用锚点一比特分解"
+   },
+   {
+    "en": "III-C Router Initialization and Adaptation",
+    "zh": "III-C 路由初始化与适应"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We presented UNITE, a framework that consolidates dense embodied VLM specialists into a shared-backbone mixture of experts whose expert bank is stored through a shared-anchor one-bit factorization. Under a one-bit deviation budget, the shared anchor is optimized jointly with the expert-specific row scales and binary signs through closed-form alternating updates that require only the source weights.",
+   "zh": "我们提出了UNITE，一个框架，它将密集嵌入的视觉语言模型专家整合到一个共享主干的专家混合中，该专家混合通过共享锚点的一比特因子化来存储专家库。在允许一比特偏差预算的条件下，共享锚点通过闭形式的交替更新优化，该更新仅需要源权重。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Extending the framework to vision-language-action policies with action heads and to more divergent specialists is a natural direction for future work.",
+   "zh": "将框架扩展到包含动作头的视觉-语言-动作策略以及更专门化的策略，是未来工作的自然方向。"
+  }
+ ],
+ "fig": {
+  "num": 3,
+  "cap": "Overview of UNITE. (a) The non-FFN parameters of the dense specialists are merged into a shared backbone, while each specialist FFN is kept as an expert. (b) Alternating updates jointly fit the shared anchor $\\mathbf{C}$ , row scales $\\bm{\\alpha}_{e}$ , and binary signs $\\mathbf{S}_{e}$ for each layer and weight group. (c) In the resulting MoE layer, every expert is represented by its one-bit factors $(\\bm{\\alpha}_{e},\\mathbf{S}_{e})$ on top of the shared anchor $\\mathbf{C}$ . The trainable/frozen markers refer to router adaptation, which trains only the routers while the backbone and the compressed experts stay frozen.",
+  "imgs": [
+   "https://arxiv.org/html/2611.20767v1/method_v4.png"
+  ],
+  "cap_zh": "UNITE概述。(a) 非FFN参数被合并到共享的主干网络中，而每个专家的FFN则保持为专家。(b) 交替更新共同拟合共享锚点C、行缩放alpha_e和二进制符号S_e，每层和权重组。(c) 在由此产生的MoE层中，每个专家都通过其顶部的共享锚点C和一个位因子（alpha_e,S_e）来表示。可训练/冻结标记指的是路由器适应，仅训练路由器，而主干和压缩的专家保持冻结。"
+ }
 }

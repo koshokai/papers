@@ -3,26 +3,93 @@
  "t": "Self-prediction residuals improve single-pass detection of wrong-object boxes in grounded vision-language models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "错误框检测",
-  "core": "线性映射用模型的隐藏状态预测写入的框，再通过标签训练调整权重",
+  "core": "线性映射用模型的预测状态读取框，再用标签计算偏差",
   "gain": "",
   "kind": "分析研究"
  },
  "about": {
   "en": "We study a single-pass signal for boxes on another object, which matter when only the object counts."
  },
- "abs_zh": "基于场景的视觉-语言模型将框写成文本，它们坐标标记的平均概率并不能很好地说明一个框是否正确。我们研究了另一种对象上的单次传递信号，当只有对象计数时，这些信号就变得重要。一个线性映射，根据模型自身的答案而拟合，而不使用标签，从隐藏状态中读取框，然后写入。它与写入的框的分歧，即自我预测余项，即使读出的框并不那么准确，也能指出另一种对象上的框；余项的权重是根据两个模型的标签固定下来的。在1200个RefCOCOg测试项目复制列表上，余项在六个模型上平均，使每个单次传递分数的错误检测提高0.026到0.049，其在无标签探针和训练了2000个标签项目的探针上的曲线下面积（AUC）提高。在所有错误上，将其添加到无标签探针，平均在模型上的AUC增加不到0.02（95%置信区间）。当一个错误的成本约为另一个错误的0.86倍时，平均而言，余项使错误检测的份额从0.518提高到0.524，而另一种对象上的框的份额从0.505提高到0.607（事后分析：余项改变了哪些错误被发现，而不是发现了多少，而且在成本加权召回中，即使如此，它也平局，其收益在等成本时为正值）。这些收益来自RefCOCOg的MS-COCO图像列表。",
+ "abs_zh": "基于场景的视觉-语言模型将边界框写成文本，它们坐标标记的平均概率对边界框是否正确几乎没有说明意义。我们研究了另一种对象上的单次传递信号，当只有对象计数时，这些信号很重要。一个线性映射，每个模型根据自己的答案进行拟合而不使用标签，从隐藏状态读取边界框，然后写入。它与写入的边界框的分歧，即自我预测余项，即使读出的准确性远不准确，也能标记另一种对象上的边界框；余项的权重在两个模型上固定了标签。在1200个RefCOCOg测试项目复制列表上，余项在六个模型上平均，对于每个十五个单次评分，提高了在无标签探针和训练了2000个标签项目的探针上的错误检测，AUC曲线下面积（AUROC）在无标签探针和训练了2000个标签项目的探针上的平均值提高了0.026到0.049。在所有错误上，将其添加到无标签探针，平均在模型上的AUC提高了不到0.02（95%置信区间）。在审查了五分之一的答案后，所有错误的份额从0.518提高到0.524，另一种对象上的边界框的份额从0.505提高到0.607（事后：余项改变了哪些错误被发现，而不是发现了多少，而且在成本加权召回中，当这种边界框的成本大约是另一个错误的0.86倍时，它仍然有正的收益，成本相等时）。这些收益来自RefCOCOg的MS-COCO图像列表。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "The self-prediction residual",
+  "paras": [
+   {
+    "en": "A grounded VLM f receives an image I and a referring expression q and writes a box hatb=f(I,q). The answer is an error when IoU(hatb,bast)<0.5 for the gold box bast. An error score s(I,q) should be higher for errors; it is evaluated by the area under the receiver operating characteristic curve (AUROC) and by the error rate among the answers it keeps (selective prediction,). The gold box is used only for evaluation. Cost is counted in forward passes of any model at test time: generating hatb is one pass, and every check that queries the grounding model again, or runs another model such as a separate detector, adds at least one. The residual and the detector below read the hidden states of the generation pass through linear maps, so the test stays at one pass (Figure 1).",
+    "zh": "一个基于参照表达的VLM f 接收一张图像 I 和一个参照表达 q，并写出一个框 hatb=f(I,q)。当 gold box bast 的 IoU(hatb,bast)<0.5 时，答案为错误。对于错误，误差评分 s(I,q) 应该更高；它通过接收器操作特性曲线（AUROC）下的面积以及它保留的答案中的错误率（选择性预测）来评估。gold box 只用于评估。在测试时间，任何模型的前向传递中计成本：生成 hatb 为一次传递，每次查询地面对照模型或运行另一个模型（例如，一个单独的检测器）至少增加一次。残差和下面的检测器通过线性映射读取生成传递的隐藏状态，因此测试保持一次传递（图 1）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem and cost",
+    "zh": "问题与成本"
+   },
+   {
+    "en": "Read-out and residual",
+    "zh": "读出与残差"
+   },
+   {
+    "en": "Design choices",
+    "zh": "设计选择"
+   },
+   {
+    "en": "Adding the residual to other scores",
+    "zh": "将残差添加到其他评分中"
+   },
+   {
+    "en": "A label-free base and SPRED",
+    "zh": "无标签基础与SPRED"
+   },
+   {
+    "en": "Before use: target size and thresholds",
+    "zh": "使用前：目标尺寸和阈值"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Precise enough to detect, not to correct",
+   "zh": "精确到能够检测，而非修正"
+  },
+  {
+   "en": "The read-out is coarse, with an error sigma of 0.069 to 0.081 of the image side on RefCOCO: enough to flag a box that departs from the state before writing, not to say where it should be, so the residual ranks answers for review rather than replacing the box.",
+   "zh": "读出结果粗糙，RefCOCO中的误差标准差在0.069到0.081之间，足以标记偏离先前状态的框，而不是说知道它应该在何处，因此剩余部分将答案提交以供审核，而不是替换框。"
+  },
+  {
+   "en": "What re-asking cannot see",
+   "zh": "无法通过重新提问看到的内容"
+  },
+  {
+   "en": "The items whose box all seven views keep are selected by a failure of re-asking, which partly misses errors the model repeats (Section 1).",
+   "zh": "选中那些所有七视图都保留的物品，是通过失败的重新询问来完成的，这部分遗漏了模型重复出错的情况（第1节）。"
+  },
+  {
+   "en": "Error scores and item difficulty",
+   "zh": "错误评分与项目难度"
+  }
+ ],
+ "limits": [
+  {
+   "en": "What re-asking cannot see",
+   "zh": "无法通过重新提问看到的内容"
+  },
+  {
+   "en": "The items whose box all seven views keep are selected by a failure of re-asking, which partly misses errors the model repeats (Section 1).",
+   "zh": "选择那些所有七视图都保持的物品，是通过失败的重新询问来完成的，这部分遗漏了模型重复出错的情况（第1节）。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "The self-prediction residual. (a) A wrong-object error of Qwen2.5-VL-7B on a new item (“Right eyebowl” [sic]): written box $b$ (black), box $r(s)$ read out from the state before the answer (lavender), annotated box (white dashes, for reference only). (b) One forward pass: a ridge map fitted to the model’s own boxes gives $r(s)$ ; the residual $1-\\mathrm{IoU}(r(s),b)$ enters an error score as $0.5\\,z(\\text{residual})$ . Photograph: “Start the day with a smile” by Kim Anderson, CC BY 2.0 (MS-COCO).",
+  "imgs": [
+   "https://arxiv.org/html/2611.28632v1/fig_method_overview.png"
+  ],
+  "cap_zh": "自预测残差。(a) Qwen2.5-VL-7B 在一个新物品（“右眼碗”[sic]）上的错误示例：写入框 b（黑色），从答案前的状态读出的框 r(s)（薰衣草色），标注框（仅作参考）。(b) 一次前向传播：将模型自身的框拟合为一条脊线图，得到 r(s)；残差 1-IoU(r(s),b) 进入错误评分，为 0.5,z(残差)。图片：Kim Anderson 的“每天以微笑开始”，CC BY 2.0（MS-COCO）。"
+ }
 }

@@ -3,26 +3,74 @@
  "t": "SafeRoute-MoE: Safety-Criticality-Aware Deterministic Routing for Real-Time Driving Vision-Language-Action Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "紧急情况路由",
-  "core": "SafeRoute-MoE 使用双通道确定性路由头，分离空间注意力关键性门控和语义技能路由",
+  "core": "SafeRoute-MoE 使用双通道确定性路由头，分离空间注意力关键性门和语义技能路由，确定性地激活隔离的安全专家",
   "gain": "降低碰撞率8.82个百分点",
   "kind": "新方法"
  },
  "about": {
   "en": "Driving vision-language-action (VLA) models increasingly adopt Mixture-of-Experts (MoE) routing to balance representation capacity and computational cost across diverse driving maneuvers."
  },
- "abs_zh": "驾驶视觉-语言-行动（VLA）模型越来越多地采用混合专家（MoE）路由来平衡在各种驾驶操作中表示能力与计算成本。然而，现实世界中的驾驶安全依赖于接近物理刹车截止时间的罕见突然危险，而日常巡航记录则主导了路由器的训练。对突然危险基准的实证诊断显示，语义MoE路由器将77.6%到85.3%的突然危险误路由到非紧急专家，跨计算层级。即使空间注意力语义路由器也将50.2%到60.1%的危险误路由到非紧急专家。在M层，误路由的危险比正确路由的危险多出两倍以上的碰撞率（26.00% vs. 11.79%）。本文介绍了一种双通道确定性路由头部，用于在多个计算预算下实时驾驶VLA。该方法将一个多查询的空间注意力关键性门与语义技能路由解耦，并确定性地重置技能路由器以激活隔离的安全专家。事后验证温度缩放进一步在浮点64位精度下校准关键性概率。我们在Qwen-Drive、AutoVLA和Impromptu-VLA的九个实时设置（Tiers S到L）上评估了该方法。它在七个实时设置上在Col@2%FB中排名第一，在九个总设置中在危险与控制AUC中排名第一。它将Impromptu-VLA Tier L上的碰撞率降低8.82个百分点，将AutoVLA Tier M上的碰撞率降低7.55个百分点。在72对比较中，有48对在Holm校正（p < 0.05）中达到显著性。路由头部在常规帧上增加1.44到1.51毫秒的延迟，在紧急重置上增加0.66毫秒。它还保留了正常驾驶轨迹的准确性，并在物理遮挡和雾中泛化。",
- "contrib": [],
+ "abs_zh": "驾驶视觉-语言-行动（VLA）模型越来越多地采用混合专家（MoE）路由来平衡在各种驾驶动作中表示能力与计算成本。然而，现实世界中的驾驶安全依赖于接近物理刹车截止时间的罕见突然危险，而日常巡航记录主导了路由器的训练。在SHOT突然危险基准测试的实证诊断显示，语义MoE路由器将77.6%到85.3%的突然危险误路由到非紧急专家，跨计算层级。即使空间注意力语义路由器也将50.2%到60.1%的危险误路由到非紧急专家。在M级计算层级，误路由的危险比正确路由的危险多出两倍以上的碰撞率（26.00% vs. 11.79%）。本文介绍SafeRoute-MoE，一种针对多计算预算的实时驾驶VLAs的双通道确定性路由头。SafeRoute-MoE将多查询空间注意力关键性门与语义技能路由解耦，并确定性地重置技能路由器以激活隔离的安全专家。事后验证温度缩放进一步在浮点64位精度下校准关键性概率。我们在Qwen-Drive、AutoVLA和Impromptu-VLA的九个实时设置（Tiers S至L）上评估SafeRoute-MoE。SafeRoute-MoE在七个实时设置中在Col@2%FB上排名第一，在九个总设置中在危险与控制AUC上排名第一。它将Impromptu-VLA Tier L的碰撞率降低8.82个百分点，将AutoVLA Tier M的碰撞率降低7.55个百分点。在72对比较中，48对达到Holm校正显著性（p<0.05）。路由头在常规帧上增加1.44到1.51毫秒的延迟，在紧急重置上增加0.66毫秒。它还保留了正常驾驶轨迹的准确性，并在物理遮挡和雾中泛化。",
+ "contrib": [
+  {
+   "en": "We propose SafeRoute-MoE, pairing a 4-query spatial criticality gate with an unpenalized safety expert override and float64 temperature scaling.",
+   "zh": "我们提出 SafeRoute-MoE，结合一个4查询空间关键性门控机制和无惩罚的安全专家重置机制以及浮点64温度缩放。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method: SafeRoute-MoE",
+  "paras": [
+   {
+    "en": "We consider a frozen driving VLA backbone processing a four-frame camera history and navigation prompt at time t. The backbone outputs N current front-camera visual tokens. To support diverse hardware budgets, we evaluate four compute tiers across each VLA backbone. Tier S ( d=0) taps the vision encoder output. Tiers M ( d=8) and L ( d=16) exit from shallow and intermediate transformer layers. Tier XL ( d=32 or d=36) uses the full-depth backbone representation. Token geometries are N=60,d_in=2560 on Qwen-Drive, N=120,d_in=2048 on AutoVLA, and N=144,d_in=2048 on Impromptu-VLA. The routing head maps H_t(d) to a calibrated criticality probability p_critin. It also outputs a 10-step 2D trajectory hattauinR10×2 over a 5.0 s horizon at 0.5 s intervals.",
+    "zh": "我们考虑一个冻结的驾驶VLA主干网络处理时间点t的四帧摄像头历史和导航提示。主干网络输出N个当前前视摄像头的视觉token。为了支持多样化的硬件预算，我们在每个VLA主干网络上评估四个计算层级。层级S（d=0）利用视觉编码器的输出。层级M（d=8）和层级L（d=16）从浅层和中间的变换器层退出。层级XL（d=32或d=36）使用完整的深度主干表示。Qwen-Drive上的token几何为N=60，d_in=2560，AutoVLA上的token几何为N=120，d_in=2048，Impromptu-VLA上的token几何为N=144，d_in=2048。路由头将H_t(d)映射为一个校准的临界概率p_critin。它还输出一个10步的2D轨迹hattauinR10×2，在5.0秒的视野内，每隔0.5秒输出一次。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation and Multi-Tier Budget Setting",
+    "zh": "问题 formulation 和多级预算设置"
+   },
+   {
+    "en": "Shallow Spatial-Attention Safety-Criticality Gate",
+    "zh": "浅层空间注意力安全关键性门控"
+   },
+   {
+    "en": "Criticality-Gated Deterministic Override",
+    "zh": "基于临界性门控的确定性重置"
+   },
+   {
+    "en": "Joint Training Objective",
+    "zh": "联合训练目标"
+   },
+   {
+    "en": "Validation Temperature Scaling Across Compute Tiers",
+    "zh": "温度缩放验证在计算层级间"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "This paper diagnoses sudden-hazard routing collapse in Mixture-of-Experts (MoE) driving vision-language-action (VLA) models and presents SafeRoute-MoE. Diagnostic audits on SHOT show that standard semantic MoE routers misroute 77.6% to 85.3% of sudden hazards. Even spatially attentive semantic routers still misroute 50.2% to 60.1% of hazards, more than doubling Tier M collision rates on misrouted cases (26.00% vs. 11.79%).",
+   "zh": "本文诊断了混合专家（MoE）驾驶视觉-语言-行动（VLA）模型中的突发危险路由崩溃，并提出了SafeRoute-MoE。对SHOT的诊断审计显示，标准语义MoE路由器将77.6%到85.3%的突发危险路由错误。即使是空间注意力语义路由器，仍然将50.2%到60.1%的危险路由错误，这使误路由案例中的Tier M碰撞率增加了两倍（26.00% vs. 11.79%）。"
+  },
+  {
+   "en": "Four boundary conditions bound the current results.",
+   "zh": "当前结果受到四个边界条件的约束。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "SafeRoute-MoE resolves this failure by decoupling a 4-query spatial criticality gate from semantic skill routing.",
+   "zh": "SafeRoute-MoE 通过将一个四查询的空间关键性门与语义技能路由解耦来解决这一失败问题。"
+  },
+  {
+   "en": "Future work will investigate glare-invariant feature normalization and online quantile adaptation under negative-ratio shift.",
+   "zh": "未来的工作将研究在负比移位下鲁棒的反光抑制特征规范化以及在线量数适应。"
+  }
+ ]
 }

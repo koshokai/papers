@@ -3,26 +3,70 @@
  "t": "Who Should Share a Scale? Correction-Aware Token Regrouping for Multimodal KV Cache Quantization",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "pdf",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "量化优化",
-  "core": "CATR 通过交换块中的标记，优化标记间的尺度共享，基于其对注意力层输出误差的估计",
-  "gain": "在所有比较方法中，最低有效 KV 位宽，减少 14.0-24.9% 的位宽",
+  "core": "CATR 通过交换块中的标记来优化标记共享，基于它们对注意力层输出误差的估计",
+  "gain": "在所有比较方法中最低的有效 KV 量化位宽，使用 14.0-24.9% 更少的位数",
   "kind": "新方法"
  },
  "about": {
-  "en": "Deploying vision-language models (VLMs) on memory-constrained GPUs motivates extremely low-bit KV cache quantization."
+  "en": "Deploying vision-language models (VLMs) on memoryconstrained GPUs motivates extremely low-bit KV cache quantization."
  },
- "abs_zh": "将视觉-语言模型（VLMs）部署在内存受限的GPU上，促使极低比特的KV缓存量化。在块级缓存键的量化中，块中的令牌共享一个缩放值，因此单个令牌可以扩大整个块的量化步长大小，且同一个键在重建时准确程度取决于其共享块中的令牌。这引发了一个核心问题：谁应该共享缩放值？通过序列位置或键相似性分组并不能考虑到量化后应用的注意力偏移校正。由于重新分组改变了共享缩放值，它会影响键重建和这个校正，因此较低的键重建误差并不一定意味着校正后注意力输出误差较低。因此，我们提出了一种注意力校正-aware令牌重新分组（CATR），通过在块之间交换令牌，根据它们对注意力层输出误差的估计效果来指导缩放值的共享优化。CATR无需训练或校准数据，并且保持了量化位宽和KV缓存存储不变。在Qwen3-VL-2B、Qwen3-VL-4B和InternVL3.5-4B五个多模态基准上，CATR在比较方法中取得了最低的有效KV位宽，使用14.0-24.9%的较少位数实现了相似或更高的平均准确性。在匹配的2位配置下，它在三个模型上实现了最高的平均准确性。",
- "contrib": [],
+ "abs_zh": "将视觉-语言模型（VLMs）部署在内存受限的GPU上，促使极低比特的KV缓存量化。在块级缓存键的量化中，块中的令牌共享一个缩放因子，因此单个令牌可以扩大整个块的量化步长大小，而同一键在重建时准确程度取决于哪些令牌共享其块。这引发了一个核心问题：谁应该共享缩放因子？通过序列位置或键相似性分组并不能考虑到量化后应用的注意力偏移校正。由于重新分组改变了共享的缩放因子，它会影响键重建和这个校正，因此键重建误差较低并不一定意味着校正后注意力输出误差较低。因此，我们提出了一种注意力校正-aware令牌重新分组（CATR），通过在块之间交换令牌，根据它们对注意力层输出误差的估计效果来指导缩放因子的共享优化。CATR不需要训练或校准数据，也不改变量化位宽和KV缓存存储。在Qwen3-VL2B、Qwen3-VL-4B和InternVL3.5-4B五个多模态基准上，CATR在比较的方法中取得了最低的有效KV位宽，使用14.0%至24.9%的更少比特数，具有相当或更高的平均准确性。在匹配的2位配置下，它在所有三个模型上实现了最高的平均准确性。",
+ "contrib": [
+  {
+   "en": "We formulate token membership in fixed-capacity KV quantization blocks as a correction-aware optimization problem, capturing the joint effects of key reconstruction and Jensen bias correction on attention-layer outputs.",
+   "zh": "我们把固定容量KV量化块中的令牌归属形式化为一个考虑纠正的优化问题，捕捉了关键重建和詹森偏差校正对注意力层输出的联合效应。"
+  },
+  {
+   "en": "We propose CATR, which uses prefill queries to guide token exchanges between fixed-capacity blocks, accounting for changes in the reconstruction and correction of both moved tokens and the other members of their new blocks while preserving the 2-bit KV cache budget.",
+   "zh": "我们提出 CATR，它使用预填充查询来引导固定容量块中令牌的交换，考虑到移动令牌及其新块的其他成员在重建和纠正方面的变化，同时保留2位KV缓存预算。"
+  },
+  {
+   "en": "CATR achieves strong performance across five multimodal benchmarks, particularly under 2-bit KV quantization, where it outperforms existing methods in average accuracy while requiring fewer effective KV bits.",
+   "zh": "CATR 在五个多模态基准测试中表现出强大的性能，特别是在 2 位 KV 编码量化下，其平均准确率表现优于现有方法，同时所需的 KV 位数更少。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "CATR optimizes scale sharing by changing key-block membership in the modality-separated cache of Sec. 3.1. It preserves the quantizer, bitwidth, block capacities, values, and logical token positions. We evaluate each layout by its attention-layer output distortion after Jensen correction, so the search accounts for both key reconstruction and the correction applied at decoding.",
+    "zh": "CATR 通过改变模态分离缓存中的关键块成员来优化缩放共享。它保留量化器、位宽、块容量、值和逻辑标记位置。我们通过其注意力层输出在詹森校正后失真来评估每种布局，因此搜索既考虑了关键重构，也考虑了解码时应用的校正。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation",
+    "zh": "问题 formulation"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "In this paper, we studied which tokens should share a scale in extremely low-bit KV cache quantization for VLMs. Since the Jensen bias correction is constant within a block, the error that remains after correction depends on block membership, which key reconstruction error alone does not capture. We therefore proposed CATR, which regroups keys through bounded token exchanges among fixed-capacity blocks, guided by the attention-layer output error after correction.",
+   "zh": "本文，我们研究了在极低比特的KV缓存量化中，VLMs中哪些标记应该共享一个尺度。由于块内的詹森偏移校正是常数，校正后的剩余误差取决于块的归属，而仅靠键重建误差无法捕捉。因此，我们提出了CATR，通过固定容量块之间的有界标记交换，根据校正后的误差引导键的重新组。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "One limitation of this work is that our evaluation focuses on the 2-bit setting, where quantization error is largest and scale sharing matters most.",
+   "zh": "本文的一个局限是，我们的评估集中在2位设置上，在该设置下量化误差最大，缩放共享最重要。"
+  },
+  {
+   "en": "We leave higher-bit and mixedprecision settings to future work.",
+   "zh": "我们留待未来工作处理更高位和混合精度设置。"
+  }
+ ],
+ "fig": {
+  "num": 2,
+  "cap": "CATR framework. BF16 prefill provides queries and reference KV states. Within each modality pool, (a) arrival-order K blocks define candidate swaps, (b) candidate scoring estimates their effect on corrected outputs, and (c) capacity-constrained assignment produces regrouped K blocks. Autoregressive decoding uses the fixed V cache and Jensen-corrected attention.",
+  "imgs": [
+   "figs/arxiv_2612.04275-arch.webp"
+  ],
+  "cap_zh": "CATR 框架。BF16 预填充提供查询和参考 KV 状态。在每个模态池中，（a）到达顺序的 K 块定义候选交换，（b）候选评分估计它们对修正输出的影响，（c）容量受限分配产生重组的 K 块。自回归解码使用固定的 V 缓存和 Jensen 正确的注意力。"
+ }
 }

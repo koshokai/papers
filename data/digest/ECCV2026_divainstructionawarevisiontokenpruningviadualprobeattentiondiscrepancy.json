@@ -3,26 +3,64 @@
  "t": "DIVA: Instruction-Aware Vision Token Pruning via Dual-Probe Attention Discrepancy",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "pdf",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉令牌修剪",
   "core": "DIVA-Pruner 用注意力分布差异选重要令牌，VF-Calibrator 调整不参与自注意力的令牌",
-  "gain": "在不同基准和 LVLM 基线上，DIVA 持续优于先前的方法，即使在高度受限的条件下",
+  "gain": "在各种基准和 LVLM 基线中，DIVA 在各种令牌预算下均表现优于先前的方法，即使在高度受限的条件下也是如此",
   "kind": "新方法"
  },
  "about": {
   "en": "Large vision–language models (LVLMs) incur substantial com-putational and memory overhead due to quadratic attention complexityand enlarged key–value (KV) caches."
  },
- "abs_zh": "大型视觉-语言模型（LVLMs）由于存在二次注意力复杂性和扩大的键-值（KV）缓存，导致计算和内存开销巨大。训练自由的视觉标记修剪颇具前景，但大多数方法依赖于文本到视觉注意力分数大小，这通常会将指令相关的信号与位置偏置和视觉注意力陷阱混在一起。为解决这一问题，我们提出了一种基于双探针注意力差异的指令感知、分层视觉标记修剪方法DIVA，该方法包括两个关键模块：DIVA-Pruner和VF-Calibrator。DIVA-Pruner通过上下文和非上下文探针集注意力分布差异来选择重要的标记。轻量级的VF-Calibrator校准通过自注意力跳过的标记，减轻表示匹配问题，并在后续LVLM块中实现有效重用。在多样化的基准和LVLM基线上，DIVA在各种标记预算下始终优于先前的方法，甚至在高度受限的条件下也是如此。值得注意的是，在97.2%的标记减少下，DIVA在LLaVA-NeXT-7B上保留了92.6%的基线性能，KV缓存减少了10.8倍。",
- "contrib": [],
+ "abs_zh": "大型视觉-语言模型（LVLMs）由于存在二次注意力复杂性和扩大的键-值（KV）缓存而产生巨大的计算和内存开销。训练自由的视觉标记修剪颇具前景，但大多数方法依赖于文本到视觉注意力分数大小，这通常会将指令相关的信号与位置偏置和视觉注意力陷阱混杂在一起。为了解决这一问题，我们提出了一种基于双探针注意力差异的指令感知、分层视觉标记修剪方法DIVA，其包含两个关键模块：DIVA-Pruner和VF-Calibrator。DIVA-Pruner通过上下文和非上下文探针集注意力分布差异来选择重要的标记。轻量级的VF-Calibrator校准通过自注意力跳过的标记，减轻表示匹配问题，并在后续LVLM块中实现有效重用。在多样化的基准和LVLM基线上，DIVA在各种标记预算下始终优于先前的方法，即使在高度受限的条件下也是如此。值得注意的是，在97.2%的标记减少下，DIVA在LLaVA-NeXT-7B上保留了92.6%的基线性能，KV缓存减少了10.8倍。",
+ "contrib": [
+  {
+   "en": "We introduce DIVA, a training-free vision token pruning method that identifies instruction-relevant tokens by contrasting attention distributions between contextual and non-contextual probe sets, thereby alleviating attentionbased biases such as positional bias and visual attention sinks.",
+   "zh": "我们提出了一种名为DIVA的训练自由的视觉标记修剪方法，该方法通过对比上下文探针集和非上下文探针集的注意力分布，来识别与指令相关的标记，从而缓解基于注意力的偏差，如位置偏差和视觉注意力陷阱。"
+  },
+  {
+   "en": "We design a lightweight VF-Calibrator to mitigate the representation gap caused by asymmetric processing paths, enabling well-calibrated token reuse across LLM blocks without additional training.",
+   "zh": "我们设计了一个轻量级的VF-Calibrator来缓解由不对称处理路径引起的表示差距问题，使得在LLM块之间可以很好地重用校准的标记，而无需额外的训练。"
+  },
+  {
+   "en": "Extensive experiments across diverse LVLM benchmarks demonstrate that DIVA maintains higher accuracy than prior training-free pruning methods under tight token budgets. On LLaVA-NeXT-7B, DIVA retains 92.6% of the baseline performance while reducing KV-cache memory by 10.8×.",
+   "zh": "广泛的实验表明，在严格的令牌预算下，DIVA 在无训练剪枝方法中保持了更高的准确性。在 LLaVA-NeXT-7B 上，DIVA 保留了基础性能的 92.6%，同时将 KV 缓存内存减少了 10.8 倍。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "An LVLM processes an input token sequence X = (S, V, T), where S, V, and T denote the system, vision, and text token sequences, respectively. The text-token set T can be decomposed into three parts: prefix tokens Tpre (e.g., \\n), instruction tokens Tinst, and suffix tokens Tsuf (e.g., ASSISTANT:), i.e., T = (Tpre, Tinst, Tsuf). In our prompting setup, Tpre is a singleton containing only a delimiter token (i.e., Tpre = {tpre}), but we retain the set notation for generality and to maintain a unified formulation of probe construction.",
+    "zh": "一个LVLM处理输入的令牌序列X = (S, V, T)，其中S、V和T分别表示系统、视觉和文本的令牌序列。文本令牌集T可以分解为三个部分：前缀令牌Tpre（例如，\\n）、指令令牌Tinst和后缀令牌Tsuf（例如，ASSISTANT:），即T = (Tpre, Tinst, Tsuf)。在我们的提示设置中，Tpre是一个包含单个分隔符令牌的集合（即Tpre = {tpre}），但我们保留集合记号以保持探针构建的一致性并统一的公式形式。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "DIVA-Pruner",
+    "zh": "DIVA-Pruner"
+   },
+   {
+    "en": "Visual Feature Calibrator",
+    "zh": "视觉特征校准器"
+   }
+  ]
  },
  "concl": [],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 3,
+  "cap": "Overview of the DIVA framework.",
+  "imgs": [
+   "figs/ECCV2026_divainstructionawarevisiontokenpruningviadualprobeattentiondiscrepancy-arch.webp"
+  ],
+  "cap_zh": "DIVA框架概述。"
+ }
 }

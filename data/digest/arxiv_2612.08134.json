@@ -3,26 +3,73 @@
  "t": "Locating Visual Information in Hybrid Linear-Attention Vision-Language Models: Training-Free Interventions on the KV Cache, Recurrent State and Convolution Cache",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉信息定位",
-  "core": "Locating-Interventions 用修改记忆的方式，再通过误差反馈实现效果提升",
-  "gain": "",
+  "core": "Locating-Interventions 用改变记忆的方式干预记忆，再通过读取记忆来验证效果",
+  "gain": "视觉记忆保留最多，达到73%",
   "kind": "分析研究"
  },
  "about": {
   "en": "Hybrid vision-language models that interleave linear-attention layers with softmax attention read an image into two memories: the key-value (KV) rows of the visual tokens in the attention layers, and a fixed-size recurrent state in the linear-attention layers."
  },
- "abs_zh": "混合视觉-语言模型在交错线性注意力层和softmax注意力层时，会将图像信息存储在两个记忆中：注意力层中的视觉令牌的键值（KV）行，以及线性注意力层中的固定大小的递归状态。视觉令牌修剪和多模态KV缓存压缩假设图像存在于第一个记忆中。我们问图像实际存在于何处。在Qwen3.5-0.8B（一个带有早期融合的Gated DeltaNet混合模型）上，我们仅在最后一个图像令牌之后改变一个记忆，并让问题和答案读取更改后的记忆。以一个无图像运行和一个未更改运行为基础的集数据级别任务准确率比，使用配对的抽样Bootstrap区间，测量每个记忆保留了多少图像贡献，分别在DocVQA、ChartQA、TextVQA和POPE上。移除视觉KV行最多保留7%的阅读任务图像收益，53%的POPE；移除递归状态保留66-97%，而卷积缓存仍然传递最后的视觉令牌，移除缓存后保留33-69%。两个记忆在读取后对精度都具有鲁棒性：4位KV加上6位状态保持96-101%的收益，即使在模拟缓存缩小4.6-5.0倍的情况下，误差反馈没有任何可测量的影响。在每个视觉令牌的成本相同的情况下，每个令牌的4位KV保持98-100%，而保留四分之一的令牌在16位保持31-48%的阅读任务收益。清除所有三个承载者使模型返回无图像准确性。状态也影响答案的形式：零化它会改变POPE答案的大小写，而损失的符号会保持准确性几乎不变。在Qwen3.5-4B的100样本检查中也同意：没有视觉KV行最多保留6%的阅读任务收益，而零化状态（卷积缓存保留）没有任何损失。",
+ "abs_zh": "混合视觉-语言模型在交错线性注意力层和softmax注意力层时，会将图像读入两个记忆中：注意力层中的视觉标记的键值（KV）行，以及线性注意力层中的固定大小的递归状态。视觉标记修剪和多模态KV缓存压缩假设图像存在于第一个记忆中。我们问它实际上存在于哪里。在Qwen3.5-0.8B（一个带有早期融合的Gated DeltaNet混合模型）上，我们一次只改变一个记忆，在最后一个图像标记之后，让问题和答案读取更改后的记忆。以一个无图像运行和一个未更改运行为基础的样本级别任务准确率比，使用DocVQA、ChartQA、TextVQA和POPE的配对抽样误差区间测量每个记忆保留了多少图像的贡献，其中视觉标记KV行删除最多保留7%的阅读任务图像收益，53%的POPE；删除递归状态保留66-97%，而卷积缓存仍然传递最后的视觉标记，删除缓存后保留33-69%。两个记忆在读取后对精度都是鲁棒的：4位KV加上6位状态保持96-101%的收益，即使在模拟缓存缩小4.6-5.0倍的情况下，误差反馈没有任何可测量的影响。在每个视觉标记的成本相同的情况下，为每个标记使用4位KV保持98-100%，同时保留标记的四分之一，16位保持31-48%的阅读任务收益。清除所有三个承载者使模型回到无图像准确率。状态也影响答案的形式：零化它改变了POPE答案的大小写，而基于损失的比率的符号翻转，但准确性几乎不变。在Qwen3.5-4B的100样本检查也同意：在阅读任务上最多保留6%的图像收益，零化状态（卷积缓存保留）没有任何损失。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "A prompt is the token sequence x=(P,V,Q): a prefix P (chat template up to and including the vision-start token), the image span V=s,dots,e-1 of n_v=e-s placeholder positions carrying the visual features, and the question Q (vision-end token, question, instruction and the assistant header). Let M_e be the state of all caches after the first e tokens:",
+    "zh": "提示是一个标记序列 x=(P,V,Q)：前缀 P（聊天模板，包括视觉开始标记之前的视觉标记），图像片段 V=s,dots,e-1 包含 n_v=e-s 个占位符位置的视觉特征，以及问题 Q（视觉结束标记，问题，指令和助手标题）。令 M_e 为前 e 个标记后的所有缓存的状态："
+   }
+  ],
+  "parts": [
+   {
+    "en": "Two-stage prefill and the intervention point",
+    "zh": "两阶段预填充和干预点"
+   },
+   {
+    "en": "Interventions",
+    "zh": "干预"
+   },
+   {
+    "en": "Retained ratio",
+    "zh": "保留比例"
+   },
+   {
+    "en": "Memory accounting",
+    "zh": "内存核算"
+   },
+   {
+    "en": "Caveats of the interventions",
+    "zh": "干预的局限性"
+   },
+   {
+    "en": "Predictions",
+    "zh": "预测"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "For serving hybrid VLMs, the results point one way. The state cannot stand in for visual KV rows on reading tasks, so visual-token pruning that relies on the recurrent state to keep what was deleted should be expected to work for coarse judgements such as object presence and not for reading text.",
+   "zh": "对于服务于混合视觉-语言模型，结果表明方向一致。状态不能代表视觉KV行在阅读任务中，因此依赖于循环状态来保留被删除内容的视觉标记修剪方法，应该期望在粗略判断方面，如物体存在与否上有效，但在阅读文本上则不然。"
+  },
+  {
+   "en": "(i) KV zero keeps softmax mass on the zeroed rows and state zero leaves the convolution cache (Section 4.5); the drop and 0_C levels remove these side effects.",
+   "zh": "(i) KV零保持softmax的质量在被零化的行上，state零保留卷积缓存（第4.5节）；drop和0_C级别去除这些副作用。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "For serving hybrid VLMs, the results point one way. The state cannot stand in for visual KV rows on reading tasks, so visual-token pruning that relies on the recurrent state to keep what was deleted should be expected to work for coarse judgements such as object presence and not for reading text.",
+   "zh": "为了服务于混合视觉-语言模型，结果表明方向一致。在阅读任务中，状态不能代替视觉KV行，因此依赖于循环状态来保留删除内容的视觉标记修剪方法，对于粗略判断，如物体存在与否，应该能够工作，但对于阅读文本则不应如此。"
+  },
+  {
+   "en": "(i) KV zero keeps softmax mass on the zeroed rows and state zero leaves the convolution cache (Section 4.5); the drop and 0_C levels remove these side effects.",
+   "zh": "(i) KV零保持softmax的质量在被零化的行上，state零化保留卷积缓存（第4.5节）；drop和0_C级别去除这些副作用。"
+  }
+ ]
 }

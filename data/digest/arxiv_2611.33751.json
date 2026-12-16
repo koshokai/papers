@@ -3,26 +3,81 @@
  "t": "VAPOR: Improving Multimodal Reasoning with Sparse Visual Updates",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
   "task": "视觉推理",
-  "core": "VAPOR 用视觉注意力缓存和按需刷新的方法，再通过视觉注意力质量估计和缓存年龄实现决策",
-  "gain": "",
+  "core": "VAPOR 用视觉注意力缓存和按需刷新的方法减少冗余，再结合注意力质量估计和缓存年龄决策机制",
+  "gain": "在多个基准测试中提高准确率，同时实现1.11-1.21x的解码速度提升",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce VAPOR (Visual Attention Persistence with On-demand Refresh), a training-free framework that reduces this redundancy by reusing visual attention outputs across decoding steps and refreshing them when needed."
  },
- "abs_zh": "多模态大型语言模型（MLLMs）在视觉推理方面取得了显著进展，但扩展生成大量视觉上下文仍然计算成本高昂。在自回归解码过程中，对于生成的每个令牌，都需要重新计算视觉注意力，即使连续的令牌依赖相似的视觉证据。我们提出VAPOR（Visual Attention Persistence with On-demand Refresh），一个无需训练的框架，通过在解码步骤中重用视觉注意力输出，并在需要时刷新它们，从而减少这种冗余。VAPOR在继续更新每个步骤的文本注意力的同时，缓存视觉注意力输出，帮助在扩展推理期间减少视觉基础漂移。为了决定何时重用缓存输出，VAPOR使用低秩近似估计视觉注意力质量。它还使用预填充基于注意力一致性与缓存年龄来为每个注意力头独立做出持久和刷新的决策。VAPOR保留完整的视觉键值（KV）缓存，因此当需要新证据时，所有视觉令牌都保持可用。在八个图像和四个视频推理基准测试的八个基准上，VAPOR在几乎所有的基准上都优于密集注意力，同时实现了1.11-1.21倍的解码速度提升。与每个设置中最强的最先进加速基线相比，VAPOR进一步提高了0.35-2.15个百分点的准确性，同时实现了相当或更低的解码延迟。我们的代码可在https://github.com/Su-my/VAPOR处获取。",
- "contrib": [],
+ "abs_zh": "多模态大型语言模型（MLLMs）在视觉推理方面取得了显著进展，但扩展生成大规模视觉上下文仍然计算成本高昂。在自回归解码过程中，对于生成的每个标记，都会重新计算视觉注意力，即使相邻标记依赖相似的视觉证据。我们提出VAPOR（Visual Attention Persistence with On-demand Refresh），一个无需训练的框架，通过在解码步骤中重用视觉注意力输出并刷新它们以需时，从而减少这种冗余。VAPOR在继续更新每个步骤的文本注意力的同时，缓存视觉注意力输出，帮助在扩展推理期间减少视觉基础漂移。为了决定何时重用缓存输出，VAPOR使用低秩近似估计视觉注意力质量。它还使用预填充注意力一致性与缓存年龄来为每个注意力头独立地做出持久和刷新决策。VAPOR保留完整的视觉键-值（KV）缓存，因此当需要新证据时，所有视觉标记仍然可用。在八个图像和四个视频推理基准上进行的实验表明，VAPOR在几乎所有的基准上都优于密集注意力，同时实现了1.11-1.21×解码加速。与每个设置中最强的最先进加速基线相比，VAPOR进一步提高了0.35-2.15个百分点的准确性，同时实现了相似或更低的解码延迟。我们的代码可在https://github.com/Su-my/VAPOR。sumy25@mails.tsinghua.edu.cn hw-ai@tsinghua.edu.cn",
+ "contrib": [
+  {
+   "en": "We propose VAPOR (Visual Attention Persistence with On-demand Refresh), a training-free framework for adaptive reuse of visual attention outputs during decoding .",
+   "zh": "我们提出 VAPOR（视觉注意持久性与按需刷新），一个无需训练的框架，在解码过程中适配性地重用视觉注意输出。"
+  },
+  {
+   "en": "We introduce VAPOR, a training-free framework for adaptive visual attention reuse.",
+   "zh": "我们提出 VAPOR，一个无需训练的自适应视觉注意力重用框架。"
+  },
+  {
+   "en": "We develop an efficient visual-mass estimator based on low-rank approximation and an adaptive refresh mechanism that combines prefill-based attention consistency with cache age, enabling selective reuse of visual attention outputs.",
+   "zh": "我们开发了一个基于低秩近似和自适应刷新机制的高效视觉-质量估计器，该机制结合了基于预填充的注意力一致性与缓存年龄，从而实现对视觉注意力输出的有选择性重用。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "VAPOR decouples visual attention refresh from token generation through independent head-wise decisions (Figure 2). It estimates visual attention mass at each decoding step and reuses the cached conditional visual output unless demand or cache age calls for a refresh. Textual attention continues to update, and the full visual key–value (KV) cache remains available. We introduce the attention decomposition and its empirical motivation, then describe the reuse mechanism and its computational cost.",
+    "zh": "VAPOR 通过独立的头级决策将视觉注意力刷新与令牌生成解耦 (图 2)。它估计每个解码步骤的视觉注意力质量，并在需求或缓存年龄要求刷新时重用缓存的条件视觉输出。文本注意力继续更新，完整的视觉键-值 (KV) 缓存仍然可用。我们介绍注意力分解及其经验动机，然后描述重用机制及其计算成本。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Attention Decomposition and Motivation",
+    "zh": "注意力分解与动机"
+   },
+   {
+    "en": "Adaptive Visual Attention Reuse",
+    "zh": "自适应视觉注意力重用"
+   },
+   {
+    "en": "Efficient Visual Mass Estimation",
+    "zh": "高效的视觉质量估计"
+   },
+   {
+    "en": "Head-wise Persist and Refresh",
+    "zh": "头级持久与刷新"
+   },
+   {
+    "en": "Adaptive Threshold Control",
+    "zh": "自适应阈值控制"
+   },
+   {
+    "en": "Efficiency Analysis",
+    "zh": "效率分析"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "In this paper, we presented VAPOR, a training-free framework for adaptive visual attention reuse during multimodal autoregressive decoding. VAPOR decouples visual attention updates from token generation through head-wise Persist and Refresh decisions, guided by low-rank visual mass estimation, prefill-based attention consistency, and cache-age control. By retaining the full visual KV cache, VAPOR reduces redundant visual attention computation without sacrificing access to visual information.",
+   "zh": "本文，我们提出了一种名为VAPOR的训练自由框架，在多模态自回归解码过程中实现视觉注意力的适应性重用。VAPOR通过头级持久和刷新决策将视觉注意力更新与令牌生成解耦，这些决策由低秩视觉质量估计、预填充注意力一致性以及缓存年龄控制指导。通过保留完整的视觉KV缓存，VAPOR减少了冗余的视觉注意力计算，而不会牺牲对视觉信息的访问。"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "fig": {
+  "num": 2,
+  "cap": "Overview of VAPOR. (a) Prefill attention consistency determines a base visual-mass threshold $\\theta_{M}$ . (b) A low-rank approximation of the visual keys provides low-cost estimates of visual logits and proxy visual mass $M_{P,t}$ during decoding. (c) Each attention head independently switches between Refresh, which computes and caches the exact visual attention output, and Persist, which reuses the cached output. During Persist, proxy mass above an age-adjusted threshold triggers an immediate Refresh. After Refresh, exact visual mass $M_{E,t}$ determines the next state. The full visual KV cache is retained, and textual attention is updated at every step.",
+  "imgs": [
+   "https://arxiv.org/html/2611.33751v1/overview_update.png"
+  ],
+  "cap_zh": "VAPOR综述。(a) 预填充注意力一致性确定了一个基础视觉-质量阈值 theta_M。(b) 视觉键的低秩近似提供了解码期间的视觉 logits 和代理视觉质量 M_P,t 的低成本估计。(c) 每个注意力头独立地在 Refresh 和 Persist 之间切换。在 Persist 阶段，超过年龄调整阈值的代理质量触发立即 Refresh。在 Refresh 后，精确的视觉质量 M_E,t 决定了下一个状态。完整的视觉 KV 缓存被保留，文本注意力在每一步都更新。"
+ }
 }

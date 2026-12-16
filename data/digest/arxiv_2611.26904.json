@@ -3,26 +3,64 @@
  "t": "What Does a Zoom Actually Add? Decomposing Fine-Grained Perception Failures in Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像增强",
-  "core": "ZoomBench 用重新标记和上下采样做 B，再通过渲染实现 D",
-  "gain": "提升 47-73% 的救援成功率",
+  "task": "视觉语言模型解释错误",
+  "core": "ZoomRescuer 方法用 ZoomBench 数据集评估，通过对比不同放大倍数下的像素复用效果",
+  "gain": "新模型在低放大倍数下更需要现有像素的重新标记",
   "kind": "分析研究"
  },
  "about": {
   "en": "Zooming into a region often turns a wrong answer from a vision-language model (VLM) into a right one, and a growing literature takes this as evidence that the model lacked the pixels."
  },
- "abs_zh": "聚焦于一个区域往往会让一个视觉-语言模型（VLM）的错误答案变成正确答案，而越来越多的文献将此视为模型缺乏像素的证据。但聚焦会同时改变许多东西。它会移除周围的上下文，重新标记像素，以更高的密度标记模型已经见过的像素，并且如果第一次扫描是降采样的，会暴露模型从未收到的细节。我们分别对每个失败因素进行分析。固定第一次扫描，我们只改变第二次扫描，并将每个失败归因于最便宜的那个修复它：重用缓存的像素、隔离区域、重新标记已见过的像素，或者获取新的像素。该研究覆盖了Qwen2.5-VL、Qwen3-VL和InternVL3在V*、ZoomBench和TextVQA上的2,753个聚焦修复失败，第一次扫描预算从源图像的17倍到原分辨率不等。首先，大多数修复失败并不缺乏像素：即使在17倍降采样的情况下，将模型已经见过的像素进行上采样也能修复47-73%的失败，而随机区域的修复失败率仅为1-3%。其次，第一次扫描预算决定了需要多少新的像素：根据基准的不同，17倍降采样时需要新像素的比例为23-50%，而4倍降采样时为12-23%。缺失像素的读取和反驳它的说法在不同的预算下仍然有效。第三，有用的放大倍数很大且取决于对象和文本：已见过的像素在对象上可以修复多达6-12倍其第一次扫描大小的失败，并在文本上饱和到4倍，即使原像素也需要被渲染到超出原分辨率的细节。允许任何放大倍数，68-94%的17倍降采样失败不需要新的像素。这些模型更经常需要对它们已经拥有的证据进行更好的渲染，而不是新的像素，这促使在获取之前重新标记区域。",
+ "abs_zh": "聚焦于一个区域往往会让一个视觉-语言模型（VLM）的错误答案变成正确答案，而越来越多的文献将此视为模型缺乏像素的证据。但聚焦会同时改变许多东西。它会移除周围的上下文，重新标记像素，以更高的密度标记模型已经见过的像素，如果第一次扫描是低分辨率的，还会暴露模型从未收到的细节。我们分别分析每个失败的原因。固定第一次扫描，我们只改变第二次扫描，并将每个失败归因于最便宜的那个修复它：重用缓存的像素，隔离区域，重新标记已见过的像素，或者获取新的像素。研究覆盖了Qwen2.5-VL、Qwen3-VL和InternVL3在V∗、ZoomBench和TextVQA上的2,753个聚焦修复失败，第一次扫描预算从原始分辨率的17×更少像素到原始分辨率。首先，大多数修复失败并不缺乏像素：即使在17×低分辨率下，将模型已经见过的像素进行上采样也能修复47%到73%的失败，而随机区域的修复失败率仅为1%到3%。其次，第一次扫描预算决定了需要多少新的像素：根据基准的不同，需要新像素的修复失败率在17×时为23%到50%，在4×时为12%到23%。缺失像素的读取和反驳它的说法因此在不同的预算下仍然成立。第三，有用的放大倍数很大且不同物体和文本：已见过的像素在物体上修复了6%到12%的第一次扫描大小，饱和了4×，文本甚至在原始分辨率下也能从更高分辨率的渲染中受益。允许任何放大倍数，68%到94%的17×失败不需要新的像素。这些模型更经常需要对已经拥有的证据进行更好的渲染，而不是新的像素，这促使在获取之前重新标记区域。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Decomposing a Zoom",
+  "paras": [
+   {
+    "en": "Table 1: The eight second-look conditions. crop: the pixels inside R. mask: the pixels outside R replaced by a constant color (Appendix A). downarrow: resized to the b2 crop’s size. @K: rendered with K tokens, upsampled or downsampled as needed (the sweep of Sec. 6 replaces K by m2n_R). Isolates: the one factor that differs from the bracketed condition, where a1 and b1 are compared with the first pass itself. Token counts are in units of 282 pixels and approximate for Qwen3-VL (32-pixel tokens) and InternVL3 (whole tiles), see Appendix A.",
+    "zh": "表1：八种二次审视条件。crop：R内的像素。mask：R外的像素用常数颜色替换（附录A）。downarrow：调整为b2 crop的大小。@K：用K个标记渲染，需要上采样或下采样（第6节的扫过将K替换为m2n_R）。Isolates：与方括号条件唯一不同的一个因素，其中a1和b1与第一次通过自身进行比较。token计数以282像素为单位，对于Qwen3-VL（32像素token）和InternVL3（整个tile）近似，参见附录A。"
+   },
+   {
+    "en": "Visual Encoder Pixels Positions",
+    "zh": "视觉编码像素位置"
+   },
+   {
+    "en": "Condition Input tokens call of R of R Regime Isolates (vs.)",
+    "zh": "条件输入标记调用R的R阶段隔离（vs.）"
+   },
+   {
+    "en": "a1 cached re-insertion [I_seen, cache(R)] N+n_R no cache new block R1 cached block added (first pass)",
+    "zh": "a1 缓存重插入 [I_seen, cache(R)] N+n_R 无缓存新块 R1 缓存块添加 (第一遍)"
+   },
+   {
+    "en": "Crop budget and magnification",
+    "zh": "裁剪预算和放大倍数"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We asked what a zoom contributes to the failures it fixes and answered it per failure, with eight conditions and their shams on 2,753 zoom-rescued failures of three VLMs across a sweep of first-pass budgets. First, most rescued failures did not lack the pixels: even at 17 ×downsampling, upsampling the pixels the model had already seen fixes 47–73% of them.",
+   "zh": "我们问了一个放大操作是如何在修复失败时发挥作用的，并且针对每一种失败情况进行了回答，使用了2753个经过放大修复的失败案例，这些案例来自三种视觉-语言模型（VLMs）在预算范围内的多次尝试。首先，大多数被修复的失败案例并不缺乏像素：即使在17×下采样的情况下，将模型已经见过的像素进行上采样也能修复47%到73%的像素。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We asked what a zoom contributes to the failures it fixes and answered it per failure, with eight conditions and their shams on 2,753 zoom-rescued failures of three VLMs across a sweep of first-pass budgets.",
+   "zh": "我们问了一个放大操作是如何有助于修复其解决的失败的，并且针对每个失败情况分别回答了这个问题，使用了八个条件和它们的模拟，对三种VLMs在预算范围内的第一次尝试中的2,753个被放大修复的失败进行了分析。"
+  },
+  {
+   "en": "First, most rescued failures did not lack the pixels: even at 17 ×downsampling, upsampling the pixels the model had already seen fixes 47–73% of them.",
+   "zh": "首先，大多数被救回的失败并不缺乏像素：即使在17×下采样的情况下，将模型已经见过的像素进行上采样也能修复47%到73%的失败。"
+  },
+  {
+   "en": "Third, the useful magnification is large, 6–12 ×per side on objects and 4 ×on text, and at the right magnification most rescued failures need no new pixels.",
+   "zh": "第三，有用的放大倍数较大，对象和文本分别为6–12倍，文字为4倍，而在适当放大倍数下，大多数被挽救的失败几乎不需要新增像素。"
+  }
+ ]
 }
