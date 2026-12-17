@@ -3,26 +3,61 @@
  "t": "Grounding One Object at a Time: History Heads Read Generated Boxes to Avoid Repeating Objects in Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "物体定位",
-  "core": "Qwen3-VL-2B和InternVL3.5-2B使用历史头",
-  "gain": "减少非终止输出",
+  "task": "视觉语言模型对象匹配",
+  "core": "Qwen3-VL-2B和InternVL3.5-2B使用历史头读取先前生成的框信息",
+  "gain": "减少非终止输出比例，提高F1分数",
   "kind": "分析研究"
  },
  "about": {
   "en": "Recent vision-language models (VLMs) ground all objects of a given category by writing bounding boxes as text, one box at a time."
  },
- "abs_zh": "近期的视觉-语言模型（VLMs）通过写入文本来标注给定类别下的所有对象，一个一个地标注边界框，它们没有显式的步骤来去除重复的边界框，如非极大值抑制。在包含许多对象的图像上，它们有时无法停止并继续标注相同的边界框。机制性的可解释性研究发现，定位头从图像中读取对象的位置。但生成过程中图像不变，相同的头用于每个边界框。因此，避免已经标注了边界框的对象所需的信息必须来自模型自身的输出。我们发现Qwen3-VL-2B和InternVL3.5-2B中的一些注意力头能够读取这些信息，我们将其命名为历史头。它们是每个模型中的448个头中的前16个，且都不是定位头。在每个新边界框之前，历史头会读取所有先前生成的边界框，并降低定位头对那些边界框所指向的图像区域的注意力。它们对这些边界框的阅读解释了模型避免已经标注了边界框的对象的能力的大部分。它们读取的信息是在图像上下文中形成的，代表了边界框所指向的图像区域。因此，生成的边界框既作为输出，也是模型自身对哪些图像区域已经覆盖的记忆。这一发现使训练过程中的推理干预成为可能，即对比解码与历史头无法读取生成边界框的前向过程。它将Qwen3-VL-2B的非终止输出从25%降低到2%，将InternVL3.5-2B的非终止输出从8%降低到1%，并提高了两个模型的F1值。",
+ "abs_zh": "近期的视觉-语言模型（VLMs）通过写文本框的方式为给定类别下的所有对象进行定位，一个文本框一个文本框地进行。它们没有显式的步骤来去除重复的框，例如非极大值抑制。在包含许多对象的图像上，它们有时无法停止并继续写相同的框。机制性的可解释性研究发现，定位头从图像中读取对象的位置。但生成过程中图像不变，同样的头用于每个框。因此，避免已经有一个框的对象所需的信息必须来自模型自身的输出。我们发现Qwen3-VL-2B和InternVL3.5-2B中的一些注意力头能够读取这些信息，我们将其命名为历史头。它们是每个模型中的448个头中的前16个，且都不是定位头。在每个新框之前，历史头会读取所有先前生成的框，并降低定位头对那些框指向的图像区域的注意力。它们对这些框的阅读解释了模型避免已经有一个框的对象能力的大部分。它们读取的信息是在图像上下文中形成的，代表了框指向的图像区域。因此生成的框既是输出也是模型自身对哪些图像区域已经被覆盖的记忆。这一发现使训练过程中的干预成为可能，即对比解码，与历史头无法读取生成框的前向传递进行对比。它将Qwen3-VL-2B的非终止输出从25%降低到2%，将InternVL3.5-2B的非终止输出从8%降低到1%，并提高了两个模型的F1值。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Setup and methods",
+  "paras": [
+   {
+    "en": "In the VLMs we study, a vision encoder and a projector turn the image into a sequence of image tokens, and a decoder-only language model reads them together with the text tokens of the prompt. The language model takes the image tokens of an image I, the text tokens of the prompt, and the tokens generated so far as one input sequence and generates the next token. We refer to the index of a token in this sequence as its token position. Each attention head computes the attention logit is the dimension of the queries and keys. The attention is. Because the image tokens come before the generated tokens, the representations at the image-token positions do not change during generation. We study Qwen3-VL-2B and InternVL3.5-2B, whose language models both have the configuration of Qwen3-1.7B.",
+    "zh": "在我们研究的视觉-语言模型中，一个视觉编码器和一个投影器将图像转换为图像标记序列，而一个仅包含解码器的语言模型则将这些标记与提示中的文本标记一起读取。语言模型将图像标记序列中的一个图像 I 的图像标记、提示中的文本标记以及之前生成的标记作为输入序列之一，并生成下一个标记。我们将序列中标记的索引称为其标记位置。每个注意力头计算注意力对数的维度等于查询和键的维度。注意力是这样的。因为图像标记在生成之前就存在，因此在生成过程中，图像标记位置处的表示不会发生变化。我们研究了 Qwen3-VL-2B 和 InternVL3.5-2B，它们的语言模型都具有 Qwen3-1.7B 的配置。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "VLMs and task",
+    "zh": "VLMs和任务"
+   },
+   {
+    "en": "Units of analysis and metrics",
+    "zh": "分析单位和度量"
+   },
+   {
+    "en": "Interventions",
+    "zh": "干预措施"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "When VLMs write boxes one at a time, generated boxes are both outputs and memory, and a few history heads that read them keep the model from repeating objects. VLMs have no step designed to remove duplicates, but the history heads play the same role by lowering the localization heads’ attention to the region that each box points to. This suppression of attention to places already visited resembles inhibition of return in models of visual attention.",
+   "zh": "当VLMs一次生成一个框时，生成的框既是输出也是内存，一些历史头读取这些框以防止模型重复生成对象。VLMs没有设计一步来移除重复项，但历史头通过降低定位头对每个框指向的区域的关注来发挥相同的作用。对已访问过的地方的注意力抑制类似于视觉注意模型中的抑制效应。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "When VLMs write boxes one at a time, generated boxes are both outputs and memory, and a few history heads that read them keep the model from repeating objects. VLMs have no step designed to remove duplicates, but the history heads play the same role by lowering the localization heads’ attention to the region that each box points to. This suppression of attention to places already visited resembles inhibition of return in models of visual attention.",
+   "zh": "当VLMs一次生成一个框时，生成的框既是输出也是记忆，一些历史头读取这些框以防止模型重复生成对象。VLMs没有设计一步来移除重复项，但历史头通过降低定位头对每个框指向的区域的关注来扮演同样的角色。对已经访问过的地方的注意力抑制类似于视觉注意模型中的抑制效应。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "When the model writes boxes one at a time, each generated token attends to the object of its box. (a) Input image and the two objects to be grounded. (b) For each token that Qwen3-VL-2B generated from the first box through the second box, the share of image attention that goes to each object. Values are averaged over all layers and heads, and the shaded areas mark the coordinate tokens of the two boxes.",
+  "imgs": [
+   "https://arxiv.org/html/2612.25911v1/fig1_token_attention.png"
+  ],
+  "cap_zh": "当模型一次生成一个框时，每个生成的token都会关注框中的对象。(a) 输入图像和要被接地的两个对象。(b) 对于Qwen3-VL-2B生成的每个从第一个框到第二个框的token，每个对象的图像注意力份额。这些值在所有层和头中取平均值，阴影区域标记了两个框的坐标token。"
+ }
 }

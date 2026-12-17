@@ -3,26 +3,53 @@
  "t": "Measure, Don't Memorize: Scale-Equivariant Metric Grounding for 3D Large Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
   "task": "3D物体尺寸匹配",
-  "core": "ARMA 用 scale-equivariant Mask Readout 模块实现，训练时考虑场景和答案的缩放",
-  "gain": "在多个数据集上性能提升超过15pp",
+  "core": "ARMA 用 scale-equivariant Mask Readout 模块，训练时一起调整场景和答案",
+  "gain": "",
   "kind": "新方法"
  },
  "about": {
-  "en": "3D large language models (3D-LLMs) answer metric questions such as \"how long is the couch?\" from point clouds."
+  "en": "3D large language models (3D-LLMs) answer metric questions such as “how long is the couch?” from point clouds."
  },
- "abs_zh": "3D大语言模型（3D-LLMs）从点云中回答诸如“沙发有多长”之类的度量问题。我们测试它们是测量还是回忆：场景放大α倍，每个正确尺寸也放大α倍，但五个开放的3D-LLMs的答案几乎不变，平均缩放斜率在-0.12到0.35之间，而测量模型的斜率为1。部分原因在于训练数据：从2D分割中提取的掩膜通常只覆盖物体的一部分（ScanNet掩膜只有29%是正确的），因此测量整个物体会被视为错误。我们使用LLM代理Caliper修复掩膜，Caliper在ScanNet和ScanNet++实例中找到正确掩膜的90%和91%，并通过SAM 2.0收紧其边界。我们发布结果为Caliper-3D数据集。正确标签停止惩罚测量，但只有模型能够看到度量几何图形并学习它时才会测量。Mask读取模块以缩放不变的形式暴露模型自身预测掩膜的几何形状，而将场景与答案一起缩放的训练使读取它变得必要。结果模型ARMA遵循场景（斜率0.80/0.77），在ScanNet上每种尺度上都最准确，并在缩放后的ScanNet++场景上领先Ground3D-LMM超过15个百分点，在修复的ScanNet地面真值上领先5.6个百分点，在独立注释的VSI-Bench和ReVSI上也领先。一旦标签正确，几何形状可读，回忆不再奏效，度量答案就变成了测量。",
+ "abs_zh": "3D 大语言模型（3D-LLMs）从点云中回答诸如“沙发有多长？”之类的度量问题。我们测试它们是测量还是回忆：场景放大 alpha 倍，每个正确尺寸都会放大 alpha 倍，但五个开放的 3D-LLMs 的答案几乎不变，平均缩放斜率在 -0.12 到 0.35 之间，而测量模型的斜率为 1。部分原因在于训练数据：从 2D 分割中提取的掩膜通常只覆盖物体的一部分（ScanNet 中只有 29% 的掩膜是正确的），因此测量整个物体会被视为错误。我们使用 LLM 智能体 Caliper 修复掩膜，Caliper 在 ScanNet 和 ScanNet++ 实例中找到正确掩膜的 90% / 91%，并通过 SAM 2 紧缩其边界。我们发布结果为 Caliper-3D 数据集。正确标签停止惩罚测量，但只有模型能够看到度量几何图形并学习它时才会测量。Mask Readout 模块以缩放不变的形式暴露模型自身预测掩膜的几何形状，而训练场景与答案一起缩放则需要阅读它。结果模型 ARMA 遵循场景（斜率 0.80 / 0.77），在 ScanNet 上的精度最高，比 Ground3D-LMM 在缩放后的 ScanNet++ 场景上领先超过 15 个百分点，在修复后的 ScanNet 真值上领先 5.6 个百分点，在独立注释的 VSI-Bench 和 ReVSI 上也领先。一旦标签正确，几何形状可读，回忆不再奏效，度量答案就成为测量。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Correct masks remove the penalty for measuring, but they do not by themselves give a model a reason or a means to measure. Section 3 shows that metric input is ignored even when it is present, and in natural scenes a category predicts its size to within a factor of about two. We therefore examine two further conditions: that the measurement be observable to the language model in a form tied to the region it grounds, and that it be required, in the sense that the category alone no longer predicts the answer. We study them on the Ground3D-LMM architecture: a sparse 3D U-Net initialized from UniSeg3D encodes the frame’s point cloud, a Qwen3-VL-4B language model receives point tokens, and following LISA, a segmentation head decodes superpoint masks from the hidden state of a <SEG> token.",
+    "zh": "正则化掩码可以消除测量的惩罚，但它们自身并不能为模型提供测量的理由或手段。第3节展示了即使输入了度量信息，模型也会忽略这些信息，而在自然场景中，类别预测其大小的误差通常在约两倍之内。因此，我们考察了两个进一步的条件：度量结果必须以一种与之对应的区域相关的形式被语言模型观测到，且必须是必需的，即类别本身不再能够预测答案。我们在Ground3D-LMM架构上进行了研究：一个稀疏的3D U-Net从UniSeg3D初始化，编码帧的点云，一个Qwen3-VL-4B语言模型接收点标记，随后像LISA那样，一个分割头从<SEG>标记的隐藏状态解码超点掩码。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Making the measurement observable",
+    "zh": "使测量变得可观测"
+   },
+   {
+    "en": "Making the measurement required",
+    "zh": "使测量变得必需"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "We tested whether 3D-LLMs measure the sizes and distances, using uniform rescaling, an intervention whose correct outcome is known exactly. Five open models keep their answers when the scene changes size, although the mask Ground3D-LMM predicts measures the object correctly at every scale: the geometry reaches the model but does not determine the answer. Part of the reason lies in the training data.",
+   "zh": "我们测试了3D-LLMs是否测量大小和距离，使用了均匀缩放这一干预措施，其正确结果是完全知道的。五个开源模型在场景变化大小时保持其答案不变，尽管Ground3D-LMM在每个尺度上都预测正确地测量了物体：几何形状达到了模型但未决定答案。部分原因在于训练数据。"
+  },
+  {
+   "en": "These results carry beyond 3D question answering.",
+   "zh": "这些结果超越了3D问答。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "ARMA is trained and evaluated on single RGB-D frames, so questions whose objects do not fit in one frame are outside its input. Distance questions, 3% of the data, are the one task on which ARMA trails Ground3D-LMM (Tab. S8); the readout encodes each referred region separately and has no token for the distance between two regions. Part-level masks are less accurate than object-level ones, and ARMA is not trained on part-level numeric questions.",
+   "zh": "ARMA 在单 RGB-D 帧上进行训练和评估，因此那些对象超出单帧范围的问题不在其输入中。距离问题占数据的 3%，ARMA 在这方面落后于 Ground3D-LMM（表 S8）；读出部分编码每个提及的区域，没有表示两个区域之间距离的 token。部分级别的掩码不如对象级别的准确，ARMA 也没有针对部分级别的数值问题进行训练。"
+  }
+ ]
 }

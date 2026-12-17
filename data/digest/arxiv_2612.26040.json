@@ -3,26 +3,77 @@
  "t": "Beyond the Top-K: Iterative Retrieval Refinement Lets a Weak Retriever Identify Products",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "产品匹配",
+  "task": "商品匹配",
   "core": "IRR 用 VLM 的决策迭代缩小检索范围",
   "gain": "提升 26.8%",
   "kind": "分析研究"
  },
  "about": {
-  "en": "We propose Iterative Retrieval Refinement (IRR), a training-free loop in which the VLM's decisions set the scope of the next retrieval."
+  "en": "We propose Iterative Retrieval Refinement (IRR), a training-free loop in which the VLM’s decisions set the scope of the next retrieval."
  },
- "abs_zh": "识别哪一款真实世界照片中的产品来自产品目录，通常通过检索K个最相似的目录项，然后让视觉-语言模型（VLM）从中选择一个来完成。因此，准确率不可能超过检索器的recall@K。我们提出迭代检索精进（IRR），这是一种无需训练的循环，其中VLM的决策设定下一次检索的范围。按照目录标签的粗略到精细层次，每次迭代都在当前范围内检索VLM，选择检索项的标签，保留标签的完整目录作为下一次范围，直到VLM选择出产品。每次迭代都保持最可能选项的对数概率差距，选择差距在校准数据上联合确定。使用一个现成的8B VLM和一个CLIP检索器，IRR在亚马逊客户照片上将准确率从28.8%提高到55.7%，在RP2K货架图像上从40.1%提高到50.7%。这超过了任何单次选择的前15覆盖率以及单次选择的32B选择器的准确率。这种改进是召回率的提升：在亚马逊上使用CLIP，最终最多15个候选名单中包含正确产品的机会比全球前50（74.7% vs. 51.8%）更多，而且无论更长的列表、查询扩展、检索器选择的组或更大的选择器都无法达到其准确率。将拆解为检索器遗漏的查询恢复和覆盖查询上的损失，显示了为什么：在覆盖查询上最多损失8.5分，因此IRR的平局覆盖（77%-91%），即IRR和单次选择同样准确的覆盖范围，高于所有四个设置（34%-75%）；收益最大远低于此（34%覆盖时+26.8分）和最小接近于此（75%覆盖时+2.7分）。",
- "contrib": [],
+ "abs_zh": "本文提出了迭代检索精进（IRR）方法，该方法通过训练自由的循环来改进视觉-语言模型（VLM）的决策范围。该方法遵循分类目录标签的层次结构，从粗略到精细，每次迭代在当前范围内检索，VLM在检索到的项目标签中进行选择，保留的标签集合成为下一次检索的范围，直到VLM选择出产品。每次迭代都保持最可能选项的对数概率范围内的所有选项，选择的范围由校准数据共同确定。使用一个现成的8B VLM和一个CLIP检索器，IRR在亚马逊客户照片上的准确率从28.8%提高到55.7%，在RP2K货架图像上的准确率从40.1%提高到50.7%。这超过了任何单次选择的前15覆盖率以及单次选择的32B选择器的准确率。这种改进是召回增益：在亚马逊使用CLIP的情况下，最终最多15个候选名单中包含正确产品的机会比全球前50个（74.7% vs. 51.8%）更多，而且无论更长的列表、查询扩展、检索器选择的组还是更大的选择器都无法达到其准确率。将拆分为检索器遗漏的查询恢复和覆盖范围内的损失，可以解释这种改进：在覆盖的查询上最多损失8.5分，因此IRR的平局覆盖范围（77%-91%）高于所有四个设置（34%-75%）；增益最大远低于此（34%覆盖率时+26.8分）且最小接近于此（75%覆盖率时+2.7分）。",
+ "contrib": [
+  {
+   "en": "We propose Iterative Retrieval Refinement (IRR), which is inspired by how one browses a catalog: recognize something coarse first, then keep looking within the full catalog of what was recognized.",
+   "zh": "我们提出迭代检索精进（IRR）方法，该方法灵感来源于浏览目录的方式：首先识别一些粗略的内容，然后在之前识别的目录中继续查找。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Iterative Retrieval Refinement",
+  "paras": [
+   {
+    "en": "Figure 2 shows the loop and its two components. Let C be a catalog of products, each with a title and up to three reference images. A query is one or more photos of a single product. A retriever embeds the query q and returns Top_K(q;S), the K products of a set SsubseteqC most similar to it. A product’s score is the cosine similarity between a query photo and the product’s most similar reference image, averaged over the query photos. Every VLM call is a multiple-choice question: the prompt shows the query photos, then options labeled A, B, C, …, each with a text label (e.g., a product type, brand name, or product title) and one reference image, and asks for the letter of the answer.",
+    "zh": "图2展示了其两个组件的循环过程。设C为产品目录，每个产品都有一个标题和最多三张参考图片。查询是一张或多张单个产品的照片。检索器将查询q嵌入并返回Top_K(q;S)，即集合S⊆C中最相似的K个产品。一个产品的分数是查询照片与该产品最相似的参考图片之间的余弦相似度的平均值。每个VLM调用都是一个多选题：提示显示了查询照片，然后是选项A、B、C等，每个选项都有一个文本标签（例如，产品类型、品牌名称或产品标题），并要求选择答案的字母。"
+   },
+   {
+    "en": "The ceiling of a single pass (the baseline).",
+    "zh": "单次过后的天花板（基准）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "The Refinement Loop",
+    "zh": "迭代回路"
+   },
+   {
+    "en": "Soft Retention",
+    "zh": "软保留"
+   },
+   {
+    "en": "Instantiation: Type, Brand, Product",
+    "zh": "实例化：类型、品牌、产品"
+   },
+   {
+    "en": "When Does IRR Pay Off?",
+    "zh": "IRR什么时候划算"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Iterative retrieval refinement is a loop in which a VLM’s decision at each level of a catalog hierarchy changes where the system retrieves next, until the VLM picks the product. Instantiated with type, brand, and product, it closes the gap between a weak and a strong retriever for product identification on Amazon (CLIP vs. DINOv2: 55.7% vs. 54.2%) and nearly halves it on RP2K (from 17.5 to 9.6 points).",
+   "zh": "迭代检索精炼是一种循环，在目录层次结构的每一层中，VLM的决策都会改变系统接下来检索的位置，直到VLM选择产品。以类型、品牌和产品为实例，它在亚马逊（CLIP vs. DINOv2：55.7% vs. 54.2%）的产品识别上缩小了弱检索器和强检索器之间的差距，几乎将RP2K上的差距减半（从17.5降至9.6分）。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Its gain is a recall gain that a larger VLM selecting from the same list cannot provide, and keeping further types or brands only when their log-probability is close to the answer’s, with margins calibrated end to end, beats committing to one option in three of the four settings and is the most accurate retention rule we tested, keeping fewer groups than the best fixed number of brands.",
+   "zh": "其优势是一种召回增益，而更大的视觉-语言模型从同一列表中选择则无法提供，以及在它们的对数概率接近答案时仅保留进一步的类型或品牌，并通过端到端调整边缘，击败了在四种设置中的三种情况下锁定一个选项，且在保留较少组时是最准确的保留规则，保留的组数少于最佳固定品牌数。"
+  }
+ ],
+ "teaser": {
+  "num": 1,
+  "cap": "A real-world query from the Amazon Reviews 2023 (Electronics) dataset. (a) The single-pass retrieval list generated by the CLIP retriever includes an Edifier speaker, but not the exact target model, M1360. (b) IRR iteratively infers the product type and then the brand, using options surfaced by the previous retrieval step. This progressively narrows the search to Edifier computer speakers and ultimately retrieves the exact M1360 model. In this setting, 94% of the products that only IRR gets right fall outside the single-pass top 15 (RQ2). Product images are sourced from the Amazon catalog and customer reviews.",
+  "imgs": [
+   "https://arxiv.org/html/2612.26040v1/figs/q_product.jpg",
+   "https://arxiv.org/html/2612.26040v1/figs/q_packaging.jpg",
+   "https://arxiv.org/html/2612.26040v1/figs/c_techplay.jpg",
+   "https://arxiv.org/html/2612.26040v1/figs/c_cyber.jpg"
+  ],
+  "cap_zh": "亚马逊2023年电子类评论数据集中的一个实际问题查询。(a) CLIP检索器生成的单次检索列表中包括一个Edifier扬声器，但没有目标模型M1360。(b) IRR迭代地推断产品类型和品牌，利用上一步检索步骤表面的选项。这逐步缩小搜索范围至Edifier计算机扬声器，并最终检索到精确的M1360模型。在这种设置下，只有IRR正确的94%的产品不在单次检索的前15名之外（RQ2）。产品图片来自亚马逊目录和客户评论。"
+ }
 }

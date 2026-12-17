@@ -3,26 +3,69 @@
  "t": "SeamPrune: One Visual-Token Pruner for Any Driving VLA",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
   "task": "视觉令牌修剪",
-  "core": "SeamPrune 使用 MLP 读取 14 个统计量来评分",
-  "gain": "在所有场景中，保持一半和 30% 的视觉令牌仅损失 0.06 和 0.05 分，与注意力阅读的 SOTA 系统统计上等价",
+  "core": "SeamPrune 用 MLP 读取统计信息并训练，再通过固定规则实现修剪",
+  "gain": "在 PDMS 上比随机和均匀修剪快，且延迟低",
   "kind": "新方法"
  },
  "about": {
   "en": "Driving vision-language-action models spend their inference on thousands of visual tokens."
  },
- "abs_zh": "驾驶视觉-语言-动作模型在推理时使用数千个视觉标记。现有大多数剪枝方法通过阅读注意力来决定哪些标记可以丢弃，这意味着那些语言模型层已经支付了成本；而固定规则在视觉-语言接口避免了这种成本，但没有作为训练好的评分器旅行。SeamPrune学习了该接口上的评分。一个包含18,561个参数的MLP读取了14个宽度无关的统计量（单帧布局11个），一次通过蒸馏固定层12的注意力行进行训练；在测试时间，没有语言模型层在切之前运行。在所有11,576个NAVSIM场景中，保持一半和30%的视觉标记仅使预测驾驶模型评分（PDMS）减少0.06和0.05分——这两个区间与注意力阅读的SOTA统计量相隔，统计上与零持平，而随机和均匀的剪枝在相同预算下分别损失5.08和4.21分。该方法以1.27倍和1.45倍的端到端速度（+27%/+45%的加速）运行，具有最低的延迟。相同的14个权重在规模（8B到2B InternVL，0.09分）和家庭（AutoVLA-3B/Qwen2.5-VL，0.62分）之间转移；在单帧布局中，当三个统计量退化时，一个维度对齐的11个维度变体在闭环中运行CARLA，其中路线完成提高了39分，驾驶评分不变。在三个第一人称游戏中，没有游戏数据，相同的检查点在任何臂中（88.1%，与39.3%的FastV相比）的射击率最高，而在实时游戏中，它驱动的代理移动得更平滑，响应得更迅速，其每轮杀伤几乎总是击败无剪枝基线。",
+ "abs_zh": "驾驶视觉-语言-动作模型在推理时使用数千个视觉标记。现有大多数剪枝方法通过读取注意力来决定哪些标记可以丢弃，这意味着那些语言模型层已经支付了成本；而固定规则在视觉-语言接口避免了这种成本，但没有作为训练好的评分器旅行。SeamPrune学习了该接口上的评分。一个包含18,561个参数的MLP读取了14个宽度无关的统计量（单帧布局11个），一次通过蒸馏固定层12的注意力行进行训练；在测试时，没有语言模型层在切片之前运行。在所有11,576个NAVSIM场景中，保持一半和30%的视觉标记仅使预测驾驶模型评分（PDMS）减少0.06和0.05分——这两个区间与注意力读取的SOTA统计量统计上相同，而随机和均匀的剪枝在相同预算下分别损失5.08和4.21分。该方法以1.27倍和1.45倍的端到端速度（+27%/+45%的加速）运行，具有最低的延迟。这些14个权重在规模（8B → 2B InternVL）和家庭（AutoVLA-3B/Qwen2.5-VL）之间转移，其中三个统计量退化时，一个维度对齐的11个维度变体在闭环中运行CARLA，其中路线完成提高了39分，驾驶评分不变。在三个第一人称游戏中，没有游戏数据，相同的检查点在任何手臂中具有最高的射击率（88.1%，而FastV的39.3%），在实时游戏中，它驱动的代理移动得更流畅，响应得更迅速，并且其每轮杀伤几乎总是击败无剪枝基线。项目页面：https://yanyeoo.github.io/",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Pruning at the Seam",
+  "paras": [
+   {
+    "en": "Write a VLA forward pass (Fig. 2) as, the projected visual tokens that enter decoder layer 1, followed by. We require the score to depend only on H(0) and the token layout. The pruning target is an index set: keep lceil kNrceil of the N visual tokens and pass those original rows of H(0) to the decoder unchanged. We call this position the seam. Writing phi for the interface statistics of Sec. 3.2, L for the token layout, and f_theta for the scoring MLP,",
+    "zh": "本文中，视觉-语言模型的前向传播（图2）如下：进入解码器层1的投影视觉标记，随后。我们要求评分仅依赖于H(0)和标记布局。修剪目标是一个索引集：保留N个视觉标记的.ceil(kNrceil，保持原标记布局的H(0)行传递给解码器不变。我们将这种位置称为缝。将phi视为第3.2节接口统计量，L为标记布局，f_theta为评分MLP。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem formulation and the seam",
+    "zh": "问题 formulation 和缝合"
+   },
+   {
+    "en": "Hidden-width-invariant interface statistics",
+    "zh": "隐藏宽度不变接口统计学"
+   },
+   {
+    "en": "Attention-guided scorer distillation",
+    "zh": "注意力引导评分塑造塑造"
+   },
+   {
+    "en": "Zero-retraining token selection and transfer",
+    "zh": "零重新训练填充选择和转移"
+   },
+   {
+    "en": "Single-frame layout degeneracy and repair",
+    "zh": "单帧布局落后和修复"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Visual-token pruning for driving VLAs has been framed as finding a better importance signal inside the language model; we argue the consequential choice is where it is read.",
+   "zh": "视觉标记修剪用于驱动VLAs已被视为在语言模型内部找到更好的重要性信号的问题；我们主张关键选择在于它是如何被读取的。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "On the training backbone SeamPrune loses 0.06 PDMS points with an interval containing zero (Tab. 2), while competing pruners lose 2 – 30. At 70% on 2B both we and the backbone’s own oracle lose about 0.70 points — oracle parity, not losslessness.",
+   "zh": "本文中，SeamPrune 在包含零的间隔内训练主干网络时，失去 0.06 PDMS 分（表 2），而竞争性剪枝方法失去 2 到 30 分。在 2B 的 70% 上，我们和主干网络自身的超验者都失去大约 0.70 分——超验者平局，而非无损性。"
+  },
+  {
+   "en": "What “any VLA” means, and the layout boundary.",
+   "zh": "任何视觉-语言模型意味着什么，以及布局边界。"
+  },
+  {
+   "en": "The title’s any driving VLA is a structural claim: every VLA has the seam, and the 14 statistics never reference hidden width, so one checkpoint loads onto any backbone at a fixed token layout.",
+   "zh": "本文的任何驱动的VLA是一个结构性断言：每一个VLA都有缝，而且这14个统计值从未提及隐藏宽度，因此一个检查点加载到任何主干网络上的固定标记布局上。"
+  }
+ ]
 }
