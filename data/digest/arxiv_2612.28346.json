@@ -3,7 +3,7 @@
  "t": "PeekTok: Pre-Encoder Nested Tokenization for High-Resolution Transformers",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
@@ -15,14 +15,64 @@
  "about": {
   "en": "We introduce PeekTok, a pre-encoder nested tokenizer that separates where to look from how to spend tokens, packing mixed-scale square tiles into static batches."
  },
- "abs_zh": "均匀的补丁网格驱动高分辨率的Transformer进入预填充速度和内存墙。现有的标记缩减器要么太晚修剪（先运行密集层，导致批量停滞，丢弃多轮上下文）要么盲目的分割（模糊小目标，追逐纹理，或运行顺序裁剪）。我们提出 PeekTok，一个预先编码嵌套标记器，它将查看哪里与如何使用标记分开，将混合尺度的正方形瓷砖打包到静态批次中。避免标准四叉树的空兄弟税，一个参数自由的规则一次一个标记将细瓷砖覆盖在保留的粗父节点上，而不重复计数，使覆盖的父节点退场，以在二维-三维中容纳3x-7x更多的稀疏目标，同时在原生像素网格上停止，并在分析对比度到噪声法则下坍缩到更小的网格。与冻结的CLIP（或零训练的CLIP）一起指导的对齐旋转位置嵌入保持冻结的2D视觉-语言模型（VLMs）兼容。通过冻结的CLIP（或零训练的CLIP）上的0.53M头，PeekTok在GPU预填充（3.5x多标记）上匹配到26.8x更快的原生4K密集视觉问答（VQA）准确率，扩展到密集内存限制，跨越小裁剪、稀疏场景和密集页面。它加快了批次32的提供速度，高达9.0x，重用了77-84%的缓存瓷砖跨轮次（0.0 pp Turn-3下降），跨零样本，适应了五个VLM家族，从110个无框问题-答案对中训练1D-3DTransformer。",
+ "abs_zh": "均匀的补丁网格驱动高分辨率的Transformer进入预填充速度和内存墙。现有的标记缩减器要么太晚修剪（首先运行密集层，导致批量停滞，丢弃多轮上下文）要么盲目的分割（模糊小目标，追逐纹理，或者运行顺序裁剪）。我们引入了PeekTok，一个预编码嵌套标记器，它将查看哪里与如何使用标记分开，将混合尺度的正方形瓷砖打包到静态批次中。避免标准四叉树的空兄弟税，一个参数自由的规则一次一个标记将细瓷砖覆盖在保留的粗父节点上，而不重复计数，使覆盖的父节点退场，以在二维-三维中容纳3×-7×更多的稀疏目标，同时在原生像素间隔下停止，并在分析对比度到噪声法则下坍缩到更小的网格。与冻结的CLIP（或零训练的CLIP）上的0.53M头对齐的旋转位置嵌入保持冻结的2D视觉-语言模型（VLMs）兼容。通过指导冻结的CLIP（或零训练的CLIP）上的0.53M头，PeekTok在GPU预填充（3.5×多标记）上匹配原生4K密集视觉问答（VQA）精度高达26.8×更快，跨越密集内存限制，适应小裁剪、稀疏场景和密集页面。它加快了批次32的提供速度，高达9.0×，在回合之间重用了77%-84%的缓存瓷砖（0.0pp回合3下降），跨零样本适应了五个VLM家族，适应了从110个无框问题-答案对中冻结的VLM作为教师的文档，并从头开始训练1D-3DTransformer。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "PeekTok Architecture and Operating Law",
+  "paras": [
+   {
+    "en": "PeekTok separates where to look from how to spend tokens (§1): a lightweight coarse pass scores where detail matters, a parameter-free partitioner and rotary rule (§2.1–§2.2) pack mixed-scale tiles into static batches, and an operating law (§2.3) picks mode and budget.",
+    "zh": "PeekTok 分离了注视何处与如何分配令牌（§1）：轻量级粗略阶段评分了细节重要的位置，一个无参数分区器和旋转规则（§2.1–§2.2）将混合尺度的瓷砖打包到静态批次中，而一个操作法则（§2.3）则选择了模式和预算。"
+   },
+   {
+    "en": "Table 1: Token-reduction paradigms across physical properties and serving requirements (✓: yes; ~: partial; ✗: no; fixed- K disjoint trees pack [B,K,d] while RL policies vary K, and in-LLM pruners re-route turns only by caching all post-ViT tokens). Only PeekTok handles all three properties while packing static [B,K,d] (batch, tokens, dim) batches pre-ViT.",
+    "zh": "表1：在物理属性和服务需求方面，基于令牌减少的方法（✓：是；~：部分；✗：否；固定- K不重叠树打包 [B,K,d]，而RL策略则变化K，并且在LLM修剪器仅通过缓存所有预-ViT令牌来重新路由转弯）。只有PeekTok能够处理所有三种属性，而在预-ViT时打包静态[批，令牌，维度]批。"
+   },
+   {
+    "en": "Multi-Turn Re-Route",
+    "zh": "多轮次重新路由"
+   },
+   {
+    "en": "Blind Pre-ViT / VLM Thumb.",
+    "zh": "盲前ViT / VLM 快取"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Coarse Scorer, Source-Nyquist Floor, and Nested Tile Retirement",
+    "zh": "粗粒度评分器、源奈奎斯特地板和嵌套瓷砖退休"
+   },
+   {
+    "en": "Minimum-Stride Alignment and Scale-M-RoPE",
+    "zh": "最小步长对齐和尺度-M-RoPE"
+   },
+   {
+    "en": "Analytical Operating Law and Mode Selector",
+    "zh": "分析操作法则与模式选择"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "Empirical Operating Boundaries. Proposition 1 predicts two frozen-backbone limits (Apps. D.1, D.2). (1) 4K GUI icons: On ScreenSpot-Pro (Li et al., 2025c) ( n=259), FPN-Dual misses CAD/IDE icons at K=256 ( 27.0% recall, 26.3% acc.); Elastic ( 86.1% recall, 34.8%) and +110 -QA ( 94.2%, 34.4%, 405 ms) locate them 5.0×faster yet plateau at Dense-1792 ( 34.8%, 2,019 ms; Dense-2688: 26.6%), hitting the VLM icon ceiling.",
+   "zh": "Empirical操作边界。Proposition 1预测了两个冻结主干网络的极限（见附录D.1，D.2）。（1）4K GUI图标：在ScreenSpot-Pro（李等人，2025c）（n=259）中，FPN-Dual在K=256时错过CAD/IDE图标（27.0%的召回率，26.3%的准确率）；弹性（86.1%的召回率，34.8%的准确率）和+110 -QA（94.2%，34.4%，405毫秒）在Dense-1792（34.8%，2,019毫秒；Dense-2688：26.6%）时定位它们5.0倍更快，但达到密集-1792的极限。这击中了VLM图标天花板。"
+  },
+  {
+   "en": "Post- and Intra-ViT Compression.",
+   "zh": "Post-和Intra-ViT压缩。"
+  },
+  {
+   "en": "Pre-Encoder Search and Adaptive Trees.",
+   "zh": "预编码搜索与自适应树"
+  }
+ ],
  "limits": [],
- "lite": 1
+ "teaser": {
+  "num": 1,
+  "cap": "PeekTok adapts pre-encoder tokenization across small crops, sparse 4K scenes, and dense pages on frozen Qwen2.5-VL-7B (Bai et al., 2025). (a) Top: fine square tiles overlay onto coarse parents, replacing each parent once covered. Bottom: small crops stop at native pixel pitch (left); high contrast-to-noise ratio ( $\\mathrm{CNR}>\\tau$ ) shifts $28$ px tiles from sail to kayak when the query changes (middle); flat contrast ( $\\mathrm{CNR}\\leq\\tau$ ) falls back to an even $56$ px grid on dense text (right, $3\\times$ zoom). (b) Single-GPU latency vs. accuracy (Table 2A–B): on V*Bench, PT-4K ( $L{=}4$ Elastic, $76.4\\%$ , $378$ ms) statistically ties $16.4\\mathrm{k}$ -token Dense-3584 ( $79.1\\%$ , $10.1$ s; $p{=}0.47$ ) $26.8\\times$ faster on 1-token prefill; on DocVQA, pruners stall behind the ViT prefill wall while PeekTok reaches $85.2\\%$ zero-shot ( $86.1\\%$ with +110-QA, §4.2).",
+  "imgs": [
+   "https://arxiv.org/html/2612.28346v1/fig1_hero.png"
+  ],
+  "cap_zh": "PeekTok 在小裁剪块、稀疏4K场景和冻结的Qwen2.5-VL-7B密集页面上适应预编码标记化。(a) 上图：细小正方形瓷砖覆盖粗大的父级，每次覆盖一个父级。下图：小裁剪块在原生像素间距（左）停止；高对比度到噪声比（CNR>tau）时，当查询变化28px瓷砖从帆船变为独木舟（中）；在密集文本时，低对比度（CNR≤tau）瓷砖回落到一个56px的均匀网格（右，3倍放大）。(b) 单GPU延迟与准确性（表2A-2B）：在V*Bench上，PT-4K（L=4弹性，76.4%，378ms）在统计上与16.4k -token Dense-3584（79.1%，10.1s；p=0.47）并列，26.8倍更快；在DocVQA上，修剪器被ViT预填充墙拖后，而PeekTok达到85.2%的零样本（86.1%加上+110-QA，参见4.2节）。"
+ }
 }

@@ -3,26 +3,86 @@
  "t": "StreamDelta: Computing Only What Changes in Streaming Video LLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
   "task": "视频帧变化检测",
-  "core": "StreamDelta 使用增量视觉编码器只对变化区域重新计算",
-  "gain": "提升3.2倍的视频吞吐量",
+  "core": "StreamDelta 使用增量视觉编码器仅对变化区域重新计算，语言模型仅添加变化的视觉令牌",
+  "gain": "提高3.2倍的视频吞吐量",
   "kind": "新方法"
  },
  "about": {
   "en": "Token dropping and feature caching remove part of this work, but both still pay a fixed amount of computation for every frame."
  },
- "abs_zh": "流媒体视频LLMs每次编码一帧并预填充每个视觉标记，因此无论镜头前面是否有物体变化，始终开启的摄像头成本相同。然而，每帧中大部分内容之前已经见过：在监控流中，平均每秒帧的6%在下一秒发生变化。标记丢弃和特征缓存去除了一部分工作，但两者仍然为每一帧支付固定量的计算。我们提出 \\sys，一个无需训练的系统，使得流媒体视频LLMs的每帧成本与视觉变化成正比。像素空间检测器找到变化区域，增量式视觉编码器仅对这些区域重新计算与缓存的键值，而语言模型仅在全帧多模态位置追加变化标记。由于这些追加操作是小且大小可变的，我们在混合LLMs的Gated DeltaNet递归中使填充惰性，因此任何大小的追加都可以从CUDA图和批次中复现。在监控视频上，\\sys将Qwen3.5-4B的中位视频吞吐量提高3.2\\x，并使一个H100服务器支持64实时流而不是26个，准确率在四个基准上保持不变，第五个基准上不超过1.5%。它在相同的执行器中重新实现的标记丢弃和特征缓存性能上表现更好：在相同准确率下，它大约快两倍。",
- "contrib": [],
+ "abs_zh": "流媒体视频LLMs每次编码帧并预填充每个视觉标记，因此无论前面是否有物体变化，始终开启的摄像头成本相同。然而，每帧中大部分内容之前已经见过：在监控流中，平均每秒帧的变化量为6%。标记丢弃和特征缓存去除了一部分工作，但两者仍然为每帧支付固定量的计算。我们提出StreamDelta，一个无需训练的系统，使流媒体视频LLMs的每帧成本与视觉变化成正比。像素空间检测器找到变化区域，增量式视觉编码器仅对这些区域重新计算与缓存的键值，语言模型仅在全帧多模态位置追加变化标记。由于这些追加操作是小且大小可变的，我们在混合LLMs的Gated DeltaNet递归中使填充惰性，因此任何大小的追加都可以从CUDA图和流中批处理。在监控视频上，StreamDelta将Qwen3.5-4B的每视频通量中位数提高3.2倍，并使一个H100能够处理64个实时流，而不是26个，准确度在四个基准上保持不变，第五个基准在1.5%以内。它优于在相同执行器中重新实现的标记丢弃和特征缓存：在相同准确度下，它大约快两倍。",
+ "contrib": [
+  {
+   "en": "We present StreamDelta, a training-free system that computes only what changes (Fig. 3).",
+   "zh": "我们提出 StreamDelta，一个无需训练的系统，仅计算变化部分（图3）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We first review the structure of streaming video LLMs and then describe the four components of StreamDelta (Fig. 3); Fig. 6 in the supplement lists the work per tube.",
+    "zh": "我们首先回顾了流式视频 LLMs 的结构，然后描述了 StreamDelta 的四个组成部分（图 3）；补充材料中的图 6 列出了每个管道的工作量。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries: streaming video LLMs",
+    "zh": "预备知识：流式视频 LLMs"
+   },
+   {
+    "en": "Change detection",
+    "zh": "变化检测"
+   },
+   {
+    "en": "Incremental vision encoder",
+    "zh": "增量式视觉编码器"
+   },
+   {
+    "en": "Change-only LLM append",
+    "zh": "仅改变的 LLM 追加"
+   },
+   {
+    "en": "Graph executor for hybrid LLMs",
+    "zh": "混合LLM的图执行器"
+   },
+   {
+    "en": "Cross-stream batching",
+    "zh": "跨流批量"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "Streaming video LLMs re-encode and prefill every frame, spending computation on unchanged content and limiting real-time serving capacity. StreamDelta reduces this redundant work without training by detecting pixel-level changes, updating only affected ViT regions, and appending only changed tokens at their full-frame multimodal positions; the executor also batches variable-length appends across streams.",
+   "zh": "Streaming视频LLMs对每一帧都进行重新编码和预填充，消耗计算资源在不变内容上，从而限制实时服务能力。StreamDelta通过检测像素级变化来减少这种冗余工作，仅更新受影响的ViT区域，并在这些区域的全帧多模态位置添加变化的token；执行器还跨流批处理变量长度的添加操作。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work includes cheaper no-change detection and compressed ViT K/V caching.",
+   "zh": "未来的工作包括更便宜的不变性检测和压缩的ViT K/V缓存。"
+  }
+ ],
+ "fig": {
+  "num": 3,
+  "cap": "StreamDelta overview on a Qwen3.5 tube which 58 of 897 units changed. (a) Pixel-space detection against per-unit references. (b) Only dirty patches pass through each ViT layer; their queries attend to cached K/V of all patches. (c) The LLM appends only changed tokens at their full-frame positions. (d) Inert padding lets appends of any size replay from CUDA graphs and batch across streams.",
+  "imgs": [
+   "https://arxiv.org/html/2612.28013v1/fig3_method.png"
+  ],
+  "cap_zh": "StreamDelta 在一个 Qwen3.5 管道中，58 个单元发生了变化。(a) 像素空间检测与每个单元的参考对比。(b) 只有脏块通过每个 ViT 层；它们的查询关注所有块的缓存的 K/V。(c) LLM 只在它们的全帧位置添加更改的 token。(d) 不动填充允许任何大小的添加从 CUDA 图和流中批处理复现。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Computing only what changed. Full recomputation (top) encodes and appends all 897 tokens of every one-second tube; StreamDelta (bottom) recomputes and appends only the changed tokens (orange). Numbers above the cache: tokens appended per tube. Timings: medians over 148 surveillance videos (Qwen3.5-4B, H100).",
+  "imgs": [
+   "https://arxiv.org/html/2612.28013v1/fig0_teaser.png"
+  ],
+  "cap_zh": "仅计算发生了变化的内容。全量重计算（顶部）编码并追加每一秒管路中的所有897个令牌；StreamDelta（底部）仅重计算并追加发生变化的令牌（橙色）。管路上方的缓存数字：每个管路追加的令牌数。时间：148个监控视频的中位数（Qwen3.5-4B，H100）。"
+ }
 }

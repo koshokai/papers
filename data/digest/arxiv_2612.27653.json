@@ -3,26 +3,52 @@
  "t": "SkipBand: Training VLMs on Questions That Are Hard, but Not Too Hard",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
   "task": "视觉多选题",
-  "core": "UFO-RL 用模型的置信度排名问题，SkipBand 选择模型置信度较低的问题",
-  "gain": "在视觉多选题上提高 2.82 点",
+  "core": "UFO-RL 用模型的置信度排名问题，SkipBand 跳过模型最不自信的问题",
+  "gain": "在视觉多选题上提高 2.82 点，几何题提高 0.98 点",
   "kind": "分析研究"
  },
  "about": {
   "en": "Vision-language models show an impressive ability to interpret images and text together, and reinforcement learning with verifiable rewards strengthens it on tasks whose answers can be checked."
  },
- "abs_zh": "视觉-语言模型表现出强大的能力来同时解释图像和文本，而强化学习结合可验证的奖励使其在答案可以检查的任务上更加强大。从采样响应中估算每个问题难度的选器必须在训练开始前生成整个池中的响应，而在我们的设置中，这需要的成本是训练本身所需生成响应的五分之一。UFO-RL通过在一次前向传播中对问题进行排名来避免这一成本，根据模型对正确答案的信心进行排名，并基于假设：中间难度的问题是最有用的。我们将这个评分应用于视觉多选题，但训练在不同的排序部分。UFO-RL在排序的中间部分进行训练，而SkipBand跳过模型最不自信的问题，并在接下来的排序中训练问题，这些问题是模型难以回答但不是最难的问题。我们用Qwen3-VL-8B-Instruct在3,023张DOCCI照片的3,000个感知问题上进行训练，每种选择的训练步骤数相同，并在保留的DOCCI问题和691个从未进入训练的几何问题上进行测试。在DOCCI上，未训练的模型得分38%，SkipBand跳过模型最不自信的500个问题，平均准确率达到49.9%，比随机选择高2.82分，比1,000个最不自信的问题高48.8%。在单次运行中，它比围绕池均值的同一大小的带宽高2.82分，就像UFO-RL一样。在几何问题上，它达到84.5%，比随机选择高83.2%，在两种保留样本上的相同大小的选择中，其平均准确率最高。应用于5,808个几何问题的池中，这个规则比随机选择高0.98分。",
+ "abs_zh": "视觉-语言模型表现出一种强大的能力，能够结合图像和文本进行解释，而强化学习结合可验证的奖励使其在可以检查答案的任务上更加强大。在如群相对策略优化（GRPO）等群相对方法中，模型在答案部分正确部分错误的情况下从问题中学到最多，因此问题的选择对训练至关重要。从采样响应中估计每个问题难度的选器必须在训练开始前生成整个池中的响应，而在我们的设置中，这需要的成本是训练本身的一半。UFO-RL通过在一次前向传递中对问题进行排名来避免这一成本，根据模型对正确答案的信心进行排名，并基于假设：中间难度的问题是最有用的。我们将其应用于视觉多选题，但训练的是排名的不同部分。UFO-RL在排名的中间进行训练，而SkipBand跳过模型最不自信的问题，并在接下来的排名中训练问题，这些问题是模型难以回答但不是最难的问题。训练算法GRPO保持不变。我们用3,023张DOCCI照片中的1,000个感知问题训练Qwen3-VL-8B-Instruct，并为每个选择使用相同的训练步骤，然后在保留的DOCCI问题和691个从未进入训练的几何问题上测试它。在DOCCI中，未训练的模型得分38%，SkipBand跳过模型最不自信的500个问题，平均准确率达到49.9%，而随机选择为47.4%，1,000个最不自信的问题为48.8%。在单次运行中，它比围绕池均值的同一大小的带宽高出2.82分，正如UFO-RL。在几何问题上，它达到84.5%，而随机选择为83.2%，并且在两个保留中，它在相同大小的选择中具有最高的平均准确率。应用于5,808个几何问题的同一规则比随机选择高出0.98分。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Setup and the Cost of a Ranking",
+  "paras": [
+   {
+    "en": "Selection as scoring and retention.",
+    "zh": "选择作为评分和保留。"
+   },
+   {
+    "en": "Let contains an image and a question with four answer options, and is the correct option letter. Given an initial vision-language policy pi_theta_0, the model before any RL training, and a subset budget B<N, our goal is to construct a fixed subset for subsequent RL training. We separate this into a scoring rule, which scores each candidate, and a retention rule, which chooses a band of the resulting ranking. The score is computed once, before optimization, and is used only to choose the subset. The model being trained starts from theta_0, while the copy that computes the scores keeps theta_0 unchanged. Figure 1 illustrates the pipeline.",
+    "zh": "让包含一张图片和一个问题以及四个选项，其中一个是正确答案的字母。给定一个初始的视觉-语言策略 pi_theta_0，它是任何强化学习训练之前的模型，以及一个预算子集预算 B<N。我们的目标是构造一个固定子集用于后续的强化学习训练。我们将这一过程分为评分规则和保留规则。评分规则为每个候选者评分，而保留规则则从结果排序中选择一个区间。评分在优化之前一次计算，仅用于选择子集。正在训练的模型从 theta_0 开始，而计算评分的副本保持 theta_0 不变。图 1 展示了这一管道。"
+   },
+   {
+    "en": "Group relative policy optimization.",
+    "zh": "群体相对策略优化。"
+   },
+   {
+    "en": "The cost of a ranking.",
+    "zh": "排序的成本。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
- "lite": 1
+ "concl": [
+  {
+   "en": "In reinforcement learning with verifiable rewards, a vision-language model learns most from questions it gets right only some of the time, so which questions enter training matters. The challenge is to find them cheaply. Estimating each question’s difficulty from sampled answers means generating responses to the whole pool before training begins, and ranking the pool by the likelihood the model gives each correct answer, as UFO-RL does, removes that cost with one forward pass per question.",
+   "zh": "在可验证奖励的强化学习中，视觉-语言模型主要从那些它有时答对的问题中学习，因此哪些问题进入训练很重要。挑战是如何以低成本找到它们。从采样的答案中估算每个问题的难度意味着在训练开始前生成整个池中的响应，而像UFO-RL那样，将池按模型给出每个正确答案的可能性进行排序，可以以每个问题一次前向传播的成本去除这个成本。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "The study covers one model, Qwen3-VL-8B-Instruct, and its effects are small. The geometry column of Table 1 was measured under the 2,048-token limit, and only two models were re-evaluated under the longer limit, so differences among arms on the geometry holdout include differences in how many answers finish within the limit. We set the offset with the sixteen-sample probe on one pool, and we have no rule yet for placing the band on a new pool.",
+   "zh": "本文研究了一个模型Qwen3-VL-8B-Instruct及其效果较小。表1中的几何列在2,048-token限制下测量，只有两个模型在更长的限制下重新评估，因此几何持有池中的臂之间存在差异，包括在限制内完成答案的数量差异。我们在一个池中使用十六样本探针设置偏移量，对于新的池放置带子还没有规则。"
+  }
+ ]
 }
