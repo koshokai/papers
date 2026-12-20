@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉状态压缩",
-  "core": "CLOSURE-VLA 用共享前缀和独立更新状态的方法实现视觉状态压缩",
-  "gain": "96.35% LIBERO 成功率，1.91x 编解码器-主干加速，1.34x 全策略加速",
+  "task": "机器人政策",
+  "core": "CLOSURE-VLA 将视觉位置分为宽窄两部分，宽部分保持全宽计算，窄部分生成独立状态",
+  "gain": "平均减少23.38点，1.35%更多FLOPs，7.47-7.94ms更多延迟",
   "kind": "分析研究"
  },
  "about": {
@@ -50,5 +50,51 @@
    "zh": "CLOSURE-VLA将64个视觉位置的全宽度计算分配给，其余448个通过窄余弦状态保持可访问。在OFT上，它以1.34倍的全策略速度提升达到96.35%的成功率，比密集计算快。与匹配前缀密集计算相比，pi_0上的速度提升为1.30倍，pi_0.5上的速度提升为1.31倍。在pi_0上，CLOSURE比PCA Hard K88多解决了100个400个起始状态，相似策略延迟下。与原生密集计算相比，它损失了3.20分，最大的损失出现在目标上。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2612.05230",
+ "story": {
+  "task": "机器人政策",
+  "what": "CLOSURE-VLA 将视觉位置分为宽窄两部分，宽部分保持全宽计算，窄部分生成独立状态",
+  "claim": "作者认为窄状态能有效减少视觉计算量",
+  "prior": "传统方法将所有视觉位置保持全宽计算",
+  "gap": "宽部分的全宽计算导致政策运行缓慢，窄部分的独立状态能有效减少计算",
+  "kind": "分析研究",
+  "hook": "窄状态加速机器人政策",
+  "how": [
+   {
+    "h": "宽部分",
+    "d": "64个视觉位置保持全宽计算"
+   },
+   {
+    "h": "窄部分",
+    "d": "448个视觉位置生成独立状态"
+   }
+  ],
+  "proof": [
+   {
+    "h": "OpenVLA-OFT",
+    "d": "平均减少23.38点，1.35%更多FLOPs，7.47-7.94ms更多延迟"
+   },
+   {
+    "h": "pi_0",
+    "d": "与PCA Hard K88相比，增加25点，1.35%更多FLOPs，7.47-7.94ms更多延迟"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language-action (VLA) policies process visual context each time they choose the robot’s next commands (Kim et al., 2025b; Kim et al., 2025a). OpenVLA-OFT predicts eight commands from two views in one pass. It runs all 512 visual positions at the same width as language, proprioception, and action positions. How much of that computation can we remove while keeping the visual context useful to the policy?",
+   "CLOSURE-VLA keeps each visual position addressable in attention. After a shared prefix, the frozen blocks process 64 visual positions and all nonvisual positions at full width. Narrow residual states at the other 448 positions generate queries, keys, and values, then update from the current layer’s readout. The native visual feed-forward sublayers run only on the wide positions. On OFT, the joint decoder includes the action slots and we distill a student-conditioned readout and the eight-step chunk. On pi_0 and pi_0.5, the narrow pathway builds a prefix cache for the action expert. We supervise that cache and the predicted actions."
+  ],
+  "exp": [
+   "Closure reduces mean decoder-trunk P50 from 49.16 to 25.75 ms relative to dense OFT (Table 2).",
+   "On pi_0, CLOSURE K128 gains 2.05 points over K64 on 2,000 paired starts (95% task-bootstrap interval [0.50,3.85]).",
+   "Goal contributes 31 of the 41 net gains, leaving a seven-success gap to dense (Table 2).",
+   "Across 400 paired starts per suite, CLOSURE gains 22.75 points over K88 (95% task-bootstrap interval [16.81,29.25]), 23.38 over the K88 repeat, and 21.94 over K96 ( [15.88,28.56]).",
+   "Gains peak on Long (Figure 4), where both K88 seeds change all 20 audited masks.",
+   "On pi_0, CLOSURE gains 25 points over PCA Hard K88 (95% interval [16.75,34.00]) at a 0.42% difference in counted matrix FLOPs.",
+   "On pi_0.5, the gain over Hard K80 is 12.25 points ( [7.25,17.50]), with 1.35% more counted FLOPs and 7.47–7.94 ms more latency (Table C)."
+  ]
+ }
 }

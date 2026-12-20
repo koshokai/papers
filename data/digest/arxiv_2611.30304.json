@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像对象定位",
-  "core": "PinGround 用点锚定查询，再通过局部搜索实现并行解码",
-  "gain": "最多5.5 F1提升，速度提升21.9倍",
-  "kind": "新方法"
+  "task": "视觉语言模型定位",
+  "core": "PinGround将VLM定位转换为并行查询，无需架构更改",
+  "gain": "在匹配模式下，GA-DLM比PinGround慢2.6 F1，但速度快8.8倍",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose PinGround, which writes a single point into each query as a spatial anchor and asks for the matching instance nearest to that point within a local radius, or None."
@@ -76,5 +76,49 @@
    "https://arxiv.org/html/2611.30304v2/intro_overview_final.png"
   ],
   "cap_zh": "定位Anything-3B所有实例解码的实际输出。(A) 顺序解码逐个列出框，因此其步骤随着n的增长而增长。(B) 使用相同输入的并行流重复一个飞机并错过其余的。(C) PinGround为每个流分配一个锚点，任何n都需要两轮。"
+ },
+ "aid": "2611.30304",
+ "story": {
+  "task": "视觉语言模型定位",
+  "what": "PinGround将VLM定位转换为并行查询，无需架构更改",
+  "claim": "作者认为VLM无需逐个生成查询中的框",
+  "prior": "现有方法逐个生成查询中的框",
+  "gap": "逐个生成查询中的框导致生成时间随实例数量线性增长",
+  "kind": "分析研究",
+  "hook": "用一个点代替逐个生成查询中的框",
+  "how": [
+   {
+    "h": "点锚",
+    "d": "每个查询写入一个点作为空间锚点，模型根据局部半径内最近的实例进行匹配"
+   },
+   {
+    "h": "并行解码",
+    "d": "将查询作为前缀树中的叶子并行解码，共享图像和查询信息"
+   },
+   {
+    "h": "强化学习",
+    "d": "使用集级别强化学习优化F1分数"
+   }
+  ],
+  "proof": [
+   {
+    "h": "GA-DLM",
+    "d": "在匹配模式下，GA-DLM比PinGround慢2.6 F1，但速度快8.8倍"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Computer vision is moving from task-specific models toward unified models that solve many tasks through one interface. Vision-language models (VLMs) bring this trend to localization. Given an image and a text query, a single VLM returns the boxes of objects, text lines, layout regions or the referent of a free-form expression, writing each coordinate either as a number in ordinary text or as a dedicated coordinate token. Open-vocabulary detectors such as Grounding DINO also take text prompts and predict all boxes in parallel from a fixed set of object queries, but they encode the prompt with a relatively shallow text encoder such as BERT, which suits category names and short phrases but not complex descriptions. A VLM reads the query with a full language model, which makes it a strong candidate for a general-purpose localizer.",
+   "The language model of a VLM generates the answer by next-token prediction, so the boxes come out one after another as a single sequence (Fig. 1A). This sequential form is inherited from the language interface, not required by grounding. Unlike the words of a sentence, the instances of a query carry no sequential dependence. Any permutation of them is an equally correct answer, and each of them can be located from the image and the query alone. The number of decoding steps, that is, sequential forward passes of the language model, nevertheless grows with the number of instances. Rex-Omni reports that generation time grows approximately linearly with the number of predicted boxes and exceeds 16 seconds for images with more than 400 objects, so dense scenes such as crowds, aerial images, documents and scene text take the longest to decode. Existing accelerations make each instance cheaper but keep the list."
+  ],
+  "exp": [
+   "In matched modes, PinGround trails LA-SFT by 2.6 F1 in the slow mode and by 0.3 F1 in the fast mode, and it is 8.8 and 3.4 times faster.",
+   "The gains are largest on the dense Dense200 and VisDrone and on the two layout sets.",
+   "The released GA-DLM is 2.5 times slower than PinGround, although it runs on its own inference engine, which decodes the same autoregressive model GA-VLM 1.1 to 1.2 times faster per token than our setup.",
+   "PinGround is then 1.2 to 1.4 times faster than the GA-VLM decoders, whose answers repeat the query before the box.",
+   "The gain comes from precision, which rises by 2.0, 7.3 and 6.3 points, while recall changes by less than two points."
+  ]
  }
 }

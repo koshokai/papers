@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉序列压缩",
-  "core": "LoopZip 用视觉聚合和跨调用选择结合注意力平均来压缩视觉令牌",
-  "gain": "在50%剪枝比例下保留97.16%性能，87.5%剪枝比例下超过最强基线5.36%",
+  "task": "视觉语言模型压缩",
+  "core": "LoopZip是一种训练自由的视觉标记压缩算法，用于减少反复处理长视觉序列的计算和GPU内存成本",
+  "gain": "在50%压缩比下保留97.16%的原始模型性能，87.5%压缩比下超过最强基线5.36%",
   "kind": "新方法"
  },
  "about": {
@@ -59,5 +59,58 @@
    "zh": "LoopZip 结合了视觉聚合、跨调用选择和权重绑定值修正，实现了对循环 VLMs 的无训练压缩。在两个模型和十一项基准测试中，它在比较的压缩方法中实现了领先的平均得分，同时具有较低的推理延迟和内存使用量。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2611.22728",
+ "story": {
+  "task": "视觉语言模型压缩",
+  "what": "LoopZip是一种训练自由的视觉标记压缩算法，用于减少反复处理长视觉序列的计算和GPU内存成本",
+  "claim": "作者认为LoopZip解决了视觉标记在反复调用中的重要性变化和输出偏差问题",
+  "prior": "现有方法主要通过直接选择原始标记或结合选择与聚合来减少标记数量",
+  "gap": "直接标记选择可能忽略标记重要性随调用变化的情况，而聚合选择缺乏对共享注意力层前两次调用输出变化的联合考虑",
+  "kind": "新方法",
+  "hook": "训练自由压缩减少循环视觉语言模型的计算和内存成本",
+  "how": [
+   {
+    "h": "视觉聚合",
+    "d": "在循环骨干之前构建紧凑候选池"
+   },
+   {
+    "h": "跨调用选择",
+    "d": "平均来自前两次相同共享注意力层调用的指令注意力，保留需要的标记"
+   },
+   {
+    "h": "权重绑定值修正",
+    "d": "联合调整共享视觉-价值调整，以适应两个预选择层输出"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LoopVL-1B",
+    "d": "在50%压缩比下保留97.16%的原始模型性能，87.5%压缩比下超过最强基线5.36%"
+   },
+   {
+    "h": "Hugging Face Transfo",
+    "d": "在三种剪枝比例下，LoopVL-1B与LoopZip相比，峰值分配GPU内存减少58.36%-58.98%，实现2.01-2.47倍的端到端加速"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision–language models (VLMs) excel in image understanding, visual question answering, and multimodal reasoning, with progress partly driven by greater parameter counts and network depth. However, stacking independent layers increases parameter storage and deployment costs. Looped VLMs repeatedly execute shared layers and update visual and language representations, approaching larger models’ performance with fewer parameters. Yet long visual sequences from high-resolution images still require repeated processing, incurring high computation and GPU memory costs.",
+   "Visual token compression shortens sequences by selecting or aggregating visual information, reducing costs while preserving information needed to answer questions. Existing methods mainly select original tokens directly or combine selection with aggregation.",
+   "Direct token selection. FastV uses attention, CDPruner considers instruction-conditioned diversity, and V2Drop uses cross-layer hidden-state changes. IVC-Prune retains coordinate-bearing and semantically relevant tokens, while QViD guides selection through query–vision interaction decomposition. However, these methods do not explicitly account for cross-invocation changes in visual-token importance and may discard information needed by later calls.",
+   "Selection with aggregation. VisionZip selects tokens by encoder attention and merges similar remaining tokens into summaries. VisionTrim uses global importance and local spatial relationships for selection, then merges remaining tokens around text-relevant centers. SparseVLM selects by text attention and recycles more important pruned tokens into new tokens through grouping and merging.",
+   "These limitations motivate compression that considers both changing visual needs and output deviations across calls."
+  ],
+  "exp": [
+   "Avg., exceeding the strongest baselines on each metric, RESTORE and QViD, by 1.59 and 2.54 percentage points.",
+   "Avg., exceeding RESTORE by 1.28 and 2.04 points and ranking first on 9 of eleven benchmarks.",
+   "Avg. exceed RESTORE, the strongest baseline, by 2.70 and 4.46 percentage points.",
+   "Prefill and cached decoding accelerate by 2.76 – 3.23×and 1.16 – 1.62×, demonstrating reduced inference latency and GPU memory usage.",
+   "(3) without monotonic gains; compression time rises from 31.10 to 95.67 ms. m=2 yields 56.53% at 42.05 ms versus 55.36% at 95.67 ms for m=6.",
+   "Among the reported configurations, the defaults ( P=8, lambda=10-4, alpha=0.85) achieve the highest Avg.",
+   "Across the cohort, two-call selection improves coverage at each call 3 – 6 and reduces mean relative output deviation from 8.10% to 4.82%, supporting cross-invocation selection (Section 4.3)."
+  ]
+ }
 }

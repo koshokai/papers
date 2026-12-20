@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态验证",
-  "core": "Auditor 用 LLM 从图像、参考表达和候选掩码中估计掩码 IoU，不依赖生成器特定信息",
-  "gain": "验证性能优于原生置信分数和基线",
+  "task": "语言引导分割验证",
+  "core": "独立的多模态大型语言模型审计器，用于在没有访问到真实标签或生成器特定信息的情况下验证语言引导分割的掩码",
+  "gain": "在10,834个SAM3-I预测中，审计器的召回率为0.964，特异性为0.774，宏观F1为0.870",
   "kind": "分析研究"
  },
  "about": {
@@ -49,5 +49,54 @@
    "https://arxiv.org/html/2612.13964v1/failure_modes_examples.png"
   ],
   "cap_zh": "错误模式。正确的掩膜、几何错误和语义错误（错误的对象）。绿色：真值；红色：SAM3-I掩膜。两者错误的掩膜都得到较高的SAM3-I置信度。"
+ },
+ "aid": "2612.13964",
+ "story": {
+  "task": "语言引导分割验证",
+  "what": "独立的多模态大型语言模型审计器，用于在没有访问到真实标签或生成器特定信息的情况下验证语言引导分割的掩码",
+  "claim": "作者认为独立的语言感知掩码验证可以提高分割输出的可靠性和在下游代理任务中的使用",
+  "prior": "前人通常通过学习掩码-IOU预测、参考自由的质量估计和在上下文中的变体来处理这个问题，但没有明确验证与参考表达的一致性",
+  "gap": "前人方法无法准确验证生成的掩码是否正确地覆盖了目标对象，特别是在没有访问到真实标签的情况下",
+  "kind": "分析研究",
+  "hook": "独立语言感知验证提高代理任务中分割输出的可靠性和使用",
+  "how": [
+   {
+    "h": "图像处理",
+    "d": "使用图像、参考表达和候选掩码来估计掩码的IOU，而不访问生成器的内部表示或置信分数"
+   },
+   {
+    "h": "模型训练",
+    "d": "在实际分割模型输出上训练任务特定的7B审计器，其性能优于原生置信分数、学习基线和作为零样本IOU裁判的通用MLLM"
+   },
+   {
+    "h": "信号提供",
+    "d": "通过提供从原始骨干语言条件注意力中提取的接地信号，进一步提高验证"
+   }
+  ],
+  "proof": [
+   {
+    "h": "SAM3-I",
+    "d": "在10,834个SAM3-I预测中，审计器的召回率为0.964，特异性为0.774，宏观F1为0.870"
+   },
+   {
+    "h": "X-SAM",
+    "d": "在RefCOCO val上的X-SAM掩码上，审计器的宏观F1为0.741，优于最强基线0.666"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Tool-calling agents rely on visual models to connect language instructions with the objects and geometry of a scene. In systems such as SpatialClaw, segmentation masks support subsequent spatial measurements and action decisions; language-grounded masks also guide robotic manipulation. An incorrect mask can therefore compromise downstream reasoning even when the agent’s overall plan is sensible. Reliable tool use requires the agent to decide whether a returned mask is accurate enough to pass to the next step, or should be rejected and another prediction requested. How can an agent make this decision without access to the ground-truth mask?",
+   "Language-grounded segmentation can fail in two fundamentally different ways. A model may identify the correct referent but produce an incomplete or spatially inaccurate mask, resulting in a geometric error. Alternatively, it may produce a visually plausible mask for the wrong object, resulting in a semantic grounding error. To estimate how likely such failures can occur in practice, we evaluated SAM3-I. Among 10,834 SAM3-I predictions on RefCOCO val, 13.8% have IoU below 0.5. Of these incorrect masks, 82.2% have near-zero overlap with ground truth (IoU <0.1), while 17.8% have partial overlap ( 0.1≤IoU<0.5). Near-zero overlap may result from selecting the wrong object or from severe geometric errors. Reliable verification must therefore assess both whether the correct object was selected and whether it was accurately segmented. Fig. 1 illustrates both failure modes alongside a correct prediction.",
+   "Prior work has explored learned mask-IoU prediction, reference-free quality estimation, and in-context variants, largely without explicitly verifying consistency with a referring expression."
+  ],
+  "exp": [
+   "Our auditor achieves recall of 0.964 and specificity of 0.774, yielding a macro F1 of 0.870.",
+   "In domain, the auditor beats every baseline, including the zero-shot Gemma-4-26B-A4B, by at least 0.18 macro F1.",
+   "On X-SAM masks from RefCOCO val (Table 1(b)), our auditor generalizes to the unseen generator, achieving a macro F1 of 0.741, compared with 0.666 for the strongest baseline, X-SAM’s own confidence.",
+   "Explicitly supplying PMass improves macro F1 over the same auditor without this input: from 0.870 to 0.907 on SAM3-I/RefCOCO, from 0.741 to 0.783 on X-SAM/RefCOCO, from 0.736 to 0.764 on X-SAM/ReasonSeg test, from 0.873 to 0.892 on LISA/RefCOCO, from 0.722 to 0.751 on LISA/ReasonSeg test, and from 0.794 to 0.824 (X-SAM) and from 0.761 to 0.790 (LISA) on ConverSeg.",
+   "The oracle reaches 54.0%, suggesting that further improvements in verification accuracy could yield additional downstream gains."
+  ]
  }
 }

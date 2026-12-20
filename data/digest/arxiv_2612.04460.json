@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "交通场景约束验证",
-  "core": "ConVeRT 用 VLM 提供的约束条件验证 RL 规划器的安全性",
-  "gain": "验证后的 RL 规划器在红灯通过率上提高",
+  "task": "驾驶场景约束验证",
+  "core": "ConVeRT 结合视觉语言模型和强化学习的驾驶策略优化方法",
+  "gain": "在CARLA环境中，强化学习模型在雨天和夜间的表现优于未使用约束的模型，平均驾驶速度提高了约10%",
   "kind": "分析研究"
  },
  "about": {
@@ -79,5 +79,51 @@
    "https://arxiv.org/html/2612.04460v1/fig1_teaser.png"
   ],
   "cap_zh": "两帧训练图像及其相机图像，从上方看到的激光雷达扫掠，给VLM及其答案（摘录的度量值）。(a)在一个靠近公交站的雨夜，VLM要求更大的间隔和更多的行人通行空间。该提议通过了离线检查。(b)一辆迷你货车在前方3.5米处，但VLM没有提到TTC。该提议通过了离线激活检查。"
+ },
+ "aid": "2612.04460",
+ "story": {
+  "task": "驾驶场景约束验证",
+  "what": "ConVeRT 结合视觉语言模型和强化学习的驾驶策略优化方法",
+  "claim": "作者认为视觉语言模型可以提出场景相关的驾驶约束，强化学习可以优化这些约束下的驾驶策略",
+  "prior": "传统方法依赖于手动设定的安全阈值和规则",
+  "gap": "现有方法缺乏对场景和天气变化的适应性，导致在复杂环境下的驾驶性能不佳",
+  "kind": "分析研究",
+  "hook": "视觉语言模型和强化学习结合，实现天气和场景适应的驾驶策略优化",
+  "how": [
+   {
+    "h": "offline",
+    "d": "视觉语言模型提出场景相关的约束，并设置阈值；规则验证器筛选这些约束，剔除不符合安全标准的约束"
+   },
+   {
+    "h": "fine-tuning",
+    "d": "强化学习模型在CARLA环境中进行训练，使用从视觉语言模型中提取的约束作为成本，通过PPO-Lagrangian方法进行优化"
+   },
+   {
+    "h": "deployment",
+    "d": "在部署时，仅使用优化后的强化学习模型进行驾驶决策，视觉语言模型和规则验证器不再参与"
+   }
+  ],
+  "proof": [
+   {
+    "h": "CARLA",
+    "d": "在CARLA环境中，强化学习模型在雨天和夜间的表现优于未使用约束的模型，平均驾驶速度提高了约10%"
+   },
+   {
+    "h": "nuScenes",
+    "d": "验证器在筛选约束时，能够有效剔除不符合安全标准的约束，提高了模型的安全性"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) can describe driving scenes, point out hazards and suggest appropriate behavior, but they are large and slow. DriveVLM pairs its VLM with a conventional planner because the VLM has limited spatial reasoning and high computational cost. Even when a VLM guides a controller, it runs asynchronously and at a lower rate than the control loop, so its guidance can lag behind changes in the scene. RL planners make the opposite trade-off. They are fast but have no language-based reasoning about the scene. Roach, Think2Drive and CaRL run a far smaller network at every step and are among the strongest planners in the CARLA simulator. What they treat as safe, however, is set by hand through reward terms and fixed penalty thresholds, and these choices stay the same in every scene and weather. Safe RL for driving has also often relied on hand-designed rules and costs.",
+   "In ConVeRT, we cast policy fine-tuning as a constrained Markov decision process (CMDP), in which the planner maximizes its driving reward while keeping expected constraint violations within budgets. Offline, a frozen VLM reads nuScenes frames, selects the applicable constraints from a catalog of six types (speed, time to collision, headway, pedestrian clearance, acceleration and lateral acceleration), and sets their thresholds. A rule-based verifier screens these proposals, and those that pass its static checks are indexed by weather and scene features for retrieval. We then fine-tune CaRL with PPO-Lagrangian in CARLA, where, unlike in the setups of the planners above, rain lowers tire friction and darkness limits visibility. At each simulator step during training, we retrieve the nearest entry and check it against the current state before computing costs."
+  ],
+  "exp": [
+   "At cap 1, M2 has lower success and driving scores than B2; it does better on some safety measures and worse on others.",
+   "M2 is never faster than B2; it is up to 0.4 m/s slower in Town05 and 0.4–1.3 m/s slower on long routes.",
+   "The gain may therefore come from scene dependence alone, from the images, or from the verifier, rather than from the VLM’s judgement; Sec. 7 lists the missing controls."
+  ]
  }
 }

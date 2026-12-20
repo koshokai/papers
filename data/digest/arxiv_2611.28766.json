@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "病理导航",
-  "core": "JevNavAgent 用多头注意力机制和在线轨迹级 GRPO 实现导航",
-  "gain": "在 Clean Visual WSI-VQA 上表现优于前沿 VLM",
-  "kind": "新方法"
+  "task": "视觉导航",
+  "core": "JevNavAgent，一种用于高分辨率病理图像的单步视觉导航代理",
+  "gain": "在Clean Visual WSI-VQA上，JevNavAgent达到51.57%的总体准确率和51.39%的焦点准确",
+  "kind": "分析研究"
  },
  "about": {
   "en": "On this principle, we build JevNavAgent, a 2B-parameter agent combining factorized stopping, spatial-candidate, and contextual-bilinear answer heads with overview modality dropout."
@@ -83,5 +83,53 @@
    "https://arxiv.org/html/2611.28766v1/fig2_method_overview.png"
   ],
   "cap_zh": "JevNavAgent 架构概述以及两阶段轨迹对齐框架。(a) 确定性环境代码提供了一个多尺度观察 o_t (全景图缩略图 I_ov，最多 K=3 个最近的裁剪块，展示在 CAMELYON16 官方测试序列的示意图中，查询 Q，选项 A，轨迹 V_1:t，候选池 C_t，没有 B-t 提示计数器)给 Qwen3-VL-2B-Instruct。在 Jev (系统一) 接口下，一个前向传递 (0 个生成的 token) 产生 p_type，p_cand (候选池 C_t 的评分)，和 p_ans (共享 LM 的 logits 重用，使用双线性键)；确定性编排执行 READ (下一个视图 v_t+1) 或 STOP (最终诊断预测)。(b) 第一阶段 SFT 离线反事实对齐通过可选多区域负样本 (M_neg)，合成正样本和停止解耦监督 (L_SFT) 平衡了长期和停顿。(c) 第二阶段 Traj-GRPO 在受限池 S_g,t 上滚出强制 READ 组，为两种特殊化：+ GRPO (CAM16) (L_CAM(2)) 和 + GRPO (VQA+KL)。"
+ },
+ "aid": "2611.28766",
+ "story": {
+  "task": "视觉导航",
+  "what": "JevNavAgent，一种用于高分辨率病理图像的单步视觉导航代理",
+  "claim": "作者认为JevNavAgent能够高效地进行多步骤视觉导航，优于现有方法",
+  "prior": "现有方法依赖于预训练模型和离线提取特征，缺乏交互式推理",
+  "gap": "传统方法在处理高分辨率病理图像时存在瓶颈，如动作解码延迟和训练集中的样本选择偏差",
+  "kind": "分析研究",
+  "hook": "JevNavAgent以单步预测和解码的方式实现高效导航",
+  "how": [
+   {
+    "h": "预测分布",
+    "d": "模型预测决策空间的分布，一步完成决策过程"
+   },
+   {
+    "h": "执行导航",
+    "d": "确定性代码执行导航动作"
+   },
+   {
+    "h": "优化轨迹",
+    "d": "使用解码自由的滚动策略优化轨迹"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Clean Visual WSI-VQA",
+    "d": "在Clean Visual WSI-VQA上，JevNavAgent达到51.57%的总体准确率和51.39%的焦点准确率"
+   },
+   {
+    "h": "CAMELYON16",
+    "d": "在CAMELYON16上，Traj-GRPO达到22.45%的定位准确率，93.75%的特异性，69.77%的滑动准确率，优于Stage-1 SFT，同时在零样本预算扩展上表现良好"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Whole-slide images (WSIs) in digital pathology routinely exceed 100,000×100,000 pixels at 40×magnification ( 0.25,mum/pixel). A single resized whole-slide overview thumbnail (or an initial 512×512 crop at DS=64) preserves tissue layout but obliterates cellular pleomorphism, mitotic figures, and sub-millimeter lymph node micrometastases. Conversely, tiling a slide into tens of thousands of high-magnification patches for multiple instance learning (MIL) or whole-slide foundation encoders requires costly offline feature extraction that is agnostic to the clinical query, leaving no room for interactive, query-conditioned cross-scale inspection.",
+   "Human pathologists work differently: they scan a low-power overview ( 0.625×--2.5×), zoom into suspicious regions ( 10×--40×), pan along tissue margins, and backtrack when a candidate proves benign. This motivates formulating gigapixel WSI interpretation as an autonomous multi-step visual navigation agent. Yet our systematic evaluation on 351 held-out WSI-VQA queries and CAMELYON16 ( 46 Dev and 129 Official Test slides from 311 verified slides; Fig. 1) shows that both zero-shot frontier vision-language model (VLM) agents and standard supervised fine-tuning (SFT) of compact open-source VLMs struggle to navigate effectively, owing to two interlocking challenges:",
+   "Stopping Asymmetry, Distillation Shortcuts, and Trajectory-Level Stopping Gap: Clinical screening is inherently asymmetric: a positive call is an existential proof (one verified lesion crop suffices), whereas a negative call is a universal exclusion proof (multiple suspicious regions must be ruled out)."
+  ],
+  "exp": [
+   "Net Zoom Gain ( Delta_zoom): The net number of questions flipped from incorrect at Step 0 to correct at Step T ( N_0→1) minus those flipped from correct to incorrect ( N_1→0), directly quantifying the evidentiary value of active zooming.",
+   "Green superscripts indicate gains over Qwen3-VL-8B + PLIP.",
+   "Note: ⋆Primary metrics: Total⋆ (overall accuracy across all 351 queries) and Micro-Focal⋆ ( 144 cellular queries requiring 10×--40×inspection). +Gain is relative to 8B Qwen3-VL-8B + PLIP.",
+   "Stage-2 online optimization (JevNavAgent + Traj-GRPO) lifts pure Step- T accuracy to 50.43% ( 177/351, requiring zero query-type metadata), matching the strongest 4B cascade (MedGemma-4B + PLIP) overall while outperforming it on Micro-Focal queries ( 51.39% vs. 46.53%)."
+  ]
  }
 }

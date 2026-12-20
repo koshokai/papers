@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "模型权重分解",
-  "core": "BTWF 使用共享基础分解方法，结合FCB和BCB提高性能",
-  "gain": "2-6% gain",
+  "task": "模型压缩",
+  "core": "BTWF方法，用于减少模型的延迟和内存使用",
+  "gain": "在六种模型上九个基准上获得2-6%的总体增益",
   "kind": "新方法"
  },
  "about": {
@@ -72,5 +72,56 @@
    "en": "Future work could explore mechanisms to leverage more of the OG capacity, or more fully explore combinations with related tasks for further gains.",
    "zh": "未来的工作可以探索机制以更充分利用OG容量，或者更全面地探索与其他任务的组合以获得进一步的收益。"
   }
- ]
+ ],
+ "aid": "2611.21459",
+ "story": {
+  "task": "模型压缩",
+  "what": "BTWF方法，用于减少模型的延迟和内存使用",
+  "claim": "作者认为BTWF解决了WF方法在实践中难以降低延迟的问题",
+  "prior": "前人通常通过共享基础矩阵和层特定混合矩阵来分解权重矩阵",
+  "gap": "前人方法倾向于优先考虑较大的层，导致较小层的性能下降",
+  "kind": "新方法",
+  "hook": "平衡共享因子，减少大层偏袒",
+  "how": [
+   {
+    "h": "一次计算基础矩阵",
+    "d": "将基础矩阵B一次计算并重复使用"
+   },
+   {
+    "h": "平衡共享因子",
+    "d": "通过FCB平衡不同大小成员的共享因子"
+   },
+   {
+    "h": "考虑下游影响",
+    "d": "通过BCB考虑下游模型的影响"
+   }
+  ],
+  "proof": [
+   {
+    "h": "六模型九基准",
+    "d": "在六种模型上九个基准上获得2-6%的总体增益"
+   },
+   {
+    "h": "恢复后",
+    "d": "恢复后仍获得1-3.5%的增益"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Weight Factorization (WF) methods reduce a model’s latency and memory by decomposing a large weight matrix into two or more smaller ones. However, the latency drop realized by these methods is less than their reduction in the number of floating-point operations (FLOPs) due to the overhead required to launch a sequence of small matrix multiplications. In fact, many optimization methods explicitly avoid this additional cost by reducing the number of matrix multiplications in a forward pass (e.g., by fusing key-query-value attention). Prior work addresses this by creating a shared basis factor between twin layers that see the same input and, thus, a shared basis need only be computed once. Then, unshared mixing factors capture layer-specific information. However, as illustrated in Fig. 1(a), when shared layers are of unequal sizes (e.g., GQA, MQA, and MLA attention as well as gate and up projections of a SwiGLU MLP), their simple concatenation then decomposition results in favoring larger layers.",
+   "Despite the more effective factors provided by BTWF, our experiments still show that some layers rapidly degrade performance as their rank shrinks. This echoes similar observations in related work that highlighted unequal effects from removing similar weight counts for different layers. To address this, we show that BTWF can also be used to create Overparameterized Groups (OG) on these low-rank sensitive layers that use more total parameters than the layers they are sourced from, effectively increasing model capacity instead of reducing it. At inference time these OG factors are baked back to the original layer size (i.e., they require no more resources than the original model after training)."
+  ],
+  "exp": [
+   "Each method uses the budget allocation strategy from their paper to achieve the same FLOPs budget as used in Tab. 1.",
+   "Our BTWF approach reports a 3-6% overall gain over prior work.",
+   "We find our BTWF approach offers 1-3.5% gains over prior work.",
+   "Tab. 1 reports criteria-only weight pruning/WF to fit a FLOPs budget, where every layer in the network is reduced the same amount and only vary on what is retained.",
+   "BTWF gets a 2-3% overall boost over prior work, with gains on both Seen and Unseen datasets.",
+   "Comparing the results from prior work in Tab. 2 to their corresponding uniform strategy results from Tab. 1 shows methods improved up to 7%.",
+   "However, Tab. 2 also reports our approach still outperforms them by 3-6% overall.",
+   "BTWF also reports gains after recovery of 1-3.5% over prior work."
+  ]
+ }
 }

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "边界框坐标生成",
-  "core": "Looked Up 用像素变化实时确定坐标，再通过视觉编码器读取坐标",
-  "gain": "+0.09-0.12 AUROC",
+  "task": "物体定位",
+  "core": "通过干预模型在写每个坐标时的行为，研究了模型如何确定每个坐标值",
+  "gain": "在测试时，错误的边界值与真实边界值的AUROC (+0.09-0.12) 比较，表明模型在写边界值时容易出错",
   "kind": "分析研究"
  },
  "about": {
@@ -58,5 +58,48 @@
    "https://arxiv.org/html/2612.03683v1/fig1_sketch_v26.png"
   ],
   "cap_zh": "VLM 会在写入每个框坐标时查阅。Qwen3-VL-8B，“左边的滑手”。(a) 常规视角：框形成后打印。(b) 我们的发现：在写入之前，模型保留草稿（虚线）；每个坐标在注意力落在其边缘时被读取（热图）。(c) 读取的内容：视觉标记边缘处的视觉编码器的相对位置编码。向左移动一个标记，像素不变，将 x_2 从 373 移动到 427；移动语言模型的位置标识符不会。"
+ },
+ "aid": "2612.03683",
+ "story": {
+  "task": "物体定位",
+  "what": "通过干预模型在写每个坐标时的行为，研究了模型如何确定每个坐标值",
+  "claim": "作者认为模型在写每个坐标时确定坐标值，而不是在写之前",
+  "prior": "现有工作假设模型在写之前确定了整个框，并且坐标值来自模型位置ID重建的图像网格",
+  "gap": "模型在写每个坐标时确定坐标值，而不是在写之前。坐标值来自视觉编码器，而不是语言模型的位置ID",
+  "kind": "分析研究",
+  "hook": "模型在写每个坐标时确定坐标值，而不是在写之前",
+  "how": [
+   {
+    "h": "干预",
+    "d": "仅在写每个坐标时干预模型的行为"
+   },
+   {
+    "h": "读取",
+    "d": "通过视觉特征读取边标记，通过视觉编码器读取位置"
+   },
+   {
+    "h": "编码",
+    "d": "将视觉编码器的位置编码移动，但语言模型的位置ID保持不变"
+   }
+  ],
+  "proof": [
+   {
+    "h": "测试",
+    "d": "在测试时，错误的边界值与真实边界值的AUROC (+0.09-0.12) 比较，表明模型在写边界值时容易出错"
+   },
+   {
+    "h": "验证",
+    "d": "将30%最可疑的边界值重新编码到更精细的网格上，恢复了42-50%的准确率"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision–language models (VLMs) turn object localization into next-token prediction: given an image and a phrase such as “second elephant from the left”, they write the box [x_1,y_1,x_2,y_2] as ordinary text, one coordinate after another. Each coordinate marks one edge of the object, but little is known about how the model arrives at that number. Existing work rests on two views about when and where coordinates are determined. On when, the whole box is thought to be determined before writing begins. This view underlies work on prompt reading, pre-decoding attention, and whole-box refinement. On where, coordinate values are thought to come from a spatial layout that the language model reconstructs from its own position ids.",
+   "Prior studies offer three kinds of evidence for these views. Attention before decoding already falls on the referred object, and linear probes decode visual-token positions inside the language model. Ablating retrieval heads or disrupting positional encodings over the whole forward pass hurts accuracy. This evidence shows that the model finds the object before writing, and that the language model holds position information. But each study either observes the model before decoding or intervenes across the full pass. Neither kind can therefore tell when each edge is read, or which position signal sets the coordinate.",
+   "We show that each coordinate is determined as it is written, not before. Across fifteen models, a coordinate follows a median 93% of an edge moved only during its decoding steps. If the edge is moved only before them and restored during them, it follows just 1%. Before writing, the model holds only a much coarser draft. Boxes read from attention before decoding therefore find the object but miss its edges by 8–17 ×the written box’s error."
+  ],
+  "exp": []
  }
 }

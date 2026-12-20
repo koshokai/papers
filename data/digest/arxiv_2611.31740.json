@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频动作预测",
-  "core": "LeanWAM 用 Future Extractor 压缩视频过渡为 32 个预测标记，再通过冻结的视频生成器和紧凑的读取器生成世界标记",
-  "gain": "在 LIBERO、LIBERO-Plus 和 RoboTwin~2.0 上优于强视觉-语言-动作 (VLA) 和 WAM",
-  "kind": "新方法"
+  "task": "世界动作建模",
+  "core": "LeanWAM通过压缩未来表示为少量标记，保留了大部分动作解码性能",
+  "gain": "在A100 GPU上预测动作块耗时25.1ms，比代表WAM快41.5倍",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Motivated by this finding, we introduce LeanWAM, a latent WAM that transfers video priors from a frozen video generator to a lightweight policy via two-stage training."
@@ -80,5 +80,47 @@
    "https://arxiv.org/html/2611.31740v1/overview.png"
   ],
   "cap_zh": "LeanWAM概览。第一阶段：未来提取器生成一个预测代码z，该代码条件一个冻结的视频模型G。语义、几何、RGB和动作损失共同塑造了代码。注意池器从G的隐藏状态中提取世界标记w，而动作DiT读取[P_a(z);w]。第二阶段：世界专家处理当前标记C和可学习的未来查询F，以预测z和w，而动作专家生成动作。只有第二阶段的策略被部署。"
+ },
+ "aid": "2611.31740",
+ "story": {
+  "task": "世界动作建模",
+  "what": "LeanWAM通过压缩未来表示为少量标记，保留了大部分动作解码性能",
+  "claim": "作者认为，动作预测中的关键信息可以被压缩为少量标记",
+  "prior": "前人通常通过预训练的视频生成器来联合预测未来观察和机器人动作",
+  "gap": "前人做法在压缩未来表示时效率低下，LeanWAM通过两阶段训练解决了这一问题",
+  "kind": "分析研究",
+  "hook": "轻量级策略通过压缩标记直接从视频中预测动作",
+  "how": [
+   {
+    "h": "未来提取器",
+    "d": "压缩观测过渡为32个预测标记"
+   },
+   {
+    "h": "第二阶段",
+    "d": "将标记和世界标记转移给轻量级策略"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LIBERO",
+    "d": "在A100 GPU上预测动作块耗时25.1ms，比代表WAM快41.5倍"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "World action models (WAMs) couple robot action learning with future prediction. Built on pretrained video generators, they bring two benefits to control: joint video-action learning provides dense supervision for anticipating scene dynamics, and video pretraining supplies spatiotemporal priors that robot demonstrations alone may not capture. This framework also supports learning from videos without action labels. However, these benefits come at a substantial cost. Many WAMs rely on billion-parameter video backbones over dense visual latents. Their representations preserve background, texture, and appearance alongside the robot and object motion needed for control. Modeling all these details increases computation without necessarily improving actions. Compact latent actions and compressed perceptual features offer alternatives, but do not use a pretrained video generator to shape their representations. They therefore do not directly benefit from the motion and interaction priors encoded in these generators, which could complement the supervision available in robot demonstrations.",
+   "In this paper, we ask: what information about the future does a policy need, and how compactly can it be represented? Recent studies suggest that useful signals lie both in future observations and in the intermediate features of video models. Our probing study (Sec. 3) shows that joint video–action training makes robot actions substantially easier to decode from video features. Combining these adapted features with VAE latents and semantic features improves decoding further. In contrast, adding features from the original pretrained video model provides no gain."
+  ],
+  "exp": [
+   "Faster-WAM 5B ✗ – 67.9 49.0 92.1 94.3 57.0 82.3 82.7 75.0",
+   "It also leads on Long at 98.0%, 5.6 points above pi_0.5, and exceeds Fast-WAM and Motus with roughly one-quarter to one-sixth as many parameters.",
+   "Without large-scale embodied pretraining, LeanWAM achieves the highest total success rate, outperforming all other WAMs in the table and pi_0.5.",
+   "LeanWAM achieves the lowest latency in this comparison at 25.1 ms per action chunk.",
+   "It is 4.2 ×faster than OpenVLA-OFT, which decodes a chunk in a single pass, 2.6 ×faster than pi_0.5, and 12.3 ×to 41.5 ×faster than the four representative WAMs.",
+   "It improves the average by 3.6 points over the strongest baselines, Motus and Fast-WAM, which run billion-parameter video models.",
+   "Removing action supervision or the video model reduces success by 4.5 and 3.6 points."
+  ]
  }
 }

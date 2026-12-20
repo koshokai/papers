@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "工业操作",
-  "core": "LiteVA 使用 ConvNeXt V2 Atto 编码器和前缀混合变换器融合，结合流式动作块和学习的本体感觉源先验",
-  "gain": "47 倍参数减少，78.5% 成功率",
-  "kind": "新方法"
+  "core": "LiteVA是一个9.54M参数的紧凑型视觉动作政策，用于实时工业操作",
+  "gain": "在冻结的500案例套件上，LiteVA的成功率为78.5%，比SmolVLA的30.3%高出48.2个百分点",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We present LiteVA, a 9.54M-parameter task-conditioned vision-action policy that replaces free-form language with a canonical task ID and spends its capacity on perception and control."
@@ -79,5 +79,49 @@
    "https://arxiv.org/html/2612.07734v1/jack_va_teaser.png"
   ],
   "cap_zh": "概述。通用型VLAs通过大型预训练模型处理自由形式的指令和相机视图；LiteVA则基于一个离散的任务ID运行一个包含954万个参数的策略。条形图显示在相同的500个冻结场景上，经过相同的20万次更新后，三种随机种子的成功率；LiteVA达到了78.5%，比SmolVLA高出48个百分点，且参数量减少了47倍。"
+ },
+ "aid": "2612.07734",
+ "story": {
+  "task": "工业操作",
+  "what": "LiteVA是一个9.54M参数的紧凑型视觉动作政策，用于实时工业操作",
+  "claim": "作者认为紧凑型政策是实现工业操作的实用途径",
+  "prior": "工业操作通常由上游调度器指定任务，控制器只需将视觉和本体感觉观察映射到动作",
+  "gap": "现有模型需要大量的参数来支持开放性语言理解、跨任务转移和泛化，而工业操作中任务已经由调度器指定，因此这种冗余的语义理解可以被省略",
+  "kind": "分析研究",
+  "hook": "紧凑型任务条件政策在工业操作中实现成功",
+  "how": [
+   {
+    "h": "编码",
+    "d": "使用预训练的ConvNeXt V2 Atto编码器对多视图观察进行编码"
+   },
+   {
+    "h": "融合",
+    "d": "通过前缀混合变换器融合编码器和动作标记"
+   },
+   {
+    "h": "动作分块",
+    "d": "通过流匹配从本体感觉源先验生成动作分块"
+   }
+  ],
+  "proof": [
+   {
+    "h": "RoboTwin 2.0",
+    "d": "在冻结的500案例套件上，LiteVA的成功率为78.5%，比SmolVLA的30.3%高出48.2个百分点，参数量减少47倍"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "The dominant strategy in vision-language-action (VLA) research is to scale the model with its vision-language backbone, so that one policy can interpret open-ended language, transfer across tasks, and generalize beyond its robot training data. Every inference passes through that backbone, and the cost is visible: recent generalist policies need on the order of 100 ms per inference, while manipulation controllers run at 25–50 Hz. World-action models such as GR-2 and WorldVLA add future prediction: they generate future observations before decoding actions, and iterative video denoising makes inference slower still. Action chunking hides part of this latency, but it bounds how often the policy can replan, and a backbone of this size forces the cell to host a GPU-class computer or depend on a network link.",
+   "LiteVA answers this question with a 9.54M-parameter design that spends capacity on perception and control and conditions on a learned task token. The three views stay as token sequences instead of being reduced to one vector, and are fused with the action tokens by prefix attention in a mixture of transformers. The visual encoder is a pretrained ConvNeXt V2 Atto, which accounts for 3.39M of the parameters, and the policy generates action chunks by flow matching from a proprioceptive source prior. This organization matters at a fixed budget: it matches a LeaP-style source with fewer parameters and objectives, and it outperforms chunk-shared and Femto allocations (Section 6.3).",
+   "LiteVA, a 9.54M-parameter task-conditioned vision-action policy that replaces free-form language with a task token and combines a pretrained ConvNeXt V2 Atto encoder, PrefixMoT fusion, flow-matching action chunks, and a proprioceptive source prior."
+  ],
+  "exp": [
+   "Checkpoint sweeps from 50k to 200k show no baseline overfitting: ACT and LiteVA improve through 200k, SmolVLA saturates by 50k, and MINERVA, TurboVLA, and DEM rise or plateau without a significant late drop (see the supplementary material).",
+   "Without task conditioning, the two variants achieve similar mean success rates of 74.5% and 74.3%.",
+   "A 200k-update LiteVA run takes 4.0 GPU-hours, the lowest among the compared systems, and achieves the highest ratio of success rate to training GPU-hours.",
+   "Eager PyTorch takes 141.5 ms per chunk; exporting the sampling loop to ONNX and compiling it with TensorRT reduces the forward pass to 7.7 ms in BF16, and the end-to-end chunk to 14.2 ms at MAXN, inside the 33.3 ms period of a 30 Hz loop."
+  ]
  }
 }

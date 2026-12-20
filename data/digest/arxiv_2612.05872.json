@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "决策模型评估",
-  "core": "MedDM-Bench 用多模态数据集评估决策模型，再通过对比六种通用和医学生成文本-视觉模型实现",
-  "gain": "发现决策模型和生成模型在不同任务上的表现差异",
+  "core": "MedDM-Bench 将胸部X光和临床记录在明确的时间窗口内关联起来，评估决策模型和生成式视觉语言模型",
+  "gain": "JEV-1.14在所有四个文本基线风险中比GPT的原始Brier误差低（所有四个配对95%CI <0）",
   "kind": "基准评测"
  },
  "about": {
@@ -83,5 +83,57 @@
    "https://arxiv.org/html/2612.05872v1/figure1.png"
   ],
   "cap_zh": "MedDM-Bench的概述与关键发现。(a) 不再孤立任务和静态清洁输入评分，MedDM-Bench将前胸X光片与带时间戳的临床记录在抗泄漏观察窗口内联系起来，覆盖7515次会诊和14个任务，通过三个行为视角审计单次通过决策模型与自回归VLMs。(b) 在官方API下，JEV-1.14的直接查询延迟比GPT-6.1-sol低10倍，且在平衡风险队列上低于原始伯雷尔误差，但按患者组分组的校准反转了所有4/4风险（3/4显著风险）的持有外伯雷尔排序。(c) 记录内的概率方差从图像阅读者在发现上的80–96%（其中原生CXR在点估计上在7/8任务上优于冻结阅读者）转变为下游模型选择在预后上的54–94%（其中阅读者恢复视觉收益）。(d) 扰动输入触发主动扭曲而非文本回退——在空白灰色CXR上诱导相反的确定性转变，在未标记的冲突报告下AUROC低于0.50，而答案确定性在JEV-1.14死亡审查误差（21.8% vs. 43.0%）中因陈述的充分性失败而减半。"
+ },
+ "aid": "2612.05872",
+ "story": {
+  "task": "决策模型评估",
+  "what": "MedDM-Bench 将胸部X光和临床记录在明确的时间窗口内关联起来，评估决策模型和生成式视觉语言模型",
+  "claim": "作者认为决策模型在多模态证据中的表现需要联合评估速度、排序和校准",
+  "prior": "现有基准主要评估孤立的任务，如孤立的文本或图像",
+  "gap": "前人评估忽略了决策模型在多模态证据中的表现，以及单次评分如何反映真实风险",
+  "kind": "基准评测",
+  "hook": "多模态证据对决策模型的影响需要联合评估",
+  "how": [
+   {
+    "h": "数据构建",
+    "d": "使用共享的急诊和住院病例，结合泄漏消除的多模态案例构造"
+   },
+   {
+    "h": "分离阅读",
+    "d": "控制协议将视觉阅读与下游整合分离"
+   },
+   {
+    "h": "分离概率尺度",
+    "d": "控制协议将概率尺度与证据基础分离"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Brier误差",
+    "d": "JEV-1.14在所有四个文本基线风险中比GPT的原始Brier误差低（所有四个配对95%CI <0）"
+   },
+   {
+    "h": "决策模型",
+    "d": "JEV-1.14在所有风险上都优于Microsoft-Decision-1，并且在死亡风险上的Brier误差优于JEV-1.13（0.190 vs. 0.201）"
+   },
+   {
+    "h": "API查询时间",
+    "d": "JEV-1.14在单次查询API推理中平均为0.53秒，比通用VLM快6.1到13.5倍（3.21-7.14秒；5.42秒为GPT）"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Decision models map inputs and predefined options directly to probabilities in a single forward pass, bypassing autoregressive rationale generation. JEV exemplifies this paradigm via reinforcement learning for calibrated decisions (RLCD) at sub-second latency, while Microsoft-Decision-1 targets rapid structured scoring. Unlike generative vision-language models (VLMs) with multi-second decoding overhead, single-pass scoring suits time-critical emergency and early-admission care, where radiographic findings, acute risks, and triage acuity have explicit candidate answers. In these workflows, predicted probabilities prioritize urgent cases, set operating thresholds, and route uncertain cases for review. Yet sub-second latency helps clinically only if probabilities reflect true risk and respond faithfully to multimodal evidence, requiring joint evaluation of speed, ranking, and calibration.",
+   "Existing medical benchmarks establish key foundations for parts of this evaluation. Question-answering datasets test clinical knowledge on vignettes (Jin et al., 2021; Pal et al., 2022; Jin et al., 2019; Zhu et al., 2025), while medical vision benchmarks evaluate standalone image interpretation (Hu et al., 2024; Gong et al., 2025; Zuo et al., 2025). Although multimodal resources such as EHRXQA (Bae et al., 2023) and MedMod (Elsharief et al., 2025) pair electronic health records (EHRs) with chest radiographs, recent decision-model studies still evaluate disconnected exam items, structured tables, or standalone images (Madrid-García and Merino-Barbancho, 2026; Lee et al., 2026; Du et al., 2026a; Zhang et al., 2026; Yang et al., 2026).",
+   "Beyond task coverage, static aggregate scores obscure three mechanisms governing how multimodal evidence propagates to decisions (Fig. 1b–d)."
+  ],
+  "exp": [
+   "Across all four text-based clinical risks, JEV-1.14 yields lower raw Brier error (all four paired 95% CIs <0) while GPT achieves higher AUROC, with paired 95% CIs excluding zero on inpatient mortality, ED criticality, and post-24 h ICU (Table 1; e.g., 0.190 vs. 0.290 Brier, yet 0.881 vs. 0.918 AUROC on mortality).",
+   "Among decision models, JEV-1.14 outperforms Microsoft-Decision-1 across all risks and improves mortality Brier over JEV-1.13 (0.190 vs. 0.201).",
+   "Under single-call API inference without review, JEV-1.14 averages 0.53 s per query, 6.1×– 13.5×faster than general VLMs (3.21–7.14 s; 5.42 s for GPT; Table 1).",
+   "On radiographic findings (Table 2; n=173--211; n=34 on pneumothorax), JEV-1.14 attains top frozen AUROC point estimates on 6/8 tasks and beats image-only DenseNet121 on all seven comparable tasks, nearly tying GPT on edema (0.982 vs. 0.981) and cardiomegaly (0.936 vs. 0.933)."
+  ]
  }
 }

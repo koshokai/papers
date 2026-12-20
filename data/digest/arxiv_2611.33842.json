@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像分割",
-  "core": "SPiXSeg 使用超级像素标记代替像素标记，直接比较MLLM的隐藏表示进行预测",
-  "gain": "在多个数据集上达到高精度分割",
+  "core": "SPiXSeg将分割结果从像素级别转换为超像素级别",
+  "gain": "LLaVA-1.5-7B和InternVL2.5-8B上平均cIoU为80.5和81.9，优于多个SoTA MLLM基线",
   "kind": "新方法"
  },
  "about": {
@@ -71,5 +71,53 @@
    "https://arxiv.org/html/2611.33842v1/images/figure_1_tasks/b_gres.jpg"
   ],
   "cap_zh": "我们提出将超像素作为分割的主要单位。超像素一次为每张图像计算，与查询无关，相同的超像素服务于不同的任务。"
+ },
+ "aid": "2611.33842",
+ "story": {
+  "task": "图像分割",
+  "what": "SPiXSeg将分割结果从像素级别转换为超像素级别",
+  "claim": "作者认为MLLM可以直接将超像素作为标签进行分割",
+  "prior": "现有方法要么使用解码器，要么使用基于patch的方法",
+  "gap": "patch方法在边界精度和决策数量之间存在权衡，而超像素方法可以避免这种权衡",
+  "kind": "新方法",
+  "hook": "无需解码器和后处理，直接将超像素作为标签进行分割",
+  "how": [
+   {
+    "h": "聚合",
+    "d": "将patch级视觉特征聚合形成超像素"
+   },
+   {
+    "h": "直接评分",
+    "d": "MLLM直接比较隐藏表示来评分超像素标记"
+   },
+   {
+    "h": "直接映射",
+    "d": "直接将选定的超像素映射到像素，无需细化"
+   }
+  ],
+  "proof": [
+   {
+    "h": "RefCOCO",
+    "d": "LLaVA-1.5-7B和InternVL2.5-8B上平均cIoU为80.5和81.9，优于多个SoTA MLLM基线"
+   },
+   {
+    "h": "ADE20K",
+    "d": "Ade20K上mIoU为29.0，优于多个SoTA MLLM基线"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal Large Language Models (MLLMs) have significantly advanced computer vision by unifying vision and language tasks under a single autoregressive framework, enabling progress across image classification, detection, and visual question answering without task-specific architectural modifications. Extending MLLMs to segmentation requires the mask to be expressed in a form that the model can generate. We refer the unit in which a mask is expressed as the vocabulary; essentially it determines the cost of segmentation in terms of the number of decisions, the mask precision, quality, and the modules required before/after the MLLM.",
+   "Existing vocabularies and methods can be broadly grouped into four types. First, methods requiring a decoder after the MLLM, where a special token (e.g., <seg>) is generated, and its hidden state is converted into a mask by a separate decoder. This adds additional decoder overhead for every query. Second, methods with learned mask tokens, where masks are compressed into discrete tokens by a trained tokenizer. These methods usually require multi-stage training where a tokenizer is first trained using VQ-VAE, then the tokenizer is aligned with the MLLM and then the whole pipeline is trained end-to-end. Third, methods making patch-level predictions, where a label is assigned for every patch of a regular grid. Here, the patch size sets a trade-off between mask quality and sequence length. Large patches produce coarse masks that straddle object boundaries and mix foreground with background, while small patches recover finer detail but require substantially more decisions. Lastly, methods relying on object proposals, where one or more proposals from a detector are selected."
+  ],
+  "exp": [
+   "SPiXSeg also performs better than the box-as-text MLLMs, including UFO fine-tuned on each dataset ( 88.0), and the methods that select a detector proposal, e.g., ChatRex ( 89.1).",
+   "The gain over Text4Seg, which is the closest comparison since both methods are trained on the same data and use no mask decoder, is +18.9 on Pascal VOC, +12.5 on ADE20K and +7.0 on Pascal Context.",
+   "HiMTok improves over these on A-150 and PAS-20, but it has been trained with ADE20K and Pascal Context, and hence the comparison on these two benchmarks is not zero-shot.",
+   "SPiXSeg achieves the highest cIoU (80.5) at 0.95 s, most of which is the one-time superpixel extraction; the model itself takes 0.12 s.",
+   "PaDT and UFO are faster on a single new image but 4.5–4.7 points lower in cIoU."
+  ]
  }
 }

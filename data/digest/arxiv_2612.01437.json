@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像生成",
-  "core": "Next-scale autoregression 用 1D 序列结合位置、写入时间与内容，2D 网格 KV 缓存写一次读所有",
-  "gain": "发现注意力 sink 位置、写入时间与内容的关联",
+  "core": "分析框架，分离位置、写入时间与内容，用于验证注意力 sinks 的行为",
+  "gain": "在所有 512 个头中，早期 sinks 随图像内容移动，而后期 sinks 作为粗略参考，保持内容不变",
   "kind": "分析研究"
  },
  "about": {
@@ -73,5 +73,47 @@
    "zh": "表1：解释不同规模语言模型的sink与适应性无操作sink的不同之处。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2612.01437",
+ "story": {
+  "task": "图像生成",
+  "what": "分析框架，分离位置、写入时间与内容，用于验证注意力 sinks 的行为",
+  "claim": "作者认为注意力 sinks 在下一尺度图像生成模型中是固定且随时间变化的",
+  "prior": "前人通常通过分析注意力机制中的注意力 sinks 来定位和测试模型的反应",
+  "gap": "前人方法无法区分位置、写入时间和内容对 sinks 的影响，导致无法准确理解 sinks 的行为",
+  "kind": "分析研究",
+  "hook": "注意力 sinks 固定且随时间变化",
+  "how": [
+   {
+    "h": "分离位置",
+    "d": "将位置、写入时间和内容分离，分别控制"
+   },
+   {
+    "h": "分离写入时间",
+    "d": "仅关注写入时间，忽略位置和内容"
+   },
+   {
+    "h": "分离内容",
+    "d": "仅关注内容，忽略位置和写入时间"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Infinity-2B",
+    "d": "在所有 512 个头中，早期 sinks 随图像内容移动，而后期 sinks 作为粗略参考，保持内容不变"
+   },
+   {
+    "h": "其他模型",
+    "d": "在其他模型中，随着尺度的增加，每个冻结的缓存逐步从生成新内容变为作为粗略参考"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Almost every Transformer develops attention sinks: a few keys that absorb a disproportionate share of attention regardless of what the query is looking for. In large language models (LLMs) the story of the sink has largely run its course. Its origin and behavior have been dissected in depth, and frontier architectures now build the handling of the sink of vanilla softmax attention into their design. Three remedies ship in flagship open models: a learned per-head sink bias in the softmax denominator, as in gpt-oss and DeepSeek-V4.1; a gate on the attention output; and linear-attention or state-space layers with no softmax competition, which Qwen3.8-Next pairs with gated attention. The same choices recur across many other recent releases.",
+   "Next-scale models are also an unusually good place to ask what a sink is. In a 1D sequence the first token is at once the first position, the first key written and, typically, a fixed piece of content. Which of these properties makes it a sink is hard to test, because changing one usually changes the others. Next-scale prediction breaks this entanglement. The tokens of each scale occupy a 2D token grid, and no cell of that grid is bound to particular image content. Each scale’s cache is written at a known step, before its own tokens are sampled, and every later step reads it with a new and finer query grid. Questions entangled in a language model become directly testable: (i) Is a sink bound to its grid position or the content placed there? (ii) Does the same cache keep one role throughout generation?"
+  ],
+  "exp": []
+ }
 }

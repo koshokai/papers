@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态模型专家跳过",
-  "core": "ProSE 通过探查层间重建误差来指导专家跳过，使用查询感知的语义掩码识别关键视觉标记，逐步调整每个MoE层的模态特定跳过阈值",
-  "gain": "在多个基准上平均性能提升超过现有方法，特别是在激进跳过设置下",
+  "task": "专家跳过",
+  "core": "ProSE框架，通过探查层间重建误差来指导语义导向的专家跳过",
+  "gain": "在83%跳过率下，ProSE保持96%性能，优于MoDES和其它基准",
   "kind": "分析研究"
  },
  "about": {
@@ -84,5 +84,55 @@
    "https://arxiv.org/html/2611.20885v1/figure/mse/kimi_vl_0.83_expert_final_log.png"
   ],
   "cap_zh": "KimiVL-A3B-Inst. 示意图。左图，我们分别跳过视觉和文本标记专家，并扩展跳过深度以观察最终层标记均方误差。两条曲线上的误差都累积，但视觉标记的跳过使失真降低，尽管它们的数量更多，这表明标记的异质性。右图，ProSE 在基准和跳过比例（67%、83%、95%）上均实现 SOTA 性能。"
+ },
+ "aid": "2611.20885",
+ "story": {
+  "task": "专家跳过",
+  "what": "ProSE框架，通过探查层间重建误差来指导语义导向的专家跳过",
+  "claim": "作者认为，通过探查层间重建误差，可以指导语义导向的专家跳过，以保持表示一致性",
+  "prior": "现有方法通常基于目标跳过比率或最终输出差异来校准阈值，忽略了跳过过程中累积的误差以及不同标记的语义重要性",
+  "gap": "现有方法未能有效探查层间重建误差，导致语义一致性下降和中间层的语义漂移",
+  "kind": "分析研究",
+  "hook": "通过探查层间重建误差，指导语义导向的专家跳过，保持表示一致性",
+  "how": [
+   {
+    "h": "构建语义标记",
+    "d": "基于跨模态相关性构建语义标记，确保校准主要集中在关键标记上"
+   },
+   {
+    "h": "选择专家集",
+    "d": "应用层间阈值到路由权重，为视觉和文本标记设置模态特定阈值"
+   },
+   {
+    "h": "优化阈值",
+    "d": "通过层间优化来最小化语义标记下的重建误差"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Kimilvl-A3B-Inst",
+    "d": "在83%跳过率下，ProSE保持96%性能，优于MoDES和其它基准"
+   },
+   {
+    "h": "Tab. 2",
+    "d": "在不同设置下，ProSE均优于MoDES，性能提升显著"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Mixture-of-Experts Multimodal Large Language Models (MoE-MLLMs) scale model capacity while controlling computation through sparse expert activation. For each token, a router selects the Top-K experts and aggregates their outputs according to routing weights. However, redundancy remains among these activated experts. Intuitively, when a token’s routing weights are concentrated on a few experts, retaining only those experts may suffice, suggesting opportunities to reduce expert computation further. Expert skipping exploits this redundancy by selectively bypassing low-contribution experts and preserving model performance. The central challenge is to determine which experts to skip under a given computational budget while minimizing performance degradation.",
+   "Existing methods address this challenge using routing information. Early approaches, including NAEE and DiEP, primarily investigate unimodal MoE models with Top-2 activation. Modern MoE-MLLMs involve more activated experts and heterogeneous multimodal inputs, requiring more flexible skipping. MoDES adopts a two-stage strategy by estimating layer importance (stage-1) for modulated routing weights and calibrating global visual and textual thresholds (stage-2) using output divergence. Its design accounts for differences across layers and modalities, enabling dynamic expert allocation in multimodal models.",
+   "However, different intermediate skipping behaviors may yield the same output divergence (ill-posed), and semantic drift from skipping accumulates across layers (ill-conditioned), undermining MoDES’s effectiveness. Moreover, tokens vary in semantic importance, requiring calibration to account for both representation drift and token heterogeneity in the intermediate layers."
+  ],
+  "exp": [
+   "Our performance gain becomes more pronounced under aggressive settings (e.g., 95% skipping).",
+   "ProSE is more compatible with token pruning when combined with MI-Pruner (+MI) and DivPrune (+Div), outperforming MoDES with average performance gains of 2%~5%.",
+   "In contrast, ProSE achieves averagely 100.8% performance of the default model when rho=75% and maintains 65.3% performance under the aggressive skipping of rho=95%.",
+   "In Tab. 2, ProSE outperforms MoDES and other baselines by a substantial margin.",
+   "Although NAEE and DiEP also use layer-wise thresholds, their performance is much lower than ours, and not necessarily better than the Top-K skipping in Tab. 2.",
+   "As reported in Tab. 3, ProSE outperforms MoDES consistently across different settings."
+  ]
  }
 }
