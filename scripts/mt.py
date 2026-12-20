@@ -289,7 +289,7 @@ STORY_SCHEMA = {
     },
     "required": ["task", "kind", "what", "claim", "prior", "gap", "how", "proof", "hook"],
 }
-_SCUT = {"task": 20, "what": 110, "claim": 90, "prior": 120, "gap": 120, "hook": 34}
+_SCUT = {"task": 20, "what": 110, "claim": 90, "prior": 120, "gap": 120}
 _VAGUE = re.compile(r"^(?:无|暂无|未提及|原文未提及|未知|不详|N/?A|none)[。.]?$", re.I)
 
 
@@ -303,6 +303,12 @@ def _story_fix(g: dict, title: str, abstract: str) -> dict:
     out = {k: _s(g.get(k), n) for k, n in _SCUT.items()}
     out["kind"] = str(g.get("kind") or "新方法")
     out["what"] = _FILLER.sub("", out["what"]).lstrip("，, ")
+    hook = _s(g.get("hook"))
+    if len(hook) > 30:
+        head = re.split(r"[，,；;]", hook)[0]
+        hook = head if 6 <= len(head) <= 30 and not re.match(r"(?:通过|利用|基于|借助|在|使用)", head) else ""
+    out["hook"] = hook
+    out["what"] = re.sub(r"^(?:方法|框架|模型)[，,]\s*", "", out["what"])
     out["what"] = re.sub(r"方法名\s*[：:+＋]?\s*|数据集名\s*[：:+＋]?\s*", "", out["what"]).replace("输入输入", "输入")
     m = re.match(r"\s*([A-Za-z][\w.+-]*(?:[ -][A-Z0-9][\w.+-]*)?)\s*:", title)
     name = m.group(1) if m and len(m.group(1)) <= 24 else ""

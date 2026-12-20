@@ -453,11 +453,12 @@
     return `<div class="brief">
         ${p.lv || !p.mt ? `<div class="cat-line">${p.lv ? `<span class="lv ${LV_CLS[p.lv] || ""}">${esc(p.lv)}</span>` : ""}<span class="cat">${catPath(p.cat)}</span></div>` : ""}
         ${p.task ? `<div class="gist"><span class="task">${hilite(p.task)}</span>${p.kd ? `<span class="kind">${esc(p.kd)}</span>` : ""}</div>` : ""}
-        <div class="about">${p.mt && !p.task ? `<span class="mt-tag" title="摘自原文，机器翻译">机翻</span>` : ""}${hilite(p.about)}</div>
+        ${p.hk ? `<div class="hook">${hilite(p.hk)}</div>` : ""}
+        <div class="about">${p.mt && !p.task ? `<span class="mt-tag" title="摘自原文，机器翻译">机翻</span>` : ""}${p.hk ? `<b class="about-lbl">做了什么</b>` : ""}${hilite(p.about)}</div>
         ${p.task ? `<p class="gain" ${p.gn ? "" : "hidden"}>${p.gn ? `<b>亮点</b>${hilite(p.gn)}` : ""}</p>` : ""}
         <p class="abs abs-zh ${p.az && prefs.abs !== "hide" ? "" : "none"} ${prefs.abs === "open" ? "open" : ""}" data-act="abs" title="点击展开 / 收起">${p.az ? `<b class="abs-lbl">摘要</b>${hilite(p.az)}` : ""}</p>
         ${innov}
-        <button class="more-btn" data-act="detail">${p.mt ? (p.lt ? `速览<span class="muted">：中文摘要（完整版排队中）</span>` : `速览<span class="muted">：中文摘要 · ${p.fg ? "网络图 · " : ""}创新点 · 方法 · 结论</span>`) : `阅读解读<span class="muted">：精髓 · ${p.fg ? "网络图 · " : ""}方法 · 实验 · 中英摘要</span>`} →</button>
+        <button class="more-btn" data-act="detail">${p.mt ? (p.hk ? `故事线<span class="muted">：主张 · 前人 · 问题 · 方法 · 实验证明${p.fg ? " · 网络图" : ""}</span>` : p.lt ? `速览<span class="muted">：中文摘要（完整版排队中）</span>` : `速览<span class="muted">：中文摘要 · ${p.fg ? "网络图 · " : ""}创新点 · 方法 · 结论</span>`) : `阅读解读<span class="muted">：精髓 · ${p.fg ? "网络图 · " : ""}方法 · 实验 · 中英摘要</span>`} →</button>
       </div>`;
   }
 
@@ -555,25 +556,48 @@
     return `<div class="tldr-box gist-box">${row("任务", g.task + (g.kind && g.kind !== "新方法" ? ` · ${g.kind}` : ""))}${row("核心", g.core)}${row("亮点", g.gain)}
       ${en ? `<details class="g-src"><summary>作者原话</summary><p lang="en">${esc(en)}</p></details>` : ""}</div>`;
   }
+  // 故事线：做了什么 → 主张 → 前人 → 问题 → 方法 → 实验证明 → 局限
+  function storyHtml(d) {
+    const st = d.story;
+    if (!st || !st.what) return "";
+    const step = (n, k, body, cls = "") => (body ? `<li class="st-step ${cls}"><span class="st-n">${n}</span><div class="st-b"><div class="st-k">${k}</div>${body}</div></li>` : "");
+    const txt = (t) => (t ? `<p>${esc(t)}</p>` : "");
+    const hd = (xs) => ((xs || []).length ? `<ol class="st-sub">${xs.map((x) => `<li>${x.h ? `<b>${esc(x.h)}</b>` : ""}${esc(x.d)}</li>`).join("")}</ol>` : "");
+    const lim = (d.limits || []).filter((x) => x.zh).slice(0, 2);
+    let i = 0;
+    const N = () => ++i;
+    const rows = [
+      step(N(), "做了什么", txt(st.what), "st-what"),
+      st.claim ? step(N(), "作者主张", txt(st.claim), "st-claim") : "",
+      st.prior ? step(N(), "前人怎么做", txt(st.prior)) : "",
+      st.gap ? step(N(), "卡在哪 · 这篇解决什么", txt(st.gap)) : "",
+      (st.how || []).length ? step(N(), "具体怎么做", hd(st.how) + (d.fig ? `<a class="st-jump" href="#r-method">看网络结构图 ↓</a>` : "")) : "",
+      (st.proof || []).length ? step(N(), "实验怎么证明", hd(st.proof), "st-proof") : "",
+      lim.length ? step(N(), "局限（作者自己说的）", `<ul class="st-sub">${lim.map((x) => `<li>${esc(x.zh)}</li>`).join("")}</ul>`) : "",
+    ].join("");
+    return `<ol class="story">${rows}</ol>
+      <p class="note">由开源小模型根据${d.ctx ? "摘要和正文（引言、方法、实验）" : d.src === "abstract" ? "摘要" : "摘要和正文摘录"}整理，数字以原文为准。</p>`;
+  }
   function readerMtHtml(p, d) {
     const L = p.l || {};
     const S_ = [];
     const add = (id, title, html) => { if (html) S_.push([id, title, html]); };
     const ab = p.ab || "";
+    add("story", "故事线", storyHtml(d));
     add("abstract", "摘要", (d.abs_zh || ab) ? `<div class="abs-tabs" role="tablist">
         <button data-abs="zh" class="on">中文</button><button data-abs="en">English</button><button data-abs="both">对照</button></div>
       <div class="abs-body mode-zh"><div class="zh">${paras(d.abs_zh)}</div><div class="en" lang="en">${paras(ab)}</div></div>`
       + figureHtml(d.teaser, d.teaser && d.teaser.cap_zh, "一图速览", "teaser") : "");
     const m = d.method || {};
-    add("contrib", "创新点", (d.contrib || []).length
+    add("contrib", "创新点（原文）", (d.contrib || []).length
       ? `<p class="note">作者在引言里列出的贡献</p><ol class="innov-list">${d.contrib.map((x) => `<li>${bi(x)}</li>`).join("")}</ol>` : "");
     const fig = d.fig ? figureHtml(d.fig, d.fig.cap_zh, "网络结构图", "wide") : "";
     const parts = (m.parts || []).length
       ? `<h4 class="sub">方法由这几部分组成</h4><ol class="parts">${m.parts.map((x) => `<li>${bi(x, "span")}</li>`).join("")}</ol>` : "";
-    add("method", "方法", [fig, (m.paras || []).map((x) => bi(x)).join(""), parts].join("")
+    add("method", "方法（原文 · 网络图）", [fig, (m.paras || []).map((x) => bi(x)).join(""), parts].join("")
       + (m.title && (fig || (m.paras || []).length) ? `<p class="note">摘自原文「${esc(m.title)}」一节的开头</p>` : ""));
-    add("concl", "结论", (d.concl || []).map((x) => bi(x)).join(""));
-    add("limits", "局限", (d.limits || []).length ? `<ul class="plain">${d.limits.map((x) => `<li>${bi(x, "span")}</li>`).join("")}</ul>` : "");
+    add("concl", "结论（原文）", (d.concl || []).map((x) => bi(x)).join(""));
+    add("limits", "局限（原文）", (d.limits || []).length ? `<ul class="plain">${d.limits.map((x) => `<li>${bi(x, "span")}</li>`).join("")}</ul>` : "");
     if (d.lite) add("more", "完整速览", `<p class="note">这篇目前只有中文摘要和要点提炼。创新点、方法、网络结构图正在排队，后台每天自动补上。</p>`);
 
     const venue = p.src === "venue" ? `${esc(p.v)}${p.st ? ` · ${esc(p.st)}` : ""}` : p.v ? `已录用 ${esc(p.v)}` : `arXiv ${esc(p.d)}`;
@@ -589,7 +613,8 @@
         <h1 lang="en">${esc(p.t)}</h1>
         <div class="r-meta"><span>${venue}</span><span>${esc(authorsLine(p.au))}</span></div>
         <div class="r-links">${links.join("")}</div>
-        ${gistBox(d)}
+        ${d.story && d.story.what ? `<div class="tldr-box hook-box">${d.story.task ? `<div class="gist"><span class="task">${esc(d.story.task)}</span>${d.story.kind && d.story.kind !== "新方法" ? `<span class="kind">${esc(d.story.kind)}</span>` : ""}</div>` : ""}
+          <div class="hook big">${esc(d.story.hook || d.story.what)}</div></div>` : gistBox(d)}
       </header>`;
     const toc = S_.map(([id, t], i) => `<a href="#r-${id}" data-toc="${id}"><span>${String(i + 1).padStart(2, "0")}</span>${t}</a>`).join("");
     const body = S_.map(([id, t, h], i) => `<section id="r-${id}" class="r-sec"><h2><span class="no">${String(i + 1).padStart(2, "0")}</span>${t}</h2>${h}</section>`).join("");
@@ -680,9 +705,10 @@
         const b = t.closest("[data-abs]"), box = b.parentElement.nextElementSibling;
         b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
         box.className = `abs-body mode-${b.dataset.abs}`;
-      } else if (t.closest("#r-toc a")) {
+      } else if (t.closest("#r-toc a, a.st-jump")) {
         e.preventDefault();
-        const sec = document.getElementById("r-" + t.closest("a").dataset.toc);
+        const a = t.closest("a");
+        const sec = document.getElementById("r-" + (a.dataset.toc || a.getAttribute("href").slice(3)));
         sec?.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     });
