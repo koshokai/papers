@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D CT分割",
-  "core": "NativeSeg 使用2D空间视觉令牌直接解码，无需外部SAM解码器",
-  "gain": "+19.81 DSC 点",
-  "kind": "新方法"
+  "task": "3D CT器官分割",
+  "core": "NativeSeg直接在视觉令牌上进行3D CT器官分割，避免了外部分割模型",
+  "gain": "在相同背板上，NativeSeg Round 0 DSC提高了+19.81和+7.04点",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce NativeSeg, a native vision language segmentation framework on Low Rank Adaptation (LoRA) adapted Qwen3.8-27B that performs dense mask decoding, volumetric triage, spatial error self diagnosis, and multiround local zoom directly over the VLM’s 2D spatial visual tokens without external SAM decoders."
@@ -59,5 +59,52 @@
    "https://arxiv.org/html/2611.24443v1/overview.png"
   ],
   "cap_zh": "NativeSeg 的架构和原生体积管道。(a) 给定五层切片堆栈 (1a) 和全局或放大视图 (1b)，冻结的视觉塔 (2) 编码 CT 视图，而 LoRA 适配的 Qwen3.8-27B 主干 (3) 处理五组原生标记组，无需外部 SAM 头：器官提示 (q)，全局和局部二维空间视觉标记。上层状态驱动密集的空间读取 (4a)，空层存在筛查 (4b)，以及 20 个细胞多尺度错误诊断 (4c)，当预测错误较小 (式 2) 或放大不确定边界 (式 3) 时，通过闭环验证 (步骤 5a 至 5c) 停止。(b 至 g) 多轮胆囊精炼示例。"
+ },
+ "aid": "2611.24443",
+ "story": {
+  "task": "3D CT器官分割",
+  "what": "NativeSeg直接在视觉令牌上进行3D CT器官分割，避免了外部分割模型",
+  "claim": "作者认为，器官分割应在视觉语言模型内部完成",
+  "prior": "现有模型将分割任务委托给外部模型",
+  "gap": "现有模型无法在不依赖外部模型的情况下完成器官分割",
+  "kind": "分析研究",
+  "hook": "无需外部分割模型，直接在视觉令牌上完成3D CT器官分割",
+  "how": [
+   {
+    "h": "融合",
+    "d": "将2D空间令牌与五层CT上下文融合，用于解码信心图"
+   },
+   {
+    "h": "诊断",
+    "d": "使用五层U-Net路径进行体积筛查，通过五层U-Net路径进行体积筛查"
+   },
+   {
+    "h": "局部放大",
+    "d": "接受预测误差减少的局部放大更新"
+   }
+  ],
+  "proof": [
+   {
+    "h": "数据",
+    "d": "在相同背板上，NativeSeg Round 0 DSC提高了+19.81和+7.04点，优于离散代码书和1D[SEG]读取"
+   },
+   {
+    "h": "数据",
+    "d": "NativeSeg在成人CT上达到了86.81%的DSC，零样本儿科达到了87.04%的DSC，安全地改进了2D nnU-Net（成人89.52%，儿科86.86%）"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Accurate organ delineation in 3D computed tomography (CT) volumes underpins clinical diagnosis, surgical planning, and radiotherapy. Prompting 3D CT segmentation with natural language removes fixed label set constraints, yet exposes a fundamental tension between global anatomical context and fine local boundary resolution: recognizing organ presence and disambiguating adjacent viscera require full slice context across hundreds of axial slices, whereas tracing thin pancreatic tails, gallbladder necks, or pediatric organ walls demands high local spatial resolution. Moreover, in full volume abdominal evaluation across seven organs, 81% to 86% of organ prompted axial slices do not contain the queried organ, making uniform high resolution VLM tokenization across every slice quadratically expensive.",
+   "Although pretrained vision language models (VLMs) offer strong multimodal grounding, current VLM segmentation paradigms remain predominantly non native—treating the VLM as a symbolic router that delegates dense spatial perception and refinement to external segmentation machinery ((a to c)). First, single pass embedding models compress an entire 2D organ shape into a single 1D [SEG] prompt vector fed into an external Segment Anything Model (SAM) mask decoder, discarding the 2D spatial token topology already computed inside the VLM, while discrete codebook models quantize masks onto coarse block grids. Second, standard vision towers downsample each CT slice into a 16×16 token grid ( >20,mm per token in adult CT), blurring small structures when decoded in one global pass.",
+   "We argue that dense perception, volumetric screening, spatial self critique, and local boundary refinement should instead be native capabilities of the VLM itself."
+  ],
+  "exp": [
+   "Even in a single pass before any zooming, NativeSeg Round 0 ( 86.01% DSC) substantially outperforms non native 1D [SEG] broadcasting (LISA†, 80.25%), pure LLM spatial token decoding (DenseMLLM†, 82.22%), and single slice skip fusion (F-LMM†, 84.83%), confirming that keeping the 2D spatial token grid native to the VLM and coupling it with five slice CT context avoids 1D bottleneck compression.",
+   "By contrast, 2D nnU-Net + NativeSeg halts at zero zooms on 96.3% of evaluations (Eq. 2) and applies consensus verified updates (Eq. 7) selectively, preserving full specialist fidelity and nudging performance to 89.52% DSC ( 5.74,mm HD95, 471 FPs, with significant gains on challenging gallbladders at p=0.018).",
+   "(a) Matched Data Standalone SOTA and Cross Tier Comparison (Tab. 2(a))."
+  ]
  }
 }

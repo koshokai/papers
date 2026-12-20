@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频摘要",
-  "core": "StreamBalance 用最优传输和衰减机制实现平衡覆盖",
-  "gain": "+12.4 总体提升",
-  "kind": "新方法"
+  "task": "视频问答",
+  "core": "StreamBalance将视频流中的帧压缩到固定大小的记忆中，以保持在有限的LLM上下文预算内",
+  "gain": "+22.5的显著提升，表明平衡覆盖在证据最远的过去时最重要",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Multimodal Large Language Models (MLLMs) for streaming videos compress an unbounded stream of past frames into a fixed-size memory to stay within a limited LLM context budget."
@@ -81,5 +81,47 @@
    "https://arxiv.org/html/2612.02863v1/teaser_right_09252026.png"
   ],
   "cap_zh": "平衡的时间覆盖使得在超长时间流视频上实现稳定的性能，例如有几天前的证据（左图），但固定大小的记忆只能保留流的一部分。现有的记忆通过手工制定的启发式或注意力加权来决定保留什么，两者随着流的增长而退化：启发式通过位置来删除，从而遗忘早期的内容，而注意力则集中在主要事件上，从而低估其余内容（右图，顶部：左流中记忆的内容分布），因此两者在长距离问题上都急剧下降。我们的记忆则在时间线上均匀保留内容，随着视频长度的增长保持稳定的性能。"
+ },
+ "aid": "2612.02863",
+ "story": {
+  "task": "视频问答",
+  "what": "StreamBalance将视频流中的帧压缩到固定大小的记忆中，以保持在有限的LLM上下文预算内",
+  "claim": "作者认为StreamBalance解决了视频流中记忆的不平衡问题",
+  "prior": "现有方法通常通过启发式写入产生近期偏见，导致较旧内容被粗化；通过注意力写入集中关注少数关键事件，导致远处证据丢失",
+  "gap": "前人方法在长视频流中卡在了近期偏见和远处证据丢失的问题上，StreamBalance通过平衡覆盖解决了这一问题",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "平衡分配写入",
+    "d": "使用状态感知的最优传输形式将内容均匀分配到内存中，保持利用度"
+   },
+   {
+    "h": "自适应衰减率保留",
+    "d": "每个槽学习自己的持久性，快速槽合并重复冗余，慢速槽保留稀有事件"
+   }
+  ],
+  "proof": [
+   {
+    "h": "OVOBench",
+    "d": "+22.5的显著提升，表明平衡覆盖在证据最远的过去时最重要"
+   },
+   {
+    "h": "VideoMME Long",
+    "d": "+7.9的显著提升，表明平衡覆盖在最长持续时间的证据整合时最重要"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal large language models (MLLMs) have shown remarkable capabilities at video understanding, answering questions and describing events in clips spanning seconds to minutes. As videos grow longer, modeling such extensive temporal context strains their limited context length, so the content the LLM reasons over must be reduced. Recent works address this offline through adaptive frame sampling, KV-cache compression, and fixed-size external memory. Yet all share one assumption: the entire video and the query is available in advance. This breaks in the streaming setting, where frames arrive sequentially, queries may be posed at any moment, and the model can neither look ahead nor revisit the raw past. It must commit, online and irreversibly, to what it retains before knowing what will be asked; a constraint that makes streaming fundamentally harder than its offline counterpart, yet far closer to how interactive assistants, embodied agents, and live monitoring systems operate in practice.",
+   "Because incoming frames are unbounded, streaming models cannot sample from a complete video; they instead watch every frame but retain only a small, fixed-size representation, via KV-cache compression or an external memory bank. These are heuristic in both write and update: content is admitted at a fixed position (queue-front or tree-leaves) and compressed by heuristic similarity-based merging rules, with no downstream supervision over what is kept. They are further organized as a predefined temporal hierarchy that holds recent frames at full detail while coarsening older content; drawn by time rather than content, this induces strong recency bias that progressively compresses older content until distant-but-important events are lost."
+  ],
+  "exp": [
+   "StreamBalance consistently outperforms the previous best streaming method across backbones, with statistically significant margins (Table 12); the largest single gain is with Qwen2.5-VL on OVOBench’s Backward split ( +22.5), where evidence lies furthest in the past, indicating that balanced coverage matters most exactly where recency-biased memories have the most to lose.",
+   "Table 2 shows consistent, competitive performance across all benchmarks, with the largest gain on VideoMME’s Long split ( +7.9 on Qwen3-VL), similarly confirming that balanced coverage helps most where evidence must be integrated across the longest durations.",
+   "Even with it included, StreamBalance is 3.3×faster than HERMES, showing that its efficiency gains carry over to the full response pipeline."
+  ]
  }
 }

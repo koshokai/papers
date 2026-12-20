@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频理解",
-  "core": "BiSeek 使用一个冻结的多模态嵌入器寻找证据，另一个冻结的多模态大语言模型进行推理",
-  "gain": "",
-  "kind": "新方法"
+  "core": "BiSeek将视频理解中的证据寻找和推理分离，共享相同的中间目标",
+  "gain": "在1小时长的StreamArena上，BiSeek提高了反应性查询的准确率从15.1%到18.8%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We present BiSeek, a lightweight and training-free framework that decouples evidence seeking from reasoning: one frozen multimodal embedder seeks the evidence for both kinds of query, and a frozen multimodal large language model (MLLM) reasons over it."
@@ -68,5 +68,53 @@
    "https://arxiv.org/html/2612.14518v1/method_v6.png"
   ],
   "cap_zh": "BiSeek 的两种方向都通过一个流水线运行：冻结的嵌入器 E 将视频片段和文本转换为向量，odot 是它们的余弦相似度，而冻结的 VLM M 则进行回答。左图：反应式查询与过去存储的每个视频片段进行评分，M 从最高评分的片段帧中选择帧，并且从最近的帧中选择。右图：M 从主动查询和最近帧生成 VET，每个 VET 与最新的片段进行评分，评分上升标记候选片段，M 从那里回答或等待。所有帧来自一个 StreamArena 视频，两个请求在不同时间提出，显示在同一时刻；曲线是嵌入器在这段视频上的评分，主动请求在离线时重新播放。"
+ },
+ "aid": "2612.14518",
+ "story": {
+  "task": "视频理解",
+  "what": "BiSeek将视频理解中的证据寻找和推理分离，共享相同的中间目标",
+  "claim": "作者认为BiSeek解决了视频理解中证据寻找和推理分离的问题",
+  "prior": "现有方法主要通过不同的管道处理反应性查询和主动性查询，分别保持历史记忆和训练模型以决定何时响应",
+  "gap": "BiSeek解决了现有方法在处理反应性查询和主动性查询时的分离问题，通过共享相同的中间目标来提高性能",
+  "kind": "分析研究",
+  "hook": "BiSeek将视频理解中的证据寻找和推理分离",
+  "how": [
+   {
+    "h": "编码",
+    "d": "将视频流和查询编码为段嵌入和查询嵌入，通过相似性找到证据"
+   },
+   {
+    "h": "证据寻找",
+    "d": "反应性查询：从过去最相似的片段中检索；主动性查询：片段相似度上升时标记候选时刻"
+   },
+   {
+    "h": "推理",
+    "d": "使用相同的冻结嵌入器选择片段，MMLM在候选时刻回答查询"
+   }
+  ],
+  "proof": [
+   {
+    "h": "StreamArena",
+    "d": "在1小时长的StreamArena上，BiSeek提高了反应性查询的准确率从15.1%到18.8%，主动性查询的准确率从13.4%到20.3%，超过最强基线"
+   },
+   {
+    "h": "内存占用",
+    "d": "BiSeek平均占用2.27MiB的嵌入，保持实时流"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Streaming video understanding requires identifying visual evidence relevant to a user’s query as the video unfolds. Depending on the query, this evidence may lie in either temporal direction. For a reactive query, such as asking which of two people seen an hour ago was carrying a bag, the evidence lies in the observed history. For a proactive query, such as asking to be notified when a pool player wins the game, it has yet to appear and must be detected in the incoming video.",
+   "Existing approaches build on multimodal large language models (MLLMs), which generate the final answer, and handle the two kinds of query in different ways. For reactive queries, ReKV and StreamKV keep the key-value caches of the MLLM over the stream and retrieve the parts relevant to a query when it arrives. This retrieval is triggered by the query and looks only backward, so it cannot detect when the event of a proactive query occurs. For proactive queries, ViSpeak attaches to the MLLM a binary classification head that decides when to respond, trained jointly with the MLLM as part of several task-specific fine-tuning stages. Response-G1 handles both kinds of query without fine-tuning, but it prompts the MLLM at every frame to decide whether to respond, which makes monitoring a long stream computationally expensive.",
+   "We present BiSeek, a training-free framework that assigns continuous perception to a frozen embedder and reasoning to a frozen MLLM (Fig. 1). For reactive queries, the observed stream is kept as a compact index of segment embeddings that, unlike a key-value cache, remains lightweight yet fully searchable over hours of video. Proactive queries pose a different difficulty: a query such as “when the player wins the game” rarely depicts what the event looks like on screen."
+  ],
+  "exp": [
+   "As shown in Table 1, BiSeek achieves the highest score on all three tracks.",
+   "With Qwen2.5-VL-7B, the backbone of Em-Garde and TimeChat-Online, BiSeek still exceeds every baseline on all three tracks.",
+   "With Qwen2-VL-7B or Qwen2.5-VL-7B, BiSeek still exceeds every trained streaming model built on the same MLLM on all six measures.",
+   "PO follows the capability of the embedder, from CLIP through the two earlier MLLM-based embedders to Qwen3-VL-Embedding at 47.6, so BiSeek gains directly from a stronger embedder."
+  ]
  }
 }

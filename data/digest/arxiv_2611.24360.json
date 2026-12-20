@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动作识别",
-  "core": "WACO 用 RGB-D 图像和静态场景作为世界锚点，通过估计相机和基座的位移来校准姿态",
-  "gain": "在真实机器人上提高 36.7 点",
+  "task": "机器人操作",
+  "core": "WACO框架使VLAM模型在少量演示数据下对相机和机器人基座的位移保持鲁棒性",
+  "gain": "WACO在LIBERO-PoseShift基准上表现优于标准少量数据方法",
   "kind": "新方法"
  },
  "about": {
@@ -78,5 +78,48 @@
    "https://arxiv.org/html/2611.24360v1/teaser.png"
   ],
   "cap_zh": "概述。几-shot 细调优的 VLA 记住了其演示中的相机到基座的外参，并在相机被碰或机器人重新定位后无法达到目标（左图：我们在校准姿态下的 UR5e 环境和相机相对于机器人移动了 10 厘米后的环境）。WACO 从单帧 RGB-D 中估计出两者的变化，以手臂通过前向运动学放置为度量锚点，静态场景为世界锚点，并将观察结果归约为校准视角和基座帧，从而使未修改的 pi_0.5 看到它训练的世界（右图；黄色：实时视图中的校准参考框）。我们在 LIBERO-PoseShift、LIBERO-Plus 相机轨迹和四个真实世界中的 UR5e 任务上进行评估。"
+ },
+ "aid": "2611.24360",
+ "story": {
+  "task": "机器人操作",
+  "what": "WACO框架使VLAM模型在少量演示数据下对相机和机器人基座的位移保持鲁棒性",
+  "claim": "作者认为VLAM模型可以鲁棒地处理相机和机器人基座的位移变化",
+  "prior": "前人通常通过少量演示数据训练VLAM模型，并假设相机和机器人基座的位置固定",
+  "gap": "前人方法在位移变化下表现不佳，且无法在测试时进行校准",
+  "kind": "新方法",
+  "hook": "无需额外数据或校准，WACO使VLAM模型鲁棒于位移变化",
+  "how": [
+   {
+    "h": "世界锚定",
+    "d": "使用机器人手臂作为度量校准目标，静态场景作为世界锚点"
+   },
+   {
+    "h": "图像校准",
+    "d": "从单帧RGB-D数据中估计位移，将图像校准到校准视图"
+   },
+   {
+    "h": "状态校准",
+    "d": "将状态、动作和起始姿态校准到校准基座框架"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LIBERO-PoseShift",
+    "d": "WACO在LIBERO-PoseShift基准上表现优于标准少量数据方法，提高了13.2点（模拟）和36.7点（真实机器人）"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Recent vision-language-action (VLA) models have made few-shot fine-tuning the standard route to a deployed manipulation policy: mount a camera, dock the robot at a table, teleoperate 50–100 episodes, fine-tune a pre-trained model and deploy. In distribution the recipe works remarkably well; the public LIBERO release of pi_0.5 succeeds in 97% of episodes.",
+   "However, the demonstrations are collected from a single camera pose and a single robot-base pose, and the policy silently bakes both into its weights. In practice the tripod gets bumped, the camera is re-mounted after maintenance, or the mobile base re-docks a few centimetres off; each of these is a rigid pose shift of a few centimetres and degrees, and each makes the policy reach for the wrong place (Fig. 1). A 5circ camera yaw moves the target by 21 pixels in a 2562 image; a 5 cm base offset moves it by 5 cm in the frame in which the policy commands its end effector, while the third-person image barely changes. LIBERO-Plus has quantified the camera half of this problem, with pi_0 dropping from 94% to 16% under camera perturbations, but the base half has neither a benchmark nor a method for RGB VLAs. This raises two questions: (1) Can a policy trained at a single camera and base pose be made robust to pose shifts without data from other poses? (2) Can the shifts be recovered at deployment without a calibration object, ground-truth extrinsics or new data?",
+   "Existing remedies answer the first question with data or with geometry. Data-side methods synthesise thousands of viewpoints or regularise the policy across simulator-rendered views; they need perturbed data at a scale that few-shot fine-tuning cannot afford, and they have no counterpart for a moved base, whose action labels change as well as its images."
+  ],
+  "exp": [
+   "With the true shifts the oracle returns every condition to within 6.5 points of clean, and the WACO runtime alone, with no retraining and no ground truth, recovers 67% of the oracle gain on average (87.1 → 91.7 of 94.0), matches the oracle at base L3 and adds 20.0 points at compound L3, while leaving the clean condition intact (97.5 vs. 96.0).",
+   "Data alone is not enough: B2 sees exactly W1’s samples and gains 7.1 points over B1, but stays 6.1 behind WACO, because the policy cannot undo a shift it never observes explicitly.",
+   "The advantage of WACO grows as demonstrations become scarcer, from 13.2 points over B1 with 50 demonstrations per task to 15.7 with 20 and 19.2 with 10, so that WACO with 10 demonstrations (82.4%) exceeds the standard recipe with 50 (74.0%); the runtime and the augmentation both contribute at every data size (Fig."
+  ]
  }
 }

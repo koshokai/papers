@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多相机视觉理解",
-  "core": "Calibrated Probability Sharing (CaPS) 用每个相机发送概率值，团队融合这些概率值并使用阈值进行决策",
-  "gain": "在多相机场景中达到96.6%的平衡准确率",
+  "task": "多相机场景理解",
+  "core": "新的通信协议，让多相机团队中的每个代理发送其对物体存在的概率，而不是直接给出答案",
+  "gain": "在Thor-PV上，CaPS保持在联合决策的1.2点范围内，对于Qwen3-VL-32B和InternVL3-8B",
   "kind": "分析研究"
  },
  "about": {
@@ -58,5 +58,52 @@
    "https://arxiv.org/html/2611.38272v1/fig_overview_v5.png"
   ],
   "cap_zh": "CaPS团队设定其规模的门槛。(a) 每台相机的冻结视觉-语言模型（VLM）代理发送一个数字，从第一个输出标记中读取其概率为“是”\\(p_i\\)（Qwen3-VL-8B对一个只有四台相机中第三台看到的苹果的真值输出）；团队将它们融合成一个嘈杂的或运算得分\\(s\\)，如果\\(s \\geq \\tau_N\\)则回答“是”。(b) \\(\\tau_N\\)在线下根据团队规模拟合，使用标注场景或联合呼叫的回答（二十个场景足够）；在Thor-PV上，缺失对象得分（灰色）随着\\(N\\)的增长超过保持的\\(\\tau_4\\)（虚线），拟合的\\(\\tau_N\\)随之而上。"
+ },
+ "aid": "2611.38272",
+ "story": {
+  "task": "多相机场景理解",
+  "what": "新的通信协议，让多相机团队中的每个代理发送其对物体存在的概率，而不是直接给出答案",
+  "claim": "作者认为多相机团队中的代理应该发送其概率，而不是直接给出答案",
+  "prior": "多相机团队中的代理通常直接给出答案或文本报告，而没有考虑每个相机提供的证据",
+  "gap": "直接给出答案会导致随着相机数量的增加，团队的准确率下降，因为一个代理的错误肯定会影响整个团队",
+  "kind": "分析研究",
+  "hook": "发送概率，而不是直接给出答案，可以防止多相机团队中的错误累积",
+  "how": [
+   {
+    "h": "发送概率",
+    "d": "每个代理发送其对物体存在的概率，而不是直接给出答案"
+   },
+   {
+    "h": "团队决策",
+    "d": "团队根据所有代理发送的概率来做出决策，而不是直接使用单个代理的答案"
+   },
+   {
+    "h": "阈值调整",
+    "d": "团队调整阈值以适应其自身的规模"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Thor-PV",
+    "d": "在Thor-PV上，CaPS保持在联合决策的1.2点范围内，对于Qwen3-VL-32B和InternVL3-8B，而Idefics3-8B则超出4.6点"
+   },
+   {
+    "h": "3D-POPE基准",
+    "d": "在公共3D-POPE基准上，Qwen3-VL-8B和4B的OR团队在4到16帧之间失去17.6和18.6点，而CaPS保持与联合决策和校准的比特一致"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) have demonstrated strong capabilities in recognizing, grounding and reasoning about the content of an image. However, many real-world scenes are observed by several cameras at once, and understanding them requires combining evidence across views. While one VLM can be given every view in a single prompt, such a joint call grows with each added camera and requires all images to be gathered at one model. Multi-agent systems address these challenges by giving each agent its own view and letting the agents exchange short messages instead of images. In this work, we focus on teams of frozen VLM agents, one per camera, that decide whether an object is present in a scene and how many there are.",
+   "What the agents of such a team should communicate, however, has received little attention. Existing systems exchange answers or text reports on the assumption that every added camera adds evidence, yet we find that with such messages a team becomes less accurate as cameras are added. In a room without a vase, for instance, five of 32 agents answer yes, so a team that trusts any yes is wrong (Fig.), whereas the joint call of the same frozen model answers no. Each added agent thus brings another chance of a mistaken yes, and false alarms compound with the size of the team, at a rate that a beta-binomial model fitted on four cameras forecasts (Fig. 4).",
+   "Existing designs add machinery on top of the answers, from votes and verification calls to text aggregation and debate, yet in our tests each of these message patterns falls short as the team grows. Voting suppresses false alarms but silences a lone witness, an object that only one camera sees. Verification passes the views that said yes to a further call, which removes only part of the false alarms."
+  ],
+  "exp": [
+   "On Thor-PV, CaPS also stays within 1.2 points of the joint call, pooled over N, for Qwen3-VL-32B and InternVL3-8B and exceeds it by 4.6 points for Idefics3-8B, while every model’s OR team declines with N (supplement).",
+   "On the public 3D-POPE benchmark (Table 2), the OR teams of Qwen3-VL-8B and 4B lose 17.6 and 18.6 points on absent objects between 4 and 16 frames (supplement), while CaPS stays level with the joint call and the calibrated bit exceeds it at 16.",
+   "Table 3: On a real seven-camera car rig, CaPS beats the greedy joint call and is level with the calibrated one."
+  ]
  }
 }

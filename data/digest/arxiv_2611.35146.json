@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D标注",
-  "core": "HESTIA 使用合并的2D检测器、SAM跟踪器和盲语义语言模型验证器生成遮罩和轨迹，再通过提升模型和角度模型转换为3D框",
-  "gain": "提升的3D框在nuScenes验证集上的mAP达到0.664",
-  "kind": "新方法"
+  "task": "3D交通标注",
+  "core": "HESTIA通过相机图像和激光雷达数据，自动标注城市密集交通中的3D框",
+  "gain": "伪标签mAP达到0.337，优于VESPA的0.110",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We present HESTIA, an annotation pipeline that decides in camera images which objects exist and lets LiDAR place them."
@@ -63,5 +63,54 @@
    "en": "The box refiner and the yaw model are trained in house, and their development accuracy does not carry over to GT free labeling. On GT matched tracks and crops of nuScenes val the yaw model reaches a median heading error of 3.43 degrees. Its flip rate there is 6.2 percent. On predicted tracks and boxes of all val scenes it lowers the devkit mean orientation error only from 0.928 to 0.741 radians.",
    "zh": "盒精炼器和航向模型是在内部进行训练的，其开发精度无法转移到无真值标记场景中。在nuScenes验证集匹配的轨迹和裁剪块上，航向模型的中位航向误差达到3.43度。其翻转率在此为6.2%。在所有验证场景的预测轨迹和盒上，其仅将平均方向误差从0.928降至0.741弧度。"
   }
- ]
+ ],
+ "aid": "2611.35146",
+ "story": {
+  "task": "3D交通标注",
+  "what": "HESTIA通过相机图像和激光雷达数据，自动标注城市密集交通中的3D框",
+  "claim": "作者认为自动标注密集交通中的3D框是可能的且高效",
+  "prior": "前人通常使用手动标注或基于公共检测器的自动标注方法",
+  "gap": "前人方法耗时且无法处理未知车辆类别，而密集交通中的对象重叠进一步增加了难度",
+  "kind": "分析研究",
+  "hook": "自动标注密集城市交通中的3D框",
+  "how": [
+   {
+    "h": "图像阶段",
+    "d": "相机图像决定哪些物体存在及类别，激光雷达则确定它们的位置"
+   },
+   {
+    "h": "掩膜提升",
+    "d": "使用语言模型提升掩膜中的物体类别"
+   },
+   {
+    "h": "时空融合",
+    "d": "将时空信息融合以提高3D框的准确性"
+   },
+   {
+    "h": "角度调整",
+    "d": "使用角度调整模型确定3D框的方向"
+   }
+  ],
+  "proof": [
+   {
+    "h": "nuScenes train",
+    "d": "伪标签mAP达到0.337，优于VESPA的0.110"
+   },
+   {
+    "h": "nuScenes val",
+    "d": "时空融合后AMOTA从0.340提升到0.365"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Training a 3D detector needs boxes with a class, a heading and a track identity per object and keyframe. Labeling them by hand is slow, and dense traffic slows it further because objects overlap in the image. Offboard labelers cut this cost, but they still train on human labels from the target domain. A newer family of labelers removes that need and uses no human label at all. These labelers lift the output of 2D foundation models into LiDAR and fit boxes there.",
+   "VESPA is a recent labeler of that family with public code. It scores above the other quoted labelers of. An open vocabulary detector finds objects in the images from class names. The Segment Anything Model (SAM) segments them, and the masks are lifted into the LiDAR sweeps. Clusters of points become boxes under size priors that a language model supplies, and every box gets the same confidence score of one. A CenterPoint detector trained on VESPA pseudo labels reaches about two thirds of the supervised class agnostic mAP. VESPA needs no training and no human label, which makes it the natural baseline. VESPA names only its prompted classes and fits every box under a fixed size prior, with no learned correction. To our knowledge no published labeler has been tested on dense South Asian traffic.",
+   "HESTIA (Hybrid Expert Semi automatic Traffic Instance Annotation) is our camera first labeler for that traffic (Fig. 1). Camera first means that the images decide which objects exist and what they are, and LiDAR then fixes where they are. A lift, a learned box refiner, temporal fusion and a yaw model turn image masks into 3D pseudo labels (Fig. 2). The masks come from the HESTIA image stages or from the prompt arm, which prompts SAM 3.1 with class names."
+  ],
+  "exp": [
+   "Tab. 2 gives the gain of each model on nuScenes val."
+  ]
+ }
 }

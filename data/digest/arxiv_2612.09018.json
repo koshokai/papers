@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "空间推理",
-  "core": "SpaDAG 将问题转换为可检查的任务图，逐节点执行，节点声明输入和输出合同，边编码节点间的数据流",
-  "gain": "在五个空间推理基准上平均得分72.3，比最强基线SpatialClaw快7.1%",
-  "kind": "新方法"
+  "core": "SpaDAG 结构化的计划执行代理，将每个空间问题转换为可检查的任务图",
+  "gain": "在节点边界检查工具使用和输出，验证结果表明节点错误可以被检测和修正，最终平均得分提高4.9",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce SpaDAG, a structured planner–executor agent for spatial reasoning that first translates each question into a checkable task graph and then executes it node by node."
@@ -68,5 +68,54 @@
    "https://arxiv.org/html/2612.09018v1/pipeline.png"
   ],
   "cap_zh": "本文概述了我们提出的代理系统SpaDAG。(a) 计划器首先阅读问题并写出一个任务图，其中的节点声明输出合同（例如，相机偏航、世界帧、角度）。然后，每个节点由一个自由形式代码代理使用工具运行。(b) 一个从未见过真值的裁判在两个时刻检查节点。当节点返回时，其输出与合同进行比较。在图运行后，裁判追溯答案到依赖的节点，并审查追溯节点的工具使用，是否使用了正确的工具，提供了正确的输出，并且可以被下一个节点使用。如果节点有误，它将被重新执行，并在裁判反馈通过审查后，其下游节点将被重新运行。(c) 在执行器和裁判冻结的情况下，如果计划在未见问题上得分更高，则好的规划模式将被保留。只有计划器被微调为LoRA，并在测试时为相同的冻结执行器编写计划。"
+ },
+ "aid": "2612.09018",
+ "story": {
+  "task": "空间推理",
+  "what": "SpaDAG 结构化的计划执行代理，将每个空间问题转换为可检查的任务图",
+  "claim": "作者认为，通过将问题转换为可检查的任务图，可以更好地暴露隐藏的问题，并且可以独立地通过执行验证的计划来改进规划",
+  "prior": "现有方法通常将问题视为一个长的工具调用链，中间结果未声明和检查，导致早期错误可能传播到最终答案",
+  "gap": "现有方法将决策和执行交织在一起，导致中间步骤的错误难以检测，且改进中间推理决策受长轨迹限制",
+  "kind": "分析研究",
+  "hook": "通过任务图结构化计划和执行，暴露隐藏的问题",
+  "how": [
+   {
+    "h": "转换问题",
+    "d": "将每个问题转换为一个可检查的任务图"
+   },
+   {
+    "h": "执行任务图",
+    "d": "逐节点执行任务图，节点声明输入和输出合同，边表示节点间的数据流"
+   },
+   {
+    "h": "检查结果",
+    "d": "在节点边界检查工具使用和输出，需要时触发修订"
+   }
+  ],
+  "proof": [
+   {
+    "h": "验证节点",
+    "d": "在节点边界检查工具使用和输出，验证结果表明节点错误可以被检测和修正，最终平均得分提高4.9"
+   },
+   {
+    "h": "学习规划",
+    "d": "学习规划器独立于执行验证的计划，平均得分提高4.4，最终平均得分为72.3"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Spatial reasoning aims to figure out where objects are and how they relate to one another in 3D space. This problem can be tackled with general-purpose vision-language models (VLMs) or with models specialized for spatial reasoning. Instead of relying solely on single-pass chain-of-thought (CoT) reasoning over images and text, several agentic methods dedicated to spatial reasoning solve these problems by calling tools, and they often improve further over pure CoT methods. For example, SpatialClaw writes code that calls 3D reconstruction and perception models, and with the same backbone, it clearly outperforms CoT on multi-view and video questions. Tool-augmented agents are a promising direction since they combine the coding and tool-calling abilities of frontier VLMs with the strong geometric priors of existing reconstruction and perception tools to better solve these problems.",
+   "Most such agents, however, interleave deciding and executing their intermediate steps within one long chain of tool calls (Fig. 1a). Even when a text plan or constraint precedes execution, it is written for the whole question and declares no checkable deliverable for any intermediate step. A requirement in a text plan can even be silently abandoned during execution without anyone noticing. As execution proceeds, each step carries the history before it, and intermediate quantities are scattered across the context. Interleaving decisions with execution in this way has two consequences. First, errors that look like valid results are hard to detect. Whether the agent invokes an inappropriate tool or uses a tool incorrectly (e.g. segmenting the wrong object), the result is not checked where it is produced and becomes a reference for subsequent steps."
+  ],
+  "exp": [
+   "Among VLMs and tool-augmented agents that use Qwen3.6-27B, SpaDAG achieves the best average score on five benchmarks.",
+   "Comparing the unchecked task graph with SpaDAG with the base planner (+ Check) on the same plans, checking triggers node re-runs in 41.8% of runs and flips far more answers to better than worse, yielding a +4.9 average score gain.",
+   "Among Qwen3.6-27B agents, SpaDAG achieves the best score on every benchmark.",
+   "Replacing only the planner with the learned one, with the executor and judge frozen, improves every benchmark further to a 72.3 average.",
+   "Figure 3 and Fig. 4 illustrate the respective advantages of the two sources of gain, node-level checking and planner learning.",
+   "Freezing the executor and fine-tuning only the planner adds another +4.4 points to reach 72.3 (+7.1 over SpatialClaw), showing that both modules contribute to the final gain."
+  ]
  }
 }

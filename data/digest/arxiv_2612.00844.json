@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉标记修剪",
-  "core": "StandIn 用选择覆盖的视觉标记替换方法，保持标记位置并继承其注意力质量",
-  "gain": "提升 98.1% 的性能，速度提升 1.94 倍",
+  "task": "视觉令牌修剪",
+  "core": "StandIn 方法，解决训练后视觉令牌修剪导致的注意力问题",
+  "gain": "与基线相比，提高了1.3到1.9分，显著提高",
   "kind": "分析研究"
  },
  "about": {
@@ -80,5 +80,55 @@
    "https://arxiv.org/html/2612.00844v1/fig2_method.png"
   ],
   "cap_zh": "StandIn (LLaVA-1.5-7B，64个token，一个GQA问题)概述。(1) 第一阶段选择与问题相关的锚点（橙色）；第二阶段为图像的其余部分添加覆盖标记（蓝色）。(2) 每个修剪标记都被分配给最相似的保留标记，其质量m_j计数它代表的标记数，[x]_+=max(x,0)；金色标记一个保留标记及其代表的200个碎片，这些碎片不必连续。LLM接收保留标记在它们原始位置，并在注意力logits中添加β_elllog m_j，β_ell未使用标签校准。底部：标准修剪重新索引保留标记，因为移除的标记不再共享softmax，第一层视觉注意力份额从62%下降到26%；StandIn将其恢复到50%。柱的高度是log(1+m_j)；注意力值是GQA平均值。雪花标记冻结模块。"
+ },
+ "aid": "2612.00844",
+ "story": {
+  "task": "视觉令牌修剪",
+  "what": "StandIn 方法，解决训练后视觉令牌修剪导致的注意力问题",
+  "claim": "作者认为训练后视觉令牌修剪不仅移除了内容，还改变了注意力分配",
+  "prior": "现有方法主要关注哪些视觉令牌保留，然后将它们传递给语言模型",
+  "gap": "现有方法未能解决视觉令牌修剪后注意力分配的下降问题",
+  "kind": "分析研究",
+  "hook": "训练后修剪视觉令牌改变位置和注意力分配",
+  "how": [
+   {
+    "h": "选择",
+    "d": "使用覆盖率选择器选择保留的视觉令牌"
+   },
+   {
+    "h": "注意力偏移",
+    "d": "通过原位置上的注意力质量偏移来保持注意力质量"
+   },
+   {
+    "h": "位置",
+    "d": "保持保留的视觉令牌在原位置"
+   }
+  ],
+  "proof": [
+   {
+    "h": "GQA",
+    "d": "与基线相比，提高了1.3到1.9分，显著提高"
+   },
+   {
+    "h": "MME",
+    "d": "与基线相比，提高了27到81分，显著提高"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal large language models (MLLMs) such as LLaVA, Qwen-VL and InternVL have shown remarkable progress in visual understanding, but they incur substantial inference costs because each image is encoded into a long sequence of visual tokens. LLaVA-1.5 encodes a 336 ×336 image into 576 tokens, LLaVA-NeXT scales to 2,880 tokens at higher resolution, and video models require thousands more. These tokens far outnumber the text tokens, and since the cost of attention grows quadratically with sequence length, they dominate the cost of every forward pass and hinder deployment on resource-constrained platforms such as edge devices. A natural approach to accelerate inference is therefore training-free visual token pruning, which discards most visual tokens before they enter the language model.",
+   "Existing pruning methods mainly differ in how they choose the tokens to keep: by the [CLS] attention of the vision encoder, by coverage of the image, by relevance to the question, or by the diversity of the kept set, possibly conditioned on the instruction. Despite their differences, these methods share an implicit premise: once a good subset is selected, the language model can consume it as if it were the full sequence. In this paper, we show that this premise does not hold.",
+   "More specifically, pruning alters the input of the LLM in two ways beyond removing content. First, the kept tokens are re-indexed consecutively, which shifts them and all subsequent text tokens away from their positions in the full sequence. Second, the removed tokens leave the softmax, which shrinks the attention mass on vision.",
+   "We reveal that visual token pruning, beyond removing content, shifts the positions of the kept tokens and drains the attention that the LLM pays to vision."
+  ],
+  "exp": [
+   "As shown in Table 1, StandIn achieves the highest average retention over the nine benchmarks at every budget, from 96.2% with 32 tokens to 99.1% with 192 tokens.",
+   "On the four main benchmarks, the gains come mainly from GQA, where StandIn leads the best baseline by 1.3 to 1.9 points, and from MME, where it leads by 27 to 81 points.",
+   "With 128 and 256 tokens the gains are spread over most benchmarks, for example 2.2 and 3.2 points on AI2D, while MME perception decreases by 22.8 points with 128 tokens.",
+   "With the conserved mass and calibrated beta, the same changes do improve AnchorPrune’s selector on Qwen2.5-VL (Section 4.3.1).",
+   "StandIn runs 1.97 ×faster than the full model and only 2.0 ms slower than AnchorPrune, with nearly the same peak memory (Table 6)."
+  ]
  }
 }

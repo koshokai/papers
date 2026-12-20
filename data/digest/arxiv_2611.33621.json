@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶规划",
-  "core": "Sample-and-Verify 用样本和验证方法，再通过轻量级验证器实现选择最优轨迹",
-  "gain": "ADE@5s 减少 11%",
+  "task": "视觉语言驾驶规划",
+  "core": "在推理阶段从冻结的视觉语言模型规划器中采样候选轨迹，并使用轻量级监督验证器进行排名的方法",
+  "gain": "SaV在验证集上将ADE和FDE分别降低约15%，相对贪婪解码",
   "kind": "分析研究"
  },
  "about": {
@@ -55,5 +55,59 @@
    "https://arxiv.org/html/2611.33621v1/method_overview.png"
   ],
   "cap_zh": "样本验证规划的概述。在训练期间，候选质量结合了一个信任区域（TR）分数，该分数衡量与真值轨迹的一致性，以及平均位移误差（ADE），该分数衡量其几何偏差。"
+ },
+ "aid": "2611.33621",
+ "story": {
+  "task": "视觉语言驾驶规划",
+  "what": "在推理阶段从冻结的视觉语言模型规划器中采样候选轨迹，并使用轻量级监督验证器进行排名的方法",
+  "claim": "作者认为规划选择中的错误比轨迹生成本身更常见",
+  "prior": "通常通过贪婪解码选择最可能的轨迹，而忽略了模型输出分布中可能存在的更好轨迹",
+  "gap": "贪婪解码可能遗漏模型输出分布中更好的轨迹，导致规划错误",
+  "kind": "分析研究",
+  "hook": "贪婪解码可能遗漏模型输出分布中的更好轨迹",
+  "how": [
+   {
+    "h": "冻结规划器",
+    "d": "保持VLM规划器在推理阶段冻结，不进行解码"
+   },
+   {
+    "h": "采样候选轨迹",
+    "d": "从冻结的规划器中采样多个候选轨迹"
+   },
+   {
+    "h": "轻量级验证器",
+    "d": "训练轻量级验证器从真实未来状态估计候选轨迹的质量"
+   }
+  ],
+  "proof": [
+   {
+    "h": "WOD-E2E",
+    "d": "SaV在验证集上将ADE和FDE分别降低约15%，相对贪婪解码"
+   },
+   {
+    "h": "WOD-E2E",
+    "d": "SaV将RFS从7.74提高到7.81，同时降低ADE@3s和ADE@5s"
+   },
+   {
+    "h": "NAVSIM",
+    "d": "SaV在4s内将ADE@4s降低10-24%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) are increasingly used as end-to-end driving planners, mapping visual observations and ego states to future trajectories, often together with intermediate reasoning. In several recent approaches, trajectory planning is formulated autoregressively by representing future motion as sequences of textual coordinates or discrete action tokens. Research has largely focused on improving what these models learn through stronger visual reasoning and grounding, better action representations, additional driving supervision, or reinforcement-learning post-training.",
+   "How these planners are decoded at inference time, however, has received less attention. An autoregressive planner learns a distribution over possible future trajectories, but inference requires decoding a single trajectory from that distribution. Greedy decoding makes this selection locally, choosing the most likely token at each generation step. Choosing the most likely token at each step does not necessarily produce the best trajectory overall, especially when the model assigns probability to several plausible behaviors or different timings of the same behavior. Consequently, the quality of a greedily decoded trajectory may not faithfully reflect the planning capability represented by the model distribution.",
+   "This distinction raises a fundamental question: When a VLM produces a poor plan, does the model fail to contain an appropriate trajectory, or does its decoding procedure fail to recover one that is already represented in its output distribution? These two failure modes call for fundamentally different solutions. The former motivates additional data, supervision, or model training. The latter is an inference-time search and selection problem."
+  ],
+  "exp": [
+   "Tab. 3 shows that SaV consistently improves trajectory accuracy across all three WOD-E2E planners.",
+   "With lambda=1, SaV reduces both ADE and FDE on val-1.9K by about 15% relative to greedy decoding across all three backbones, with similar improvements on val-456.",
+   "In contrast, MBR selection lowers RFS and increases ADE on val-1.9K for all three models, showing that sampling or consensus alone does not recover the same gain.",
+   "The validation gains persist on the official test set (Tab. 4).",
+   "Using the same Alpamayo-1.5 checkpoint, SaV raises RFS from 7.74 to 7.81 while reducing ADE@3s from 1.35 to 1.25 m and ADE@5s from 2.99 to 2.68 m.",
+   "The improvement spans 9 of the 11 scenario clusters, indicating that it is not driven by a single scenario type."
+  ]
  }
 }

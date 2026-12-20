@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频生成关系匹配",
-  "core": "GraphSteer 用场景图引导生成满足多个关系，直接从交叉注意力评分",
-  "gain": "",
+  "task": "视频生成",
+  "core": "GraphSteer方法，通过场景图指导视频生成，满足多个对象之间的关系",
+  "gain": "T2V-CompBench空间得分从0.545提升到0.631，多关系边准确率从0.225提升到0.392",
   "kind": "新方法"
  },
  "about": {
@@ -59,5 +59,56 @@
    "https://arxiv.org/html/2611.37241v1/method_overview_single.png"
   ],
   "cap_zh": "GraphSteer流水线的概述。(1) 一个LLM解析提示生成一个带有每轴边目标的场景图。(2) Graph Scorer模块根据冻结的视频DiT的命名轴上的实体注意力，将其重新采样到无分辨率网格上，对每个边进行评分，给出概率pa_ij。(3) 对所有边的一个损失（式2）将这些评分与场景图目标进行比较；其归一化梯度在前8个去噪步骤期间更新zt，然后继续采样不变。生成器保持冻结状态。"
+ },
+ "aid": "2611.37241",
+ "story": {
+  "task": "视频生成",
+  "what": "GraphSteer方法，通过场景图指导视频生成，满足多个对象之间的关系",
+  "claim": "作者认为GraphSteer解决了多关系生成的难题",
+  "prior": "现有方法使用基于框的指导来强制满足期望的关系，需要预先定义场景布局",
+  "gap": "前人方法依赖固定的布局，不适应复杂场景，且难以评估单个关系失败或整体关系是否满足",
+  "kind": "新方法",
+  "hook": "无需预定义布局，直接指导生成",
+  "how": [
+   {
+    "h": "构建场景图",
+    "d": "将文本提示转换为场景图，节点为对象，边描述它们的空间关系"
+   },
+   {
+    "h": "设计评分模块",
+    "d": "直接从交叉注意力中评分所有关系，通过单一联合损失优化所有关系"
+   },
+   {
+    "h": "引入多关系提示",
+    "d": "使用多关系提示和基于对齐的偏好评分"
+   }
+  ],
+  "proof": [
+   {
+    "h": "CogVideoX-5b",
+    "d": "T2V-CompBench空间得分从0.545提升到0.631，多关系边准确率从0.225提升到0.392"
+   },
+   {
+    "h": "Wan2.2-A14B",
+    "d": "零样本迁移，保持了所有关系和对象计数，未降低数值性"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Text-to-video (T2V) diffusion models can now create sharp and temporally coherent clips, but they still frequently fail in spatial arrangements. For example, an object might land on the wrong side of another object, or it might not appear at all (Fig. 1). Established benchmarks measure these failures, which occur even more often when a prompt includes several objects with multiple relations that must hold simultaneously.",
+   "Recent approaches to T2V generation address this challenge by dividing the task into two stages. Initially, a layout planner determines the spatial and temporal coordinates for subject placement. This information is then provided to the generator, which utilizes it by (i) optimizing the latent representation against an attention energy; (ii) directly editing attention maps during sampling; or (iii) fitting a LoRA to each video. A common limitation of these methods is that spatio-temporal reasoning is delegated to an external planner that sees only the text prompt and never observes what the generator produces. The resulting layouts are fixed before sampling, may conflict with the generator’s prior, and convert relative relations into rigid absolute boxes. Each object is then constrained independently, so nothing ensures that all relations hold jointly.",
+   "We evaluate our approach against existing layout-based methods on standard compositional benchmarks and study whether multiple relations can be satisfied jointly in the same video. We also investigate how steering affects the overall generation quality.",
+   "Scene-graph relation steering: We introduce a Graph Scorer Module that scores multiple relations directly from cross-attention maps and guides a frozen video generator using a single joint loss (Sec. 3)."
+  ],
+  "exp": [
+   "For TTOM, Qwen2.5-72B achieves layout scores close to GPT-4o ( 0.906 vs. 0.915) and reproduces its T2V-CompBench spatial score ( 0.634 vs. 0.632; Suppl.",
+   "On CogVideoX-5b, GraphSteer gives the largest gain in T2V-CompBench spatial score among the methods of Tab. 1 ( +0.086), ahead of LVD and Comp-Attn on the same backbone and of TTOM on Wan2.1, even though it is the only one that receives no layout.",
+   "Numeracy also improves, and the other five dimensions stay within 0.02 of the base model (Suppl.",
+   "On Wan2.2-A14B, where GraphSteer runs zero-shot, the spatial gain is smaller and LVD scores best, but GraphSteer is the only method in that block that does not lower numeracy.",
+   "GPU cost (lower is better) includes model loading and planning, measured in GPU-minutes on A100-64GB GPUs.",
+   "On CogVideoX-5b, GraphSteer achieves the best per-edge accuracy, all-relations rate, and object count (Tab. 2)."
+  ]
  }
 }

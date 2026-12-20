@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "预填充",
-  "core": "SkimPrefill 用小混合模型读取整个输入，直到早期层，图像分辨率减半",
-  "gain": "",
-  "kind": "新方法"
+  "task": "问答长文档",
+  "core": "SkimPrefill 让小混合模型先读整个输入，直到早期注意力层，然后用该层的一个注意力头对图像和段落进行评分，将得分最高的单位作为普通更短的提示传递给目标",
+  "gain": "在128K令牌上，SkimPrefill将Qwen3.5-9B",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Based on these findings, we propose SkimPrefill, which lets the small hybrid model read the whole input first, up to that early layer, with images at half resolution."
@@ -51,5 +51,48 @@
    "zh": "我们提出了SkimPrefill，该模型基于一个发现，即问题的答案存在于几个完整的单元中。一个小的混合模型读取输入直到早期的某一层，并使用该层中的一个注意力头对这些单元进行排名；然后目标仅填充排名靠前的单元。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2611.24431",
+ "story": {
+  "task": "问答长文档",
+  "what": "SkimPrefill 让小混合模型先读整个输入，直到早期注意力层，然后用该层的一个注意力头对图像和段落进行评分，将得分最高的单位作为普通更短的提示传递给目标",
+  "claim": "作者认为目标模型可以利用小模型在早期注意力层的注意力来快速预填充",
+  "prior": "现有方法通常通过评分输入或小模型来剪枝输入",
+  "gap": "剪枝方法需要对每个或合并的令牌进行评分，而目标模型通常依赖于整个图像或段落",
+  "kind": "分析研究",
+  "hook": "小模型先读取整个输入，提高预填充速度",
+  "how": [
+   {
+    "h": "读取",
+    "d": "小混合模型读取整个输入，直到早期注意力层"
+   },
+   {
+    "h": "评分",
+    "d": "小混合模型在早期注意力层的一个注意力头对图像和段落进行评分"
+   },
+   {
+    "h": "传递",
+    "d": "将得分最高的单位作为普通更短的提示传递给目标"
+   }
+  ],
+  "proof": [
+   {
+    "h": "MMLongBench",
+    "d": "在128K令牌上，SkimPrefill将Qwen3.5-9B、Gemma-4-12B和Qwen3-VL-32B的预填充速度提高了3.7倍、11.6倍和8.2倍"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) answer questions about long interleaved inputs, such as documents of many pages and collections of hundreds of images, but respond slowly. A key source of this delay is the prefill, which passes every token of these inputs, up to 128K, through every layer before the first output token. However, a question usually depends on a small part of such an input. Token pruning therefore shortens the target’s prefill by dropping tokens that are redundant or that the answer does not need.",
+   "Most existing VLM pruning methods score the input with the target or with a small model of its family, but they keep individual or merged tokens instead of a whole image or a whole paragraph (Tab. 1). FastV ranks visual tokens by the attention of an early layer of the target and prunes them inside it. This is cheap, but one early layer ranks tokens poorly at small budgets. The training-free form of FlexSelect takes the attention of a deeper reference layer instead, so the target reads the whole input up to that layer before it selects. Small-VLM-Guided Pruning (SGP) lets a small model of the target’s family write an answer first and sums its attention over all layers. IF-Prune moves beyond this answer-driven attention: it fine-tunes a small model that scores each visual token in one pass and serves larger models of the same architecture. SGP and IF-Prune pass token positions to the target, so their small models serve only targets of their own family.",
+   "We find that, on long interleaved inputs, keeping whole images and paragraphs instead of single tokens raises the accuracy of three different scorers (Sec. 5.6). Single tokens break the evidence apart, and the target then thinks about as long as with the full input or longer (Fig. 3)."
+  ],
+  "exp": [
+   "Both its speedup and its gain are largest on Gemma-4-12B (11.6 ×; 35.0 to 45.4), whose full input is slow in SGLang and often reaches the 32K limit (Sec. 5.4).",
+   "FastV is faster, by 1.6–4.0 ×, but falls more than 20 points below the full input on every target.",
+   "On the same questions at 32K and 64K tokens (Fig. 7), the speedup grows with the input length on both targets, as the target’s prefill grows faster than the selector’s."
+  ]
+ }
 }

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "搜索优化",
-  "core": "TAR 使用交互轨迹支持度来惩罚搜索成本",
-  "gain": "搜索率降低近20%",
-  "kind": "新方法"
+  "task": "视觉语言模型搜索",
+  "core": "TAR方法通过比较交互轨迹支持最终回答的程度来惩罚不充分支持的搜索",
+  "gain": "相对于基线模型，TAR提高了30.15%的平均准确率，达到最高准确率",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce Tool-Attributed Regularization (TAR), a training-time method that assigns search penalties according to how strongly the interaction trace supports the final response."
@@ -76,5 +76,48 @@
    "https://arxiv.org/html/2611.40947v1/fig2.png"
   ],
   "cap_zh": "TAR 训练流水线概述。(1) 采样：给定一个多模态输入（查询和图像），策略通过超过 N 轮与网络和视觉搜索工具交互，生成最终响应并收到正确性奖励 r。(2) 计算工具信用分：对于符合条件的正确、使用工具的轨迹，一个分离的策略快照计算在相同的固定最终响应下，全交互轨迹（ ellreal）和仅输入上下文（去掉中间轨迹）的教师强制平均标记对数似然性（ ellcf），保留原始图像在两个分支中。它们的对比。(3) GRPO 策略更新：轨迹 D<theta 产生终端惩罚，得到归一化奖励 widetilder=r-beta[theta-D]_+ 用于群体相对策略优化（GRPO），而在推理时间配对评分被省略。"
+ },
+ "aid": "2611.40947",
+ "story": {
+  "task": "视觉语言模型搜索",
+  "what": "TAR方法通过比较交互轨迹支持最终回答的程度来惩罚不充分支持的搜索",
+  "claim": "作者认为TAR能有效减少不必要的搜索，同时保持准确率",
+  "prior": "现有方法要么只奖励答案正确性，要么直接惩罚工具使用成本",
+  "gap": "现有方法无法区分有用的检索和冗余的检索，导致检索频率过高",
+  "kind": "分析研究",
+  "hook": "通过交互轨迹支持程度惩罚搜索，减少冗余检索",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "使用监督学习初始化，提高准确率27.20%和17.30%"
+   },
+   {
+    "h": "训练",
+    "d": "在GRPO训练中，TAR比较交互轨迹支持最终回答的程度，惩罚不充分支持的搜索"
+   },
+   {
+    "h": "推理",
+    "d": "在推理时没有额外成本，保持准确率75.92%和78.97%"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3.5-35B-A3B",
+    "d": "相对于基线模型，TAR提高了30.15%的平均准确率，达到最高准确率"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal agents built on large vision-language models (LVLMs) use image and web search to acquire up-to-date information beyond their parametric knowledge. Retrieved evidence enables these agents to identify unfamiliar visual entities and answer knowledge-intensive questions. With reinforcement learning (RL), agents can learn search strategies directly through interaction, so how rewards are designed shapes when they invoke external tools.",
+   "However, outcome-only methods such as Search-R1, ReSearch, and DeepMMSearch-R1 reward answer correctness without penalizing search cost, leading agents to search on nearly every query and inflating interaction overhead. To curb excessive search, cost-aware methods penalize tool use directly: MMSearch-R1 discounts any correct answer that uses search, SlimSearcher scales rewards by relative cost and length among successful rollouts, and HyperEyes penalizes deviations from reference costs. Yet two correct trajectories with the same search cost can rely on retrieval very differently: one may need web or visual search to resolve an unfamiliar entity or recent event, whereas another answers a question already solvable from the input image alone (Figure 1, left). Penalizing both equally discourages useful retrieval. Under Group Relative Policy Optimization (GRPO), simply lowering a cost-only penalty weight still fails to separate helpful from redundant searches within a rollout group, motivating penalty assignment by how much the search supports the answer rather than by cost alone.",
+   "We propose Tool-Attributed Regularization (TAR), a training-time method that assigns search penalties according to how strongly the interaction trace supports the completed response."
+  ],
+  "exp": [
+   "Supervised initialization raises average accuracy by 27.20% on Qwen3.5-35B-A3B and 17.30% on Qwen3.5-9B while leaving overall search rates nearly unchanged, showing that SFT improves answer and evidence-use quality without simply calling tools more often.",
+   "Building on SFT, TAR brings further accuracy gains alongside a moderate increase in search rate to 75.92% and 78.97%, respectively.",
+   "Relative to the Base models, TAR improves average accuracy by 30.15% and 21.86%, achieving the highest overall accuracy on Qwen3.5-35B-A3B and coming within 0.05% of the best on Qwen3.5-9B."
+  ]
  }
 }

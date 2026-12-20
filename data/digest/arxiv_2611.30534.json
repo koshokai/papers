@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "异步执行策略匹配",
-  "core": "DelayOPSD 用同步教师监督延迟学生，使其模仿同步策略的行为",
-  "gain": "在延迟10步时，成功率从70.2%提高到78.7%",
+  "task": "异步执行下的视觉语言行动",
+  "core": "DelayOPSD 让异步执行的视觉语言行动模型模仿同步执行的模型",
+  "gain": "延迟为0.5秒时，延迟执行的成功率为78.7%，高于其他方法",
   "kind": "分析研究"
  },
  "about": {
@@ -67,5 +67,46 @@
    "https://arxiv.org/html/2611.30534v1/overview.png"
   ],
   "cap_zh": "DelayOPSD综述。(a) 同步执行会暂停机器人，直到每个动作块（H个动作）生成。异步执行则在推理的K步控制步骤（延迟K）期间继续执行已提交的动作p_t，因此从o_t生成的块在t+K时生效，此时观察已经是o_t+K。(b) 训练。(1) 学生从延迟回放和去噪的状态：它自己的延迟回放的第t步，以及它自己的第t步中间状态aor。(2) 从同步教师在这些状态上的蒸馏：学生看到o_t和已提交的动作p_t，而教师则是没有延迟的相同策略运行，看到o_t+K。两者都在aor处预测速度，v_S被训练来匹配v_T。"
+ },
+ "aid": "2611.30534",
+ "story": {
+  "task": "异步执行下的视觉语言行动",
+  "what": "DelayOPSD 让异步执行的视觉语言行动模型模仿同步执行的模型",
+  "claim": "作者认为异步执行的视觉语言行动模型在延迟执行时表现不佳，可以通过模仿同步执行的模型来改进",
+  "prior": "同步执行的模型在执行延迟时表现更好，异步执行的模型在执行延迟时表现较差",
+  "gap": "异步执行的模型在执行延迟时，其生成的动作与实际执行的动作不一致，导致性能下降",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "同步教师",
+    "d": "使用执行时的观察作为教师"
+   },
+   {
+    "h": "延迟学生",
+    "d": "使用早期帧和正在执行的动作作为观察"
+   },
+   {
+    "h": "匹配过程",
+    "d": "学生模仿教师的整个去噪过程"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LIBERO",
+    "d": "延迟为0.5秒时，延迟执行的成功率为78.7%，高于其他方法"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Flow-based vision-language-action (VLA) policies such as pi_0, pi_0.5 and SmolVLA generate action chunks, short sequences of future actions, by solving a flow ODE initialized with Gaussian noise. Generating each action chunk requires a forward pass of a large vision-language backbone and multiple denoising steps, taking tens to hundreds of milliseconds on a desktop GPU and even longer on edge or networked hardware. Under synchronous execution the robot stops while each chunk is generated, increasing task completion time and preventing the robot from reacting during generation. Asynchronous execution removes these pauses by generating the next chunk while the current chunk is being executed, making it essential for VLA deployment. However, asynchronous execution introduces a mismatch between the observation used for action generation and the state at which the generated actions are executed. While a new chunk is generated, the robot continues executing the committed actions of the current chunk for K control steps (the delay). Consequently, the new chunk generated from observation o_t is executed from step t+K, when the environment has already evolved to o_t+K, which was unseen by the policy during generation (Fig. 2a). Since flow-based policies trained with behavior cloning do not account for this mismatch, executing them asynchronously leads to a drop in task success rate, which becomes more pronounced as the delay increases (Fig. 3).",
+   "Existing remedies keep the new chunk consistent with the committed actions at inference time, predict the missing observation with an added module, or fine-tune the policy on demonstrations. While these approaches mitigate the effects of execution delay, our goal is to directly improve the delayed policy under its own execution dynamics."
+  ],
+  "exp": [
+   "The delay of 0.5 s equals the 10-step delay on LIBERO (20 Hz) and exceeds the median latency of inference-time RTC (412 ms).",
+   "For both models, collecting the buffer during training or adding a second round of the trained student’s rollouts gives no significant gain over collecting it once before training (Tab. 1d)."
+  ]
  }
 }
