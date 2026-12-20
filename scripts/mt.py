@@ -269,12 +269,12 @@ STORY_SYSTEM = """你是计算机视觉方向的研究员，给一位每天刷�
 字段：
 - task：研究的具体任务，4~14 字的名词短语，来自这篇论文本身。
 - kind：主要贡献是新模型或新算法 → 新方法；新数据集 → 数据集；评测基准 → 基准评测；实验分析、现象研究 → 分析研究；综述 → 综述。
-- what：这篇工作做了一件什么事，1~2 句话，30~70 字，外行也能听懂：输入什么、得到什么、靠什么关键办法。
-- claim：作者的核心主张或洞见，一句话，以「作者认为」开头，20~60 字。说出作者想让人相信的那个观点，而不是复述方法。
+- what：这篇工作做了一件什么事，1~2 句话，30~70 字，以方法名（或数据集名）开头，写成「方法名 + 动作」：输入什么、得到什么、靠什么关键办法。
+- claim：作者的核心主张，一句话，以「作者认为」开头，20~60 字。它是作者对这个问题本身的判断（什么才是真正的瓶颈、什么其实不需要、什么被前人忽视了、什么能力可以从哪里得到），不是复述「方法解决了问题」，尽量不出现方法名。
 - prior：前人通常怎么做这件事，1~2 句，30~80 字，原文点名的代表方法要写出来。原文没讲就输出空字符串。
 - gap：前人的做法卡在哪里、这篇因此解决了什么问题，1~2 句，30~80 字。
 - how：方法拆成 2~4 步，按数据流顺序。h 是步骤名（不超过 12 字，可带英文模块名），d 是 20~60 字的具体做法。
-- proof：实验怎样证明主张，1~3 条。h 是实验设置或数据集（不超过 16 字）；d 写结果和关键数字，以及这说明了什么（不超过 60 字）。原文没有数字就写定性结论，什么都没有就输出空列表。
+- proof：实验怎样证明主张，1~3 条，每条讲不同的实验。h 写具体的数据集名或实验名（如某数据集、消融实验、零样本测试），不要写「实验设置」「数据集1」这类空标题（不超过 16 字）；d 写结果和关键数字，以及这说明了什么（不超过 60 字）。原文没有数字就写定性结论，什么都没有就输出空列表。
 - hook：一句话记住这篇，不超过 24 字，像标签一样好记，抓住最反直觉或最关键的一点。"""
 
 _HD = {"type": "array", "items": {"type": "object", "properties": {"h": {"type": "string"}, "d": {"type": "string"}},
@@ -303,13 +303,20 @@ def _story_fix(g: dict, title: str, abstract: str) -> dict:
     out = {k: _s(g.get(k), n) for k, n in _SCUT.items()}
     out["kind"] = str(g.get("kind") or "新方法")
     out["what"] = _FILLER.sub("", out["what"]).lstrip("，, ")
+    m = re.match(r"\s*([A-Za-z][\w.+-]*(?:[ -][A-Z0-9][\w.+-]*)?)\s*:", title)
+    name = m.group(1) if m and len(m.group(1)) <= 24 else ""
+    if name and name.lower() not in out["what"].lower():
+        rest = re.sub(r"^.{0,10}?(?:方法|框架|模型|系统)[，,：:]\s*|^(?:新的|一种|一个|一套|新)?(?:方法|框架|模型|系统)?[，,：:]?\s*", "", out["what"])
+        out["what"] = f"{name} {rest}" if rest else out["what"]
     for k in ("how", "proof"):
         items = []
         for x in (g.get(k) or [])[:4 if k == "how" else 3]:
             if not isinstance(x, dict):
                 continue
             h, d = _s(x.get("h"), 20), _s(x.get("d"), 90)
-            if d and not _VAGUE.match(d):
+            if re.fullmatch(r"(?:实验|数据集|设置|实验设置|结果|步骤|定量结果|定性结果|方法)\s*\d*", h):
+                h = ""
+            if d and not _VAGUE.match(d) and all(d != y["d"] and d[:14] != y["d"][:14] for y in items):
                 items.append({"h": h, "d": d})
         out[k] = items
     if out["claim"] and not out["claim"].startswith("作者"):
