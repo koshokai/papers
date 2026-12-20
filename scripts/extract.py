@@ -199,6 +199,42 @@ def limitations(secs: list[dict]) -> list[str]:
     return out[:3]
 
 
+_PRIOR = re.compile(r"\b(however|existing|prior|previous|current(?:ly)?|conventional|typical(?:ly)?|most (?:methods|approaches|works)|"
+                    r"limitation|fail|struggle|suffer|challeng|bottleneck|unlike|in contrast|"
+                    r"key (?:idea|insight|observation)|we (?:argue|observe|hypothesi[sz]e|find|show|claim|posit|identify|reveal))", re.I)
+EXPER = re.compile(r"\b(experiments?|evaluation|results?|comparisons?|benchmarks?)\b")
+_RESULT = re.compile(r"\b(outperform|surpass|improv|achiev|state-of-the-art|sota|gain|reduc|better|faster|exceed|beats?)\w*", re.I)
+
+
+def intro_bits(secs: list[dict], limit: int = 1800) -> list[str]:
+    """引言里讲「前人怎么做、卡在哪、作者的观点」的段落（第一段 + 带转折/批评/主张词的段落）。"""
+    i = find(secs, INTRO)
+    if i is None:
+        return []
+    paras = [clean(p) for s in _section_body(secs, i) for p in s["paras"] if not p.startswith("- ") and len(p.split()) > 15]
+    if not paras:
+        return []
+    keep = [paras[0]] + [p for p in paras[1:] if _PRIOR.search(p) and not CONTRIB_LEAD.search(p)]
+    return cap_len(keep, limit)
+
+
+def exp_bits(secs: list[dict], limit: int = 900) -> list[str]:
+    """实验章节里带数字的结论句（和谁比、好多少）。"""
+    i = find(secs, EXPER, re.compile(r"\bsetup|implementation|related"))
+    if i is None:
+        return []
+    out, n = [], 0
+    for s in _section_body(secs, i):
+        for p in s["paras"]:
+            for x in sentences(clean(p.lstrip("- "))):
+                if re.search(r"\d", x) and _RESULT.search(x) and 40 < len(x) < 400:
+                    if n + len(x) > limit:
+                        return out
+                    out.append(x)
+                    n += len(x) + 1
+    return out
+
+
 def one_liner(abstract: str) -> str:
     """摘要里说「我们提出了什么」的那一句。"""
     ss = sentences(clean(abstract))
@@ -228,6 +264,8 @@ def extract(text: str, abstract: str) -> dict:
         "method": method(secs) if secs else {},
         "concl": conclusion(secs) if secs else [],
         "limits": limitations(secs) if secs else [],
+        "intro": intro_bits(secs) if secs else [],
+        "exp": exp_bits(secs) if secs else [],
     }
 
 

@@ -609,7 +609,7 @@ def annotate(doc: dict, digests: dict):
     n = 0
     for p in doc["papers"]:
         d = digests.get(p["id"]) or by_title.get(norm_title(p["t"]))
-        for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt", "az", "task", "gn", "kd", "lt"):
+        for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt", "az", "task", "gn", "kd", "lt", "hk"):
             p.pop(k, None)
         if not d:
             continue
@@ -624,6 +624,8 @@ def annotate(doc: dict, digests: dict):
             p["about"] = g.get("core") or (d.get("about") or {}).get("zh", "")
             if g.get("task"):
                 p["task"] = g["task"]
+            if (d.get("story") or {}).get("hook"):
+                p["hk"] = d["story"]["hook"]
             if g.get("gain"):
                 p["gn"] = g["gain"]  # 亮点和中文摘要一起放在 data/abz/，按需加载
             if g.get("kind") and g["kind"] != "新方法":
@@ -636,7 +638,7 @@ def annotate(doc: dict, digests: dict):
             if d.get("fig"):
                 p["fg"] = 1
             if not p["about"]:
-                for k in ("cat", "about", "innov", "dg", "mt", "fg", "az", "task", "gn", "kd", "lt"):
+                for k in ("cat", "about", "innov", "dg", "mt", "fg", "az", "task", "gn", "kd", "lt", "hk"):
                     p.pop(k, None)
                 continue
             n += 1
@@ -678,6 +680,7 @@ def priority(p: dict, today: str) -> float:
 BCFG = config.BRIEF
 
 
+SV = 1  # 故事线版本：做了什么 → 主张 → 前人 → 问题 → 方法 → 实验证明
 GV = 1  # 速览规则版本：1 = 有「任务/核心/亮点」提炼、过滤公式表格碎片、残留英文重翻
 
 
@@ -720,8 +723,29 @@ def brief_texts(p: dict, pr: dict) -> tuple[dict, list[str]]:
         "limits": [slot(x) for x in ex["limits"]],
         "fig": slot(extract.clean((pr.get("fig") or {}).get("caption", "")), True),
         "teaser": slot(extract.clean((pr.get("teaser") or {}).get("caption", "")), True),
+        "ctx": {"intro": ex.get("intro", []), "exp": ex.get("exp", [])},
     }
     return plan, en
+
+
+def story_extra(ctx: dict, d: dict, limit: int = 3600) -> str:
+    """喂给模型的正文摘录（英文）：引言里的前人/问题/主张、贡献、方法开头、实验数字、结论。"""
+    en = lambda xs: " ".join(x["en"] if isinstance(x, dict) else x for x in xs or [])  # noqa: E731
+    m = d.get("method") or {}
+    parts = [("Introduction", " ".join(ctx.get("intro") or [])), ("Contributions", en(d.get("contrib"))),
+             ("Method", en(m.get("paras"))[:900]), ("Experiments", " ".join(ctx.get("exp") or [])),
+             ("Conclusion", en(d.get("concl"))[:600])]
+    out, n = [], 0
+    for k, v in parts:
+        v = v.strip()
+        if not v:
+            continue
+        v = v[: max(0, limit - n)]
+        if len(v) < 80:
+            break
+        out.append(f"[{k}] {v}")
+        n += len(v)
+    return "\n".join(out)
 
 
 def mt_model_name() -> str:
@@ -729,7 +753,7 @@ def mt_model_name() -> str:
     return t["gguf_file"].removesuffix(".gguf") if t["backend"] == "llm" else t["marian_model"]
 
 
-def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str], gist: dict) -> dict:
+def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str], gist: dict, story: dict | None = None) -> dict:
     bi = lambda i: {"en": en[i], "zh": zh[i]} if i is not None and zh[i] else None  # noqa: E731
     lst = lambda ids: [x for x in (bi(i) for i in ids) if x]  # noqa: E731
     rec = {
@@ -744,6 +768,12 @@ def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str], gi
         "concl": lst(plan["concl"]),
         "limits": lst(plan["limits"]),
     }
+    if story:
+        rec["story"], rec["sv"] = story, SV
+    if any(plan.get("ctx", {}).values()):
+        rec["ctx"] = plan["ctx"]
+    if pr.get("arxiv"):
+        rec["aid"] = pr["arxiv"]
     if pr.get("lite"):
         rec["lite"] = 1
     for key in ("fig", "teaser"):
@@ -755,10 +785,15 @@ def brief_record(p: dict, pr: dict, plan: dict, en: list[str], zh: list[str], gi
 
 
 def _with_gists(mt, chunk: list[dict], plans: list[tuple[dict, list[str]]]):
-    """翻译和提炼同时发给模型服务（服务端会排队），让 4 个并发槽一直有活干。"""
-    items = [(p["t"], p.get("ab") or plan.get("abs_en", "")) for p, (plan, _) in zip(chunk, plans)]
+    """翻译和故事线同时发给模型服务（服务端会排队），让 4 个并发槽一直有活干。"""
+    items = []
+    for p, (plan, en) in zip(chunk, plans):
+        d = {"contrib": [en[i] for i in plan["contrib"] if i is not None],
+             "method": {"paras": [en[i] for i in plan["method"]["paras"] if i is not None]},
+             "concl": [en[i] for i in plan["concl"] if i is not None]}
+        items.append((p["t"], p.get("ab") or plan.get("abs_en", ""), story_extra(plan.get("ctx") or {}, d)))
     with cf.ThreadPoolExecutor(1) as ex:
-        fut = ex.submit(mt.gists, items)
+        fut = ex.submit(mt.stories, items)
         zh_all = mt.translate_papers([en for _, en in plans])
         return zh_all, fut.result()
 
@@ -768,6 +803,16 @@ def show(rec: dict, pr: dict | None = None):
     log(f"-- {rec['t'][:90]}\n   来源 {rec['src']}  图 {(rec.get('fig') or {}).get('num')}  贡献点 {len(rec['contrib'])}  "
         f"方法段 {len(rec['method']['paras'])}  小节 {len(rec['method']['parts'])}  结论 {len(rec['concl'])}  局限 {len(rec['limits'])}")
     log(f"   [提炼] 〔{g.get('kind', '')}〕{g.get('task', '')} ｜ {g.get('core', '')} ｜ 亮点：{g.get('gain', '')}")
+    st = rec.get("story")
+    if st:
+        c = rec.get("ctx") or {}
+        log(f"   [故事线] 正文摘录：引言 {len(c.get('intro', []))} 段，实验 {len(c.get('exp', []))} 句")
+        for k, n in (("hook", "记住它"), ("what", "做了什么"), ("claim", "主张"), ("prior", "前人"), ("gap", "问题")):
+            log(f"     {n}：{st.get(k, '')}")
+        for x in st.get("how", []):
+            log(f"     方法·{x['h']}：{x['d']}")
+        for x in st.get("proof", []):
+            log(f"     证明·{x['h']}：{x['d']}")
     for x in rec["contrib"][:3]:
         log(f"   [贡献] {x['en'][:140]}\n          {x['zh'][:110]}")
     for x in rec["method"]["paras"][:1]:
@@ -813,7 +858,7 @@ def run_brief(doc: dict, todo: list[dict], dry_run: int, t_end: float, searches:
             if (en and not any(zh)) or not g:
                 log("   翻译失败，跳过：", p["t"][:60])
                 continue
-            rec = brief_record(p, pr, plan, en, zh, g)
+            rec = brief_record(p, pr, plan, en, zh, mt.story_gist(g), g)
             stats[pr["source"]] = stats.get(pr["source"], 0) + 1
             if dry_run:
                 show(rec, pr)
@@ -904,6 +949,74 @@ def run_fix(papers: dict, olds: list[dict], dry_run: int, t_end: float) -> int:
     return done
 
 
+_AID = re.compile(r"arxiv\.org/(?:html|abs|pdf)/(\d{4}\.\d{4,5})")
+
+
+def aid_of(d: dict, p: dict) -> str | None:
+    if d.get("aid"):
+        return d["aid"]
+    for u in [(p.get("l") or {}).get("arxiv", "")] + [i for k in ("fig", "teaser") for i in ((d.get(k) or {}).get("imgs") or [])]:
+        m = _AID.search(u or "")
+        if m:
+            return m.group(1)
+    return None
+
+
+def story_ctx(d: dict, p: dict) -> dict:
+    """旧速览没存引言/实验摘录：有 arXiv 版就重新取一次 HTML 正文（不重新截图）。"""
+    if "ctx" in d or d.get("src") == "abstract":
+        return d.get("ctx") or {}
+    aid = aid_of(d, p)
+    ctx = {"intro": [], "exp": []}
+    if aid:
+        try:
+            r = fetch_arxiv_html(aid)
+            if r and len(r[0]) > 3000:
+                secs = extract.sections(r[0])
+                ctx = {"intro": extract.intro_bits(secs), "exp": extract.exp_bits(secs)}
+                d["aid"] = aid
+        except Exception as e:  # noqa: BLE001
+            log("   arXiv 正文获取失败：", aid, str(e)[:80])
+    d["ctx"] = ctx
+    return ctx
+
+
+def run_story(papers: dict, olds: list[dict], dry_run: int, t_end: float) -> int:
+    """已有速览补「故事线」：做了什么 → 主张 → 前人 → 问题 → 方法 → 实验证明。"""
+    import mt
+
+    done = 0
+    step = 8
+    for k in range(0, len(olds), step):
+        if time.time() > t_end:
+            log(f"   到达时间上限，本次补了 {done} 篇故事线")
+            break
+        chunk = olds[k:k + step]
+        t0 = time.time()
+        with cf.ThreadPoolExecutor(BCFG["workers"]) as ex:
+            ctxs = list(ex.map(lambda d: story_ctx(d, papers.get(d["id"]) or {}), chunk))
+        items = [(d["t"], (papers.get(d["id"]) or {}).get("ab") or (d.get("about") or {}).get("en", ""),
+                  story_extra(c, d)) for d, c in zip(chunk, ctxs)]
+        t1 = time.time()
+        sts = mt.stories(items)
+        for d, st in zip(chunk, sts):
+            if not st:
+                continue
+            d["story"], d["sv"] = st, SV
+            d["gist"] = mt.story_gist(st)
+            c = d.pop("ctx", None) or {}
+            if c.get("intro") or c.get("exp"):
+                d["ctx"] = c
+            fn = d.pop("_file")
+            if dry_run:
+                show(d)
+            else:
+                save_json(os.path.join(DIGEST_DIR, fn), d, indent=1)
+            done += 1
+        log(f"   故事线 {done}/{len(olds)}（取正文 {t1 - t0:.0f}s，生成 {time.time() - t1:.0f}s）\n      模型请求 {mt.stats_line()}")
+    return done
+
+
 def clean_figs(digests: dict):
     """删掉已经没有任何解读在用的截图（待取回批次里的保留）。"""
     used = {img for d in digests.values() for k in ("fig", "teaser") for img in (d.get(k) or {}).get("imgs", [])}
@@ -930,18 +1043,21 @@ def free_run(doc: dict, digests: dict, args):
     pri = lambda p: priority(p, today)  # noqa: E731
 
     olds = [d for d in digests.values() if d.get("ver") == "mt" and d.get("gv") != GV and mine(d["id"])]
+    nost = [d for d in digests.values() if d.get("ver") == "mt" and d.get("sv") != SV and d.get("gv") == GV and mine(d["id"])]
+    nost.sort(key=lambda d: pri(papers[d["id"]]) if d["id"] in papers else -1, reverse=True)
     olds.sort(key=lambda d: pri(papers[d["id"]]) if d["id"] in papers else -1, reverse=True)
     new = [p for p in doc["papers"] if p["id"] not in digests and norm_title(p["t"]) not in titles_done and mine(p["id"])]
     new.sort(key=pri, reverse=True)
     ups = [papers[d["id"]] for d in digests.values() if d.get("lite") and d["id"] in papers and mine(d["id"])]
     ups.sort(key=pri, reverse=True)
     log(f"== 免费速览{' 分片 ' + args.shard if args.shard else ''}：旧速览待补 {len(olds)}，没有速览 {len(new)}，"
-        f"轻量待升级 {len(ups)}（已有 {len(digests)} 篇）")
+        f"轻量待升级 {len(ups)}，待写故事线 {len(nost)}（已有 {len(digests)} 篇）")
 
     if args.dry_run:  # 测试：会议论文（按标题找全文）和 arXiv 各一半做完整速览，再补 3 篇旧速览
         a = [p for p in new if p["l"].get("arxiv")][: (args.dry_run + 1) // 2]
         b = [p for p in new if not p["l"].get("arxiv") and p["src"] != "arxiv"][: args.dry_run // 2]
         new, ups, olds = [], a + b, olds[:3]
+        nost = nost[: args.dry_run]
     if args.minutes:
         BCFG["time_budget_min"] = args.minutes
     if config.TRANSLATE["backend"] == "llm" and not mt.wait_server():
@@ -955,6 +1071,8 @@ def free_run(doc: dict, digests: dict, args):
         run_fix(papers, olds, args.dry_run, t_end)
     if new and time.time() < t_end:
         run_brief(doc, new[: args.limit or BCFG["per_run"]], args.dry_run, t_end, 0, lite=True)
+    if nost and time.time() < t_end:
+        run_story(papers, nost, args.dry_run, t_end)
     if ups and time.time() < t_end:
         run_brief(doc, ups[: args.limit or BCFG["per_run"]], args.dry_run, t_end, searches)
     if args.dry_run or shard is not None:

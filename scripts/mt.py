@@ -107,7 +107,7 @@ def _chat(messages, schema=None, max_tokens=3000, timeout=600):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         res = json.loads(r.read())
     tm = res.get("timings") or {}
-    kind = "gist" if schema is GIST_SCHEMA else "titles" if schema else "one" if len(messages) == 2 else "retry"
+    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "titles" if schema else "one" if len(messages) == 2 else "retry"
     with _LOCK:
         st = STATS.setdefault(kind, [0, 0, 0, 0.0])
         st[0] += 1
@@ -258,6 +258,102 @@ def gist_one(title: str, abstract: str) -> dict:
             if len(leftovers(g["core"] + g["task"])) <= 1:
                 return g
     return last
+
+
+STORY_SYSTEM = """你是计算机视觉方向的研究员，给一位每天刷论文的读者写「论文故事线」笔记。读者习惯按这个顺序抓住一篇论文：
+做了什么 → 作者主张什么 → 前人怎么做 → 前人卡在哪、这篇解决了什么 → 具体方法 → 实验怎么证明主张。
+规则：
+- 只依据给出的标题、摘要和正文摘录。原文没提到的，输出空字符串或空列表，绝不编造方法名、数字和结论。
+- 用简体中文写。方法名、模型名、数据集名、指标名保留英文原样，其余不要夹英文单词。
+- 每句话都要有具体内容。不要写「本文」「我们」「该方法」开头的套话，不要写「具有重要意义」「取得了优异的性能」这类空话。
+字段：
+- task：研究的具体任务，4~14 字的名词短语，来自这篇论文本身。
+- kind：主要贡献是新模型或新算法 → 新方法；新数据集 → 数据集；评测基准 → 基准评测；实验分析、现象研究 → 分析研究；综述 → 综述。
+- what：这篇工作做了一件什么事，1~2 句话，30~70 字，外行也能听懂：输入什么、得到什么、靠什么关键办法。
+- claim：作者的核心主张或洞见，一句话，以「作者认为」开头，20~60 字。说出作者想让人相信的那个观点，而不是复述方法。
+- prior：前人通常怎么做这件事，1~2 句，30~80 字，原文点名的代表方法要写出来。原文没讲就输出空字符串。
+- gap：前人的做法卡在哪里、这篇因此解决了什么问题，1~2 句，30~80 字。
+- how：方法拆成 2~4 步，按数据流顺序。h 是步骤名（不超过 12 字，可带英文模块名），d 是 20~60 字的具体做法。
+- proof：实验怎样证明主张，1~3 条。h 是实验设置或数据集（不超过 16 字）；d 写结果和关键数字，以及这说明了什么（不超过 60 字）。原文没有数字就写定性结论，什么都没有就输出空列表。
+- hook：一句话记住这篇，不超过 24 字，像标签一样好记，抓住最反直觉或最关键的一点。"""
+
+_HD = {"type": "array", "items": {"type": "object", "properties": {"h": {"type": "string"}, "d": {"type": "string"}},
+                                  "required": ["h", "d"]}}
+STORY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "task": {"type": "string"},
+        "kind": {"type": "string", "enum": ["新方法", "数据集", "基准评测", "分析研究", "综述"]},
+        "what": {"type": "string"}, "claim": {"type": "string"}, "prior": {"type": "string"}, "gap": {"type": "string"},
+        "how": _HD, "proof": _HD, "hook": {"type": "string"},
+    },
+    "required": ["task", "kind", "what", "claim", "prior", "gap", "how", "proof", "hook"],
+}
+_SCUT = {"task": 20, "what": 110, "claim": 90, "prior": 120, "gap": 120, "hook": 34}
+_VAGUE = re.compile(r"^(?:无|暂无|未提及|原文未提及|未知|不详|N/?A|none)[。.]?$", re.I)
+
+
+def _s(x, n=None) -> str:
+    t = _post(str(x or "").strip()).strip("。 ")
+    t = "" if _VAGUE.match(t) else t
+    return _cut(t, n) if n else t
+
+
+def _story_fix(g: dict, title: str, abstract: str) -> dict:
+    out = {k: _s(g.get(k), n) for k, n in _SCUT.items()}
+    out["kind"] = str(g.get("kind") or "新方法")
+    out["what"] = _FILLER.sub("", out["what"]).lstrip("，, ")
+    for k in ("how", "proof"):
+        items = []
+        for x in (g.get(k) or [])[:4 if k == "how" else 3]:
+            if not isinstance(x, dict):
+                continue
+            h, d = _s(x.get("h"), 20), _s(x.get("d"), 90)
+            if d and not _VAGUE.match(d):
+                items.append({"h": h, "d": d})
+        out[k] = items
+    if out["claim"] and not out["claim"].startswith("作者"):
+        out["claim"] = "作者认为" + out["claim"].lstrip("，,：:")
+    if re.search(r"bench|arena", title, re.I) and out["kind"] in ("新方法", "分析研究"):
+        out["kind"] = "基准评测"
+    elif out["kind"] == "分析研究" and re.search(r"\b(?:introduce|present|release|construct|build|curate)\w*\b[^.]{0,80}\bdataset", abstract, re.I):
+        out["kind"] = "数据集"
+    return out
+
+
+def story_one(title: str, abstract: str, extra: str = "") -> dict:
+    """标题 + 摘要（+ 引言/实验摘录）→ 故事线 {task, kind, what, claim, prior, gap, how, proof, hook}。"""
+    if not abstract:
+        return {}
+    user = f"标题：{title}\n\n摘要：{abstract}" + (f"\n\n正文摘录：\n{extra}" if extra else "")
+    best, best_bad = {}, 1e9
+    for _ in range(2):
+        try:
+            g = json.loads(_chat([{"role": "system", "content": STORY_SYSTEM}, {"role": "user", "content": user}],
+                                 schema=STORY_SCHEMA, max_tokens=1000))
+        except Exception:  # noqa: BLE001
+            continue
+        g = _story_fix(g, title, abstract)
+        if not g["what"]:
+            continue
+        txt = " ".join([g[k] for k in ("task", "what", "claim", "prior", "gap", "hook")] + [x["d"] for x in g["how"] + g["proof"]])
+        bad = len(leftovers(txt)) + (0 if g["how"] else 3) + (0 if g["claim"] else 2)
+        if bad < best_bad:
+            best, best_bad = g, bad
+        if bad <= 1:
+            break
+    return best
+
+
+def story_gist(st: dict) -> dict:
+    """旧版「提炼」字段由故事线派生（卡片和旧页面继续可用）。"""
+    gain = next((x["d"] for x in st.get("proof", []) if re.search(r"\d", x["d"])), "")
+    return {"task": st.get("task", ""), "core": st.get("what", ""), "gain": _cut(gain, 60), "kind": st.get("kind", "新方法")}
+
+
+def stories(items: list[tuple[str, str, str]]) -> list[dict]:
+    with cf.ThreadPoolExecutor(CFG.get("parallel", 2)) as ex:
+        return list(ex.map(lambda x: story_one(*x), items))
 
 
 def gists(items: list[tuple[str, str]]) -> list[dict]:
