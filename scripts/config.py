@@ -189,8 +189,9 @@ BRIEF = {
 }
 TRANSLATE = {
     "backend": "llm",             # llm = 开源小模型 Qwen（翻得好，慢一些）；marian = opus-mt（快，术语常翻错）
-    "gguf_repo": "Qwen/Qwen2.5-3B-Instruct-GGUF",
-    "gguf_file": "qwen2.5-3b-instruct-q4_k_m.gguf",
+    # 2026-12 从 Qwen2.5-3B 换成 Qwen3-4B-Instruct-2507（不带思考模式），故事线的「主张」写得更准；慢约 1.3 倍
+    "gguf_repo": "unsloth/Qwen3-4B-Instruct-2507-GGUF",
+    "gguf_file": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
     "parallel": 4,                # 同时翻几篇（llama-server 的并行槽位数）
     "marian_model": "Helsinki-NLP/opus-mt-en-zh",
 }

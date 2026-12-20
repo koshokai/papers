@@ -107,7 +107,7 @@ def _chat(messages, schema=None, max_tokens=3000, timeout=600):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         res = json.loads(r.read())
     tm = res.get("timings") or {}
-    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "titles" if schema else "one" if len(messages) == 2 else "retry"
+    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "claim" if messages[0]["content"] is CLAIM_SYSTEM else "titles" if schema else "one" if len(messages) == 2 else "retry"
     with _LOCK:
         st = STATS.setdefault(kind, [0, 0, 0, 0.0])
         st[0] += 1
@@ -223,9 +223,15 @@ _CUT = {"task": 20, "core": 80, "gain": 60}
 def _cut(t: str, n: int) -> str:
     if len(t) <= n:
         return t
-    t = t[:n]
+    full, t = t, t[:n]
     k = max(t.rfind(c) for c in "，；、,;")
-    return t[:k] if k > n // 2 else t
+    if k > n // 2:
+        return t[:k]
+    if re.match(r"[A-Za-z0-9]", full[n]) and re.search(r"[A-Za-z0-9]$", t):  # 别把英文单词切成两半
+        m = re.search(r"[^A-Za-z0-9-]+[A-Za-z0-9-]*$", t)
+        if m and m.start() >= 3:
+            return t[:m.start()].rstrip(" -")
+    return t
 
 
 _FILLER = re.compile(r"^(?:本文|本研究|该论文|这篇论文|我们|作者)?(?:中)?[，,]?\s*(?:提出了?|介绍了?|设计了?|开发了?|构建了?)(?:一种|一个|一套)?(?:名为|叫做)?")
@@ -270,7 +276,7 @@ STORY_SYSTEM = """你是计算机视觉方向的研究员，给一位每天刷�
 - task：研究的具体任务，4~14 字的名词短语，来自这篇论文本身。
 - kind：主要贡献是新模型或新算法 → 新方法；新数据集 → 数据集；评测基准 → 基准评测；实验分析、现象研究 → 分析研究；综述 → 综述。
 - what：这篇工作做了一件什么事，1~2 句话，30~70 字。句子的主语就是论文里的方法名或数据集名，接着说它用什么关键办法、把什么变成了什么。
-- claim：作者的核心主张，一句话，以「作者认为」开头，20~60 字。它是作者对这个问题本身的判断（什么才是真正的瓶颈、什么其实不需要、什么被前人忽视了、什么能力可以从哪里得到），不是复述「方法解决了问题」，尽量不出现方法名。
+- claim：作者的核心主张，一句话，以「作者认为」开头，20~60 字。它是作者对这个问题本身的判断：什么才是真正的瓶颈、什么其实不需要、什么被前人忽视了、什么能力可以从哪里得到。不能出现方法名，不能写「解决了」「提出了」「有效」「优于」——那是结果，不是主张。
 - prior：前人通常怎么做这件事，1~2 句，30~80 字，原文点名的代表方法要写出来。原文没讲就输出空字符串。
 - gap：前人的做法卡在哪里、这篇因此解决了什么问题，1~2 句，30~80 字。
 - how：方法拆成 2~4 步，按数据流顺序。h 是步骤名（不超过 12 字，可带英文模块名），d 是 20~60 字的具体做法。
@@ -320,7 +326,7 @@ def _story_fix(g: dict, title: str, abstract: str) -> dict:
         for x in (g.get(k) or [])[:4 if k == "how" else 3]:
             if not isinstance(x, dict):
                 continue
-            h, d = _s(x.get("h"), 20), _s(x.get("d"), 90)
+            h, d = _s(x.get("h"), 26), _s(x.get("d"), 90)
             if re.fullmatch(r"(?:实验|数据集|设置|实验设置|结果|步骤|定量结果|定性结果|方法)\s*\d*", h):
                 h = ""
             if d and not _VAGUE.match(d) and all(d != y["d"] and d[:14] != y["d"][:14] for y in items):
@@ -333,6 +339,46 @@ def _story_fix(g: dict, title: str, abstract: str) -> dict:
     elif out["kind"] == "分析研究" and re.search(r"\b(?:introduce|present|release|construct|build|curate)\w*\b[^.]{0,80}\bdataset", abstract, re.I):
         out["kind"] = "数据集"
     return out
+
+
+_CLAIM_BAD = re.compile(r"解决了?|能(?:够)?(?:有效)?解决|提出了?|实现了?|揭示了?|有效(?:地)?(?:提升|提高|改善|解决)|优于|显著(?:提升|提高)|表现(?:出色|优异)|通过.{0,20}(?:实现|提升)")
+CLAIM_SYSTEM = """你是计算机视觉研究员。读下面的论文信息，用一句话写出作者的核心主张。
+要求：以「作者认为」开头，20~60 字，简体中文；写作者对这个研究问题本身的判断或洞见——例如真正的瓶颈在哪里、哪种常见做法其实不必要、前人忽视了什么因素、某种能力可以从哪里获得。
+禁止：出现方法名；写「解决了」「提出了」「实现了」「有效」「优于」「显著提升」这类描述结果的词；复述摘要的第一句。
+只输出这一句话。"""
+
+
+def claim_bad(claim: str, title: str, what: str = "") -> bool:
+    """主张是不是在复述「方法解决了问题」：带方法名，或带「解决了 / 优于」之类的结果词。"""
+    if not claim:
+        return True
+    names = set()
+    m = re.match(r"\s*([A-Za-z][\w.+-]*(?:[ -][A-Z0-9][\w.+-]*)?)\s*:", title)
+    if m:
+        names.add(m.group(1))
+    m = re.match(r"\s*([A-Za-z][\w.+-]{2,})", what)
+    if m and re.search(r"[A-Z].*[A-Z]|\d", m.group(1)):
+        names.add(m.group(1))
+    body = claim.removeprefix("作者认为")
+    return bool(_CLAIM_BAD.search(body)) or any(n.lower() in body.lower() for n in names) or len(body) < 10
+
+
+def claim_one(title: str, abstract: str, g: dict) -> str:
+    """单独再问一次主张（第一次写成了「方法解决了问题」时用）。"""
+    user = (f"标题：{title}\n\n摘要：{abstract}\n\n前人做法：{g.get('prior', '')}\n前人卡在：{g.get('gap', '')}")
+    best = ""
+    for _ in range(2):
+        try:
+            c = _s(_chat([{"role": "system", "content": CLAIM_SYSTEM}, {"role": "user", "content": user}],
+                         max_tokens=120).splitlines()[0].strip("「」\"' "), 90)
+        except Exception:  # noqa: BLE001
+            continue
+        if c and not c.startswith("作者"):
+            c = "作者认为" + c.lstrip("，,：:")
+        if c and not claim_bad(c, title, g.get("what", "")):
+            return c
+        best = best or c
+    return ""
 
 
 def story_one(title: str, abstract: str, extra: str = "") -> dict:
@@ -351,11 +397,13 @@ def story_one(title: str, abstract: str, extra: str = "") -> dict:
         if not g["what"]:
             continue
         txt = " ".join([g[k] for k in ("task", "what", "claim", "prior", "gap", "hook")] + [x["d"] for x in g["how"] + g["proof"]])
-        bad = len(leftovers(txt)) + (0 if g["how"] else 3) + (0 if g["claim"] else 2)
+        bad = len(leftovers(txt)) + (0 if g["how"] else 3) + (2 if claim_bad(g["claim"], title, g["what"]) else 0)
         if bad < best_bad:
             best, best_bad = g, bad
         if bad <= 1:
             break
+    if best and claim_bad(best["claim"], title, best["what"]):
+        best["claim"] = claim_one(title, abstract, best)  # 再写不好就留空：页面不显示这一步，也不给读者看复述
     return best
 
 
