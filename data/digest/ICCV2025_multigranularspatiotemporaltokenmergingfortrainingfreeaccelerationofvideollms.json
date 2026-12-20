@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "STTM 用多粒度空间合并和定向时间合并实现，减少时空冗余",
-  "gain": "50% token预算下保持99%准确率，降低推理延迟",
+  "task": "视频语言模型加速",
+  "core": "新的视频时空令牌合并方法，以减少视频语言模型中的冗余视觉令牌",
+  "gain": "在72B模型下，50%和30%预算下分别提高1.1%和0.5%，速度提升3.1倍和4.5倍",
   "kind": "分析研究"
  },
  "about": {
@@ -62,5 +62,57 @@
    "https://arxiv.org/html/2507.07990v1/overview_sttm_v1.5.png"
   ],
   "cap_zh": "(左) 我们的时空令牌合并方法是一个无需训练的插件模块，能够生成时空多粒度的令牌。(中) 在步骤1中，基于空间邻域对令牌进行合并，即在一个2D网格内的相似令牌被组合成一个单一的令牌。(右) 在步骤2中，进一步沿着时间维度对时空多粒度的令牌进行合并，即在帧间相似的令牌被整合到它们最早出现的帧中。箭头表示令牌合并的方向。绿色线条表示一帧内的合并，而粉红色线条表示两帧内的合并。图例中的比例和令牌数量仅用于说明。"
+ },
+ "aid": "2507.07990",
+ "story": {
+  "task": "视频语言模型加速",
+  "what": "新的视频时空令牌合并方法，以减少视频语言模型中的冗余视觉令牌",
+  "claim": "作者认为视频中的时空冗余可以被有效利用",
+  "prior": "前人通常忽略视频数据中的时空局部冗余，仅关注查询感知的令牌减少方法",
+  "gap": "前人方法无法充分利用视频的时空连续性，导致冗余视觉令牌无法减少",
+  "kind": "分析研究",
+  "hook": "时空冗余可被有效减少，实现高效视频语言模型",
+  "how": [
+   {
+    "h": "帧转换",
+    "d": "将帧转换为多粒度空间令牌，使用基于四叉树结构的粗细搜索算法"
+   },
+   {
+    "h": "时空合并",
+    "d": "在时间维度上进行多粒度定向配对合并"
+   },
+   {
+    "h": "单次操作",
+    "d": "作为单次操作插入到LSTM的早期层"
+   }
+  ],
+  "proof": [
+   {
+    "h": "VNBench",
+    "d": "在72B模型下，50%和30%预算下分别提高1.1%和0.5%，速度提升3.1倍和4.5倍"
+   },
+   {
+    "h": "LLaVA-OneVision",
+    "d": "在OneVision基准下，减少30%预算下提高1.1%的准确率，速度提升3.1倍"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Integrating visual understanding capabilities into Large Language Models (LLMs) has led to significant advances in multimodal systems. However, Video LLMs, which extend these capabilities to video understanding, face unique computational challenges due to the inherently large number of visual tokens required to represent spatio-temporal information.",
+   "Long latency remains a key bottleneck for deploying video LLMs. Attention FLOPs still scale quadratically with token count, and long video contexts must be processed in full to pre-fill Key-Value (KV) states before answering any question. In practice (e.g., Gemini), KV states for the video are cached to avoid recomputation for subsequent queries, supporting efficient multi-turn querying over a shared video context. However, existing training-free token reduction methods, which avoid the overhead of retraining, overlook this scenario and instead focus on query-aware strategies that discard video tokens based on attention scores between the video and the query, without preserving KV cache reusability.",
+   "Designing a query-agnostic token reduction method is essential for enabling KV cache reuse, but it is challenging due to the lack of signals to guide token selection. VideoMAE demonstrates that videos can be reconstructed from a lower token ratio than images, highlighting the inherently redundant nature of video content due to its spatio-temporal continuity. However, existing training-free token reduction methods do not explicitly leverage this spatio-temporal structure. To address this, we propose a novel spatio-temporal token merging method, named STTM, which is applied at an early layer of the LLM.",
+   "Extending spatial merging to the spatio-temporal domain is not trivial, due to varying spatial granularities across frames."
+  ],
+  "exp": [
+   "We sample video frames at 1 FPS, but uniformly sample frames if a video exceeds the maximum frame limit.",
+   "Our method outperforms both query-aware and query-agnostic methods on average across benchmarks (Tab. 1).",
+   "We also evaluate our method with LLaVA-OneVision (Tab. 2) and Qwen2VL (Tab. 4), and it continues to outperform other methods on both MLLMs.",
+   "Notably, it even improves accuracy while using fewer tokens (under both 50% and 30% budgets).",
+   "We observe accuracy improvements of 1.1% and 0.5%, along with 3.1 ×and 4.5 ×speed-ups, for OneVision and Qwen2VL, respectively.",
+   "Qwen2VL consumes more visual tokens than LLaVA-based models, resulting in a greater latency reduction due to the quadratic complexity of attention.",
+   "Our method continues to outperform other methods on the 72B LLM under both 50% and 30% token budgets (Tab. 4)."
+  ]
  }
 }

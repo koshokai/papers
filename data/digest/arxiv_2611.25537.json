@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频令牌修剪",
-  "core": "Query-agnostic vs. Query-conditioned pruning methods",
-  "gain": "结构化查询修剪优于查询无关修剪",
+  "task": "视频语言模型中的视觉令牌修剪",
+  "core": "并比较了21种不同的预LLM视频令牌选择方法，包括浅层查询条件化、结构化查询条件化和整体策略",
+  "gain": "在80%修剪下，整体帕累托方法（65.0%）明显优于浅层条件化方法（FlashVLM 57.9%",
   "kind": "分析研究"
  },
  "about": {
@@ -83,5 +83,54 @@
    "https://arxiv.org/html/2611.25537v1/Figures/overview_cropped.png"
   ],
   "cap_zh": "结构化查询修剪概述。给定一个用户查询，系统首先（1）进行事前查询分解以提取语义锚点（实体、动作）和任务策略，然后（2）计算结合内在视觉显著性和查询衍生语义相关性的融合重要性评分。将令牌进行排序，并保留排名前 k 的令牌供LLM生成。混合帕累托策略同时优化语义相关性和视觉多样性。"
+ },
+ "aid": "2611.25537",
+ "story": {
+  "task": "视频语言模型中的视觉令牌修剪",
+  "what": "并比较了21种不同的预LLM视频令牌选择方法，包括浅层查询条件化、结构化查询条件化和整体策略",
+  "claim": "作者认为查询信息在视频令牌修剪中具有重要作用，但不一定需要结构化分解",
+  "prior": "前人通常使用帧级相似性、跨模态余弦对齐或学习的选器来过滤令牌",
+  "gap": "直接与查询对齐的令牌选择方法在准确性上表现不佳，而基于查询分解的令牌选择方法避免了这种失败",
+  "kind": "分析研究",
+  "hook": "基于查询分解的结构化令牌选择优于直接对齐查询",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "使用Qwen-3-VL骨干网络，固定令牌预算和解码设置"
+   },
+   {
+    "h": "分解查询",
+    "d": "将问题分解为语义锚点，引入结构化查询修剪"
+   },
+   {
+    "h": "选择令牌",
+    "d": "基于查询分解的锚点进行选择，结合锚点相关性和查询无关的视觉多样性"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Video-MME",
+    "d": "在80%修剪下，整体帕累托方法（65.0%）明显优于浅层条件化方法（FlashVLM 57.9%，FlexSelect 60.8%"
+   },
+   {
+    "h": "LongVideoBench",
+    "d": "在10%保留下，结构化选择方法在4.1至4.8分之间提高，甚至超过查询无关的PruneVid"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video-LLMs pair a visual encoder with an LLM to answer questions about video, and the sheer number of visual tokens is a primary bottleneck: self-attention scales quadratically with token count; efficient variants such as FlashAttention reduce only the constant factor; and long videos inflate the KV cache and induce the “attention sink” phenomenon, which dilutes answer quality. This motivates high-ratio token pruning. Ante-hoc methods filter tokens before the LLM, using frame-level similarity, cross-modal cosine alignment, or learned selectors. Intra-LLM methods prune across layers using attention scores or KV-cache compression. More recent work adds diversity-driven selection, spatiotemporal merging, and position-aware pruning.",
+   "Our analysis asks four questions: (RQ1) When does query information help, across budgets, task types, and video lengths? (RQ2) Is shallow conditioning sufficient, or is structured decomposition necessary? (RQ3) How should structured relevance be combined with redundancy? (RQ4) Does a query-derived relevance signal transfer as a modular prior into other pruning algorithms? We address them in Sec. 3.1–3.4, respectively, with supporting analysis of the decomposition in Sec. 3.5 and efficiency in Sec. 3.6.",
+   "The results distinguish query access from effective query use. Direct alignment with the raw question can sharply reduce accuracy, whereas anchor-based relevance derived from query decomposition avoids this failure and produces a more stable relevance signal. Nevertheless, structured query conditioning does not dominate the full field: strong coverage- and position-aware selectors remain competitive or superior at many budgets.",
+   "A systematic analysis of when query information helps."
+  ],
+  "exp": [
+   "Against PruneVid, structured-query selection gains 2–5 points on MVBench (4.1 at 10% and 4.8 at 20%) and up to 4.9 points on LongVideoBench at 10% retention, where critical evidence appears only briefly amid large amounts of irrelevant content.",
+   "On LongVideoBench the effect is not specific to query use: even the query-agnostic PruneVid exceeds the full-token baseline from 15% retention (53.6–55.2%), and structured selection adds up to +4.9 points on top.",
+   "Structured-query selection outperforms PruneVid by 0.7–1.8 points across budgets on InternVL3, with the holistic Pareto selector strongest at moderate compression (20–30%).",
+   "As shown in Table 3, on Video-MME at 80% pruning, the holistic Pareto method (65.0%) clearly beats shallow conditioning (FlashVLM 57.9, FlexSelect 60.8, FastV 61.7) and position-aware or weak query-agnostic methods (IVC-Prune 61.2, GAP 61.5, TopV-Sinkhorn 54.5)."
+  ]
  }
 }

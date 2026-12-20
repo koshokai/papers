@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问题回答",
-  "core": "CAR 通过选择性覆盖和注意力重新分配减少输出偏移",
-  "gain": "在 VG 上提高 24 点",
+  "task": "视觉令牌修剪",
+  "core": "CAR框架通过选择覆盖和重新分配注意力，减少视觉令牌修剪引起的解码器输出偏移",
+  "gain": "CAR在视觉问题回答任务上保留了77.9%的原始模型性能，而最佳现有方法仅保留26.5%",
   "kind": "分析研究"
  },
  "about": {
@@ -67,5 +67,50 @@
    "https://arxiv.org/html/2611.29489v1/framework_final.png"
   ],
   "cap_zh": "概述。左图：加权覆盖选择（WCS）在LLM之前将N个视觉token减少到k个，通过ViT头h*选择的saliency w_i对覆盖进行加权；AR在每个解码器层中添加一个logit偏置b_j到保留的token。右下：贪婪选择在每一步都添加具有最大新覆盖的token；经过k步后，每个丢弃的token被分配给最相似的保留token，形成细胞C_j。右上：修剪降低图像的注意力份额σ，偏置恢复它，对基础和每细胞的限制均进行均匀处理。"
+ },
+ "aid": "2611.29489",
+ "story": {
+  "task": "视觉令牌修剪",
+  "what": "CAR框架通过选择覆盖和重新分配注意力，减少视觉令牌修剪引起的解码器输出偏移",
+  "claim": "作者认为视觉令牌修剪导致的解码器输出偏移可以通过选择覆盖和重新分配注意力来解决",
+  "prior": "现有方法主要通过视觉编码器侧修剪、LLM解码器侧修剪和两阶段修剪来减少视觉令牌数量，但这些方法在极端修剪下性能显著下降",
+  "gap": "现有方法在极端修剪下性能下降的原因是丢弃的令牌丢失了视觉信息，同时注意力分配给视觉令牌的比例下降",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "选择覆盖",
+    "d": "选择具有最高编码器头部标签的视觉令牌，以保持视觉信息的覆盖范围"
+   },
+   {
+    "h": "重新分配注意力",
+    "d": "通过闭形式的对数偏置重新分配丢弃令牌的注意力，以保持视觉令牌的注意力份额"
+   }
+  ],
+  "proof": [
+   {
+    "h": "VQA",
+    "d": "CAR在视觉问题回答任务上保留了77.9%的原始模型性能，而最佳现有方法仅保留26.5%"
+   },
+   {
+    "h": "VG",
+    "d": "CAR在视觉理解任务上提高了24分，而最佳现有方法仅提高了12分"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal large language models (MLLMs) have achieved strong performance on vision-language tasks such as visual question answering, visual grounding and video understanding. However, modern vision encoders represent a single image as hundreds to thousands of patch tokens, which dominate prefilling at a quadratic attention cost and hinder deployment under real-time or resource constraints. Visual token pruning therefore reduces this cost by retaining only a subset of the visual tokens while maximally preserving performance.",
+   "We categorize mainstream visual token pruning methods into three types based on their operational stage: Vision Encoder-Side Pruning, LLM Decoder-Side Pruning, and Two-Stage Pruning. These methods maintain their performance on Visual Question Answering (VQA) but degrade sharply on Visual Grounding (VG) under aggressive pruning. Figure 1(a) compares these pruning methods with two simple baselines, random sampling and average pooling, on the eight splits of RefCOCO, RefCOCO+ and RefCOCOg. Counterintuitively, these methods hold only a small advantage over the simple baselines. This observation raises a question: Why do existing pruning methods exhibit such significant performance degradation?",
+   "We find that this performance degradation stems not only from the loss of information carried by discarded tokens, but also from a drop in the visual attention share, the share of attention that the text allocates to the image. In the unpruned model, the visual attention share is highest in the intermediate layers (Figure 1(b)), consistent with the finding that these layers transfer question-relevant visual information into the text tokens."
+  ],
+  "exp": [
+   "Our CAR significantly outperforms other methods, retaining 77.9% of the original model’s performance.",
+   "Compared with the unpruned model, CAR reduces the prefill time by 1.96×and the end-to-end latency by 1.78×, and shrinks the KV cache by 7.8×.",
+   "Selection behaves the other way: unweighted coverage alone gains 8.0 points compared with random selection on VQA, and weighting it by the encoder saliency averaged over the heads adds 4.8.",
+   "Selecting the head with the probe improves both tasks, and the spatial kernel adds 4.3 points on grounding but costs 0.2 on VQA, so we apply it to grounding only.",
+   "Our bias leaves the selected tokens and their features unchanged and only restores their attention share, improving both selectors on both tasks, by 22.4 and 40.0 points on grounding."
+  ]
  }
 }

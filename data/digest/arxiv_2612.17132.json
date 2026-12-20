@@ -67,10 +67,52 @@
   "cap_zh": "WM4VLA概述。同步推理导致机器人执行停滞。尽管异步推理可以避免这些停滞，但它由于视觉过时而导致观察与执行之间出现错位。WM4VLA通过在VLA推理之前预测执行时间的观察来弥合这一错位。"
  },
  "gist": {
-  "task": "动作语言匹配",
-  "core": "WM4VLA 用世界模型预测执行时的观察，再用预测的观察计划下一个动作块",
-  "gain": "将推理延迟从4.18秒减少到31.3毫秒",
+  "task": "视觉语言行动控制",
+  "core": "WM4VLA框架，通过世界模型预测执行时间观察来缓解观察-执行错位",
+  "gain": "在Meta-World上，预测提高了成功率从47.56%到60.53%，恢复了64.4%的oracle收益",
   "kind": "新方法"
  },
- "gv": 1
+ "gv": 1,
+ "aid": "2612.17132",
+ "story": {
+  "task": "视觉语言行动控制",
+  "what": "WM4VLA框架，通过世界模型预测执行时间观察来缓解观察-执行错位",
+  "claim": "作者认为世界模型预测执行时间观察能有效缓解观察-执行错位",
+  "prior": "现有方法通过条件化于已执行动作或传递预期执行时间的本体感觉状态来减少时间差距",
+  "gap": "现有方法无法更新观察，只能更新对机器人的了解，而非实际看到的场景",
+  "kind": "新方法",
+  "hook": "世界模型预测执行时间观察缓解观察-执行错位",
+  "how": [
+   {
+    "h": "世界模型设计",
+    "d": "设计一个基于执行时间的条件世界模型，直接预测未来观察，无需生成中间帧"
+   },
+   {
+    "h": "加速方案",
+    "d": "通过端到端加速方案减少延迟，从4.18秒降至31.3毫秒"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Meta-World",
+    "d": "在Meta-World上，预测提高了成功率从47.56%到60.53%，恢复了64.4%的oracle收益"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language-action (VLA) policies map language instructions and visual observations directly to robot actions, enabling a wide range of manipulation tasks. Yet their high inference latency remains a major obstacle to real-time control, as generating one action chunk can take on the order of 100 ms. Under synchronous execution, the robot remains idle during this interval, causing motion to stop and restart at every replanning step. Recent real-time VLA systems therefore use asynchronous inference, generating the next chunk while the current one is still being executed.",
+   "Asynchronous inference removes inter-chunk stalls but introduces visual staleness. Each new chunk is planned from the frame available when inference begins, and by the time that chunk takes control, both the robot and the scene may have moved. Existing approaches reduce this temporal gap by conditioning on the committed action prefix or by propagating the proprioceptive state to the expected execution time. Neither refreshes the visual observation. Instead, they update what the policy knows about the robot, not what it sees. In Figure 1, the target moves along the belt while the next chunk is generated, causing the robot to reach for where the target used to be. We refer to the gap between the planning observation and the scene at execution as observation–execution misalignment.",
+   "World models forecast how observations evolve under actions, offering a natural way to mitigate this misalignment. In asynchronous control, the actions executed during inference are already committed, so the conditioning signal is available in advance.",
+   "In this paper, we propose WM4VLA, a real-time VLA inference framework that mitigates observation–execution misalignment by forecasting the execution-time observation."
+  ],
+  "exp": [
+   "WM4VLA achieves the highest macro average at every delay in Table 1.",
+   "RTC improves the action boundary by matching the returned chunk to the actions already in progress, raising success from 40% to 52%.",
+   "On Meta-World averaged over d=1 – 4, macro success rises from 47.56% with stale images to 55.91% with forecasts and 60.53% with oracle images, recovering 64.4% of the oracle gain.",
+   "Holding the world model, scheduler, and delay calibration fixed, updating only the VLA on world-model forecasts raises the across-delay macro average from 55.91% to 63.17% across d=1 – 4, with positive task-level gains across all three seeds in Appendix C.3.",
+   "Under a matched data budget, one shared multi-horizon predictor improves PSNR by 1.74 – 2.80,dB and SSIM by 0.0036 – 0.0094 over six horizon-specific models, as shown in Table 7."
+  ]
+ }
 }

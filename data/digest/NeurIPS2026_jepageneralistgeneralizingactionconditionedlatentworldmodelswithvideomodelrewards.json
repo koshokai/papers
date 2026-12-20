@@ -71,10 +71,63 @@
   "cap_zh": "当前的潜在世界模型普遍存在泛化不匹配问题。JEPA式系统通常结合一个广泛预训练的视觉编码器与一个受动作为条件的预测器，该预测器在有限的嵌入式数据上进行训练，如DROID或特定任务的机器人数据。尽管V-JEPA编码器得益于大规模视频预训练，可以提供通用的视觉表示，但受动作为条件的预测器通常在有限的动作为标签的数据上进行训练或微调，因此成为主要的泛化瓶颈。相比之下，大型视频世界模型在广泛的视频语料库上进行训练，并获得更一般的视觉-动力学先验，但由于成本高昂，无法直接用于在线rollout。JEPAGeneralist通过使用冻结的视频世界模型作为来自相同动作rollout的片段级运动奖励的离线来源，同时保持预测器训练和推理在高效的JEPA潜在空间中。"
  },
  "gist": {
-  "task": "视频帧预测",
-  "core": "JEPA-style latent world模型用视频世界模型的运动先验转移来训练动作条件预测",
-  "gain": "提升帧预测、动作敏感性、动作恢复和物理接触读取",
+  "task": "视频动作预测",
+  "core": "JEPAGeneralist 将视频世界模型的运动奖励用于训练高效的行动条件化JEPA预测器",
+  "gain": "",
   "kind": "新方法"
  },
- "gv": 1
+ "gv": 1,
+ "aid": "2612.19163",
+ "story": {
+  "task": "视频动作预测",
+  "what": "JEPAGeneralist 将视频世界模型的运动奖励用于训练高效的行动条件化JEPA预测器",
+  "claim": "作者认为缺乏广泛的运动先验是行动条件化隐世界模型扩展的关键瓶颈",
+  "prior": "当前的行动条件化预测器通常在有限的、狭隘的环境数据集上训练，缺乏广泛的任务、对象、身体和动作空间覆盖",
+  "gap": "前人方法无法泛化到训练分布之外，JEPAGeneralist通过将视频世界模型的运动奖励应用于JEPA预测器来解决这一问题",
+  "kind": "新方法",
+  "hook": "",
+  "how": [
+   {
+    "h": "冻结视频世界模型",
+    "d": "使用冻结的可控视频世界模型作为相同动作环境随机化器，构建离线运动奖励银行"
+   },
+   {
+    "h": "提取运动奖励",
+    "d": "将生成的未来回放编码为冻结的JEPA编码器，并仅提取其像素级时间差作为离线运动奖励监督"
+   },
+   {
+    "h": "分离内容和动态",
+    "d": "将内容延续与动作诱导动态分离，通过内容锚定的跨注意力模块注入运动线索，同时保持校准的JEPA隐空间"
+   }
+  ],
+  "proof": [
+   {
+    "h": "EgoDex",
+    "d": "在EgoDex上，JEPAGeneralist在泛化和动作恢复方面优于仅使用真实数据训练的模型"
+   },
+   {
+    "h": "BAIR机器人推",
+    "d": "在BAIR机器人推上，JEPAGeneralist在预测未来帧和动作敏感性方面优于仅使用生成的隐空间蒸馏的模型"
+   },
+   {
+    "h": "Physion",
+    "d": "在Physion上，JEPAGeneralist在物理接触读取方面优于仅使用真实数据训练的模型"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "JEPA-style latent world models have emerged as an efficient alternative to pixel-space video world models. Rather than generating future frames through autoregressive decoding or iterative denoising, they predict future representations in a learned latent space. This representation-level prediction is attractive for robotics, embodied AI, autonomous driving, computer vision, and representation learning, where fast rollout and scalable prediction are essential. In principle, an action-conditioned JEPA predictor can serve as a compact latent dynamics model: given past visual latents and a planned action or control sequence, it predicts the latent representation of the resulting future state without the cost of detailed pixel synthesis.",
+   "However, generalization has become a central bottleneck for action-conditioned JEPA-style latent world models. As illustrated in Figure 1, current approaches face a difficult trade-off. Vision-language-action systems often adapt pretrained vision-language models to action prediction, but task-specific fine-tuning on limited embodied data can weaken pretrained generalist capabilities and may suffer from catastrophic forgetting, leaving robust cross-task and cross-embodiment generalization challenging. In contrast, large controllable video world models scale through broad video pretraining and acquire diverse visual-dynamics priors, but their pixel-space diffusion or flow-based rollouts are computationally expensive and high-latency. JEPA-style latent world models offer efficient rollout, but this efficiency cannot be fully leveraged without a generalist action-conditioned predictor.",
+   "This raises a natural question: can we retain the efficiency of latent world models while borrowing the broad visual-dynamics priors of video world models?"
+  ],
+  "exp": [
+   "Within the V-JEPA2 latent space, the standard action-conditioned Transformer improves over a shallow MLP predictor, confirming that a strong frozen encoder alone is insufficient.",
+   "JEPAGeneralist achieves the best overall action recoverability, improving PCK from 0.33 to 0.40 over the V-JEPA2 AC baseline, showing that VWM motion rewards improve the action-relevant structure of predicted future latents.",
+   "On BAIR, JEPAGeneralist reduces MSE from 4.6027 to 4.4828 over the V-JEPA Predictor baseline and improves R@1 from 0.2474 to 0.3464.",
+   "Adding a lightweight content-smoothing auxiliary term further improves MSE to 4.4782 and R@1 to 0.3581.",
+   "It improves Contact Accuracy from 0.7408 to 0.7817 over the V-JEPA AC Predictor and improves ROC-AUC from 0.8213 to 0.8622, suggesting that its predicted future latents better preserve physically relevant contact information."
+  ]
+ }
 }

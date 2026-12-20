@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "推车位置预测",
-  "core": "SlipWM 用光学流、编码器和命令来推断隐藏状态，再用扩散采样未来两阶段：先预测相机将看到的图像运动，再预测给定相机运动的推车轨迹",
-  "gain": "预测推车停顿 AUC 0.93，比基线高",
+  "task": "预测柔性内镜推压后的移动",
+  "core": "SlipWM，一种能够从少量数据中推断传输状态的世界模型，用于预测柔性内镜推压后的移动",
+  "gain": "平均精确度为0.45，比基线高5.8倍，且模型比流逻辑基线和分类器更校准（Brier 0.074 vs. 0.104和0",
   "kind": "分析研究"
  },
  "about": {
@@ -63,5 +63,51 @@
    "en": "All data come from colon phantoms, which may not reproduce the looping of a mobile sigmoid colon in patients. The encoders, video and tracker cannot separate roller slip, specific to the robot, from shaft buckling or tip contact, which matter clinically; an idler-wheel encoder would separate the first from the others. The encoder-to-tip delay varies and the tracker updates about every third frame, which one-second windows mitigate; teleoperated data only let us score the logged commands.",
    "zh": "所有数据来自结肠假体，这可能无法再现患者中移动的乙状结肠的回环。编码器和视频追踪器无法区分机器人特有的滚筒滑动与轴弯曲或尖端接触，这些在临床上很重要；一个惰轮编码器可以区分前者与其他。编码器到尖端的延迟存在差异，追踪器大约每三帧更新一次，这一个秒窗口可以缓解；只有遥控数据让我们评分记录的命令。"
   }
- ]
+ ],
+ "aid": "2612.08226",
+ "story": {
+  "task": "预测柔性内镜推压后的移动",
+  "what": "SlipWM，一种能够从少量数据中推断传输状态的世界模型，用于预测柔性内镜推压后的移动",
+  "claim": "作者认为，柔性内镜推压后的移动受传输状态影响，而当前模型无法准确预测这些移动",
+  "prior": "前人通常通过视频、编码器和命令来记录推压动作，但忽略了推压过程中可能存在的传输状态变化",
+  "gap": "前人卡在无法准确预测推压后的移动，特别是在推压过程中传输状态变化导致的移动不足",
+  "kind": "分析研究",
+  "hook": "虚拟传感器检测并预测推压后的移动不足",
+  "how": [
+   {
+    "h": "历史编码",
+    "d": "总结视频、编码器和命令的历史，以15Hz的频率进行编码"
+   },
+   {
+    "h": "传输潜变量",
+    "d": "使用潜变量来表示推压过程中的传输状态"
+   },
+   {
+    "h": "观察-扩散头部",
+    "d": "预测未来2秒的图像运动和内镜尖端运动"
+   }
+  ],
+  "proof": [
+   {
+    "h": "C集",
+    "d": "平均精确度为0.45，比基线高5.8倍，且模型比流逻辑基线和分类器更校准（Brier 0.074 vs. 0.104和0.122）"
+   },
+   {
+    "h": "Phantom 2集",
+    "d": "在Phantom 2集3-4中，SlipWM在AUC上优于没有目标视频的版本（0.928 vs. 0.820）"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "World models that predict the consequences of actions are becoming a standard tool for simulation, planning and policy evaluation, and surgical robotics is adopting them quickly. Recent benchmarks ask whether a world model follows the action, a fair question when the command largely determines how the agent itself moves.",
+   "We show that this factorization lets the model adapt to a new acquisition set from episodes without EM (video, encoders and commands): under the coverage gap it removes most of the optimism and ranks stalls better than auxiliary-loss, adversarial, pseudo-label and flow-forecast adaptation on the same video. Without such episodes, slip augmentation, a counterfactual augmentation of transmission loss that needs neither labels nor a simulator, recovers part of the lost ranking."
+  ],
+  "exp": [
+   "On onset windows our average precision is 0.45, 5.8 times the base rate of 7.7%, and the model is better calibrated than the flow logistic baseline and the classifier (Brier 0.074 vs. 0.104 and 0.122).",
+   "On the 890 seconds of C with enough context for it (270 stalls, five rollouts each), the Cosmos3-Edge fine-tune of Sec. 5.3, trained on the same labeled episodes without the video of group A, ranks stalls better than SlipWM without target video (AUC 0.899 vs. 0.820; advance for 76% vs. 86% of the stalls) but below SlipWM (0.928, 29%; Tab. 5).",
+   "Holding out each set (Tab. 9), SlipWM beats its version without the observation stage on Phantom 2 sets 3–4 and in onset AUC on all three; slip augmentation raises its stall AUC on each, significantly on Phantom 2."
+  ]
+ }
 }

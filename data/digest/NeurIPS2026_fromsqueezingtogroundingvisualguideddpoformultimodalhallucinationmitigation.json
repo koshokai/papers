@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态 hallucination缓解",
-  "core": "VGDPO 用视觉依赖和语义局部化风险估计更新，再通过视觉对比目标重新加权",
-  "gain": "提升 hallucination 动态，减少 hallucination",
-  "kind": "新方法"
+  "task": "Multimodal Hallucina",
+  "core": "VGDPO方法，缓解DPO训练中的挤压效应，减少多模态幻觉",
+  "gain": "在6k数据集上，VGDPO提供最一致的幻觉减少和响应信息平衡，选择响应更短且更准确",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose Visual Guided Direct Preference Optimization (VGDPO), which relaxes negative updates on rejected responses according to multimodal squeezing risk."
@@ -80,5 +80,49 @@
    "https://arxiv.org/html/2612.24442v1/distribution.png"
   ],
   "cap_zh": "VGDPO 的挤压效应及其动机示意图。(a) 挤压效应将概率质量从选择的 (y_w) 和拒绝的 (y_l) 响应重新分配到高置信度区域 (y*)。(b) 在 DPO 训练过程中，两个对数概率值都可能降低。(c) VGDPO 增加了选择的对数概率值，降低了拒绝的对数概率值。"
+ },
+ "aid": "2612.24442",
+ "story": {
+  "task": "Multimodal Hallucina",
+  "what": "VGDPO方法，缓解DPO训练中的挤压效应，减少多模态幻觉",
+  "claim": "作者认为VGDPO解决了DPO训练中的挤压效应问题，通过视觉依赖和幻觉定位来估计风险并放松高风险拒绝更新",
+  "prior": "现有方法通过约束拒绝更新或正则化选择响应的隐式奖励来缓解挤压效应",
+  "gap": "前人方法未能明确将控制信号与视觉证据联系起来，导致选择响应可能受到语言先验的影响",
+  "kind": "分析研究",
+  "hook": "通过视觉依赖和幻觉定位缓解DPO中的挤压效应",
+  "how": [
+   {
+    "h": "视觉依赖",
+    "d": "结合token级视觉依赖和phrase级幻觉定位，定义每个拒绝响应的幻觉比值"
+   },
+   {
+    "h": "风险估计",
+    "d": "通过结合视觉依赖和幻觉定位，聚焦于既依赖于视觉证据又可能错误的语句"
+   },
+   {
+    "h": "放松更新",
+    "d": "根据多模态挤压风险放松拒绝更新，高比值导致更强的放松，低比值保持目标接近标准DPO"
+   }
+  ],
+  "proof": [
+   {
+    "h": "6k数据集",
+    "d": "在6k数据集上，VGDPO提供最一致的幻觉减少和响应信息平衡，选择响应更短且更准确"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Direct Preference Optimization (DPO) Rafailov et al. (2023) has become a standard preference optimization method for aligning large language models without training an explicit reward model. By increasing the implicit reward gap between chosen and rejected responses, DPO provides a simple way to learn from preference pairs. It has also been widely adopted for Multimodal Large Language Models (MLLMs), where faithful responses are treated as chosen responses and hallucinated or weakly grounded responses are treated as rejected responses Zhao et al. (2023); Xiao et al. (2025); Yang et al. (2025); Liu et al. (2026b); Liu et al. (2026a). These multimodal DPO methods reduce content unsupported by the image and preserve accurate responses that follow instructions.",
+   "However, DPO suffers from preference likelihood decay due to an undesirable training dynamic known as the squeezing effect Ren and Sutherland (2025). As illustrated in Figure 1(a), when a large negative gradient is applied to a low confidence rejected response, a softmax model can suppress a broad output region and move probability mass toward existing high confidence regions, which can also reduce the likelihood of the chosen response. This risk is amplified by off-policy preference data Xiong et al. (2023); Guo et al. (2024); Yang et al. (2025). In DPO, fixed preference pairs are usually generated beforehand by another policy or an earlier checkpoint, while the model being optimized is the current policy. As their mismatch grows during training, both chosen and rejected responses can become relatively low-confidence under the current policy.",
+   "In multimodal DPO, we observe the same phenomenon: the log probabilities of both chosen and rejected responses decrease simultaneously, as shown in Figure 1(b)."
+  ],
+  "exp": [
+   "Under the controlled 6k-data setting, VGDPO provides the most consistent balance between hallucination reduction and response informativeness.",
+   "The two Qwen models initially produce verbose, high-coverage responses with more unsupported content, whereas the chosen responses in our 6k data are shorter and better grounded.",
+   "Since the preference data are constructed with LLaVA-1.5-7B, the lower response probabilities of the other backbones in Figure 7 indicate stronger policy mismatch, under which VGDPO generally yields larger gains.",
+   "The lower block of Table 4 shows comparable overall performance across all three strategies, with blur and noise further improving several hallucination metrics."
+  ]
  }
 }

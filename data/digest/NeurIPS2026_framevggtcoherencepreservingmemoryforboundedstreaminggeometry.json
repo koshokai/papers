@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D重建",
-  "core": "FrameVGGT 用帧级 KV 段代替单个 token 作为内存单位，再通过原型和锚点实现压缩",
-  "gain": "在保持稳定长时序几何的同时，实现精度-内存的有利折衷",
-  "kind": "新方法"
+  "core": "FrameVGGT框架，用于在线3D重建，克服KV缓存膨胀问题",
+  "gain": "",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We study bounded-memory streaming geometry from the perspective of memory organization: unlike language modeling, where useful information can often be compressed at token level, geometry-driven inference relies on coherent and mutually compatible observations across views."
@@ -56,5 +56,52 @@
    "https://arxiv.org/html/2603.07690v3/x1.png"
   ],
   "cap_zh": "基于内存组织策略的边界流几何。全内存随时间增长而无边界，而令牌级保留会在固定预算下分割几何上下文。帧级保留保留帧级缓存段以供下游推理使用。"
+ },
+ "aid": "2603.07690",
+ "story": {
+  "task": "3D重建",
+  "what": "FrameVGGT框架，用于在线3D重建，克服KV缓存膨胀问题",
+  "claim": "作者认为，帧级缓存比令牌级缓存更有效，能更好地保持多视图信息",
+  "prior": "传统SfM/MVS方法通过显式几何优化实现高精度，但通常需要多阶段且计算成本高",
+  "gap": "令牌级压缩导致信息碎片化，无法保持多视图兼容性，从而影响几何匹配和融合",
+  "kind": "分析研究",
+  "hook": "帧级缓存比令牌级缓存更有效，能更好地保持多视图信息",
+  "how": [
+   {
+    "h": "分段相似性",
+    "d": "将内存组织成帧级单元，每个时间步t和层l的KV段S_t(l)进行2范数归一化"
+   },
+   {
+    "h": "中长期内存银行",
+    "d": "构建互补覆盖的中长期内存银行"
+   },
+   {
+    "h": "稀疏锚定内存",
+    "d": "构建用于长距离持久性的稀疏锚定内存"
+   }
+  ],
+  "proof": [
+   {
+    "h": "表1",
+    "d": "表明令牌级方法在长序列上退化，由于上下文碎片化，导致表面覆盖减少并引入伪影"
+   },
+   {
+    "h": "表6",
+    "d": "表明保留最近帧的内存并不能改善深度估计，随着K值增加，性能逐渐下降"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Dense 3D reconstruction from images is fundamental to robotic perception, navigation, and interaction Sheng et al. (2024); Bârsan et al. (2018); Turan et al. (2018); Mascaro and Chli (2025); Raychaudhuri and Chang (2025). While classical SfM/MVS pipelines achieve high fidelity through explicit geometric optimization, they are typically multi-stage and computationally expensive Andersen and Bradley (1998); Saputra et al. (2018); Hussain et al. (2021). Recent feed-forward geometry models instead learn to infer cameras and dense geometry directly from multi-view observations Wang et al. (2024); Duisterhof et al. (2025); Wang et al. (2025a); Wang et al. (2025c); Lin et al. (2025); Keetha et al. (2025), but extending them to online long-horizon streams remains challenging because preserving all past context causes memory and latency to grow with sequence length.",
+   "However, a fixed memory budget is insufficient without proper cache management. As shown in Fig. 1, cache selection granularity matters critically. Token-level selection treats tokens independently. Because geometric tokens are noisy and unevenly informative, this leads to fragmented retention: each frame is represented by only a sparse subset of tokens, destroying structural coherence. By contrast, frame-level retention keeps all tokens from a selected frame together as a coherent unit, preserving both its internal structure and cross-view compatibility.",
+   "This matters for geometry because, unlike language modeling, multi-view inference often relies on mutually compatible frame-level evidence rather than isolated tokens. Once such evidence is fragmented, the cache may remain populated but provide weaker geometric support."
+  ],
+  "exp": [
+   "Tab. 1, 2 and Fig. 3 demonstrate that token-level methods degrade on long sequences due to context fragmentation, which reduces surface coverage and introduces artifacts.",
+   "Tab. 6 shows that reserving memory for the most recent frames does not improve depth estimation, and performance gradually declines as K increases.",
+   "Consistent with 3D reconstruction, allocating more memory to recent frames reduces capacity for complementary mid-term context and weakens long-range geometric constraints."
+  ]
  }
 }

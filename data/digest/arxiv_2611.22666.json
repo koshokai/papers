@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动作生成",
-  "core": "Speculative decoding 用轻量级模型一次生成多个令牌，VLAs 单次验证接受匹配预测的令牌",
-  "gain": "1.28x~2.10x 的速度提升",
+  "task": "机器人动作控制",
+  "core": "VSpark 方法利用轻量级草案模型在一次平行验证中提出多个未来动作标记，加速了连续动作的生成",
+  "gain": "平均速度提升1.93倍，最长接受长度3.90，与DSpark相比，速度提升1.95倍",
   "kind": "新方法"
  },
  "about": {
@@ -59,5 +59,49 @@
    "en": "Improving parallel verification for hybrid attention architectures and collecting noise rollouts without a simulator remain directions for future work.",
    "zh": "未来工作的方向包括改进混合注意力架构的并行验证以及无需模拟器收集噪声 rollout。"
   }
- ]
+ ],
+ "aid": "2611.22666",
+ "story": {
+  "task": "机器人动作控制",
+  "what": "VSpark 方法利用轻量级草案模型在一次平行验证中提出多个未来动作标记，加速了连续动作的生成",
+  "claim": "作者认为动作标记的相似性可以被利用来提高动作草案的质量",
+  "prior": "前人通常使用一个动作维度对应一个动作标记的策略，而最近的策略则将未来动作压缩成更短的标记序列",
+  "gap": "草案在验证阶段接受的标记数量较少，因为许多不同的标记可以表示几乎相同的动作",
+  "kind": "新方法",
+  "hook": "利用动作标记的相似性加速机器人动作生成",
+  "how": [
+   {
+    "h": "草案收集",
+    "d": "使用校准噪声的滚动轨迹暴露草案到更广泛的机器人状态"
+   },
+   {
+    "h": "特征对齐",
+    "d": "训练草案以匹配目标VLAs的隐藏特征，而不是仅匹配输出标记"
+   },
+   {
+    "h": "延续重用",
+    "d": "保留目标VLAs已经计算过的拒绝草案中的预测作为下一个验证步骤的候选"
+   }
+  ],
+  "proof": [
+   {
+    "h": "pi_0 -FAST",
+    "d": "平均速度提升1.93倍，最长接受长度3.90，与DSpark相比，速度提升1.95倍"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language-action models (VLAs) control robots by mapping camera images and a language instruction to actions, building on pretrained vision-language models. Autoregressive VLAs represent continuous actions as discrete tokens and generate them by the next-token prediction used in pretraining, which lets them inherit the generalization and visual-language understanding of the underlying model. The cost is speed: every action token requires a forward pass of a large model, limiting the control frequency.",
+   "Progress in action tokenization has reduced this cost but not removed it. Early models assign one token to every action dimension at every timestep, whereas recent action tokenizers compress a whole chunk of future actions into a shorter token sequence, so that a single token no longer corresponds to a single action value. The remaining tokens are still generated one at a time, and this remains a major bottleneck.",
+   "The focus of this work is on removing this bottleneck with speculative decoding. A lightweight draft model proposes several future tokens, and the VLA being accelerated, the target, verifies them in one parallel pass and accepts the longest prefix that matches its own predictions. Because only matching tokens are accepted, decoding is lossless through exact verification by the target. This property is valuable in robot control: the accelerated policy uses lossless decoding, with no tolerance to tune and exact verification of action tokens. The speedup, however, depends on how many drafted tokens are accepted per verification cycle, which is low for robot actions. Many different tokens encode nearly the same motion, so a draft close to the correct action is still rejected when its tokens differ."
+  ],
+  "exp": [
+   "VSpark achieves the highest acceptance length and speedup on every model and suite, with average speedups of 1.93×, 1.61×, 2.10×, and 1.28×on pi_0 -FAST, StarVLA-FAST, ActionCodec, and G0.5.",
+   "First, a longer acceptance length does not by itself make decoding faster: on pi_0 -FAST, EAGLE-3 accepts as many tokens as DSpark (3.17 against 3.16) but reaches only 1.26×against 1.60×, since its draft generates tokens autoregressively rather than in parallel.",
+   "VSpark achieves an average acceptance length of 3.90 and a speedup of 1.95×, against 3.48 and 1.75×for DSpark, and it is the fastest method on each of the four tasks, with speedups between 1.92×and 1.99×.",
+   "VSpark again achieves the highest tau and speedup on all eight suites for all four models, with average speedups of 1.96×, 1.60×, 2.04×, and 1.29×."
+  ]
+ }
 }

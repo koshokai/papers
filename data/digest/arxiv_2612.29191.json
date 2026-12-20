@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视频编辑",
-  "core": "DualWM 用一个网络同时预测特征和生成视频，从过去帧和候选动作中预测 DINOv2 的特征",
-  "gain": "在目标场景中减少 1.7 倍的误差，提高成功率",
+  "task": "视频生成与规划",
+  "core": "DualWM网络同时具备视频生成和规划能力",
+  "gain": "在held-out DROID上，DualWM的计划误差从4.3cm减少到2.6cm，且在闭环环境中更经常到达目标",
   "kind": "新方法"
  },
  "about": {
@@ -75,5 +75,50 @@
    "https://arxiv.org/html/2612.29191v1/method_compact_v2.png"
   ],
   "cap_zh": "一个网络计划并生成视频。(a) 计划。从上下文 c（当前观察 o_t 和一段历史）以及候选动作 a 和纯噪声 x_sigma_max，DINO 头 h_theta 返回第一个去噪步骤的 DINO 预测 hatz_0。为了计划 K 个切块的未来，这些预测不按像素链式进行，成本 J 比较最后一个预测 hatz_K-1 与目标图像的 DINOv2 特征 z_g。然后使用交叉熵方法（CEM）更新动作。(b) 使用相同权重生成视频。每个去噪步骤 i 返回一个 DINO 估计 hatz(i)。在一个噪声水平带（阴影部分）内，这些估计的平均值，从预测开始，作为输入 f 传递给网络，以供下一个去噪步骤使用。x_0，z：真实帧及其 DINO 特征。"
+ },
+ "aid": "2612.29191",
+ "story": {
+  "task": "视频生成与规划",
+  "what": "DualWM网络同时具备视频生成和规划能力",
+  "claim": "作者认为DualWM网络能够高效地生成视频并进行规划",
+  "prior": "前人通常使用视频扩散世界模型生成视频，或使用特征空间世界模型进行规划",
+  "gap": "前人卡在视频生成和规划不能同时进行，DualWM解决了这一问题",
+  "kind": "新方法",
+  "hook": "一个网络同时生成视频并规划",
+  "how": [
+   {
+    "h": "第一步",
+    "d": "在第一降噪步骤中预测DINO特征"
+   },
+   {
+    "h": "第二步",
+    "d": "继续预测未来DINO特征"
+   },
+   {
+    "h": "第三步",
+    "d": "将预测的DINO特征反馈到生成过程中"
+   }
+  ],
+  "proof": [
+   {
+    "h": "DROID",
+    "d": "在held-out DROID上，DualWM的计划误差从4.3cm减少到2.6cm，且在闭环环境中更经常到达目标，定性优于基线"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A world model predicts how a scene changes in response to a robot’s actions, and it serves two uses. The first is planning. A planner proposes many candidate action sequences, predicts the outcome of each sequence, and executes the one whose outcome is closest to a goal image. The robot can thus assess an action before executing it, and a new task needs only a new goal image, without a task-specific policy. The second use is generating video, which is needed to evaluate and train policies and to let a person inspect a plan.",
+   "Current world models specialize in one of these two uses. Feature-space world models predict the features of a frozen image encoder such as DINOv2, and they plan by comparing them with the features of a goal image. However, they do not generate video. Video diffusion world models generate video, but each prediction takes tens of denoising steps, too many for a planner that compares thousands of candidate action sequences. Systems that need both therefore train two models, or chain a feature predictor into a video generator.",
+   "In this work, we show that one network can be both (Fig. 1). Our key observation concerns the first denoising step of a video diffusion model. This step starts from pure noise, so its output depends only on the past frames and the candidate actions: it is already a prediction of what the actions will do. Such a single pass is known to give useful features for policies. For the planner, this step is a single call of the network, and we refer to it as the first denoising call. We add a head to an action-conditioned video diffusion world model that predicts, in this call, the features of a vision foundation model (DINOv2) for the future frames. We call this prediction the DINO forecast (Fig. 2)."
+  ],
+  "exp": [
+   "Table 3: DualWM generates better video than Ctrl-World trained for video alone (Base), most clearly on the wrist camera, and feedback improves on no feedback in every column.",
+   "Bold: the better of Base and damped band; †: significant (95 % episode bootstrap), never for Base.",
+   "DualWM generates better video than Base (Tab. 3).",
+   "With the same weights and sampler noise, damped band feedback improves every column of Tab. 3 over no feedback, also on the held-out draw (Tab.",
+   "DualWM thus matches or exceeds a specialist for each task: its video is better than Base’s (Sec. 4.3), and it reaches and carries as often as the predictor-only model."
+  ]
  }
 }

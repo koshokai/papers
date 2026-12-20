@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "相机位姿估计",
-  "core": "VGGT 用特征匹配和多次迭代优化实现",
+  "task": "三维重建",
+  "core": "Keystone 从任意初始相机估计出发，通过局部特征匹配和多次三视图优化迭代提升相机姿态精度",
   "gain": "",
   "kind": "分析研究"
  },
@@ -62,5 +62,50 @@
    "https://arxiv.org/html/2611.39121v1/fig/overview/berlin_input3.jpg"
   ],
   "cap_zh": "Keystone 通过对任何方法生成的初始相机进行精炼：经典结构从方法、混合管道或 FF 网络，该网络最多每过一次预测 M 张图像。较大的场景在两个交错分区的块（图 3）中进行预测，并通过相似性平均放置在一张帧中。然后在 R 轮三角化、束调整和跟踪更新中对所有相机进行精炼。点云显示的是每个阶段相机投影的 FF 深度图。"
+ },
+ "aid": "2611.39121",
+ "story": {
+  "task": "三维重建",
+  "what": "Keystone 从任意初始相机估计出发，通过局部特征匹配和多次三视图优化迭代提升相机姿态精度",
+  "claim": "作者认为，局部特征匹配和多次迭代优化比精确的初始估计更重要",
+  "prior": "传统SfM方法依赖局部特征匹配和束调整来获得亚度精度的相机姿态，而现代FF网络则通过单次前向传播预测所有相机姿态",
+  "gap": "传统方法在大场景中速度慢且容易失败，而FF网络的相机姿态精度较低且内存限制限制了它们能处理的图像数量",
+  "kind": "分析研究",
+  "hook": "局部特征匹配和多次迭代优化胜过精确初始估计",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "从任意方法获得初始相机估计"
+   },
+   {
+    "h": "匹配",
+    "d": "使用局部特征匹配进行相机姿态估计"
+   },
+   {
+    "h": "迭代优化",
+    "d": "通过多次三视图优化迭代提升相机姿态精度"
+   }
+  ],
+  "proof": [
+   {
+    "h": "SMERF",
+    "d": "精度提升超过四倍，显著优于所有基线"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Structure-from-Motion (SfM) estimates camera poses and sparse 3D structure from a collection of images and is a fundamental component of novel view synthesis, visual localization, and 3D reconstruction. Classical incremental and global pipelines rely on local feature correspondences and bundle adjustment (BA) to reach sub-degree pose accuracy when sufficient image overlap is available. However, they can be slow on large collections and are prone to failure when the view graph is sparse or contains incorrect image pairs and correspondences, particularly in scenes with repeated structures.",
+   "Feed-forward (FF) reconstruction networks take a different approach and predict camera poses and dense geometry for all input images in a single forward pass. Their main appeal is efficiency, and under certain conditions they are also more robust to visual ambiguities. However, they have two limitations. First, their camera poses remain substantially less accurate than those of feature-based SfM. Second, the memory requirements of a single forward pass limits how many images can be processed together, so larger scenes must be split into chunks. One line of work addresses this limitation within the networks themselves, exploiting the sparsity of cross-view interactions through token merging, sparse or compressed global attention, or linear-time alternatives to global attention. These methods avoid aligning chunks, but they approximate full global attention, often require retraining, and still grow in cost with the number of images; they thus reduce rather than remove the need for chunking and leave the accuracy of the predicted poses unchanged.",
+   "Other works instead operate on the predictions of unmodified networks, but address the two limitations separately."
+  ],
+  "exp": [
+   "After refinement with Keystone, all three achieve the highest AUC@1∘, about four times their initial accuracy.",
+   "The gain is largest on SMERF, where weak overlap leaves the FF networks with almost no precise cameras; with Keystone, they surpass every baseline on its own, and GLUEMAP and Solv3R refined by Keystone perform best.",
+   "Using the ground-truth intrinsics increases AUC@3∘ by more than 20 points, compared with the small gain observed for ETH3D (where intrinsics are shared between images).",
+   "Table 4 reports results on LaMAR and Aachen database, which exceed the memory of a single FF call (Fig. 5, right).",
+   "The second round gives the largest gain, as it re-triangulates at the cameras improved by the first, and beyond R=5, the accuracy gains little while processing time keeps growing (left)."
+  ]
  }
 }

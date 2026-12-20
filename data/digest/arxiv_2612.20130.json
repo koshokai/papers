@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "hallucination减少",
-  "core": "SPIRO 用轻量级探针作为 RL 奖励，通过 GRPO 实现优化",
-  "gain": "37.14% hallucination 减少",
+  "task": "视觉语言模型幻觉缓解",
+  "core": "SPIRO框架，利用内部探针生成局部奖励信号，用于强化学习微调",
+  "gain": "在五个模型上平均减少37.14%的幻觉，MSCOCO上平均减少32.23%的幻觉",
   "kind": "新方法"
  },
  "about": {
@@ -67,5 +67,52 @@
    "https://arxiv.org/html/2612.20130v1/fig1.png"
   ],
   "cap_zh": "对比 VLMs 中缓解幻觉的 RL 模型范式。(A) 现有方法依赖于昂贵的外部 LLM 评判器/检测器来评估生成的描述，并为整个生成的响应分配粗略的全局奖励。(B) Spiro 利用冻结 VLM 内部激活的轻量级探针，提供廉价的跨度级奖励，这些奖励精确地惩罚了幻觉部分（例如，“-2.0”对于“with a frisbee”）同时奖励了有效的跨度。使用这些信号进行 GRPO，Spiro 有效地隔离了具体的幻觉部分，以学习完全接地的策略。"
+ },
+ "aid": "2612.20130",
+ "story": {
+  "task": "视觉语言模型幻觉缓解",
+  "what": "SPIRO框架，利用内部探针生成局部奖励信号，用于强化学习微调",
+  "claim": "作者认为探针奖励能有效减少视觉语言模型的幻觉",
+  "prior": "现有方法依赖外部奖励信号，如LLM裁判、物体检测器或人类标注",
+  "gap": "现有方法依赖外部奖励信号，无法实现局部奖励，导致泛化能力差",
+  "kind": "新方法",
+  "hook": "探针奖励能有效减少视觉语言模型的幻觉",
+  "how": [
+   {
+    "h": "训练探针",
+    "d": "训练三个跨度级别的探针在冻结基础模型的隐藏状态上"
+   },
+   {
+    "h": "生成奖励",
+    "d": "将探针输出结合成一个评分每个五个词跨度的奖励，提高对象提及的评分，降低幻觉提及的评分，最后求和得到一个句子的奖励"
+   },
+   {
+    "h": "强化学习优化",
+    "d": "使用GRPO优化策略，每个样本句子仅与相同图像的同伴滚轮评估"
+   }
+  ],
+  "proof": [
+   {
+    "h": "MSCOCO",
+    "d": "在五个模型上平均减少37.14%的幻觉，MSCOCO上平均减少32.23%的幻觉"
+   },
+   {
+    "h": "DOCCI",
+    "d": "在DOCCI上平均减少32.23%的幻觉，DOCCI上平均减少42.59%的幻觉"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "While large vision-language models (VLMs) excel at producing fluent and detailed image descriptions, they frequently suffer from hallucinations (e.g., fabricating objects, attributes, and relations) that lack any grounding in the visual input (see Fig. 1). Additionally, VLMs typically assert these hallucinations with the same high confidence as factual content. This overconfidence obfuscates errors for both developers and end-users, restricting the reliable deployment of VLMs in applications where strict visual grounding is critical.",
+   "Existing mitigation strategies broadly fall into two paradigms: decoding-time interventions that modify logits or attention patterns at inference, and training-time methods leveraging preference optimization or reinforcement learning. While decoding methods offer lightweight steering, training-time approaches require explicit supervisory signals to penalize hallucinations. Currently, these signals rely heavily on external mechanisms, such as rule-based evaluations against ground-truth annotations, off-the-shelf object detectors, or expensive LLM judges. We argue that relying on external reward signals is inherently flawed as they are computationally costly, exhibit poor out-of-distribution generalization, and remain fundamentally coarse. By assigning a global scalar reward to an entire response, these methods ignore the reality that a hallucination is typically a localized error embedded within an otherwise accurate caption."
+  ],
+  "exp": [
+   "The reduction then remains 16–38% on all the models.",
+   "CHAIR-DPO and SENTINEL build their training pairs from object annotations or detections, and their gains are mostly on objects: on the LLaVA-1.5 models they remove more object errors than Spiro (62–65% against 55–58%), but across the five models they change attribute, relation and count errors by -12 to +41%, while Spiro lowers them by 16–53%.",
+   "This method showed an average improvement of over 28 percentage points for the three VLMs included in Fig. 4.",
+   "The judge agrees with the human majority on 91% of sentences ( kappa=0.82, 95% CI 0.68–0.93), achieving 88% precision and 93% recall."
+  ]
  }
 }

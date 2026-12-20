@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分类",
-  "core": "LLM-DD 方法使用语言标签混合，将视觉标记池在语言模型输入端，监督闭形式的岭适配器",
-  "gain": "在 ImageNet-100 上，与最强的先验方法相比，准确度提升 2.41 点，速度提升 21.5 倍",
+  "task": "视觉语言模型训练",
+  "core": "新的数据蒸馏方法，用于大型视觉语言模型",
+  "gain": "在类间差距为2.41点的情况下，与全数据集训练结果接近，优于最强的前人方法5.6点差距",
   "kind": "分析研究"
  },
  "about": {
@@ -72,5 +72,51 @@
    "https://arxiv.org/html/2611.35415v1/llmdd_method.png"
   ],
   "cap_zh": "LLM-DD概述。类提示通过语言模型 g_psi 一次编码为锚点 T，然后与缩放的标签代码 I_C 连接（oplus）形成目标 Z_eta 和类核 G_eta=Z_etaZ_eta→p。真实图像和合成图像由冻结的视觉接口 phi 进行嵌入。在合成特征 V_s 上求解 ridge adapter A 并应用于真实特征 V_r，然后通过 G_eta 对预测 B 进行分类评分。margin loss ell_mar 通过求解和编码器回传到合成图像。"
+ },
+ "aid": "2611.35415",
+ "story": {
+  "task": "视觉语言模型训练",
+  "what": "新的数据蒸馏方法，用于大型视觉语言模型",
+  "claim": "作者认为语言指导可以提高数据蒸馏的准确性",
+  "prior": "现有方法使用一维热编码标签，忽略类之间的关系，且在每类一个图像的情况下，结果与全数据集结果差距较大",
+  "gap": "现有方法在类之间缺乏语义关系的表示，而大型视觉语言模型能够提供类之间的语义关系",
+  "kind": "分析研究",
+  "hook": "通过语言指导，数据蒸馏接近全数据集性能",
+  "how": [
+   {
+    "h": "池化",
+    "d": "将视觉令牌在语言模型输入端进行池化，不执行解码器"
+   },
+   {
+    "h": "监督",
+    "d": "使用混合语言衍生的类别锚点和正交标签代码的闭形式岭适配器进行监督"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ImageNet-100",
+    "d": "在类间差距为2.41点的情况下，与全数据集训练结果接近，优于最强的前人方法5.6点差距"
+   },
+   {
+    "h": "ImageNet-1K",
+    "d": "在类间差距为6.34点的情况下，与全数据集训练结果接近，优于最强的前人方法11.8点差距"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Large-scale pre-training has changed how visual recognition models are built. A pre-trained backbone is kept frozen, and only a lightweight head is fitted for each downstream task. Dataset distillation (DD) in this regime seeks a small synthetic set on which the fitted head performs as well as a head fitted on the full training set. Linear Gradient Matching (LGM) introduced this problem and showed that a single synthetic image per class, optimized by matching linear-probe gradients, outperforms real-image selection. CLP-DD replaced gradient matching with the closed-form ridge solution of the induced probe, which reduces distillation time by an order of magnitude.",
+   "However, with one image per class, the strongest reported results remain, on average over four encoders, 5.6 points below the full-data reference on ImageNet-100 and 11.8 points below it on ImageNet-1K (Figure 1). Moreover, both methods supervise the probe with one-hot labels, which treat every pair of classes as equally different, so the distilled set conveys little about how the classes are related to one another. This information is available in large vision–language models (VLMs) such as Qwen3-VL and DeepSeek-VL2, whose language model represents every class name in a space that encodes such relationships, for example that two bird species are closer to each other than either is to a vehicle, and whose visual tokens are aligned with the input of this language model.",
+   "Such a VLM, though, cannot be inserted into existing distillation pipelines, which assume an encoder that returns one embedding per image, and it raises three obstacles."
+  ],
+  "exp": [
+   "Top-1 accuracy (%) with one image per class, with the full dataset, and their difference (lower is better).",
+   "Averaged over backbones, LLM-DD reduces the gap of the strongest prior result from 5.6 to 2.41 points on ImageNet-100 and from 11.8 to 6.34 points on ImageNet-1K.",
+   "On ImageNet-100, LLM-DD improves the two-backbone average over GM by 6.62 points (91.62% versus 85.00%), FM by 7.17 points, and Centroid by 14.40 points.",
+   "On ImageNet-1K, the corresponding gains are 6.41, 9.28, and 29.31 points (74.80% versus 68.39%, 65.52%, and 45.49%).",
+   "GM is the stronger baseline on Qwen and FM on DeepSeek for ImageNet-100, whereas LLM-DD exceeds both on each backbone and dataset.",
+   "LLM-DD transfers better than GM on every target encoder, with an average of 50.61% compared with 45.57%, and the gain is largest on DINOv2 (7.89 points) and EVA-02 (4.82 points)."
+  ]
  }
 }

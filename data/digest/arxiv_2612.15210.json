@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "驾驶场景理解",
-  "core": "GeoAuto 用预测点云和场景流预测来监督输出级几何信息，再移除几何头",
-  "gain": "在 nuScenes 上无 ego 状态场景中，驾驶评分最高",
+  "core": "GeoAuto 监督输出层面的几何信息，使 VLA 模型能够预测 3D 点云和场景流",
+  "gain": "在 nuScenes 数据集上，GeoAuto 在 L2 方差和碰撞率上均最低，优于其他方法",
   "kind": "分析研究"
  },
  "about": {
@@ -69,5 +69,50 @@
    "https://arxiv.org/html/2612.15210v1/GeoAuto_fig1.png"
   ],
   "cap_zh": "几何进入驱动的视觉-语言模型。(a) 输入级方法将激光雷达或估计深度输入到视觉-语言模型中。(b) 特征级方法注入冻结的3D基础模型的特征。两者都在推理循环中保留外部几何源，视觉-语言模型接收几何信息而非学习几何信息。(c) GeoAuto在输出级别监督几何信息：在训练过程中，视觉-语言模型必须从自身的图像标记中预测3D几何信息（这里是一个像素点图），这使得这些标记具有几何意识。然后移除预测头，因此GeoAuto仅限于相机。“无额外成本”指的是推理延迟和内存。"
+ },
+ "aid": "2612.15210",
+ "story": {
+  "task": "驾驶场景理解",
+  "what": "GeoAuto 监督输出层面的几何信息，使 VLA 模型能够预测 3D 点云和场景流",
+  "claim": "作者认为 VLA 模型应学习而非接收几何信息",
+  "prior": "前人通常在输入层面或特征层面提供几何信息，如 LiDAR、BEV 特征或冻结的 3D 基础模型特征",
+  "gap": "前人方法要么在输入层面添加 3D 信息，要么在特征层面融合几何信息，但这些方法未能有效提升规划性能",
+  "kind": "分析研究",
+  "hook": "GeoAuto 使 VLA 模型学习 3D 几何信息",
+  "how": [
+   {
+    "h": "点云预测",
+    "d": "模型预测像素级 3D 点云，类无关的占用体积和场景流"
+   },
+   {
+    "h": "几何头移除",
+    "d": "训练后移除几何头，保持与基础模型相同的推理成本"
+   }
+  ],
+  "proof": [
+   {
+    "h": "nuScenes",
+    "d": "在 nuScenes 数据集上，GeoAuto 在 L2 方差和碰撞率上均最低，优于其他方法"
+   },
+   {
+    "h": "Bench2Drive",
+    "d": "在 Bench2Drive 上，GeoAuto 的驾驶得分最高，与最强的 VLA 模型相当"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-Language-Action (VLA) models have recently achieved strong results in end-to-end autonomous driving. Built on pre-trained vision-language models (VLMs), they offer world knowledge, instruction following, and a language interface. Driving, however, requires an understanding of metric 3D geometry and motion: how far away the leading vehicle is, whether a pedestrian is entering the lane, and how much space remains on the left. The VLM backbones of these models are pre-trained on 2D image–text alignment, and their visual features encode little 3D structure. Depth probes recover almost no depth information from VLA visual embeddings, a 2D-tokenized LLM scores close to zero on 3D detection, and a frozen VLM encoder trails a dedicated 3D detector by more than 6 mAP, a gap that closes only when the vision tower is trained jointly. In short, current VLAs capture semantics well but have a limited understanding of 3D geometry.",
+   "Existing methods provide geometry to the VLM either at the input level or at the feature level. Input-level methods add 3D inputs to the model: LiDAR or BEV features, 3D detector queries, or monocular depth encoded as 3D positional embeddings. Feature-level methods fuse, concatenate, or align the representation of a frozen geometry foundation model such as VGGT. Both levels share two drawbacks. First, the VLM receives geometry rather than learning it: the 3D information is computed by an external module, and nothing requires the VLM’s own representation to encode 3D structure. This is especially true of the vision encoder, which most of these methods keep frozen. Second, except for alignment-only variants, the external sensor or network remains in the inference loop and adds latency and memory. Each level also has its own limitations."
+  ],
+  "exp": [
+   "In this setting, GeoAuto achieves the lowest L2 among all methods under both protocols and the lowest collision rate among VLAs.",
+   "Even without RL, it outperforms UniDriveVLA and VLGA, which share our backbone, in both L2 and collision rate.",
+   "With ego status, GeoAuto achieves the lowest average collision rate under both protocols and the lowest L2 among methods built on Qwen3-VL.",
+   "In closed-loop evaluation (Tab. 2), GeoAuto achieves the highest Driving Score and efficiency among all compared methods, with a success rate comparable to the strongest VLAs.",
+   "Only output-level supervision improves planning, both with and without ego status, whereas both injection methods slightly increase L2.",
+   "This is consistent with reports that borrowed geometry features bring little gain under standard fine-tuning, and with Sec. 3.2: a planner can ignore an injected signal, but not a prediction target."
+  ]
  }
 }

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "模型剪枝",
-  "core": "PruneCheck 用闭合回路的消融测试代替评分来选择保留组件",
-  "gain": "减少24个连接，保持所有任务成功",
+  "task": "机器人控制",
+  "core": "闭环剪枝框架PruneCheck，用于选择剪枝的组件",
+  "gain": "在八个公共的VLA-Adapter检查点上，PruneCheck减少了24个门控融合连接，保留了所有八个任务的成功率",
   "kind": "分析研究"
  },
  "about": {
@@ -75,5 +75,51 @@
    "https://arxiv.org/html/2611.40453v1/Figure_1.png"
   ],
   "cap_zh": "PruneCheck 一览。顶部：现有的基于分数的剪枝方法保留连接，该连接的分数最高。PruneCheck 对每个切割进行测试，并保留那些有效的连接。中部：在三个家务任务下，每个拾取的最终帧。底部：PruneCheck 与现有选择在任务成功、八个公开的VLAM模型中的可靠性、检查的成本和动作模块的计算量进行对比。整个模型运行时间显示没有显著变化。"
+ },
+ "aid": "2611.40453",
+ "story": {
+  "task": "机器人控制",
+  "what": "闭环剪枝框架PruneCheck，用于选择剪枝的组件",
+  "claim": "作者认为当前剪枝方法未能准确识别闭环政策中的关键组件",
+  "prior": "当前剪枝方法依赖于语言模型剪枝中的重要性分数",
+  "gap": "这些分数在没有运行政策的情况下计算，无法反映剪枝组件对闭环政策的影响",
+  "kind": "分析研究",
+  "hook": "闭环剪枝测试确保剪枝决策的正确性",
+  "how": [
+   {
+    "h": "初始化测试",
+    "d": "在预先注册的初始状态下进行精确的配对测试，以决定保留哪个候选组件"
+   },
+   {
+    "h": "闭环测试",
+    "d": "在相同的初始状态下运行闭环政策，以验证剪枝组件的选择"
+   },
+   {
+    "h": "门控融合",
+    "d": "通过门控融合选择组件，门控融合由一个学习到的门控函数tanh(g_l)控制"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LIBERO",
+    "d": "在八个公共的VLA-Adapter检查点上，PruneCheck减少了24个门控融合连接，保留了所有八个任务的成功率"
+   },
+   {
+    "h": "LIBERO",
+    "d": "在五个检查点上，学习到的门控选择了一个足够的连接，而Block Influence的分数在两个检查点上选择了一个足够的连接"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision–language–action (VLA) policies have become a leading approach to robot control. A VLA policy turns camera images, a language instruction and the robot’s state into motor commands. A large pretrained vision–language model (VLM), the backbone, processes the images and the instruction. An action module turns the backbone’s features into motor commands. A VLA policy is evaluated in closed loop. It controls a simulated robot through each whole task, and every action changes the next image it sees. The score is the success rate on a benchmark such as LIBERO.",
+   "A score is computed from forward passes, without rollouts. It is a prediction of what the policy can lose. The property at stake is the faithfulness of the score: whether it predicts the effect of removing the component. Attention weights often disagree with other measures of importance. For language models, cosine similarity is a poor proxy for the loss caused by removing a layer. Pruning results vary across models and datasets. The best backbone layer to read in a VLA does not transfer across backbones. One success rate shows that one pruned policy works. It does not show that the score selected the right components. A score that is right on one checkpoint can then fail on the next release of the same model.",
+   "We argue that current pruning practice misses a crucial point: a pruning decision is a claim about the closed-loop policy, so it must be tested in closed loop. Building on this principle, we propose PruneCheck, a closed-loop pruning framework that selects the components to keep by paired ablation (Fig. 1). Our design is guided by four principles.",
+   "All arms run on the same initial states. An exact McNemar test, a test for paired success and failure outcomes, compares each arm with the unmodified policy."
+  ],
+  "exp": [
+   "146.9 ms 141.3 ms 1.8% faster, within noise"
+  ]
  }
 }

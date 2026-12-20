@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频注意力稳定性",
-  "core": "Phase Aggregated Smoothing (PAS) 用小相位偏移平滑注意力，再聚合输出",
-  "gain": "提升视频理解基准测试性能，无额外计算开销",
+  "task": "视频理解",
+  "core": "PAS机制，用于视频理解中的注意力机制稳定性",
+  "gain": "",
   "kind": "分析研究"
  },
  "about": {
@@ -63,5 +63,44 @@
    "https://arxiv.org/html/2511.10979v2/attention.png"
   ],
   "cap_zh": "一段真实片段的失败。Temporal RoPE 强制在注意力中引入一个依赖于时间间隔的增益；当关键帧位于调制的低增益谷中时，它相对于不太相关的帧会被下权重，这会传播到下游的错误中。"
+ },
+ "aid": "2511.10979",
+ "story": {
+  "task": "视频理解",
+  "what": "PAS机制，用于视频理解中的注意力机制稳定性",
+  "claim": "作者认为PAS机制能有效减少注意力对时间微小变化的敏感性",
+  "prior": "使用RoPE进行视频中的位置编码，导致注意力依赖于时间的傅里叶变换",
+  "gap": "RoPE编码导致注意力在时间上不平滑，小的帧时间变化会导致注意力的剧烈波动",
+  "kind": "分析研究",
+  "hook": "视频理解中的注意力稳定性",
+  "how": [
+   {
+    "h": "相位聚合平滑",
+    "d": "为不同头应用相反相位偏移，仅移动查询流"
+   }
+  ],
+  "proof": [
+   {
+    "h": "20BN-Jester",
+    "d": "在所有方法中，PAS均表现出稳定的显著改进，特别是在低采样率下"
+   },
+   {
+    "h": "SSv2",
+    "d": "PAS在所有方法中表现出稳定的显著改进，特别是在低采样率下"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Large multimodal language models extend language-centric architectures to video, enabling open-ended description and reasoning over long temporal contexts. A widely used positional encoding is Rotary Position Embeddings (RoPE), originally designed for discrete text tokens. In Video LLMs, RoPE is generalized to a multimodal variant (M-RoPE) that encodes temporal ( T), height ( H), and width ( W) dimensions. Along the temporal axis, this construction amounts to assigning a finite set of temporal frequencies; each frequency line rotates query and key pairs and induces an independent, periodic contribution to the attention logit. In practice, downstream accuracy is sensitive to sampling details: small changes of frame rate or sampling offsets can alter which motion cues are aggregated per token, exposing fragility in temporal encoding. One of the reasons is that when this text-oriented mechanism is applied to continuous time, the attention distribution may be disrupted.",
+   "We adopt a Fourier view to address this issue. Let omega_k denote the temporal line set and define m(t) as the inverse Fourier time-domain kernel associated with these lines. Under a standard high dimensional approximation, the RoPE rotated logit at relative lag t can be written as the unrotated content dot product multiplied by Rem(t); we later formalize this phase modulation view as Theorem 1. Because m(t) is an average of cosines over omega_k, it is intrinsically rippled at the frame scale, which renders the overall modulation non-smooth. Such non-smoothness means that the attention assigned to frames varies with their relative lag: within specific temporal intervals, the modulation can either amplify or attenuate attention."
+  ],
+  "exp": [
+   "On the phase-sensitive action benchmarks, PAS consistently improves over the backbone and attains the best single-model results on 20BN-Jester and Kinetics-700, while stacked variants set the strongest overall results on SSv2 and remain competitive on Breakfast.",
+   "On Breakfast (sub-Nyquist), all methods show modest changes consistent with aliasing-limited gains, and stacking yields only small additional improvements, matching the scope of Theorem 4.",
+   "Across the three motion-rich datasets (20BN-Jester, SSv2, Kinetics-700), we observe stable and significant gains for Delta in the range 0.3 to 0.8.",
+   "Across 20BN-Jester, SSv2, and Kinetics-700, PAS yields larger gains at lower sampling ratios and gradually converges to the original backbone as r increases."
+  ]
  }
 }

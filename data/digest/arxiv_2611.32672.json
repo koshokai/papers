@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适应",
-  "core": "TASP 用冻结特征和类名嵌入进行凸优化逻辑回归",
-  "gain": "16 剩余样本下 91.4% 准确率",
+  "task": "视觉语言模型少样本适应",
+  "core": "简单的贝叶斯模型解释，认为类名相当于类内视觉特征的权重，从而将文本视为额外的样本",
+  "gain": "TASP在1个样本和16个样本时分别达到87.1%和91.4%的准确率",
   "kind": "分析研究"
  },
  "about": {
@@ -55,5 +55,39 @@
    "zh": "Few-shot视觉-语言适应很大程度上关注于保留和精炼CLIP的文本分类器，其视觉特征通常是最限的因素。在我们的高斯模型下，一个类别名称值得给定编码器和任务分布的 kappa=sigma2/tau2 标签图像。实验表明，将其作为加权样本或作为先验中心时，其准确性几乎相同，只要它们的力量被选择一致。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2611.32672",
+ "story": {
+  "task": "视觉语言模型少样本适应",
+  "what": "简单的贝叶斯模型解释，认为类名相当于类内视觉特征的权重，从而将文本视为额外的样本",
+  "claim": "作者认为文本在少样本适应中的作用取决于其权重，而不是特定的适应架构",
+  "prior": "现有方法通常通过添加提示、特征适配器和支持集缓存、正则化线性探针以接近零样本分类器，或通过低秩更新微调编码器",
+  "gap": "现有方法将文本视为零样本分类器的修正，而我们的模型认为文本权重取决于编码器和任务分布",
+  "kind": "分析研究",
+  "hook": "文本权重决定少样本适应中的文本作用",
+  "how": [
+   {
+    "h": "定义",
+    "d": "定义C个类别，每个类别由一个类名和n个标记图像（支持集）表示。视觉特征在支持集的均值上中心化，文本在自己的均值上中心化"
+   }
+  ],
+  "proof": [
+   {
+    "h": "11个数据集基准",
+    "d": "TASP在1个样本和16个样本时分别达到87.1%和91.4%的准确率，比最先进的少样本视觉语言适应方法高出4.6到11.0个百分点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Few-shot adaptation of vision-language models has become a crowded field. Starting from CLIP’s zero-shot classifier, the existing methods learn prompts, add feature adapters and caches of the support set, regularize linear probes towards the text classifier, cast the problem as kernel regression around the zero-shot predictor, or fine-tune the encoders with low-rank updates. Despite their diversity, these methods share one design principle: the text is the anchor and the images are a correction.",
+   "We revisit few-shot vision-language classification from the two quantities that matter: how sharply the visual features cluster each class, and how well the class name is aligned with its images. We propose a simple Bayesian model interpretation (Sec. 3), which shows that the posterior treats the class name as exactly kappa=sigma2/tau2 additional images, where sigma2 measures the within-class visual spread and tau2 the misalignment of the class name with its images. Under this model, the role of text is therefore governed by its weight rather than by a particular adaptation architecture, and that weight depends on the encoders. This leads us to a deliberately minimal method, TASP (Text-As-Shot Probe): a convex logistic regression in which each class name is both a weighted training sample and the centre of the prior on its class weights, solved to numerical optimality, with one configuration for all datasets and shot counts. When the vision-language model (VLM) clusters classes poorly, the same probe can take the union of its features with those of a frozen self-supervised (SSL) encoder, with the class names living in the aligned block and the loss deciding which block to trust."
+  ],
+  "exp": [
+   "In the full TASP configuration of Tab. 1, the gain from their union grows from +0.5 to +1.2 points as the support provides enough evidence to exploit the SSL block.",
+   "At 16 shots, DINOv3 raises CLIP from 80.6% to 87.1% and SigLIP from 85.0% to 88.3%, against a smaller gain from 87.0% to 88.9% for PE-Core.",
+   "A larger modern VLM does better still: SigLIP2 SO400M reaches 90.1% and PE-Core-L 90.8% without a second encoder; adding DINOv3 to PE-Core-L yields only 91.4%."
+  ]
+ }
 }

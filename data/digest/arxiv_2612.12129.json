@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频对象重建",
-  "core": "SAM3D-V 用视频帧的可见性累积来重建当前帧，通过部分强制保持已观察形状的形状标记",
+  "task": "3D视频重建",
+  "core": "SAM 3D-Video SAM3D-V将SAM3D转换为在线视频模型，能够从前一帧的可见性中累积信息，从而在线重建每一帧",
   "gain": "",
-  "kind": "新方法"
+  "kind": "分析研究"
  },
  "about": {
   "en": "Building on these two observations, we introduce SAM 3D-V, which turns SAM 3D into an online video model, one that reconstructs every frame from the past frames only, by following a simple principle: what the video has already seen should be preserved, and only what remains unseen should be freely generated."
@@ -68,5 +68,50 @@
    "https://arxiv.org/html/2612.12129v2/pipeline.png"
   ],
   "cap_zh": "SAM 3D-V 管道，如图所示为部分帧（k_1<k_i<k_j<k_N）。(A) 在每一帧中，冻结的 SAM 3D 从其图像、掩码和点图重建物体。部分强制保持标记为已观察的令牌，并且通过暖启动保持帧间 voxels 和纹理网格的一致性。我们的可见性探针仅读取模型自身的状态，但很好地将已观察的细胞与隐藏的细胞区分开；其输出累积在证据 E_k（蓝色：已观察的细胞，橙色：该帧新观察到的细胞）。(B) 已观察部分的纹理。在已观察部分，网格在证据已观察的部分着色，其余部分为灰色；注意随着视频围绕物体旋转，纹理逐渐填充。"
+ },
+ "aid": "2612.12129",
+ "story": {
+  "task": "3D视频重建",
+  "what": "SAM 3D-Video SAM3D-V将SAM3D转换为在线视频模型，能够从前一帧的可见性中累积信息，从而在线重建每一帧",
+  "claim": "作者认为，单帧重建无法保证视频中物体的形状、纹理和姿态的一致性",
+  "prior": "前人通常通过外部估计器（如单目深度估计或多视图重建模型）来恢复一致性",
+  "gap": "前人方法要么依赖外部估计器来冻结形状，要么仅跟踪姿态，而SAM3D-V通过累积可见性信息来在线重建",
+  "kind": "分析研究",
+  "hook": "在线视频重建无需外部估计器",
+  "how": [
+   {
+    "h": "warm start",
+    "d": "从前一帧的潜在状态开始"
+   },
+   {
+    "h": "accumulate visibilit",
+    "d": "累积过去帧的可见性信息"
+   },
+   {
+    "h": "partial forcing",
+    "d": "部分强制形状标记为已观察"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Visibility",
+    "d": "预测的可见性优于监督其的几何管道，精度提高"
+   },
+   {
+    "h": "Accuracy",
+    "d": "在五十个类别的真实视频上，物体形状和纹理一致，优于现有方法"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Single-image 3D generators have become remarkably capable. SAM 3D, built on the two-stage structured latent design of TRELLIS, takes one image, an object mask and a pointmap estimated by MoGe and returns a complete object: a first stage predicts a coarse voxel structure together with the object’s pose, and a second stage fills these voxels with a latent that is decoded into a textured mesh or Gaussian splats. Because the occluded side comes from a learned prior, a single view is enough. However, many objects are not observed once but in video, where every frame reveals another part of them. There, the goal is an online 4D reconstruction: at every frame, one object with one shape and one appearance that becomes more complete as more of it is observed and with a smoother pose trajectory. Applied frame by frame, a single-image generator delivers none of this. Each frame is an independent sample of the prior, so the shape changes, the texture is redrawn, and the orientation flips.",
+   "Existing works close this gap by leveraging external estimators. Multi-view methods fuse the denoising updates of several views and weight them per voxel by visibility ray-cast from estimated poses: MV-SAM3D uses Depth Anything 3, and the cameras of this family come from calibration or from pose-free reconstructors. Video methods add machinery to freeze the shape after a few keyframes and track only the pose, Stream3D selects frames to fuse with an evidential memory, V2M4 registers per-frame reconstructions, and ReconViaGen trains per-view weights on rendered multi-view data. Each of these routes adds a component outside the generator, and each inherits the errors of that component."
+  ],
+  "exp": [
+   "What partial forcing adds lies in the object itself: the consecutive agreement rises from 0.922 to 0.991 and texture consistency by 8 dB, from 21.8 to 29.9, while the pose remains level and the accuracy improves as well (Tab.",
+   "It also surpasses Stream3D ( 62.5%), the only other online method, in both shape and texture, although Stream3D relies on external cameras and depth, and it is among the fastest, requiring about six seconds per frame against 22 for the methods that run Depth Anything 3 and over 220 for V2M4."
+  ]
  }
 }

@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D重建",
-  "core": "TALO 使用 Thin Plate Spline 拟合全局变换，通过全局传播控制点校正空间变化不一致性",
-  "gain": "",
-  "kind": "新方法"
+  "core": "TALO 用于在线场景中保持3D重建的一致性",
+  "gain": "RRE从0.71°降低到0.14°，显著改善了轨迹误差",
+  "kind": "分析研究"
  },
  "about": {
   "en": "In this work, we propose a higher-DOF and long-term alignment framework based on Thin Plate Spline, leveraging globally propagated control points to correct spatially varying inconsistencies."
@@ -72,5 +72,50 @@
    "https://arxiv.org/html/2512.02341v3/Fig/Fig1.png"
   ],
   "cap_zh": "Sim(3) 和 SL(4) 在 VGGT-Long 和 VGGT-SLAM 中使用的退化现象。连续的子图块（左图）由基础模型独立预测，表现出空间变化的非线性几何不一致性。由于 Sim(3) 和 SL(4) 无法通过单一全局变换理论性地解决这种非全局扭曲，强制使用全局变换不可避免地会牺牲一个区域而过度拟合另一个区域，留下明显的对齐残差（通过彩色连接线可视化，并在右图中放大，严重墙幽灵现象发生）。此外，欠约束的 SL(4) 对噪声非常敏感，经常产生不一致的几何形状（例如，严重倾斜的建筑物，蓝色圆圈）和物理上不可信的相机姿态。如橙色框所示，右侧基础模型预测的三台相机具有一致的向前朝向，而经过 SL(4) 对齐后，它们的俯仰角度差异巨大，导致在驾驶场景中不可能的轨迹。"
+ },
+ "aid": "2512.02341",
+ "story": {
+  "task": "3D重建",
+  "what": "TALO 用于在线场景中保持3D重建的一致性",
+  "claim": "作者认为现有全局对齐策略存在局限性，需要一种新的方法来保持在线场景中的3D重建一致性",
+  "prior": "现有方法依赖于局部对齐和单线性变换，无法处理全局几何误差",
+  "gap": "现有方法假设全局误差场可以由单一线性变换修正，但实际场景中存在显著差异",
+  "kind": "分析研究",
+  "hook": "基于薄板样条的在线3D重建一致性框架",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "初始化全局控制点"
+   },
+   {
+    "h": "变形",
+    "d": "应用薄板样条变形以修正空间变化的不一致性"
+   },
+   {
+    "h": "注册",
+    "d": "采用点无关的注册设计，对噪声预测具有鲁棒性"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Waymo",
+    "d": "RRE从0.71°降低到0.14°，显著改善了轨迹误差"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Recent progress in 3D vision foundation models (3DVFMs) such as VGGT, pi3 and MapAnything has redefined the paradigm of 3D reconstruction. These models estimate camera intrinsics, poses and dense geometry directly from uncalibrated images through a single feed-forward inference, showing strong generalization across diverse scenarios. Nevertheless, most 3DVFMs are designed for offline reconstruction, where the full sequence is processed at once. When applied to online settings such as autonomous driving and robotic manipulation, predictions are made per local window (i.e., submaps), making it non-trivial to maintain consistency across submaps since each is inferred independently.",
+   "A common remedy is to align consecutive submaps by solving a global transformation between their overlapping regions. VGGT-Long adopts a stable Sim(3) alignment between submaps, which constrains the solution to be 7-DOF to account for rotation, translation, and a global scale. VGGT-SLAM further observes that 3DVFMs often produce inconsistent intrinsics across submaps, for which a single Sim(3) warp is insufficient to successfully align consecutive point clouds. To address this, VGGT-SLAM replaces Sim(3) with a 15-DOF SL(4) warp, improving alignment in controlled indoor datasets. However, our empirical study indicates that SL(4) remains highly unstable and fragile in outdoor multi-camera settings, diverging in over 60% of tested scenes across three foundation models.",
+   "Our analysis identifies three fundamental limitations of these approaches, as illustrated in Fig. 1. The first is their implicit assumption of globally uniform error fields that can be corrected by a single linear transformation (see supplementary materials for a formal derivation)."
+  ],
+  "exp": [
+   "The submap length is set to L=2 to achieve a more responsive online reconstruction (i.e., one update per second under the current 2 Hz frame rate).",
+   "As summarized in Table 1 and Table 2, our proposed TALO achieves the best results across all datasets and backbones, with zero failure cases.",
+   "For instance, on Waymo, our method reduces RRE from 0.71∘ (VGGT-Long) to only 0.14∘, achieving nearly a 5× improvement.",
+   "As shown in Fig. 4, RRE better reflects trajectory deviation than ATE.",
+   "Both VGGT-Long ( Sim(3)) and our method remain relatively stable under varying camera numbers and submap sizes, although several trends can be observed: (1) larger submaps lead to lower trajectory error, and (2) additional cameras improve geometric accuracy."
+  ]
  }
 }

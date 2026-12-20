@@ -8,8 +8,8 @@
  "at": "2026-12-17",
  "gist": {
   "task": "视频摘要",
-  "core": "OccSum 使用 HDBSCAN 分群和时间分解提取关键帧",
-  "gain": "在多个基准测试中表现优于 Uniform",
+  "core": "OccSum 构建了一个无需训练的视频摘要框架，结合视觉编码器的语义结构和时间分解",
+  "gain": "在Video-MME上，全读取方法的准确率为68.52%，比Dense的68.44%略高，同时保留了相同的帧数",
   "kind": "分析研究"
  },
  "about": {
@@ -63,5 +63,55 @@
    "https://arxiv.org/html/2612.27054v1/figures/occsum_overview.png"
   ],
   "cap_zh": "OccSum 概览。(1) 建立记忆。主配置使用冻结视觉编码器的投影 CLS 嵌入，结果描述经过椭圆 2 范数归一化。两阶段 HDBSCAN 聚类结果，第二阶段仅限于第一阶段噪声。时间分解将聚类分割为连续出现（图 2）。每个出现的中位数向外扫描添加基于成员资格强度变化的帧。(2) 读取。两个无问题读取器共享相同的出现记忆。适应性全读取如果候选帧符合 VLM 输入容量则返回所有候选帧，否则调用预算读取，K 设置为容量。预算读取优先考虑聚类覆盖、出现覆盖和局部细节，然后填充未使用的槽位以选择样本帧。(3) 回答。只有回答 VLM 接收到问题。固定读取下，同一时间线关键帧序列可以跨关于同一视频的问题重复使用。"
+ },
+ "aid": "2612.27054",
+ "story": {
+  "task": "视频摘要",
+  "what": "OccSum 构建了一个无需训练的视频摘要框架，结合视觉编码器的语义结构和时间分解",
+  "claim": "作者认为，通过结合视觉编码器的语义结构和时间分解，可以创建一个可重用的视频摘要",
+  "prior": "前人通常通过训练模型来选择关键帧，但没有明确提到具体做法",
+  "gap": "前人的做法在长视频处理上成本高昂，且无法重复使用摘要来回答新问题",
+  "kind": "分析研究",
+  "hook": "通过冻结帧描述和时间分解创建可重用的视频摘要",
+  "how": [
+   {
+    "h": "冻结帧描述",
+    "d": "使用冻结帧描述确定语义组"
+   },
+   {
+    "h": "时间分解",
+    "d": "将每个语义组分解为连续的出现，并形成出现代表"
+   },
+   {
+    "h": "成员引导精炼",
+    "d": "通过成员引导精炼补充出现代表"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Video-MME",
+    "d": "在Video-MME上，全读取方法的准确率为68.52%，比Dense的68.44%略高，同时保留了相同的帧数"
+   },
+   {
+    "h": "Video-MME",
+    "d": "在Video-MME上，OccSum在9/12组合中优于Uniform，平均增益为0.76点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Large vision-language models (VLMs) connect visual encoders with language models through learned interfaces, supporting video descriptions and question answering. Recent Qwen-VL and InternVL models accommodate increasingly long visual inputs. Reported video-input settings range from 64 frames for LLaVA-Video-7B to 2,048 frames for Qwen3-VL. Processing long videos remains costly: even at 1 fps, a twenty-minute video corresponds to 1,200 frames.",
+   "Training-free content-adaptive selectors may use a downstream question or video content alone (Sec. 2). Question-dependent scoring or selection may need to be repeated for new questions even when visual features or an index are cached. In contrast, question-agnostic methods select frames once for reuse across questions. We study this question-agnostic setting: original frames are selected without questions, answer options, or feedback from the answering model. For fixed preprocessing and readout settings, the summary can serve multiple questions and different VLMs through their existing visual-input interfaces. Within a fixed VLM and prompt configuration, compatible inference engines can also reuse the same processed video prefix’s key-value cache across questions.",
+   "The same memory supports adaptive full readout and coverage-first budgeted selection. The latter prioritizes semantic-group coverage, occurrence coverage, and then local detail. The occurrence intervals and representatives support standalone video organization and summarization, while both readouts return original frames chronologically for existing VLMs."
+  ],
+  "exp": [
+   "Avg-3 averages Video-MME Overall, EgoSchema Full, and NExT-QA; Delta is its gain over Uniform.",
+   "OccSum reduces input while retaining accuracy comparable to Dense (Table 1): 68.52% versus 68.44%, using 404.84 versus 870.28 mean frames.",
+   "Dense’s 0% denotes no additional algorithmic selection; its sampling-cap reduction is excluded.",
+   "At K=64, OccSum improves over Uniform in 9/12 combinations, including all four VLMs on Video-MME, with a mean gain of 0.76 points (Table 2).",
+   "Using a question-independent summary, it exceeds BOLT, AdaQ, and MaxInfo in 8/12 combinations each, and LMSKE in all 12.",
+   "Enabling VLM-prefix reuse reduces OccSum’s three-question time per video from 10.183 to 6.606 seconds for full readout, saving 3.577 seconds (35.13%), and from 8.817 to 6.198 seconds at K=64, saving 2.619 seconds (29.70%)."
+  ]
  }
 }

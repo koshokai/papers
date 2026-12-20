@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "TaskVICL-Proj 用任务条件处理签名用平均余弦相似度将对应层状态平均化，再通过相同的 VLM 检索示例",
-  "gain": "平均准确率提升 3.30 点",
+  "task": "视觉在上下文中的学习",
+  "core": "TaskVICL使用目标VLM的冻结解码器状态来选择上下文中的演示",
+  "gain": "在Qwen上，Raw在所有分类任务中均超过基线，最高达到63.70，比最强基线高出3.30点",
   "kind": "分析研究"
  },
  "about": {
@@ -58,5 +58,54 @@
    "https://arxiv.org/html/2611.28081v2/Figure1_polished.png"
   ],
   "cap_zh": "图像仅检索 vs. 图像与任务检索用于视觉在上下文中的学习。查询是一个 NICO++ 图像，询问其上下文（参考：岩石）。虚线框标记了每个检索器使用的部分。RICES 只使用图像（橙色），TaskVICL-Raw 使用图像和任务文本（蓝色）。每个检索到的演示文稿，都与其问题和参考答案一起出现，紧随查询之后，而冻结的 VLM（Qwen）则回答了它。"
+ },
+ "aid": "2611.28081",
+ "story": {
+  "task": "视觉在上下文中的学习",
+  "what": "TaskVICL使用目标VLM的冻结解码器状态来选择上下文中的演示",
+  "claim": "作者认为目标VLM的内部状态可以直接用于任务感知的演示检索",
+  "prior": "现有检索器仅部分解决了这个问题，它们要么只考虑图像相似性，要么需要生成答案或外部编码",
+  "gap": "目标VLM的解码器状态在生成答案之前就已经计算完成，但现有方法通常在生成答案后才使用这些状态",
+  "kind": "分析研究",
+  "hook": "目标VLM的解码器状态直接用于检索上下文中的演示",
+  "how": [
+   {
+    "h": "签名生成",
+    "d": "将每个图像和任务表示为任务条件处理签名，即所有解码器层的最终输入位置隐藏状态的集合"
+   },
+   {
+    "h": "状态平均",
+    "d": "对于分类任务，将对应层状态的余弦相似度平均值作为检索示例的特征"
+   },
+   {
+    "h": "模型训练",
+    "d": "将检索到的示例及其参考答案传递给同一VLM，以进行答案生成"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3-VL",
+    "d": "在Qwen上，Raw在所有分类任务中均超过基线，最高达到63.70，比最强基线高出3.30点"
+   },
+   {
+    "h": "InternVL3.5",
+    "d": "在InternVL3.5上，Raw在所有分类任务中均超过基线，最高达到60.75，比最强基线高出1.41点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Visual in-context learning (ICL) lets a vision-language model (VLM) solve a task from a few demonstrations placed in its prompt, without updating its weights. Each demonstration pairs an image and a task with its answer, and the query supplies a new image and task (Fig. 1). Which demonstrations help depends on both parts: the same NICO++ image can be classified by its object or by its context, and the two questions call for different examples (Fig. 3).",
+   "Existing retrievers only partly address this. RICES ranks examples by image similarity and returns the same demonstrations whatever the question. MMICES adds question-text similarity, which reduces to visual similarity when every query shares one instruction, as on single-task classification datasets. Task-aware alternatives pay elsewhere: GPT-MM retrieves with a state taken after answer generation, CIRCLES builds counterfactual contexts at over ten seconds per query in our setup, and DeTriever trains transformations of decoder states. We ask whether the states a target VLM already computes for the query, before it answers, can serve as the retrieval key directly."
+  ],
+  "exp": [
+   "Its gains come mainly from context questions, where it reaches 63.70 on Qwen against at most 46.39 for the RICES variants.",
+   "On Qwen, Raw exceeds every baseline in eight of the nine result columns, and only CIRCLES is higher on CUB (81.91 vs. 81.50).",
+   "On question answering, all three RICES variants fall below zero-shot on Qwen, while Raw improves to 94.20 on ScienceQA and 60.75 on OK-VQA.",
+   "On InternVL ScienceQA, all ICL methods lie within 1.2 points, and Raw’s gain over RICES has an interval including zero.",
+   "Proj improves 13 of 14 classification scores over Raw and lowers only Qwen NICO++ object accuracy.",
+   "On question answering, PCA changes Raw by at most 0.30 points with intervals including zero, while reducing storage tenfold (Appendix C)."
+  ]
  }
 }

@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频世界模型",
-  "core": "DiTs 用 Motion-Adaptive Threshholds 和 Blend/Warping 优化特征重用",
-  "gain": "2.3× inference speedup",
-  "kind": "新方法"
+  "core": "WorldCache 提出了一种感知约束的动力学缓存框架，用于加速基于扩散变换器的视频世界模型",
+  "gain": "在2B参数规模下，WorldCache实现了2.3倍的加速，同时保持了99.4%的基准质量",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose WorldCache, a Perception-Constrained Dynamical Caching framework that improves both when and how to reuse features."
@@ -96,5 +96,49 @@
    "https://arxiv.org/html/2603.22286v1/Figures/WorldCache-Teaser-Final-2.jpg"
   ],
   "cap_zh": "视频世界模型生成的加速方法的定性和定量比较使用Cosmos-Predict2.5-2B。左图：基线（无加速）、更快缓存、深度缓存和世界缓存（我们的方法）在城市街道领域驾驶场景的三个代表性时间步（T_1,…,T_N）上的视觉对比。更快缓存实现了1.6倍的速度提升，但引入了严重的视觉伪影和场景幻觉。深度缓存（1.3倍）在保留场景真实性方面表现更好，但在后期时间步（红色虚线框）上表现出明显的空间伪影。世界缓存（我们的方法）在所有时间步上实现了2.3倍的速度提升，同时忠实再现场景内容、运动和背景结构（绿色虚线框）。右图：文本到世界（T2W）和图像到世界（I2W）任务相对延迟减少的百分比，显示世界缓存在文本到世界任务上实现了高达55.5%的减少，而在图像到世界任务上为40.5%，更快缓存为27.9%。所有结果均在单个H200 GPU上报告。"
+ },
+ "aid": "2603.22286",
+ "story": {
+  "task": "视频世界模型",
+  "what": "WorldCache 提出了一种感知约束的动力学缓存框架，用于加速基于扩散变换器的视频世界模型",
+  "claim": "作者认为，WorldCache 解决了现有缓存方法在动态场景中的问题，通过感知约束和动态逼近，实现了更一致的特征重用",
+  "prior": "现有方法通常假设缓存特征为静态快照，当全局漂移较小的情况下重用缓存特征",
+  "gap": "当场景存在显著运动和显著交互时，现有方法会导致鬼影、模糊和运动不一致",
+  "kind": "分析研究",
+  "hook": "感知约束下的动态缓存加速视频世界模型",
+  "how": [
+   {
+    "h": "阈值适应",
+    "d": "引入运动适应的阈值，根据场景的运动强度调整阈值"
+   },
+   {
+    "h": "权重估计",
+    "d": "引入基于注意力权重的漂移估计，以更准确地评估漂移"
+   },
+   {
+    "h": "融合与变形",
+    "d": "使用融合和变形技术进行最优逼近，以减少漂移带来的影响"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Cosmos-Predict2.5-2B",
+    "d": "在2B参数规模下，WorldCache实现了2.3倍的加速，同时保持了99.4%的基准质量"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "World models predict future visual states that are physically consistent and useful for downstream decision-making, enabling agents to plan and act within simulated environments. Large-scale Diffusion Transformers (DiTs) have become the dominant backbone for such models, because spatio-temporal attention over latent tokens captures the long-range dependencies central to world consistency (e.g., object permanence and causal motion). However, this expressiveness comes at a steep computational cost: world-model rollouts require many frames, and each frame is produced by sequentially invoking deep transformer blocks across dozens of denoising steps. The resulting latency is the primary obstacle to interactive world simulation and closed-loop deployment.",
+   "For world models, however, this “skip-and-reuse” paradigm fails precisely where it matters most: scenes with significant motion and salient interactions. The failure has a single root cause. Existing methods treat cache reuse as a zero-order hold: when probe drift is small, they copy stale features verbatim into the next step. Under motion, this produces ghosting, semantic smearing, and incoherent trajectories (as shown in Fig. 1), exactly the artifacts that break world-model rollouts, where errors compound across autoregressive generation. Three specific blindspots make the problem worse. First, global drift metrics average over the entire spatial map, so a static background can mask large foreground changes, causing the method to skip when it should recompute. Second, all spatial locations are weighted equally, even though errors on salient entities (agents, hands, manipulated objects) dominate both perceptual and functional quality."
+  ],
+  "exp": [
+   "We evaluate four methods: Baseline (no acceleration), DiCache, FasterCache, and WorldCache (ours) on Cosmos-Predict2.5 at both 2B and 14B parameter scales under the Image2World setting, where a conditioning image guides video world generation.",
+   "WorldCache achieves the best accuracy–efficiency trade-off, consistently outperforming DiCache while delivering up to 2.3× speedup at 2B and 2.18× at 14B with negligible quality degradation across all domain and quality dimensions.",
+   "FasterCache 0.855 0.676 0.697 0.829 0.739 0.851 0.847 0.772 0.800 0.872 0.974 0.432 0.577 0.197 0.888 0.919 0.708 0.740 32.75 1.7 ×",
+   "FasterCache 0.856 0.688 0.715 0.842 0.743 0.869 0.862 0.782 0.813 0.873 0.975 0.437 0.567 0.195 0.906 0.930 0.712 0.747 123.75 1.7 ×",
+   "On Cosmos-2B, WorldCache reduces latency from 54.34 s to 26.28 s (2.1 ×) while preserving the overall average score (0.745 vs. 0.748; ~ 99.6% retention)."
+  ]
  }
 }

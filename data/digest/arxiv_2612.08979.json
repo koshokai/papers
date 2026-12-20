@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频响应",
-  "core": "TeleServe 用 Slack 预算限制播放 lookahead，分离去噪与缓存写入，结合成本感知放置与边界重选",
-  "gain": "提高 1.07-1.57 倍吞吐量，降低 1.20-1.40 倍 p95 延迟",
-  "kind": "新方法"
+  "task": "视频互动生成",
+  "core": "TeleServe解决了在线互动世界模型的低延迟响应问题，通过优化吞吐量和响应速度",
+  "gain": "每会话帧率提高1.57倍，p95响应延迟降低1.40倍",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Thus, we propose TeleServe, a streaming serving system for interactive action-based world models that targets the Pareto frontier between throughput and action responsiveness while maintaining continuous playback."
@@ -76,5 +76,45 @@
    "en": "Future work includes decoupling admission caps from fidelity budgets when queues are idle, closed-loop threshold adaptation from live telemetry, and sharded coordinators.",
    "zh": "未来的工作包括在队列空闲时解耦准入限制与保真度预算，从实时遥测中进行闭环阈值调整，以及分片协调器。"
   }
- ]
+ ],
+ "aid": "2612.08979",
+ "story": {
+  "task": "视频互动生成",
+  "what": "TeleServe解决了在线互动世界模型的低延迟响应问题，通过优化吞吐量和响应速度",
+  "claim": "作者认为TeleServe解决了在线互动世界模型的低延迟响应问题",
+  "prior": "现有系统如TurboServe和SlackServe主要关注播放连续性，而忽视了新动作的及时响应",
+  "gap": "现有系统在处理新动作时存在延迟，TeleServe通过优化吞吐量和响应速度解决了这一问题",
+  "kind": "分析研究",
+  "hook": "优化吞吐量和响应速度，降低互动世界模型的延迟响应",
+  "how": [
+   {
+    "h": "session-level admiss",
+    "d": "结合会话级准入和放置策略"
+   },
+   {
+    "h": "worker-local executi",
+    "d": "本地执行工作流"
+   }
+  ],
+  "proof": [
+   {
+    "h": "A2F-Gen",
+    "d": "每会话帧率提高1.57倍，p95响应延迟降低1.40倍"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video generation is moving from offline synthesis toward online interaction. Offline models generate a long clip through a single, computationally expensive process, requiring users to wait for the complete video, but fall short in settings that must respond to inputs as they arrive. Recently, interactive action-based world models have been proposed to build an action-conditioned, controllable visual world, where successive frames remain temporally coherent and evolve in response to user actions, which requires low-latency responses to these actions.",
+   "Prior diffusion serving systems have extended video generation from offline clips to live streams. To prevent playback stalls across concurrent users, systems such as TurboServe and SlackServe focus on generation throughput and playback continuity, buffering generated chunks ahead of the viewer and prioritizing streams closest to running dry. While effective for passive video streaming, interactive action-conditioned world models require every new user action to appear on screen quickly. Under existing designs, however, keeping deep buffers ahead of playback creates severe visual lag: when serving ABot-World-0 across 24 sessions on four H100 GPUs, TurboServe and SlackServe keep video flowing yet leave users waiting 5.7–61.2 s at the median (73.1–276.4 s at p95) on a realistic interactive trace before a new action becomes visible—even though the responding chunk finishes generating in roughly one second—and still incur 2.0–4.2 s p95 visible response delay on short steady traces.",
+   "We refer to this mismatch as action-blind serving: scheduling optimizes playback continuity without capping stale buffered video or minimizing how long a new action waits to be seen."
+  ],
+  "exp": [
+   "TeleServe achieves the lowest p95 A2F-Gen and A2F-Vis on every workload (Table 1), bounding tail visible latency to 1.64–1.68 s and median latency to 0.44–0.53 s (A2F-Gen) and 0.97–1.05 s (A2F-Vis), versus 0.62–1.52 s and 1.37–61.2 s for baselines.",
+   "The largest gain occurs on interaction_pause (11.84 vs. 7.54 FPS/session, 1.57 ×), as baselines struggle across minute-long pauses and resumes.",
+   "Although 0.60/0.60 s slightly raises FPS (11.94 vs. 11.86) and trims p95 A2F-Vis (1.57 vs. 1.64 s), Ours achieves higher Q-A2F (0.359 vs. 0.337); conversely, sweeping SlackServe’s own deadline budget across 0.41 – 3.28 s cannot close either gap (Table 7, §6).",
+   "Because four-step denoising dominates single-pass cache writing in ABot, over-allocating refresh workers (2:2 and 1:3) starves denoising (9.56 and 6.65 FPS/session), whose shorter p95 A2F-Vis reflects depleted buffers rather than faster serving."
+  ]
+ }
 }

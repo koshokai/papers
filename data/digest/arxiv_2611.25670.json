@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言模型推理",
-  "core": "Q-L-VLM 方法使用动态引导量化和动态保留蒸馏",
-  "gain": "4 倍精度提升，16 倍操作减少，6 倍延迟降低",
-  "kind": "新方法"
+  "core": "QL-VLM框架，结合低精度量化和多模态潜伏推理，减少推理步骤和执行成本",
+  "gain": "4位QL-VLM在Qwen2-VL-2B-Instruct上达到90.43%准确率，比基线提高40.33%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Efficient chain-of-thought (CoT) reasoning in vision-language models (VLMs) requires reducing both intermediate reasoning steps and their execution cost."
@@ -58,5 +58,47 @@
    "https://arxiv.org/html/2611.25670v1/ql-vlm-v2.png"
   ],
   "cap_zh": "QL-VLM概览。(a) 动态保持蒸馏将量化学生的连续思想、潜在查询读出和预测与一个冻结的全精度教师对齐。(b) 相比于笛卡尔键量化，动态引导量化在同一位宽下使用分组非均匀码本和基于预测的校准度量重构旋转键对。"
+ },
+ "aid": "2611.25670",
+ "story": {
+  "task": "视觉语言模型推理",
+  "what": "QL-VLM框架，结合低精度量化和多模态潜伏推理，减少推理步骤和执行成本",
+  "claim": "作者认为低精度量化可以有效减少推理成本，同时保持推理准确性",
+  "prior": "前人通常通过减少推理步骤和降低模型精度来减少推理成本",
+  "gap": "直接量化导致推理准确性严重下降，特别是4位权重和激活值",
+  "kind": "分析研究",
+  "hook": "低精度量化和潜伏推理结合减少推理成本",
+  "how": [
+   {
+    "h": "DGQ",
+    "d": "使用非均匀码本，保留旋转键结构，减轻量化引起的视觉语言信息检索失真"
+   },
+   {
+    "h": "DPD",
+    "d": "将连续思想、潜伏查询读出和预测与全精度教师对齐，通过后续低精度推理保持预测一致性"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ScienceQA-IMG",
+    "d": "4位QL-VLM在Qwen2-VL-2B-Instruct上达到90.43%准确率，比基线提高40.33%，减少16.64倍的位操作数和6.40倍的测量延迟"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal chain-of-thought (CoT) enables vision-language models (VLMs) to integrate visual evidence and textual knowledge through intermediate rationales, at an inference cost that grows along two axes. The first is the number of decoding steps: on MMStar, explicit CoT with Qwen3-VL-8B spends 7.24 s generating 142.1 reasoning tokens against 0.47 s encoding the input, and thinking-style models further push output to several thousand tokens per example (about 4.4K for Kimi-VL-Thinking-2506). The second is the cost per step: each token or thought requires a forward pass through a multi-billion-parameter backbone whose weights, activations, and attention history are stored and read at full precision. Efficient deployment must reduce both.",
+   "Prior work largely treats the two axes separately. Token pruning and concise-reasoning objectives shorten the sequence, and latent CoT goes further by replacing textual rationales with a few continuous thoughts; each remaining step, however, still executes a full-precision model. On ScienceQA with Qwen2-VL-2B (Fig. 1), full-precision latent CoT cuts generation from 56.28 tokens to six thoughts and six answer tokens, but the model still occupies 4.89 GB and its theoretical per-answer compute falls by only 8% (223.10 to 205.65 TBitOps). Low-bit quantization addresses the second axis: post-training and quantization-aware methods reach 8-bit, and increasingly 4-bit, weights and activations with modest loss.",
+   "Two analyses support this account and determine our design. Operator ablations (Sec. 3.2) identify attention keys as the dominant bottleneck: with linear layers at W4A4, raising only the keys from 4 to 8 bits lifts accuracy from 11.16% to 70.35%, against at most 33.41% for queries, values, or attention probabilities."
+  ],
+  "exp": [
+   "Tab. 1 shows that QL-VLM enables low-bit latent reasoning while achieving accuracy competitive with or superior to full-precision CoT across diverse backbones and datasets.",
+   "At 8-bit, it surpasses both counterparts across all nine settings.",
+   "Even at 4-bit, it achieves 90.43% on ScienceQA-IMG with Qwen2-VL-2B-Instruct, exceeding full-precision latent CoT by 10.46%.",
+   "On the more challenging M3CoT, its 4-bit performance also closely matches or exceeds full-precision latent CoT with both larger backbones.",
+   "Second, QL-VLM consistently outperforms conventional quantization methods at matched precision, improving over the 4-bit Cartesian baseline by 21.37–48.39 percentage points.",
+   "The largest gain occurs on A-OKVQA with the 2B backbone, where accuracy increases from 34.10% to 82.49%."
+  ]
  }
 }

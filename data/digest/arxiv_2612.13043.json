@@ -71,10 +71,50 @@
   "cap_zh": "RayMem的概述。(a) 每个补丁都存储其来源时间，该时间是其相机发出的射线，而不存储深度信息。(b) 如果某个相机内的记录看起来相同，并且其潜在表示在δ范围内一致，则会丢弃新的补丁。(c) 在第14秒时的真实读取：进入目标视图的记录按方向放置到四个过去的相机中。(d) DiT从[M;X]到[缓存;M;X]进行关注。"
  },
  "gist": {
-  "task": "视频世界模型一致性",
-  "core": "RayMem 使用射线-片记录作为单元，通过相机姿态地址片，合并时只写入片的深度信息，不写入估计误差",
-  "gain": "提高重访一致性，PSNR提升显著",
+  "task": "视频世界模型记忆",
+  "core": "RayMem，一种深度无关的记忆方法，用于视频世界模型",
+  "gain": "在等长度生成视频的回访轨迹上，RayMem的重访一致性最高，PSNR提高1.1dB，超过2D记忆和3D记忆",
   "kind": "新方法"
  },
- "gv": 1
+ "gv": 1,
+ "aid": "2612.13043",
+ "story": {
+  "task": "视频世界模型记忆",
+  "what": "RayMem，一种深度无关的记忆方法，用于视频世界模型",
+  "claim": "作者认为RayMem解决了视频世界模型中记忆增长的问题",
+  "prior": "2D和3D记忆通过合并地址来处理重复内容，但RayMem通过精确的射线地址来避免深度估计误差",
+  "gap": "前人记忆方法在处理重复内容时需要合并地址，导致存储空间增加，而RayMem通过精确的射线地址避免了这一问题",
+  "kind": "新方法",
+  "hook": "深度无关的记忆",
+  "how": [
+   {
+    "h": "写入",
+    "d": "新观察与存储记录的射线几乎重合且内容一致时合并"
+   },
+   {
+    "h": "读取",
+    "d": "读取进入目标相机视场的记录"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Wan2.1-1.3B",
+    "d": "在等长度生成视频的回访轨迹上，RayMem的重访一致性最高，PSNR提高1.1dB，超过2D记忆和3D记忆"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video world models simulate how an environment responds to actions by generating the frames an agent would observe, and are promising as game engines and simulators for embodied agents. To generate unbounded videos, most denoise one short block at a time, conditioned on the commanded camera and a window of recent context. This window, however, bounds what the model remembers: a place revisited after it has left the window is regenerated rather than recalled. A persistent world therefore requires a memory of content beyond the window.",
+   "Recurrent memories compress the history into a learned state of fixed size, so older observations fade as generation proceeds. Addressable memories instead store past content under an address and return the content itself when a target camera needs it. What they store, however, grows with the length of the video, and most of it is repetition: consecutive frames overlap, a turning camera sweeps back over known directions, and a return repeats entire views. On our test trajectories, 57% of the patches offered to memory are merged by our write rule (Sec. 2.1). Controlling this growth requires merging the addresses that hold the same content, while keeping observations that conflict with it.",
+   "Whether a merge is safe depends on the address (Fig. 1a–c). 2D memories take the camera pose of a whole frame as the address. The pose is exact, but views from different poses share only part of their content, so a 2D memory either keeps both frames and grows with time, or merges or prunes whole frames and loses the content in which they differ. 3D memories address each patch by a 3D point and merge at patch granularity, but the point comes from depth estimated on generated frames."
+  ],
+  "exp": [
+   "Full-KV keeps the entire history, yet it gains little over no memory at 4.5 times the GPU memory, because the generator cannot pick out the few relevant tokens among 20 seconds of history through attention alone.",
+   "The 3D memories GEN3C and LSM-World also bring no gain: they stay within 0.02 of no memory in LPIPS and do not improve ground-truth PSNR, while using 5–6 GiB more GPU memory.",
+   "Matrix-Game 3.5 stores the same latent patches but addresses them by estimated depth, and RayMem exceeds it by 8.7 and 13.6 points on the two scores.",
+   "RayMem thus matches or exceeds the memory of 7–14B models with a 1.3B backbone, while its memory grows with the explored scene rather than with time."
+  ]
+ }
 }

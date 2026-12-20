@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "相机轨迹校正",
-  "core": "Re-Aim 用在线闭环控制器校正相机轨迹",
-  "gain": "平均减少3-18倍位置误差",
-  "kind": "新方法"
+  "core": "Re-Aim，一种无需训练的闭环控制器，用于校正相机轨迹",
+  "gain": "与固定增益校准相比，Re-Aim在DL3DV上减少SANA-WM和HY-WorldPlay的误差约18倍",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce Re-Aim, a training-free, plug-and-play closed-loop controller that corrects camera drift in frozen world models."
@@ -72,5 +72,57 @@
    "https://arxiv.org/html/2612.07976v2/fig_method.png"
   ],
   "cap_zh": "Re-Aim相机反馈流水线概述。顶部：每次生成块后，Re-Aim从生成帧中估计相机姿态M_t（步骤1），并纠正下一块的相机命令C*（步骤2）。右下角：没有反馈时，命令会遵循计划的轨迹P，即使估计的相机轨迹偏离它。Re-Aim构造了一个目标路径tildeT，使其在下一块内返回计划。左下角：当生成器移动超过命令时，估计的平移增益g>1会减小命令运动，以减少超调。"
+ },
+ "aid": "2612.07976",
+ "story": {
+  "task": "相机轨迹校正",
+  "what": "Re-Aim，一种无需训练的闭环控制器，用于校正相机轨迹",
+  "claim": "作者认为相机轨迹校正是提高相机控制的关键",
+  "prior": "传统方法通过调整尺度或对估计轨迹进行对齐来掩盖相机轨迹偏差",
+  "gap": "传统方法无法准确校正相机轨迹，导致实际位置误差高达75%-95%",
+  "kind": "分析研究",
+  "hook": "无需训练的闭环控制器有效校正相机轨迹偏差",
+  "how": [
+   {
+    "h": "估计相机位置",
+    "d": "使用几何模型从生成帧中估计相机位置"
+   },
+   {
+    "h": "重新瞄准",
+    "d": "根据生成帧和输入姿态确定回路路径并调整下一帧的命令"
+   },
+   {
+    "h": "补偿运动响应",
+    "d": "在线估计运动响应增益并缩放以减少 overshoot"
+   }
+  ],
+  "proof": [
+   {
+    "h": "固定增益校准",
+    "d": "与固定增益校准相比，Re-Aim在DL3DV上减少SANA-WM和HY-WorldPlay的误差约18倍"
+   },
+   {
+    "h": "完整基准测试",
+    "d": "在所有八种评估模型中，Re-Aim在不进行微调或重新训练的情况下显著减少位置误差"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Camera-controlled video world models turn a single image into an explorable scene: given a camera trajectory, they generate the video that a camera moving along it would record. Long videos are generated autoregressively, chunk by chunk, requiring the model to preserve scene consistency while following the planned trajectory.",
+   "Recent work has focused on maintaining scene consistency during long rollouts, but accurately following commanded camera trajectories remains challenging. In open-loop generation, subsequent camera commands are issued without verifying the camera motion implied by previously generated frames. Across eight publicly available world models, we find substantial deviations between the commanded and estimated camera trajectories (Fig. 2). Common evaluation protocols can obscure these deviations by fitting the scale or aligning the estimated trajectory to the plan, reducing the reported position error by 75 – 95%.",
+   "Inspired by visual servoing, we introduce Re-Aim, a training-free, plug-and-play closed-loop controller for frozen video world models (Fig. 1). After each generated chunk, Re-Aim uses a geometry model to estimate the camera pose from the generated frames and constructs a return path towards the planned trajectory. It then computes the required relative motion and uses it to correct the camera commands for the next chunk. Since some generators move farther than commanded, Re-Aim also applies motion gain compensation: it estimates the motion-response gain online from previous chunks and scales down corrections to reduce overshoot. Because Re-Aim relies on generated frames and camera inputs, it can be applied to different autoregressive camera-conditioned world models without retraining or parameter tuning.",
+   "Identifying hidden camera drift."
+  ],
+  "exp": [
+   "An ablation with g_t=h_t=1 isolates gain compensation (Figs. 4-5, Table 3).",
+   "We also compare against fixed-gain calibration estimated from a rollout prefix or a complete baseline run (Table 3).",
+   "Table 3: Re-Aim with and without motion gain.",
+   "Better/worse indicate position-error changes exceeding 1.2×; remaining scenes are unchanged.",
+   "Fitting a scale or aligning the estimated trajectory to the plan reduces the reported position error by 75% on WorldWarp and by up to 95% on SANA-WM and HY-WorldPlay (supplement).",
+   "Re-Aim reduces mean position error across all eight evaluated models without fine-tuning or retraining (Table 1).",
+   "On DL3DV, the reduction reaches approximately 18×on SANA-WM and HY-WorldPlay, 5×on Lyra-2, and 3×on Matrix-Game 3.5 and DreamX-World."
+  ]
  }
 }

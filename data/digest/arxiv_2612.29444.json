@@ -8,8 +8,8 @@
  "at": "2026-12-18",
  "gist": {
   "task": "视频世界模型加速",
-  "core": "DARC 用新鲜评估两次，作为预测和反馈",
-  "gain": "速度提升2.4-3.0倍，能耗降低59-70%",
+  "core": "DARC控制器通过预测和反馈机制，利用每个新的神经评估两次，一次作为预测输出，一次作为反馈修正",
+  "gain": "59-70%的能源节省，2.4-3.0倍的加速",
   "kind": "新方法"
  },
  "about": {
@@ -76,5 +76,55 @@
    "https://arxiv.org/html/2612.29444v1/DARC_teaser.png"
   ],
   "cap_zh": "DARC决定何时视频世界模型可以预测而不是重新计算。左图（H200）：基准SANA-WM（Zhu等人，2026）的相机控制滚动在H200。条纹标记每个去噪步骤为完整模型调用（填充）或预测（空心）。在该场景中，世界缓存带回了回访时的陈旧柱子（红色框），而DARC保持在基线附近（峰值信噪比24.6 dB vs. 22.2 dB），且调用次数更少，延迟更低（432秒 vs. 497秒）。右上图（Jetson AGX Thor）：DARC在世界模型家族中给出一致的增益，2.4-3.0倍于SANA-WM、Cosmos（Ali等人，2025）、MiniWorld和Astra，这比最强的先前缓存快5-31%，同时节省59-70%的能量。右下图（Cosmos）：DARC的路由信号跟踪其自身重用决策的误差（Spearman rho=0.95），而EasyCache（Zhou等人，2025）、世界缓存、FlowCache（Ma等人，2026）和NaviCache（Lv等人，2026）的信号跟踪其误差远少（rho≤0.50；与一个共同的误差相比，0.61至最多0.36）。"
+ },
+ "aid": "2612.29444",
+ "story": {
+  "task": "视频世界模型加速",
+  "what": "DARC控制器通过预测和反馈机制，利用每个新的神经评估两次，一次作为预测输出，一次作为反馈修正",
+  "claim": "作者认为DARC解决了由于重复计算带来的模型性能下降问题",
+  "prior": "Diffusion和流模型通过反复运行神经网络来更新时空潜变量；自回归模型则重复在视频片段间沿同一轨迹进行采样",
+  "gap": "前人通过缓存技术减少重复计算，但无法精确预测和修正因缓存带来的偏差，导致模型性能下降",
+  "kind": "新方法",
+  "hook": "通过反馈修正，DARC解决了缓存带来的偏差问题",
+  "how": [
+   {
+    "h": "预测",
+    "d": "使用最近的缓存状态和时间步几何，通过潜变量和时间步几何预测完整的模型输出"
+   },
+   {
+    "h": "校准",
+    "d": "在线调整预测器，从前一次调用的预测误差中校准"
+   },
+   {
+    "h": "重锚",
+    "d": "一旦累积的暴露表明进一步预测不可靠，重新锚定"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Jetson AGX Thor",
+    "d": "59-70%的能源节省，2.4-3.0倍的加速"
+   },
+   {
+    "h": "五种GPU平台",
+    "d": "3.8倍的加速，接近参考质量"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video world models generate visual futures conditioned on observations, text, camera motion, or actions (Zhu and others, 2026; Ali and others, 2025). Their usefulness depends on whether these generated videos remain consistent with the input conditions, e.g., a camera trajectory should produce the requested viewpoint changes, and revisiting a location should reveal a consistent scene. However, generating these future videos is computationally expensive. Diffusion and flow models repeatedly evaluate a neural network to update a spatiotemporal latent, while autoregressive based models repeat the sampling process across successive video chunks. A practical approach to accelerate such models must reduce this cost while preserving visual quality and fidelity to conditioning.",
+   "One approach to reducing this repeated computation is caching, which stores information from earlier sampling steps for reuse in later computations (Ma and others, 2026; Zhou and others, 2025; Yu and others, 2025). In complete-output caching, previous model outputs are reused or extrapolated to replace selected neural evaluations, while the solver continues to perform every scheduled update. The resulting approximation can change the next latent state and therefore the inputs to subsequent model evaluations. A later fresh evaluation uses the state actually reached, so it does not generally restore the trajectory that would have been obtained by evaluating the model at every step. This dependence on earlier reuse decisions is visible in Figure 2, where we can observe that moving reuse between different portions of sampling produces substantially different agreement with the fully evaluated reference, despite similar evaluation counts.",
+   "Adaptive reanchoring through forecast feedback."
+  ],
+  "exp": [
+   "It achieves 2.26-3.35 ×end-to-end speedup and 32-65% lower energy per video than Exact, while the fastest prior cache on each benchmark reaches 1.61-2.25 ×.",
+   "Moreover, for MiniWorld and Astra, where no prior cache exceeds 1.8 ×, DARC reaches a gain of about 2.26-2.47 ×.",
+   "On SANA-Bench it runs 2.29 ×faster and still gives the best camera accuracy (CamMCrel -0.020) and the largest revisit gains of all methods.",
+   "Released settings leave every baseline at a different speed, so Table 1 alone cannot separate a better routing rule from a more aggressive operating point.",
+   "DARC is the closest to the unaccelerated model on all seven benchmarks and all three metrics, exceeding the best prior PSNR by 0.7-1.4 dB.",
+   "However, conservative methods such as FlowCache and NaviCache never exceed 1.5 ×."
+  ]
  }
 }

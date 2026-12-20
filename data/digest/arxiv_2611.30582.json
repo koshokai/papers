@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "影像分割失败检测",
-  "core": "Mahalanobis距离 + 基础模型特征 + DINOv3",
-  "gain": "在不使用注册和内部预测的情况下，性能与基准相当",
+  "task": "医学图像分割失败检测",
+  "core": "基于Mahalanobis距离的两个分割失败评分方法，用于检测已部署模型的潜在失败",
+  "gain": "掩膜加权池化方法在前列腺数据集上将误差从5.5降低到3.0，优于未加权池化方法",
   "kind": "分析研究"
  },
  "about": {
@@ -55,5 +55,53 @@
    "https://arxiv.org/html/2611.30582v2/method_overview_figure.png"
   ],
   "cap_zh": "基础模型得分。从测试图像 x 和预测掩膜 haty，我们生成一个叠加图，使用冻结的 DINOv3 进行编码，并将掩膜重叠的 patch 特征池化为一个嵌入 e(x,haty)，仅保留与掩膜重叠的 patch，并按其掩膜覆盖度加权。为了推导出最终的每例分割失败信号，该案例通过与拟合到标注参考站点案例的参考分布 (mu,Sigma) 的 Mahalanobis++ 距离 s(x,haty) 来评分，无需要求模型内部或注册。"
+ },
+ "aid": "2611.30582",
+ "story": {
+  "task": "医学图像分割失败检测",
+  "what": "基于Mahalanobis距离的两个分割失败评分方法，用于检测已部署模型的潜在失败",
+  "claim": "作者认为，通过基于掩膜的特征评分，可以有效检测已部署模型的潜在失败",
+  "prior": "前人通常使用基于掩膜的特征评分，如基于掩膜的形状特征或基于掩膜的放射学特征",
+  "gap": "前人方法需要额外的注册步骤或访问模型内部信息，而本文方法无需这些额外步骤",
+  "kind": "分析研究",
+  "hook": "无需注册或访问模型内部，掩膜加权池化即可有效检测分割失败",
+  "how": [
+   {
+    "h": "掩膜加权池化",
+    "d": "将掩膜叠加在图像上，使用冻结的DINOv3编码，池化时增加掩膜区域的权重"
+   },
+   {
+    "h": "掩膜加权池化",
+    "d": "掩膜加权池化将掩膜区域的误差从4.0 E-AURC降低到3.0，显著提高评分"
+   },
+   {
+    "h": "掩膜加权池化",
+    "d": "掩膜加权池化方法优于未加权池化方法，且不同背板模式下表现一致"
+   }
+  ],
+  "proof": [
+   {
+    "h": "前列腺",
+    "d": "掩膜加权池化方法在前列腺数据集上将误差从5.5降低到3.0，优于未加权池化方法"
+   },
+   {
+    "h": "海马",
+    "d": "掩膜加权池化方法在海马数据集上将误差从2.9降低到2.2，优于未加权池化方法"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Reliable segmentation failure detection lets clinicians prioritize the most likely failures for correction. Deployed models are often accessible through an API that exposes the predicted segmentation masks, but does not grant users access to model internals. We therefore consider a post-hoc failure detection setting: unlike methods that require access to the model’s latent features or training pipeline, we address failure detection for any already-deployed model, based solely on target images and predicted masks. We fit the failure detector once to a labeled reference set where the model works well, in our experiments we use the model training data, and we do not need the reference set at deployment.",
+   "Approaches that meet these post-hoc constraints fall into three families by the information they use. Input-based methods compare the training and test image distributions, e.g. via whole-image radiomic features used in the Fréchet radiomic distance (FRD). Output-based methods read the mask predictions, i.e., pairwise Dice score between ensemble predictions. Combined methods use both: reverse classification accuracy (RCA) treats annotated reference images as a prior of plausible anatomy and scores a prediction by how well it transfers to them. Atlas-RCA does this by registration, while ConfIC-RCA uses an in-context segmentation model with reference retrieval. Each has a setup cost: a specifically trained regression model, an ensemble of model runs, registration that can fail silently, or a highly capable in-context segmentation model. We instead propose two distance-based scores.",
+   "Our first proposed score uses radiomic shape features of the predicted mask. Prior work feeds radiomic features to a trained regression model."
+  ],
+  "exp": [
+   "In prostate, the protocol-shifted sites span Dice 18.0 (BIDMC) to 89.0 (HK, Table 2), and Rad-L2 and DINOv3-MD-Img track this site-level risk, scoring better pooled than within-site (5.5 vs. 7.5 and 6.6 vs. 7.3): pooling credits them for splitting easy sites from hard ones, not for ranking cases inside a site.",
+   "Mask-weighted patch pooling drops the error to 4.0 E-AURC, and adding the overlay on top gives the best score ( 3.0), so the gain comes from steering the embedding toward the mask region.",
+   "On hippocampus we see the same effect with a smaller spread: its two sites look alike, so even the whole-image embedding works well ( 2.9), yet mask conditioning improves it to 2.2.",
+   "Across all three backbones the mask-conditioned modes (W, OvW) beat the whole-image modes (Img, Ov), and no backbone shows a consistent advantage over general DINOv3 within-site across modes (Img, Ov, W, OvW)."
+  ]
  }
 }

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉标记修剪",
-  "core": "ReCaP 用查询相关性与视觉显著性融合，根据实验校准的可靠性得分",
-  "gain": "在不同 VLM 背板和预算下均优于现有方法",
+  "task": "视觉语言模型修剪",
+  "core": "新的视觉令牌修剪方法，以提高模型在预填充时的性能",
+  "gain": "在m=32下，修剪方法将LLM预填充延迟降低了4.5倍，ReCaP实现了最高的准确性",
   "kind": "分析研究"
  },
  "about": {
@@ -72,5 +72,45 @@
    "https://arxiv.org/html/2612.10361v1/thumbnail_v4.png"
   ],
   "cap_zh": "基于相关性驱动的修剪（Qwen3-VL-8B，m=64）的脆弱性。当目标存在时，查询相关性能够正确锁定真实证据（上图），但当目标不存在时，通过放大虚假信号触发失败（下图）。"
+ },
+ "aid": "2612.10361",
+ "story": {
+  "task": "视觉语言模型修剪",
+  "what": "新的视觉令牌修剪方法，以提高模型在预填充时的性能",
+  "claim": "作者认为模型应该根据其查询相关性来选择视觉令牌，但这种方法可能会保留误导性的视觉证据",
+  "prior": "早期方法依赖于视觉编码器的内在可注意性、基于特征相似性的多样性或它们的组合",
+  "gap": "查询相关性在查询对象存在时准确地突出显示相关区域，但在查询对象不存在时，简单的特征相似性可能导致错误的视觉证据",
+  "kind": "分析研究",
+  "hook": "根据查询相关性选择视觉令牌可能会保留误导性的证据",
+  "how": [
+   {
+    "h": "离线校准",
+    "d": "通过评估查询相关性作为指示器，确定视觉令牌对模型最终预测的直接影响，从而获得一个全局融合权重"
+   },
+   {
+    "h": "在线修剪",
+    "d": "使用条件DPP选择固定令牌预算，其中质量项通过几何融合查询相关性和查询无关的可注意性参数化"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3-VL-8B",
+    "d": "在m=32下，修剪方法将LLM预填充延迟降低了4.5倍，ReCaP实现了最高的准确性"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision–Language Models (VLMs) have advanced rapidly and are now applied across a broad range of visual understanding tasks (Liu et al. 2023; Liu et al. 2024a; Gemma Team 2025; Qwen Team 2025). The most recent gains come largely from richer visual input: models that accept higher-resolution, multi-image, and native-resolution images resolve far more of what they see (Liu et al. 2024b; Qwen Team 2025). The cost is paid in tokens—hundreds to thousands per image—which inflate prefill latency, attention cost, and KV-cache memory.",
+   "Training-free visual token pruning mitigates this computational burden by extracting a highly informative subset of visual tokens prior to Large Language Model (LLM) inference. Early approaches attempted to retain the most meaningful tokens by relying on the vision encoder’s intrinsic saliency, feature-similarity-based diversity, or a combination thereof. However, because the optimal token combination remains inherently unknown before LLM processing, these methods suffer from a fundamental limitation: they are entirely agnostic to the input query. Recent advancements have sought to overcome this by extracting query relevance within a lightweight vision–text space prior to the LLM layers. Nevertheless, the accuracy and reliability of this pre-LLM query relevance have not been rigorously verified.",
+   "In this work, we reveal a vulnerability in relying solely on this pre-LLM query relevance. As illustrated in Fig. 1, when the queried object is present in the image, the metric accurately highlights the corresponding region. Conversely, when the object is absent, the reliance on simple feature similarity forces the metric to highlight merely the most visually similar tokens."
+  ],
+  "exp": [
+   "Tab. 1 shows that ReCaP achieves the highest mean retention at all three budgets, with its largest advantage under the tightest budget, reaching +2.1 points at m=32, on Qwen3-VL-8B.",
+   "Fig. 4 plots the performance gain over the saliency-only baseline when sweeping the fusion weight alpha from 0 (saliency-only) to 1 (query-relevance-only) at m=64.",
+   "In general benchmarks, however, where query relevance cannot be trusted unconditionally for many questions, ReCaP consistently outperforms CDPruner in mean retention at every budget and backbone in Tabs. 1 and 2.",
+   "Measured on a single NVIDIA A40 GPU at m=32 (Tab. 5), pruning reduces LLM prefill latency by 4.5× on TextVQA, with ReCaP yielding the highest accuracy."
+  ]
  }
 }

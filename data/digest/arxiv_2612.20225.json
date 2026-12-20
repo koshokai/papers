@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "机器人控制",
-  "core": "Deletion Tuning 用删除 MLP 上投影权重的二进制掩码实现，再通过预测器块的最后三分之一进行集中删除",
-  "gain": "减少 5.5 倍的遗忘，3.3 倍的参数匹配 LoRA，减少 14.0% 的目标域 rollout 错误",
-  "kind": "新方法"
+  "core": "仅删除部分权重的适应方法，用于预训练的机器人世界模型",
+  "gain": "删除1%权重后，适应性能达到96.7%-98.5%，与全微调误差相差小于1.0 cm",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Generalist pretrained robot world models may fail zero-shot when deployed under new camera viewpoints, lighting conditions, or visual settings."
@@ -55,5 +55,47 @@
    "en": "Our experiments do not fully disentangle the effect of binary weight zeroing from related design choices such as restricting adaptation to MLP up-projections or the sparsity prior, and training dense FP32 gate logits requires more memory than LoRA ( 35.0,GiB vs. 15.0,GiB at 4B).",
    "zh": "我们的实验未能完全分离二值权重零化对相关设计选择如限制适应到MLP上采样投影或稀疏先验的影响，并且训练密集的FP32门逻辑需要比LoRA（35.0,GiB vs. 15.0,GiB在4B时）更多的内存。"
   }
- ]
+ ],
+ "aid": "2612.20225",
+ "story": {
+  "task": "机器人控制",
+  "what": "仅删除部分权重的适应方法，用于预训练的机器人世界模型",
+  "claim": "作者认为预训练的机器人世界模型可能缺乏完成下游任务所需的表示，而非动态被遮蔽",
+  "prior": "现有方法主要依赖于直接调整模型权重的加法更新",
+  "gap": "预训练模型在新环境下的表现不佳，可能是因为动态表示被遮蔽",
+  "kind": "分析研究",
+  "hook": "仅删除部分权重即可适应预训练的机器人世界模型",
+  "how": [
+   {
+    "h": "删除掩码学习",
+    "d": "仅学习权重掩码，改变权重的元素值为0或1，不改变预训练权重"
+   },
+   {
+    "h": "模型规模依赖性",
+    "d": "模型规模越大，删除权重的百分比越少，适应性能越接近全微调"
+   },
+   {
+    "h": "压缩掩码",
+    "d": "在推理时只需要29.1-41.2 MiB的压缩掩码，且与全微调误差相差小于1.0 cm"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LIBERO测试集",
+    "d": "删除1%权重后，适应性能达到96.7%-98.5%，与全微调误差相差小于1.0 cm"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Action-conditioned latent world models have so far been a fruitful direction of inquiry in the pursuit of developing robust foundation models for physical intelligence, particularly when pretrained on large robot datasets like DROID, and coupled with generalist visuomotor policies. By forecasting future world states in terms of learned latent representations conditioned both on proprioceptive states and candidate controls, latent world models enable planning within a compact, feature rich latent-dynamics space. This enables the use of sampling-based Model Predictive Control (MPC) to choose actions without the need to contrive a task-specific reward function. Yet, even multi-billion parameter world models degrade sharply when deployed in unseen downstream environments subject to changes in camera viewpoint, workspace geometry, or lighting.",
+   "Existing task-adaptation strategies like Full Fine-Tuning (FFT) or Low-Rank Adaptation (LoRA) rely strictly on additive weight updates theta=theta_0+Deltatheta. For a continuous world model this is costly in a way which is distinct from single-step tasks, as we operate autoregressively within its latent state space during multi-step rollouts ( H>1). Additive weight updates perturb the underlying latent vector field, which may inadvertently erode valuable representations of both transferable and generalizable dynamics, potentially eroding performance on the original task even while improving current task performance. We consider RoboJEPA model scales ranging from 300M to 4B parameters each trained on the DROID dataset, which we fine-tune on a series of simulated LIBERO tasks, changing not only the environment, but also camera position and lighting.",
+   "Depth-localized pruning and multi-seed convergence across scales."
+  ],
+  "exp": [
+   "Share of the Zero-Shot-to-FFT gain recovered (%) and 15 -step ( 12.0,s) DROID-100 rollout L1 ( ×10-2, 112 clips) regenerated directly from the exact Table 1 seed runs. †Single seed (% FFT gain computed against the 3 -seed FFT mean; against the same-seed FFT run alone at 4B, LoRA r=16, LoRA r=64, and Deletion alpha≤1000 recover 97.6%, 99.7%, and 92.9%, respectively).",
+   "% FFT gain uparrow 15 -step DROID-100 L1 downarrow"
+  ]
+ }
 }

@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频理解",
-  "core": "StreamingTOM 用因果时间压缩和在线量化内存，处理和存储视频帧中的视觉令牌，压缩 kv-cache",
-  "gain": "15.7x kv-cache 压缩比，2x 更快的 TTFT",
-  "kind": "新方法"
+  "core": "StreamingTOM框架，解决流式视频理解中的因果性和累积性问题",
+  "gain": "平均63.8，超过最强训练自由基线StreamMem的63.1，优于训练基线Dispider-7B",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce StreamingTOM, a training-free, plug-and-play two-stage framework that addresses both pre-LLM and post-LLM bottlenecks."
@@ -76,5 +76,53 @@
    "https://arxiv.org/html/2510.18269v2/Method.png"
   ],
   "cap_zh": "StreamingTOM 架构概述。该框架由两个协调的管道组成。视觉管道将每帧编码，并应用因果时间缩减来压缩冗余标记为紧凑的组，这些组被写入在线内存以供重用。查询管道处理问题并驱动解码器通过在线量化内存与内存交互，该内存以4位精度存储组，按需最多检索k个组，并对其进行去量化以实现高效的生成。"
+ },
+ "aid": "2510.18269",
+ "story": {
+  "task": "视频理解",
+  "what": "StreamingTOM框架，解决流式视频理解中的因果性和累积性问题",
+  "claim": "作者认为StreamingTOM解决了流式视频理解中的效率瓶颈",
+  "prior": "现有方法仅调节LLM后的缓存，未改变预处理阶段的预填充成本",
+  "gap": "预处理阶段的预填充成本未得到有效控制，导致效率低下",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "CTR",
+    "d": "基于相邻帧变化和token重要性选择G个token，减少预填充成本"
+   },
+   {
+    "h": "OQM",
+    "d": "在线量化存储，按需检索并解码，保持kv缓存边界"
+   }
+  ],
+  "proof": [
+   {
+    "h": "VideoMME-Overall",
+    "d": "平均63.8，超过最强训练自由基线StreamMem的63.1，优于训练基线Dispider-7B"
+   },
+   {
+    "h": "MLVU",
+    "d": "67.9，优于训练基线"
+   },
+   {
+    "h": "EgoSchema",
+    "d": "63.7，优于训练基线"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Recent advances in large language models have significantly improved both reasoning capabilities and multimodal understanding, demonstrating impressive performance across diverse vision and language tasks. Building on these foundations, offline video understanding focuses on deep semantic reasoning over prerecorded videos with known temporal boundaries. A dominant efficiency bottleneck in these models is the computational cost of processing the spatiotemporal redundancy in visual tokens. This motivated established compression techniques such as spatiotemporal token merging and dynamic pruning, which leverage global context, including future frames, to reduce computation with little or no loss in accuracy. These techniques inherently assume access to a global context and stable clip boundaries.",
+   "We propose StreamingTOM, a training-free framework that reduces visual tokens before the LLM for streaming video understanding. Our central insight is that effective streaming compression must act before the LLM under strict causality: post-LLM methods cannot reduce the already-incurred prefill cost, while offline pre-LLM methods violate causality by leveraging future frames. We impose a fixed per-frame budget G to stabilize latency and ensure predictable compute and memory consumption across all frames. Accordingly, we implement this design with a strictly causal one-pass selector that makes decisions from adjacent frames t-1 and t. Causal Temporal Reduction (CTR) addresses the prefill bottleneck by selecting G tokens per frame based on adjacent-frame changes and token saliency, reducing per-frame prefill cost by a factor of N/G through processing only G tokens instead of all N visual tokens.11 1"
+  ],
+  "exp": [
+   "Pre-LLM reduction with CTR retains 50 tokens per frame based on adjacent-frame changes and token saliency, using a strictly causal two-frame decision without look-ahead.",
+   "In Table 1, StreamingTOM achieves the best overall performance among all streaming systems, regardless of whether they require training.",
+   "Our training-free method reaches an average of 63.8, surpassing the strongest training-free baseline StreamMem at 63.1 and outperforming training-based Dispider-7B.",
+   "StreamingTOM demonstrates strong performance across individual benchmarks, achieving 59.9 on VideoMME-Overall, 67.9 on MLVU, and 63.7 on EgoSchema.",
+   "Beyond streaming comparisons, StreamingTOM surpasses offline compression methods that use 32-frame clips on the same backbone, outperforming HoliTom, VisionZip, and DyCoke on VideoMME-Overall and EgoSchema."
+  ]
  }
 }

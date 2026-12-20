@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物理一致性优化",
-  "core": "KeyTree 用适应性前缀树组织每个剪辑的回放，共享关键时刻的缓存和计算共享前缀，减少计算成本",
-  "gain": "每轮更新速度提升9.0倍，政策在真实机器人任务中的成功率提高",
+  "task": "交互式机器人世界模型物理优化",
+  "core": "KeyTree将每个剪辑的回放组织成一个物理感知的前缀树，共享前缀一次，仅在物理结果分歧处分支",
+  "gain": "更新速度提升7.4×-7.9×，内存使用减少33.5-37.7GiB",
   "kind": "新方法"
  },
  "about": {
@@ -80,5 +80,48 @@
    "https://arxiv.org/html/2612.19717v1/background_loop.png"
   ],
   "cap_zh": "机器人世界模型管道：（a）RL后训练，这是KeyTree加速的；（b）世界模型中的策略训练；（c）真实机器人评估。火：已训练；冰：冻结。三幅图，每个都是闭环。第一幅，世界模型生成视频，奖励器评分视频，并将其物理奖励更新世界模型。第二幅，策略模型向物理感知的世界模型发送动作并接收生成的视频。第三幅，策略模型向真实机器人发送动作并接收真实视频。"
+ },
+ "aid": "2612.19717",
+ "story": {
+  "task": "交互式机器人世界模型物理优化",
+  "what": "KeyTree将每个剪辑的回放组织成一个物理感知的前缀树，共享前缀一次，仅在物理结果分歧处分支",
+  "claim": "作者认为KeyTree显著加速了交互式机器人世界模型的RL后训练过程",
+  "prior": "当前模型在关键时刻（如抓取物体）表现不佳，RL后训练方法主要针对所有帧进行物理优化",
+  "gap": "关键时刻的物理优化成本高且不必要，KeyTree通过物理感知前缀树优化共享帧",
+  "kind": "新方法",
+  "hook": "物理感知前缀树显著加速交互式机器人世界模型的RL后训练",
+  "how": [
+   {
+    "h": "组织树",
+    "d": "根节点位于关键时刻，分支点在物理结果分歧处"
+   },
+   {
+    "h": "共享前缀",
+    "d": "共享前缀一次，减少重复计算"
+   },
+   {
+    "h": "噪声预测",
+    "d": "预测奖励敏感区域，减少噪声"
+   }
+  ],
+  "proof": [
+   {
+    "h": "MiniWorld",
+    "d": "更新速度提升7.4×-7.9×，内存使用减少33.5-37.7GiB"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Interactive robot world models are video models that respond to actions and simulate manipulation (Yang et al., 2024; NVIDIA, 2025; Guo et al., 2025; Jiang et al., 2026). Given the camera history and a sequence of robot actions, an autoregressive video diffusion model predicts the next frames block by block over a cache of the frames generated so far (Chen et al., 2024; Yin et al., 2025; Huang et al., 2025). Such a model lets a manipulation policy be evaluated and even trained without a robot (Jiang et al., 2026; Li et al., 2025a) (Fig. 1): the policy then learns physics only from what the model renders, right or wrong.",
+   "Robot world models must be physically correct, not only visually plausible. A world model for games or driving is judged mostly by whether the video stays plausible and follows the controls (Bruce et al., 2024; Valevski et al., 2025; Hu et al., 2023), since the agent rarely touches the objects it sees. A robot, in contrast, acts by changing its scene: it grasps, moves and releases objects, and a task is decided in the few frames where the gripper closes or opens on one. Current models fail at these key moments: fingers pass through the object, a grasped object deforms, or it stays behind when the gripper lifts. The failures are sparse. Contact covers few frames and pixels, so a pretraining loss that weights all of them equally receives little learning signal. RL post-training can aim a reward at these events: the model is treated as a stochastic policy over its denoising trajectory, rollouts are scored, and high-reward rollouts are made more likely (Black et al., 2024; Liu et al., 2025; Xue et al., 2025). The policy gradient uses only the value of the reward, never its derivative, so any physical check can be the reward, however it is computed."
+  ],
+  "exp": [
+   "Rolling the group out as one tree cuts the rollout from about 1,000 to about 400 s, since the shared prefix is generated once: the update becomes 1.6×faster, and 1.9×once latent replay removes the regeneration of the unscored steps.",
+   "Training is 9.3 – 10.0×faster, and the update 6×faster than vanilla GRPO; scored steps and rollout remain, the rollout now 75% of the update.",
+   "On a full clip, the speedup grows with G from 3.2 to 9.0×(Tab. 5), as a larger group shares more of each prefix: training gains most, up to 33.6×, with a peak memory of 33.5–37.7 against 43–46 GiB for vanilla GRPO at the same group size.",
+   "On the MiniWorld models trained on RealEstate10K (Zhou et al., 2018), whose actions are camera poses instead of robot commands, timed on synthetic camera paths as time does not depend on content, the update at G=16 is 7.4×faster at 1B and 7.9×at 0.5B, against 8.1×on DROID."
+  ]
  }
 }

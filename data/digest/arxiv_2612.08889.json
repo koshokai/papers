@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉标记压缩",
-  "core": "Register-Guided Context Scoring 用外部参考帧评估每个标记，再通过适应性门控将信号转化为加权调整",
-  "gain": "在5%预算下达到81.4%的保留率，10%预算下达到90.6%的保留率",
+  "task": "图像压缩",
+  "core": "新的视觉令牌压缩方法，使用外部参考帧来评估每个视觉令牌的重要性",
+  "gain": "在5%预算下，平均保留率为81.4%，比最强的替代方法高出2.5个百分点；在10%预算下，平均保留率为90.6%",
   "kind": "新方法"
  },
  "about": {
@@ -80,5 +80,53 @@
    "https://arxiv.org/html/2612.08889v3/motivation_new.png"
   ],
   "cap_zh": "顶部：在三个预算下，Qwen2.5-VL-7B 的前景召回率与八基准平均保留率对比。底部：token 评分和保留率为 5% 的保留率地图，丢弃的 token 模糊处理，徽章显示 5% 的平均保留率。ApET 的阶段 1 标准与基础多数相似度评分相关性为 -0.01 却未能抓住同样的狗。"
+ },
+ "aid": "2612.08889",
+ "story": {
+  "task": "图像压缩",
+  "what": "新的视觉令牌压缩方法，使用外部参考帧来评估每个视觉令牌的重要性",
+  "claim": "作者认为通过使用外部参考帧，可以克服当前视觉令牌压缩方法的局限性",
+  "prior": "当前的视觉令牌压缩方法依赖于视觉令牌之间的统计信息，导致某些令牌被保留",
+  "gap": "当前方法无法区分任务相关的令牌和无关的令牌，导致冗余和性能损失",
+  "kind": "新方法",
+  "hook": "使用外部参考帧实现视觉令牌的高效压缩",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "随机初始化内容无关的注册令牌集"
+   },
+   {
+    "h": "注意力计算",
+    "d": "共享注意力机制计算每个令牌的基分和M个参考信号"
+   },
+   {
+    "h": "门控调整",
+    "d": "门控网络将信号调整为一个有界的乘性调整，以生成多倍调整信号"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen2.5-VL",
+    "d": "在5%预算下，平均保留率为81.4%，比最强的替代方法高出2.5个百分点；在10%预算下，平均保留率为90.6%，比最强的替代方法高出3.39个百分点"
+   },
+   {
+    "h": "MME",
+    "d": "在5%预算下，平均保留率为78.3%，比锚定方法高出1.9个百分点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal Large Language Models such as Qwen2.5-VL (Bai et al. 2025) and LLaVA-OneVision-1.5 (An et al. 2025) encode high-resolution images as dense visual token sequences (Dosovitskiy et al. 2021). Because attention scales quadratically with sequence length, this representation creates severe memory and latency bottlenecks: a single image in Qwen2.5-VL produces up to 16,384 visual tokens, and multi-image or video inputs push the count into the tens of thousands. Visual tokens are highly redundant (Chen et al. 2024; Yang et al. 2025), and in the most aggressive regime keeping only 5 to 10% of them yields more than twofold prefill speedup, shifting the challenge from whether to compress to what to keep.",
+   "An importance scorer decides what to keep. Training-free scorers reuse model statistics, either attention patterns that suffer from attention sinks (Chen et al. 2024; Xiao et al. 2024) or similarity, diversity, and reconstruction criteria blind to task relevance (Wen et al. 2025; Alvar et al. 2025; Ma et al. 2026). Learnable scorers (Huang et al. 2025; Zhu et al. 2025) train the selection end-to-end, yet still compute a token’s score from its relations to other visual tokens, and so measure its similarity to the majority rather than its importance. Tokens in homogeneous regions such as grass or sky are rated highly because they resemble many neighbors, while a dog in a meadow or a line of text is distinctive and discarded first, as Figure 1 illustrates. Preserving foreground is not itself the objective, since background tokens also carry task-relevant information and aggregated global semantics (Jiang et al. 2021; Shi, Yu, and Yang 2026).",
+   "An intuitive remedy is the classic global-token recipe: measure every token against a global summary of the image."
+  ],
+  "exp": [
+   "Our method reaches 81.4% average retention, 2.5 points above the strongest alternative scorer, with the largest single gain on MME at 158.7 points; over three training seeds of both scorers the margin averages 1.9 points and is positive in every seed.",
+   "Average retention reaches 90.6% against 89.0% for the next-best method, led by a 3.39-point gain on POPE; over three seeds the margin narrows to 0.6 points and is negative in one seed.",
+   "Every gated variant beats the anchor-free scorer at 5% in every seed, by 1.9 points on average for our scorer, so the gating, not the anchors, is the source of the tight-budget gain.",
+   "The single attention-pooling anchor averages 78.3% at 5%, no better than the anchor-free scorer, and four pooled anchors recover part of the gap at 80.3% but stay below the control’s three-seed mean of 80.9%."
+  ]
  }
 }

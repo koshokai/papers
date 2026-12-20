@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "量化优化",
-  "core": "MASQuant 用 MAS 和 CMC 解决 Smoothing Misalignment 和 Cross-Modal Computational Invar",
-  "gain": "量化性能稳定，竞争力强",
-  "kind": "新方法"
+  "task": "多模态语言模型量化",
+  "core": "MASQuant框架，解决多模态语言模型量化中的模态平滑不一致和跨模态计算不变性问题",
+  "gain": "均匀平滑导致WER 77.4，MAS平滑后WER 3.8，验证MAS的有效性",
+  "kind": "分析研究"
  },
  "about": {
   "en": "In this paper, we analyze SmoothQuant as a case study and identify two critical issues: Smoothing Misalignment and Cross-Modal Computational Invariance."
@@ -59,5 +59,49 @@
    "https://arxiv.org/html/2603.04800v1/Figure1.png"
   ],
   "cap_zh": "(a). MLLMs多模态推理过程中激活分布的变化。MLLM组件的不同模态主导，导致了基于视觉重要性降低的通用量化方法的失败。(b). SmoothQuant的均匀平滑因子S计算对MLLM量化性能的影响（低SQNR，高PPL）。(c). MASQuant通过MAS和CMC的结合解决了平滑失配问题，从而显著提升了MLLM的量化性能。MBR Loss表示模态平衡重建损失。"
+ },
+ "aid": "2603.04800",
+ "story": {
+  "task": "多模态语言模型量化",
+  "what": "MASQuant框架，解决多模态语言模型量化中的模态平滑不一致和跨模态计算不变性问题",
+  "claim": "作者认为多模态语言模型量化需要针对不同模态的平滑因子",
+  "prior": "传统方法如通道级平滑仅适用于文本模态，未考虑多模态模型中不同模态的激活差异",
+  "gap": "通道级平滑方法在多模态模型中导致模态间平滑不一致，非主导模态的激活被过度平滑",
+  "kind": "分析研究",
+  "hook": "针对多模态模型的通道级平滑方法需针对不同模态学习平滑因子",
+  "how": [
+   {
+    "h": "MAS",
+    "d": "学习模态特定的平滑因子，防止平滑不一致"
+   },
+   {
+    "h": "CMC",
+    "d": "使用奇异值分解白化，将跨模态激活差异转换为低秩形式，实现跨模态统一量化"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LibriSpeech",
+    "d": "均匀平滑导致WER 77.4，MAS平滑后WER 3.8，验证MAS的有效性"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Post-training quantization (PTQ) has become essential for deploying Large Language Models (LLMs) on resource-constrained devices, and this need is amplified for Multimodal Large Language Models (MLLMs), which demonstrate impressive cross-modal reasoning capabilities. PTQ methods based on computational invariance, particularly channel-wise smoothing, have proven highly effective for text-only LLMs by redistributing activation outliers through channel-level scaling factors. Recent work has also begun recognizing MLLM-specific characteristics—MBQ observes unequal contributions of visual and text tokens to quantization error, while MQuant finds that visual token activations exhibit much higher magnitudes than text tokens. However, the direct application of channel-wise smoothing to MLLMs remains surprisingly underexplored, raising an important question: do these successful channel-wise smoothing PTQ methods transfer seamlessly to the multimodal setting?",
+   "Through systematic analysis of vision-language and omni-modal MLLMs, we identify a fundamental problem. Different modalities exhibit vastly different activation magnitudes—visual tokens typically show ranges 10–100× larger than text and audio tokens. Channel-wise smoothing computes a single scaling factor per channel, but when modalities with such disparate distributions pass through the same layer, the dominant modality’s larger activations dictate the smoothing factor. Activations from non-dominant modalities thus become over-smoothed, crushing their signal and causing severe quantization errors. We term this phenomenon smoothing misalignment. A natural solution is to compute separate smoothing factors for each modality."
+  ],
+  "exp": [
+   "Figures 4(c) and 4(d) show non-uniform alpha_i across components in both models, validating consistent improvements from MAS.",
+   "We verify this on Qwen2.5-VL/Omni-3B using effective rank (lower is better).",
+   "As shown in Figure 5, whitening reduces effective rank substantially, confirming our design.",
+   "The most striking result is on LibriSpeech: uniform smoothing yields 77.4 WER while MAS achieves 3.8 WER.",
+   "Reducing vision smoothing to lambda_v=0.5 drops MMMU from 37.8 to 30.0 with minimal text benefit.",
+   "Further reducing to 0.1 collapses PPL to 33.7.",
+   "Reducing text smoothing ( lambda_t=0.5) degrades all metrics.",
+   "Performance improves rapidly: PPL drops from 23.9 to 17.0.",
+   "CMC dominates the Non-Whitened baseline in the low-rank regime, reducing the rank required to match MBQ by 4x."
+  ]
  }
 }

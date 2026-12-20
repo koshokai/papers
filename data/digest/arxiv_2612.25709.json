@@ -8,8 +8,8 @@
  "at": "2026-12-17",
  "gist": {
   "task": "视频语言模型剪枝",
-  "core": "ASA-Prune 通过查询帧亲和力动态采样帧和分配令牌预算",
-  "gain": "仅保留10%令牌，即实现100.6%的平均准确率，节省14.3%的FLOPs",
+  "core": "ASA-Prune框架，联合优化帧采样和令牌分配",
+  "gain": "仅保留10%令牌时，ASA-Prune达到100.6%的平均精度，而原始模型仅消耗14.3%的FLOPs",
   "kind": "新方法"
  },
  "about": {
@@ -59,5 +59,45 @@
    "https://arxiv.org/html/2612.25709v1/overview.png"
   ],
   "cap_zh": "ASA-Prune概述。给定一个输入视频和一个查询，ASA-Prune首先使用Query-guided Adaptive Frame Sampling（QAFS）模块自适应地选择具有信息性的帧。然后，这些帧被输入到视觉编码器中以提取视觉标记。这些标记随后被传递给Query-guided Token Budget Allocation（QTBA）模块，该模块为每一帧计算动态标记预算，并相应地进行帧级标记修剪。"
+ },
+ "aid": "2612.25709",
+ "story": {
+  "task": "视频语言模型剪枝",
+  "what": "ASA-Prune框架，联合优化帧采样和令牌分配",
+  "claim": "作者认为ASA-Prune能显著提升视频语言模型的效率",
+  "prior": "现有方法通常采用均匀帧采样和全局令牌修剪",
+  "gap": "现有方法忽视了查询相关性和帧级信息，导致精度-效率折衷",
+  "kind": "新方法",
+  "hook": "动态帧采样和令牌分配显著提升视频语言模型效率",
+  "how": [
+   {
+    "h": "帧采样",
+    "d": "动态选择具有高查询帧相关性的帧，直到累计查询帧相关性达到预设阈值"
+   },
+   {
+    "h": "令牌分配",
+    "d": "使用动态规划计算帧级别的令牌预算，根据查询帧相关性分配高或低预算"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LLaVA-OneVision-7B",
+    "d": "仅保留10%令牌时，ASA-Prune达到100.6%的平均精度，而原始模型仅消耗14.3%的FLOPs，显著减少TTFT"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video large language models (Video LLMs) extend multimodal reasoning from static images to temporally structured videos, supporting question answering about actions, events, and long-range dependencies. Specifically, a Video LLM samples frames from a video, encodes each frame into visual tokens, and concatenates these tokens to form the visual context for the large language model. However, their practical deployment is hindered by substantial computational inefficiency. For videos containing a large number of frames, the vision encoder encodes every sampled frame into visual tokens, incurring considerable computational cost and latency. Moreover, the visual tokens produced by all encoded frames form a long visual context for the large language model, significantly increasing prefill latency.",
+   "Given an input video and a query, most existing Video LLM pruning methods follow a standard pipeline: they first uniformly sample a fixed number of frames, encode them into a large number of visual tokens via the visual encoder, and then prune or merge these tokens to retain only a small subset, which is subsequently fed into the large language model along with the text tokens from the query. Through careful analysis, we identify two key limitations in this pipeline. First, uniform frame sampling fails to select the most informative frames, as it ignores frame-level redundancy and query relevance. Although adaptive frame selection has been explored in general video understanding, it has not been effectively incorporated into existing video LLM pruning approaches. We argue that frame sampling and token pruning should be jointly optimized."
+  ],
+  "exp": [
+   "At 10% retention, ASA-Prune reduces TTFT from 2192.8 to 610.7 ms and outperforms the strongest baseline by 1.0 average-score point.",
+   "ASA-Prune achieves the highest average scores of 60.1, 59.8, and 58.4 with FLOPs ratios of 19.9%, 17.3%, and 14.1%, respectively, while consistently attaining the lowest TTFT.",
+   "EarlyTom reduces latency to 624.0 ms by compressing within the encoder, but all frames still enter it and incur computation before compression.",
+   "Despite its 39.8 ms overhead, QAFS reduces vision encoder latency to 353.3 ms.",
+   "Consequently, ASA-Prune reduces TTFT from 2192.8 to 610.7 ms, corresponding to a 3.6×speedup over vanilla inference and demonstrating that pre-encoding frame selection effectively reduces the otherwise substantial visual encoding overhead."
+  ]
  }
 }

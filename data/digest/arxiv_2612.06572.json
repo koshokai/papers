@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型双目匹配",
-  "core": "Pair-Decoupled Rotary Position Embeddings 用一个静态坐标向量替换每个 token 的旋转位置嵌入",
-  "gain": "提升 60 个百分点的内存利用率，减少 6% 到 14% 的运行时间",
+  "task": "视觉语言模型中的位置嵌入",
+  "core": "新的Pair-Decoupled Rotary Position Embeddings（PD-RoPE）方法",
+  "gain": "在匹配象限的条件图像-1注意力共享层平均值，与原参考相比提高25.0%",
   "kind": "新方法"
  },
  "about": {
@@ -67,5 +67,42 @@
    "https://arxiv.org/html/2612.06572v1/fig1_geometry_schematic.png"
   ],
   "cap_zh": "Span-Scoped PD-RoPE、PD-RoPE-LTA 和 PD-RoPE+ 的概述。(a) 分离出每张图像内的 2D 坐标与跨实体的 1D 时间戳，保留了每个图像内的 (Δr, Δc) 偏移量，同时移除了跨图像的 ΔH=ΔW=0 阶段碰撞。(b) 我们的单次过载融合 Triton FlashAttention-2 核心调度器将纯图像内的 2D 坐标和纯跨实体的 1D 时间戳分配到单点快速路径（K=32 时，96.3% 的因果路径），同时仅缓存 K_cross（1.000×KV 缓存，无解码开销）。(c) PD-RoPE-LTA 将所有 48 个高频和中频对分配到 (W, H) 内部图像，将所有 64/64 对合并为跨实体的时间戳 s_m，并与正交的跨图像标签 tau_m 配对（PD-RoPE+）。"
+ },
+ "aid": "2612.06572",
+ "story": {
+  "task": "视觉语言模型中的位置嵌入",
+  "what": "新的Pair-Decoupled Rotary Position Embeddings（PD-RoPE）方法",
+  "claim": "作者认为PD-RoPE解决了旋转位置嵌入在多模态视觉语言模型中遇到的跨图像相位碰撞和二维坍塌问题",
+  "prior": "前人通常通过静态坐标向量为每个token分配一个旋转空间，导致跨图像注意力碰撞和二维矩阵查找的损失",
+  "gap": "前人的方法在跨图像注意力碰撞和二维矩阵查找方面存在不足，PD-RoPE通过在每个视觉片段内应用空间-时间偏移解决了这些问题",
+  "kind": "新方法",
+  "hook": "原子视觉预填充下的跨图像注意力碰撞和二维矩阵查找",
+  "how": [
+   {
+    "h": "原子视觉预填充",
+    "d": "在每个视觉片段内应用空间-时间偏移，每个文本片段的时间戳增加1，跨片段和文本之间保持序列位置独立于图像分辨率"
+   },
+   {
+    "h": "单次过拟合",
+    "d": "单次过拟合的三轨核比编译的FlexAttention快6%到14%，接近FlashAttention-2"
+   }
+  ],
+  "proof": [
+   {
+    "h": "SameQ Attn",
+    "d": "在匹配象限的条件图像-1注意力共享层平均值，与原参考相比提高25.0%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Autoregressive Vision-Language Models (VLMs) interleave 1D text tokens with 2D image patch grids and 3D video clips inside one causal Transformer decoder (Wang et al. 2024; Bai et al. 2025b; Bai et al. 2025a). Because Rotary Position Embeddings (RoPE) (Su et al. 2024; Barbero et al. 2025) encode relative displacement through planar rotations) rotary subspaces.",
+   "Recent designs vary how frequencies and coordinates are assigned, including contiguous M-RoPE (Wang et al. 2024; Bai et al. 2025b), interleaved M-RoPE-Interleaved (Bai et al. 2025a), spatial-reset MRoPE-I (Huang et al. 2026), zero-temporal-frequency HoPE (Li et al. 2025), diagonal-stride VideoRoPE (Wei et al. 2025), cone-projected Circle-RoPE (Wang et al. 2025), and fractional-stride V2PE (Ge et al. 2025). Despite their differences, all of these methods share one structural assumption: every token receives one static coordinate vector p_i prior to attention. Rotating q_i and k_j once forces the same coordinate vector to serve three distinct attention regimes simultaneously:",
+   "Geometric Diagnosis of Multimodal RoPE Failures: We formalize the single-vector horizon-collision trade-off and show mechanistically why spatial-reset designs (MRoPE-I on 40/64 pairs and HoPE across all 64/64 pairs) induce cross-image attention collisions, while flat-1D designs (Pure-1D, Circle-RoPE, Vanilla-1D) sacrifice either 2D matrix lookup or position-horizon capacity."
+  ],
+  "exp": [
+   "SameQ Attn denotes layer-averaged conditional Image-1 attention share on the matching quadrant ( 25.0% uniform). ∗ and † mark zero-shot p_Holm<0.05 gains and drops vs. native reference (Ref) across the 10 -arm Phase-1 family; Reloc."
+  ]
  }
 }

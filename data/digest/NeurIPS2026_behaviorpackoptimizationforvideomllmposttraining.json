@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "Behavior Pack Optimization 用行为包替代单个响应，包内包含针对不同问题类型的选择视图输出，联合评分",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视频多模态问答",
+  "core": "行为包优化（BPO），优化视频问答中不同视图的行为",
+  "gain": "BPO在宏观准确率上比预算匹配的 vanilla GRPO 提高了 4.7 pp，时间困难子集提高了 7.8 pp",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Behavior Pack Optimization (BPO), which replaces the single response with a behavior pack of outputs across counterfactual views chosen by question type, scored jointly."
@@ -84,5 +84,49 @@
    "https://arxiv.org/html/2610.03141v1/bpo.png"
   ],
   "cap_zh": "行为包优化概述。阶段A安装了结构化的EST接口与SFT。阶段B将每个问题路由到一个问题类型的视图集合中，形成针对反事实视图的行为包，评分视图特定和跨视图合同奖励，并使用锚相对优势更新策略。"
+ },
+ "aid": "2610.03141",
+ "story": {
+  "task": "视频多模态问答",
+  "what": "行为包优化（BPO），优化视频问答中不同视图的行为",
+  "claim": "作者认为视频问答模型应优化其在不同视图下的行为，而非单一视图的单一响应",
+  "prior": "当前视频问答模型通常采用文本模型的后训练方法：监督微调，有时加上偏好优化或群体相对强化学习",
+  "gap": "当前方法仅优化单一视图下的单一响应，无法反映视图间行为的稳定性、敏感性和回避",
+  "kind": "新方法",
+  "hook": "行为包优化：视频问答模型应优化其在不同视图下的行为",
+  "how": [
+   {
+    "h": "构建视图集",
+    "d": "为每个视频问题样本构建原始视图和一组基于问题类型的反事实视图"
+   },
+   {
+    "h": "生成行为包",
+    "d": "政策在每个视图上生成一个行为包，验证器评分视图级别的正确性和跨视图合同"
+   },
+   {
+    "h": "优化目标",
+    "d": "优化行为包而非单一响应，使用锚相对优势而非批量归一化的行为包基线"
+   }
+  ],
+  "proof": [
+   {
+    "h": "TempCompass",
+    "d": "BPO在宏观准确率上比预算匹配的 vanilla GRPO 提高了 4.7 pp，时间困难子集提高了 7.8 pp，回避 F1 提高了 20.0 pp"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video multimodal large language models (MLLMs) are now common backbones for video question answering. Their post-training recipe, however, still often follows the text-only LLM pipeline: supervised fine-tuning on instruction-formatted question-answer pairs, optionally followed by preference optimization or group-relative reinforcement learning Rafailov et al. (2023); Shao et al. (2024b); Guo et al. (2025). Recent video RL methods add temporal rewards, augmented negatives, or pairwise preferences over manipulated clips Feng et al. (2025); Li et al. (2025a). These signals are useful, but the optimized object often remains local: one response on one video, a same-input response group, or a comparison tied to one edited clip. This design fits static answer matching, but it misses a defining property of video QA: the answer should often change, or become unsupported, when the visual evidence is changed or removed.",
+   "A local optimization unit creates a structural gap. When the loss grades responses in isolation, the policy receives no direct signal about whether its behavior changes appropriately across related counterfactual views. Benchmarks such as MVBench and TempCompass stress temporal order, direction, and evidence-dependent reasoning Li et al. (2024); Liu et al. (2024), while controlled probes show that video MLLMs can preserve answers under frame shuffling, object occlusion, or removal of answer-supporting segments. Adding manipulated clips broadens the training distribution, but if each response is still graded against a local target, the objective does not specify how the model should behave across interventions. The bottleneck is therefore not only what the model is shown, but also the granularity at which behavior is optimized."
+  ],
+  "exp": [
+   "B5 beats budget-aligned vanilla GRPO (B2) by 4.7 pp macro accuracy, 7.8 pp temporal-hard accuracy, and 20.0 pp abstention F1.",
+   "It also improves over B4 by 1.6 pp macro and 2.3 pp temporal-hard accuracy, showing that type-conditioned views add to anchor-relative optimization.",
+   "Against concurrent Video-RL baselines under the same backbone, data, and budget, B5 exceeds Video-R1 by 4.0 pp macro and 6.4 pp temporal-hard accuracy, and exceeds TPO by 4.3 pp macro accuracy.",
+   "The single-view pack-baseline control (B3. m=1) lands within 0.2 pp of B2, confirming that the gains are not explained by rollout budget or implementation details alone.",
+   "Since anchor-relative BPO is defined over non-anchor views, this control is the single-view reduction of the pack-baseline objective in Equations 6 and 7, rather than a single-view instance of Equation 10."
+  ]
  }
 }

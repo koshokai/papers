@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D重建",
-  "core": "Sparse Attention 用共享和重要性采样的键来聚合扩散层，匹配层保持精确",
-  "gain": "与密集注意力相比，AUC@5误差小于1.4",
+  "core": "新的稀疏注意力机制LMSA，用于减少3D重建中的冗余信息",
+  "gain": "在ETH3D数据集上，LMSA保持了与密集注意力相同的AUC@5值（1.4）",
   "kind": "分析研究"
  },
  "about": {
@@ -79,5 +79,49 @@
    "https://arxiv.org/html/2611.23554v2/fig1_overview.png"
   ],
   "cap_zh": "LMSA冻结的VGGT-1B。(a) N个未对齐的视图（ETH3D庭院），每个P个patch和5个特殊token。(b) 帧注意力（灰色）不变。离线统计图Gamma_ell（黑色条，每模型一次，第3.3节）设定每个全局层的估计器：高于1.5（虚线），匹配层（蓝色）保持精确的注意力；漫射层（橙色）使用256或1024共享枢纽。块宽度：N=32时的查询数，对数尺度。(c) LMSA预测的相机、点云和深度。(d) 一个漫射层查询（黑色点）关注自己的视图，所有特殊token和m个枢纽按输入绘制（第3.4节）；枢纽计数以比例缩放，位置示意。(e) 在匹配层中，每个token都是一个查询（淡紫色：真实对应关系）。(f) 精确成本（第3.6节）；浅色：在密集成本下的相同层。"
+ },
+ "aid": "2611.23554",
+ "story": {
+  "task": "3D重建",
+  "what": "新的稀疏注意力机制LMSA，用于减少3D重建中的冗余信息",
+  "claim": "作者认为LMSA能够有效保留3D重建中的关键信息",
+  "prior": "VGGT使用全局注意力，随着视图数量的增加，其计算成本呈平方增长",
+  "gap": "VGGT的全局注意力在低冗余场景中容易丢失几何精度，因为其依赖于特定查询的交互信息",
+  "kind": "分析研究",
+  "hook": "LMSA在低冗余场景中保持几何精度，同时提高效率",
+  "how": [
+   {
+    "h": "稀疏化",
+    "d": "使用概率校正的枢纽来聚合背景信息，而保持查询特定的交互信息"
+   },
+   {
+    "h": "选择层",
+    "d": "通过统计每个层丢失的信息量来选择稀疏化的层"
+   },
+   {
+    "h": "聚合器",
+    "d": "在低冗余场景中，LMSA的聚合器比AVGGT快20%"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ETH3D",
+    "d": "在ETH3D数据集上，LMSA保持了与密集注意力相同的AUC@5值（1.4），而AVGGT和SAF3R分别有10.3和4.5的AUC@5值"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Feed-forward reconstruction transformers predict cameras, depth and point maps for a set of unposed images in one forward pass. VGGT alternates attention within each frame with global attention over the tokens of all N views, and the global part grows as N2. A fast-growing family of training-free accelerators therefore thins global attention. Many rely on the premise that cross-view information is redundant, so that most cross-view keys can be dropped, merged or summarised with little effect on geometry. The premise often holds for overlapping video but breaks when views are few and far apart, a setting this paper calls low-redundancy and measures by rho, the mean number of views that see a point. The resulting failure is severe: on ETH3D courtyard ( rho≈7.7), AVGGT, keeping one key per 3×3 patch cell ( sigma=9), lowers the pose AUC@5 of a frozen VGGT-1B from 58.3 to 8.1 and its AUC@30 from 90.9 to 34.8, averaged over five frame subsets.",
+   "AVGGT observed that VGGT’s early global layers form no cross-view correspondences, its middle layers align the views and its late layers only refine. Thinning one group at a time (Table 1) shows that these roles require different cross-view information. The middle layers give the clearest example. Across three low-redundancy development scenes, removing the model’s small correspondence-key sets from layers 10–16 (on TUM fr1_room, 30 of 33,312 keys per query) costs 17.7–49.2 AUC@5. Removing as many of the heaviest other keys costs 6.0–23.0, even though they carry 2.3–3.4 ×more attention mass; removing random keys costs nothing. The keys with the highest query-specific lift cost the most, although only 13% lie in correspondence windows (Fig. 2c). A key can therefore carry little attention mass yet be critical to geometric reconstruction."
+  ],
+  "exp": [
+   "LMSA gains 8.89 AUC@5 over AVGGT(4) (CI [6.45, 11.97]) and 17.54 over AVGGT(9) (CI [13.16, 23.11]).",
+   "Its gain over GPA-VGGT is 1.04 (CI [ -0.34, 2.54]) at 1.01 ×its FLOPs.",
+   "On the 8 unseen redundant scenes, GPA-VGGT is more accurate (loss 0.08, CI [ -0.20, 0.42], against 0.73, [0.25, 1.27]), and LMSA gains 9.77 over AVGGT(9) (CI [3.23, 15.78]).",
+   "With every method timed in one session per N (Table 3), the aggregator of LMSA is about 2% faster than GPA-VGGT’s and takes 7–18% longer than AVGGT(4)’s, and LMSA-fast is on par with AVGGT(4); end to end, with the heads, LMSA is 2–5% slower than GPA-VGGT at N=32 –100 (Tab.",
+   "There LMSA loses 1.90 AUC@5 (CI [1.11, 2.81]) and 0.34 AUC@30 against dense attention while running 2.0 ×faster on the aggregator; AVGGT(4) and AVGGT(9) lose 7.10 and 12.61, so LMSA gains 5.20 over AVGGT(4) (CI [2.88, 8.35]) at an indicative 1.14 ×its time (Table 3)."
+  ]
  }
 }

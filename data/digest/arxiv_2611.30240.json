@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D标注",
-  "core": "TriSegAgent 使用 tri-planes 作为输入，让 MLLM 在 2D 视图中观察 3D 体积",
-  "gain": "提升 Dice 关系 10 点",
-  "kind": "新方法"
+  "task": "3D医学体积标注",
+  "core": "TriSegAgent，一种通过交互式循环让多模态大语言模型（MLLM）标注3D医学体积的方法",
+  "gain": "TriSegAgent在多个基准测试中均优于所有基线，前沿MLLM版本的Dice值高出最高基线10点以上",
+  "kind": "数据集"
  },
  "about": {
   "en": "In this work, we focus on letting these agents run this loop on 3D volumes."
@@ -54,5 +54,48 @@
    "https://arxiv.org/html/2611.30240v1/workflow.png"
   ],
   "cap_zh": "TriSegAgent的概述。给定一个体积V和一个文本目标q，该智能体不断细化3D预测，直到通过多视角验证。(a) 标注模型f_loc定位目标，预处理将其先验转化为初始预测M_0在视图v_0。(b) MLLM对视图v_t的三平面o_t进行判断，以M_t作为重叠：如果报告错误，交互式分割模型f_seg将点击a_t转化为M_t+1；否则，开始验证。(c) MLLM依次判断至多K个验证视图；第一个报告错误的视图成为v_t+1，智能体在所有视图通过后输出M_T。(d) 点击选择候选：1 MLLM用框标记错误；2 拖拉将候选点放置在正确预测边界的正确一侧；3 MLLM选择一个点，拖拉将其映射为3D点击a_t；4 f_seg提出一个预测，只有MLLM确认它时，该预测才成为M_t+1；否则，MLLM选择另一个点。"
+ },
+ "aid": "2611.30240",
+ "story": {
+  "task": "3D医学体积标注",
+  "what": "TriSegAgent，一种通过交互式循环让多模态大语言模型（MLLM）标注3D医学体积的方法",
+  "claim": "作者认为TriSegAgent能够通过交互式循环精确地标注3D医学体积",
+  "prior": "现有方法通过2D图像输入的MLLM无法直接处理3D体积，需要通过2D视图来观察3D体积",
+  "gap": "现有方法无法在MLLM中高效地观察3D体积并准确地标注目标区域",
+  "kind": "数据集",
+  "hook": "通过三平面观察3D体积，MLLM能高效且准确地进行3D标注",
+  "how": [
+   {
+    "h": "观察",
+    "d": "通过三平面观察3D体积，每个平面以立方体子区域显示，中心为c，边长为F，像素间距为F/n"
+   },
+   {
+    "h": "决策",
+    "d": "MLLM仅在三平面中判断预测结果，视觉助手将每个判断转化为代码中的3D动作，并在多个视角下检查预测结果，确保接受预测前无误"
+   },
+   {
+    "h": "点击",
+    "d": "视觉助手将每个候选点精确放置在预测边界正确一侧的正确立方体中"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Dice",
+    "d": "TriSegAgent在多个基准测试中均优于所有基线，前沿MLLM版本的Dice值高出最高基线10点以上"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Interactive segmentation tools, which turn a few clicks or boxes into a segmentation prediction, have been widely used for annotation across domains, from natural images and microscopy to 3D medical volumes. Since these tools draw most of the prediction, annotators only decide where it still needs correction. Annotation thus becomes a loop of inspecting the prediction and clicking again. On a 3D volume (, middle-top), guided by prior knowledge of where the target lies, an expert browses orthogonal planes of the volume, places clicks on one plane, lets the model segment, and inspects the result in different planes until the prediction is satisfactory. Each decision in this loop needs only a local judgment with a clear criterion: whether the prediction covers the target in the current view. This perception–decision loop maps naturally to a multimodal large language model (MLLM) agent that looks at an image, acts through tools, and judges the outcome. The planes displayed are the agent’s observations; the clicks are its tool calls; and the prediction overlaid on the image is the feedback for its next decision. This work therefore focuses on enabling general-purpose MLLM agents to annotate 3D volumes through such an interactive loop. Given a volume and a text goal, the agent works with an interactive segmentation model over many steps and then returns a 3D prediction .",
+   "Running this loop on 3D volumes, however, exposes a gap between the data and the agent: the data are 3D voxel grids, whereas general-purpose MLLM agents take only 2D images as input. In 2D, one image with the prediction overlaid makes each decision fully observable at little token cost. Existing methods bridge this gap in three ways, none of which suits a long agent loop."
+  ],
+  "exp": [
+   "With each MLLM, TriSegAgent achieves a higher overall Dice than every baseline, and frontier MLLMs give it the highest Dice (Tab. 1).",
+   "On the unseen datasets of f_loc, TriSegAgent outperforms both f_loc and f_loc→f_seg, in which f_seg segments the target from the mask of f_loc without an MLLM (Fig. 6; Sec.",
+   "The gain comes from exact clicks: the harness places every candidate on an exact voxel on the correct side of the prediction boundary (Sec. 3.3).",
+   "Multi-view verification reduces the accepted ROIs with Dice below 50% for both MLLMs (Fig. 7); with Gemini-3.8-Flash, it also lowers the false accepts and raises the mean Dice (Tab. 3)."
+  ]
  }
 }

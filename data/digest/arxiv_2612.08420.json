@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频压缩",
-  "core": "MatryoVid 用 Matryoshka 学习将 Q-Evidence 转化为 TokGate，TokGate 通过矩阵乘法和注意力融合直接选择 token",
-  "gain": "在 1% 预算下恢复 86%-95% 的平均准确率，加速预填充 11.6x",
-  "kind": "新方法"
+  "task": "视频语言模型压缩",
+  "core": "Q-Evidence，一种在线下因果探针，用于识别视频语言模型预测所需的最小视觉令牌子集",
+  "gain": "在LLaVA-Video-7B上，单阶段MatryoVid在1%预算下恢复95%的准确率，加速预填充6.4倍-10.7倍",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Using Q-Evidence, an offline causal mask probe on frozen Video-LLMs, we show that ~1% of query-specific tokens suffice for 96.1% accuracy, while surplus tokens are often unnecessary, and removing them can even correct errors."
@@ -68,5 +68,49 @@
    "https://arxiv.org/html/2612.08420v1/fig4.png"
   ],
   "cap_zh": "MatryoVid框架概述。(左) TokGate通过轻量级跨编码器处理N个视觉令牌、L_q个查询文本令牌和M个可学习元令牌，生成嵌套的Matryoshka前缀分数（rin1,2,4,8，跨度从1%的核心线索到10%的广泛上下文）。(中) 在训练期间，每个前缀分数分布通过KL散度从其对应的校准Q-Evidence目标中提炼。(右) 在推理时，平均前缀分数在冻结的Video-LLM之前选择K个视觉令牌（丢弃N-K）。"
+ },
+ "aid": "2612.08420",
+ "story": {
+  "task": "视频语言模型压缩",
+  "what": "Q-Evidence，一种在线下因果探针，用于识别视频语言模型预测所需的最小视觉令牌子集",
+  "claim": "作者认为视频语言模型只需约1%的视觉令牌即可回答问题，其余令牌通常是冗余的",
+  "prior": "现有压缩方法在极端预算下（<= 1%-2%）崩溃，预填充成本高",
+  "gap": "现有方法未能识别出驱动模型预测的关键视觉令牌，导致在极端预算下性能下降",
+  "kind": "分析研究",
+  "hook": "只需1%的视觉令牌即可回答视频语言模型问题",
+  "how": [
+   {
+    "h": "分层推理",
+    "d": "通过逐层推理，逐个评估每个令牌对模型预测的影响"
+   },
+   {
+    "h": "矩阵乘法",
+    "d": "使用矩阵乘法和融合注意力，一次性处理所有令牌，无需聚类或图/DP合并"
+   },
+   {
+    "h": "动态预算",
+    "d": "根据查询预算动态调整模型，实现动态预填充加速"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LLaVA-Video-7B",
+    "d": "在LLaVA-Video-7B上，单阶段MatryoVid在1%预算下恢复95%的准确率，加速预填充6.4倍-10.7倍"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video large language models (Video-LLMs) are widely used to answer diverse user queries, ranging from fine-grained spatiotemporal reasoning to understanding hour-long videos and egocentric recordings. However, as video duration or frame rate increases, the number of visual tokens ( N) easily reaches tens of thousands, causing a severe O(N2) prefill bottleneck. Although retaining ~20% of tokens largely preserves accuracy, it still leaves thousands of tokens entering the LLM. Cutting this down to mere dozens requires extreme token budgets ( ≤1%--2% retention), where the accuracy of existing methods drops sharply (1).",
+   "Does this collapse occur because such tight budgets are inherently insufficient, or because current methods keep the wrong tokens? As our causal analysis will show, many queries can be answered using only a tiny fraction ( ~1%) of visual tokens when query-relevant evidence is isolated. Yet existing methods fall short: Pre-LLM heuristic (Fig. 2a) ignores the query or rely on shallow feature matching, whereas In-LLM pruning (Fig. 2b) prune tokens inside the LLM, still incurring high early-layer prefill cost. Meanwhile, lightweight Pre-LLM selectors (Fig. 2c) rely on indirect supervision, such as end-to-end answer losses, attention distillation, or sparse RL rewards. Without explicit token-level targets, they struggle to identify critical cues under extreme budgets.",
+   "To directly identify the visual tokens that drive model predictions, we introduce Q-Evidence (Fig. 2d), query-specific evidence masks optimized offline on frozen Video-LLMs to isolate the sparse token subset needed to answer each query. Evaluated across four Video-LLMs (detailed in Sec. 3.2), Q-Evidence reveals three key findings."
+  ],
+  "exp": [
+   "Existing Pre-LLM methods degrade sharply at 0.5% – 2% retention, whereas single-stage MatryoVid improves the 5-budget mean over the strongest Pre-LLM baseline by +3.08%p (percentage points), recovering up to 95% per benchmark at 1% on LLaVA-OV-7B (Fig. 1a).",
+   "Single-stage MatryoVid accelerates prefill by 6.4×– 10.7×while achieving 52.3% – 56.6% accuracy, whereas selector overhead limits most prior Pre-LLM methods.",
+   "Even in the two-stage regime, MatryoVid (+In-LLM) achieves nearly 2×faster than FlashVID at higher accuracy across every budget.",
+   "Likewise, on LLaVA-Video-7B (Fig. 1b; 208.6 ms Full prefill latency), both single-stage and two-stage MatryoVid form an upper-left Pareto frontier over the prior methods, achieving up to 99.7% Full-token recovery."
+  ]
  }
 }

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像和视频重建",
-  "core": "VAE fine-tuning 用 Diffusion Prior Anchoring (DPA) 更新 VAE 的潜在分布",
-  "gain": "降低预测误差",
-  "kind": "新方法"
+  "task": "图像和视频中的深度估计",
+  "core": "通过在VAE微调过程中应用扩散模型的先验，来改进VAE的微调",
+  "gain": "在单目深度估计任务中，DPA将预测误差降低了7.5%，相对于冻结的VAE降低了4.9%，相对于仅微调解码器降低了4.0%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce Diffusion Prior Anchoring (DPA), a regularizer applied during VAE fine-tuning that uses a score-distillation update to steer latents toward the high-density manifold on which the pretrained diffusion model denoises accurately."
@@ -60,5 +60,45 @@
    "en": "First, although SDS is known to be mode-seeking, replacing it in DPA with objectives that address this limitation did not improve downstream accuracy in our supplementary experiments.",
    "zh": "首先，尽管 SDS 已知具有模式寻求的特性，但将其替换为解决这一局限性的目标以改善下游实验中的准确性并未在我们的补充实验中提高。"
   }
- ]
+ ],
+ "aid": "2611.31651",
+ "story": {
+  "task": "图像和视频中的深度估计",
+  "what": "通过在VAE微调过程中应用扩散模型的先验，来改进VAE的微调",
+  "claim": "作者认为，通过微调VAE来利用预训练的扩散模型的先验，可以显著提高下游任务的性能",
+  "prior": "现有的方法仅微调VAE的解码器，而保持编码器冻结，以保留预训练扩散模型的预期潜在分布",
+  "gap": "冻结的编码器可能无法捕捉非RGB输入中的显著细节，并且受限于三通道输入",
+  "kind": "分析研究",
+  "hook": "通过微调VAE与预训练的扩散模型对齐，显著提高下游任务性能",
+  "how": [
+   {
+    "h": "",
+    "d": "使用SDS更新VAE的潜在分布，使其朝向预训练扩散模型准确去噪的高密度流形靠近"
+   },
+   {
+    "h": "",
+    "d": "在微调过程中应用DPA，通过分数蒸馏采样（SDS）来调整VAE与冻结的扩散先验之间的对齐"
+   }
+  ],
+  "proof": [
+   {
+    "h": "FLUX 3",
+    "d": "在单目深度估计任务中，DPA将预测误差降低了7.5%，相对于冻结的VAE降低了4.9%，相对于仅微调解码器降低了4.0%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Latent diffusion models pretrained on large-scale image and video collections provide powerful generative priors for transfer learning to downstream tasks. Fine-tuned on datasets far smaller than their pretraining corpora, they accurately estimate monocular depth and surface normals, simulate interactive environments in real time, and serve as fast surrogates for physics simulations. In each case, transfer learning exploits the structural prior that the diffusion backbone has learned in the latent space of a separately trained VAE.",
+   "However, this paradigm rests on the assumption that the pretrained VAE accurately reconstructs the target domain. In practice, this confines adaptation to three-channel inputs and outputs that resemble natural RGB images or videos. In many domains of interest this assumption does not hold. Geometric maps, complex-valued MRI scans, and physical velocity fields share the spatial and temporal layout of natural images and videos, but fall outside the RGB pretraining distribution. Consequently, a frozen VAE reconstructs their pseudo-RGB encoding poorly. Modalities with more than three channels, such as joint depth and surface normals, cannot be encoded at all.",
+   "To unlock latent diffusion models for such domains one should adapt the VAE alongside the diffusion backbone. In current practice only the VAE decoder is fine-tuned, while the encoder is kept frozen to preserve the expected latent distribution for the pretrained diffusion model. However, a decoder cannot recover information that the frozen encoder has not learned to preserve. Jointly updating both the encoder and the decoder might seem the obvious solution, except that fine-tuning the VAE solely for reconstruction is unconstrained with respect to the diffusion model."
+  ],
+  "exp": [
+   "We then modify the VAE architecture itself, expanding its input and output layers so that a single shared latent encodes both depth and surface normals (Sec. 4.5) and pruning it for faster encoding and decoding (Sec. 4.6), and compare DPA models trained at a larger scale with state-of-the-art methods (Sec. 4.7).",
+   "On the held-out benchmarks, however, the control lowers mean prediction error by only 3.6% over the frozen VAE ( 16.19circ to 15.61circ), with three-quarters of that reduction already captured by adapting the decoder alone ( 15.75circ).",
+   "Anchoring the encoder with DPA brings mean error down to 14.98circ and achieves the lowest error on all three benchmarks, outperforming the control by 0.63circ (4.0%) and more than doubling the total gain over the frozen baseline ( 1.21circ vs. 0.58circ).",
+   "Figure 2 shows an example, and the supplement shows images at fixed quantiles of the gain."
+  ]
+ }
 }

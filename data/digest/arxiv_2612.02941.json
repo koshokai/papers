@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "双目匹配",
-  "core": "SGE 用预测当前步骤应用 TTS 的预期成功率增量来学习何时应用 TTS，再通过轻量级线性模型实现",
-  "gain": "",
+  "task": "视觉语言动作模型测试时间缩放",
+  "core": "SGE，一种轻量级线性模型，用于预测测试时间缩放步骤的收益",
+  "gain": "在预算相同的情况下，SGE的性能最好，成功率为60%",
   "kind": "新方法"
  },
  "about": {
@@ -68,5 +68,53 @@
    "https://arxiv.org/html/2612.02941v1/pipeline_v17.png"
   ],
   "cap_zh": "SGE 在任何候选存在之前决定何时缩放。在每次决策步骤时，SGE 读取已由冻结的 VLA 计算的内部表示，并预测缩放增益。如果缩放增益大于 theta，TTS 在该步骤被触发：选择 N 个候选并挑选一个执行。否则，该步骤被跳过：执行原始动作块，选择器从不被调用。决策花费一个点积（10-5 s）且无候选。SGE 在离线训练中使用来自随机 rollout 构建的无偏标签。Snowflake：冻结模型；火焰：训练模型。"
+ },
+ "aid": "2612.02941",
+ "story": {
+  "task": "视觉语言动作模型测试时间缩放",
+  "what": "SGE，一种轻量级线性模型，用于预测测试时间缩放步骤的收益",
+  "claim": "作者认为SGE能更高效地分配测试时间计算",
+  "prior": "现有方法在每个决策步骤应用测试时间缩放，导致显著的计算开销",
+  "gap": "SGE学习何时应用测试时间缩放，避免在收益不高的步骤上浪费计算资源",
+  "kind": "新方法",
+  "hook": "轻量级模型学习何时应用测试时间缩放，提高效率",
+  "how": [
+   {
+    "h": "步骤选择",
+    "d": "根据策略的表示，预测每个决策步骤应用测试时间缩放的收益"
+   },
+   {
+    "h": "训练模型",
+    "d": "仅使用来自测试时间缩放回放的二元成功/失败反馈进行训练"
+   },
+   {
+    "h": "决策制定",
+    "d": "根据预测收益，仅在收益预测为正的步骤上分配额外计算资源"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ATTC-style",
+    "d": "在预算相同的情况下，SGE的性能最好，成功率为60%"
+   },
+   {
+    "h": "手动规则",
+    "d": "手动规则在预算相同的情况下，性能优于SGE，但不如SGE"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language-action (VLA) models, pre-trained on large-scale robotic datasets, have achieved remarkable performance and strong generalization capabilities in robotic manipulation tasks. Test-time scaling (TTS), the best-of- N recipe that powers language models, has also been applied on VLA to improve the performance. TTS on VLA is achieved by sampling multiple candidate action chunks from the policy and let a selector choose the one to execute at each decision step. There are several published TTS strategies: CoVer, which selects among the sampled action candidates with a contrastive verifier; RoboMonkey, which ranks them with a learned reward model; and TACO, which picks the candidate with the highest pseudo-count of familiarity. With pi_0 on SIMPLER, running CoVer at every step raises the success rate from 40% to 59%.",
+   "However, the existing methods apply TTS and call the selectors at every decision step, which is not a good schedule. On the one hand, applying TTS at every step introduces substantial computational overhead from both candidate generation and selection, significantly increasing task completion time. For instance, applying original TTS strategy on pi_0 where each step samples 40 candidates and calls the RoboMonkey, a 7 B reward model on all of them, the calls take more than half of the episode’s wall-clock time, and the execution time for an episode increase 3.4 times on NVIDIA B200 GPU. On the other hand, we observe that the effectiveness of TTS varies substantially between steps. We discover that the benefit of applying TTS concentrates in a few steps.",
+   "It is challenging to design a training method and the label to make the scaling gain effect learnable for SGE. Whether a step deserved extra compute is a causal problem that can’t be observed directly."
+  ],
+  "exp": [
+   "(4) ATTC-style is the uncertainty trigger of VLA-ATTC re-implemented on our candidate generator: it draws two chunks at every step and scales when their disagreement exceeds a threshold that sets the budget (Appendix A).",
+   "(5) Manual rules are five fixed schedules that need no training: G scales a step after a change of the gripper command; G+B scales that step and the two after it (B); V and V+ scale a step when the arm’s displacement exceeds 1×and 1.5×the episode’s mean so far; and all scales a step at which G or V+ is triggered and the two that follow.",
+   "Table 1: Same budget, better performance.",
+   "On banana on tape every TTS schedule makes the VLA perform better, and the SGE performs the best with success rate of 60%."
+  ]
  }
 }

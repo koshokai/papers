@@ -8,8 +8,8 @@
  "at": "2026-12-17",
  "gist": {
   "task": "视频编码",
-  "core": "SDP 用选择性深度处理方法，仅对选定的帧使用更深的编码层",
-  "gain": "减少 55% 的 FLOPs，SSv2 准确率降低 0.2%",
+  "core": "Selective Deep Processing (SDP) 方法，只对部分视频帧应用更深的编码器层",
+  "gain": "SSv2识别准确率提高0.76个百分点，但计算量减少40%",
   "kind": "分析研究"
  },
  "about": {
@@ -55,5 +55,54 @@
    "zh": "Selective Deep Processing 减少计算的同时，保持识别和跟踪性能接近密集基线。我们估计，对于递归模型，可减少模型 FLOPs 的 40%；对于冻结的 VideoMAE-L 和 V-JEPA-L 编码器，减少编码器 FLOPs 的 55%。在两个冻结编码器上，使用减少特征训练新的读取头，比在相同输入上重用原始头，提高了识别和深度预测性能。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2612.26345",
+ "story": {
+  "task": "视频编码",
+  "what": "Selective Deep Processing (SDP) 方法，只对部分视频帧应用更深的编码器层",
+  "claim": "作者认为视频编码中可以更高效地减少计算量",
+  "prior": "前人通常对所有视频帧进行相同的深度编码",
+  "gap": "前人没有研究如何选择哪些视频帧应用更深的编码器层",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "选择",
+    "d": "优先选择变化较大的帧应用更深的编码器层"
+   },
+   {
+    "h": "编码",
+    "d": "只对选择的帧应用更深的编码器层，其余帧使用浅层编码"
+   },
+   {
+    "h": "读取",
+    "d": "训练读取头使用保留的特征，或使用替代特征完成未选帧的编码"
+   }
+  ],
+  "proof": [
+   {
+    "h": "SSv2",
+    "d": "SSv2识别准确率提高0.76个百分点，但计算量减少40%"
+   },
+   {
+    "h": "DAVIS",
+    "d": "DAVIS J&F得分提高4.56分，但计算量减少55%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video representation models provide transferable features for action recognition, scene geometry estimation, and object tracking. These models tokenize videos into spatial patches or spatiotemporal tubelets and process them through deep transformer blocks. Static and rapidly changing regions typically receive the same depth of encoding. Static or slowly changing content offers opportunities to reduce computation, but which features can be skipped depends on the downstream task.",
+   "To investigate these questions, we use Selective Deep Processing (SDP), a simple baseline that reduces encoder computation by applying deeper transformer blocks only to selected tokens (Fig. 1). Selection prioritizes tokens with greater temporal change. We compare selected outputs alone with grids completed using substitute features. This separates computation allocation from the features supplied downstream.",
+   "We study two settings. For each dense or reduced Recurrent Video Masked Autoencoder (RVM), we pretrain the frame encoder and recurrent module together, then freeze both for downstream evaluation. For VideoMAE and V-JEPA, we use released clip encoders with fixed weights. We compare readout heads trained on reduced features with unchanged dense-trained heads. These settings examine selective processing learned during pretraining and reduction applied to existing representations, respectively. We evaluate action recognition on SSv2, depth estimation on ScanNet, conditional bounding-box tracking on Waymo, and mask propagation on DAVIS."
+  ],
+  "exp": [
+   "SDP with shallow features reduces approximate model computation from 68.63 to 41.34 GFLOPs per sequence (39.8%) while retaining a recurrent update at every position.",
+   "SDP with shallow features uses 3.6% more computation but achieves 0.76 percentage points higher SSv2 accuracy and 2.40 points higher DAVIS J&F.",
+   "Conversely, uniformly shallow encoding achieves lower depth error (0.1029 versus 0.1052 AbsRel).",
+   "The latter configuration achieves 64.07 rather than 46.17 DAVIS J&F, at an approximate cost of 41.34 rather than 27.34 GFLOPs.",
+   "At the same budget with shallow features, feature-change and random selection achieve similar SSv2 accuracy (59.22% and 59.00%), but feature-change selection achieves 4.56 points higher DAVIS J&F."
+  ]
+ }
 }

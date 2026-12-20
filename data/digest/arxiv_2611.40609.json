@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "语言优先偏见检测",
-  "core": "LPB 用 Shapley 值分解预测，Seq2SHAP 用于自回归 VLM",
-  "gain": "负相关于正确性，AUROC 提升",
+  "task": "视觉语言模型回答问题",
+  "core": "新的指标LPB，用于量化VLM对语言先验的依赖程度",
+  "gain": "在VLind-Bench-LP上，LPB与正确性负相关（Spearman rho=-0.568，九个模型汇总）",
   "kind": "分析研究"
  },
  "about": {
@@ -71,5 +71,51 @@
    "https://arxiv.org/html/2611.40609v1/method.png"
   ],
   "cap_zh": "方法概述。第1阶段联盟缓存（Sec. 4.3）：对于每个数据点，我们采样K个联盟并运行冻结的VL\nM通过注意力掩码补全器来缓存它们的值；缺席者被遮蔽。第2阶段序列到SHAP解释器（Sec. 4.3）：每个令牌的中间层VL\nM隐藏状态h_j（白色输入块）加上κappa（小黄块，全输入预测与语言先验的偏差），通过输入投影、将令牌混合的Transformer编码器和添加κappa的令牌头，输出每个令牌一个分数a_j，平均到每个玩家得到hatphi_i；解释器在线下训练，目标为估计的SHAP值phi*。第3阶段LPB指标（Sec. 4.2）：将每个模态的贡献平均化并结合成LPB分数；红色和蓝色标记向和远离语言先验的拉力。"
+ },
+ "aid": "2611.40609",
+ "story": {
+  "task": "视觉语言模型回答问题",
+  "what": "新的指标LPB，用于量化VLM对语言先验的依赖程度",
+  "claim": "作者认为语言先验偏见是VLM回答问题时的一个关键问题",
+  "prior": "前人通常通过平衡数据集、基准和解码时间上的缓解措施来检测语言先验偏见，但没有量化每个输入对预测的贡献",
+  "gap": "前人方法无法量化每个输入对预测的贡献，导致无法准确评估语言先验偏见",
+  "kind": "分析研究",
+  "hook": "量化每个预测中的语言先验偏见",
+  "how": [
+   {
+    "h": "定义游戏",
+    "d": "定义一个合作博弈，其Shapley值将语言先验偏见分配给每个令牌"
+   },
+   {
+    "h": "构建指标",
+    "d": "构建token级别的量化指标LPB，直接量化VLM依赖语言先验的程度"
+   },
+   {
+    "h": "引入Seq2SHAP",
+    "d": "引入Seq2SHAP，一个轻量级的Shapley值估算器，将计算成本从数千次前向传递减少到常数"
+   }
+  ],
+  "proof": [
+   {
+    "h": "VLind-Bench-LP",
+    "d": "在VLind-Bench-LP上，LPB与正确性负相关（Spearman rho=-0.568，九个模型汇总）；LPB信号了先验驱动的错误（AUROC 0.835，九个模型汇总）"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-Language Models (VLMs) have achieved impressive performance across a wide range of multimodal tasks, from visual question answering (VQA) to image captioning and video understanding. Yet a growing body of evidence reveals a fundamental weakness: VLMs are prone to overlooking visual input and shortcut to language priors, which are statistical regularities absorbed from large-scale text corpora during pretraining. A VLM may answer “Is there a dog next to the person?” correctly not because it perceives the dog, but because dogs frequently co-occur with human in its training data. This phenomenon, known as Language Prior Bias, yields visually ungrounded answers (a), undermining VLM reliability.",
+   "Prior work addresses language prior bias through balanced datasets, benchmarks, and decoding-time mitigation, treating its symptoms without measuring how much each input contributes to a prediction. Existing diagnostics measure bias by its outcome, as accuracy gaps without the image, or by attention mass pooled per modality; neither attributes a prediction to its inputs. We instead quantify language prior bias with an interpretable, actionable per-sample metric, obtained by attributing each prediction to its individual image and text tokens.",
+   "We overcome these limitations with finer-grained attribution and efficient Shapley value predictor. First, we formulate a token-level cooperative game whose Shapley values aggregate into a sample-level score, LPB, directly quantifying how much a VLM relies on the language prior. Second, we introduce Seq2SHAP, an amortized Shapley method for autoregressive multimodal models, reducing attribution from thousands of forward passes to a constant cost: two VLM inferences plus one pass through a lightweight explainer."
+  ],
+  "exp": [
+   "We found that this helps improve Seq2SHAP generalize to unseen data.",
+   "A control arm with the same recipe, seed, and lambda=0 separates the effect of the LPB term from ordinary fine-tuning gains.",
+   "Relative to the same-seed control, the LPB term raises accuracy by 4.5 points on average over three seeds, with gains on seven of eight models, and lowers LPB on all eight (Tab. 3).",
+   "Ordinary fine-tuning alone does not achieve this: the control arm improves on the base model by only 1.4 points on average.",
+   "Gains are largest on the Qwen2-VL and Qwen3-VL models ( +6.0 to +7.9) and smallest on Tarsier-7B and Molmo2-8B ( +3.1 and +2.2), the two models with the highest control accuracy.",
+   "We use gpt-5.4-mini to proposes the prefixes, and it sees only past prefixes and their LPB scores, never the image, question, or label, so any gain must come through LPB."
+  ]
  }
 }

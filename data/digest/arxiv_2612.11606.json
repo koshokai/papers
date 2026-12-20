@@ -45,10 +45,54 @@
   "cap_zh": "短跳，长计划。(a) 直接瞄准远处目标的规划失败：短视范围给出的成本较弱，而长视范围则会累积模型误差。(b) 我们在编码的数据集帧图上进行规划。只有潜在变量决定哪些帧相连；路径得分是通过计数块（每个片段沿一个会话计数一个块，每个邻接边计数两个块）而不是求和潜在变量距离来评分的，这使得在 TwoRoom 和 PushT 中远目标看起来近，并且倾向于在 PushT 中切换片段以保持路线。(c) 世界模型仅规划 h=5 块朝图路标点的跳跃，每次观察后重新规划。右：没有训练，HamJEPA 在 PushT 上的成功从 50 步的 29% 增加到 70%，从 75 步的 15% 增加到 63%（三个种子），并且将标准 25 步设置提高了一分。"
  },
  "gist": {
-  "task": "长期计划",
-  "core": "JEPA世界模型用图计划，基于离线数据和邻居边权重",
-  "gain": "成功提升29%和63%",
+  "task": "长期规划",
+  "core": "JEPA世界模型在短期规划任务上表现良好，但在长期规划任务上表现不佳，且长期规划任务中存在两个主要问题：目标位置越远，预测误差越大；直接规划在长期任务中失败",
+  "gain": "直接规划在50步任务中从29%提升到70%，在75步任务中从15%提升到63%，与直接规划接近",
   "kind": "分析研究"
  },
- "gv": 1
+ "gv": 1,
+ "aid": "2612.11606",
+ "story": {
+  "task": "长期规划",
+  "what": "JEPA世界模型在短期规划任务上表现良好，但在长期规划任务上表现不佳，且长期规划任务中存在两个主要问题：目标位置越远，预测误差越大；直接规划在长期任务中失败",
+  "claim": "作者认为长期规划任务中，JEPA世界模型的性能可以通过改进其短期规划能力来提升",
+  "prior": "JEPA世界模型通过预测像素来计划短期任务，但长期任务中预测误差迅速增加",
+  "gap": "JEPA世界模型在长期任务中无法有效规划，直接规划在长期任务中失败",
+  "kind": "分析研究",
+  "hook": "JEPA世界模型在长期任务中表现不佳",
+  "how": [
+   {
+    "h": "数据预处理",
+    "d": "将目标位置移动到50和75环境步（10和15个块）外，增加测试步数"
+   },
+   {
+    "h": "模型改进",
+    "d": "使用块计数来选择路径，避免直接规划失败"
+   },
+   {
+    "h": "模型替换",
+    "d": "用真实环境替换模型，直接规划性能提升，但长期任务仍失败"
+   }
+  ],
+  "proof": [
+   {
+    "h": "HamJEPA PushT",
+    "d": "直接规划在50步任务中从29%提升到70%，在75步任务中从15%提升到63%，与直接规划接近"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A world model that predicts the consequences of actions lets an agent plan by imagination: sample candidate action sequences, roll them forward in the model, and execute the one that ends closest to the goal. Joint-embedding predictive architectures (JEPAs) make this possible from pixels without reconstructing images, and recent action-conditioned JEPAs plan reliably on manipulation and navigation benchmarks.",
+   "In this work, we explain that failure and fix it without training. Because PushT is simulated, every plan the model proposes can be executed and scored against the true dynamics, which separates model error from planner error. Sec. 3 finds three problems. The open-loop error grows quickly beyond the training horizon (the squared error by about 17–19% per block), and the predictor is locally expansive: its Jacobian stretches some directions seven-fold in a single block. The planner exploits these errors: at a ten-block horizon, a third or more of all plans are scored above the expert’s own actions and then fail in the simulator. And the failures are shared: three independently trained models fail on the same long tasks, and averaging their costs does not help. These findings concern long planning horizons. With the standard five-block horizon there is no long rollout to exploit, and direct planning still fails. Replacing the model by the true simulator shows that at this horizon the failure is mostly the objective rather than the model: under HamJEPA’s own latent cost, exact dynamics do no better than the model at 75 steps (15% against 16%), and planning toward graph waypoints helps both by about 40 points (Tab. 5). Our proposed method avoids both problems, since the model only has to reach targets a few blocks away.",
+   "Sec. 4 gives three short results."
+  ],
+  "exp": [
+   "On HamJEPA PushT it proposes waypoints as often as ours does, and the gap comes from the paths it picks: using block counts only for the route recovers the full gain (Tab. 18).",
+   "Compared with phi=1, the chosen phi=2 is never significantly worse on the reported episodes and is significantly better in five cells, mostly at 75 steps; at 25 steps it leaves LeWM TwoRoom, where the latent saturates within one block, at the level of direct planning.",
+   "The gain from counting blocks thus follows the calibration of the latent, as Sec. 5 predicts.",
+   "With the latent cost fixed, replacing HamJEPA by the true simulator raises direct planning at 50 steps (22% to 40%) but not at 75 (16% to 15%), and with waypoints HamJEPA matches the simulator (70% against 62%, 57% against 56%), since the latent cost suits HamJEPA’s own latents better than encoded renders of the simulator."
+  ]
+ }
 }

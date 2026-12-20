@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶轨迹规划",
-  "core": "点对点平均用64个样本从5个不同的VLA模型中聚合，当平均值远离每个样本时，由代理选择一个动作",
-  "gain": "测试规划从0.7845提升到0.8292",
+  "task": "驾驶决策规划",
+  "core": "新的驾驶决策规划方法，通过模型平均和编码代理选择来解决多模态驾驶决策问题",
+  "gain": "模型平均提高了0.016，代理选择进一步提高了0.006，最终测试规划得分为0.8292",
   "kind": "分析研究"
  },
  "about": {
@@ -63,5 +63,50 @@
    "https://arxiv.org/html/2612.24279v1/fig_method.png"
   ],
   "cap_zh": "在验证片段上规划。(a) 五种 VLA 模型各自生成 64 个计划。(b) 每个模型的平均值（细线）和集成平均值（蓝色）。(c) 样本分为左组和右组（粗线：组平均值）；平均值驱动它们之间的变化，直线朝向封闭车道，距离最近的样本 0.9 m。(d) 智能体选择左组；人类：绿色；标题：平均值的 NPS → 智能体的选择。(e) 智能体的运行（122 s，4 个壳调用，9 张图片视图）：\\scriptsize1⃝ 智能体提示中的六个候选者（重新绘制；C：平均值），\\scriptsize2⃝ 智能体查看的相机马赛克前片，\\scriptsize3⃝ 智能体自己的绘画。"
+ },
+ "aid": "2612.24279",
+ "story": {
+  "task": "驾驶决策规划",
+  "what": "新的驾驶决策规划方法，通过模型平均和编码代理选择来解决多模态驾驶决策问题",
+  "claim": "作者认为编码代理能够更准确地选择最佳驾驶决策",
+  "prior": "传统方法通过点积平均来处理多模态决策问题，但无法区分不同决策",
+  "gap": "点积平均方法在不同决策之间无法做出选择，导致决策质量不高",
+  "kind": "分析研究",
+  "hook": "编码代理能更准确地选择最佳驾驶决策",
+  "how": [
+   {
+    "h": "模型平均",
+    "d": "平均来自五个不同VLA模型的64个样本，消除模型间的误差"
+   },
+   {
+    "h": "代理选择",
+    "d": "当平均值远离所有样本时，编码代理通过工具调用来选择一个决策"
+   }
+  ],
+  "proof": [
+   {
+    "h": "测试规划",
+    "d": "模型平均提高了0.016，代理选择进一步提高了0.006，最终测试规划得分为0.8292"
+   },
+   {
+    "h": "推理",
+    "d": "扩展弱问题类型提高了0.121，进一步扩展到WOD-E2E初始化后得分为0.8373"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Driving is multimodal: in the same scene, the ego vehicle may reasonably yield or go, keep its lane or change it. Modern end-to-end planners, including autoregressive VLA models, output such multimodal trajectory distributions, yet the vehicle executes only one, so extracting the best executable trajectory is the core problem. We approach it progressively, from sample averaging and model ensembles to agent-guided mode selection. Our planners build on Alpamayo (NVIDIA et al., 2025) and write plans as text following DriveMA (Zheng et al., 2026a). Greedy decoding returns a suboptimal conservative mode, whereas minimum-Bayes-risk decoding (pointwise averaging under squared error) and diverse ensembles (Krogh and Vedelsby, 1995; Lakshminarayanan et al., 2017) cancel uncorrelated errors.",
+   "However, averaging fails when samples split across incompatible maneuvers, such as left versus right or stop versus go: the mean steers between lanes or toward an obstacle (Figure 1c). On the 120 validation clips where the mean is farthest from every sample, it scores 0.599 NPS against 0.749 overall, while the best cluster mean reaches 0.763. Picking a mode needs small cues across cameras and past frames, such as a diversion arrow. A coding agent with tools reads such cues, yet the plans it writes are slower and less human-like than the VLAs’ (0.057 NPS lower on the 480 most divergent clips), so VLAs should write and the agent choose.",
+   "We therefore average within a mode and choose across modes (Figure 1) with two planning components: (1) a diverse ensemble of five VLA models (Section 2.2); and (2) agentic mode selection, where a label-free divergence score sends high-disagreement clips to the agent, which picks one cluster (Section 2.3)."
+  ],
+  "exp": [
+   "On test planning (Table 3), sample averaging ( +0.017) and diverse ensembling ( +0.021) bring most of the gain, and agentic selection on the most divergent clips adds +0.006.",
+   "On reasoning (Table 4), data composition dominates: expanding weak question types gains +0.121 over equal quotas, and further expansion with WOD-E2E initialization reaches 0.8373.",
+   "Averaging 64 samples beats greedy by +0.016 and one sample by +0.052 (Figure 2a), mainly through progress and human closeness (Table 5); the medoid does no better.",
+   "Averaging needs samples of one distribution: those of a 0.8B VLA gain +0.006 at a similar spread; DrivoR’s (Kirby et al., 2026) 64 proposals lose 0.113 (Table 6).",
+   "A second 64-sample run of one model changes NPS by less than 0.002, whereas 64 samples from each of two models beat 128 from one by +0.005."
+  ]
  }
 }

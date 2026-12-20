@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单目深度估计",
-  "core": "Depth Anything V2-Large 用 ResNet-34 U-Net 学生模型再训练",
-  "gain": "在芯片上达到 27.1 FPS，精度接近 float 版本",
+  "task": "机器人导航",
+  "core": "在单板上运行的深度感知方法，用于机器人导航",
+  "gain": "蒸馏后的模型在真实视频中的AbsRel值为0.269，优于量化模型的0.354-0.530",
   "kind": "分析研究"
  },
  "about": {
@@ -58,5 +58,47 @@
    "https://arxiv.org/html/2611.32718v1/figures/fig_drive_views.png"
   ],
   "cap_zh": "车看到的：一辆真实机器人（手动驾驶，2026年11月）的某一时刻。左上角，机器人RGB摄像头（人物模糊）；右上角，我们的注意力无关的学生计算的相对深度，板载在Hailo-8L上；左下角，RealSense D435立体深度，仅作为参考记录；右下角，D435左红外图像。暖色调表示近处。标题给出会话时钟、发送给汽车的转向和油门指令，以及驾驶模式。车前方的杆和松树树干出现在所有四个视图中。"
+ },
+ "aid": "2611.32718",
+ "story": {
+  "task": "机器人导航",
+  "what": "在单板上运行的深度感知方法，用于机器人导航",
+  "claim": "作者认为深度感知无需量化，通过蒸馏可以实现接近原模型的性能",
+  "prior": "深度感知模型通常使用视觉变换器，这些模型需要大量的计算资源",
+  "gap": "深度感知模型在小计算资源设备上的表现不佳，量化方法无法有效处理小样本量的注意力机制",
+  "kind": "分析研究",
+  "hook": "无需量化，蒸馏可实现接近原模型的深度感知性能",
+  "how": [
+   {
+    "h": "蒸馏",
+    "d": "将深度感知模型的权重和激活量化为8位，然后通过蒸馏训练一个纯卷积的学生模型"
+   },
+   {
+    "h": "蒸馏",
+    "d": "蒸馏后的模型在芯片上的性能与原模型接近，且在真实视频中的表现优于量化模型"
+   }
+  ],
+  "proof": [
+   {
+    "h": "AbsRel",
+    "d": "蒸馏后的模型在真实视频中的AbsRel值为0.269，优于量化模型的0.354-0.530"
+   },
+   {
+    "h": "Speed",
+    "d": "蒸馏后的模型在芯片上的帧率为27.1 FPS，优于量化模型的21.6 FPS"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A rover that drives through a yard of chairs, cones, crates and people must know where things are. Range sensors answer that at a cost in money, power, mass and blind spots: a planar LiDAR misses a table top and a low curb, and a stereo camera adds a baseline, power and cost (ours carries one only as a reference, Figure 2). A single RGB camera sees all of these, costs little and emits nothing, but gives no distance directly.",
+   "A measured mechanism for why transformer depth fails on the Hailo-8L (int8 cannot represent diffuse attention at a few hundred tokens), and an attention-free student distilled from Depth Anything V2-Large whose int8 output equals its float output on the chip (Sections III and IV)."
+  ],
+  "exp": [
+   "AbsRel: mean absolute relative error (lower is better); delta_1: share of pixels within 25 % of the true depth (higher is better); all: every valid pixel; obst.: pixels on obstacles within 3 m; real r: Pearson correlation with the teacher on real video; Speed: frames per second on the Pi (chip rows) or milliseconds per frame on the GPU (float rows).",
+   "Speed is not traded for this: at 27.1 FPS it is faster than both Depth Anything V2-Small builds (21.6 and 16.6 FPS) while processing 2.9 ×and 1.7 ×more pixels.",
+   "Against float foundation models the student gives up a few points on obstacles (the teacher reaches 0.144) but is better overall, because it was fine-tuned on rendered ground truth of this domain; Depth Anything 3 is not better than Depth Anything V2 here."
+  ]
  }
 }

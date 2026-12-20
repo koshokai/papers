@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态预填充加速",
-  "core": "MAB-Sparse 使用模态感知通道重排和头部感知平衡分组方法",
-  "gain": "2:4, 4:8, 8:16 倍速提升",
+  "task": "预填充",
+  "core": "MAB-Sparse框架，用于加速MLLM预填充过程",
+  "gain": "在四种多模态大模型上，MAB-Sparse比现有方法在2:4、4:8和8:16稀疏下性能更好",
   "kind": "新方法"
  },
  "about": {
@@ -84,5 +84,52 @@
    "https://arxiv.org/html/2612.03406v1/fig1.png"
   ],
   "cap_zh": "Qwen3-VL-8B-Instruct在ShareGPT4V数据集上的文本-视觉激活差异。(a) 文本-视觉激活的t-SNE可视化。(b) 文本-视觉重要激活通道的重叠。"
+ },
+ "aid": "2612.03406",
+ "story": {
+  "task": "预填充",
+  "what": "MAB-Sparse框架，用于加速MLLM预填充过程",
+  "claim": "作者认为MLLM预填充中的线性层计算瓶颈可以通过N:M激活稀疏化解决",
+  "prior": "前人通常通过优化注意力核、量化和视觉令牌压缩来减少MLLM预填充的计算成本",
+  "gap": "前人方法忽略了多模态激活特性，未能有效分配重要通道",
+  "kind": "新方法",
+  "hook": "多模态预填充中，重要通道竞争固定保留预算",
+  "how": [
+   {
+    "h": "MCR",
+    "d": "结合模态特异性激活统计与权重敏感性，跨局部组重新排列重要通道"
+   },
+   {
+    "h": "HBG",
+    "d": "利用头部重要性构建跨头部组的分层组，共享头部维度"
+   },
+   {
+    "h": "CUDA打包核",
+    "d": "执行映射读取、动态Top-N选择和稀疏打包，直接执行稀疏-GEMM"
+   }
+  ],
+  "proof": [
+   {
+    "h": "四个多模态大模型",
+    "d": "在四种多模态大模型上，MAB-Sparse比现有方法在2:4、4:8和8:16稀疏下性能更好，达到1.62倍的解码预填充加速"
+   },
+   {
+    "h": "九个多模态基准",
+    "d": "在九个多模态基准上，MAB-Sparse在2:4、4:8和8:16稀疏下性能优于现有方法，达到1.62倍的解码预填充加速"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal large language models (MLLMs) have made remarkable progress on complex multimodal tasks. Unlike text-only LLMs, MLLMs must additionally process visual tokens produced by a vision encoder. A large number of visual tokens are fed into the LLM decoder together with text tokens, substantially increasing the subsequent computational cost. In long-context scenarios involving high-resolution images, document pages, or multiple images, the visual sequence becomes even longer, further exacerbating this issue. Before decoding begins, MLLMs must process all input tokens at once during the prefill phase. Consequently, all these visual tokens participate in computation at every decoder layer, making prefill a major component of the overall inference cost. Reducing the computational cost of MLLM prefill is therefore a key challenge for efficient multimodal inference.",
+   "Existing studies have reduced MLLM prefill inference costs from several perspectives, including efficient attention kernels, quantization, and visual-token compression. Beyond these optimizations, the multimodal sequence must still pass through numerous dense linear projections at every decoder layer, making linear-layer computation an important remaining target for efficient prefill. N:M activation sparsity provides a natural way to address this cost: it imposes a structured sparsity constraint on the input activations of linear layers, retaining only N important activations within every M consecutive channels and thereby reducing linear-layer computation through sparse matrix multiplication kernels. Most existing studies on N:M activation sparsity focus on the decoding phase or unimodal LLM inference. More recently, Amber Pruner was the first to introduce N:M activation sparsity for the LLM prefill phase."
+  ],
+  "exp": [
+   "Across the two architectures and three sparsity patterns, MAB-Sparse improves average retention over the strongest baseline by 2.63 percentage points.",
+   "The gains are particularly pronounced on perception and reasoning benchmarks: relative to the strongest baseline, MAB-Sparse improves MME by 120.5 / 104.7 points, MMStar by 3.00 / 3.80 points, and MathVista by 2.7 / 4.4 points on the two models under 2:4 sparsity.",
+   "MAB-Sparse improves average retention over the strongest baseline by 2.55 percentage points and retains 95.02% – 97.04% of dense performance, showing stronger sparsity tolerance than the 8B models.",
+   "Moreover, its gains span diverse tasks: MAB-Sparse improves MMMU, MMStar, MuirBench, and MathVista by 3.66, 3.66, 3.58, and 3.30 points, respectively, demonstrating consistent effectiveness across multimodal capabilities at larger scale."
+  ]
  }
 }

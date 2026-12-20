@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "目标跟踪",
-  "core": "BindAdapt 用视觉操作和操作启动时间联合调度来保留目标身份",
-  "gain": "正确目标跟踪时间提高 7.1%，错误绑定减少 2.9%",
-  "kind": "新方法"
+  "task": "PTZ目标身份跟踪",
+  "core": "BindAdapt联合调度摄像头运动、视觉操作及其启动时间，以实现PTZ目标身份跟踪",
+  "gain": "BindAdapt在自己的DAM4SAM后端提高了5.8分，总AO提高了10.3分，这表明大部分收益来自及时返回的结果",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose BindAdapt, which jointly schedules camera motion, visual operators, and operator start times to preserve target identity under computation and motion budgets."
@@ -63,5 +63,53 @@
    "https://arxiv.org/html/2611.38995v1/fig01.png"
   ],
   "cap_zh": "一个自信的框可能会跟踪到错误的人。上图：DanceTrack 0008 在第 528 帧，距第 448 帧 4 秒后。目标及其路径为绿色，而 KeepTrack 在第 448 帧时移动到了一个相似的人。圆点标记了六次交叉点，第一次在 1.15 秒，每个人下方的亮度代表其在第 448 帧时与目标的色谱相似度。插图：在 243 次交叉事件中，固定身份检查保持目标 2 秒的份额，其结果从目标交叉前 1 秒到交叉后 1 秒。下图：当目标从地板上跌落时，两个舞者分开后的相同失败情况，DAM4SAM 实线，KeepTrack 虚线。DanceTrack 是固定摄像机拍摄的素材，这里用于展示身份漂移。"
+ },
+ "aid": "2611.38995",
+ "story": {
+  "task": "PTZ目标身份跟踪",
+  "what": "BindAdapt联合调度摄像头运动、视觉操作及其启动时间，以实现PTZ目标身份跟踪",
+  "claim": "作者认为BindAdapt解决了目标身份在运动和计算预算下的保持问题",
+  "prior": "前人通常通过延迟同一身份检查来减少目标身份保持时间",
+  "gap": "前人的做法在目标离开视野、追踪器写入记忆或更快请求返回时会失败，BindAdapt通过预测结果返回时间和后续身份绑定轨迹来解决这一问题",
+  "kind": "分析研究",
+  "hook": "异步证据在结果返回时作用于当前的记忆状态",
+  "how": [
+   {
+    "h": "结果预测",
+    "d": "BindAdapt使用身份响应模型预测每个定时动作的结果，该模型基于共同前缀分支训练"
+   },
+   {
+    "h": "调度器",
+    "d": "使用这些预测，重新规划器选择在共享运动和计算预算下最小化预期身份损失的定时动作"
+   },
+   {
+    "h": "记忆追踪",
+    "d": "使用起源图追踪共享来源，确保结果返回时记忆状态正确"
+   }
+  ],
+  "proof": [
+   {
+    "h": "AO",
+    "d": "BindAdapt在自己的DAM4SAM后端提高了5.8分，总AO提高了10.3分，这表明大部分收益来自及时返回的结果"
+   },
+   {
+    "h": "IDF1和HOTA",
+    "d": "BindAdapt提高了IDF1和HOTA从77.5%到83.5%，从61.8%到67.3%，证明了其在多个后端的通用性"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A pan–tilt–zoom (PTZ) tracker receives a box around a designated person in its first view and outputs the box of that person in every later frame, while it steers the camera that produces those frames. It pairs a perception tracker, which localizes the person in each view, with control that decides where the camera points and which visual operator runs.",
+   "To understand why these failures persist, we ask when the evidence that could prevent them reaches the tracker. An identity check can fail because its result is wrong, or because a correct result arrives too late. Stronger representations and re-detection address the first case, so we examine the second. While the check runs, the target may leave the view, the tracker may write the look-alike into memory, or a faster request may return first. The slow result then describes an earlier view, yet it is inserted into the current tracker state. In a controlled sweep that fixes one identity check and its input frame, captured before the earliest return, and moves only the release of its result, the target is kept for two seconds in 94.2% of 243 crossing episodes when the result returns one second before the crossing, but in only 56.8% when it returns one second after, as the inset of Figure 1 shows. Likewise, 89 of the 137 wrong bindings of DAM4SAM on the test episodes follow a crossing whose latest evidence returned after it. A result thus acts on the tracker memory that exists at its return. This finding explains why strengthening individual modules falls short. A more accurate tracker cannot choose the view it receives, and a faster one still spends its budget on frames whose results return after native memory flips."
+  ],
+  "exp": [
+   "Table 2: The gain holds with each backbone fixed.",
+   "A paired bootstrap over the 40 test scene groups places the 7.1-point gain in a 95% interval of [5.1, 9.0], and IDF1 and HOTA agree, rising from 77.5% to 83.5% and from 61.8% to 67.3%.",
+   "Over its own DAM4SAM backbone, BindAdapt gains 5.8 points in AO, which ignores latency, but 10.3 points in streaming AO, so much of the gain comes from boxes that arrive in time to affect tracking.",
+   "Replacing Chanakya-J by BindAdapt with the weights of OSTrack, LoRATv2, and DAM4SAM frozen and their native memory updates unchanged raises identity success by 8.3, 7.6, and 7.1 points (Table 2), so the gain does not rest on one backbone.",
+   "Memoryless OSTrack gains most, from 60.9% to 77.1%, and surpasses DAM4SAM with Chanakya-J at 75.2%: a timely check compensates for missing memory."
+  ]
  }
 }

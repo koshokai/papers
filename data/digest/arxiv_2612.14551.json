@@ -63,9 +63,50 @@
  },
  "gist": {
   "task": "多摄像头视频生成",
-  "core": "RigAttn 用多摄像头校准信息作为输入，每个摄像头的模型独立运行并读取邻近摄像头的提示，重新定位其RoPE位置，使其在自己的帧中射线落点并延伸到边界之外",
-  "gain": "在汽车数据集上最低的跨视图误差",
-  "kind": "新方法"
+  "core": "Rig Attention RigAttn方法通过共享注意力机制，使单摄像头模型在多摄像头设置下生成连贯场景",
+  "gain": "在nuScenes上，RigAttn的跨视图误差最低（MEt3R 0.306），优于所有其他方法",
+  "kind": "分析研究"
  },
- "gv": 1
+ "gv": 1,
+ "aid": "2612.14551",
+ "story": {
+  "task": "多摄像头视频生成",
+  "what": "Rig Attention RigAttn方法通过共享注意力机制，使单摄像头模型在多摄像头设置下生成连贯场景",
+  "claim": "作者认为RigAttn解决了共享注意力在RoPE框架下无法处理多摄像头视图一致性的问题",
+  "prior": "现有方法要么依赖同步模块，要么通过像素重叠进行像素级编辑",
+  "gap": "共享注意力在多摄像头设置下导致视图间内容复制，RigAttn通过相机校准信息重新定位共享注意力",
+  "kind": "分析研究",
+  "hook": "冻结单视图模型在多摄像头设置下生成连贯场景",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "每个相机运行自己的冻结视频扩散变换器，初始化自己的高斯噪声"
+   },
+   {
+    "h": "注意力机制",
+    "d": "每个相机的自注意力机制也读取邻近相机的键和值，重新定位它们在当前相机视图中的位置"
+   },
+   {
+    "h": "视图一致性",
+    "d": "每个视图保持自己的提示或条件，即使相机共享像素，视图仍保持连贯性"
+   }
+  ],
+  "proof": [
+   {
+    "h": "nuScenes",
+    "d": "在nuScenes上，RigAttn的跨视图误差最低（MEt3R 0.306），优于所有其他方法，同时保持了较高的保真度（FID 38.4）"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A driving simulator must show the same street to every camera on the car at once; an immersive video must hold together as the viewer turns around; a live event is covered by several cameras filming the same moment. Each of these calls for a camera rig: a set of cameras with known intrinsics and relative poses that film one scene at the same time. Text-to-video models generate high-quality clips, but they have no notion of a rig: run separately for each camera, even with a shared prompt, they yield unrelated scenes. Fine-tuning them for multi-camera generation requires synchronized multi-camera footage, which is scarce and specific to the rig that recorded it. We therefore ask whether a frozen single-view model can, without any training, generate a set of rig-consistent videos .",
+   "Existing methods for coupling views fall into three families. Trained multi-view models add synchronization modules fine-tuned on multi-view data, and are bound to the rigs and domains they were trained on. Panorama methods generate the whole surround as one canvas and cut it into perspective views; in our experiments their views lose much of the backbone’s per-view quality, and most of them accept a single condition for the whole scene. Overlap-editing methods keep the views separate and enforce consistency by editing the latents or pixels where adjacent views overlap; when the cameras share no pixels, they have nothing to act on and behave as independent cameras, and even where cameras overlap, agreement there does not make one scene (Sec. 4.1).",
+   "A more direct route is to couple the views during concurrent generation with shared attention: each view’s self-attention also reads the keys and values of its neighbours, which keep their own, native positions."
+  ],
+  "exp": [
+   "Stock is the same backbone, sampler, and inputs without rig attention, and it has the highest cross-view error of all (MEt3R 0.552) and among the fewest matches (KPM4 0.162); adding rig attention alone takes it to the lowest error (0.306) and the most matches (0.638), so the cross-view gains come from rig attention, not from the setup, at a moderate fidelity cost (FID 38.4 against 31.7)."
+  ]
+ }
 }

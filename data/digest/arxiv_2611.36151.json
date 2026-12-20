@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "相机姿态估计",
-  "core": "VGGT-μ 用轻量级递归模型替代了 VGGT 的前馈重建，通过低分辨率输入、低参数计数和不预测深度来扩展到数千张图像",
-  "gain": "仅 120M 参数，与 VGGT-Ω 竞争在姿态基准上，处理断开视图图，提供相对姿态回归",
-  "kind": "新方法"
+  "task": "相对姿态估计",
+  "core": "轻量级的相对姿态回归模型VGGT-$μ$，用于处理大量图像",
+  "gain": "在MegaDepth上达到与基准相同的精度，同时提高了AUC@3°",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Thus, we propose VGGT- mu, a lightweight recurrent model that replaces feed-forward reconstruction with feed-forward pose regression, scaling to thousands of images thanks to low-resolution input, low parameter count, and no depth prediction."
@@ -71,5 +71,56 @@
    "en": "We introduced VGGT- mu, a lightweight relative pose estimator designed for efficient inference at scale. With only 120M parameters, it rivals its much larger counterpart, VGGT- Omega, on pose benchmarks while achieving strong downstream performance in visual localization, SfM, and VO. VGGT- mu further enables robust estimation on unordered image collections containing unrelated scenes and predicts pose information matrices for uncertainty-aware pose averaging.",
    "zh": "我们提出了一种名为VGGT- mu的轻量级相对位姿估计器，旨在为大规模推理提供高效性。仅包含120M参数，它在位姿基准测试中就与参数更大的VGGT- Omega相当，同时在视觉定位、SfM和VO等下游任务中表现出强大的性能。此外，VGGT- mu还能对无序图像集合中的无关场景进行稳健估计，并预测用于不确定性感知的位姿信息矩阵。"
   }
- ]
+ ],
+ "aid": "2611.36151",
+ "story": {
+  "task": "相对姿态估计",
+  "what": "轻量级的相对姿态回归模型VGGT-$μ$，用于处理大量图像",
+  "claim": "作者认为相对姿态回归比全视图重建更适用于许多应用",
+  "prior": "传统方法是通过寻找稀疏匹配然后进行稳健几何估计（如RANSAC）来获取相对姿态",
+  "gap": "全视图重建模型在运行时间和内存消耗上随输入图像数量的增加而迅速增长",
+  "kind": "分析研究",
+  "hook": "轻量级模型在大规模图像序列上达到与全视图重建模型相似的精度",
+  "how": [
+   {
+    "h": "输入分辨率",
+    "d": "使用低分辨率输入以减少VRAM使用"
+   },
+   {
+    "h": "参数量",
+    "d": "通过共享权重和删除深度头来减少参数量"
+   },
+   {
+    "h": "注意力机制",
+    "d": "设计低分辨率操作以减少全局注意力的计算负担"
+   }
+  ],
+  "proof": [
+   {
+    "h": "MegaDepth",
+    "d": "在MegaDepth上达到与基准相同的精度，同时提高了AUC@3°"
+   },
+   {
+    "h": "GLOMAP",
+    "d": "比GLOMAP快约4倍，且在峰值GPU内存使用上更少"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Relative pose estimation has applications in autonomous driving, augmented reality, robot navigation, and visual localization. Traditionally, relative poses are obtained by finding sparse matches followed by robust geometric estimation (e.g. RANSAC). In recent years, this pipeline has been augmented by more and more learning-based components. Beginning with DUSt3R, feed-forward reconstruction methods now directly estimate the 3D scene geometry using a neural network, and scaling these models has culminated in the current flagship, VGGT- Omega. While the model yields accurate results, using it to estimate multi-view relative poses is often excessive and scales poorly in runtime and memory for long sequences. This motivates the need for smaller, purpose-built relative pose estimators that retain the robust priors of VGGT- Omega.",
+   "There is precedent for converting feed-forward reconstruction models into relative pose estimators. In the era of pairwise models, Reloc3r adapted DUSt3R to relative pose estimation. In a similar spirit, we adapt VGGT- Omega specifically for relative pose estimation from image collections. To enable lightweight inference, we address two distinct bottlenecks that emerge at different sequence lengths. For short sequences, VRAM usage is dominated by model weights, which we reduce through weight sharing across transformer blocks and dropping the depth head. For longer sequences, global attention becomes the primary computational bottleneck, with runtime scaling as O(N2R4) for N images at resolution R. We therefore design VGGT- mu to operate at low resolution, which we show is sufficient for accurate pose estimation."
+  ],
+  "exp": [
+   "We compare to state-of-the-art feed-forward reconstruction models, VGGT- Omega, VGGT, pi3, R3, Depth Anything 3 (DA3), and DéjàView.",
+   "At an input length of 500 frames, VGGT- mu is up to 93 ×faster and has up to 14 ×lower VRAM usage than other models.",
+   "VGGT- mu achieves accuracy comparable to the baselines but is substantially better than VGGT- Omega_256.",
+   "On 1,000 frames inputs, VGGT- mu is 20×faster than the fastest of them and at least 12 AUC@ 3circ points more accurate.",
+   "It runs about 6×faster with lower peak GPU memory usage.",
+   "Including VGGT- mu inference, it is about 4×faster than GLOMAP and 28×faster than COLMAP.",
+   "VGGT- mu ( gamma=0.5) achieves better separation than retrieval-based methods.",
+   "Our relative pose formulation further improves AUC@ 3circ on MegaDepth while enabling uncertainty estimation."
+  ]
+ }
 }

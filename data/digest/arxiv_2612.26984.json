@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "3D点云裁剪",
-  "core": "Omega-GS 使用球谐函数门控进行逐视点裁剪",
-  "gain": "帧速提升1.5倍，PSNR提升0.5dB",
+  "task": "3D Gaussian Splattin",
+  "core": "Omega-GS方法，通过球谐门限实现视向裁剪，减少不必要的渲染工作",
+  "gain": "在gsplat上，门限模型的4K速度提升范围从1.14倍(Treehill)到1.81倍(Counter)",
   "kind": "新方法"
  },
  "about": {
@@ -80,5 +80,49 @@
    "https://arxiv.org/html/2612.26984v1/teaser.png"
   ],
   "cap_zh": "修剪决定是否需要高斯原语；Omega -GS决定需要从何处使用高斯原语。每个原语都保持一个观看方向的保留锥体，而不在其锥体外的原语将跳过当前视图的渲染管道。在Kitchen上进行测量（以MaskGaussian作为起点，在gsplat上有35个测试视图；参见表S17）。"
+ },
+ "aid": "2612.26984",
+ "story": {
+  "task": "3D Gaussian Splattin",
+  "what": "Omega-GS方法，通过球谐门限实现视向裁剪，减少不必要的渲染工作",
+  "claim": "作者认为通过视向裁剪可以显著减少3DGS的渲染工作量",
+  "prior": "前人通过全局修剪减少所有视图共享的几何体数量，但保留细节的几何体可能在其他视图中贡献较少",
+  "gap": "前人方法在视向裁剪上存在不足，无法有效减少不必要的渲染工作",
+  "kind": "新方法",
+  "hook": "通过视向裁剪显著减少3DGS渲染工作量",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "从修剪模型开始，初始化软门限和几何属性"
+   },
+   {
+    "h": "训练软门限",
+    "d": "使用权重平铺惩罚使门限闭合，剩余几何体学习恢复丢失的贡献"
+   },
+   {
+    "h": "训练硬门限",
+    "d": "冻结门限参数，微调几何属性"
+   }
+  ],
+  "proof": [
+   {
+    "h": "PUP 3D-GS",
+    "d": "在gsplat上，门限模型的4K速度提升范围从1.14倍(Treehill)到1.81倍(Counter)，且在匹配速度下PSNR略有提升"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "3D Gaussian Splatting (3DGS) represents scenes with explicit anisotropic Gaussian primitives and achieves real-time novel view synthesis through differentiable tile-based rasterization. It provides rendering quality comparable to Neural Radiance Fields (NeRF) while greatly reducing training and rendering time. It has been widely adopted in autonomous driving, virtual and augmented reality, and digital twins. However, the rendering cost of 3DGS grows rapidly with the number of Gaussian primitives and the number of pixels each one covers. In each frame, every Gaussian primitive that may appear in the image is projected, sorted, and blended, even when it contributes little to the image. At high resolutions, the same Gaussian primitive covers more pixels and tiles, further increasing the rendering workload. Reducing unnecessary processing of Gaussian primitives and lowering the per-frame rendering cost therefore remain important for the efficient use of 3DGS."
+  ],
+  "exp": [
+   "We jointly train a global mask and the Gaussian attributes, then select the lowest target retention ratio that reduces test PSNR by at most 0.15 dB relative to 3DGS.",
+   "For each pruned starting model K, we fine-tune it without gates for 5,000 steps to obtain K+ft, the reference for measuring the gain from gating.",
+   "PUP 3D-GS and GHAP reduce the knee K+ft to the specified fraction of primitives and fine-tune for 5,000 steps.",
+   "Its PSNR gain ( +0.24 dB) comes from per-group fine-tuning.",
+   "On gsplat ( lambda=0.03), gains rise from the evaluation resolution to 4K for all four starting points (Fig. 5); the knee model’s 4K speedup ranges from 1.14×(Treehill) to 1.81×(Counter).",
+   "On HiGS, the gain for the knee model is smaller at 4K than at the evaluation resolution (Sec. 4.3)."
+  ]
  }
 }

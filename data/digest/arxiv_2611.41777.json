@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频帧压缩",
-  "core": "CoverFold 用因果剪枝保护时间变化，选择代表覆盖多样视觉内容，将相似丢弃特征折叠到它们中",
-  "gain": "Charades-STA mIoU 提升 9.03%",
-  "kind": "新方法"
+  "task": "视频压缩",
+  "core": "CoverFold和Timestamp Evidence Consolidation（TEC）模块，用于压缩视频中的视觉信息，同时保留时间戳",
+  "gain": "在12.5%保留率下，CoverFold提高到53.05 mIoU",
+  "kind": "分析研究"
  },
  "about": {
   "en": "To make retained visual tokens effective evidence carriers, we propose CoverFold, a causal pruner that protects temporal changes, selects representatives spanning diverse visual content, and folds similar discarded features into them."
@@ -67,5 +67,49 @@
    "https://arxiv.org/html/2611.41777v1/intro_charts.png"
   ],
   "cap_zh": "文本时间戳加强了时间定位，但收紧了视觉标记预算。(a) Qwen2.5-VL-7B 在 TimeLens 上，使用位置时间编码与文本时间戳的性能对比。(b) 线表示不同保留比下保留标记中视觉标记的比例；条形图比较了 NovaCov 和我们方法的 mIoU。"
+ },
+ "aid": "2611.41777",
+ "story": {
+  "task": "视频压缩",
+  "what": "CoverFold和Timestamp Evidence Consolidation（TEC）模块，用于压缩视频中的视觉信息，同时保留时间戳",
+  "claim": "作者认为压缩时应保留视觉证据，而不是简单地丢弃",
+  "prior": "现有压缩方法主要优化保留或合并视觉令牌，而忽略时间戳",
+  "gap": "丢弃的视觉信息可能包含关键的时空证据，但现有方法通常不考虑这些信息",
+  "kind": "分析研究",
+  "hook": "从丢弃视觉信息到整合时空证据",
+  "how": [
+   {
+    "h": "覆盖保护",
+    "d": "保护时间变化，选择代表并折叠相似丢弃特征"
+   },
+   {
+    "h": "证据整合",
+    "d": "利用冻结LLM的现有时间戳-注意力路径将原始丢弃证据转移到时间戳前"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Charades-STA",
+    "d": "在12.5%保留率下，CoverFold提高到53.05 mIoU，比NovaCov和ToMe分别提高9.13和7.59 mIoU"
+   },
+   {
+    "h": "Charades-STA",
+    "d": "对于占据帧不到1%的对象，TEC将CoverFold从45.55提高到50.25 mIoU，减少与未压缩性能的差距至2.89"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Streaming video assistants enable real-time temporal understanding in robotics, smart glasses, and live monitoring, answering questions about what happened and when as video unfolds. Streaming video LLMs must continuously process incoming frames while preserving past visual evidence. To this end, they accumulate a historical key–value (KV) cache that every subsequent frame must attend to and future questions rely on. However, the growing history increases both memory consumption and per-frame attention cost. After one hour, a 4B model requires 57.2 GiB of memory and 4.4 seconds to process each new frame, making real-time streaming impractical. Low-bit KV-cache quantization reduces memory usage but leaves attention costs largely unchanged and may introduce dequantization overhead. To curb this growth, token compression prunes or merges redundant visual tokens, reducing LLM processing and KV-cache consumption. Yet aggressive compression risks discarding evidence crucial to temporal reasoning, raising the challenge of preserving task-relevant visual information under tight memory constraints.",
+   "However, existing video compression methods primarily optimize which visual tokens to retain or merge, largely leaving timestamps outside the compression objective. As illustrated in Figure 2, pruning discards small but potentially informative visual regions, while merging can obscure distinctive details through feature aggregation. Such losses are particularly concerning for small objects, whose evidence may occupy only a single visual token. More fundamentally, both methods eliminate the discarded tokens’ original attention pathways, preventing their evidence from directly enriching retained representations."
+  ],
+  "exp": [
+   "At the extreme budget of just one visual token per step in Tab. 2, TEC improves CoverFold from 24.23 to 50.58, even surpassing nine visual tokens per step.",
+   "Conversely, at 25% retention, where more visual evidence survives, TEC’s gain over CoverFold drops from 3.93 to 0.88 mIoU but remains significant.",
+   "On Charades-STA at 12.5% retention in Tab. 1(a), CoverFold achieves 49.13 mIoU, compared with 44.02 for NovaCov and 42.46 for ToMe.",
+   "Since folding can still blur fine details through averaging, TEC further improves mIoU from 49.13 to 53.05 by incorporating the original discarded features.",
+   "As shown in Tab. 1(b), for objects occupying less than 1% of the frame, TEC improves CoverFold from 45.55 to 50.25 mIoU at 12.5% retention, reducing the gap to uncompressed performance from 7.59 to 2.89."
+  ]
  }
 }

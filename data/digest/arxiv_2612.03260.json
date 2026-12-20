@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适应",
-  "core": "Route-then-Refine (RtR) 用冻结表示选择模块，再用适应表示和重新拟合分类器进行识别",
-  "gain": "在所有任务设置中达到最先进的最终准确率",
-  "kind": "新方法"
+  "task": "视觉语言模型持续学习",
+  "core": "Route-then-Refine方法，将路由和识别任务分离",
+  "gain": "1/2/4 shot设置下，RtR达到最佳性能，比零样本CLIP和DAC高出2.21%和1.28%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Based on these observations, we propose Route-then-Refine (RtR), a few-shot CL method that decouples routing from adaptation."
@@ -80,5 +80,47 @@
    "https://arxiv.org/html/2612.03260v1/figure2.png"
   ],
   "cap_zh": "Route-then-Refine综述。(a) 当任务i到达时，学习文本原型并重新调整冻结特征，这些特征来自所有已到达任务的K-shot示例。在识别路径中，训练V_i适配器，重新调整其空间中的分类器，并将两个模块一起存储。(b) 在X-TAIL上的推理，其中选择的任务的类别是最终候选者。任务在共享的冻结空间中被选择。已见任务使用其适配器和分类器进行识别，未见任务则退回到零样本预测。虚线灰色标记用于适配器训练的目标文本原型；橙色虚线标记模块选择；锁标记冻结参数。"
+ },
+ "aid": "2612.03260",
+ "story": {
+  "task": "视觉语言模型持续学习",
+  "what": "Route-then-Refine方法，将路由和识别任务分离",
+  "claim": "作者认为路由可以依赖于冻结的视觉表示，识别可以使用适应后的表示和重新调整的分类器",
+  "prior": "现有方法通常将任务分割到不同的模块中，共享一个预训练的视觉基础",
+  "gap": "现有方法在适应新任务时，无法同时优化路由和识别，导致性能不佳",
+  "kind": "分析研究",
+  "hook": "将路由和识别任务分离，实现最佳性能",
+  "how": [
+   {
+    "h": "Route",
+    "d": "在共享的冻结视觉空间中选择任务"
+   },
+   {
+    "h": "Refine",
+    "d": "在适应后的空间中调整分类器"
+   }
+  ],
+  "proof": [
+   {
+    "h": "X-TAIL",
+    "d": "1/2/4 shot设置下，RtR达到最佳性能，比零样本CLIP和DAC高出2.21%和1.28%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A recognition system is trained on data collected before deployment, but its inputs later shift in domain and in the classes of interest, which calls for continual adaptation to a changing environment. In practice, labeling many examples for every change is rarely affordable. Instead, labeled examples arrive sequentially, grouped by domain and a few at a time. Adaptation must therefore proceed from a few labels per class without losing what was learned earlier.",
+   "Pre-trained vision-language models (VLMs) such as CLIP offer a strong starting point. They provide a classifier for any class from its name, and a new task thus starts with a zero-shot classifier before any task-specific training. Zero-shot accuracy, however, varies across domains and often falls short of what a target domain requires, so adaptation is still needed. Few-shot continual learning (CL) of VLMs studies this problem, which also requires preserving pre-trained knowledge.",
+   "Since the few labels of a task cannot support learning a representation from scratch, adaptation must build on the pre-trained representation, and a central design question has been which part of it to update and how far. Too little leaves the domain gap in place, and too much overfits the few examples and loses pre-trained knowledge. Existing methods in general CL and in CL of VLMs therefore update different parts of the model, from classifiers on frozen features to prompts or adapters on a frozen image encoder and parameter masks or expert modules inside the network. Many of them keep what is learned for a task in a module of its own and share the backbone across tasks. We refer to them as modular CL methods.",
+   "Modular methods separate the two roles by design."
+  ],
+  "exp": [
+   "RtR has the highest Transfer at 1/2/4 shots, while Zero-shot CLIP and DAC transfer better at 8 and 16 shots.",
+   "Removing only the classifier refit costs 2.21% and 1.28%, and removing only the adapter costs 1.02% and 1.19%, so both parts of Refine contribute to the gain over the variant without it.",
+   "The refit gain on the adapted representation (D - C) stays between 1.2% and 2.2%, the same pattern as in the 1-shot and 16-shot settings.",
+   "To check whether the gains depend on the CTPB schedule, we replace it with 40 fixed epochs per task (Tab. 9).",
+   "The 1-shot Last margin over the strongest baseline grows to 5.8%, and the 16-shot Last reaches 85.6%, 0.8% above LADA, so the gains are not specific to OpenAI CLIP."
+  ]
  }
 }

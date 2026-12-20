@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单视图RGB-D深度补全",
-  "core": "MIR-Depth 用 3D 聚合全局逆深度体积和深度轴过滤局部体积，再通过多尺度 ConvGRU 迭代更新逆深度",
-  "gain": "在多个数据集上比现有方法表现更好",
-  "kind": "新方法"
+  "task": "单视图RGB-D深度完成",
+  "core": "MIR-Depth提出一种新的方法，通过3D全局体积和局部像素体积来预测透明物体的可见表面深度",
+  "gain": "在TransCG数据集上，MIR-Depth的MAE/RMSE/REL分别为6.833/10.504/0.01397",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Recovering accurate visible-surface depth from a single RGB-D image and an object mask is essential for robotic grasping and manipulation of transparent objects."
@@ -84,5 +84,48 @@
    "https://arxiv.org/html/2611.25417v2/mir-framework-v7.png"
   ],
   "cap_zh": "MIR-Depth概览。一个冻结的Depth Anything V2模型提供了相对深度的先验信息。Transformer和CNN编码器从RGB-mask、相对深度和原始深度中提取特征，并在每个尺度上进行求和。这些求和特征提供了多尺度上下文，而解码器和深度头预测初始深度D_0。基于坐标的空间感知多范围假设构造了一个共享的全局逆深度体积，该体积由一个3D金字塔与通过深度轴卷积过滤的中等和精细像素级局部体积聚合而成。选择性递归细化查询这些体积，将查找特征与每个偏移的有效性指示器一起编码，并通过多尺度ConvGRU融合活跃范围以更新逆深度。空间导向的校正权重全分辨率的残差相对深度到D_0，以生成用于6DoF抓取姿态预测的完成深度。"
+ },
+ "aid": "2611.25417",
+ "story": {
+  "task": "单视图RGB-D深度完成",
+  "what": "MIR-Depth提出一种新的方法，通过3D全局体积和局部像素体积来预测透明物体的可见表面深度",
+  "claim": "作者认为MIR-Depth解决了单视图预测中无法同时处理大折射偏移和精细表面细节的问题",
+  "prior": "传统方法通常使用单视图网络预测深度，或结合单目深度估计和物体掩码进行预测",
+  "gap": "单视图网络在处理大折射偏移时容易遗漏，而全局搜索区间又会降低局部分辨率",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "使用冻结的深度模型作为相对深度先验，结合RGB、原始深度和物体掩码进行初始化"
+   },
+   {
+    "h": "构建全局和局部候选体积",
+    "d": "构建3D全局体积和深度轴过滤的像素级局部体积，用于捕捉大折射偏移和精细表面细节"
+   },
+   {
+    "h": "迭代更新深度",
+    "d": "通过有效范围查找融合来迭代更新单视图逆深度，引入出界查找掩码和有效性掩码软化融合"
+   }
+  ],
+  "proof": [
+   {
+    "h": "TransCG",
+    "d": "在TransCG数据集上，MIR-Depth的MAE/RMSE/REL分别为6.833/10.504/0.01397"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Transparent objects are common in household and laboratory settings, yet recovering their surface geometry remains challenging for robotic manipulation (Fig. MIR-Depth: Multi-Range Refinement for Single-View RGB-D Depth Completion of Transparent Objects). Accurate visible-surface depth supports grasp planning, but reflection and refraction cause missing or erroneous nonzero RGB-D measurements that may correspond to background surfaces. Opaque-scene depth completion often uses observed depths as geometric anchors, whereas transparent-region readings may lie behind the surface a gripper must contact. An object mask localizes the target but cannot establish the reliability of nonzero readings, so single-view completion must fill missing depth and correct corrupted measurements without treating them as reliable surface constraints.",
+   "Single-view networks predict dense depth from RGB-D inputs in one forward pass, while prior-guided methods incorporate monocular depth estimates, as in ReMake, which combines a relative-depth prior with an object mask. Despite providing a useful metric reference, prior-guided predictions can have residual errors ranging from a few millimeters along thin rims to tens of centimeters in strongly refracted interiors. With a fixed per-pixel sampling budget, narrow search intervals miss large refraction offsets, whereas workspace-wide intervals reduce local sampling resolution. Multi-range disparity volumes address a similar trade-off in stereo matching, but single-view RGB-D completion lacks epipolar correlation and must score candidates using monocular context and unreliable raw depth."
+  ],
+  "exp": [
+   "Trained on transparent scenes, DFNet reduces error to 12.567/17.543,mm, but its single-pass CNN without monocular shape priors struggles with large specular holes.",
+   "Using this prior-guided initial anchor, MIR-Depth redesigns single-view estimation through Coordinate-Aware Multi-Range Hypotheses, whose 3D-aggregated global volume captures large interior offsets, reducing MAE/RMSE to 6.833/10.504,mm and REL to 0.01397, compared with 0.01660 for ReMake.",
+   "Selective Recurrent Refinement fuses active-range lookup features for inverse-depth updates, with MIR-Depth achieving delta_1.05=94.41% and delta_1.10=98.76%, compared with 93.63% and 98.65% for ReMake.",
+   "Metrics include within- 20,mm hole accuracy (Hole Acc.), nonzero pixels modified by >1,mm (Chg.), error-reduced nonzero pixels (Impr.), >20,mm outliers corrected to within 20,mm (Repair), nonzero output MAE in millimeters (Out."
+  ]
  }
 }

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度补全",
-  "core": "SRP 用函数空间选择最小化器，SRP 和 SWS 合并",
-  "gain": "降低 MAE 27%~31%",
-  "kind": "新方法"
+  "task": "深度完成",
+  "core": "新的方法SRP来选择深度完成的最小化器，以提高测试时间深度完成的速度和稳定性",
+  "gain": "MAE降低27%，RMSE降低0.5%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Recent test-time optimization for depth completion adapts a frozen monocular metric-depth model to the sparse measurements of a single image through a low-rank adapter, and so needs no completion training set."
@@ -59,5 +59,50 @@
    "https://arxiv.org/html/2611.39837v1/overview.png"
   ],
   "cap_zh": "在自适应的一个位置，SWS 和 SRP 位于何处。(a) 流程：一个冻结的单目度量深度模型，一个由 SWS 初始化的低秩适配器，SRP 作为预测达到它的读出；循环在我们提到的点运行 10 步，在基准的预算上运行 40 步，当跳过时运行 0 步。图像：图 12 中的KITTI 样本，其稀疏输入和一个 10 步的运行前和后。(b) SWS：步骤（8）和其振幅（9），对抗一个 tau 的扫过。(c) SRP：M 的残差，参数项（7），亲和力（5）和受约束的场（4）。虚线：冻结或从 Seo 等人（2026）继承的；颜色：我们的。"
+ },
+ "aid": "2611.39837",
+ "story": {
+  "task": "深度完成",
+  "what": "新的方法SRP来选择深度完成的最小化器，以提高测试时间深度完成的速度和稳定性",
+  "claim": "作者认为测试时间深度完成的最小化器选择问题比达到最小化器更难",
+  "prior": "现有方法通过低秩适配器将预测与单张图像的稀疏测量值对齐，然后读取适应后的密集预测",
+  "gap": "现有方法的最小化器在参数空间中留下至少95%的自由维度，标准初始化也退化为一个因子的梯度和曲率完全消失",
+  "kind": "分析研究",
+  "hook": "选择最小化器比达到最小化器更难",
+  "how": [
+   {
+    "h": "SRP",
+    "d": "选择最小化器在功能空间中，将修正分为预测深度的参数项和带宽自由的带宽谐波场，测量值作为约束"
+   },
+   {
+    "h": "SWS",
+    "d": "用最佳秩-r下降步替换退化初始化，其幅度通过计算而不是搜索得到"
+   }
+  ],
+  "proof": [
+   {
+    "h": "KITTI",
+    "d": "MAE降低27%，RMSE降低0.5%"
+   },
+   {
+    "h": "DDAD",
+    "d": "MAE降低31%，RMSE降低0.5%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Depth completion is normally supervised, and the resulting models inherit the sensor pattern, depth range and scene statistics of their training set. A recent alternative needs no completion training set: a frozen monocular metric-depth model (Piccinelli et al., 2026; Wang et al., 2025; Lin et al., 2026) already predicts a plausible dense surface, so at test time one fits a low-rank adapter (Hu et al., 2022) to a single image until the prediction agrees with that image’s sparse measurements, and reads out the adapted dense prediction (Seo et al., 2026). Nothing is learned across images, so the same procedure applies to a lidar scan, a structured-light frame and a handful of visual-inertial points.",
+   "Low-rank test-time optimization (LoRA-TTO) is a cheap route to depth completion— mbox1.6--4.4×faster than prompt tuning (Jeong et al., 2025) across the resolutions we time (Tab. 11), and 5.1×faster than guided diffusion (Viola et al., 2025) at VGA (Tab. 11)—yet every image still costs tens of parameter updates, and the result depends on the seed. We argue that speed and stability are one problem, and that both follow from the structure of the test-time objective.",
+   "The structure is visible once the objective is written in closed form. Every test-time objective of this kind aligns the prediction to the measurements by scale and shift before taking the residual; that inner problem has an exact solution, and substituting it back (Sec. 3) reduces the objective to the variance of the measurements times one minus their squared correlation with the prediction. Three consequences follow. Every gradient carries the units of the data, so no step length stated in absolute terms can suit more than one benchmark."
+  ],
+  "exp": [
+   "On the 4,907 images outside all of them, the 10 -step configuration still matches or beats the 40 -step baseline in every cell.",
+   "Adding SRP to the shipped 40 -step run improves both metrics on all five benchmarks, and MAE on 100.0% of the core’s images.",
+   "The smallest gains are on RMSE for VOID and iBims-1, below half a percent (the table rounds the latter to a tie): a squared metric prices the tail, which the solve reaches least.",
+   "Where the gain falls is predicted: KITTI and DDAD have the largest scenes and the largest remaining errors, where the choice among minimizers decides most (Sec. 3.2) and the maximum principle binds (Tab. 16).",
+   "D repeats the leading rows on MoGe-2 with nothing retuned: the 40 -step SWS + SRP result carries to both backbones and wins every driving cell on each, and at 10 steps the driving gains persist while a few indoor cells move the wrong way by at most +1.1%."
+  ]
  }
 }

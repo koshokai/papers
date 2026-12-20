@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频检索",
-  "core": "Pair loss 用文本描述的动作和其逆方向版本的嵌入分开，再通过LoRA训练中间层",
-  "gain": "R@1 提升",
+  "core": "新的方法，通过保持输出嵌入接近基础模型来保留一般检索性能",
+  "gain": "保留了59.2的通用检索性能，但RTime Hard仅提高了57.9",
   "kind": "分析研究"
  },
  "about": {
@@ -58,5 +58,49 @@
    "https://arxiv.org/html/2611.32971v1/fig1_teaser_v5.png"
   ],
   "cap_zh": "本文通常通过训练以适应时间敏感的检索会降低一般的检索效果；我们的方法则在不降低的情况下取得了这一成果。(a) 前向和逆向的剪辑显示的是相同帧以相反顺序出现，它们的文本查询只在单词上有所不同；基线模型几乎无法区分这些剪辑（RTime上的均值余弦相似度为0.95）。(b) 与时间敏感检索的平均R@1（六个的均值）相比，使用平均值（RTime Hard和二进制、SSv2-T以及未见的CiA-Charades和CiA-EPIC Chiral；第3节），三个种子。普通：没有保留或配对损失。普通和我们的方法（LoRA）在中间层使用了LoRA。箭头添加了我们的保留损失到我们的TARA配方重新运行中。集成：与基线模型或我们的方法（表2）进行集成。"
+ },
+ "aid": "2611.32971",
+ "story": {
+  "task": "视频检索",
+  "what": "新的方法，通过保持输出嵌入接近基础模型来保留一般检索性能",
+  "claim": "作者认为通过保持输出嵌入接近基础模型，可以同时实现强大的一般和时间敏感检索",
+  "prior": "前人通常使用基于文本的嵌入模型来检索视频，但当文本描述动作及其方向时，性能较差",
+  "gap": "前人的方法在处理时间敏感检索时表现不佳，且在保留一般检索性能方面存在局限",
+  "kind": "分析研究",
+  "hook": "通过保持输出嵌入接近基础模型，实现一般和时间敏感检索",
+  "how": [
+   {
+    "h": "保持损失",
+    "d": "保持输出嵌入接近基础模型，防止权重移动过多"
+   },
+   {
+    "h": "配对损失",
+    "d": "分离动作描述及其逆方向的文本嵌入，但视频嵌入之间的差距较小"
+   },
+   {
+    "h": "中层LoRA",
+    "d": "仅在帧组合后的中间层训练LoRA，以匹配大部分时间敏感基准"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3-VL-Embedding-8",
+    "d": "保留了59.2的通用检索性能，但RTime Hard仅提高了57.9"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Embedding models built on multimodal large language models (MLLMs) retrieve videos well but are weak when the text query is about what happens over time: when the direction of a motion decides the action. On Qwen3-VL-Embedding-8B (Qwen), Recall@1 (R@1) is 56.1 on MSR-VTT, whose queries mostly describe what is visible, but only 22.4 on SSv2-Template, whose queries describe actions. On RTime, R@1 falls from 89.5 to 55.5 when the reversed copy of each clip (see Fig. 1a for an example) is added to the gallery. We call this RTime Hard.",
+   "Middle-layer peak (H3). Temporal information peaks in or just after the middle layers, where frames are combined, and then fades, unlike appearance. LoRA on these layers, with 0.15% of the parameters, raises RTime and unseen CiA nearly as much as all weights and keeps general R@1 better (Secs. 3 and 5)."
+  ],
+  "exp": [
+   "The gains also hold on unseen benchmarks: CiA-Charades +10.7 [9.4,12.0] and CiA-EPIC +12.6 [10.7,14.7].",
+   "About half of the CiA gain comes without the pair loss (Tab. 1).",
+   "With a keep loss on both text and video, general reaches 59.2, the highest in the table, but RTime Hard barely moves ( 57.9), so on general retrieval alone the TARA recipe can do better than Ours.",
+   "The pair loss raises RTime and unseen CiA retrieval at the same general R@1 (Tab. 3), and five times the hard-negative margin weight ( lambda×5) gains less at a similar general R@1.",
+   "Consistent with H3, adapting only the late layers (Fig. 6), which come after frames are combined and where temporal information fades, gains less: with the diff loss, late-only LoRA reaches RTime Hard 58.8 against 60.7 for the middle layers on Qwen, and 46.8 against 52.2 on InternVL."
+  ]
  }
 }

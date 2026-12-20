@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本图像生成",
-  "core": "DREAM 通过 Masking Warmup 调整遮罩分布，让单一联合训练的编码器同时满足对比学习和生成模型的需求",
-  "gain": "+6.2%",
+  "task": "视觉理解和文本到图像生成",
+  "core": "DREAM框架将文本-图像对比学习和文本到图像生成统一到一个单一的端到端模型中",
+  "gain": "DREAM在ImageNet线性探针任务上达到72.7%的准确率，比FLUID高出24.6%，比CLIP高出1.1%",
   "kind": "新方法"
  },
  "about": {
@@ -76,5 +76,55 @@
    "https://arxiv.org/html/2603.02667v2/pretraining.png"
   ],
   "cap_zh": "DREAM训练框架。通过稳定的扩散VAE将图像编码为连续标记，然后按照掩码暖启动计划随机遮掩并丢弃。视觉编码器对比学习与文本，解码器则基于文本预测遮掩标记，使用基于扩散的重构损失。文本条件仅引入到解码器中，确保编码器学习视觉表示时没有文本捷径。"
+ },
+ "aid": "2603.02667",
+ "story": {
+  "task": "视觉理解和文本到图像生成",
+  "what": "DREAM框架将文本-图像对比学习和文本到图像生成统一到一个单一的端到端模型中",
+  "claim": "作者认为文本-图像对比学习和生成学习可以协同工作，而不是相互竞争",
+  "prior": "CLIP和FLUID等模型分别采用对比学习和生成模型来处理视觉理解和生成任务",
+  "gap": "对比学习需要近似完整的可见令牌，而生成模型需要高遮盖率以使解码器学习有用的条件分布",
+  "kind": "新方法",
+  "hook": "统一对比学习和生成学习，提升跨域性能",
+  "how": [
+   {
+    "h": "Warmup",
+    "d": "训练过程中，遮盖分布的中心逐渐向高遮盖率移动"
+   },
+   {
+    "h": "联合训练",
+    "d": "通过Masking Warmup，单个联合训练的编码器同时服务于对比学习和生成任务"
+   },
+   {
+    "h": "解码策略",
+    "d": "通过对比表示评分未完成的图像，模型能够选择最佳的生成路径"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ImageNet线性探针",
+    "d": "DREAM在ImageNet线性探针任务上达到72.7%的准确率，比FLUID高出24.6%，比CLIP高出1.1%"
+   },
+   {
+    "h": "ADE20K分割",
+    "d": "DREAM在ADE20K分割任务上达到36.8%的mIoU，比CLIP高出1.9%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal learning has long been split between models that represent and models that generate. Discriminative vision–language systems such as CLIP Radford et al. (2021) learn semantically rich features through contrastive alignment, while text-to-image (T2I) generative models, including diffusion-based Ramesh et al. (2022); Saharia et al. (2022) and masked autoregressive (MAR) approaches Li et al. (2024); Fan et al. (2024), learn conditional pixel distributions through aggressive corruption and reconstruction. Unifying them inside a single, end-to-end trainable network has proved persistently difficult Chen et al. (2023); Wu et al. (2025b). Existing unified models sidestep rather than resolve this difficulty by freezing one pathway Zheng et al. (2025), relying on external teachers Yu et al. (2025), or decoupling the two objectives across separate training stages.",
+   "The root cause is structural: the two losses require contradictory masking regimes. Contrastive alignment needs the visible token set to carry near-complete semantics, since computing InfoNCE over heavily masked images degrades text-aligned structure Li et al. (2023b); masked generative modeling needs the opposite, since high masking ratios are necessary for the decoder to learn a useful conditional distribution over latent tokens Li et al. (2024). In our controlled single-stage, unfrozen-encoder setting, the conflict is severe: naive joint training collapses linear probing accuracy to 4.6% while also failing to converge on generation.",
+   "Diagnosing the Unification Conflict at Its Source. We identify the root cause of unstable joint training as a mismatch in the masking-ratio requirements of the two objectives.",
+   "Discriminative and Generative Objectives are Synergistic."
+  ],
+  "exp": [
+   "While CD outperform CLIP on Linear Probing, it underperforms the FLUID baseline on FID (5.80 vs 4.53).",
+   "DREAM attains 72.7% accuracy, surpassing FLUID by 24.6% and exceeding CLIP by 1.1% despite sharing the same contrastive objective, indicating that coupling language-aligned contrastive learning with diffusion-based reconstruction yields more transferable representations.",
+   "DREAM achieves the strongest in-domain accuracy, surpassing CLIP by +1.6% and REPA by +1.0% on ImageNet-1K, and the highest out-of-domain accuracy, exceeding CLIP by +2.8% and REPA by +2.4% on average.",
+   "As shown in Appendix Table 6, DREAM consistently outperforms all baselines, exceeding the next-best model (CLIP) by +4.1% on average.",
+   "DREAM achieves 36.8% mIoU on ADE20K ( +1.9% over CLIP) and 0.60 RMSE on NYU Depth v2, matching REPA while outperforming CLIP by 6.25%."
+  ]
  }
 }

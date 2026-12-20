@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体轨迹预测",
-  "core": "MaskWM 用冻结的分割模型的掩码，结合从掩码计算的显式几何和视觉编码器提取的外观特征，构建每个追踪物体的状态",
-  "gain": "降低物体中心轨迹误差，提高前景掩码重叠",
+  "task": "视觉世界建模",
+  "core": "MaskWM 通过对象的实例掩码构建每个跟踪对象的状态，状态包含从掩码计算的显式几何信息和同一掩码内的外观特征",
+  "gain": "MaskWM 在 CLEVRER 上的总体准确率为 91.54%",
   "kind": "新方法"
  },
  "about": {
@@ -72,5 +72,54 @@
    "https://arxiv.org/html/2612.07627v1/method.png"
   ],
   "cap_zh": "MaskWM的概述。(a) 冻结的对象标记器将SAM 3在观察到的帧之间链接的掩膜跨帧。每个对象标记结合了来自掩膜矩的几何形状与使用掩膜加权平均池化DINOv3特征（Pool）获得的外观特征。(b) 可训练的Transformer基预测器使用不同的头来预测几何形状和外观的变化。这些变化被添加到最新的输入状态（oplus）的相应组件中，并将结果标记反馈用于自回归推演。(c) 预测的几何形状提供了对象中心轨迹和椭圆形前景标记。为了进行物理推理，ALOE仅使用观察到的对象标记，预测标记仅用于预测性问题。"
+ },
+ "aid": "2612.07627",
+ "story": {
+  "task": "视觉世界建模",
+  "what": "MaskWM 通过对象的实例掩码构建每个跟踪对象的状态，状态包含从掩码计算的显式几何信息和同一掩码内的外观特征",
+  "claim": "作者认为 MaskWM 通过显式几何信息和外观特征，能更准确地预测对象的运动和交互",
+  "prior": "前人通常使用学习到的槽来表示对象，或者使用学习到的编码器来估计对象的显式几何属性",
+  "gap": "前人方法在多对象场景中难以准确预测每个对象的运动和物理交互，MaskWM 通过从掩码计算几何信息解决了这一问题",
+  "kind": "新方法",
+  "hook": "",
+  "how": [
+   {
+    "h": "构建状态",
+    "d": "将每个跟踪对象的实例掩码链接起来，为每个观察到的帧中的有效跟踪构建一个对象状态（token）"
+   },
+   {
+    "h": "计算几何",
+    "d": "从对象的掩码计算显式几何信息，包括中心、大小、方向和拉伸"
+   },
+   {
+    "h": "融合特征",
+    "d": "将从掩码内池化的外观特征与几何信息结合"
+   }
+  ],
+  "proof": [
+   {
+    "h": "CLEVRER",
+    "d": "MaskWM 在 CLEVRER 上的总体准确率为 91.54%，比最强基线 C-JEPA (V) 高 2.14 个百分点，且在预测问题上高出 6.97 个百分点"
+   },
+   {
+    "h": "ComPhy",
+    "d": "MaskWM 在 ComPhy 上的总体准确率为 46.9%，比 C-JEPA (V) 高 2.8 个百分点，且在事实和预测问题上高出 5.7 和 5.1 个百分点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Visual world models aim to predict how a scene evolves from visual observations, supporting physical reasoning and planning. In multi-object scenes, this requires modeling individual object motion and physical interactions such as collisions. Whether a rolling ball strikes a tilted block, for example, depends on their positions, sizes, relative motion, and the block’s orientation. The choice of object representation is therefore central to modeling these dynamics.",
+   "World models differ in what they represent and predict as the state of a scene. Patch-based approaches predict patch features on a spatial grid. Object-centric approaches instead aim to represent individual objects as latent states and roll those states out over time. A common form of such a state is the slot, a latent vector learned to represent an individual object. In practice, however, a single learned slot can represent multiple objects. When two objects share a slot, the predictor has no distinct state for each object to update during rollout. Particle-based models use spatially localized latent representations called particles, and several particles can represent parts of the same object. In both cases, the predicted states need not correspond one-to-one to objects.",
+   "Even when objects are represented individually, typical slot-based predictors roll out learned latent vectors in which geometric properties such as position and size remain implicit. Prior work uses object geometry in different ways: learned kinematic estimates serve as inputs for predicting future slots, and particle-based models roll out states with explicit position and scale components."
+  ],
+  "exp": [
+   "On CLEVRER, MaskWM achieves the highest overall accuracy of 91.54%, 2.14 percentage points above the strongest baseline, C-JEPA (V), with the largest gain on predictive questions (+6.97 percentage points in per-question accuracy).",
+   "MaskWM also achieves the highest overall accuracy on ComPhy (46.9%), 2.8 percentage points above C-JEPA (V), with the largest gains over C-JEPA (V) on factual (+5.7) and predictive (+5.1) questions in per-question accuracy.",
+   "MaskWM achieves the lowest center error at every step (Fig. 2(a)) and reduces ADE over 40 steps by about 73% relative to both SlotFormer and OCVP-Seq.",
+   "MaskWM achieves an ADE of 3.89 px, 32.0% lower than that of LPWM (5.72 px; Fig. 3(a)), and the lowest ADE on both stationary objects and objects involved in collisions (Fig. 3(b,c)).",
+   "It also achieves the lowest final displacement error (FDE) of 4.96 px, compared with 6.88 px for LPWM."
+  ]
  }
 }

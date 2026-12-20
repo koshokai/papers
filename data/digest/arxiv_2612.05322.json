@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言模型推理",
-  "core": "Q-Conditioned视觉放大",
-  "gain": "与全分辨率推理相比，预测一致性更好",
+  "core": "无需额外训练的视觉放大技术，用于视觉令牌推理",
+  "gain": "在1-MP图像上，第二看的费用超过了其收益",
   "kind": "分析研究"
  },
  "about": {
@@ -46,5 +46,56 @@
    "en": "Cropping is the stronger action at higher cost. A ViCrop-style crop is on par with T4+ at matched time but more accurate, even than REF, when given more time (a planned but descriptive comparison on seen benchmarks); we claim the zoom as the cheapest second look, not the most accurate. The gate is not a contribution.",
    "zh": "裁剪在更高成本的情况下是更强的动作。一个ViCrop风格的裁剪在匹配的时间上与T4+相当，但更准确，甚至比REF更准确（一个计划但描述性的在已知基准上的比较）；我们声称缩放是第二看的最便宜，而不是最准确。门控不是贡献。"
   }
- ]
+ ],
+ "aid": "2612.05322",
+ "story": {
+  "task": "视觉语言模型推理",
+  "what": "无需额外训练的视觉放大技术，用于视觉令牌推理",
+  "claim": "作者认为第二看的稳定性预测了全图像推理的一致性",
+  "prior": "通常通过重新运行模型来提高低分辨率答案的准确性",
+  "gap": "低分辨率视图无法保证答案的准确性，需要额外的视觉令牌来提高准确性",
+  "kind": "分析研究",
+  "hook": "无需额外训练的视觉放大技术提高推理准确性",
+  "how": [
+   {
+    "h": "提问导向",
+    "d": "根据问题计算图像注意力，选择最关注的区域，并将该区域的全分辨率令牌附加到相同的KV缓存中"
+   },
+   {
+    "h": "全分辨率附加",
+    "d": "将全分辨率令牌附加到低分辨率视图的KV缓存中，以预测问题的答案是否在放大后保持一致"
+   },
+   {
+    "h": "随机附加",
+    "d": "将随机选择的令牌附加到低分辨率视图的KV缓存中，以增加多样性"
+   }
+  ],
+  "proof": [
+   {
+    "h": "S38",
+    "d": "在1-MP图像上，第二看的费用超过了其收益"
+   },
+   {
+    "h": "R4",
+    "d": "85%的T4错误是多对象问题，这些问题在R4中没有显著更好的存储视图"
+   },
+   {
+    "h": "HR-4K和HR-8K",
+    "d": "最小可实现的偏差为24%，没有阈值可以证明ε≤15%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Large VLMs spend most of their inference cost on visual tokens. A natural policy answers from a cheap, low-resolution view and spends more only on questions that need it. The usual way to spend more is to escalate: re-run the model on the full image when the first answer looks uncertain. We study a cheaper and more targeted alternative, question-conditioned visual zooming. The low-resolution pass already tells us where the question looked: its question-to-image attention. We take the full-resolution tokens of the most-attended region and append them to the same KV cache, so the model looks again at the region the question is about without re-encoding or re-reading the whole image (Figure 1)."
+  ],
+  "exp": [
+   "The break-even identity of S38 explains why: the zoom’s price outweighs its gain on 1-MP images.",
+   "A random second view adds nothing beyond a permutation control (net gain at most - 0.16 points).",
+   "A multi-object zoom (analysis G; exploratory, seen data). 85% of T4’s errors are multi-object questions, on which no stored view is much better than R4 (3B: R4 50.4%, full image 51.1%, REF12 48.9%).",
+   "The buildable gain of routing them to the full image with a label-free keyword rule is +0.99 [ - 1.34, +3.49] points on 3B and +1.59 [ - 0.50, +3.82] on 7B; the rule fixed beforehand (stop below +1 point) stopped it, and every CI contains 0.",
+   "The smallest achievable deviation from REF is 19% on HR-4K and 24% on HR-8K; no threshold certifies varepsilon≤15%, because T4 answers differently from REF by construction."
+  ]
+ }
 }

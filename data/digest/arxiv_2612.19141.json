@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉标记修剪",
-  "core": "CLASP 用视觉投影得分，再通过 [CLS] 注意力实现选择",
-  "gain": "保持答案性能，最高区域保留",
+  "task": "视觉标记压缩",
+  "core": "CLASP提出了一种训练自由的选择器，用于识别对视觉编码器来说重要的标记，并且这些标记与语言模型标记嵌入接近",
+  "gain": "",
   "kind": "分析研究"
  },
  "about": {
@@ -70,5 +70,51 @@
    "https://arxiv.org/html/2612.19141v1/figures/f1_cls_r0.05.png"
   ],
   "cap_zh": "保持答案压缩仍然可以舍弃证据。(a) 用于胸部X光片的视觉标记 a [cls]-注意力剪枝器向前推送标记，标注区域用红色框出。(b) 标注区域保留与封闭式准确性在580个标注的SLAKE图像上的关系。"
+ },
+ "aid": "2612.19141",
+ "story": {
+  "task": "视觉标记压缩",
+  "what": "CLASP提出了一种训练自由的选择器，用于识别对视觉编码器来说重要的标记，并且这些标记与语言模型标记嵌入接近",
+  "claim": "作者认为，视觉标记的选择应该基于它们对视觉编码器的可读性",
+  "prior": "现有选择器仅依赖于冻结的视觉编码器，对医学适应性不变",
+  "gap": "现有选择器无法适应医学领域，因为它们依赖于冻结的视觉编码器，而这些编码器对医学适应性不变",
+  "kind": "分析研究",
+  "hook": "选择器基于投影器的可读性来选择标记，以适应医学领域",
+  "how": [
+   {
+    "h": "读取投影器",
+    "d": "选择器读取视觉编码器的投影器，而不是依赖于冻结的视觉编码器"
+   },
+   {
+    "h": "计算可读性",
+    "d": "选择器通过计算每个标记的可读性来评分，即其投影嵌入与语言模型标记嵌入之间的余弦相似度"
+   },
+   {
+    "h": "加权注意力",
+    "d": "选择器将可读性评分与[CLS]注意力相乘，以确定标记是否被冻结的视觉编码器过度选择"
+   }
+  ],
+  "proof": [
+   {
+    "h": "SLAKE",
+    "d": "在SLAKE基准上，CLASP保持了与压缩模型相同的开放问题分数，且在所有三个预算下，其保留的注释区域最多"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "In vision–language research, medical vision-language models (VLMs) such as LLaVA-Med answer free-form questions about radiology and pathology images. Like their general-domain counterparts they encode an image into 576 visual tokens with a CLIP-ViT-L/14 encoder, far outnumbering the textual query and dominating the prefill computation and memory of the language model. Pruning those tokens is the most direct route to cheaper inference, but a clinical deployment asks more of a pruner than a benchmark score. Figure 1 shows which tokens a [cls]-attention pruner, a leading training-free selector, forwards for a chest radiograph whose annotated region is boxed in red. As the budget tightens the box empties, the encoder spending what is left on high-contrast anatomy and image borders rather than on the low-contrast finding. Averaged over the 580 annotated SLAKE images, the share of the annotated region reaching the language model falls from 50.1% to 10.2% while closed-ended accuracy stays at 99 – 100% of the uncompressed model. A compression that keeps the answer while discarding the evidence is not safe to deploy, and accuracy alone cannot tell the two apart. Blank-image controls confirm the reading: on SLAKE, the benchmark plotted here, replacing the image with a blank frame costs 16 points of closed-ended accuracy, so the line that stays flat under compression is accuracy the image is producing.",
+   "Existing visual-token pruners are not designed for this regime. Methods that spend the budget on diversity, state of the art on natural images, dilute a finding that occupies a single focal region; pruning inside the language model from text-to-image attention is the least stable option we measure."
+  ],
+  "exp": [
+   "FasterVLM 55.8 58.0 57.6 100.8 35.1 42.8 12.9 15.3 8.9 12.1 40.2 103.3",
+   "FasterVLM 55.0 57.8 57.8 100.3 35.5 42.4 12.6 15.2 7.8 12.1 40.2 101.0",
+   "The baselines are two in-language-model pruners, FastV and SparseVLM, and five that act before it: FasterVLM, VisionZip, PruMerge, DivPrune and a 2D MedPruner adaptation.",
+   "Its open-ended scores exceed those of FastV and SparseVLM on all 21 dataset-ratio combinations, DivPrune on 20, and FasterVLM on 14.",
+   "CLASP reaches 99.5% of the uncompressed model’s F1, and this metric makes two things visible that recall hides: no method exceeds the uncompressed model when evaluated using F1, and FastV and SparseVLM have the highest precision of any method, so their failure is truncation rather than wrong answers.",
+   "FasterVLM 25.4 30.7 13.7 14.7 6.1 10.1 38.9 95.7",
+   "FasterVLM 24.9 29.4 13.7 13.4 6.5 9.7 36.9 93.1"
+  ]
  }
 }

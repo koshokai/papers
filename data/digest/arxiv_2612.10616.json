@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频理解",
-  "core": "Qwen3.5-9B 用监督微调和相对策略优化训练视频理解教师，学生继承教师的冻结骨干，两阶段自蒸馏仅更新预测编码器（P-tokenizer）",
-  "gain": "在七个视频理解基准上，学生准确率与教师相差不到一个百分点",
+  "core": "JoyInside-Perception-VL，一种基于编码器的视频语言模型，保留参考帧的原始视觉标记并用紧凑的标记表示预测帧",
+  "gain": "学生在所有八项基准中的准确率超过AdaCodec的1/7设置，增加约0.9-1.7个百分点",
   "kind": "分析研究"
  },
  "about": {
@@ -72,5 +72,51 @@
    "https://arxiv.org/html/2612.10616v1/Introduction.png"
   ],
   "cap_zh": "JoyInside-Perception-VL的概念图示。相同的冻结阅读器从全帧输入（左）识别动作，但在适应之前却难以处理紧凑的I/P输入（中间）。通过全帧教师的指导，训练仅更新预测视觉分支，使阅读器能够在相同的紧凑标记预算下再次识别动作（右）。视觉线索和响应是示意性的。"
+ },
+ "aid": "2612.10616",
+ "story": {
+  "task": "视频理解",
+  "what": "JoyInside-Perception-VL，一种基于编码器的视频语言模型，保留参考帧的原始视觉标记并用紧凑的标记表示预测帧",
+  "claim": "作者认为，通过减少冗余视觉标记，可以实现视频理解的性能与完整帧序列的性能相当",
+  "prior": "现有方法通过合并相似视觉标记、修剪不重要标记或保留与指令相关的特征来压缩视频",
+  "gap": "独立编码每个帧会导致冗余视觉标记，这会增加响应延迟，并且丢失短暂的动作或状态转换",
+  "kind": "分析研究",
+  "hook": "减少冗余标记，保持视频理解性能",
+  "how": [
+   {
+    "h": "Stage A",
+    "d": "将学生在每个预测帧结束时的隐藏状态与教师的隐藏状态对齐"
+   },
+   {
+    "h": "Stage B",
+    "d": "通过从教师处提取下一个标记分布并监督标注答案来微调相同的预测编码器"
+   }
+  ],
+  "proof": [
+   {
+    "h": "TempCompass",
+    "d": "学生在所有八项基准中的准确率超过AdaCodec的1/7设置，增加约0.9-1.7个百分点"
+   },
+   {
+    "h": "MLVU",
+    "d": "学生在所有外部8B-9B开源模型的严格评分中超过所有外部8B-9B开源模型，减少84.23%的视觉标记"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video understanding and proactive interaction can require vision–language models (VLMs) to process long sequences of visual observations. VLMs commonly encode each sampled frame independently, producing redundant visual tokens for objects and backgrounds that persist across frames. These tokens lengthen the visual prefix that the language model processes during prefill and can increase response latency. A lower frame sampling rate reduces the number of input tokens at the risk of missing brief actions or state transitions relevant to the task. The challenge is therefore to design a sparse video representation and train its encoder efficiently so that a VLM can achieve video understanding performance comparable to that obtained with the full visual token sequence.",
+   "Existing approaches compress video by merging similar visual tokens, pruning less informative ones, or retaining features relevant to an instruction. Predictive coding exploits redundancy between successive frames. AdaCodec retains native image tokens for reference frames (I frames) and represents predictable frames (P frames) with compact codes derived from motion and prediction residuals. RESUME uses these signals to update a latent state across the frames that follow each reference frame. Both methods use feature-level supervision to train their predictive encoders and then adapt the language model with those encoders frozen. CRAFT and Foveated Compression train compressors on RGB-derived features with the VLM backbone frozen.",
+   "However, training a predictive encoder to preserve the video understanding capabilities of a frozen VLM poses a supervision problem. An answer-level objective constrains the final response and provides only indirect feedback on individual P frames."
+  ],
+  "exp": [
+   "Over the same interval, weighted answer accuracy increases from 60.71% to 70.08%, a gain of approximately 9.4 percentage points with frame-level supervision alone.",
+   "Both models achieve 76.8% on TempCompass.",
+   "Across the eight benchmarks other than Video-MME, the student exceeds AdaCodec’s reported accuracy at its 1/7 setting by 0.9–1.7 percentage points.",
+   "On MLVU, LVBench, TempCompass, TOMATO, and both Video-MME settings, the student’s scores also exceed those reported for all external 8B–9B open-source VLMs in the table.",
+   "Median TTFT decreases from 39.20 to 24.24 seconds, and peak allocated GPU memory decreases from 85.51 to 29.98 GiB, corresponding to reductions of 38.2% and 64.9%, respectively.",
+   "Perception-VL achieves aggregate weighted and strict scores of 54.29% and 51.08%, respectively, while retaining 15.77% of the full-frame teacher’s visual tokens, a reduction of 84.23%."
+  ]
  }
 }

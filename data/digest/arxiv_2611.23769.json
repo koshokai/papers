@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "ShelfKV 用 CPU 内存保留图像，每次解码时将最高得分的图像替换到最低得分的文本注意力槽",
-  "gain": "在 GPU 内存匹配的情况下，提高 20.3 分",
+  "task": "视觉语言模型推理",
+  "core": "ShelfKV 方法，保护视觉信息在推理过程中不被删除",
+  "gain": "在自由生成的 CharXiv 对话中，ShelfKV 提高了 8.3 个百分点",
   "kind": "分析研究"
  },
  "about": {
@@ -56,5 +56,46 @@
    "en": "ShelfKV trades decoding time for GPU memory and does not reduce total memory: all visual KV stays in CPU memory, the prefill peak is unchanged, and each decoding step is slower. It also protects only the image: the host still deletes text for good, so with a weak host such as R-KV, ShelfKV stays far below the full cache. Protecting the image pays off only when a question needs regions that the earlier reasoning did not use.",
    "zh": "ShelfKV 在解码时间上换取了GPU内存，并未减少总的内存使用：所有视觉KV都保留在CPU内存中，预填充峰值不变，每个解码步骤变慢。它也只保护图像：主机仍然会删除文本以保持整洁，因此在主机较弱的情况下，如R-KV，ShelfKV仍然远低于完全缓存。只保护图像只有在问题需要之前推理未使用的区域时才划算。"
   }
- ]
+ ],
+ "aid": "2611.23769",
+ "story": {
+  "task": "视觉语言模型推理",
+  "what": "ShelfKV 方法，保护视觉信息在推理过程中不被删除",
+  "claim": "作者认为推理过程中视觉信息容易被推理过程挤出，需要保护",
+  "prior": "现有策略如 DBTrimKV 仅保留固定数量的视觉和文本条目，其余删除",
+  "gap": "推理过程中视觉信息和文本信息共享一个预算，推理增长时挤出视觉信息",
+  "kind": "分析研究",
+  "hook": "推理挤出视觉信息，需要保护",
+  "how": [
+   {
+    "h": "推理后",
+    "d": "推理结束后，视觉条目保持不变，但可读取的条目可能被删除"
+   },
+   {
+    "h": "每轮推理后",
+    "d": "在固定 KV 预算下，生成的文本条目继续进入缓存，而视觉条目可能被删除"
+   }
+  ],
+  "proof": [
+   {
+    "h": "CharXiv",
+    "d": "在自由生成的 CharXiv 对话中，ShelfKV 提高了 8.3 个百分点，而 DBTrimKV 降低了 8.3 个百分点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Reasoning vision-language models (VLMs) such as Qwen3-VL-Thinking solve chart, diagram and mathematics problems by thinking for thousands of tokens before they answer. Each token adds an entry to the key-value (KV) cache, so the cost of attention grows with the reasoning. Retention policies keep this cost affordable by holding a fixed number of entries per head and deleting the rest. Heuristic policies such as H2O, SnapKV and R-KV rank entries by attention and redundancy, while DBTrimKV learns a retention gate for every head and preserves accuracy at budgets where the heuristics collapse.",
+   "These policies let the image and the reasoning compete for one budget, so both are kept or deleted by the same rule. A conversation exposes this weakness. In Fig. 1(a), after the model has reasoned at length about a chart, the user asks about a region that the reasoning never used. The attention of earlier turns is already a poor guide to the regions that later turns need, and with long reasoning in between, the image must also compete with a growing amount of text. Prior work already treats the two modalities differently during eviction, yet the image still holds a fixed place in the cache or loses it for good. Methods that read the cache on demand keep every entry, but they let the reasoning compete with the image for the same attention slots.",
+   "We find that in such conversations the reasoning crowds out the image. As Fig. 1(b) shows, on follow-up questions built from CharXiv, DBTrimKV with 256 entries per head loses 8.3 points to the full cache when a question comes first, but 24.3 points when the same question follows a round of reasoning.",
+   "A fixed reserve, however, takes its slots from the reasoning at every step, including the many steps at which the text needs them more."
+  ],
+  "exp": [
+   "The gains do not depend on a fixed first turn: in freely generated CharXiv conversations and on MMDU, ShelfKV also outperforms DBTrimKV with 1024 entries per head (85.0% vs. 79.4%, and 4.9 vs. 4.5).",
+   "With R-KV, ShelfKV raises CharXiv follow-up accuracy from the reserve’s 17.3% to 42.7% on the 8B model and from 9.8% to 24.1% on the 4B model, with consistent gains on the other benchmarks.",
+   "Keeping 64 visual entries per head gives 81.0% on CharXiv, and enlarging the reserve brings no consistent further gain.",
+   "Scoring every visual key exactly at every step reads the whole shelf each time but gains nothing over the sketch: 81.3% on CharXiv in both cases, and 51.3% against 52.7% on MMMU-Pro."
+  ]
+ }
 }

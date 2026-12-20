@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D遮挡推理",
-  "core": "Dual-Head QG-3DGC 使用几何规则和文本引导完成3D锥形体，不同步衰减，池化上下文阴影区域",
-  "gain": "72.05% Val AUROC，4.6倍更低的ECE，3.03m MAE",
+  "task": "3D Occlusion Reasoni",
+  "core": "OccReason-KITTI-Clean，严格使用可见锚点，使用机会水平的文本门限，进行坐标匹配的遮挡危险测试",
+  "gain": "纯3D QG-3DGC在可见表面查询上达到72.05%的AUROC，比RGB-Only LoRA高出17.06%",
   "kind": "基准评测"
  },
  "about": {
@@ -54,5 +54,48 @@
    "https://arxiv.org/html/2612.05038v3/figure2.png"
   ],
   "cap_zh": "Native双头QG-3DGC架构和36个Token多模态LoRA融合的模块操作严格在单扫描激光雷达体素V_obs、前RGB图像I_t和查询文本q上。模块2执行基于问题的3D整体完成（F_comp，hatY_ssc）和可微的平行柱贝叶斯-拉姆帕特吸收（S_ray）。模块3应用明确的度量3D查询ROI+上下文光环池化，喂给解耦的原生头用于遮挡区占有率风险（U_env）和反向传播自错误（U_model）。模块4将36个连续的3D令牌（32个全局Perceiver + 4个ROI锚定）注入Qwen2.5-VL-7B LoRA中，使用精确的单次选择令牌软最大熵；右下图总结了无混淆的纯3D环境（n=682）四分之一划分（表4）。"
+ },
+ "aid": "2612.05038",
+ "story": {
+  "task": "3D Occlusion Reasoni",
+  "what": "OccReason-KITTI-Clean，严格使用可见锚点，使用机会水平的文本门限，进行坐标匹配的遮挡危险测试",
+  "claim": "作者认为3D遮挡推理存在显著的未被重视的问题",
+  "prior": "前人通常将未观测到的传感器返回视为空空间，忽视几何或文本捷径，将遮挡危险风险（U_env）与模型预测误差（U_model）混淆",
+  "gap": "前人的做法将遮挡区域视为不可观测的，忽视了几何规则和文本捷径，将遮挡危险风险与模型预测误差混淆",
+  "kind": "基准评测",
+  "hook": "3D遮挡推理的科学问题诊断",
+  "how": [
+   {
+    "h": "单扫描可见锚点",
+    "d": "使用严格单扫描可见锚点"
+   },
+   {
+    "h": "机会水平文本门限",
+    "d": "使用机会水平的文本门限"
+   },
+   {
+    "h": "坐标匹配的遮挡危险测试",
+    "d": "进行坐标匹配的遮挡危险测试"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Val 08",
+    "d": "纯3D QG-3DGC在可见表面查询上达到72.05%的AUROC，比RGB-Only LoRA高出17.06%，MAE为2.66m"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal large language models (MLLMs) now describe traffic scenes and propose driving maneuvers with impressive fluency. Yet rising benchmark scores obscure a foundational scientific question: when a driving assistant answers a cluttered 3D spatial query, is it reading visible surfaces, reconstructing physically occluded 3D geometry, exploiting geometric-rule shortcuts, or hallucinating inside unobserved blind spots?",
+   "Figure 1: Scientific Problem Diagnosis and Core Insight. (a) Surface-only VLMs equate absent returns with space, while prior tests suffer from geometric-rule and single-scalar confounders. (b) On OccReason-Clean ( N=4,716), pure-3D QG-3DGC reaches 72.05% ENV AUROC ( rho=-0.024, AURC 30.5%) and 36-token LoRA reaches 68.83% (57.55% All-6, rho=+0.108, AURC 27.2%), while RGB-Only LoRA leads All-6 (58.38%, AURC 26.3%).",
+   "Table 1: Conceptual Boundary Matrix Disentangling the Three Spatial Regimes of Occluded 3D Driving Reasoning. Each regime exhibits distinct sensor physics, operational recoverability, normative safety policy, and surface-only VLM failure mode."
+  ],
+  "exp": [
+   "Under matched 14.5K supervision on Val 08, RGB-Only LoRA leads visible appearance queries (58.38% All-6), whereas pure-3D dominates occluded horizon (58.90% BND-SYM, +17.06% over RGB, 2.66 m MAE) and QG-3DGC + 7B LoRA matches RGB on Core-5 ( p=0.271) while keeping 3D gains.",
+   "Figure 5 verifies near-chance text/option gates (23.5%–26.0%), 4.6×calibration error reduction, and metric MAE gains.",
+   "Evaluating deployment-critical edge cases inside Blind Test 09+10 (Table 5), 3D representations preserve sensitivity to small-footprint hidden vulnerable road users (VRUs): pure-3D achieves 70.0% and 3D-RoI LoRA 68.6% VRU AUROC (37.5% Recall@20%FPR), whereas Full-10 GBDT drops to 56.6% and RGB-Only LoRA stalls at 55.3%."
+  ]
  }
 }

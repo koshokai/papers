@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动作生成",
-  "core": "Bridge-WAM 结合预测视觉训练与区间式动作生成",
-  "gain": "98.5% 平均成功，66.9% 较低延迟",
+  "task": "视觉语言动作控制",
+  "core": "Bridge-WAM 结合预测视觉训练和区间式动作生成的框架，用于实现一步到位的视觉语言动作控制",
+  "gain": "在四个LIBERO套件中，桥式WAM达到98.5%的平均成功率为174.471ms的中位全管道延迟",
   "kind": "新方法"
  },
  "about": {
@@ -71,5 +71,56 @@
    "https://arxiv.org/html/2612.10340v1/bridge_wam_framework.png"
   ],
   "cap_zh": "Bridge-WAM框架。(a) 动作专家和图像专家共享当前观察上下文，并学习动作和多时间轴视觉速度。记录的未来帧显示了停止梯度训练目标，而不是生成的预测。嘈杂的输入遵循Eq. 6。(b) 部署仅使用上下文和动作专家。(c) 源将当前视觉潜在变量或可用的动作上下文与高斯噪声结合。(d) 两个分支使用区间条件；掩码隔离它们的后缀。P、A和V分别表示上下文、动作和视觉token。仅预测监督遵循Fast-WAM。"
+ },
+ "aid": "2612.10340",
+ "story": {
+  "task": "视觉语言动作控制",
+  "what": "Bridge-WAM 结合预测视觉训练和区间式动作生成的框架，用于实现一步到位的视觉语言动作控制",
+  "claim": "作者认为，通过预测未来视觉信息，可以实现一步到位的视觉语言动作控制",
+  "prior": "前人通常通过模仿动作来控制机器人，但没有明确监督未来物体和空间关系的变化",
+  "gap": "前人做法的限制是，动作专家需要迭代生成动作，而预测未来视觉信息可以提供互补的训练信号",
+  "kind": "新方法",
+  "hook": "一步到位的视觉语言动作控制",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "使用预训练的视觉语言前缀编码当前图像、指令和机器人状态"
+   },
+   {
+    "h": "预测动作",
+    "d": "动作专家预测动作片段，而视觉专家预测未来视觉标记"
+   },
+   {
+    "h": "注意力隔离",
+    "d": "两者共享当前上下文，但注意力隔离他们的后缀部分"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LIBERO",
+    "d": "在四个LIBERO套件中，桥式WAM达到98.5%的平均成功率为174.471ms的中位全管道延迟，而十步LoRA pi_0.5记录86.75%的成功率和526.721ms的延迟"
+   },
+   {
+    "h": "Flow-only",
+    "d": "仅使用流模型的中位延迟从392.514ms降至39.873ms，减少了89.8%（3.04倍的推理速度提升），但全管道延迟减少66.9%反映剩余的图像、上下文和处理工作"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Language-conditioned manipulation connects a goal description to physical changes in the scene. A deployed policy must make this connection within an inference budget: reducing generation steps is useful only if task success remains high. Vision-language-action (VLA) models transfer visual and linguistic knowledge to control, supported by increasingly diverse robot data. Action imitation alone does not explicitly supervise future changes in objects and spatial relationships. Predicting future observations supplies a complementary training signal: the representation must account for how objects and their spatial relationships evolve along demonstrations, in addition to matching commands. Its deployment cost must nevertheless be considered alongside action-generation cost.",
+   "Video policies and world action models (WAMs) use future prediction either to guide inference or to provide training supervision. Fast-WAM establishes that visual co-training can remain useful when future generation is skipped at deployment. We adopt this training-only, multi-horizon supervision principle. However, removing future-image generation does not itself make an action expert a one-step generator: iterative action refinement may remain. This motivates our question: how should predictive supervision, the generative objective, and source distributions be organized to support high-success action generation in one step?",
+   "We introduce Bridge-WAM, a shared-context framework for action learning and future visual prediction. A pretrained vision-language prefix encodes current images, the instruction, and robot state. An action expert predicts command chunks, while an image expert predicts future visual tokens. Both read the prefix, but attention isolates their suffixes.",
+   "Context-centered sources."
+  ],
+  "exp": [
+   "Against the official version, the full model matches Spatial and Object and improves Goal and Long by 6 and 2 points.",
+   "Similar latency but a 2.25-point success difference indicates that the advantage concerns low-step generation, not faster individual expert calls.",
+   "However, at five steps FM exceeds the full model (98.0% versus 97.0%).",
+   "Flow-only median latency falls from 392.514 ms for LoRA pi_0.5 to 39.873 ms for one-step Bridge-WAM, an 89.8% reduction.",
+   "The smaller full-pipeline reduction, 66.9%, reflects remaining image, context, and processing work.",
+   "Mean policy inference latency decreases from 536.84 to 176.36 ms, a 67.1% reduction (3.04 ×inference speedup), with one fewer successful trial."
+  ]
  }
 }

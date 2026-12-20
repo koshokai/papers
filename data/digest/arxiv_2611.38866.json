@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "双目匹配",
-  "core": "决策模型用生成答案打分代替生成坐标，再通过训练每个框包含答案代替中心定位实现",
-  "gain": "准确率提升 1.9-4.4pp，自检错误减少",
+  "task": "视觉语言模型点指",
+  "core": "新的方法，让视觉语言模型直接输出坐标，而不需要逐个生成坐标",
+  "gain": "读取坐标比逐个生成坐标快2.4到2.8倍，且错误率更低",
   "kind": "分析研究"
  },
  "about": {
@@ -75,5 +75,48 @@
    "https://arxiv.org/html/2611.38866v1/teaser_read.png"
   ],
   "cap_zh": "一个VLM逐token地写出点，而一个决策模型在一次前向传播中读取。(a) Qwen3.5-2B在DroneCATS帧上的情况。写出一个token需要一次前向传播，每次等待前面一个（vLLM中为83.3 ms，结构化解码中为54.1 ms，只写出六位数字）。读取不产生任何东西：x和y的222位前缀在之前已知，因此它们在一次前向传播中继续同一个图像和指令，从而为每个点赋予概率（40.3 ms）。(b) 在三种大小上的点准确率与时间的关系图，Qwen3.5：我们的决策模型（蓝色）与相同VLM微调以写出点的模型进行比较，pp增益（种子均值）。"
+ },
+ "aid": "2611.38866",
+ "story": {
+  "task": "视觉语言模型点指",
+  "what": "新的方法，让视觉语言模型直接输出坐标，而不需要逐个生成坐标",
+  "claim": "作者认为视觉语言模型可以直接作为决策模型来点指",
+  "prior": "传统方法是逐个生成坐标，或者使用多选题的方式进行决策",
+  "gap": "传统方法在生成坐标时需要多次前向传播，且生成的坐标概率只能作为粗略的判断依据",
+  "kind": "分析研究",
+  "hook": "直接输出坐标，无需多次前向传播",
+  "how": [
+   {
+    "h": "生成坐标",
+    "d": "直接输出坐标，而不是逐个生成坐标"
+   },
+   {
+    "h": "读取坐标",
+    "d": "读取坐标概率，选择最高概率的坐标作为最终答案"
+   },
+   {
+    "h": "自我检查",
+    "d": "训练模型识别自己的正确性，作为额外的决策依据"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3.5",
+    "d": "读取坐标比逐个生成坐标快2.4到2.8倍，且错误率更低"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A decision model reads the probability of every possible answer from the model’s forward pass and acts on the most probable one, instead of generating its answer token by token. It can be seen as multiple-choice answering: the probabilities of the option letters are read and the highest is taken, with no decoding and with a probability that says how sure the model is. Because nothing is decoded, the input is processed once and many questions about it are answered in parallel, which makes such models fast and cheap to serve, down to a small vision-language model (VLM) on an edge device. For agents and robots the decision that matters is often where to act: a GUI agent clicks an element, a drone flies toward its target, and a robot grasps at a point.",
+   "We find that today’s decision models ground poorly or slowly. Asked for the column and the row as two ten-option questions, models built to choose among options pick the right 10×10 cell on at most 40.6% of images, and each finer grid costs another round over the image (Tab. 1, Fig. 2). Pointing ones read 256 token labels per axis, which is right on 58.0% of points, or take three rounds of crops (238.8 ms)."
+  ],
+  "exp": [
+   "For Qwen3.5, the read takes two passes, since the model writes y after x, and is still 2.4 to 2.8 times faster than generating the point (Tab. 1, Appendix S5).",
+   "S10), three times faster and about half as often wrong on its most confident decisions (Tab. 1).",
+   "The gain does not depend on the coordinate format: the LFM models write each value as one token and Rex-Omni-3B as one of 1000 location tokens, and both gain like the digit models (Rex-Omni by +2.9 pp; Appendix S1).",
+   "On an A100, the Qwen3.5 decision models up to 4B read the full map 1.9–2.1 times faster than the point-writing models write the point in vLLM (Tab. 1), and 1.7 to 1.9 times faster than these write the whole answer on our engine (Appendix S5)."
+  ]
  }
 }

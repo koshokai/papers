@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉几何变换加速",
-  "core": "Co-Me 用轻量级置信预测器排名并合并低置信度的标记，通过选择性合并低置信度标记来加速",
-  "gain": "",
+  "core": "Co-Me方法，通过预测token的置信度来选择性地合并低置信度的token，以减少计算量同时保持空间覆盖",
+  "gain": "在DTU（32帧）任务中，Co-Me实现了7.72×加速，同时保持了几乎相同的准确性，略有失真度降低",
   "kind": "新方法"
  },
  "about": {
@@ -71,5 +71,54 @@
    "https://arxiv.org/html/2511.14751v2/Figure3_2026Mar.png"
   ],
   "cap_zh": "本文提出的遮罩生成（左图）和加速推理块（右图）。每一序列生成一个单独的遮罩，通过置信度排名和底部p选择，序列中每个图像的token数量各不相同。为了在非均匀批次上高效推理，我们实现了一个FlashAttention变体，该变体支持具有可变序列长度的注意力偏置校正。"
+ },
+ "aid": "2511.14751",
+ "story": {
+  "task": "视觉几何变换加速",
+  "what": "Co-Me方法，通过预测token的置信度来选择性地合并低置信度的token，以减少计算量同时保持空间覆盖",
+  "claim": "作者认为，置信度信号可靠地指示了Transformer强调的区域，使得加速方法在不降低性能的情况下实现显著加速",
+  "prior": "前人通常通过相似性合并或修剪token来加速ViT，但这些方法在密集的几何任务中往往会导致信息丢失",
+  "gap": "前人的做法在密集的几何任务中卡在了丢弃token会丢失必要的上下文线索，从而影响3D重建的准确性",
+  "kind": "新方法",
+  "hook": "置信度引导的token合并显著加速视觉几何变换",
+  "how": [
+   {
+    "h": "预测置信度",
+    "d": "通过自监督置信度蒸馏模块从中间编码器特征中估计每个patch的置信度排名"
+   },
+   {
+    "h": "生成合并掩码",
+    "d": "在推理过程中使用预测的patch置信度分数生成合并掩码，并使用掩码指导token合并和分割"
+   },
+   {
+    "h": "优化合并",
+    "d": "采用几种高效的实现来最小化token合并的开销"
+   }
+  ],
+  "proof": [
+   {
+    "h": "DTU",
+    "d": "在DTU（32帧）任务中，Co-Me实现了7.72×加速，同时保持了几乎相同的准确性，略有失真度降低"
+   },
+   {
+    "h": "RE10K",
+    "d": "在RE10K（128帧）任务中，Co-Me实现了16.2×加速，同时保持了几乎相同的准确性，略有失真度降低"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Reasoning about 3D structure from visual input serves as a fundamental capability for intelligent systems, such as autonomous navigation, robotic manipulation, and augmented reality. Recent breakthroughs in visual geometry models, exemplified by VGGT, pi3, MapAnything, and DepthAnything 3, have shown remarkable progress in scene reconstruction and understanding tasks. However, these advances come at a significant computational cost: Vision Transformers (ViTs) incur quadratic complexity with respect to the input sequence length. This severely limits real-time deployment in resource-constrained environments. To empower embodied intelligence with fast and accurate 3D reconstruction, there is a critical need for acceleration methods that preserve geometric understanding while reducing computational cost.",
+   "A major line of work, exemplified by DynamicViT, progressively removes uninformative tokens to accelerate ViT inference. However, such approaches are mainly effective for inherently sparse tasks like image classification or segmentation, as discarding tokens in dense geometric tasks often eliminate contextual cues required by accurate 3D reconstruction. Additionally, these methods need costly retraining, which is impractical as model and dataset scales grow, e.g., foundation model like VGGT already approach a billion parameters.",
+   "Compared to token pruning, token merging offers a more balanced acceleration strategy; however, existing practices mostly rely on heuristics. For instance, ToMe merges tokens according to feature similarity for image classification, while FastVGGT leverages both feature norms and cosine similarity to guide the merging process in the global attention operator."
+  ],
+  "exp": [
+   "Our method achieves up to up to 1.13×speedup even in single-frame input scenario, where ToMeSD and FastVGGT are either slower or simply fails.",
+   "In multi-view depth estimation task, our method continuously deliver the best speedup, significantly surpass other baseline methods while maintaining comparable performance in L1 and delta_1.25 metrics.",
+   "Compared to VGGT, our method achieves 7.72×and 16.2×speedups on DTU (32 frames) and RE10K (128 frames) with minimal drop in AUC t_10 and AUC r_10.",
+   "On DTU (32 frames), our method achieves a 7.71×speedup, while maintaining essentially identical accuracy with a slight drop in completeness.",
+   "For pi3 and MA, our method yields substantial acceleration, while the gains for DA3 are more limited due to its comparatively shallow architecture."
+  ]
  }
 }

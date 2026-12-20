@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Mesh生成",
-  "core": "SPAC 用 SDF VQ-VAE 和 3D-BPE 压缩和合并稀疏特征",
-  "gain": "3D-BPE 减少序列长度45.4%",
-  "kind": "新方法"
+  "task": "3D Mesh Generation",
+  "core": "SPAC，结合稀疏编码和可逆的空间合并，用于3D理解与生成",
+  "gain": "",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose Sparse Proximity Aware Compression (SPAC), a shared sparse SDF vocabulary combining sparse encoding with reversible spatial merging."
@@ -84,5 +84,49 @@
    "https://arxiv.org/html/2611.28913v1/SPAC.png"
   ],
   "cap_zh": "SPAC概览。(1) 稀疏编码：预训练的稀疏SDF VQ-VAE将近表面几何体转换为具有显式坐标的离散叶标记。(2) 3D-BPE：可逆的、带有偏移条件的合并将重复的面部相邻模式合并为宏标记。(3) 统一建模：LLM标记器扩展为包含Morton、距离和宏标记。经过Morton序列化后，共享的自回归LLM读取几何标记以进行理解和预测它们进行生成。(4) 重建：预测的宏标记扩展为叶标记，VQ-VAE将其解码为稀疏SDF，使用立方体进行网格提取。"
+ },
+ "aid": "2611.28913",
+ "story": {
+  "task": "3D Mesh Generation",
+  "what": "SPAC，结合稀疏编码和可逆的空间合并，用于3D理解与生成",
+  "claim": "作者认为通过共享稀疏SDF词汇，可以实现3D内容的紧凑表示",
+  "prior": "前人通常使用密集网格生成长序列，或使用序列化方法分离空间邻近",
+  "gap": "前人方法在增加几何细节时，序列长度也增加，且序列化方法可能忽略3D模式",
+  "kind": "分析研究",
+  "hook": "共享稀疏SDF词汇简化3D理解与生成",
+  "how": [
+   {
+    "h": "编码",
+    "d": "使用Sparse SDF VQ-VAE量化近表面特征，保留显式坐标"
+   },
+   {
+    "h": "合并",
+    "d": "3D Byte-Pair Encoding学习基于相对偏移的面邻接图合并"
+   },
+   {
+    "h": "序列化",
+    "d": "Morton序列化后，共享LLM读取几何信息并预测生成tokens"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ShapeLLM-Omni",
+    "d": "SPAC在FD和KD上优于ShapeLLM-Omni，FLOPs和延迟减少"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Autoregressive next-token prediction offers large language models (LLMs) a common interface for understanding and generation. Models such as Emu3, Chameleon, and Transfusion extend this interface to visual content through discrete or hybrid representations. For 3D, this requires a geometry vocabulary that keeps sequences compact while retaining spatial structure for decoding. Such a vocabulary must serve both directions: the model should interpret geometric structure when describing an object and produce decodable geometry when conditioned on text. This makes token design central to unification, because the same sequence determines what the language model observes and what the geometric decoder can reconstruct. A useful representation must therefore balance sequence length, spatial organization, and recoverability.",
+   "LLaMA-Mesh and ShapeLLM-Omni unify generation and understanding through textual meshes and quantized voxels. XCube, Direct3D-S2, and TRELLIS concentrate computation near surfaces, typically using diffusion or rectified flow for generation. A compact shared vocabulary must address three issues. First, dense voxel token counts grow cubically with resolution, so increasing geometric detail also increases the sequence the LLM must process. Restricting encoding to a surface band addresses spatial occupancy, but does not remove repeated local patterns among active sites. Second, serialization can separate spatial neighbors: tokens that form one geometric structure need not be adjacent in a one-dimensional sequence. Compression based only on sequence proximity may therefore overlook recurring 3D patterns. Third, implicit coordinates tie geometry to sequence positions, complicating variable-size token composition."
+  ],
+  "exp": [
+   "In Table 3, SPAC achieves FD of 23.7 and KD of 0.22, compared with 25.9 and 0.25 for ShapeLLM-Omni.",
+   "In Table 4, SPAC improves generation and all five captioning metrics over both ablations while reducing FLOPs and latency.",
+   "On 43,180 text-to-3D records, 8,192 rules reduce full reference lengths (including coordinates, text, and control tokens) from 6,873.2 to 3,753.1 tokens on average (45.4%) and from 14,675.1 to 8,483.2 at P95 ( 42.2%).",
+   "Relative to Morton 1D-BPE, SPAC improves CLIP from 23.4 to 24.4 and FD from 26.9 to 23.7, while reducing FLOPs by 27.0% and latency by 34.7%.",
+   "By processing a narrow surface band, SPAC scales better than ShapeLLM-Omni: at the largest uncapped resolution, R=256, it requires 137.98 G FLOPs and 85.04 ms, versus ShapeLLM-Omni’s 41.38 T FLOPs and 4227.84 ms."
+  ]
  }
 }

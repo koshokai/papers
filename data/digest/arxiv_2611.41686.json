@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "事件RGB相机校准",
-  "core": "EvSync4D 使用普通移动棋盘恢复记录时间差，联合恢复立体几何，预测移动网格，校准事件相机内参和畸变，估计度量外参和剩余偏移",
-  "gain": "提高事件RGB相机校准精度和移动物体深度估计精度",
-  "kind": "新方法"
+  "task": "动态3D几何",
+  "core": "EvSync4D框架同步并校准了事件相机和RGB相机的记录，解决了事件和RGB图像之间的时序和校准问题",
+  "gain": "在校准静态 rigs 上，稀疏事件对应校正了单目深度先验的尺度和局部误差",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We present EvSync4D, a framework that calibrates such a pair from an ordinary moving checkerboard, without a shared trigger or clock, and uses calibrated events to refine the metric geometry of moving objects."
@@ -76,5 +76,52 @@
    "https://arxiv.org/html/2611.41686v1/teaser_new.png"
   ],
   "cap_zh": "EvSync4D 使用事件相机和不共享触发器或时钟记录的RGB相机，以及一个移动的棋盘格（上），在时间和空间上校准这对设备，并使用校准后的事件来精炼动态3D重建中的深度（下）。"
+ },
+ "aid": "2611.41686",
+ "story": {
+  "task": "动态3D几何",
+  "what": "EvSync4D框架同步并校准了事件相机和RGB相机的记录，解决了事件和RGB图像之间的时序和校准问题",
+  "claim": "作者认为事件和RGB图像可以独立校准并同步，从而精确重建动态物体的3D几何",
+  "prior": "前人通常使用同步的事件和RGB图像来重建3D几何，但EvSync4D通过普通打印的方格来校准",
+  "gap": "前人无法解决事件和RGB图像之间的时序和校准问题，EvSync4D通过普通方格来解决这一问题",
+  "kind": "分析研究",
+  "hook": "无需共享触发或时钟，事件相机和RGB相机可以独立校准并同步",
+  "how": [
+   {
+    "h": "校准偏移",
+    "d": "通过交叉模态运动相关性恢复记录偏移，并与共轭几何体联合优化到帧级精度"
+   },
+   {
+    "h": "板位预测",
+    "d": "RGB视图中的板位预测方格运动，通过投影线联合估计事件相机内参和畸变、度量外参以及剩余偏移，无需事件视图中的角点检测、强度重建或任务特定训练"
+   },
+   {
+    "h": "深度先验校正",
+    "d": "稀疏事件对应校正了单目深度先验的尺度和局部误差，预训练的RGB轨迹、事件视图一致性以及局部形状保留正则化时间上的移动物体几何"
+   }
+  ],
+  "proof": [
+   {
+    "h": "静态校准",
+    "d": "在校准静态 rigs 上，稀疏事件对应校正了单目深度先验的尺度和局部误差，结果表明 AbsRel 从 0.222 降至 0.038，DA3 从 0.636 降至 0.442"
+   },
+   {
+    "h": "上采样",
+    "d": "上采样结果表明，AbsRel 从 0.222 降至 0.038，DA3 从 0.636 降至 0.442，证明了方法的有效性"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Recovering the metric 3D geometry of moving objects from RGB video remains challenging. Geometry foundation models such as Depth Anything 3 (Lin et al.,) and MoGe-3 provide strong depth priors, but a single RGB viewpoint leaves ambiguity in metric scale and in the relation between object depth and motion. Motion blur further weakens the image cues needed to recover local shape. An event camera at a second viewpoint offers complementary measurements: cross-view correspondences constrain depth through the calibrated baseline, while asynchronous brightness changes with microsecond timestamps capture motion during and between RGB exposures. Using these measurements to refine dense RGB geometry requires a common metric coordinate frame and time axis.",
+   "In practice, this prerequisite is mostly assumed rather than solved. Event–RGB methods are typically developed on hybrid sensors, which deliver frames and events through the same low-resolution pixels (e.g., 346×260 for the DAVIS346), or on rigs synchronized and calibrated in advance, and take temporally aligned events as given. Pairing an event camera with an ordinary high-resolution RGB camera provides neither shared pixels nor a shared clock, and poses two problems. In time, the recordings start independently, so their timestamps differ by an unknown offset that can span many frames, whereas calibration methods assume synchronized data or refine the offset starting from zero. In space, a moving target produces sparse, asynchronous events along its edges rather than an image with detectable corners, so existing methods depend on intensity reconstruction, active targets, or dedicated patterns or corners detected in the event stream.",
+   "Event-constrained dynamic 3D geometry."
+  ],
+  "exp": [
+   "The refinement reduces the error for both models that predict metric depth: the AbsRel drops from 0.222 to 0.038 for MoGe and from 0.636 to 0.442 for DA3.",
+   "In the upper part, the paired-track score yields an integer lag with an error of 8.45 ms, i.e., half of the frame period; the epipolar–temporal refinement reduces it to 3.86 ms, and the residual offset estimated from the raw events to 0.40 ms.",
+   "Without the residual offset, the remaining 3.86 ms, a quarter of a frame, increase the projection error from 1.18 to 6.09 px and the translation error from 2.24 to 51.34 mm; without the board motion within the event window, the residual offset is not observable and the errors grow to 9.51 px and 120.31 mm, which is no better than the coarse initialization ( 10.19 px and 46.48 mm)."
+  ]
  }
 }

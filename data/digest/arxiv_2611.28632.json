@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "错误框检测",
-  "core": "线性映射用模型的预测状态读取框，再用标签计算偏差",
-  "gain": "",
+  "task": "错误检测",
+  "core": "利用模型的隐藏状态预测错误的边界框，从而提高错误检测的准确性",
+  "gain": "在1200个RefCOCOg测试项上，平均加权自预测残差提高了错误检测的AUROC，从0.026到0.049",
   "kind": "分析研究"
  },
  "about": {
@@ -91,5 +91,50 @@
    "https://arxiv.org/html/2611.28632v1/fig_method_overview.png"
   ],
   "cap_zh": "自预测残差。(a) Qwen2.5-VL-7B 在一个新物品（“右眼碗”[sic]）上的错误示例：写入框 b（黑色），从答案前的状态读出的框 r(s)（薰衣草色），标注框（仅作参考）。(b) 一次前向传播：将模型自身的框拟合为一条脊线图，得到 r(s)；残差 1-IoU(r(s),b) 进入错误评分，为 0.5,z(残差)。图片：Kim Anderson 的“每天以微笑开始”，CC BY 2.0（MS-COCO）。"
+ },
+ "aid": "2611.28632",
+ "story": {
+  "task": "错误检测",
+  "what": "利用模型的隐藏状态预测错误的边界框，从而提高错误检测的准确性",
+  "claim": "作者认为，通过利用模型的隐藏状态，可以有效检测出边界框错误",
+  "prior": "前人通常通过比较生成的边界框和标注的边界框来判断错误，但这种方法在检测边界框错误时效果不佳",
+  "gap": "前人方法在检测边界框错误时效果不佳，特别是当边界框错误涉及其他对象时，前人方法难以识别",
+  "kind": "分析研究",
+  "hook": "利用隐藏状态预测错误边界框",
+  "how": [
+   {
+    "h": "隐藏状态读取",
+    "d": "使用线性映射读取生成过程中的隐藏状态"
+   },
+   {
+    "h": "自预测残差",
+    "d": "计算隐藏状态与生成边界框之间的差异，即自预测残差"
+   },
+   {
+    "h": "权重固定",
+    "d": "通过标签训练固定自预测残差的权重"
+   }
+  ],
+  "proof": [
+   {
+    "h": "复制列表",
+    "d": "在1200个RefCOCOg测试项上，平均加权自预测残差提高了错误检测的AUROC，从0.026到0.049"
+   },
+   {
+    "h": "无标签探针",
+    "d": "在无标签探针上，平均加权自预测残差提高了AUROC，从0.518到0.524，提高了0.006"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Grounded vision-language models (VLMs) answer a referring expression with a bounding box written as text. Some uses of such a box need it only to pick out the object: a grasp or a crop handed to the next step may tolerate a loose box but not a box around another object. Evaluations of this kind count a prediction as right when it falls in the annotated region, as in the pointing game. For such uses we treat a box on another object as the failure to catch. Deciding which outputs to trust is the problem of classification with a reject option and of failure prediction. Averaged over the coordinate tokens, the model’s own probability says little about whether a box is right: it separates wrong from right boxes with an area under the receiver operating characteristic curve (AUROC) of 0.612 to 0.665 on the models we test, on the replication list of Section 4; weighting the digits by place value helps, and a digit-weighted coordinate uncertainty is among our baselines . Querying the model again, by resampling, with perturbed views or with another model, at least doubles the cost ( and). Checks of whether the answer changes are also weak on errors that the model repeats, as reported for text models: on the four Qwen models, 0.208 to 0.476 of the errors on the new items keep their box (intersection over union, IoU, at least 0.5) under all seven perturbed views . Probes on hidden states are cheap at test time but are usually trained on correctness labels, which need gold boxes for the training items."
+  ],
+  "exp": [
+   "The largest gains are on weak scores such as coordinate log-prob; on the six supervised probes trained with 2,000 labels, including the two trained on wrong-object labels themselves, they are 0.026 to 0.049, on supervised two-position ridge probes 0.030 and 0.025 , and on the two-teacher probe 0.042.",
+   "Table 3: Gain in AUROC on wrong-object errors when the residual is added with weight 0.5 (Equation 3) to each single-pass score, replication list; mean over the models of the stored gain.",
+   "Against the supervised linear probe, trained on 2,000 labelled RefCOCO validation items and applied unchanged to the test lists, the one-sided lower bound of the difference exceeds -0.03 on six of the six models on the replication list and four on the held-out list, where Qwen3-VL-8B and LLaVA-1.5-7B fall short; the probe alone does so on four and four."
+  ]
  }
 }

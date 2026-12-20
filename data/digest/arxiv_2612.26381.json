@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "3D物体尺寸匹配",
-  "core": "ARMA 用 scale-equivariant Mask Readout 模块，训练时一起调整场景和答案",
+  "task": "3D metric问答",
+  "core": "ARMA模型，解决3D-LLMs在尺度变换下的问题",
   "gain": "",
-  "kind": "新方法"
+  "kind": "数据集"
  },
  "about": {
   "en": "3D large language models (3D-LLMs) answer metric questions such as “how long is the couch?” from point clouds."
@@ -51,5 +51,46 @@
    "en": "ARMA is trained and evaluated on single RGB-D frames, so questions whose objects do not fit in one frame are outside its input. Distance questions, 3% of the data, are the one task on which ARMA trails Ground3D-LMM (Tab. S8); the readout encodes each referred region separately and has no token for the distance between two regions. Part-level masks are less accurate than object-level ones, and ARMA is not trained on part-level numeric questions.",
    "zh": "ARMA 在单 RGB-D 帧上进行训练和评估，因此那些对象超出单帧范围的问题不在其输入中。距离问题占数据的 3%，ARMA 在这方面落后于 Ground3D-LMM（表 S8）；读出部分编码每个提及的区域，没有表示两个区域之间距离的 token。部分级别的掩码不如对象级别的准确，ARMA 也没有针对部分级别的数值问题进行训练。"
   }
- ]
+ ],
+ "aid": "2612.26381",
+ "story": {
+  "task": "3D metric问答",
+  "what": "ARMA模型，解决3D-LLMs在尺度变换下的问题",
+  "claim": "作者认为3D-LLMs在尺度变换下会保持答案不变，除非模型能够测量尺度",
+  "prior": "现有模型在尺度变换下答案几乎不变，且预测的掩码通常只覆盖部分对象",
+  "gap": "现有模型在尺度变换下答案不变，但实际需要测量尺度来得到正确答案",
+  "kind": "数据集",
+  "hook": "3D-LLMs在尺度变换下保持答案不变，除非模型能够测量尺度",
+  "how": [
+   {
+    "h": "数据修复",
+    "d": "使用Caliper修复掩码，使其覆盖90% / 91%的ScanNet / ScanNet++实例"
+   },
+   {
+    "h": "边界紧缩",
+    "d": "使用SAM 2.0紧缩掩码边界"
+   },
+   {
+    "h": "读取掩码",
+    "d": "Mask Readout模块读取预测掩码中的尺寸和距离信息，使其与场景尺度相等"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Caliper-3D Dataset",
+    "d": "验证了Caliper修复掩码的有效性，使模型在尺度变换下保持正确答案"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A question such as “how long is the couch?” has one correct answer, fixed by the geometry of the scene. 3D large language models (3D-LLMs) now take point clouds as input, ground the referred object, and answer such questions in meters, and spatial benchmarks score these answers directly. Their accuracy, however, does not reveal how the answer was obtained: a model that has learned from text that couches are about two meters long can answer correctly without using the point cloud. Whether 3D-LLMs measure or recall is the question we investigate in this paper.",
+   "Blind baselines and counterfactual images have shown that multimodal models rely on language priors. In 3D, whether a model measures can be tested directly. Uniformly rescaling the input by alpha multiplies every correct size and distance by alpha and leaves category, layout, and appearance unchanged; a model that measures should follow the scale, and a model that recalls should not. On 547 uniquely identifiable objects from the ScanNet validation scenes, the answers of Ground3D-LMM, LEO, Chat-Scene, LL3DA, and LLaVA-3D barely move under alphain0.5,2: their mean scale slopes lie between -0.12 and 0.35 (a model that measures has slope 1). Yet the mask Ground3D-LMM predicts measures each object correctly at every scale (slope 0.98): the geometry is already in the model’s output, and its answer ignores it.",
+   "Correct labels remove the penalty for measuring, but a model measures only if it can see metric geometry and has a reason to use it. Mask Readout supplies the first: the language model reads size and distance tokens computed from the raw points inside its own predicted mask, so the tokens scale with the scene."
+  ],
+  "exp": [
+   "ReVSI, re-annotated independently of Caliper, confirms the gain ( +20.8, Sec. 6.4)."
+  ]
+ }
 }

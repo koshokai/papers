@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频世界模型持久性",
-  "core": "WorldTrace 用虚拟位置标记压缩缓存中的总结槽，通过模型自身注意力决定保留和合并冗余观察",
-  "gain": "在 LoopBench 上提高 DINOv2 回忆相似性 32.6%",
-  "kind": "新方法"
+  "task": "视觉持久性",
+  "core": "WorldTrace框架，保持压缩记忆的同时保持可访问性",
+  "gain": "平均DINOv2召回相似性提高32.6%，在相同缓存预算下超过滑动窗口",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We study visual persistence in interactive video world models."
@@ -64,5 +64,48 @@
    "https://arxiv.org/html/2608.07408v2/0_teaser_3d.png"
   ],
   "cap_zh": "可访问内存维持长时间视觉持久性。(左) 循环拓扑 A → B → C → D → A。(右) 矩阵-游戏-2路径上的代表性帧，覆盖初始场景 A (蓝色边框)、路径点 B、C 和 D，以及返回到 A。滑动窗口 (顶部) 不匹配返回时的参考外观 (红色边框)。我们的 WorldTrace 通过冻结地标键 (绿色边框) 匹配返回时的场景 A。"
+ },
+ "aid": "2608.07408",
+ "story": {
+  "task": "视觉持久性",
+  "what": "WorldTrace框架，保持压缩记忆的同时保持可访问性",
+  "claim": "作者认为，视觉持久性是视频世界模型的关键瓶颈",
+  "prior": "模型依赖于RoPE旋转位置嵌入来查询超出训练范围的相对距离，导致注意力检索失效",
+  "gap": "前人方法无法可靠地检索存储在KV缓存中的内容，因为RoPE旋转位置嵌入的偏移量可能超出训练范围",
+  "kind": "分析研究",
+  "hook": "保持压缩记忆的同时保持可访问性",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "为每个摘要槽分配一个独特的、在分布的位置"
+   },
+   {
+    "h": "注意力决策",
+    "d": "使用模型自身的注意力机制决定保留哪些观察并合并哪些冗余观察"
+   },
+   {
+    "h": "压缩",
+    "d": "压缩记忆时保持每个观察的唯一性"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LoopBench",
+    "d": "平均DINOv2召回相似性提高32.6%，在相同缓存预算下超过滑动窗口"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Memory is what makes a generated world persistent. A world model should not only predict what comes next, but also preserve what has already been seen. World models aim to simulate worlds we can explore, and recent autoregressive video world models pursue this vision by generating video scenes chunk-by-chunk, with each chunk attending over a Key-Value (KV) cache of prior context. These models promise interactive applications such as next-generation game engines and closed-loop robot simulators, in which users can move freely through a visual world and revisit prior locations. Such revisits demand visual persistence, meaning that when an agent returns, the generated results should be consistent with the scene’s original appearance, not a plausible-looking alternative.",
+   "In practice, visual persistence degrades rapidly once generation exceeds the training context length. A natural way to address this issue is to compress the linearly growing KV cache into a fixed-size memory equal to the size of the context seen during training. However, we find that the bottleneck is not simply whether past content is stored in the cache, but whether it remains addressable and how it is compressed. As the generation horizon extends beyond the training context length, the positional encoding these models rely on (e.g., RoPE) is queried at position indices outside its training-bounded range, so the model needs to attend over relative distances that are out-of-distribution (OOD), degrading attention-based memory retrieval. In other words, even if past memories are stored in the KV cache, the model cannot reliably retrieve them. A summary whose offset exceeds the trained range can therefore become harder to reach."
+  ],
+  "exp": [
+   "Table 1: Verbatim, addressable memory improves episodic recall in every LoopBench tier.",
+   "WorldTrace has the highest mean DINOv2 score among the methods in Tab. 1 in every listed MG2 condition, improving over the sliding window by approximately 32.6% when DINOv2 is averaged across the 12 conditions.",
+   "WorldTrace-Landmark raises mean DINOv2 to 0.715 and improves over the sliding window in every condition except Pan 360circ ( 0.400 versus 0.406).",
+   "WorldTrace reaches a mean DINOv2 of 0.778 and is highest in 11 of 12 conditions, with the largest gains over WorldTrace-Landmark on long and multi-revisit rollouts such as ABA long ( 0.750 versus 0.632) and ABCBA ( 0.807 versus 0.709), suggesting that merging redundant observations frees slots for distinctive ones."
+  ]
  }
 }

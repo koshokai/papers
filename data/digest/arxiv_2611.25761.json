@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "PET/CT注册",
-  "core": "Skip-level FiLM Adapter 用冻结的总分割器编码器生成模态，再通过身份保持初始化应用到冻结的长时序PSMA-PET/CT注册基础模型的解码器",
-  "gain": "CT DSC 0.816，PET DSC 0.598，MTV/TLG误差4.02%/3.46%",
+  "task": "前列腺癌治疗响应评估",
+  "core": "AdaptReg通过轻量级可训练适配分支，对冻结的注册基础模型进行任务特异性适应",
+  "gain": "DSC 0.7585，HD95 6.33 mm，MTV/TLG误差分别为1.68%/2.11%",
   "kind": "新方法"
  },
  "about": {
@@ -59,5 +59,53 @@
    "https://arxiv.org/html/2611.25761v1/fig_controlreg_arch.png"
   ],
   "cap_zh": "(a) 不使用 AdaptReg，基础模型仅使用相似性和正则化损失进行训练。(b) AdaptReg 添加了一个适配分支（冻结的编码器加上可训练的 FiLM 生成器调节解码器跳跃部分）和一个任务损失（病变体积保存）。(c) 跳层 FiLM 调节细节。"
+ },
+ "aid": "2611.25761",
+ "story": {
+  "task": "前列腺癌治疗响应评估",
+  "what": "AdaptReg通过轻量级可训练适配分支，对冻结的注册基础模型进行任务特异性适应",
+  "claim": "作者认为AdaptReg解决了冻结模型无法满足任务特异性要求的问题",
+  "prior": "uniGradICON使用冻结的四层U-Net作为基础模型，通过逆一致性正则化实现零样本泛化",
+  "gap": "冻结的uniGradICON无法满足任务要求，如保持病灶体积",
+  "kind": "新方法",
+  "hook": "冻结模型通过适配分支实现病灶体积保真",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "适配分支从基础模型行为开始适应，保持接近于身份映射"
+   },
+   {
+    "h": "FiLM调制",
+    "d": "通过冻结的TotalSegmentator编码器生成解码器跳跃连接的像素级仿射调制"
+   },
+   {
+    "h": "体积保真",
+    "d": "通过解剖语义特征生成体积保真损失，监督解码器跳跃连接的仿射调制"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Codabench验证集",
+    "d": "DSC 0.7585，HD95 6.33 mm，MTV/TLG误差分别为1.68%/2.11%，非微分化体积比为0.0022%"
+   },
+   {
+    "h": "隐藏验证集",
+    "d": "CT DSC 0.816，PET DSC 0.598，MTV/TLG误差分别为4.02%/3.46%，排名第四"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "PSMA-PET/CT is central to staging and treatment response assessment in prostate cancer, and deformably registering the follow-up scan to the baseline enables quantification of changes in metabolic tumor volume (MTV) and total lesion glycolysis (TLG). The Learn2Reg 2026 PSMAReg challenge, the latest edition of the Learn2Reg registration challenge series, targets this task: with the baseline fixed and the follow-up moving, predict the dense displacement field, evaluated by the Dice of 117 warped organ labels (DSC), HD95, lesion MTV/TLG percentage errors, and the non-diffeomorphic voxel ratio (%NDV).",
+   "Inverse-consistency regularization, introduced by ICON and refined by GradICON, underpins uniGradICON, a registration foundation model with strong zero-shot generalization. Such a model, however, is trained for generic alignment quality and offers no mechanism for enforcing task-specific constraints such as the lesion volume preservation that the MTV/TLG metrics demand."
+  ],
+  "exp": [
+   "The 1753 -trained model already surpasses the baseline on MTV/TLG, though only marginally on DSC; training at the native shape realizes the full gain of 0.0496 DSC ( 0.7089→0.7585) and relative MTV/TLG error reductions of 70.9%/67.7%.",
+   "The rest follows the design: MTV and TLG respond to L_vol (Fig. 2), whereas the DSC and HD95 gains come from the anatomical semantic conditioning and the native shape.",
+   "Adding L_vol substantially reduces the MTV/TLG errors from 6.61%/9.37% to 2.95%/3.38%, at the cost of a marginal DSC decrease of 0.01.",
+   "Further increasing the volume-preservation weight from w=4 to w=6 reduces the MTV/TLG errors from 2.66%/2.93% to 1.81%/2.30%, without affecting DSC, supporting our choice of w=6.",
+   "Rigid pre-registration improves HD95 from 6.51 to 6.36 mm and reduces the TLG error from 2.30% to 2.20%."
+  ]
  }
 }

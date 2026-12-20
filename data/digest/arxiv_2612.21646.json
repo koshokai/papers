@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "零样本识别",
-  "core": "RoAR 方法用自监督编码器和视觉-语言模型结合，筛选未知图像，固定零样本锚点进行精炼",
-  "gain": "在 ImageNet 和十个多领域数据集上提升 7.7 个百分点",
-  "kind": "新方法"
+  "task": "视觉语言模型测试时间适应",
+  "core": "RoAR方法，用于处理测试池中未知先验的情况",
+  "gain": "在ImageNet上，RoAR比SOTA方法高出7.7个百分点",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We show that strong gains on the original benchmark pools need not persist when their class composition changes."
@@ -66,5 +66,59 @@
    "https://arxiv.org/html/2612.21646v1/imgs/teaser.png"
   ],
   "cap_zh": "在未知先验下的测试池。四个池子共享候选标签集Y=狗、猫、斑马，并且仅在它们的先验（P、pi、ε）上有所不同（第2节）。每张图片用其真实类别（灰色：不在Y外）轮廓化，并且底部行将相同的图片放置在示意嵌入空间中。平衡池：基准设置，在这种设置中，每个候选类别的比例大致相等，每张图片都属于Y。类别失衡：已知类先验pi偏向，这里七只狗对一只猫和一只斑马。缺席类：斑马仍然在标签集中，但在池中没有图片，因此PsubsetneqY。开放集：池中三分之一（一辆车、一艘船和一架飞机）不在Y中，因此ε>0，但零样本推理仍然将这些图片标记为狗、猫或斑马。围绕平衡池构建的方法可以施加错误的类别频率，将预测分配给缺席类，或吸收未知图片到它们从池中估计的类别统计中。部署的模型只能看到未标记的池，并且不知道这些设置中的哪一个，或者它们的组合，适用于哪种情况。"
+ },
+ "aid": "2612.21646",
+ "story": {
+  "task": "视觉语言模型测试时间适应",
+  "what": "RoAR方法，用于处理测试池中未知先验的情况",
+  "claim": "作者认为测试池中未知先验的模型性能会下降，但RoAR方法仍能保持良好表现",
+  "prior": "最近的方法主要通过估计测试流中的类条件统计量来改进零样本预测",
+  "gap": "部署模型在测试池的先验分布未知时，性能会下降，且无法保证",
+  "kind": "分析研究",
+  "hook": "处理未知先验的测试池，保持零样本性能",
+  "how": [
+   {
+    "h": "筛选",
+    "d": "筛选潜在未知图像"
+   },
+   {
+    "h": "形成锚点",
+    "d": "使用零样本锚点固定模型进行聚合"
+   },
+   {
+    "h": "聚合原型专家",
+    "d": "使用自监督编码器聚合原型专家"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ImageNet",
+    "d": "在ImageNet上，RoAR比SOTA方法高出7.7个百分点"
+   },
+   {
+    "h": "EuroSAT",
+    "d": "在EuroSAT上，RoAR保持6.6个百分点的优势"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Test-time adaptation (TTA) refines the zero-shot predictions of vision-language models (VLMs) using only unlabeled test images, and recent methods report steady gains. Online methods estimate class-conditional statistics from the test stream, and transductive methods classify the whole test pool jointly. These gains, however, are measured on benchmark test sets whose priors are fixed and known in advance, and a deployed model receives no such guarantee. But where do their gains come from, and do they persist when the priors of the test pool change?",
+   "Most of these methods draw correction evidence from the VLM’s own embedding space, and progress has been uneven. TTA-VLM re-evaluates fifteen methods under a unified protocol and finds limited improvements over early prompt tuning and less consistent gains on SigLIP. To address this inconsistency, recent methods, such as SOTA and COSMIC, draw on complementary visual representations. They combine their VLMs with pretrained DINOv2, a self-supervised encoder, and obtain substantial out-of-distribution gains. However, they remain untested whether this additional evidence survives changes in the test pool without requiring a new configuration for each setting.",
+   "At deployment, the class frequencies may be skewed (class imbalance), some classes in the candidate label set may never appear (absent classes), and some images may belong to no candidate class, which we call unknown images (open-set pools), as illustrated in Figure 1. These deployment conditions can undermine existing mechanisms developed for TTA. For example, fixed balancing constraints can impose incorrect class frequencies, while confidence-filtered caches can still admit erroneous predictions on unknown images.",
+   "Evaluation under controlled priors."
+  ],
+  "exp": [
+   "SOTA 78.0 96.3 94.8 73.5 83.6 89.0 27.8 72.1 52.7 85.0 80.1 75.7 75.5",
+   "SOTA 76.2 96.3 93.4 74.7 84.3 88.0 28.2 69.7 49.6 73.4 79.0 73.9 73.7",
+   "SOTA 71.0 93.8 90.6 69.9 79.9 84.8 27.0 65.1 45.4 56.4 74.7 69.0 68.8",
+   "SOTA 68.6 87.4 87.4 66.2 74.6 81.5 25.9 62.2 43.1 45.5 72.5 65.0 64.6",
+   "On the original pool RoAR gains 7.7 points and SOTA 6.8 (Table 1).",
+   "As rho grows, SOTA falls to 4.5, -1.0, and -4.7 relative to zero-shot, below it on ten datasets at rho=1000, while RoAR keeps 6.6, 4.3, and 3.5 and stays above zero-shot on every dataset.",
+   "On EuroSAT, where the balanced assumption holds, SOTA’s transport gains 33 points against 13 for the anchored RoAR and then loses 11 at rho=1000.",
+   "SOTA 75.1 87.3 91.1 70.7 78.8 86.2 27.5 68.9 50.3 76.7 75.4 71.6 71.3",
+   "SOTA 69.8 79.9 85.2 65.0 72.7 81.9 25.7 63.9 47.1 62.1 68.6 65.6 65.2"
+  ]
  }
 }

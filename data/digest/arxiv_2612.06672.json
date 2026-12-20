@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "CT诊断",
-  "core": "ReViCT 用粗略扫描整个CT图像，然后在推理过程中返回扫描以细查选定区域，只在需要更详细检查的地方获取细节",
-  "gain": "在多个CT诊断任务中表现优于其他模型，且在小结节识别中效果显著提升",
-  "kind": "分析研究"
+  "task": "CT interpretation",
+  "core": "新的3D视觉语言模型ReViCT，用于CT扫描的解释",
+  "gain": "在LIDC上，ReViCT的AUROC从0.687提高到0.948，显著优于全局扫描的0.687",
+  "kind": "新方法"
  },
  "about": {
   "en": "Inspired by radiologists’ practice of surveying a scan before inspecting selected regions closely, we introduce ReViCT, a native 3D VLM with adaptive 3D inspection."
@@ -71,5 +71,58 @@
    "https://arxiv.org/html/2612.06672v1/teaser.png"
   ],
   "cap_zh": "3D CT检查的自适应方法。(a) 动机：(1) 仔细阅读整个CT需要太多的视觉令牌；(2) 仅编码一次的模型无法回溯以进行更细致的观察；(3) 能再次观察的方法仍然遗漏了细粒度的3D细节。(b) 比较的方法：现有方法一次编码2D切片或整个体积，或者在推理期间检查2D裁剪块；ReViCT粗略地编码CT，然后返回原始CT以在细粒度上检查选定的3D区域。(c) 比较结果：每种方法都回答了LIDC-IDRI中肺区域是否包含结节的问题；我们将其AUROC与每个问题的平均视觉令牌数绘制在一起。ReViCT使用3.5k令牌达到了0.93。在准确性上最接近的方法，即不池化的整个体积编码，需要四倍的视觉令牌。其他方法，无论是否池化体积、编码2D切片还是检查2D裁剪块，都低于0.68。"
+ },
+ "aid": "2612.06672",
+ "story": {
+  "task": "CT interpretation",
+  "what": "新的3D视觉语言模型ReViCT，用于CT扫描的解释",
+  "claim": "作者认为，通过适应性3D检查，可以在有限的视觉令牌数量内提供所需的详细信息",
+  "prior": "现有CT视觉语言模型要么固定整个CT扫描的视觉输入，要么在推理时选择性地检查部分区域",
+  "gap": "现有模型要么无法提供所需的小异常细节，要么在推理时无法返回扫描以进行详细检查",
+  "kind": "新方法",
+  "hook": "通过局部检查，CT解释可以更有效地使用有限的视觉令牌",
+  "how": [
+   {
+    "h": "粗略扫描",
+    "d": "首先粗略扫描整个CT扫描，以获得整体上下文"
+   },
+   {
+    "h": "返回扫描",
+    "d": "在推理过程中返回扫描，以便在需要时详细检查选定区域"
+   },
+   {
+    "h": "局部采样",
+    "d": "在推理过程中返回扫描，对选定区域进行局部采样以获取详细信息"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LIDC",
+    "d": "在LIDC上，ReViCT的AUROC从0.687提高到0.948，显著优于全局扫描的0.687"
+   },
+   {
+    "h": "ReX",
+    "d": "在ReX上，ReViCT的AUROC从0.720提高到0.872，显著优于全局扫描的0.720"
+   },
+   {
+    "h": "小结节",
+    "d": "对于小于6mm的小结节，ReViCT的AUROC从0.795提高到0.946，显著优于NV-FT的0.795"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Computed tomography (CT) is central to diagnostic imaging, representing anatomy in three dimensions. A CT scan typically contains hundreds of axial slices, yet clinically significant abnormalities may occupy only a small fraction of the volume. Interpreting CT therefore requires both the context of the entire volume and the fine detail of small abnormalities. Beyond task-specific models for lesion detection, anatomical segmentation, and lung cancer risk prediction, vision-language models (VLMs) support more flexible, language-based CT interpretation. They encode the CT as visual tokens that a language model uses to answer questions. A central problem for CT VLMs is how to provide the detail that a question needs within a limited number of visual tokens.",
+   "Existing CT VLMs take either 2D slices or 3D volumes as visual input (Fig. 1(b)). With 2D slices, some models sample slices and encode them once, so that the visual input is fixed before the language model interprets the scan. Others inspect selected regions during reasoning, as general-domain systems do for 2D images; UniReason-Med, for instance, re-encodes crops of a downsampled slice sequence. Re-encoding focuses the model on the selected region and, when the crop is taken from a higher-resolution image, adds finer detail. With 3D volumes, native 3D VLMs encode the volume directly, often reducing spatial resolution or pooling features into fewer tokens. Recent models such as NV-Reason-CT preserve richer 3D spatial structure, but still encode the entire CT only once, at a fixed isotropic voxel spacing; we call this whole-volume encoding. Three challenges remain (Fig. 1(a)).",
+   "Third, inspection during reasoning can supply detail where it is needed, but in CT no method yet inspects 3D regions in finer detail."
+  ],
+  "exp": [
+   "ReViCT achieves the highest VLM scores across all six question types (Tab. 1).",
+   "We first test whether local inspection improves on global-only and NV-FT in Sec. 4.3.1.",
+   "Relative to global-only, ReViCT raises AUROC from 0.687 to 0.948 on LIDC and from 0.720 to 0.872 on ReX, also exceeding NV-FT ( 0.872 and 0.802, respectively).",
+   "The AUROC gain over NV-FT is largest for small nodules ( 0.946 versus 0.795 for LIDC nodules below 6 mm), whereas ReViCT and NV-FT both reach 0.955 on LIDC nodules of at least 10 mm.",
+   "Re-encoding alone already helps: local volumes cropped from the 4 mm global volume improve AUROC over global-only by 0.145 on LIDC, 0.047 on ReX, and 0.069 on the OOD cohort LNDb."
+  ]
  }
 }

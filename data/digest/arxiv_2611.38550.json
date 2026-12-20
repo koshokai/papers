@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像提示重写",
-  "core": "Subtext 用文本编码器微调，冻结图像生成器",
-  "gain": "匹配重写器在八个多细节提示上的表现，两次恢复推理提示的份额",
-  "kind": "新方法"
+  "core": "Subtext 方法将重写器整合到文本编码器中，以减少部署时的计算开销",
+  "gain": "",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce Subtext, which distills the rewriter into the T2I model’s text encoder: with the image generator frozen, the encoder is finetuned so that the plain prompt induces the denoising trajectory of the rewritten prompt."
@@ -66,5 +66,54 @@
    "https://arxiv.org/html/2611.38550v1/figures/teaser_idiom_chew_ours_klein.jpg"
   ],
   "cap_zh": "内容需要推断的提示（详见附录O）。基础模型直接呈现提示的内容（作为文本，春花，一面清晰的镜子）。一个32B的LLM可以修复这个问题；Subtext也能从原始提示中修复，分别在SD3.5-M和另外两个T2I模型上，这些模型的基础模型也未能正确处理这三个提示。"
+ },
+ "aid": "2611.38550",
+ "story": {
+  "task": "图像提示重写",
+  "what": "Subtext 方法将重写器整合到文本编码器中，以减少部署时的计算开销",
+  "claim": "作者认为，通过将重写器整合到文本编码器中，可以显著减少部署时的计算开销",
+  "prior": "前人通常使用文本编码器来预测图像生成过程中的噪声，而重写器则负责改进提示",
+  "gap": "前人的方法在处理需要更多细节的提示（如扩展提示）时效果良好，但在处理需要推理的提示时效果不佳",
+  "kind": "分析研究",
+  "hook": "将重写器整合到文本编码器中，减少部署时的计算开销",
+  "how": [
+   {
+    "h": "冻结图像生成器",
+    "d": "将图像生成器冻结，只训练文本编码器"
+   },
+   {
+    "h": "文本编码器微调",
+    "d": "微调文本编码器，使其能够模仿重写器的改进提示过程"
+   },
+   {
+    "h": "匹配速度",
+    "d": "使用速度匹配损失，使文本编码器的预测速度与重写器一致"
+   }
+  ],
+  "proof": [
+   {
+    "h": "SD3.5-Medium",
+    "d": "在八个扩展提示基准上，微调的文本编码器与重写器保持一致，且在五个推理提示基准上，微调的文本编码器恢复了两倍于仅速度匹配损失的推理收益，而无需额外的部署时计算"
+   },
+   {
+    "h": "FLUX.2-klein",
+    "d": "在两个推理提示基准上，微调的文本编码器显著提高了提示质量，并且在推理基准上击败了仅速度匹配的重写方法"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Modern text-to-image (T2I) models based on diffusion and flow matching produce detailed, high-fidelity images from short natural-language prompts (Black Forest Labs, 2024; Wu et al., 2025; Qwen Team, 2026a), and are increasingly reliable at depicting what a prompt states, such as objects, attributes, counts, and spatial relations, especially when the prompt spells out its requirements in detail. However, they struggle far more to understand and render what a prompt implies. If the prompt contains an idiom, asks about the consequence of an event, or describes an object only by its use, the model must infer content that the prompt never explicitly names (Figure 1). Recent benchmarks on reasoning and world knowledge in T2I generation document this gap.",
+   "Most work on prompt rewriting improves the rewriter itself, training it for aesthetic appeal or for reasoning; these rewriters still run at deployment time, adding latency and compute. One way to obtain a rewriter’s benefit without running it is context distillation: the model, given the rewrite, acts as a teacher for a copy of itself that sees only the plain prompt. For diffusion and flow-matching models, the natural quantity to distill is the velocity, the denoising direction that the model predicts at each step (for noise-predicting diffusion models, equivalently, the predicted noise); we call this velocity matching. Distillation is on-policy when the teacher supervises the student at the states the student visits while generating from the plain prompt, rather than along the trajectory the teacher itself takes from the rewrite."
+  ],
+  "exp": [
+   "Rows 3–5 use no rewriter at inference; bold: best among them. ↑/↓: significantly better / worse than Subtext in that column.",
+   "Velocity-only distillation already keeps 93% of the rewriter’s gain, so the methods differ little here.",
+   "The ordering holds under full pass (38% vs. 15% of the gain; Table 13) and on WISE with its official evaluator (33% vs. 19%; + 3.2 (s.)).",
+   "At the same parameter count, the encoder with both losses beats a generator LoRA trained with velocity matching (PE-OPSD’s setting) on both axes ( + 0.8 elaboration, + 1.3 reasoning) at 0.68 ×its training cost (42 vs. 62 H100-h).",
+   "Neither loss suffices alone (rows 1–2): each keeps about a fifth of the reasoning gain, and only velocity matching helps elaboration.",
+   "The set loss alone matches velocity-only’s reasoning (19% vs. 20% of the gain) at a fraction of its compute (1.3 vs. 42 H100-h), at the expense of elaboration."
+  ]
  }
 }

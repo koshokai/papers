@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "双目匹配",
-  "core": "R$^3$-OPD 用一个缓存的滚动来代替在线滚动生成，通过压缩视觉敏感的词来替代在线重采样",
-  "gain": "在多个基准测试中达到最高准确率，节省了10.5-11.7倍的GPU小时",
+  "task": "视觉语言模型推理",
+  "core": "新的离线在线策略，用于提高视觉语言模型的推理性能",
+  "gain": "在几何推理任务上，R3-OPD提高了4.8个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -59,5 +59,51 @@
    "https://arxiv.org/html/2612.21623v1/overview.png"
   ],
   "cap_zh": "R3-OPD概述。第一阶段（单次缓存）：从初始学生生成的单个rollout y~pi_theta_0(mid x)，Reread对比教师的正常(pi_phi)和2×图像注意力(tildepi_phi)两遍，以定位视觉敏感位置(m_t=1)，Redirect在这些位置存储紧凑的六事件目标，并附有分数logpi_phi(y_t)的标量得分。第二阶段（重用）：卸载教师，学生在线下使用缓存进行跨epoch的训练，无需新的rollout。"
+ },
+ "aid": "2612.21623",
+ "story": {
+  "task": "视觉语言模型推理",
+  "what": "新的离线在线策略，用于提高视觉语言模型的推理性能",
+  "claim": "作者认为离线在线策略可以有效提高视觉语言模型的推理性能",
+  "prior": "传统的方法是在线生成推理链，而视觉OPD方法则对比原始和降级视图来强调视觉关键标记",
+  "gap": "在线生成推理链会成为训练瓶颈，而视觉OPD方法需要在线对比视图",
+  "kind": "新方法",
+  "hook": "离线在线策略消除推理链生成瓶颈",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "每个输入x生成一个初始学生响应y"
+   },
+   {
+    "h": "反馈",
+    "d": "教师提供视觉指导，使生成的缓存可以重复使用"
+   },
+   {
+    "h": "重用",
+    "d": "教师的反馈必须在训练过程中准确且有针对性"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Geometry3K",
+    "d": "在几何推理任务上，R3-OPD提高了4.8个百分点"
+   },
+   {
+    "h": "WeMath",
+    "d": "在数学推理任务上，R3-OPD提高了1.1个百分点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Small vision-language models (VLMs) are essential for low-latency and on-device deployment, yet they lag substantially behind larger VLMs on multimodal reasoning tasks such as geometry, scientific diagrams, and visual mathematics. Knowledge distillation is the primary route to close this gap. Conventional off-policy distillation, including supervised fine-tuning (SFT) on teacher chains of thought and token-level knowledge distillation (KD), trains the student on prefixes written by the teacher, whereas at inference the student must continue from prefixes it generates itself. Thus, a clear gap arises between training and inference (i.e., exposure bias): a single early mistake pushes generation into states unseen during training, causing errors to compound.",
+   "On-policy distillation (OPD) removes this prefix mismatch by letting the teacher score rollouts sampled directly from the student. When extending OPD to VLMs, multimodal reasoning errors concentrate on a sparse set of image-dependent tokens rather than routine algebraic or formatting steps. Recent visual OPD methods, including VA-OPD, Vision-OPD, and OPD-V, therefore contrast original and degraded image views to upweight visually critical tokens, improving substantially over standard OPD (Fig. 1(A)). Yet both standard and visual OPD regenerate complete reasoning chains from the evolving student at every training step and query the teacher online on every rollout. Furthermore, in VLMs, this online sampling loop becomes a severe training-time bottleneck, as each input carries hundreds of visual tokens and multimodal chains of thought span thousands of tokens, requiring over 11×our end-to-end training GPU hours on H20 GPUs (Fig. 2)."
+  ],
+  "exp": [
+   "Cost is total training GPU hours normalized to R3-OPD ( 1.0×; Fig. 4); green arrows show gains over the strongest baseline.",
+   "Table 1 shows that R3-OPD achieves the highest accuracy on every benchmark (tying DistiLLM-2 on OCRBench), lifting the ten-benchmark average from 54.9% (Base) and 57.2% (VA-OPD and Lightning OPD) to 60.1% while improving math reasoning and visual understanding averages by 4.8 and 1.1 points at the lowest training cost ( 1.0×).",
+   "The largest gains appear on multi-step geometric and mathematical reasoning (Geometry3K, WeMath, and MathVerse), and transfer consistently to general diagram and multimodal understanding (MMStar, AI2D, and MMMU)."
+  ]
  }
 }

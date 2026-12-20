@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "多模态融合",
-  "core": "Prune to Fuse (P2F) 用跨模态交换和排名来优化令牌选择",
-  "gain": "在匹配的令牌预算下，平均准确率提高2.66点",
+  "task": "多传感器融合",
+  "core": "Prune to Fuse (P2F)方法，解决多传感器融合问题",
+  "gain": "在RGB-热和RGB-深度数据集上验证了P2F，提高了平均准确率2.66分，优于最佳位置对齐融合基线",
   "kind": "新方法"
  },
  "about": {
@@ -68,5 +68,54 @@
    "https://arxiv.org/html/2612.25768v1/Framework.png"
   ],
   "cap_zh": "P2F模型概述。在大语言模型（LLM）出现之前，RGB图像和辅助传感器图像（X）分别通过两个ViT流进行编码，在它们的最后两层之间，交叉模态交互模块交换信息，生成2N_i个视觉标记。在LLM内部，所有2N_i个标记和问题都通过第1至第4层。随后进行交叉模态修剪，为每个视觉标记评分：视觉质量头从预LLM特征中估计其质量q_j，并从第4层状态中估计其对问题的相关性r_j。覆盖感知选择结合这两个评分，保留来自任一传感器的K个标记，奖励新覆盖的问题词；只有这些标记进入第5至L层，生成答案。图4详细说明了这两个头。"
+ },
+ "aid": "2612.25768",
+ "story": {
+  "task": "多传感器融合",
+  "what": "Prune to Fuse (P2F)方法，解决多传感器融合问题",
+  "claim": "作者认为多传感器融合可以看作一个令牌修剪问题",
+  "prior": "现有方法通常将两个模态的令牌在每个位置融合成一个单一表示",
+  "gap": "固定分配导致模态特定证据被稀释，且在两个传感器都提供信息的位置浪费令牌",
+  "kind": "新方法",
+  "hook": "通过修剪令牌，P2F解决了多传感器融合问题",
+  "how": [
+   {
+    "h": "交换线索",
+    "d": "跨模态交互首先在每个位置交换线索，以指导选择并保留丢弃的线索"
+   },
+   {
+    "h": "修剪令牌",
+    "d": "通过两个轻量级头评估令牌的相关性和视觉质量，然后贪婪地选择它们，奖励新覆盖的问题词，自然抑制跨传感器冗余"
+   },
+   {
+    "h": "选择令牌",
+    "d": "根据问题相关性和视觉质量对令牌进行排序，选择K个令牌，奖励新覆盖的问题词"
+   }
+  ],
+  "proof": [
+   {
+    "h": "SensorVQA",
+    "d": "在RGB-热和RGB-深度数据集上验证了P2F，提高了平均准确率2.66分，优于最佳位置对齐融合基线"
+   },
+   {
+    "h": "零样本测试",
+    "d": "在两个现有基准上进行零样本测试，P2F在参考预算的四分之一时仍保持优势"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multi-sensor systems capture complementary properties of a scene, supporting robust perception under challenging conditions. Thermal cameras can reveal pedestrians in darkness or smoke, while depth sensors directly measure distances to surrounding surfaces. These cues support tasks such as object detection and semantic segmentation. More recently, vision-language models (VLMs) have begun to use multi-sensor inputs for scene understanding tasks such as visual question answering (VQA).",
+   "Existing multi-sensor models commonly fuse the feature maps of two modalities into a single map or merge each pair of spatially corresponding tokens into one. Passing a single representation per location to subsequent layers keeps downstream computation bounded, but this fixed, position-wise allocation has three limitations (Fig. 1(a)). (1) Loss of modality-specific evidence. When both tokens carry distinct cues, merging them can discard details needed to answer the question. (2) Wasted token budget. When neither token is informative, the location still consumes a token. (3) Interference from noise. When one token is noisy, merging it with its counterpart can obscure reliable evidence from the other sensor.",
+   "SensorVQA benchmark. Existing multi-sensor VQA benchmarks are limited in annotation quality, coverage of sensor-dependent questions, or the number of manually verified QA pairs (Tab. 1). We therefore introduce SensorVQA, a benchmark of 19,385 questions on RGB–thermal and RGB–depth pairs, generated with GPT-6 Astra and manually verified (Sec. 3). Each question is labeled by whether it requires RGB, requires the auxiliary sensor, or can be answered from either, enabling evaluation of how well a model draws on each sensor."
+  ],
+  "exp": [
+   "At the same budget K=N_i, P2F achieves the best Mean on all backbones and sensor pairs, improving over the strongest fusion baseline by 1.45–2.66 points.",
+   "The gains are typically largest on questions that require the auxiliary sensor, e.g., 8.15 points on depth questions with Qwen2.5-VL-3B.",
+   "With half as many retained visual tokens, P2F also outperforms both full-token models in Mean on all four settings of Tab. 2, including Gemini, which performs a similar cross-modal exchange but keeps all 2N_i tokens (+2.72 and +2.15 points with Qwen2.5-VL-3B).",
+   "At K=N_ref/4, P2F reaches 97.16–100.72% of the strongest N_i -token fusion baseline’s Mean across backbones and exceeds it with Qwen2.5-VL-3B and LLaVA-OneVision-7B on RGB–thermal.",
+   "On DV-500 and SpatialBench (Tab. 4), P2F beats all fusion methods at the same budget, exceeding the strongest by 1.60 and 2.87 points, respectively."
+  ]
  }
 }

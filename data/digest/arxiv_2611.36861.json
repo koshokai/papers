@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "光流估计",
-  "core": "UltimateFlow 使用冻结的 RGB 光流网络和事件深度基础模型的递归事件光流网络",
-  "gain": "在 DSEC 光流基准上达到最先进的结果",
+  "task": "事件光流",
+  "core": "UltimateFlow，利用冻结的RGB光流网络作为事件光流估计的输入",
+  "gain": "验证表明，引导流在门控像素上的估计优于事件流，误差从0.510减少到0.484",
   "kind": "新方法"
  },
  "about": {
@@ -92,5 +92,50 @@
    "https://arxiv.org/html/2611.36861v1/fig_banner.png"
   ],
   "cap_zh": "终极流在一种新的DSEC测试序列上。顶部（左）冻结的FlowSeek-T光流模型，基于深度任何事件v2基础模型构建，通过前向-后向一致性检查进行引导以估计流。底部（左）终极流从事件及其深度任何事件基础模型特征估计流，通过引导的RGB流作为密集输入进行初始化和引导。右侧（右）一个颜色尺度上的虚线区域的细节，每个方法在该序列上的基准EPE。输入：（E）事件，（E+I）事件和RGB帧。"
+ },
+ "aid": "2611.36861",
+ "story": {
+  "task": "事件光流",
+  "what": "UltimateFlow，利用冻结的RGB光流网络作为事件光流估计的输入",
+  "claim": "作者认为提出一种新的光流估计方法，无需额外标签即可改进事件光流估计",
+  "prior": "传统方法是通过融合事件流和帧流来估计光流",
+  "gap": "传统方法融合帧流和事件流时，帧流的估计需要额外的标签，且融合后的性能提升有限",
+  "kind": "新方法",
+  "hook": "",
+  "how": [
+   {
+    "h": "引导",
+    "d": "利用冻结的RGB光流网络作为事件流估计的输入，通过门控机制，仅在引导一致的像素上融合"
+   },
+   {
+    "h": "引导估计",
+    "d": "基于事件深度基础模型的递归事件流估计，利用引导流进行初始化，并在引导可靠的地方进行递归细化"
+   },
+   {
+    "h": "验证",
+    "d": "验证表明，引导流在门控像素上的估计优于事件流，且递归估计比引导估计更优"
+   }
+  ],
+  "proof": [
+   {
+    "h": "DSEC-Flow",
+    "d": "验证表明，引导流在门控像素上的估计优于事件流，误差从0.510减少到0.484"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Optical flow, the apparent motion of every pixel between two instants, is a basic building block of visual odometry, autonomous driving and robot control. Frame cameras struggle in exactly the conditions these applications face. Fast motion blurs the image, a limited dynamic range saturates dark and bright regions, and a fixed frame rate trades bandwidth against latency. Event cameras avoid these limits. Instead of capturing images at regular intervals, each pixel reports brightness changes asynchronously, with microsecond resolution, a dynamic range above 120 dB and no motion blur, making them ideal for fast, low-light robotics applications.",
+   "A straightforward way to exploit a frozen frame-based flow model, which we call the guide, is to blend its flow with the event-based estimate wherever the guide is self-consistent. With all components tuned, this output-level fusion significantly improves the EPE of our event-only model on DSEC-Flow. However, such a blend is fundamentally limited, since a single weight is shared by all pixels and the event-based estimator never observes the guide.",
+   "Dense Frame Guidance. A simple and effective alternative to blending frame-based and event-based flow at the output. A frozen frame-based flow model guides the event-based estimator through dense inputs, gated by its own forward–backward consistency, and initializes the recurrent refinement wherever it is reliable. We show that rotation-only registration leaves a one-sided error band at motion boundaries that no output-level blend can remove (Proposition 1), and that our guided estimate halves the guide’s error on its affected side. Controlled ablations show that this outperforms every output-level fusion we could build and reveal when the initialization matters (Secs. 3.4, 4.3 and 4.4)."
+  ],
+  "exp": [
+   "Dense guidance alone ( 0.759→0.636) gains more than the upper block ( 0.759→0.670), and the gated blend on top of the guided model degrades it ( 0.636→0.662, +4.1%).",
+   "First, the guide beats the event-only estimate on its gated pixels ( 0.484 against 0.510 px), yet substituting it ( 0.520) loses to blending ( 0.487), as Sec. 3.3 predicts.",
+   "Second, the best output rule stays far from a per-pixel oracle that picks the better source at every pixel ( 0.487 against 0.388): one weight serves every pixel, and on gate-rejected pixels every output rule returns the event estimate unchanged.",
+   "Each row is a single run whose last three validations vary by at most 0.02 px, so the initialization effect exceeds the fluctuation within a run (seeds were not repeated).",
+   "The prior was fine-tuned on DSEC depth that includes zurich_city_11_c, so this validation gain may be optimistic."
+  ]
  }
 }

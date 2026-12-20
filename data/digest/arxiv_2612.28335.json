@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视频世界模型物理交互",
-  "core": "Control-Aware Tokenization (CAT) 用条件化预测损失和SIGReg正则化优化自动编码器，再用冻结编码器重构解码器",
-  "gain": "",
+  "task": "物理交互世界模型",
+  "core": "控制感知标记化方法，优化标记化以适应物理动态",
+  "gain": "在机器人手臂场景中，cat比基础SD-VAE提高1.30 dB，减少臂姿态误差从4.1到3.4",
   "kind": "新方法"
  },
  "about": {
@@ -96,5 +96,47 @@
    "https://arxiv.org/html/2612.28335v1/teaser.png"
   ],
   "cap_zh": "Control-Aware Tokenization (cat)使图像自编码器适应物理动力学的每个子类别。(a) 四个测试帧显示了每个标记器的输入、真值四步像素运动以及每个标记器的潜在变化 |z_t+4-z_t|（每个映射标准化；推沙子中位数减去2×放大）。标准SD-VAE和一个重建调优的编码器（recon）对静止背景模式强烈响应，而cat则将潜在变化集中在移动的布料、操作器和沙子上。(b) 216M参数的因果DiT世界模型在标准SD-VAE和cat潜在变化上相同条件下的PSNR。领域适应使cat在冻结的SD-VAE上跳过大部分差距，并且cat比预算匹配的重建控制多出 +1.30 dB（表4）。"
+ },
+ "aid": "2612.28335",
+ "story": {
+  "task": "物理交互世界模型",
+  "what": "控制感知标记化方法，优化标记化以适应物理动态",
+  "claim": "作者认为标记化应动态适应，以提高物理交互预测",
+  "prior": "使用静态图像编码器进行标记化，不考虑控制输入的影响",
+  "gap": "静态标记化难以预测受控输入下的未来状态",
+  "kind": "新方法",
+  "hook": "动态感知标记化提升物理交互预测",
+  "how": [
+   {
+    "h": "预训练",
+    "d": "联合优化图像编码器的像素重建和动作条件下的潜在预测损失，通过输入和目标帧传播预测梯度，同时应用SIGReg边际正则化"
+   },
+   {
+    "h": "冻结编码器",
+    "d": "冻结编码器，仅重新拟合解码器进行单帧重建，恢复视觉清晰度，而不改变世界模型看到的潜在空间"
+   },
+   {
+    "h": "白化",
+    "d": "通过通道级ZCA白化每个适应的潜在空间"
+   }
+  ],
+  "proof": [
+   {
+    "h": "PSNR",
+    "d": "在机器人手臂场景中，cat比基础SD-VAE提高1.30 dB，减少臂姿态误差从4.1到3.4"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Action-conditioned video world models forecast how a physical scene evolves under a sequence of control commands. To keep generative modeling tractable at high resolution, modern pipelines almost universally adopt a two-stage design: an image or video autoencoder (the tokenizer) compresses every RGB frame into a compact latent grid, and a generative dynamics model such as a Diffusion Transformer (DiT) predicts future latents conditioned on past latents and actions. In practice, the tokenizer is taken off the shelf, chosen for its static reconstruction quality, and left frozen throughout world-model training.",
+   "In this paper, we ask whether training a dynamics-aware tokenizer tailored to each physical regime improves downstream generative world models, and when that supervision helps or fails. We propose Control-Aware Tokenization (cat), which adapts a standard per-frame image VAE in three lightweight stages while leaving the downstream world-model architecture untouched (Figure 2). First, we fine-tune the autoencoder jointly on pixel reconstruction and an action-conditioned latent prediction loss adapted from LeWorldModel: a small transformer predictor maps (z_t,bara_t) to hatz_t+1, and prediction gradients flow into the encoder through both the input z_t and the target z_t+1 (no stop-gradient), accompanied by SIGReg marginal regularization. Because the predictor is deliberately low-capacity, the loss is minimized most easily when the encoder places action-driven motion along smooth, predictable latent directions. Second, because predictive supervision slightly dulls static image detail, we freeze the encoder and refit only the decoder on single-frame reconstruction, restoring visual fidelity without altering the latent space seen by the world model."
+  ],
+  "exp": [
+   "Figure 3 visualizes our main rollout benchmark, moving-part PSNR, and component ablation across all five physical regimes; Table 2 reports all four metrics, Table 3 decomposes the progression from stock SD-VAE to cat, Table 4 isolates seed-paired gains over budget-matched controls, and Figure 4 illustrates qualitative pixel-space rollouts.",
+   "Fine-tuning SD-VAE purely on target-domain frames yields massive rollout improvements across all five scenes: +8.35 dB on robot arm, +6.87 dB on push rope, +2.91 dB on push sand, +2.43 dB on pour water, and +0.44 dB on cloth move (Table 3).",
+   "Over the strictly budget-matched control (recon + dec. ref.), cat improves rollout PSNR by +1.30 dB on robot arm ( +1.61 dB on moving pixels, reducing arm pose error from 4.1 to 3.4), +0.35 dB on cloth move ( +0.31 dB on moving pixels, pose error 7.3→7.0), and +0.25 dB on push rope ( +0.20 dB on moving pixels)."
+  ]
  }
 }

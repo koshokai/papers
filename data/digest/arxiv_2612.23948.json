@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频摘要",
-  "core": "Ebb 用事件作为预算单位，通过事件残差选择和可修订尾部实现最终化",
-  "gain": "53.7 on OVO-Bench，69.8 on StreamingBench，1.0和1.4点提升",
-  "kind": "新方法"
+  "task": "视觉语言模型压缩",
+  "core": "Ebb方法，将事件作为预算单位，解决帧间预算分配问题",
+  "gain": "53.7的总体得分，比NovaCov高出1.0点，比StreamingTOM高出1.4点",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We show that this per-frame budget assumption misallocates tokens: under a feature-coverage measure of conditional token demand, frames that receive more tokens than they need and frames that receive fewer frequently coexist within the same event."
@@ -75,5 +75,57 @@
    "https://arxiv.org/html/2612.23948v1/fig1.png"
   ],
   "cap_zh": "帧级预算在事件内部分配tokens不均。(a) 在一个OVO-Bench流中，K=50的预算下，同一事件内部出现盈余（灰色）和短缺（黄色）。固定预算忽视需求，自适应帧级预算使总预算无界，而Ebb则将预算共享给整个事件。(b) 准确率在K=50；每个轴独立缩放。(c) OVO-Bench上的准确率与保留视觉tokens的比例；基线使用ReKV检索。§ NovaCov低于25%使用我们的重新实现。"
+ },
+ "aid": "2612.23948",
+ "story": {
+  "task": "视觉语言模型压缩",
+  "what": "Ebb方法，将事件作为预算单位，解决帧间预算分配问题",
+  "claim": "作者认为事件是预算、完成和内存的单位",
+  "prior": "现有方法按帧预算分配视觉令牌，未考虑事件内帧的需求",
+  "gap": "按帧预算分配导致事件内存在需求过剩和不足的帧，冲突于流式处理",
+  "kind": "分析研究",
+  "hook": "事件是预算单位，解决帧间预算分配问题",
+  "how": [
+   {
+    "h": "事件分组",
+    "d": "连续帧分组为事件，事件边界由在线边界检测器确定"
+   },
+   {
+    "h": "预算分配",
+    "d": "事件内共享预算，先构建全局令牌，再从所有帧中选择细粒度令牌"
+   },
+   {
+    "h": "完成事件",
+    "d": "完成事件后压缩、预填充并提交到历史记录"
+   }
+  ],
+  "proof": [
+   {
+    "h": "OVO-Bench",
+    "d": "53.7的总体得分，比NovaCov高出1.0点，比StreamingTOM高出1.4点"
+   },
+   {
+    "h": "StreamingBench",
+    "d": "69.8的总体得分，比NovaCov高出1.4点，比StreamingTOM高出2.3点"
+   },
+   {
+    "h": "EgoSchema",
+    "d": "62.1的得分，比NovaCov高出0.7点，比ReKV高出52.9点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Streaming video understanding asks a video large language model (Video-LLM) to follow a video as it unfolds and to answer questions at any moment. Every frame adds hundreds of visual tokens: at 0.5 fps and 196 tokens per frame, one hour of video yields about 350K tokens, and the prefill cost and the KV cache grow with the stream. Training-free methods therefore compress visual tokens causally and without the question before they reach the language model. They have steadily improved which tokens to keep, from scoring tokens by saliency or inter-frame difference to selecting sets by their marginal gain and adaptively dropping tokens that resemble the previous frame.",
+   "However, these methods agree on how many tokens a frame may keep: the number is settled when the frame arrives, either by a fixed quota or by a threshold on adjacent frames. We call this shared premise the per-frame budget assumption. Yet how many tokens a frame needs depends on what the model has already received. We measure this with a feature-coverage proxy, the conditional token demand of a frame: the number of tokens a fixed greedy coverage rule needs to bring the mean cosine residual of the frame below a tolerance epsilon, given the earlier frames of the same event; the measure is independent of Ebb’s objective (Appendix G). With epsilon=0.10, frames on OVO-Bench demand 36.6 tokens on average, well below a quota of 50, yet 37% of them demand more than 50, and 65% of events on OVO-Bench and 60% on StreamingBench contain both surplus and shortfall frames (Fig. 1a and Fig. 2; the share depends on epsilon, Appendix G). The per-frame budget thus has slack on average but still leaves individual frames short.",
+   "From the perspective of allocation, the per-frame budget assumption has two limitations."
+  ],
+  "exp": [
+   "Ebb achieves the best Overall score on both streaming benchmarks: 53.7 on OVO-Bench and 69.8 on StreamingBench, 1.0 and 1.4 points above NovaCov and 1.7 and 2.3 points above StreamingTOM, which also keeps 50 tokens per frame.",
+   "The gains concentrate on Forward active responding (51.7 vs. 48.6), driven by Clues Reveal Responding (65.0 vs. 52.1), with a smaller gain on Backward tracing (47.4 vs. 46.8).",
+   "With ReKV retrieval, the readout used by NovaCov, Ebb reaches 62.1 on EgoSchema, 68.3 on MLVU, and 57.9 on VideoMME, still 0.7, 0.4, and 0.4 points above the reported results of NovaCov, so the offline gains are not an artifact of the readout (Appendix E).",
+   "Ebb leads at every ratio and exceeds uncompressed ReKV (52.9) from 25% onward."
+  ]
  }
 }

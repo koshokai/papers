@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉标记修剪",
-  "core": "PRUDENT 用小 VLM 重新回答分歧问题",
-  "gain": "在相同预算下超过八种现有修剪方法",
-  "kind": "新方法"
+  "task": "视觉token修剪",
+  "core": "PRUDENT，通过重新回答小VLM不同意的问答来改进修剪后的答案",
+  "gain": "PRUDENT在18个基准测试中比八个现有方法表现更好，且在更紧的预算下表现更好",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose PRUDENT, which first answers with about half the budget and spends the saved tokens on re-answering the disagreeing questions at twice the budget."
@@ -56,5 +56,59 @@
    "en": "Like other methods that compare the answers of two models, PRUDENT relies on answers that can be compared. It compares short answers by their format (Appendix B), and its checker abstains on long ones, which PRUDENT answers once at the budget K. Matching answers by their meaning could extend it to longer answers. Proposition 2 bounds the error of the checker by how often it departs from the full-token answer, so a checker that answers more like the large VLM gives a cleaner signal.",
    "zh": "像其他依赖于两个模型答案进行比较的方法一样，PRUDENT 也依赖于可以进行比较的答案。它通过格式（见附录 B）来比较短答案，并且其检查器在预算 K 内仅对长答案进行一次回答。通过意义匹配可以将其扩展到更长的答案。命题 2 通过检查器偏离完整令牌答案的频率来界定了检查器的误差，因此一个回答得更像大型 VLM 的检查器会提供更清晰的信号。"
   }
- ]
+ ],
+ "aid": "2611.22472",
+ "story": {
+  "task": "视觉token修剪",
+  "what": "PRUDENT，通过重新回答小VLM不同意的问答来改进修剪后的答案",
+  "claim": "作者认为修剪后的答案往往不准确，因为小VLM仍然能看到被修剪掉的证据",
+  "prior": "大多数现有方法通过排名来改进视觉令牌的选择，使用注意力、相似性、多样性或一个小型VLM来学习重要性",
+  "gap": "修剪后的答案在紧预算下仍然会丢失大部分全令牌分数，且这种损失在不同问题上分布不均",
+  "kind": "分析研究",
+  "hook": "小VLM的分歧揭示了修剪失败的问题",
+  "how": [
+   {
+    "h": "第一步",
+    "d": "使用排名s_q选择并保留k比例的视觉令牌S_q(k)，然后用它们回答问题q的分数y_q(k)"
+   },
+   {
+    "h": "第二步",
+    "d": "使用小VLM从完整图像中回答这些问题，当修剪掉证据时，小VLM仍然能看到这些证据，从而给出正确的答案"
+   },
+   {
+    "h": "第三步",
+    "d": "将剩余的令牌用于重新回答那些小VLM不同意的问答，以获得更高的分数"
+   }
+  ],
+  "proof": [
+   {
+    "h": "fullVL",
+    "d": "PRUDENT在18个基准测试中比八个现有方法表现更好，且在更紧的预算下表现更好"
+   },
+   {
+    "h": "fullVL",
+    "d": "PRUDENT在五个InternVL大小的模型中表现最佳，且在两个更强的模型家族中表现最佳"
+   },
+   {
+    "h": "fullVL",
+    "d": "PRUDENT的额外令牌用于那些第一遍修剪损失最大的问题"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Large vision-language models (VLMs) encode an image into hundreds or thousands of visual tokens, which take most of the computation of answering a question. Visual token pruning keeps only part of them and is a common way to cut this cost. Existing methods mostly refine how tokens are ranked, using attention, similarity and diversity, a learned importance, or a small VLM.",
+   "Better rankings have narrowed the gap, but at tight budgets, the pruned answers still lose much of the full-token score. The loss is uneven. With a strong ranking, it falls on a few questions, mostly those whose answer rests on a small detail such as a word or digit. Yet most existing methods spend the same budget on each question and keep its pruned answer, a practice we call one-pass pruning. Detectors such as the large VLM’s confidence read only the kept tokens, while the cause of a failure lies in the pruned part. What is missing is a way to find these questions at test time, so that they get more tokens at the same budget.",
+   "We find that a small VLM that reads the full image can point them out. When pruning removes the evidence, the large VLM tends to answer wrongly, while the small VLM still sees the evidence and often answers correctly. The two answers then disagree, and they mostly agree when the evidence survives. Combined with the large VLM’s own confidence, this disagreement singles out pruning failures better than the confidence alone. The small VLM is weaker than the large one, but it sees what pruning removed.",
+   "We turn this disagreement into PRUDENT (PRUning with DissENT), which gives each question its own share of a fixed average budget. PRUDENT first answers every question at about half the budget, and a small VLM, the checker, answers it from the full image."
+  ],
+  "exp": [
+   "PRUDENT outperforms every existing method, and its lead grows at tighter budgets, where more evidence is pruned (Tables 1 and 2).",
+   "Over these 108 settings, it is significantly better than each existing method in most and worse in none, also after a Holm correction (Appendix K).",
+   "It beats SGL in most settings, so the gain comes from re-answering, and it has the highest average over each model’s 10 benchmarks (Appendix L).",
+   "The gain rests on evidence that the first pass prunes, the checker still sees, and the re-answer keeps (Figure 5d–f).",
+   "PRUDENT gains more where one-pass pruning loses more, and in almost every category of questions (Figure 5h–i)."
+  ]
+ }
 }

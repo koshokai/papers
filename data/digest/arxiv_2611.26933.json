@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频语言模型加速",
-  "core": "ESSENCE 用闭形式规则设置网格数和维度，避免帧间相似性融合",
-  "gain": "58/60 比较中提高准确率，80% token 时接近全模型准确率",
-  "kind": "新方法"
+  "core": "ESSENCE方法，通过在视频帧间采样和视觉标记器类别的基础上分配令牌预算来训练自由地分配令牌预算",
+  "gain": "在匹配的平均TTFT下，ESSENCE比基准方法高出3.4分",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose ESSENCE, a training-free method that tokenizes moments, segments within which frames remain similar, rather than frames."
@@ -76,5 +76,50 @@
    "https://arxiv.org/html/2611.26933v1/essence-intro.png"
   ],
   "cap_zh": "32帧不是32样本。（a）Qwen3-VL-8B中的8帧连续帧和两帧补丁（像素均值显示）的标记网格：在短剪辑中冗余，在长视频中融合，大约相同数量的标记成本。（b）当全模型保留16帧或8帧中的32帧时的准确度损失，在短剪辑（Δt≤1s）和长视频（Δt>2s）中，TTFT加速；在Qwen-VL中，保留的帧数也意味着标记网格数较少。（c）TTFT在LLM前和内部的标准化情况（标签以毫秒为单位；虚线：全模型中的LLM开始）"
+ },
+ "aid": "2611.26933",
+ "story": {
+  "task": "视频语言模型加速",
+  "what": "ESSENCE方法，通过在视频帧间采样和视觉标记器类别的基础上分配令牌预算来训练自由地分配令牌预算",
+  "claim": "作者认为视频语言模型的准确性在标记选择之前受到帧采样和标记器处理的影响",
+  "prior": "8个模型将每两个帧编码成一个网格，而8个模型将每个帧独立编码",
+  "gap": "在长视频中，帧之间的相关性随时间迅速减弱，导致标记选择前的准确性损失",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "采样间隔",
+    "d": "根据视频帧间的相似性，确定每个网格的帧数和维度"
+   },
+   {
+    "h": "视觉标记器类",
+    "d": "根据视觉标记器类型设置网格数和维度"
+   },
+   {
+    "h": "释放令牌",
+    "d": "将视觉标记从后续的LLM层释放"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3-VL",
+    "d": "在匹配的平均TTFT下，ESSENCE比基准方法高出3.4分"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video large language models (LLMs) have advanced complex video understanding, but their computational cost limits deployment. On Qwen3-VL, 32 frames enter the LLM as about 3000 visual tokens, which account for most of the time to first token (TTFT). A deployment can therefore afford only a limited token budget, which bounds the number of frames regardless of the video length.",
+   "Inspecting the patch kernels and preprocessing configurations of 16 open models, we find two classes of vision tokenizers. Eight models, such as Qwen-VL and GLM-4.1V, encode every two frames into one token grid with a 3D patch embedding whose two temporal kernels are nearly identical, which effectively sums the two frames. On a sparse video, this sum blends two unrelated scenes into one grid, like a double exposure on film; encoding each frame independently, at twice the token count, improves accuracy on such videos by 2.4 to 3.8 points on three of these models. The other eight, such as InternVL and LLaVA-OneVision, encode each frame independently but at a single input resolution. The least costly reduction differs by class: on densely sampled videos at the same budget, lowering the resolution costs Qwen-VL no more than removing frames, whereas InternVL should retain its resolution and remove frames.",
+   "We show that under a token budget, the frames of a long video are no longer redundant, and that 3D-patch and fixed-size tokenizers call for different reductions."
+  ],
+  "exp": [
+   "Table 3: Accuracy gain of ESSENCE over each baseline at matched mean TTFT, in points. ∗: p<0.05. †: ESSENCE is slower on this benchmark alone, by at most 10.6%.",
+   "Table 4: Gain of the rule over two alternatives at a similar token count and the smallest budget (42%, InternVL 32%).",
+   "Table 2 shows that on each backbone, ESSENCE achieves the highest average accuracy, the fastest TTFT and the lowest E2E latency, each at one of its budgets.",
+   "On Qwen-VL, ESSENCE-80 retains 80% of the tokens and matches the average accuracy of the full models ( +0.5 and +0.1 points) at 1.6×faster TTFT.",
+   "ESSENCE achieves higher accuracy in 58 of these 60 comparisons, 46 of them significantly, and is significantly worse in none."
+  ]
  }
 }

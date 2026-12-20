@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频帧选择",
-  "core": "ProbFaS 用多 fidelity Gaussian process 融合 ITA 信号和 MLLM 判断，进行帧选择",
-  "gain": "在多个数据集上超过 3.1 个百分点",
+  "core": "ProbFaS提出了一种训练和标签自由的视频帧选择方法，通过融合廉价的图像-文本对齐分数和昂贵的模型内部是/否判断来选择关键帧",
+  "gain": "在k=8时，ProbFaS比第二好的方法高出1.5分，比均匀采样高出7.6分",
   "kind": "分析研究"
  },
  "about": {
@@ -63,5 +63,45 @@
    "https://arxiv.org/html/2611.34903v1/ProbFaS_pipeline.png"
   ],
   "cap_zh": "ProbFaS流水线。一种图像-文本对齐模型首先对候选网格中的每一帧评分，以评估问题，然后由无标签的“是/否”问题判断这些帧中的m帧。共kriging校准这些帧上的低精度对齐评分，然后时空DPP选择MLLM回答的k帧。"
+ },
+ "aid": "2611.34903",
+ "story": {
+  "task": "视频帧选择",
+  "what": "ProbFaS提出了一种训练和标签自由的视频帧选择方法，通过融合廉价的图像-文本对齐分数和昂贵的模型内部是/否判断来选择关键帧",
+  "claim": "作者认为模型内部的是否判断比图像-文本对齐分数更准确地反映了模型的需求",
+  "prior": "现有训练自由的帧选择方法通常通过图像-文本对齐分数来选择帧，这些分数假设高排名的帧对下游模型最有用",
+  "gap": "图像-文本对齐分数与模型的实际需求不匹配，它们的排名与下游准确性相关性弱，甚至在40%的问题上呈负相关",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "融合信号",
+    "d": "将密集的图像-文本对齐分数视为廉价但偏差的先验，将模型内部的是否判断视为准确但昂贵的参考，通过共克里格统一了帧的相关性"
+   },
+   {
+    "h": "时间DPP",
+    "d": "使用时间DPP选择捕捉相关性峰值的帧，同时保留时间覆盖"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Video-MME",
+    "d": "在k=8时，ProbFaS比第二好的方法高出1.5分，比均匀采样高出7.6分"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Current multimodal large language models (MLLMs) typically represent video inputs via sampled frames, each encoded into a sequence of visual tokens. A long video holds thousands of frames, but the context window, memory and latency limit a model to only a few dozen or a few hundred frames, making frame selection critical to performance. Standard uniform sampling can easily miss the brief window a question focuses on (Fig. 2; more examples in Supp. D.6). Training-free frame selectors offer an attractive solution, as they are lightweight, work with any frozen MLLM, and require no fine-tuning.",
+   "Most existing training-free selectors share a common paradigm: an off-the-shelf vision-language model, such as CLIP, SigLIP, or BLIP, scores the image–text alignment (ITA) between each frame and the question, after which a selection rule turns the scores into a frame set that balances relevance against diversity or coverage. Though selection rules vary, they all assume that a frame ranked highly by the scoring model is necessarily more useful to the downstream MLLM. We test this assumption directly (Sec. 3) by measuring how much each frame helps the MLLM answer. The agreement is weak: on Video-MME the median within-question rank correlation of these alignment scores with actual frame usefulness is at most 0.08, with the ranking negatively correlated on over 40% of questions, and neither scaling to stronger scoring models nor fine-grained peak searching resolves this misalignment. The answering MLLM itself is a consistently stronger judge: evaluating frames via a simple label-free yes/no query yields a top-ranked frame that correctly answers 60.1% of questions, compared to at most 54.4% for alignment scores."
+  ],
+  "exp": [
+   "Over the second-best method, ProbFaS gains 1.5, 0.6 and 1.2 points at k=8 and 0.9, 2.2 and 2.3 points at k=32 on Video-MME, MLVU and LongVideoBench, and over uniform sampling 7.6, 14.7 and 9.7 points at k=8, where choosing the right frames matters most.",
+   "On MLVU and LongVideoBench, 32 ProbFaS frames match or exceed the best baseline at 128 frames and uniform sampling at 2 fps with up to 768 frames (Tab. 3).",
+   "The alignment score alone, with the same temporal DPP, already beats uniform sampling, and the probes with co-kriging add 0.9, 4.6 and 4.0 points (Tab. 5).",
+   "SigLIP 2 instead of BLIP-2 costs 0.7–0.9 points but still beats every baseline on MLVU and LongVideoBench.",
+   "No rule is significantly better than the temporal DPP, which is best or within 0.1 points in all 18 comparisons and significantly better in 9."
+  ]
  }
 }

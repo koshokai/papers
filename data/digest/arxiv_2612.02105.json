@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建鲁棒性",
-  "core": "Degrade3D 用物理基于的光线追踪管道生成配对的干净和降质视图，评估模型在姿态、深度和重建上的表现",
-  "gain": "发现所有测试模型在降质情况下都有显著性能下降",
+  "task": "3D重建",
+  "core": "Degrade3D为feed-forward 3D重建模型提供了一个包含多种降质的可控基准",
+  "gain": "VGGT的值越低越好，降质条件下VGGT等于100，表明模型在降质下的表现远不如在干净图像下的表现",
   "kind": "基准评测"
  },
  "about": {
@@ -67,5 +67,54 @@
    "https://arxiv.org/html/2612.02105v2/fig01_degraded_views.png"
   ],
   "cap_zh": "一幅干净的视图序列（左侧）让前馈模型恢复准确的相机姿态、深度和点云。通过雾、低光照或运动模糊降质同一序列（右侧，每列一个）使同一模型的预测明显变差，从噪声点云和偏移相机到整体房间结构的丢失。"
+ },
+ "aid": "2612.02105",
+ "story": {
+  "task": "3D重建",
+  "what": "Degrade3D为feed-forward 3D重建模型提供了一个包含多种降质的可控基准",
+  "claim": "作者认为feed-forward 3D重建模型在降质下的表现远不如在干净图像下的表现",
+  "prior": "前人通常通过配对的干净和降质视图来评估3D重建模型的鲁棒性，但难以收集可靠的3D地面真值",
+  "gap": "前人卡在无法收集可靠的干净和降质视图，导致无法准确量化降质对模型的影响",
+  "kind": "基准评测",
+  "hook": "从地面真值网格中渲染降质视图",
+  "how": [
+   {
+    "h": "渲染",
+    "d": "从地面真值网格中渲染降质视图，固定相机轨迹，确保每张被污染的观察结果都与同一名义相机姿态配对，并评估其相对于该名义姿态的原始注释"
+   },
+   {
+    "h": "评估",
+    "d": "使用物理动机的泊松-高斯传感器模型，包括全阱光电预算的曝光噪声、读噪声、每行条纹、数字增益和12位量化，分离降质造成的损失与模型的基线能力"
+   },
+   {
+    "h": "控制混合",
+    "d": "通过混合无关的干扰视图和同一场景的降质视图来揭示，混合降质视图可以提供有用的几何证据，而混合干扰视图则会损害预测"
+   }
+  ],
+  "proof": [
+   {
+    "h": "VGGT",
+    "d": "VGGT的值越低越好，降质条件下VGGT等于100，表明模型在降质下的表现远不如在干净图像下的表现"
+   },
+   {
+    "h": "混合",
+    "d": "混合降质视图可以改善预测，而混合干扰视图则会损害预测，这表明降质对模型的影响比干扰更大"
+   },
+   {
+    "h": "图像修复",
+    "d": "尽管图像修复可以提高图像质量，但它会降低下游3D性能，这表明图像修复并不是增强鲁棒性的有效方法"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Feed-forward 3D models are reshaping multi-view perception. Unlike classical geometry-based pipelines, which recover camera parameters and scene structure through explicit cross-view feature matching and iterative geometric optimization, feed-forward 3D models directly infer these quantities from unposed images. As these models move into robotics and embodied agents, they will increasingly process real-world observations affected by defocus blur, motion blur, fog, low light, overexposure, sensor noise, and compression artifacts. Such inputs differ substantially from the clean, curated data used for training and evaluation. These degradations can substantially impair camera pose estimation, depth prediction, and scene reconstruction (Fig. 1), yet their impact on feed-forward 3D models remains poorly understood.",
+   "Our evaluation exposes a substantial robustness gap on all three tasks. Every model degrades sharply: the highest pose AUC@5 falls from 0.988 to 0.587, and the lowest depth and reconstruction errors grow about 5×and 6×. Recent progress has not closed this gap: degraded performance closely tracks clean performance (Spearman rho≥0.82 on all three tasks), so gains under degradation mostly follow clean capability rather than robustness beyond it. Input composition matters as well: whereas mixing irrelevant distractor images into the input harms prediction, mixing in degraded views of the same scene improves it. Confidence scores also provide an unreliable signal: under degradation, they become a markedly weaker guide to which predictions are inaccurate. Image restoration does not provide a reliable remedy: among the conditions whose image quality improves, 74% reduce pose accuracy and 85% increase depth error."
+  ],
+  "exp": [
+   "We scale the linear radiance down and apply a physics-motivated Poisson–Gaussian sensor model that includes shot noise on a full-well photoelectron budget, read noise, per-row banding, digital gain, and 12 -bit quantization.",
+   "Subtracting the clean error separates the loss caused by degradation from a model’s baseline capability; lower values are better and VGGT equals 100."
+  ]
  }
 }

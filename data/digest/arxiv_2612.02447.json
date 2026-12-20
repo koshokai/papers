@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D空间推理",
-  "core": "SpatialPaw 用 VLM 选择关键对象、帧和视角，然后通过外部模块计算和总结 3D 位置和运动，再用一次 KV 缓存生成多个答案并进行投票",
-  "gain": "2.7x-10.6x 更快",
-  "kind": "新方法"
+  "task": "3D spatial reasoning",
+  "core": "SpatialPaw框架，将3D空间计算委托给外部模块，减少多轮代码生成和推理延迟",
+  "gain": "",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose SpatialPaw, a training-free agentic framework that delegates 3D spatial computation from the VLM to external modules, replacing multi-turn code generation with direct answering from compact text."
@@ -80,5 +80,47 @@
    "https://arxiv.org/html/2612.02447v1/fig1_multistep_agents_img.png"
   ],
   "cap_zh": "多步骤智能体 vs. SpatialPaw。(a) 现有空间智能体在回合间反复解码工具呼叫代码，并从执行反馈中修订代码。(b) SpatialPaw限制VLM进行短选的同时，外部模块在一次扫描中构建紧凑的文本图，VLM在共享预填充中读取以通过并行多数投票回答问题。(c) 在七个基准测试中的平均准确率与每个问题的平均时间。每个箭头都指向SpatialPaw，箭头上的标记表示时间的减少。"
+ },
+ "aid": "2612.02447",
+ "story": {
+  "task": "3D spatial reasoning",
+  "what": "SpatialPaw框架，将3D空间计算委托给外部模块，减少多轮代码生成和推理延迟",
+  "claim": "作者认为，通过将3D空间计算委托给外部模块，可以显著减少推理延迟",
+  "prior": "前人通常通过多轮代码生成和推理来实现3D空间计算",
+  "gap": "前人方法在小模型上可靠性差，在大模型上多轮推理导致大量延迟",
+  "kind": "分析研究",
+  "hook": "将3D空间计算委托给外部模块，大幅减少推理延迟",
+  "how": [
+   {
+    "h": "预处理",
+    "d": "VLM选择相关对象、关键帧和参考视角，生成3D轨迹图"
+   },
+   {
+    "h": "推理",
+    "d": "外部模块重建场景并跟踪对象，生成3D轨迹图"
+   },
+   {
+    "h": "回答",
+    "d": "VLM预填充视频、问题和轨迹图，生成多个答案并进行多数投票"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3.8-27B",
+    "d": "SpatialPaw平均准确率提高，推理延迟减少"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Spatial reasoning about static and dynamic 3D scenes requires understanding where objects are and how both the objects and the camera move over time. Recent work addresses this challenge with multi-step agents, in which a vision-language model (VLM) plans a procedure, writes code to invoke perception tools, and refines its actions from execution feedback (Figure 1a). While effective on capable backbones, this iterative loop generates reasoning and code sequentially across many turns, incurring substantial decoding and tool-execution latency.",
+   "Existing spatial agents, however, face limitations across model scales (Figure 2). On small backbones, the agentic loop tends to become unreliable. When we evaluate representative spatial agents on a 4B VLM, nearly half of the executed steps fail with an error, and error feedback rarely leads to recovery, as failed steps are usually followed by further failures and often by the same exception. Invoking tools inside step-by-step code can additionally cause agents to run expensive 3D reconstruction and segmentation multiple times within a single question. On larger backbones, code generation appears to be more reliable, whereas the cost of the loop remains substantial. Each question still requires repeated turns of planning, coding, and revision, and in our measurements sequential decoding across these turns accounts for most of the time per question. These observations suggest that the main limitation shifts from reliability on small models toward latency on larger ones.",
+   "We analyze multi-step spatial agents across model scales and find that small VLMs suffer from unrecovered execution errors and repeated perception, whereas on larger VLMs multi-turn decoding accounts for most of the latency."
+  ],
+  "exp": [
+   "None of the spatially fine-tuned expert models or training-based tool-use agents, even with larger backbones, surpasses the 4B base model in average accuracy, suggesting that spatial fine-tuning or learned tool policies on small-to-medium backbones may generalize less consistently across diverse benchmarks than providing explicit geometric evidence at inference time.",
+   "SpatialPaw improves substantially over both base models, remains competitive with SpatialClaw on Qwen3.8-27B, and surpasses it in average accuracy on Qwen3.8-Flash-Next, while substantially cutting inference latency on both backbones largely by avoiding multi-turn decoding."
+  ]
  }
 }

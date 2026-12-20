@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视频帧变化检测",
-  "core": "StreamDelta 使用增量视觉编码器仅对变化区域重新计算，语言模型仅添加变化的视觉令牌",
-  "gain": "提高3.2倍的视频吞吐量",
-  "kind": "新方法"
+  "task": "视频问答",
+  "core": "StreamDelta系统通过检测像素级变化，仅更新受影响的ViT区域并仅在全帧多模态位置添加变化的tokens，从而减少冗余工作",
+  "gain": "视频通过率提高3.2倍，准确率不变，四个基准中与第五个基准误差在1.5%以内",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Token dropping and feature caching remove part of this work, but both still pay a fixed amount of computation for every frame."
@@ -84,5 +84,54 @@
    "https://arxiv.org/html/2612.28013v1/fig0_teaser.png"
   ],
   "cap_zh": "仅计算发生了变化的内容。全量重计算（顶部）编码并追加每一秒管路中的所有897个令牌；StreamDelta（底部）仅重计算并追加发生变化的令牌（橙色）。管路上方的缓存数字：每个管路追加的令牌数。时间：148个监控视频的中位数（Qwen3.5-4B，H100）。"
+ },
+ "aid": "2612.28013",
+ "story": {
+  "task": "视频问答",
+  "what": "StreamDelta系统通过检测像素级变化，仅更新受影响的ViT区域并仅在全帧多模态位置添加变化的tokens，从而减少冗余工作",
+  "claim": "作者认为StreamDelta显著降低了视频问答LMM的计算成本",
+  "prior": "现有方法如Differential Token Drop (DTD)和ViT特征缓存仅减少部分冗余工作，但固定成本不变",
+  "gap": "现有方法无法有效减少随着场景变安静而累积的变化，StreamDelta通过像素级检测解决了这一问题",
+  "kind": "分析研究",
+  "hook": "仅计算变化，大幅提高实时视频流处理能力",
+  "how": [
+   {
+    "h": "检测",
+    "d": "使用像素空间检测器找出变化区域"
+   },
+   {
+    "h": "编码",
+    "d": "仅重新计算变化区域的ViT，使用缓存的键值对"
+   },
+   {
+    "h": "模型",
+    "d": "仅在全帧位置添加变化的tokens"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3.5-4B",
+    "d": "视频通过率提高3.2倍，准确率不变，四个基准中与第五个基准误差在1.5%以内"
+   },
+   {
+    "h": "H100",
+    "d": "单H100 GPU可支持64实时流，而26个流则需要两个H100，性能提升显著"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video LLMs are increasingly deployed as always-on assistants that watch security cameras, hospital monitors, a user’s screen, or a robot’s work cell, and answer questions about what happened at any moment. Streaming video LLMs serve this setting by ingesting the video incrementally. Each one-second clip, which we call a tube, is encoded by the vision transformer (ViT), and its visual tokens are prefilled into the KV cache of the language model, so that a question can be answered from the cached state without reprocessing the past.",
+   "Existing methods remove part of this redundant work. The differential token drop (DTD) of TimeChat-Online discards visual tokens that resemble the previous frame before prefill, which removes most of the LLM work on static video. ViT feature caching reuses encoder work for tokens that look similar in feature space. Both keep a fixed cost per tube. DTD still runs the full ViT on every tube, which caps its gain at 1.5–1.7 ×in our executor, and feature caching updates a fixed fraction of tokens or re-encodes a reference frame at fixed intervals, so neither becomes cheaper as the scene grows quieter. These methods also target window-attention ViTs and pure-attention LLMs, whereas current models pair all-global ViTs with hybrid LLMs that interleave linear attention (Gated DeltaNet) with full attention, and few of them report the wall-clock latency and streams per GPU that a deployment pays for.",
+   "We present StreamDelta, a training-free system that computes only what changes (Fig. 3). Change has to be measured in pixel space, because ViT features fluctuate even when the pixels are identical (Sec. 6.1); StreamDelta compares each region with its own reference frame, so that slow changes accumulate until they cross the threshold."
+  ],
+  "exp": [
+   "The per-video throughput gain has a median of 3.18 ×(sustainable rate 52 → 162 fps), and 145 of 148 videos gain at least 2 ×.",
+   "The gain falls as the fraction of tokens sent grows, from 3.32 ×on the quietest videos to 1.90 ×above 0.3.",
+   "The same curve continues on 32 videos of the other five scene types of Sec. 3 (Fig. 4, orange): screen recordings gain 2.29 ×, instructional video 1.38 ×, and movies 1.26 ×(medians), close to the bounds of Tab. 1, while egocentric and sports video, where nearly every unit changes, gain 1.04 ×and 1.02 ×.",
+   "Larger models gain more (3.53 ×on Qwen3.5-9B), because the per-token cost grows faster than the fixed cost.",
+   "The executor matters as much as the skipped work: the same computation gains 1.10 ×on the HF eager path, 2.99 ×with CUDA graphs, and 3.29 ×with fusion (Appendix J); a question then takes 7 ms to the first token and 6 ms per decoded token."
+  ]
  }
 }

@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉令牌修剪",
-  "core": "MIGPruner 用 VMIG 和 SEG 通过联合考虑视觉信息和剩余信息增益来动态调整样本级别的令牌预算和池分配",
-  "gain": "压缩设置下保持 96.1% 的性能，仅保留 32 个视觉令牌",
-  "kind": "新方法"
+  "core": "MIGPruner框架，通过适应性视觉令牌修剪减少冗余，通过语义涌现增强修剪",
+  "gain": "保留32个视觉令牌后，平均性能保持96.1%，相比未修剪模型提高2.5个百分点",
+  "kind": "分析研究"
  },
  "about": {
   "en": "To address these limitations, we propose MIGPruner, a training-free progressive visual token pruning framework guided by marginal information gain."
@@ -59,5 +59,49 @@
    "https://arxiv.org/html/2612.20431v1/Figure1.png"
   ],
   "cap_zh": "MIGPruner动机。(a) VMIG在LLM之前去除固有的视觉冗余，而SEG在语义出现之后去除任务无关的证据。(b) 视觉冗余在图像之间变化，需要针对样本的标记预算。(c) 相关查询语义在某个特征中间层变得可区分，表明应使用具有减少位置效应的语义感知修剪。"
+ },
+ "aid": "2612.20431",
+ "story": {
+  "task": "视觉令牌修剪",
+  "what": "MIGPruner框架，通过适应性视觉令牌修剪减少冗余，通过语义涌现增强修剪",
+  "claim": "作者认为MIGPruner解决了视觉冗余和语义涌现的双重问题",
+  "prior": "前人通常通过静态预算修剪视觉令牌，或在LLM内部进行任务感知修剪",
+  "gap": "静态预算无法适应视觉复杂度变化，而早期修剪可能丢弃任务相关的证据；内部修剪依赖于浅层注意力，当跨模态语义不足时效果不稳定",
+  "kind": "分析研究",
+  "hook": "适应性视觉令牌修剪，减少冗余并增强语义涌现",
+  "how": [
+   {
+    "h": "VMIG",
+    "d": "将令牌分为关键和非关键池，通过联合考虑关键性和边际信息增益来评分，使用剩余增益停止来适应性地确定样本级令牌预算和池分配"
+   },
+   {
+    "h": "SEG",
+    "d": "结合跨层注意力增加和语义涌现层的绝对注意力相关性，实现任务感知修剪，减少位置偏见"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LLaVA-1.5-7B",
+    "d": "保留32个视觉令牌后，平均性能保持96.1%，相比未修剪模型提高2.5个百分点"
+   },
+   {
+    "h": "TextVQA",
+    "d": "在32个令牌下，性能保留95.2%，相比未修剪模型提高2.5个百分点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal Large Language Models (MLLMs) have achieved strong performance across visual question answering and document understanding by jointly processing textual instructions with hundreds or thousands of visual tokens. Although dense visual sequences preserve fine-grained evidence, they substantially increase prefill latency, attention computation, and KV-cache memory. Visual token pruning has therefore emerged as a practical solution for efficient MLLM inference.",
+   "Existing methods prune visual tokens either before or within the LLM, creating a trade-off between computational efficiency and semantic reliability. Pre-LLM pruning reduces computation across all LLM layers, yet static budgets ignore variations in visual complexity while task relevance is not yet fully observable from visual features alone. Aggressive early pruning can thus irreversibly discard evidence needed later. In-LLM pruning can leverage query-conditioned attention, but is often applied in shallow layers to maximize savings, where cross-modal semantics remain underdeveloped and last-token attention suffers from positional bias. Delaying pruning yields cleaner semantic signals, but leaves much of the early prefill cost intact. Consequently, Pre-LLM and In-LLM pruning play complementary roles: the former should remove intrinsic visual redundancy, whereas the latter should refine retained tokens once task semantics are sufficiently formed.",
+   "Recent dual-stage methods support pairing early visual compaction with later semantic refinement. However, two questions remain underexplored: how many visual tokens should be retained before the LLM, and when should task-aware pruning occur inside the LLM? Our observations in Figure 11 offer clear guidance."
+  ],
+  "exp": [
+   "In Stage 2 (SEG), K_2 denotes the post-SEG retention budget matched to baseline budgets, and deferred semantic contraction later reduces the sequence to K_2/2.",
+   "As shown in Table 1, MIGPruner achieves the highest average performance across all token budgets, retaining 98.4%, 97.2%, and 96.1% of the unpruned performance with 128, 64, and 32 tokens and outperforming the strongest baselines by 0.4, 1.1, and 2.5 percentage points, respectively.",
+   "MIGPruner preserves 98.0% and 95.2% of the unpruned performance at 320 and 160 tokens, respectively, with notable gains on MME and TextVQA, confirming its effectiveness on variable-length, high-resolution inputs.",
+   "Table 4: Ablation of VMIG at K_2=32, evaluating adaptive stopping (Adapt.), pool partitioning (Split), saliency (Sal.), and marginal gain (MG)."
+  ]
  }
 }

@@ -8,9 +8,9 @@
  "at": "2026-12-17",
  "gist": {
   "task": "图像目标导航",
-  "core": "LARO 使用一个潜世界模型指导轨迹生成和实时评估候选方案",
-  "gain": "1.13/0.33 macro ATE/RPE，41.5% 模拟，86.7% 零样本四足成功率",
-  "kind": "新方法"
+  "core": "LARO模型，结合实时控制和前向规划，解决视觉导航中的实时性和预见性问题",
+  "gain": "在K=16时，LA融合和RO选择分别将规划误差降低了10.2%和10.5%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose LARO (Look-Ahead and Roll-Out), a dual-mode world-action model that uses one latent world model to guide trajectory generation and evaluate candidates in real time."
@@ -72,5 +72,47 @@
    "https://arxiv.org/html/2612.26008v1/fig2_architecture.png"
   ],
   "cap_zh": "LARO 架构概览及其两阶段流水线。第一阶段在冻结的视觉主干上训练时空编码器和扩散策略，结合动作扩散、时间距离回归和仅训练的 VGGT 3D 降噪式蒸馏，构建紧凑的导航潜在空间。第二阶段冻结第一阶段编码器的副本，对静止的未来目标进行共训练共享的双模式世界模型（LA/RO）、逆动力学和投影 P，其中前瞻条件馈入分离的 LA 状态，并通过门控输入和交叉注意力将它们引入策略。在推理时，仅训练分支被移除，运行（a）视觉编码 → （b）LA 摘要和扩散融合 → （c）并行目标遮罩 RO 评分和排名。"
+ },
+ "aid": "2612.26008",
+ "story": {
+  "task": "图像目标导航",
+  "what": "LARO模型，结合实时控制和前向规划，解决视觉导航中的实时性和预见性问题",
+  "claim": "作者认为LARO解决了实时控制与视觉预见之间的平衡问题",
+  "prior": "前人通常使用端到端的视觉导航政策或生成式世界模型，前者缺乏动作验证，后者有高延迟",
+  "gap": "前人方法缺乏对动作后果的明确预见，特别是在视角变化大、地形复杂和交岔路口模糊的情况下",
+  "kind": "分析研究",
+  "hook": "LARO在多个真实机器人数据集上实现最低的宏观ATE和RPE",
+  "how": [
+   {
+    "h": "Look-Ahead",
+    "d": "预测目标条件下的未来状态，通过逆动力学解码草案，指导扩散采样和融合"
+   },
+   {
+    "h": "Roll-Out",
+    "d": "遮盖目标预测所有候选者的视觉结果，然后按与目标图像相似度排序"
+   }
+  ],
+  "proof": [
+   {
+    "h": "RECON",
+    "d": "在K=16时，LA融合和RO选择分别将规划误差降低了10.2%和10.5%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Image-goal visual navigation requires predicting safe, dynamically feasible local trajectories solely from onboard monocular RGB history observations and a target image, without pre-built metric maps or external localization. End-to-end visuomotor policies, such as GNM, ViNT, NoMaD, and NavDP, enable real-time control but lack explicit forward dynamics to anticipate action consequences, particularly under large viewpoint changes, complex terrain, and ambiguous intersections. Navigation world models, including NWM, OpenNWM, RAE-NWM, SkipWorld, and SWAM, introduce visual foresight by predicting future observations or latent representations. However, visual generation and trajectory optimization often incur substantial computational overhead. Balancing real-time responsiveness with visual foresight therefore remains a central challenge in visual navigation.",
+   "Modeling world dynamics in a compact latent space can substantially reduce the computational cost of future prediction by avoiding pixel-level reconstruction. In JEPA-style latent predictive architectures, jointly updating the target encoder can introduce representation collapse and target drift. Supervising with frozen general-purpose single-frame features preserves stationarity, but lacks explicit inter-frame ego-motion cues, 3D geometry, and traversability priors, while leaving an asymmetry between multi-frame roll-outs and single-frame goal matching. Constructing a compact, stationary latent space that captures navigation-relevant spatiotemporal and geometric information therefore remains challenging.",
+   "Furthermore, we adopt a two-stage training strategy to construct a compact, navigation-aligned latent space for efficient world modeling."
+  ],
+  "exp": [
+   "As shown in Table I, LARO achieves the lowest ATE and RPE on all four real-robot datasets, with macro averages of 1.125 and 0.328, respectively, outperforming end-to-end navigation policies, video and dense-feature world models, and compact latent world models.",
+   "Across the three datasets evaluated by SWAM, namely RECON, SCAND, and TartanDrive, LARO reduces mean ATE from 1.210 to 1.051 and mean RPE from 0.483 to 0.286.",
+   "VGGT distillation reduces Stage I ATE and RPE by 4.8% and 3.9%, respectively (Table II).",
+   "After Stage II co-training with the world model, the diffusion policy achieves a further 5.2% reduction in ATE and 5.5% in RPE even without additional conditioning at inference.",
+   "LA fusion reduces both errors relative to the sample mean at all five candidate budgets (Fig. 4).",
+   "At K=16, LA fusion and RO selection each reduce planning errors and work best together."
+  ]
  }
 }

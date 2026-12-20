@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单图像无模态场景重建",
-  "core": "ReGIC 使用 RGG 和 TRIC 方法结合 3D 对象生成和单目几何估计模型的先验知识",
-  "gain": "",
-  "kind": "新方法"
+  "task": "单图像场景重建",
+  "core": "ReGIC框架，结合3D对象生成和单目几何估计模型的互补先验，用于完成物体形状和场景几何的精炼",
+  "gain": "ReGIC提高了几何准确性和稳定性，IoU从88.56%提高到97.31%，稳定性从84.48%提高到97.31%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce ReGIC, a training-free framework that combines complementary priors from pretrained 3D object generation and monocular geometry estimation models."
@@ -72,5 +72,52 @@
    "en": "Figure K illustrates a limitation inherited from 2D image completion. In the SPIn-NeRF example, the completed background foliage overlaps a region of the bench visible in the input, introducing an occlusion inconsistency after assembly. TRIC aligns persistent content across layers, while RGG constrains object geometry using the reconstructed context. Neither explicitly verifies that newly completed background content is compatible with the 3D occupancy of removed objects.",
    "zh": "图K展示了从2D图像补全中继承的一个局限性。在SPIn-NeRF的例子中，完成的背景植被重叠了输入中可见的凳子区域，组装后引入了遮挡不一致。TRIC在层间保持持久内容，而RGG使用重建的上下文来约束物体几何形状。但两者都没有明确验证新完成的背景内容是否与移除物体的3D occupancy兼容。"
   }
- ]
+ ],
+ "aid": "2612.07983",
+ "story": {
+  "task": "单图像场景重建",
+  "what": "ReGIC框架，结合3D对象生成和单目几何估计模型的互补先验，用于完成物体形状和场景几何的精炼",
+  "claim": "作者认为ReGIC解决了几何兼容性问题，通过引导几何精炼和约束物体再生",
+  "prior": "独立生成物体形状和后续对场景进行对齐，但相对几何与支撑表面不兼容，单目估计可能错误地表示部分遮挡物体的相对结构",
+  "gap": "前人方法无法解决几何兼容性问题，且单目估计的场景几何也存在不一致",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "RGG",
+    "d": "使用物体相对深度优化冻结场景精炼器的图像特征，精炼后的几何引导物体在场景中再生"
+   },
+   {
+    "h": "TRIC",
+    "d": "通过表面持久性路由同一视图图像中的对应标记，减少共享表面的不一致，在每个图像上进行一次标量对齐"
+   }
+  ],
+  "proof": [
+   {
+    "h": "80 3D-FRONT场景",
+    "d": "ReGIC提高了几何准确性和稳定性，IoU从88.56%提高到97.31%，稳定性从84.48%提高到97.31%"
+   },
+   {
+    "h": "AI生成场景和捕捉场景",
+    "d": "在每个场景集上，ReGIC在七个方法中实现了最高的平均源视图IoU和物理稳定性"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Reconstructing an amodal 3D scene from a single image requires completing occluded objects and hidden scene surfaces while preserving observed appearance and spatial relationships. For scene editing and physical interaction, completed objects must also fit their reconstructed surroundings. A chair may look correct from the input view yet float above the floor or intersect it in 3D. We target object-decomposed reconstructions with geometrically compatible object meshes and surrounding scene geometry.",
+   "Pretrained 3D object generation models and monocular geometry estimation models provide complementary priors for this task. The former synthesize complete object shapes, while the latter recover visible scene geometry and spatial layout. A common compositional strategy generates objects independently and subsequently aligns them with the reconstructed scene. However, when the relative geometry of object parts is incompatible with supporting surfaces, a single pose-and-scale transform cannot generally resolve the mismatch. The scene geometry is also imperfect: we empirically observe inconsistent relative depths across visible parts of partially occluded objects. Using these estimates as fixed constraints can propagate their errors into the generated shapes. These limitations motivate refining both object shapes and scene geometry.",
+   "We introduce ReGIC (Reciprocal Geometry Guidance with Image-Layer Coupling), a training-free framework that combines these complementary priors through two core components: RGG (Reciprocal Geometry Guidance) and TRIC (Token Routing for Image-Layer Coupling). TRIC improves geometric agreement across image layers, providing a common scene reference for RGG."
+  ],
+  "exp": [
+   "With native inputs, adapted Pixal3D gives the closest baseline silhouettes, while I-Scene achieves the best baseline F@5cm.",
+   "ReGIC uses the same frozen object generator and completed layers as adapted Pixal3D, yet improves source-view IoU from 88.56% to 97.31% and F@5cm from 61.22% to 74.38%.",
+   "TRIC reduces disagreement on surfaces shared across layers (Table 3).",
+   "With TRIC held fixed, incorporating object priors into scene refinement further improves F@5cm over one-way guidance (Table 2).",
+   "The full model leads all five metrics in Table 2, reducing CD from 5.26 to 4.57 cm and increasing F@5cm from 70.47% to 74.38% over independent inference.",
+   "Reciprocal guidance reduces mean collision from 2.71% to 0.63%.",
+   "TRIC reduces FoV disagreement from 2.585circ to 0.250circ and shared-surface error from 0.0132 to 0.0025, corresponding to reductions of approximately 90% and 81%."
+  ]
+ }
 }

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分割",
-  "core": "Qwen-Image-2.1 用单个共享低秩适配器适应多个任务",
-  "gain": "几何学习早于绝对尺度",
+  "task": "视觉感知",
+  "core": "开放框架，将7B扩散生成器转换为一个指令驱动的模型，用于多种视觉任务",
+  "gain": "验证几何学习早于绝对尺度的确定，以及未对齐的$δ_1$在训练过程中保持在0.89-0.93之间",
   "kind": "分析研究"
  },
  "about": {
@@ -67,5 +67,52 @@
    "https://arxiv.org/html/2611.28489v1/fig1_overview_v7.png"
   ],
   "cap_zh": "Open Vision Banana概览。源图像x和任务指令p_q条件化一个冻结的生成主干（所有实验中均为Qwen-Image-2.1；主干是一个配置选择），该主干携带一个共享于所有任务的新初始化的秩64LoRA适配器delta。源图像作为视觉标记和参考潜在量输入，指令作为文本条件输入，目标潜在量则在50步扩散过程中生成。生成的RGB图像hatr_q由一个参数自由解码器D_q转换为结构化预测haty_q：度量深度、类别ID图、实例掩膜或二值掩膜。底部：任务合同将编码器、指令和解码器绑定到一个规格中，并在训练前进行验证。场景是一个渲染的插图；其RGB瓷砖由合同编码器从精确注释生成，而非模型预测。"
+ },
+ "aid": "2611.28489",
+ "story": {
+  "task": "视觉感知",
+  "what": "开放框架，将7B扩散生成器转换为一个指令驱动的模型，用于多种视觉任务",
+  "claim": "作者认为，指令驱动的生成器可以实现统一的视觉感知",
+  "prior": "前人通常使用闭合的图像生成器，通过指令来生成视觉输出",
+  "gap": "前人方法在处理几何和绝对尺度时存在特定的局限性",
+  "kind": "分析研究",
+  "hook": "指令驱动的生成器可以实现统一的视觉感知，但存在特定的局限性",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "使用单个共享低秩适配器，将RGB编码器、指令和解码器的规格共享并检查"
+   },
+   {
+    "h": "训练",
+    "d": "通过42个外部评估的检查点、两个100k更新的运行、六次精确权重空间合并和八次控制的较短运行来研究"
+   },
+   {
+    "h": "验证",
+    "d": "验证几何学习早于绝对尺度的确定，以及未对齐的$δ_1$在训练过程中保持在0.89-0.93之间，而未对齐的$δ_1$在0.11到0.50之间波动"
+   }
+  ],
+  "proof": [
+   {
+    "h": "NYUv2",
+    "d": "验证几何学习早于绝对尺度的确定，以及未对齐的$δ_1$在训练过程中保持在0.89-0.93之间，而未对齐的$δ_1$在0.11到0.50之间波动"
+   },
+   {
+    "h": "Cityscapes",
+    "d": "验证验证流损失与Cityscapes准确度之间的负相关性，Spearman $ρ\rightarrow-0.9$"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Can one image generator, guided only by a task instruction, see depth, classes, instances, and referred objects? Generative pretraining makes this plausible: to synthesize realistic scenes, a generator must model appearance, object structure, and spatial layout. Marigold showed that a diffusion prior transfers to monocular depth, and Vision Banana went much further: it paints segmentation, depth, and normals as RGB images, instruction-tunes an image generator on them, and reports results on par with specialist models while preserving image synthesis. Image generation may thus become a general interface for perception.",
+   "The evidence for this paradigm, however, rests on a closed generator (Nano Banana Pro) trained on in-house data, with neither weights nor evaluation tools released. Two questions are therefore open: does the paradigm carry over to open generators, and, if it falls short, where exactly does it fail, and why? We argue that the second question is the more useful one. A reproduction that matches a number tells the community little; a measured account of the failure modes tells the next model what to fix.",
+   "We address both with Open Vision Banana (OVB) (Figure 1), an open, independent framework that realizes the paradigm on Qwen-Image-2.1—a unified generation-and-editing model whose 7B diffusion transformer is conditioned by a frozen 8B vision-language encoder—using public data. Building it first exposes an engineering obstacle that silently breaks generative perception: RGB is only a carrier, and a prediction is meaningful only if the target encoder, the instruction, and the decoder agree on units, color codes, and mask conventions. When they disagree, the training loss still decreases while the decoded predictions fail as a whole."
+  ],
+  "exp": [
+   "Continued adaptation substantially improves unaligned NYUv2 delta_1, from 0.278 at initialization to 0.407 at 17.5k updates and 0.497 at 100k updates.",
+   "This improvement is accompanied by a decline in Cityscapes mIoU, from 0.386 to 0.355 and 0.298, respectively.",
+   "Depth gains are themselves dataset-dependent: the final checkpoint achieves the highest unaligned scores among the reported OVB models on NYUv2 and DIODE-Indoor, whereas the initialization remains strongest on ETH3D."
+  ]
  }
 }

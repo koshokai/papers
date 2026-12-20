@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "UniVIA 使用异步分叉机制，将感知和生成分离在执行状态中",
-  "gain": "",
+  "task": "视频理解与互动",
+  "core": "UniVIA提出了一种统一的视频智能架构，用于离线视频理解与全双工流式互动",
+  "gain": "8B模型在所有可比流式指标上均优于其基VLM，8个指标中8个优于基VLM，9B模型在七个任务中优于开源模型",
   "kind": "分析研究"
  },
  "about": {
@@ -67,5 +67,48 @@
    "https://arxiv.org/html/2612.24193v1/univia_overview.png"
   ],
   "cap_zh": "UniVIA概述。离线训练、在线训练和流式推理共享一个VLM，参数为theta；〈sr〉和〈R〉分别表示沉默和响应控制标记。(a) 离线QVA：问题在完整视频V之前出现，监督完整的答案A，不使用时间标记。(b) 在线响应结束：每个样本在Q_2（619秒，Q_1待处理）的触发点结束，监督从Q_2到达〈R〉期间的控制决策，同时监督完整的答案A_2。(c) 分叉和提交推理：触发〈R〉标记，从固定快照S_t fork出一个子进程来解码A_2，而父进程继续感知接下来的帧（t+1），然后在下一个帧（t+2）之前提交完成的答案M_2。"
+ },
+ "aid": "2612.24193",
+ "story": {
+  "task": "视频理解与互动",
+  "what": "UniVIA提出了一种统一的视频智能架构，用于离线视频理解与全双工流式互动",
+  "claim": "作者认为，通过分离持久的感知父进程与共享KV页面上的并发回答生成子进程，可以保持完整的自回归回答而不阻塞新帧",
+  "prior": "现有方法要么阻塞直到答案结束再读取后续帧，要么交替帧与答案片段以保持观看",
+  "gap": "前人方法要么在生成过程中阻塞新帧，要么交替帧与答案片段，导致无法保持完整的回答监督",
+  "kind": "分析研究",
+  "hook": "异步fork机制保持感知延迟在63-94ms内",
+  "how": [
+   {
+    "h": "fork",
+    "d": "异步fork机制保持父进程持续观看新帧，子进程在共享KV页面上解码固定因果快照以生成完整答案"
+   },
+   {
+    "h": "commit",
+    "d": "子进程将解码的答案提交回内存，保持完整的回答生成"
+   },
+   {
+    "h": "training",
+    "d": "响应结束的训练与问题优先的离线序列化(QVA)以及段平衡聚焦损失(SBFL)监督触发间隔"
+   }
+  ],
+  "proof": [
+   {
+    "h": "StreamingBench",
+    "d": "8B模型在所有可比流式指标上均优于其基VLM，8个指标中8个优于基VLM，9B模型在七个任务中优于开源模型"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) excel at offline video understanding, where the full video precedes a complete response. Interactive video assistants face a different regime: frames arrive continuously, and the model must decide when accumulated visual evidence warrants a response. Both settings share the same goal of visual comprehension, yet streaming adds two coupled demands: deciding when to respond from a partial prefix, and continuing to perceive incoming frames while answering.",
+   "Existing systems diverge on frames that arrive during generation (Figure 1). Blocking pipelines finish the current answer before reading subsequent frames, preserving complete-answer supervision but stalling perception and later triggers. Interleaved methods alternate incoming frames with answer chunks to keep watching, yet splitting each answer across steps disrupts turn boundaries and breaks compatibility with offline complete-answer training. Because both place perception and generation inside one evolving sequence, they force a trade-off between uninterrupted perception and complete-answer supervision. Multi-model systems avoid this conflict with separate modules, but splitting parameters prevents offline understanding from directly transferring to online timing and answering. Resolving this tension requires one shared VLM whose execution state decouples perception from generation.",
+   "Achieving this unification requires both training and data to respect the same snapshot boundary."
+  ],
+  "exp": [
+   "Over its Qwen3-VL-8B-Instruct base, UniVIA (Qwen3-VL-8B) improves every evaluated metric by +8.8 to +30.0 points, outperforms all open-source baselines on six of the ten tasks, and ties AURA on BT.",
+   "Compared with JoyAI-VL-Interaction, UniVIA (Qwen3-VL-8B) improves PA and PO by 38.0 and 24.8 percentage points (51.5 vs. 13.5 and 64.4 vs. 39.6), and the backward tasks SQA and BT by 6.4 and 7.1 points.",
+   "Relative to its Qwen3-VL-8B-Instruct base, UniVIA (Qwen3-VL-8B) improves on eight of the eleven metrics, including VideoMME without and with subtitles ( +1.2 and +0.6), VideoMME-v2 accuracy ( +4.8), VideoMMMU perception ( +8.0), and TimeLens QVHighlights ( +6.1 mIoU), while trailing on LVBench ( -0.9), TimeLens Charades ( -1.8), and VideoMMMU comprehension ( -6.7)."
+  ]
  }
 }

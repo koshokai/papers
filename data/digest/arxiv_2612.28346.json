@@ -8,9 +8,9 @@
  "at": "2026-12-18",
  "gist": {
   "task": "图像问答",
-  "core": "PeekTok 用预编码嵌套标记法将混合尺度的正方形块打包到静态批次中",
-  "gain": "26.8 倍更快",
-  "kind": "新方法"
+  "core": "PeekTok通过预编码嵌套标记化方法，解决了高分辨率Transformer在预填充和内存限制上的问题",
+  "gain": "在K=64时，PeekTok比Point-RoPE节省75%的分割标记，提高5倍速度",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce PeekTok, a pre-encoder nested tokenizer that separates where to look from how to spend tokens, packing mixed-scale square tiles into static batches."
@@ -74,5 +74,46 @@
    "https://arxiv.org/html/2612.28346v1/fig1_hero.png"
   ],
   "cap_zh": "PeekTok 在小裁剪块、稀疏4K场景和冻结的Qwen2.5-VL-7B密集页面上适应预编码标记化。(a) 上图：细小正方形瓷砖覆盖粗大的父级，每次覆盖一个父级。下图：小裁剪块在原生像素间距（左）停止；高对比度到噪声比（CNR>tau）时，当查询变化28px瓷砖从帆船变为独木舟（中）；在密集文本时，低对比度（CNR≤tau）瓷砖回落到一个56px的均匀网格（右，3倍放大）。(b) 单GPU延迟与准确性（表2A-2B）：在V*Bench上，PT-4K（L=4弹性，76.4%，378ms）在统计上与16.4k -token Dense-3584（79.1%，10.1s；p=0.47）并列，26.8倍更快；在DocVQA上，修剪器被ViT预填充墙拖后，而PeekTok达到85.2%的零样本（86.1%加上+110-QA，参见4.2节）。"
+ },
+ "aid": "2612.28346",
+ "story": {
+  "task": "图像问答",
+  "what": "PeekTok通过预编码嵌套标记化方法，解决了高分辨率Transformer在预填充和内存限制上的问题",
+  "claim": "作者认为PeekTok解决了高分辨率Transformer在预填充和内存限制上的问题",
+  "prior": "现有方法要么在密集层运行前就修剪掉太多信息，要么盲目地分割标记，导致信息丢失或模糊",
+  "gap": "前人方法要么在密集层运行前就修剪掉太多信息，要么盲目地分割标记，导致信息丢失或模糊",
+  "kind": "分析研究",
+  "hook": "轻量级粗略扫描结合参数自由的分区规则和选择法则",
+  "how": [
+   {
+    "h": "粗略扫描",
+    "d": "轻量级粗略扫描阶段识别细节关键位置"
+   },
+   {
+    "h": "分区",
+    "d": "参数自由的分区规则将混合尺度的方形瓷砖打包成静态批次"
+   },
+   {
+    "h": "选择法则",
+    "d": "分析对比度与噪声法则选择模式和预算"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Oxford-IIIT Pet",
+    "d": "在K=64时，PeekTok比Point-RoPE节省75%的分割标记，提高5倍速度"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A 4K street photo often hides its answer on one distant road sign, yet a Vision Transformer (ViT) spends equal compute on empty sky. Scanned forms, long waveforms, and 3D medical scans hit the same wall: uniform patch grids grow quadratically in 2D and cubically in 3D until encoder prefill dominates latency and GPU memory (Wang et al., 2024; Bai et al., 2025). Existing token reducers force an awkward choice (Table 1). Post-encoder, intra-ViT, and in-LLM methods (Bolya et al., 2023; Chen et al., 2024; Yang et al., 2025; Alvar et al., 2025) prune too late: running dense layers first still hits high-resolution memory limits, stalls batch serving, and drops tokens that follow-up turns need. Pre-encoder shortcuts skip dense prefill, but split too blind: thumbnails blur tiny text, pixel entropy (Choudhury et al., 2026) chases water or foliage, and multi-crop search (Wu & Xie, 2024; Li et al., 2025b) runs sequential passes one image at a time.",
+   "Why does an adaptive tokenizer shine on one benchmark and fail on the next? Deciding how to tokenize an input before the encoder runs comes down to three physical properties behind any single-turn query:"
+  ],
+  "exp": [
+   "At K=64 ( 3 seeds), Scale-M-RoPE beats s_min Point-RoPE on every seed ( [0.1256,0.1320] vs. [0.1430,0.1531]), confirming footprint damping suppresses high-frequency phase aliasing across 5 octaves.",
+   "2D Oxford-IIIT Pet ( 2562, b=4, official trainval 3,680 / test 512 -cap, 3 -class trimap: bg, body, official boundary) and PDEBench (Takamoto et al., 2022) ( 1282→2562 out-of-distribution [OOD]): Thin object boundaries force disjoint quadtrees at K=64 to waste 75% of split tokens off-contour ( 0.71% Boundary Dice), whereas +1 -token nested overlays beat Disjoint K=127 at half the budget."
+  ]
  }
 }

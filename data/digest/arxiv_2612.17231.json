@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "工具调用计划",
-  "core": "JEV 用 Qwen3-4B 写 IR，再用 JEV 筛选计划和步骤",
-  "gain": "9.5x 更少的调用，11.7% 更少的伤害，2.9x 更高的帮助比",
+  "task": "工具调用代理",
+  "core": "轻量级验证器架构，用于在主LLM调用前检查计划，从而降低验证成本",
+  "gain": "4B规划器与GPT-4o+o3-mini审查器相比，相关性为91.2 vs 91.8，且高于GPT-4o单独的90.9",
   "kind": "新方法"
  },
  "about": {
@@ -66,5 +66,55 @@
    "https://arxiv.org/html/2612.17231v1/figure/jev.png"
   ],
   "cap_zh": "JEV 架构；如果自信则执行波浪操作，否则将其传递给一个更强的 LLM 以重新规划节点。"
+ },
+ "aid": "2612.17231",
+ "story": {
+  "task": "工具调用代理",
+  "what": "轻量级验证器架构，用于在主LLM调用前检查计划，从而降低验证成本",
+  "claim": "作者认为轻量验证器可以确保计划的确定性，同时显著减少验证调用",
+  "prior": "现有工作依赖于大型审查模型，或使用图结构和搜索方法来结构化问题",
+  "gap": "现有方法成本高昂且不可预测，因为审查模型可能会误判",
+  "kind": "新方法",
+  "hook": "轻量验证器使小型规划器能与大型审查器竞争，且具有更低的成本",
+  "how": [
+   {
+    "h": "IR生成",
+    "d": "生成包含明确数据引用、返回类型和安全/危险标签的类型化中间表示"
+   },
+   {
+    "h": "验证",
+    "d": "使用固定阈值的决策验证器来筛选计划并在执行后每步后进行验证"
+   },
+   {
+    "h": "编辑和裁判",
+    "d": "仅在验证器标记问题或编辑器需要时运行大型编辑器和裁判"
+   }
+  ],
+  "proof": [
+   {
+    "h": "BFCL Non-Live",
+    "d": "4B规划器与GPT-4o+o3-mini审查器相比，相关性为91.2 vs 91.8，且高于GPT-4o单独的90.9，使用9.5倍更少的审查调用"
+   },
+   {
+    "h": "BFCL Non-Live",
+    "d": "LoRA微调后相关性为94.9，类型化IR比图计划更少被审查器误判（帮助：伤害比9.1:1 vs 3.7:1）"
+   },
+   {
+    "h": "TaskBench",
+    "d": "在TaskBench上，类型化计划与大型审查器匹配，且具有更高的帮助：伤害比"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Tool-calling agents are language models that plan and issue calls to external tools and APIs, and agentic systems built on them are increasingly how LLMs do real work: booking, searching, editing records and running workflows. They are needed because a model alone cannot reach live data or change the world, and because tool calls have side effects, a wrong plan costs more than a wrong sentence. The idea grew in steps. Chain-of-thought prompting showed that models reason better when they write out intermediate steps, ReAct interleaved that reasoning with actions and observations, and LLMCompiler turned the steps into a dependency-aware plan that can run in parallel."
+  ],
+  "exp": [
+   "With a 27B planner we beat GPT-4o + GNNVerifier on HuggingFace (53.4 vs. 43.8) and Multimedia (66.8 vs. 58.6), with higher link F1 in both, and trail on DailyLife (68.2 vs. 78.8).",
+   "The 4B planner also beats it on HuggingFace (51.4) and Multimedia (64.2).",
+   "On UltraTool we reach 52.0 against 42.8, but our planner sees 3 retrieved examples while the paper’s Direct baseline sees one fixed example, and the 27B runs crash on 12–13 tasks when the 260-tool catalogue plus the editor prompt exceeds the 16k context; these count as failures.",
+   "With the hosted JEV, the 27B pipeline beats the GPT-4o base agent in all three domains and the paper’s reviewer rows on airline and retail, but trails on telecom (50.0 vs. 64.0), where the agent must guide the user through device troubleshooting."
+  ]
  }
 }

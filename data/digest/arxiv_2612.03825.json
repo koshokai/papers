@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D场景分割",
-  "core": "Fovea3D 用条件指令估计区域相关性，再通过 Hilbert 曲线合并超点，调整场景标记的空间范围",
-  "gain": "在固定标记预算下，Fovea3D 保留更多指令相关场景信息，预算越小效果越明显",
-  "kind": "分析研究"
+  "task": "3D场景理解",
+  "core": "Fovea3D，一种基于指令的场景标记方法，用于在有限的场景标记数量内保留相关区域的细节",
+  "gain": "Fovea3D在mIoU上提高了2.0点，显著优于3D-LLaVA和NDTok3D",
+  "kind": "新方法"
  },
  "about": {
   "en": "Inspired by foveal vision, we introduce Fovea3D, an instruction-conditioned scene tokenizer that preserves fine detail in relevant regions while retaining the surrounding scene as coarse context."
@@ -76,5 +76,55 @@
    "https://arxiv.org/html/2612.03825v1/fovea_method_v7.png"
   ],
   "cap_zh": "Fovea3D的架构。(a) 推理。调整：一个调整流读取冻结的多尺度3D特征、指令T和一个可选的视觉提示V来预测超点相关性psi。调整分配：相关性和覆盖率n/N形成分配质量mu，而整个超点希尔伯特合并构建K个场景标记。解码：大语言模型生成一个响应或一个[SEG]标记，其隐藏状态查询冻结的掩码解码器来预测分割掩码。(b) 训练。(i) 相关性地基将每个阶段的相关性与目标nu对齐，(ii) 注意力地基将LLM注意力r与当前分区Gamma中的目标标记tau对齐。"
+ },
+ "aid": "2612.03825",
+ "story": {
+  "task": "3D场景理解",
+  "what": "Fovea3D，一种基于指令的场景标记方法，用于在有限的场景标记数量内保留相关区域的细节",
+  "claim": "作者认为，3D场景理解中的细节分配应根据指令动态调整",
+  "prior": "现有方法在标记之前就固定了细节分配，不考虑指令需求",
+  "gap": "现有方法在指令条件下的细节分配不准确，导致相关区域细节丢失",
+  "kind": "新方法",
+  "hook": "指令驱动的场景标记",
+  "how": [
+   {
+    "h": "指令估计",
+    "d": "通过预测每个超级点的区域相关性，结合多尺度3D特征，指导合并超级点的过程"
+   },
+   {
+    "h": "合并超级点",
+    "d": "使用Hilbert曲线将相关性与覆盖范围映射到固定预算分区"
+   },
+   {
+    "h": "注意力引导",
+    "d": "通过监督最终相关性和早期阶段的注意力，提高ScanRefer和Multi3DRefer的mIoU"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ScanRefer",
+    "d": "Fovea3D在mIoU上提高了2.0点，显著优于3D-LLaVA和NDTok3D"
+   },
+   {
+    "h": "ScanQA",
+    "d": "Fovea3D在CIDEr和EM上分别提高了3.9和0.4点，显著优于3D-LLaVA"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "The detail needed to understand a 3D scene depends on the instruction. As shown in Fig. 1 (left), answering “What color is the base of the teal desk chair?” requires fine detail on one part of a chair, and some context on other candidate chairs in the scene. In contrast, answering “What is on the desk next to the bookshelf?” requires not only detail on the candidate desk, but also its spatial context. Yet a 3D large multimodal model (LMM) must serve every instruction from one compact scene representation. For point clouds, this means downsampling dense features to a fixed number of scene tokens or selecting a subset. This budget raises a central question: where should the representation preserve detail for the current instruction?",
+   "Existing scene tokenizers fix this allocation before reading the instruction: objectness or geometry decides which regions keep detail, regardless of the instruction. Even when Q-Former queries bring in the instruction after the tokenizer, each query pools the scene by soft attention, without explicit spatial support. Under a tight budget, such allocation can drop the target together with its context, and regions that are not object-like, such as the space between furniture, rarely keep detail. Language attention can reweight these tokens but cannot restore discarded or merged detail without additional tokens. A larger budget can mitigate the detail loss. For instance, our reproduced 3D-LLaVA rises from 40.4 ScanRefer mIoU with 16 tokens to 47.0 with 128 tokens (Fig. 1, right). However, the extra tokens add detail everywhere, not necessarily on the parts the instruction needs.",
+   "Prior instruction-conditioned approaches pool encoder features into latent queries via Q-Formers, prune uninformative tokens, or inject dense tokens in attended regions."
+  ],
+  "exp": [
+   "Fovea3D achieves the highest mIoU on both segmentation benchmarks (Tab. 1).",
+   "With the same Vicuna1.5-7B backbone, Fovea3D outperforms the reported 3D-LLaVA results by 5.4 and 10.0 mIoU points, respectively, and surpasses NDTok3D by 6.7 mIoU on Multi3DRefer.",
+   "Fovea3D achieves the strongest overall captioning results (Tab. 2), with our Qwen-based model reaching 81.6 Scan2Cap CIDEr and 81.2 Nr3D CIDEr while leading on Scan2Cap ROUGE-L and all four Nr3D metrics.",
+   "With Vicuna, Fovea3D achieves 96.5 ScanQA CIDEr and 54.9 SQA3D EM, exceeding the reported 3D-LLaVA scores by 3.9 and 0.4 points on ScanQA and SQA3D, respectively.",
+   "Supervising the final relevance and earlier stages with L_grd improves ScanRefer and Multi3DRefer mIoU by 2.0 and 1.1 points.",
+   "Attention grounding guides how the LLM uses the allocated tokens: L_attn improves ScanRefer mIoU by 0.8 points and Scan2Cap CIDEr by 1.9 points."
+  ]
  }
 }

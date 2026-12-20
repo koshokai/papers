@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像重建",
-  "core": "RegimeVGGT 采用分层压缩方法，针对不同层的功能角色进行冗余去除",
-  "gain": "6.7×速度提升",
+  "task": "3D场景重建",
+  "core": "RegimeVGGT，通过层间功能区分，减少VGGT的计算冗余",
+  "gain": "在匹配重建质量下，RegimeVGGT比优化过的VGGT*快6.7倍，证明了其有效性",
   "kind": "新方法"
  },
  "about": {
@@ -59,5 +59,50 @@
    "https://arxiv.org/html/2606.18439v2/overview.png"
   ],
   "cap_zh": "RegimeVGGT概述。VGGT的24个全局注意力层分为三部分：浅层（L1–L10）和深层（L19–L24）层的有效注意力等级低于中间层（L11–L18），其中跨视图对齐集中在中间层。这种分区配置了每块全局块中的两个无需训练的运算符：基于注意力引导的分段合并通过U形每段合并比率和段对齐索引缓存减少令牌数量，而选择性保护K/V下采样通过相位偏移的每帧网格、全密度参考帧锚点和未压缩的相机/注册令牌来稀疏化K/V。"
+ },
+ "aid": "2606.18439",
+ "story": {
+  "task": "3D场景重建",
+  "what": "RegimeVGGT，通过层间功能区分，减少VGGT的计算冗余",
+  "claim": "作者认为前人忽视了层间功能差异对压缩设计的影响",
+  "prior": "现有训练自由加速器利用token、帧或注意力冗余",
+  "gap": "VGGT的跨帧注意力限制了其可扩展性，且前人未充分考虑层间功能差异",
+  "kind": "新方法",
+  "hook": "通过层间功能区分，减少VGGT冗余",
+  "how": [
+   {
+    "h": "分层",
+    "d": "将24层划分为浅层、中层和深层，针对不同层的功能特性进行压缩"
+   },
+   {
+    "h": "分层",
+    "d": "浅层保护几何和边缘显著的token，中层保留跨帧空间覆盖和相机姿态估计关键路径"
+   },
+   {
+    "h": "分层",
+    "d": "深层通过相移空间网格、参考帧锚点和未压缩的相机/注册token保持跨帧空间覆盖"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ScanNet-50",
+    "d": "在匹配重建质量下，RegimeVGGT比优化过的VGGT*快6.7倍，证明了其有效性"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Recovering the 3D structure of a scene from multi-view images is fundamental to autonomous driving, robotics, and augmented reality, all of which demand efficient, end-to-end inference pipelines. Traditional multi-stage pipelines such as COLMAP involve feature matching, camera estimation, and dense reconstruction, with substantial computational demands at large scale. Recent feed-forward models, pioneered by DUSt3R and extended by subsequent works, regress dense 3D geometry directly from uncalibrated images using pairwise, parallel multi-view, or recurrent architectures.",
+   "Concurrent training-free accelerators reduce VGGT’s bottleneck along different axes: FastVGGT merges tokens uniformly across all 24 layers, while S-VGGT partitions frames into independent subscenes. AVGGT studies layer-wise redundancy in VGGT: it converts early global attention to per-frame mode and uniformly subsamples K/V on a spatial grid in the remaining layers. Yet two finer questions remain open: Q_1: How does VGGT’s aggregator partition along depth into functionally distinct regimes? Q_2: Within each such regime, how should its functional role and internal structure inform compression design?"
+  ],
+  "exp": [
+   "On 7 Scenes, RegimeVGGT achieves the fastest inference among the VGGT-based methods under both stride settings, reducing runtime to 13.9s at stride 3 and 3.0s at stride 10, while matching the best Accuracy and maintaining competitive Completeness and Normal Consistency.",
+   "At 1000 frames, RegimeVGGT reduces runtime to 71.5s, compared with 477.3s for VGGT∗ and 113.5s for FastVGGT, while keeping CD nearly unchanged.",
+   "RegimeVGGT matches FastVGGT in mean AUC@30 (90.9) while reducing total runtime from 242.2s to 111.0s.",
+   "It also improves over S-VGGT in both mean AUC@30 and runtime.",
+   "On these object-level sequences, RegimeVGGT achieves AUC@30 of 94.5, AUC@15 of 89.0, and AUC@5 of 67.4.",
+   "At 1000 frames, RegimeVGGT achieves the best results across all four pose metrics, while S-VGGT runs out of memory."
+  ]
  }
 }

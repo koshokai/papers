@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像匹配",
-  "core": "InCue 用内部线索和预测熵梯度优化视觉注意力",
-  "gain": "提升 8.9% 和 23.4%",
-  "kind": "新方法"
+  "task": "图像理解",
+  "core": "InCue框架利用模型内部注意力和预测熵梯度作为内部线索，优化测试时间偏移，引导注意力指向模型已知的区域",
+  "gain": "平均增益2.2%，最大增益8.9%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose InCue, a test-time framework that makes better use of this evidence without additional visual input."
@@ -79,5 +79,59 @@
    "https://arxiv.org/html/2611.31987v1/f1_ab_v16_panel.png"
   ],
   "cap_zh": "已有证据在模型中。(a)：重新编码下采样真值区域有助于；原始区域仅增加0.5%（V∗, Qwen2.5-VL-7B）。(b)：复制该区域缓存的令牌也有帮助（Visual Genome, LLaVA-1.5-7B）。橙色（a, b）：重新喂给的区域和令牌。(c)：将EGG的熵（顶部）替换为随机投影（底部）也能选择块（TextVQA, LLaVA-1.5-7B; V∗, 全部EGG, LLaVA-1.6-Mistral-7B）。"
+ },
+ "aid": "2611.31987",
+ "story": {
+  "task": "图像理解",
+  "what": "InCue框架利用模型内部注意力和预测熵梯度作为内部线索，优化测试时间偏移，引导注意力指向模型已知的区域",
+  "claim": "作者认为模型内部线索可以有效引导注意力，无需额外视觉输入",
+  "prior": "现有方法通过扩大选中的区域来提供更详细的信息，但InCue提出利用模型已有的线索进行优化",
+  "gap": "现有方法依赖于额外的视觉输入来提供细节，而InCue通过优化模型已有的线索来引导注意力",
+  "kind": "分析研究",
+  "hook": "利用已知线索优化注意力，无需额外视觉输入",
+  "how": [
+   {
+    "h": "读取内部线索",
+    "d": "读取模型的注意力和预测熵梯度"
+   },
+   {
+    "h": "耦合线索",
+    "d": "将注意力和预测熵梯度耦合成一个联合响应"
+   },
+   {
+    "h": "聚焦区域",
+    "d": "聚焦联合响应中的最强区域作为空间目标"
+   },
+   {
+    "h": "优化偏移",
+    "d": "更新偏移以引导注意力朝向目标"
+   }
+  ],
+  "proof": [
+   {
+    "h": "V∗",
+    "d": "平均增益2.2%，最大增益8.9%"
+   },
+   {
+    "h": "Qwen2.5-VL-7B",
+    "d": "平均增益4.7%，最大增益4.8%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A growing body of work observes that even when multimodal large language models (MLLMs) answer incorrectly, their internal cues, such as attention and gradient maps, may still point to the relevant region. However, pointing to the region only reveals where it is, whereas answering requires recognizing what it contains. Since the evidence is often small, its features at the limited input resolution of the vision encoder lack the fine-grained details needed for such recognition. Accordingly, a widely used family of inference-time methods adopts these cues to select the indicated region, crops and enlarges it from the original image, and re-presents it as an additional input to supply finer details.",
+   "However, re-presentation adds visual tokens to the input, and the crop isolates the region from the context some questions depend on. To investigate whether it is necessary, we first examine the source of its gain. If it came from the finer details, enlarging the same region from the downsampled image the model actually receives should help little, as upsampling only interpolates existing pixels. We therefore crop the ground-truth region from both the high-resolution original and the downsampled input, re-encode the two crops at the same resolution, and append their tokens to the image tokens. Both crops bring large gains on V∗ (Fig. 1a), with the original crop only 0.5% above the downsampled one. Much of the gain of re-presentation thus requires no new detail.",
+   "Steering the attention requires a spatial target; a natural source is the internal cues existing methods use to select regions. Among them, Entropy-Gradient Grounding (EGG) backpropagates the predictive entropy, a scalar measure of uncertainty, to reveal its sensitivity to each position."
+  ],
+  "exp": [
+   "For a fair comparison, Tab. 1 reports every method at the best setting and step we ran; with one fixed setting per method instead (InCue: one step size per base model and K=6 steps everywhere), InCue still achieves the best average accuracy in every setting, with a mean gain of 2.2% (Supp.).",
+   "The gains are typically largest on V∗ and reach 8.9% on InternVL3-8B.",
+   "On Qwen2.5-VL-7B, the average gain grows as the budget shrinks, from 2.7% at native resolution to 4.7% at 1024 and 4.8% at 576 tokens.",
+   "At native resolution, InCue still improves V∗ by 3.7% and MME-RW by 3.0%, so the model leaves part of its visual evidence unused even with the full image.",
+   "Table 4: Gains concentrate on hard samples.",
+   "Delta is the gain over the base model on the same questions (all or hard), and AIF and TTRV use their settings from Tab. 1."
+  ]
  }
 }

@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉上下文压缩",
-  "core": "NaCo 用原子集群-单体覆盖处理视觉上下文",
-  "gain": "在 90% 压缩下超过所有适应基线",
-  "kind": "新方法"
+  "core": "NaCo方法，用于压缩原生大语言模型的视觉上下文",
+  "gain": "在50%、75%和90%的压缩率下，NaCo和NaCo-Free分别比所有适配基线高出6.5和9.0平均分（NaCo）和",
+  "kind": "分析研究"
  },
  "about": {
   "en": "To understand why, we explore the native spaces of continuous-token SenseNova-U1-8B and discrete-token LongCat-Next-74B."
@@ -64,5 +64,50 @@
    "https://arxiv.org/html/2612.19903v1/NaCo-Intro.png"
   ],
   "cap_zh": "基于适配器的视觉压缩 vs. NaCo。(a) 现有的方法依赖于基于适配器的MLLM中的阶段特定信号，而这些信号在原生MLLM中不存在。(b) NaCo直接作用于原生表示空间，保留了有信息的单体，同时稀疏采样冗余簇。"
+ },
+ "aid": "2612.19903",
+ "story": {
+  "task": "视觉上下文压缩",
+  "what": "NaCo方法，用于压缩原生大语言模型的视觉上下文",
+  "claim": "作者认为原生大语言模型的视觉上下文存在冗余，但查询相关性在输入层不存在",
+  "prior": "前人方法依赖于特定的适配器阶段信号，如预训练的视觉编码器的类标记注意力、学习的重采样器或浅层跨模态注意力",
+  "gap": "原生大语言模型缺乏这些信号，即使通过输入代理或浅层注意力适配，前人的方法在高压缩率下也会显著下降",
+  "kind": "分析研究",
+  "hook": "原生大语言模型的视觉上下文冗余，但查询相关性在输入层不存在",
+  "how": [
+   {
+    "h": "分析空间",
+    "d": "探索连续标记的SenseNova-U1-8B和离散标记的LongCat-Next-74B的原生空间，发现视觉同质区域形成紧密集群，而不同的区域保持单体"
+   },
+   {
+    "h": "构建NaCo",
+    "d": "将每个集群或单体视为原子单位，通过单位平滑重要性减去局部重复来保留前K个标记，同时稀疏采样集群"
+   },
+   {
+    "h": "蒸馏重要性评分",
+    "d": "通过深层梯度归因蒸馏成一个块的重要性评分器，以预测输入相关性，同时保持骨干冻结"
+   }
+  ],
+  "proof": [
+   {
+    "h": "SenseNova-U1-8B",
+    "d": "在50%、75%和90%的压缩率下，NaCo和NaCo-Free分别比所有适配基线高出6.5和9.0平均分（NaCo）和5.5和8.6分（NaCo-Free）"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Native multimodal large language models (MLLMs) are trained jointly on images and text in a unified representation space without adapters. Two paradigms of native MLLMs have emerged: continuous-token models that embed patches as continuous vectors (e.g., SenseNova-U1), and discrete-token models that quantize them via a hierarchical codebook (e.g., LongCat-Next). However, the central bottleneck of MLLMs remains: a single image is encoded into thousands of visual tokens, far outnumbering text, so quadratic self-attention over them dominates inference cost. Their number also rises with image resolution, making high-resolution documents and charts the most expensive inputs. Because these tokens are heavily redundant, filtering them out before the backbone processes them is essential for saving computation in every layer.",
+   "Most existing compression methods are designed for adapter-based MLLMs and rely on intermediate signals from specific adapter stages (Figure 1a): class-token attention from a pretrained vision encoder, a learned resampler at the projector, or shallow cross-modal attention made informative by projector alignment. Native MLLMs remove both the vision encoder and the projector (Figure 1b), leaving none of these signals available. Even when adapted to native backbones via input proxies or shallow attention, prior methods degrade sharply under high compression because they score tokens individually and rely on shallow query relevance. To address these limitations, a native compressor must determine two things directly from the native representation space: which visual tokens are mutually redundant, and which ones are relevant to the question.",
+   "For Q2, we find that query relevance is virtually absent at the input of a native MLLM."
+  ],
+  "exp": [
+   "All main experiments run on the full official evaluation sets of six benchmarks: DocVQA, TextVQA, GQA, MMBench, POPE, and MME, at 50%, 75%, and 90% visual token reduction (Appendix D.1).",
+   "Both variants use fixed global hyperparameters ( tau=0.92, nu=8, beta=1) across all benchmarks, backbones, and reduction ratios, with low sensitivity over broad ranges (Appendices E.7 and E.8).",
+   "Consistent gains across backbones and ratios (Q3).",
+   "At 50%, 75%, and 90% reduction, NaCo exceeds the strongest adapted baseline by 0.8, 2.8, and 6.5 average points on SenseNova-U1-8B and by 5.2, 7.3, and 9.0 points on LongCat-Next-74B.",
+   "NaCo-Free achieves corresponding gains of 0.9, 2.6, and 5.5 points on SenseNova-U1-8B and 6.5, 10.7, and 8.6 points on LongCat-Next-74B."
+  ]
  }
 }

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像特征刷新",
-  "core": "ALIVE 使用事件更新冻结的 DINOv3 编码器提取的多层特征",
-  "gain": "",
+  "task": "视觉基础模型特征刷新",
+  "core": "ALIVE方法通过事件更新冻结视觉基础模型的特征",
+  "gain": "与静态特征相比，ALIVE在DSEC检测中提高了24.6 mAP，且随着锚帧的增加，性能提升更明显",
   "kind": "新方法"
  },
  "about": {
@@ -59,5 +59,49 @@
    "zh": "我们提出了ALIVE，一种轻量级事件驱动更新器，通过特征传输、残差校正、空间细化和时刻匹配保持VFM特征活跃。在没有任务标签的合成数据上进行训练，ALIVE在三个现实世界的数据集上泛化，跨五个设置优于所有基线，同时支持200 Hz的更新，比帧重新编码少82.4%的FLOPs。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2611.24579",
+ "story": {
+  "task": "视觉基础模型特征刷新",
+  "what": "ALIVE方法通过事件更新冻结视觉基础模型的特征",
+  "claim": "作者认为事件可以实时更新视觉基础模型的特征",
+  "prior": "前人通常使用事件引导的特征传播来更新特征，但需要任务标签",
+  "gap": "前人方法需要任务标签，且更新后的特征在新帧上表现不佳",
+  "kind": "新方法",
+  "hook": "事件更新视觉基础模型特征，无需任务标签",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "初始化特征状态U_t和记忆h_t，U_t与F_0形式相同，h_t在相同token网格上初始化为U_0=F_0和h_0=0"
+   },
+   {
+    "h": "更新",
+    "d": "每次事件包后更新特征状态U_t和记忆h_t，U_t和h_t在token网格上更新"
+   },
+   {
+    "h": "预测",
+    "d": "基于anchor特征和事件包预测当前帧的特征hatF_t"
+   }
+  ],
+  "proof": [
+   {
+    "h": "DSEC检测",
+    "d": "与静态特征相比，ALIVE在DSEC检测中提高了24.6 mAP，且随着锚帧的增加，性能提升更明显"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Visual foundation models (VFMs) provide general-purpose features that a single frozen backbone can share across many tasks through lightweight heads. However, these features are computed from a single image and describe the scene only at the moment it was captured. Between frames, they stay fixed while the scene keeps changing, and every prediction derived from them grows stale. This staleness limits applications that must respond quickly, such as autonomous driving and robotics.",
+   "With a conventional camera, one must choose between two unsatisfactory options. At a low frame rate, predictions remain stale until the next image arrives, and at a high frame rate, the VFM must run on every image at a high computational cost. Event cameras offer a way out of this dilemma. They report per-pixel brightness changes asynchronously with microsecond resolution. Paired with a frame camera, either on the same chip or as a separate sensor, they observe precisely the interval in which VFM features go stale.",
+   "The question then becomes how to use events to keep perception up to date. Most event-based methods train dedicated networks with task labels, e.g., detection, segmentation, or depth estimation. Event-guided feature propagation keeps the features of task-specific networks up to date between frames but is likewise trained with task supervision. Each new task thus requires new labels and new training. Task-agnostic alternatives avoid task labels, but each falls short in efficiency or accuracy. Reconstructing images, from events alone or from events and frames, and encoding them with the VFM brings back the cost of running the VFM on every image. Warping features with event-based optical flow only moves existing content and cannot account for changes that motion does not explain."
+  ],
+  "exp": [
+   "For each setting, a head trained on DINOv3 features of the training frames is frozen: FPN with Faster R-CNN for detection, UPerNet for segmentation, and a DPT decoder for metric depth.",
+   "Compared with the stale features, ALIVE gains 24.6 mAP in DSEC detection and 34.2 in AP75, the metric that requires the most precise localization.",
+   "Our method also improves segmentation by 9.1 and 5.5 mIoU on DSEC and DDD17 and reduces AbsRel by 11.0% on DSEC and 4.9% on CoSEC, where even Current RGB improves on the stale features by only 9% (34% on DSEC).",
+   "ALIVE loses accuracy much more slowly, and its gain grows with the anchor age in all four settings, up to 30.9 mAP and 11.6 mIoU on DSEC, 7.6 mIoU on DDD17, and 15.9% in DSEC AbsRel."
+  ]
+ }
 }

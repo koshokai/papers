@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉动作推理",
-  "core": "FlowPAC 方法利用方向感知轨迹传播和局部感知连续标记选择来优化视觉和动作计算",
-  "gain": "2.13倍速度提升",
+  "task": "视觉语言行动推理",
+  "core": "FlowPAC 是一种联合优化视觉和行动计算的方法，利用任务感知的光流作为共享物理信号",
+  "gain": "在 30% 保留率下，中位延迟从 306.19 ms 降低到 143.45 ms (2.134 倍加速)",
   "kind": "新方法"
  },
  "about": {
@@ -79,5 +79,48 @@
    "https://arxiv.org/html/2611.28256v2/overview_final.png"
   ],
   "cap_zh": "FlowPAC的剖析与概述。(a) 密集的pi_0.5剖析揭示了两个资源不平衡：动作去噪占运行时间的77.6%，而视觉令牌占前缀KV状态的79.3%。最右侧的剖析面板显示了连续观察之间光学流的幅度，归一化在一个代表性的rollout中以可视化任务阶段之间的相对变化。(b) FlowPAC利用指令条件的光学流作为共享信号，以协调视觉令牌的保留位置（DATP、LACT）和动作专家计算的刷新时机（FCAR）。"
+ },
+ "aid": "2611.28256",
+ "story": {
+  "task": "视觉语言行动推理",
+  "what": "FlowPAC 是一种联合优化视觉和行动计算的方法，利用任务感知的光流作为共享物理信号",
+  "claim": "作者认为通过动态优化视觉和行动计算，可以显著提高 VLA 推理效率",
+  "prior": "前人通常通过视觉令牌修剪和行动缓存来优化 VLA 推理效率",
+  "gap": "前人的方法在动态机器人交互中表现不佳，导致硬件效率低下，如 KV 缓存碎片化和计算资源浪费",
+  "kind": "新方法",
+  "hook": "动态优化视觉和行动计算以提高 VLA 推理效率",
+  "how": [
+   {
+    "h": "DATP",
+    "d": "结合指令条件语义相关性和定向光流，预测未来关键令牌并沿预测轨迹分配视觉令牌"
+   },
+   {
+    "h": "LACT",
+    "d": "将空间评分转换为精确预算的、空间上一致的掩码，并进行延迟物理打包"
+   },
+   {
+    "h": "FCAR",
+    "d": "将任务感知的运动证据聚合为因果刷新信号，根据当前交互动态调整行动专家的重新计算"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LIBERO",
+    "d": "在 30% 保留率下，中位延迟从 306.19 ms 降低到 143.45 ms (2.134 倍加速)，P95 延迟从 313.89 ms 降低到 147.51 ms"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-Language-Action (VLA) models have emerged as a promising solution to enhance generalization of robotic control in embodied intelligence. The mainstream VLA architecture pairs a pretrained VLM backbone with a dedicated action expert to unify visual, textual, and action information within a token-domain framework. While implementations like the pi series demonstrate strong generalization, they suffer from prohibitive end-to-end latency on device deployment.",
+   "Recent work on model efficiency spans quantization of VLA policies and visual geometry transformers, layer skipping, knowledge distillation, visual token pruning, and action-head feature caching. Efficient multimodal inference has also been explored in robotic perception, including training-free visual place recognition. Among these, visual token pruning and action caching have emerged as effective techniques for improving VLA inference efficiency, as they offer the distinct advantage of significantly reducing computational and memory overheads without requiring costly model retraining or architectural modifications. Visual token pruning reduces spatial redundancy by scoring patches with instruction-conditioned attention, action-decoding relevance, or recent action dynamics and retaining a compact token set under a prescribed budget, thereby reducing subsequent token processing and KV-cache storage. Caching-based methods reduce temporal redundancy either by reusing visual-token KV states across adjacent observations or by retrieving intermediate action trajectories from similar multimodal contexts to warm-start iterative action generation. However, the holistic impact of these disjointed optimizations on the end-to-end VLA pipeline remains under-explored."
+  ],
+  "exp": [
+   "Under the tight 30% budget, FastV and VLA-ADP achieve only 71.2% and 83.2% success on LIBERO-Long, respectively, compared with 92.6% for dense inference.",
+   "In comparison, FlowPAC achieves 92.2% on the same suite and 97.15%, 96.15%, and 95.80% average success at 70%, 50%, and 30% retention, respectively.",
+   "The visual-path baselines, including token pruning and visual KV caching, achieve at most a 1.09 ×speedup because they optimize only the visual path while leaving the dominant action-denoising cost unchanged.",
+   "FlowPAC addresses both sources of overhead: at 30% retention, median latency decreases from 306.19 to 143.45 ms (2.134 ×speedup) and P95 latency from 313.89 to 147.51 ms (2.128 ×speedup), while the live prefix KV state decreases from 17.02 to 6.19 MiB (2.75 ×reduction)."
+  ]
  }
 }

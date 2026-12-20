@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "不确定性估计校准",
-  "core": "Huber正则化用语义相关性平滑化原型分离",
-  "gain": "",
+  "task": "视觉语言模型不确定性校准",
+  "core": "SoC方法，通过Huber损失增强类原型分离，同时保持语义相关性",
+  "gain": "与原始TPT方法相比，ECE平均差异范围从2.3到9.5，支持理论发现",
   "kind": "分析研究"
  },
  "about": {
@@ -72,5 +72,48 @@
    "https://arxiv.org/html/2601.08617v1/teaser_soc.png"
   ],
   "cap_zh": "SoC动机。由于O-TPT采用了严格的正交约束，导致类别语义中的模糊性丢失，即使预测错误，模型也会表现出过高的置信度。让我们以这张图片为例，其正确的类别是“年度作物土地”，而所有类别中最接近的语义类别是“永久性作物土地”。零样本CLIP预测错误地分类了这张图片，但其预测仍然不确定，因为这两个相关类别之间的softmax值仍然接近。相比之下，由于其正交约束，O-TPT将文本类别原型推得更远，即使预测错误，模型也会变得更有信心。我们提出的SoC通过更平滑的正交约束解决了这个问题。"
+ },
+ "aid": "2601.08617",
+ "story": {
+  "task": "视觉语言模型不确定性校准",
+  "what": "SoC方法，通过Huber损失增强类原型分离，同时保持语义相关性",
+  "claim": "作者认为，全正交约束会推远相关类别，导致模型过自信",
+  "prior": "前人通常使用全正交约束来增强类原型的分离",
+  "gap": "全正交约束会推远相关类别，导致模型过自信",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "初始化",
+    "d": "初始化类原型向量，使用ViT-L/14作为骨干网络"
+   },
+   {
+    "h": "正则化",
+    "d": "在梯度下降过程中加入SoC正则化，使用Huber损失"
+   },
+   {
+    "h": "预测",
+    "d": "在测试阶段使用优化后的提示向量进行预测"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ViT-L/14",
+    "d": "与原始TPT方法相比，ECE平均差异范围从2.3到9.5，支持理论发现"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Pre-trained vision-language models (VLMs), built on millions of image-text pairs, have shown strong potential for capturing broad visual semantics and enabling generalization across a wide range of downstream vision tasks. Yet, when deployed in real-world environments, these models inevitably confront the challenge of out-of-distribution data, for instance, in the form of tasks involving novel, unseen categories or domain shifts. This mismatch often undermines model generalization and scalability, particularly in scenarios where labeled data on the new task is scarce.",
+   "A simple solution consists in leveraging the zero-shot transferability of VLMs through carefully hand-crafted textual prompts, such as “a photo of a [CLASS]”, which does not require labeled data of the target class. While effective, manual prompt design often relies on domain-specific heuristics and may fail to generalize across diverse tasks. To address this drawback, test-time prompt tuning (TPT) has emerged as a compelling alternative, enabling the optimization of textual prompts at inference without requiring labeled data and retraining. In particular, TPT learns prompt vectors via gradient descent, adaptively refining them using solely unlabeled test samples. By minimizing the entropy of the prediction distribution as a self-supervised signal, TPT allows VLMs, such as CLIP, to better align with novel tasks and unseen class semantics at test time. Nevertheless, its reliance on entropy minimization as the only objective function induces overconfident predictions, raising critical concerns about the reliability of VLMs.",
+   "We introduce Semantic Orthogonal Calibration (SoC), a Huber-based regularizer for TPT, which yields smoother gradients than the full orthogonality constraints used in prior work (Fig. 1)."
+  ],
+  "exp": [
+   "We use ViTs of different sizes as backbone networks (ViT-L/14 and ViT-B/16, with ViT-L/14 used across experiments, unless otherwise stated), as they have been shown to be better calibrated than CNNs, and thus represent a more realistic scenario.",
+   "We can observe that, while SoC improves the overall classification performance compared to previous TPT-based methods, it also yields the best calibrated prediction, whose mean ECE differences range from 2.3 (compared to O-TPT) to 9.5 with respect to the original TPT method.",
+   "This reduction directly translates into lower ECE scores, and supports the theoretical findings presented in Corollary 1, which show that full orthogonality increases the confidence floor more aggressively than our Huber-like regularizer, virtually increasing confidence."
+  ]
  }
 }

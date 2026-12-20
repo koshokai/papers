@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "人机交互",
-  "core": "TRIP 用事件驱动的方式编程中断，用 Python 程序作为中断机制",
-  "gain": "提高人机交互安全性，降低人与机器人接触率",
-  "kind": "新方法"
+  "task": "机器人操作",
+  "core": "Tripwire TRIP，一种事件驱动的机器人操作代理，它能够编程自己的中断",
+  "gain": "在RoboHD基准测试中，与相同代理、工具和提示的基于回合的代理相比",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose TRIP, a training-free, event-driven harness in which the agent programs its own interrupts."
@@ -80,5 +80,41 @@
    "en": "The physics pauses while the agent and the tripwire’s VLM compute, so the robot’s time excludes their latency. A TRIP episode with GPT-6.1-sol costs $0.2–0.3 in API calls and takes about 12 min of wall-clock time for 1.5 min of robot time.",
    "zh": "本文中，当智能体和行程线的视觉-语言模型进行计算时，物理过程暂停，因此机器人的时间不包括他们的延迟。使用GPT-6.1-sol的TRIP episode的成本在API调用上为0.2–0.3美元，耗时大约12分钟墙-clock时间，对应1.5分钟的机器人时间。"
   }
- ]
+ ],
+ "aid": "2611.27182",
+ "story": {
+  "task": "机器人操作",
+  "what": "Tripwire TRIP，一种事件驱动的机器人操作代理，它能够编程自己的中断",
+  "claim": "作者认为，通过让代理编程自己的中断，可以提高安全性",
+  "prior": "传统方法是通过调用预训练的机器人策略来执行操作，代理在策略执行期间无法重新评估其决策",
+  "gap": "传统方法在代理无法重新评估其决策时，无法处理机器人操作期间的人类干扰",
+  "kind": "分析研究",
+  "hook": "让代理编程自己的中断，提高安全性",
+  "how": [
+   {
+    "h": "编写tripwire",
+    "d": "代理在每个调用中编写一个轻量级的、状态化的Python程序，该程序与策略并行运行，可以查询一个紧凑的视觉语言模型（VLM）来定位人并测量其距离"
+   },
+   {
+    "h": "中断处理",
+    "d": "如果tripwire触发，调用暂停，返回控制权并给出原因；代理重新评估，适应并继续执行，使用更新后的tripwire"
+   }
+  ],
+  "proof": [
+   {
+    "h": "RoboHD",
+    "d": "在RoboHD基准测试中，与相同代理、工具和提示的基于回合的代理相比，TRIP将最强策略的人类接触率从61.3%降低到81.3%，提高了安全性，而任务成功率保持不变（38.7%）"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Frontier vision-language models increasingly act as agents for robots: they interpret scenes, decompose tasks, and coordinate execution through tool calls. A common harness exposes a pretrained manipulation policy as a callable skill and invokes the agent again only when the call returns. This turn-based interface locks the agent out while the policy runs, even though an action chosen at the start of a call can become unsafe or obsolete before it finishes. If a person steps into the robot’s path mid-execution, the agent remains blind to the disturbance until control is handed back.",
+   "Watching the scene does not require strong reasoning: noticing that a person has come close is a perception problem that a compact VLM and a depth image settle in a fraction of a second. Existing systems watch a running call in one of three ways. VoLo polls a frontier model every few seconds. DoReMi asks a small VLM whether language constraints written by the planner still hold: it can look for anything the planner names, but it gets back only yes or no. Code-as-Monitor runs generated code over geometric states tracked from the start of a subgoal, without issuing new VLM queries during execution. Reacting to a person takes both: spotting someone who was not in the scene when the check was written, and judging from their distance and motion whether they matter. What should interrupt the agent also shifts with its latest decision. After judging that a nearby person does not obstruct the task, the agent resumes the policy and needs to hear only if the person comes closer; if it chooses to wait, it instead needs to know when the person leaves. We let the agent program the interrupt and update it as its decisions change."
+  ],
+  "exp": [
+   "Across models, success is unchanged (38.1% vs. 38.7%); safety is lower (73.8% vs. 81.3%) but stays above that of the agentic harness baseline with GPT-6.1-sol (61.3%), showing no significant improvement from changing the agentic model."
+  ]
+ }
 }

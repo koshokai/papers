@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型多轮推理",
-  "core": "REFILL 用像素预剪枝和语言模型层选择，先完成第一轮视觉键值缓存，再从存储的隐藏状态中完成剩余缓存",
-  "gain": "GPU时间上提升1.39-1.43倍，六任务平均精度保持在第一轮和后续轮次无视觉令牌剪枝的1.2分以内",
+  "task": "视觉语言模型推理加速",
+  "core": "REFILL 方法将视觉编码前的像素修剪与第一轮答案生成分离，之后完成保留池的上层KV缓存",
+  "gain": "第一轮答案速度提升1.39-1.43倍，六任务平均精度保持在1.2点以内",
   "kind": "分析研究"
  },
  "about": {
@@ -83,5 +83,51 @@
    "https://arxiv.org/html/2612.14464v1/fig_tokens_vs_latency.png"
   ],
   "cap_zh": "第一阶段延迟无需视觉标记修剪：(a) 在DocVQA和GQA上，每个阶段的时间和估计的视觉标记延迟份额；(b) 第一个答案标记的时间与视觉标记数量之间的关系。"
+ },
+ "aid": "2612.14464",
+ "story": {
+  "task": "视觉语言模型推理加速",
+  "what": "REFILL 方法将视觉编码前的像素修剪与第一轮答案生成分离，之后完成保留池的上层KV缓存",
+  "claim": "作者认为REFILL 可以显著加快视觉语言模型的第一轮答案生成",
+  "prior": "现有方法大多关注单轮推理，且视觉令牌修剪方法通常只考虑单个问题",
+  "gap": "在多轮交互中，用户可能对同一图像提出多个问题，现有方法无法有效重用视觉缓存",
+  "kind": "分析研究",
+  "hook": "多轮交互中，重用视觉缓存导致信息丢失，REFILL解决此问题",
+  "how": [
+   {
+    "h": "像素修剪",
+    "d": "在视觉编码前应用分辨率校正的像素修剪"
+   },
+   {
+    "h": "选择关键令牌",
+    "d": "在语言模型的中间层选择与问题相关的关键令牌"
+   },
+   {
+    "h": "缓存完成",
+    "d": "从存储的隐藏状态中完成保留池的上层缓存"
+   }
+  ],
+  "proof": [
+   {
+    "h": "InternVL3",
+    "d": "第一轮答案速度提升1.39-1.43倍，六任务平均精度保持在1.2点以内"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "第一轮答案速度提升1.16-1.17倍，六任务平均精度保持在1.2点以内"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "High-resolution vision-language models (VLMs) perform well on questions about fine visual detail in documents, charts, and complex infographics. As the input resolution grows, however, the vision encoder produces thousands of visual tokens, making up roughly 90% or more of the input prompt, and accounting for an estimated 61–84% of the first-turn latency (Fig. 1(a)). The prefill cost therefore increases substantially, and the time to first token (TTFT) grows roughly linearly with the number of visual tokens (Fig. 1(b)). Many visual-token pruning and merging methods have been proposed to reduce this cost, but most consider a single question and answer.",
+   "In real deployments, users may ask several different questions about a single image, often an overview first and then specific values in a table or annotation. The responsiveness of such a dialog depends on how efficiently the key-value (KV) cache of the visual prefix can be reused in the following turns. Existing pruning methods are limited in this regard. Question-aware methods keep only the tokens relevant to the first question, so later questions may require visual tokens that are no longer available. We refer to reusing the visual KV cache pruned for the first question, without recomputation or completion, as Frozen Reuse. Re-prefilling for each question restores access to those regions but incurs repeated computation. Question-agnostic compression provides a reusable cache but may discard important text and chart details needed later. SparseVILA selects a question-agnostic pool and retrieves question-relevant KV entries during decoding, but the whole pool still passes through every layer of the language model before the first answer, so cache preparation remains on the critical path of the first answer."
+  ],
+  "exp": [
+   "In Fig. 8, none of the evaluated baseline configurations is both faster and more accurate than REFILL: Frozen Reuse shortens the eight-turn wait by 1–7% but loses 1.6–17.5 points, and re-prefilling requires 1.8–2.0 times REFILL’s estimated latency on InternVL and 1.25–1.35 times on Qwen2.5-VL.",
+   "At 55% retention, FasterVLM, VisPruner and DivPrune differ from Dense Inference by -1.3 to -5.4 points on the first turn of InternVL3 and InternVL3.5, compared with -1.0 and -0.1 points for REFILL in the same evaluation (Supplementary Table S4).",
+   "On Qwen2.5-VL, REFILL with the pixel pool has 0.3–0.5 points lower six-task mean later-turn accuracy than Compute-All-First and SparseVILA with 70% visual-salience pools, while reducing first-answer latency by 16–18 ms."
+  ]
  }
 }

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频编码",
-  "core": "StreamViT-Prune 用因果注意力机制和时空重要性评分，从早期帧中保留当前帧相关的视觉信息",
-  "gain": "23.5% 的视觉 GFLOPs 减少",
-  "kind": "新方法"
+  "task": "视频理解",
+  "core": "StreamViT-Prune (SVP) 在视频理解任务中，通过在ViT内部进行因果性标记修剪，减少冗余视觉编码",
+  "gain": "在10%标记预算下，视觉GFLOPs减少23.5%，ViT编码延迟减少18.4%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce StreamViT-Prune (SVP), a training-free framework that performs causal token pruning inside the ViT."
@@ -71,5 +71,52 @@
    "https://arxiv.org/html/2612.05508v1/figs/first_image_7_29_3.png"
   ],
   "cap_zh": "STC特征重用与SVP标记修剪的比较。(a, b) STC重用了时间相似的补丁缓存特征，而SVP则逐步修剪ViT中的低分标记。(c) STC重新计算了一个冗余区域（上红框），但重用了在变化区域中的陈旧特征（下红框）；SVP保留了当前帧中的信息标记（绿框）。(d) 从全当前帧编码的漂移测量，即余弦相似度的1减值；较低的值表示漂移较小，蓝色虚线标记了修剪层。"
+ },
+ "aid": "2612.05508",
+ "story": {
+  "task": "视频理解",
+  "what": "StreamViT-Prune (SVP) 在视频理解任务中，通过在ViT内部进行因果性标记修剪，减少冗余视觉编码",
+  "claim": "作者认为，通过修剪当前帧的标记，可以显著减少视频理解的计算成本",
+  "prior": "现有方法通常通过重复编码每个帧来处理视频理解，但忽略了帧间的冗余性",
+  "gap": "前人方法在处理冗余帧时，可能会丢失当前帧的视觉信息，导致后续层的计算错误",
+  "kind": "分析研究",
+  "hook": "通过修剪当前帧标记，显著减少视频理解的计算成本",
+  "how": [
+   {
+    "h": "注意力重要性评分",
+    "d": "根据当前帧的注意力重要性评分，保留最高分的标记"
+   },
+   {
+    "h": "时间新颖性评分",
+    "d": "根据时间新颖性评分，保留当前帧或相对于最近帧新颖的标记"
+   },
+   {
+    "h": "池化",
+    "d": "在多模态投影后，使用空间感知加权池化，减少候选标记数量"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LLaVA-OneVision-7B",
+    "d": "在10%标记预算下，视觉GFLOPs减少23.5%，ViT编码延迟减少18.4%"
+   },
+   {
+    "h": "Streaming Avg.",
+    "d": "在30%和20%保留率下，SVP在Streaming Avg.上领先STC 2.3和3.0点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video large language models (Video-LLMs) have demonstrated increasingly strong video understanding capabilities by connecting visual encoders with large language models. Streaming Video-LLMs extend this paradigm online, answering queries using only the video observed so far. In this online setting, a Vision Transformer (ViT) converts each incoming frame into a sequence of patch tokens and processes the full sequence through every encoder layer. Because this computation is repeated for every frame, visual encoding accounts for a substantial share of the cost of streaming inference. Much of this cost, however, is spent on redundant content, as streaming videos exhibit both spatial and temporal redundancy, with many patches within a frame carrying limited semantic information and adjacent frames often looking similar. Processing every patch token through the full ViT is therefore unnecessary, and shortening the sequence inside the encoder lowers per-frame encoding cost.",
+   "Many existing video token compression methods are designed for offline inference, buffering multiple frames and jointly compressing their encoded visual tokens. However, such post-encoder compression leaves the visual encoding cost unchanged.",
+   "For streaming inference, StreamingAssistant prunes redundant encoded tokens and FluxMem consolidates them in hierarchical memory, reducing the LLM context but not per-frame ViT computation. STC instead accelerates the ViT by reusing cached features for temporally similar patches and recomputing the rest. Such resemblance, however, does not guarantee that a cached feature still represents the current content. As shown in Figure 1, STC may miss changed visual content. The resulting discrepancy grows across later ViT layers and remains visible even where STC recomputes."
+  ],
+  "exp": [
+   "SVP achieves the best Streaming Avg. and Offline Avg. among compressed methods at all three retention ratios, and even surpasses the uncompressed reference in Offline Avg. at 30% and 20%, suggesting that removing redundant visual tokens does not necessarily sacrifice the visual information available for long-video question answering.",
+   "Against STC, the most directly comparable method that also causally reduces ViT computation, SVP leads the Streaming Avg. by 2.3, 3.0, and 4.0 points at 30%, 20%, and 10% retention.",
+   "SVP again achieves the best Streaming Avg. and Offline Avg. among compressed methods at every retention ratio, with the streaming margin over the strongest baseline growing from 0.6 at 30% to 2.7 at 10%, even larger than on LLaVA-OneVision."
+  ]
  }
 }

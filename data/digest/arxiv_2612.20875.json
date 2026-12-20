@@ -76,10 +76,62 @@
   "cap_zh": "解耦规划速度与遮挡鲁棒性。(a) 每个模型家族如何标记一个被遮挡的流：ViT 像素对齐的物体管（顶部），每帧一个整体向量（中间），以及我们的像素对齐物体管喂给一个1-shot预测器（底部）。(b) 在RTX 3060 Ti（对数尺度）上遮挡的PushT成功率与单迭代推演延迟的闭合回路对比；误差条是95%的置信区间，标记面积与参数数量成正比。相同的监督控制（ViT-MaskSup，单尺度C_4）共享我们的1-shot规划器。"
  },
  "gist": {
-  "task": "物体级世界模型",
-  "core": "StreamST-WM 用像素对齐的管状编码器提取每个物体的特征，再用因子化预测器一次性预测整个规划范围",
-  "gain": "测试时从原始RGB视频中运行，速度提升30倍",
+  "task": "物体世界模型",
+  "core": "StreamST-WM 是一种物体为中心的世界模型，它通过像素对齐的金字塔编码器和因子化单步预测器来加速规划并保持物体细节",
+  "gain": "在遮挡2D操作中，StreamST-WM比基线快30倍，且在遮挡控制中比无掩码和相同监督的基线改进了至少12.7分",
   "kind": "新方法"
  },
- "gv": 1
+ "gv": 1,
+ "aid": "2612.20875",
+ "story": {
+  "task": "物体世界模型",
+  "what": "StreamST-WM 是一种物体为中心的世界模型，它通过像素对齐的金字塔编码器和因子化单步预测器来加速规划并保持物体细节",
+  "claim": "作者认为物体细节和快速规划是可能的，无需牺牲视觉细节",
+  "prior": "当前世界模型要么牺牲速度以保持物体细节，要么牺牲物体以保持快速规划",
+  "gap": "前人方法要么在感知阶段牺牲局部空间精度和多尺度细节，要么在动态和规划阶段牺牲对象识别",
+  "kind": "新方法",
+  "hook": "物体细节和快速规划的平衡",
+  "how": [
+   {
+    "h": "金字塔编码器",
+    "d": "像素对齐的金字塔编码器逐个对象进行编码，生成紧凑的外观和几何编码"
+   },
+   {
+    "h": "单步预测器",
+    "d": "单步预测器在一次预测中预测整个规划时间线，并直接在GPU上匹配槽位"
+   },
+   {
+    "h": "GPU匹配",
+    "d": "GPU匹配比CPU匈牙利求解器快10到15倍，成功率在两分以内"
+   }
+  ],
+  "proof": [
+   {
+    "h": "occluded 2D manipula",
+    "d": "在遮挡2D操作中，StreamST-WM比基线快30倍，且在遮挡控制中比无掩码和相同监督的基线改进了至少12.7分"
+   },
+   {
+    "h": "3D多对象滚动",
+    "d": "在3D多对象滚动中，StreamST-WM比基线快30倍，且在遮挡控制中比无掩码和相同监督的基线改进了至少12.7分"
+   },
+   {
+    "h": "复杂视频发现",
+    "d": "在复杂视频发现中，StreamST-WM比基线快30倍，且在遮挡控制中比无掩码和相同监督的基线改进了至少12.7分"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Embodied agents have to choose actions in the physical world with the limited compute they carry. An agent that can predict how a scene will respond to its actions can select them by search. A world model provides such predictions, and a planner such as the Cross-Entropy Method (CEM) uses it to simulate many candidate action sequences and execute the best. Predicting future camera images pixel by pixel is costly and spends capacity on visual detail that is irrelevant to the task, so recent world models predict in a learned feature space (LeCun, 2022; Hafner et al., 2025; Hansen et al., 2024). A Joint-Embedding Predictive Architecture (JEPA) (Assran et al., 2023; Bardes et al., 2024; Assran et al., 2025) encodes each observation into an embedding and trains a predictor to output the embedding of the next observation, so both learning and planning take place in embedding space (Zhou et al., 2025).",
+   "Existing visual JEPA world models satisfy at most one. Object-centric models describe a scene as a set of slots, computed on the patch grid of a frozen Vision Transformer (ViT) (Nam et al., 2026; Zadaianchuk et al., 2023; Oquab et al., 2024). They keep objects separate, but plan slowly and blur boundaries. Holistic models compress each frame into a single vector (Maes et al., 2026; Zhang et al., 2026). They plan quickly, but the vector carries no notion of individual objects, so an occluded object is easily lost.",
+   "As Figure 1(a) illustrates, these two weaknesses arise at separate stages, each with an inductive bias mismatched to its input. In the top row, VideoSAUR+C-JEPA calls an autoregressive predictor once per future step and synchronizes with the CPU for slot matching in every iteration."
+  ],
+  "exp": [
+   "StreamST-WM evaluates one CEM iteration in 15.2 ms, about 31 times faster than VideoSAUR+C-JEPA and three times faster than LeWM, so a full plan takes under half a second where the slot-based baseline needs 14 s.",
+   "It makes the model 8.9 times smaller than the ViT control, and it encodes a frame in 5.77 ms instead of 8.40 ms, though the single-vector encoder of LeWM is faster still.",
+   "The model nevertheless stays within 3.3 points of the simulator-supervised ViT control at one ninth of its size, and it exceeds every baseline trained without masks by at least 12.7 points.",
+   "Single-pass rollout is 2.8 times faster than an autoregressive one, and GPU matching is 10 to 15 times faster than a CPU Hungarian solver depending on the GPU, in both cases with success within two points."
+  ]
+ }
 }

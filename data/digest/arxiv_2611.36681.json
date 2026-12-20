@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频帧选择",
-  "core": "CodecSelect 用压缩比特流中的残差能量和同块比值作为视觉新颖性的代理，再通过编码器发现的变化标记来选择帧",
-  "gain": "精度相同，保留64%的帧，每查询延迟减少36%",
+  "task": "视频理解",
+  "core": "CodecSelect在视频解码阶段进行帧选择，减少冗余帧",
+  "gain": "CodecSelect在TempCompass上保持了64%的帧数，且每查询的延迟减少了36%",
   "kind": "分析研究"
  },
  "about": {
@@ -72,5 +72,46 @@
    "https://arxiv.org/html/2611.36681v1/teaser_cvpr_v3_60min.png"
   ],
   "cap_zh": "将运动框架选择引入视频解码器。上图：基于嵌入的选框器使用视觉主干Phi_select编码所有N个候选帧，然后在它们之间进行搜索。下图：CodecSelect无需神经网络。它读取解码器已经从位流B中计算出的两个信号E_R和E_I，并保留一个帧，只要它们显示出足够的变化或已经过去了足够长的时间。"
+ },
+ "aid": "2611.36681",
+ "story": {
+  "task": "视频理解",
+  "what": "CodecSelect在视频解码阶段进行帧选择，减少冗余帧",
+  "claim": "作者认为选择应在解码阶段进行，以减少冗余帧",
+  "prior": "前人通常使用固定帧率采样，且依赖于视觉编码器对每个候选帧进行编码",
+  "gap": "前人方法需要对每个候选帧进行编码，导致冗余帧的选择过程引入了额外的计算和时间开销",
+  "kind": "分析研究",
+  "hook": "CodecSelect在解码阶段进行帧选择",
+  "how": [
+   {
+    "h": "残差能量",
+    "d": "使用残差能量作为视觉新颖性的代理，标记编码器已经识别的变化"
+   },
+   {
+    "h": "内块比",
+    "d": "使用内块比作为视觉新颖性的代理，标记编码器已经识别的变化"
+   }
+  ],
+  "proof": [
+   {
+    "h": "TempCompass",
+    "d": "CodecSelect在TempCompass上保持了64%的帧数，且每查询的延迟减少了36%"
+   },
+   {
+    "h": "TVBench",
+    "d": "CodecSelect在TVBench上保持了64%的帧数，且每查询的延迟减少了36%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Understanding temporal dynamics in videos requires capturing fine-grained motion and state changes over time. To preserve temporal continuity, leading Large Multimodal Models (LMMs), such as Gemini and the Qwen series, rely on fixed-rate sampling (e.g., 1 or 2 FPS), which provides denser coverage than traditional sparse strategies. However, sampling frames at a constant rate regardless of content introduces substantial redundancy, as consecutive frames often convey near-identical semantics. Every redundant frame still adds visual tokens that the LMM must encode and attend to, so redundancy directly increases memory, compute, and latency.",
+   "Adaptive sampling strategies attempt to address this inefficiency. Query-dependent selection filters frames conditioned on the user prompt, reducing tokens per inference pass. However, because the selection process is tied to a specific query, it prevents independent pre-processing, caching, and indexing, requiring the entire video to be re-evaluated for each new prompt. This makes such methods unsuitable for multi-turn interactions and large-scale video retrieval. In contrast, query-agnostic selection aims to identify informative frames independently of the query, allowing for reusable video representations. Yet, existing embedding-based methods rely on heuristics that require all candidate frames to be processed through a vision backbone (e.g., CLIP, SigLIP, or DINOv2) before selection. This introduces a selection overhead, i.e., the cost of encoding every candidate frame with a vision backbone and searching over the result to decide which ones to keep (Fig. 1, top). This overhead reduces or even cancels the time saved in the LMM: in our experiments, the slowest selector takes up to 1.8×as long as fixed-rate sampling."
+  ],
+  "exp": [
+   "Gemma 4 even gains significantly on TempCompass and TVBench.",
+   "The methods that cover the video better are more accurate (Spearman 0.89, Fig. 6)."
+  ]
  }
 }

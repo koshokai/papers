@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "量化模型修复",
-  "core": "OQER 用输入激活统计和输出梯度的二阶矩加权重建量化误差",
-  "gain": "去除 57.5% 的教师分歧",
-  "kind": "新方法"
+  "task": "量化视觉语言模型",
+  "core": "新的方法OQER，用于修复量化视觉语言模型的量化误差",
+  "gain": "在3比特量化下，OQER修复了57.5%的教师分歧，而激活权重的修复为34.3%；即使权重残差更大",
+  "kind": "分析研究"
  },
  "about": {
   "en": "A small low-rank correction added to a low-bit vision-language model (VLM) can repair only part of its quantization error."
@@ -51,5 +51,49 @@
    "https://arxiv.org/html/2612.20204v1/fig0_overview.png"
   ],
   "cap_zh": "概述。在FP16、3位、激活加权校正和OQER下的代表性答案答案概率差值（log p(yes)-log p(no））：低差值项在3位时翻转，但只有OQER能恢复它；而高差值项从不越过零。翻转主要集中在教师差值较小的地方；校正权重Delta W由C_x和答案概率差值梯度动量C_g决定。"
+ },
+ "aid": "2612.20204",
+ "story": {
+  "task": "量化视觉语言模型",
+  "what": "新的方法OQER，用于修复量化视觉语言模型的量化误差",
+  "claim": "作者认为输出权重的低秩重建可以有效修复量化误差",
+  "prior": "前人通常通过权重或激活权重来选择需要修复的误差方向",
+  "gap": "前人选择修复的方向主要基于误差的大小，而作者认为决定答案的是误差方向对答案的移动强度",
+  "kind": "分析研究",
+  "hook": "输出权重的加权低秩重建修复了更多量化误差",
+  "how": [
+   {
+    "h": "输入-激活统计",
+    "d": "权重量化误差重建通过输入-激活统计来加权"
+   },
+   {
+    "h": "输出梯度统计",
+    "d": "通过输出梯度的二阶矩来加权，估计每个输出方向对答案的影响"
+   },
+   {
+    "h": "输出权重",
+    "d": "输出权重的加权低秩重建"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LLaVA-1.5-7B",
+    "d": "在3比特量化下，OQER修复了57.5%的教师分歧，而激活权重的修复为34.3%；即使权重残差更大，OQER仍然优于激活权重"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Quantizing the language backbone of a VLM to 3–4 bits changes a small fraction of its answers. Because most yes/no and multiple-choice benchmarks are scored on answers, the natural fidelity metric is the flip rate: the fraction of items whose answer no longer matches the FP16 teacher. Flips can also be addressed by keeping some layers in FP16 or by adding a low-rank correction to the quantized weights.",
+   "A low-rank correction M≈Delta W=W_T-W_Q can repair only part of the quantization error, so it has to choose which error directions to repair. Existing reconstructions choose them by how well the correction reproduces the weights, unweighted, or the layer’s intermediate activations, weighted by input statistics. Answers, however, flip mostly where the teacher’s answer margin is small (§4), so what decides them is how far the remaining error moves the margin, not how large the error is. We therefore add an output-side weight, the second moment C_g of an output gradient (by default, the gradient of the answer margin) at each linear’s output, estimated from 200 unlabelled questions. This yields a weighted truncated-SVD correction with the same storage (§5). On LLaVA-1.5-7B at 3 bits it recovers 57.5% / 33.1% of teacher disagreements on POPE / MME against 34.3% / 16.6% for the activation-weighted correction, even though its unweighted weight residual is larger. We then verify the gain with a smaller budget, on other quantizers, models and readouts, and with controls on the output weighting (§6)."
+  ],
+  "exp": [
+   "gain of OQER (per-seed range) +23.1dagger ( +16.4 to +26.9) +16.5dagger ( +14.0 to +18.6)",
+   "At identical rank, memory and calibration questions, output-gradient weighting consistently improves on the activation-weighted correction on both benchmarks and every seed (mean net recovery 57.5% vs. 34.3% on POPE, 33.1% vs. 16.6% on MME; Table 2; pooled differences +23.1dagger and +16.5dagger).",
+   "Among these three corrections, the unweighted SVD reduces it the most (by 6.5%) but recovers the fewest disagreements ( R_net 15.7% / -10.0% on POPE / MME).",
+   "The activation-weighted correction reduces it by 3.3% (38.1% / 15.1%).",
+   "Unlike per-question accuracy, the official MME score (which adds a bonus for answering both questions of an image correctly) does not improve consistently with either correction (Table 22; Appendix M); §6.4 separates the two components of the accuracy change."
+  ]
  }
 }

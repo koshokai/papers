@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "故障适应",
-  "core": "What-If Weights 用基本模拟器中的故障开关切换来预调模型权重，再通过调整旋钮来适应机器人",
-  "gain": "",
+  "task": "机器人故障适应",
+  "core": "What-If Weights 方法准备机器人在部署前适应物理故障，而无需在机器人上进行微调",
+  "gain": "三个dials将成功从2.7%提高到60.0-80.0%，而在线微调则保持在3.3-56.7%",
   "kind": "新方法"
  },
  "about": {
@@ -68,5 +68,51 @@
    "https://arxiv.org/html/2612.08607v1/fig1_method.png"
   ],
   "cap_zh": "适应冻结的世界模型成为对几个旋钮的推理。顶部：从编码的相机图像中，冻结的世界模型预测每个候选命令的结果，例如，机器人的手的两个腕关节角度，规划器执行最佳命令。故障（红色）改变机器人的响应方式，因此这些预测会出错。底部：在部署前，我们在一个有故障开启的不完美模拟器中微调世界模型的一个副本；其权重减去冻结的权重形成一个假设情景包，每个假设情景包对应一个预期的故障。中间：在机器人上，每个包按其旋钮进行缩放并添加到冻结的权重，每次步骤后，旋钮拟合重新估计从预测结果和观察结果之间的差距得出的旋钮值。"
+ },
+ "aid": "2612.08607",
+ "story": {
+  "task": "机器人故障适应",
+  "what": "What-If Weights 方法准备机器人在部署前适应物理故障，而无需在机器人上进行微调",
+  "claim": "作者认为，通过预训练和在线调整少量参数，可以有效适应物理故障",
+  "prior": "现有方法要么需要重新学习故障后的参数，要么必须在训练时就包含故障适应机制",
+  "gap": "现有方法要么需要重新学习故障后的参数，要么必须在训练时就包含故障适应机制，无法适应已训练的模型",
+  "kind": "新方法",
+  "hook": "无需重新训练已训练模型，只需调整少量参数",
+  "how": [
+   {
+    "h": "预训练",
+    "d": "在模拟器中训练故障包，记录与原模型的权重差异作为what-if包"
+   },
+   {
+    "h": "在线调整",
+    "d": "在机器人上，根据预测和观察结果调整dials"
+   },
+   {
+    "h": "估计dials",
+    "d": "仅在规划器评分的坐标上估计dials"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Counterfactual World",
+    "d": "三个dials将成功从2.7%提高到60.0-80.0%，而在线微调则保持在3.3-56.7%"
+   },
+   {
+    "h": "应用到其他模型",
+    "d": "两个dials比其他在线适应方法提高了22.4分"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A world model predicts how the world responds to a command, so a robot can compare commands in imagination before executing one. Recent models, e.g., joint-embedding predictive architectures (JEPAs), predict features and plan by searching over commands. Once trained, such a model is frozen at the physics of its training data. However, the physics of a deployed robot can change at any time. This mismatch can lead to catastrophic planning failures. For instance, consider a robot hand whose wrist motor suddenly responds more strongly than when the data were recorded. The model still predicts the old response and now errs in the same direction on every transition, so the planner overshoots on every attempt and fails for the whole run. We call this a proportional fault, because the extra push grows with the command; a constant fault adds the same push to every command. On the Counterfactual World Models benchmark, a lasting proportional fault leaves the benchmark’s trained predictor (the base model) with as low as only 2.7% planning success (Sec. 5.2).",
+   "Must the model relearn its physics from the failures that follow, or can it be prepared before the change happens? Existing works handling such failures have limitations. Test-time adaptation relearns on the robot by gradient steps on its transitions, estimating many parameters from a few of them. Recovery is therefore slow. Models conditioned on physical parameters switch quickly, however the conditioning must be built into their training, so it cannot help a model that is already trained. The correction rule of residual reuse needs no training because it re-adds the last prediction error to every new prediction. However, it fails when a disturbance scales the command, as here."
+  ],
+  "exp": [
+   "It beats online fine-tuning on each of the fifteen trained models, by at least 2.0 points (one arm model), since it estimates three dials over directions prepared offline rather than an adapter’s many parameters.",
+   "As for the recipe, training on the change is better on the heavier ball (63.2 against 48.8%) and on the arm (89.5 against 78.7%).",
+   "In contrast, training directly is better on the other four settings of the first benchmark, and by 1.6 to 3.2 points on the maze’s damping faults."
+  ]
  }
 }

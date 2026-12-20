@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D模型预测一致性",
-  "core": "Rev3R 通过输入修正量化预测头的几何兼容性",
-  "gain": "减少5个任务的误差",
+  "task": "3D模型预测",
+  "core": "Rev3R分析了冻结预测头的输入修正如何影响预测的几何兼容性",
+  "gain": "在额外密集的序列中，MPI-Sintel的深度和点图误差分别减少了84.92%和60.71%",
   "kind": "分析研究"
  },
  "about": {
@@ -59,5 +59,57 @@
    "zh": "组成法则解释了原因。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2612.00823",
+ "story": {
+  "task": "3D模型预测",
+  "what": "Rev3R分析了冻结预测头的输入修正如何影响预测的几何兼容性",
+  "claim": "作者认为修正输入可以同时提高预测的准确性和几何兼容性",
+  "prior": "前人通常通过共享坐标框架保持预测输出的一致性",
+  "gap": "前人卡在修正输入后，预测输出在共享世界中的几何兼容性问题上无法保持一致",
+  "kind": "分析研究",
+  "hook": "Rev3R分离了输入修正对预测几何兼容性的影响",
+  "how": [
+   {
+    "h": "输入修正",
+    "d": "添加一个有界残差到预测头的输入，然后通过相同的预测头重新计算几何信息"
+   },
+   {
+    "h": "搜索优化",
+    "d": "使用预测头的导数搜索任务有效的变化，评估结果的相机-深度-点几何在共享世界框架中"
+   },
+   {
+    "h": "验证结果",
+    "d": "在十六帧诊断中，独立修正每个任务的误差减少了25.02%至84.81%，但3D封闭RMSE增加了2.63倍。质量受限的精炼将这个比率降低到1.74，同时保留了至少95%的每个增益"
+   }
+  ],
+  "proof": [
+   {
+    "h": "MPI-Sintel",
+    "d": "在额外密集的序列中，MPI-Sintel的深度和点图误差分别减少了84.92%和60.71%"
+   },
+   {
+    "h": "TUM",
+    "d": "在TUM序列中，深度和点图误差分别减少了90.04%和76.51%"
+   },
+   {
+    "h": "F_rm R",
+    "d": "最大化联合边缘，选择独立于其他头的私人增益47.16/28.22%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Feed-forward 3D foundation models recover camera parameters, depth maps, and point maps from images in a single network. These outputs describe one scene: unprojecting depth with a predicted camera should recover the directly predicted 3D points. A correction should therefore improve task accuracy while keeping these two descriptions of the scene in agreement. Yet independent GT-guided head corrections in Figure 1 reduces all five task errors by 25.02% – 84.81%, while increasing their shared-world disagreement to 2.63×Raw. Each task uses its declared alignment convention; agreement between outputs requires a shared coordinate frame. We call the separately evaluated errors single-output task errors, and the pixel-wise camera–depth versus pointmap discrepancy in one world frame the cross-output 3D consistency error. This divergence motivates our question: how can corrections improve individual predictions and their shared 3D geometry together?",
+   "Existing refinement methods exploit complementary information. TCO adapts a shared decoder using camera or depth priors and cross-view rendering losses; Self-Geometry uses image correspondences and explicit geometric constraints; streaming methods regulate persistent state updates. These approaches establish how geometric information can guide refinement. Understanding the example above also requires tracing how a permitted change passes through each prediction head and how the resulting geometric displacements interact.",
+   "We introduce Rev3R, a geometric framework for analyzing and optimizing input corrections to frozen 3D prediction heads. Rev3R adds a bounded residual to a head’s input and recomputes geometry through that same head. We call this a native correction: the backbone, head weights, and causal history remain fixed."
+  ],
+  "exp": [
+   "Across the additional dense episodes, environment-equal MPI-Sintel reductions are 84.92% for depth and 60.71% for pointmap; the TUM means are 90.04% and 76.51%.",
+   "The capacity witness F_rm R maximizes the joint margin, whereas the composition tuple uses F_rm W (private gains 47.16/28.22%, Table S9), chosen independently of the other heads.",
+   "Increasing the search budget reveals further camera capacity: one zero-start continuation reaches ATE/RPE-T reductions of 39.46/21.71%, 48.61/30.40%, and 98.31/94.65% at 64, 128, and 256 updates (Table S30).",
+   "At the 256-update endpoint norm, none of 256 random box-feasible actions meets the joint 30/20% target; their best ATE reduction is 8.33%, separating task-directed correction from random use of the same input norm."
+  ]
+ }
 }

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉标记选择",
-  "core": "Glance-ETD 用低分辨率视图编码器快速浏览图像，只保留与问题相关区域的标记，再通过证据强化多样性选择最终标记",
-  "gain": "在多个基准上保留91.6%的全标记性能，比最强的前作 LT-OPD 提高17.3分",
+  "task": "视觉令牌选择",
+  "core": "Glance-ETD框架，用于极压缩模式语言模型的视觉令牌减少",
+  "gain": "在14个基准上保留91.6%的性能，比最强的前人方法LT-OPD高出17.3分，比DivPrune高出6.0分",
   "kind": "新方法"
  },
  "about": {
@@ -59,5 +59,43 @@
    "zh": "一个评分器驱动着注视编码器和选择器。在5%的令牌上，注视-ETD在十四个基准上保留了Qwen3.5-4B的91.6%，比前最佳高出17.3分，并且在4K图像上第一个令牌的出现时间提前了3.1倍。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2611.20006",
+ "story": {
+  "task": "视觉令牌选择",
+  "what": "Glance-ETD框架，用于极压缩模式语言模型的视觉令牌减少",
+  "claim": "作者认为视觉令牌选择是极压缩模式语言模型性能瓶颈",
+  "prior": "传统方法通过视觉编码器处理图像的每一个像素，且仅保留与问题相关的部分",
+  "gap": "在极压缩预算下，视觉编码器仍然处理整个图像，而保留的少数令牌往往无法覆盖答案所在的区域",
+  "kind": "新方法",
+  "hook": "极压缩下仅保留少数令牌即可接近全令牌性能",
+  "how": [
+   {
+    "h": "浏览",
+    "d": "低分辨率下浏览图像，仅编码与问题相关的区域"
+   },
+   {
+    "h": "选择",
+    "d": "结合证据预测器的证据和多样性，选择最终的令牌"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3.5-4B",
+    "d": "在14个基准上保留91.6%的性能，比最强的前人方法LT-OPD高出17.3分，比DivPrune高出6.0分"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal LLMs spend most of their prefill on visual tokens. A high-resolution image becomes thousands of tokens, while the question about it is often answered in a few words. Visual token reduction removes most of these tokens before the language model, and LT-OPD shows that a model trained on its own rollouts against a full-token copy of itself can work with only a small fraction of them. Keeping one token in twenty is therefore a realistic operating point. We ask what limits a model at such an extreme budget and how to lift that limit.",
+   "We find two limits (Fig. 2). The first is cost. Pruning after the vision encoder shortens the language model’s prefill, but the encoder still attends over every patch. At high resolution the encoder becomes the dominant stage, so discarding almost all tokens barely changes the time to the first token (Fig. 2a). Reducing tokens only pays off if the encoder also looks at less of the image. 22footnotetext: The LT-OPD curve and Tab. 1’s w/o merge rows turn off its learnable token merge; the released checkpoint keeps it, retains 80.5% and is 11.1 points below Glance-ETD (Tab. S3).",
+   "The second limit is selection. When only one token in twenty survives, which tokens survive decides whether the answer is still in the input. Diversity-based selectors such as DivPrune spread the budget over the scene. This works for questions about objects and layout but often drops the few tokens of a street sign or a phone number (Fig. 2b,c). Selecting by relevance has the opposite failure: it finds the text but loses the context that counting and existence questions need. Training does not remove this limit: a model self-distilled at this budget still loses most on reading benchmarks, and changing only the selector recovers much of that loss."
+  ],
+  "exp": [
+   "Table 1: Comparison with token-reduction methods on Qwen3.5-4B and Gemma 4 E4B-it at a strict 5% budget, where every method keeps the same number K of visual tokens per image.",
+   "Restricting the dense model’s candidates to the glance cells leaves it at 92.2%: the glance gain comes from native re-encoding (Sec."
+  ]
+ }
 }

@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像篡改定位",
-  "core": "ForensicWorld 使用一个残差世界模型来预测任何区域的伪造痕迹状态，再将其与基础局部化器融合",
-  "gain": "在多个数据集上达到57.4%的像素F1值，效果显著提升",
+  "core": "ForensicWorld 用于解释图像中的真实编辑痕迹",
+  "gain": "在八个未训练过的语料库上，F_1值达到57.4%，比最强的TruFor",
   "kind": "分析研究"
  },
  "about": {
@@ -73,5 +73,53 @@
    "https://arxiv.org/html/2612.19747v1/figures/pipeline/output.jpg"
   ],
   "cap_zh": "ForensicWorld: 一个真实的图像形成的领域模型。(a) 模型化的世界。图像形成过程中的每个阶段都会留下低级痕迹，这些痕迹可以被一个司法流读取（大约）；这些痕迹共同形成了无内容的跟踪状态s。编辑是对已完成图像的干预（红色：这个SD填充图像的真实编辑，为了显示而粗化），因此它的痕迹并不是由生成其余部分的过程产生的。(b) 与一个时序领域模型不同，ForensicWorld预测隐藏部分的s，从其余部分。一个预测器P_ψ回答三个不同只在它能看到的部分不同的问题（橙色：预测的细胞；阴影：隐藏的部分）：(A) 一个盲区之外的一切；(B) 一个支持S之外的一切，这会再生预编辑的痕迹hatt_0；(N) 什么也不做，一个学习的相机先验。在推理时，支持覆盖（几乎）整个裁剪块，因此（B）与（N）重合；区域特定的再生在训练和预编辑分析（第4.4节）中发挥作用。预测误差d=|hatt-s|²是证据。(c) 领域模型的概念和实现它们的组件；数字标记了每个组件进入网络的位置。(d) 司法局部化器（DL-g或DL-g+）被冻结。领域模型只读取四个局部痕迹流；它的证据phi进入解码器输入和通过零初始化路径的logits，因此模型在第一步等于冻结的局部化器（定理1）。误差图是示意性的；输出是这个图像的DL-g + RWM掩码。"
+ },
+ "aid": "2612.19747",
+ "story": {
+  "task": "图像篡改定位",
+  "what": "ForensicWorld 用于解释图像中的真实编辑痕迹",
+  "claim": "作者认为，图像篡改定位模型需要一个明确的图像真实编辑模型",
+  "prior": "前人通常通过直接从像素到掩码的映射来训练篡改定位模型，但这些模型在新编辑、生成器和后处理链上的表现不佳",
+  "gap": "前人模型缺乏对真实编辑痕迹的明确模型，无法解释图像中的真实编辑",
+  "kind": "分析研究",
+  "hook": "残差世界模型提高定位F_1值，同时降低假阳性率",
+  "how": [
+   {
+    "h": "预测掩码概率",
+    "d": "使用单个跨注意力预测器，仅预测真实目标，输出掩码概率和图像级得分"
+   },
+   {
+    "h": "生成真实痕迹",
+    "d": "根据上下文生成真实痕迹，包括真实编辑前的图像，如果可以恢复"
+   },
+   {
+    "h": "残差世界模型",
+    "d": "将预测器作为残差附加到冻结的基础级定位模型上，初始化时完全复制基础级模型，任何输出变化都来自训练的世界模型分支"
+   }
+  ],
+  "proof": [
+   {
+    "h": "像素级F_1",
+    "d": "在八个未训练过的语料库上，F_1值达到57.4%，比最强的TruFor、Mesorch和IMLViT高出13.9个百分点，比COVERAGE、Columbia"
+   },
+   {
+    "h": "COVERAGE",
+    "d": "在COVERAGE语料库上，F_1值达到78.2%，比最强的定位模型低38%，但代价是测试标准F_1值下降1.6个百分点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Generative editing has made local image manipulation cheap, photorealistic and diverse. Localizers that combine semantic content with residual noise, compression artifacts and camera fingerprints perform well on the corpora they are trained on, yet transfer poorly to new editors, generators and post-processing chains. All of them learn a direct map from pixels to a mask. Camera-fingerprint components such as Noiseprint++ model authentic traces, but not whether a region is consistent with the rest of its image, and whatever these localizers know about authentic image formation remains entangled with the particular edits seen in training.",
+   "An edit, however, admits a definition that does not depend on the editor: it is a region whose low-level traces could not have been produced, given the rest of the image, by the pipeline that produced the rest. This suggests modelling the pipeline rather than the edits. A model that predicts what the traces of a region should be from its context, and reports where the observation disagrees, is a small world model of image formation. Its regression targets can be exclusively authentic states, including those of the true pre-edit image whenever a corpus allows it to be recovered, so it is never asked to predict what a particular editor produces. A fully generated image is the limiting case: a frame without authentic context, scored against a learned prior over camera traces.",
+   "A masked-state world model of authentic imaging. A single cross-attention predictor that regresses only authentic targets yields per-cell inconsistency evidence, a distance from a learned prior over authentic traces, and, given a candidate support, a regenerated pre-edit trace state (Sec. 3.3)."
+  ],
+  "exp": [
+   "DL-g alone already surpasses every baseline on both means (44.7% and 67.2%), the residual world model raises it to 46.7% and 69.4%, and DL-g+ reaches 57.4% and 78.2%, margins of +13.9 and +19.5 points.",
+   "DL-g+ outperforms every baseline on 10 of the 12 corpora.",
+   "On the three corpora that every method trains on, all methods except DL-B lie within 78.4–85.2% (see the appendix), so these gains reflect generalization, not in-domain fitting.",
+   "DL-g already leads on all four measures, and RWM improves it on all four, although at 0.5 it also raises DL-g’s false alarms (50.6% to 63.2%); RWMFA lowers all four AUCs of DL-g+ slightly, so it moves the operating point rather than improving separation."
+  ]
  }
 }

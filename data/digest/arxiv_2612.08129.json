@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动作生成",
-  "core": "likelihood-guided action sampling 用概率评分和比率评分直接从冻结的动作专家的速度场中提取两个评分标准",
-  "gain": "在匹配的候选数量下，最高任务成功率，无需辅助验证器训练或外部感知模型",
+  "task": "视觉语言动作",
+  "core": "基于流的视觉语言动作模型的候选动作采样框架",
+  "gain": "在N=16时，成功率达到56.94%，比单样本执行提高了11.80个百分点",
   "kind": "分析研究"
  },
  "about": {
@@ -67,5 +67,54 @@
    "https://arxiv.org/html/2612.08129v1/sampling-framework.png"
   ],
   "cap_zh": "基于似然引导的采样与MoT型VLAM。(a) VLM主干网络与动作专家通过联合注意力交互，重复使用缓存的观察键和值进行生成和评分。(b) 速度探针在全注意力或视觉键块注意力下对同一候选者进行评分，从而在不生成负向动作的情况下获得似然或似然比分数。橙色、灰色和蓝色令牌表示视觉上下文、非视觉上下文和动作。(c) 选择的块在部署期间执行，或在DSRL暖启动期间用于收集回放数据。"
+ },
+ "aid": "2612.08129",
+ "story": {
+  "task": "视觉语言动作",
+  "what": "基于流的视觉语言动作模型的候选动作采样框架",
+  "claim": "作者认为候选动作可以高效地通过流专家的冻结版本直接评分",
+  "prior": "任务特定的价值函数或基于演示的评估器",
+  "gap": "现有的选择器需要额外的训练来适应目标任务，增加了成本",
+  "kind": "分析研究",
+  "hook": "无需额外训练或外部感知模型",
+  "how": [
+   {
+    "h": "生成",
+    "d": "通过迭代流积分生成动作片段"
+   },
+   {
+    "h": "评分",
+    "d": "通过残差基于似然性和似然比身份评分候选动作"
+   },
+   {
+    "h": "选择",
+    "d": "通过选择器从评分的候选动作中选择"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LIBERO-Long",
+    "d": "在N=16时，成功率达到56.94%，比单样本执行提高了11.80个百分点"
+   },
+   {
+    "h": "SimplerEnv",
+    "d": "在N=16时，成功率达到67.0%，比单样本执行提高了13.50个百分点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "State-of-the-art vision-language-action (VLA) models increasingly adopt a mixture-of-transformers (MoT) architecture that combines a large vision-language backbone with a lightweight flow-based action expert. The backbone encodes camera observations, language instructions, and robot context, while the action expert generates continuous action chunks through iterative flow integration. Reusing cached observation features allows the action expert to generate multiple action candidates from a single backbone pass, enabling test-time scaling without much inference overhead.",
+   "Generating more action candidates improves policy performance only if a selector can reliably identify promising actions. Practical deployment additionally requires low selection overhead. Existing selectors largely fall into two categories. The first relies on task-specific value functions or demonstration-based evaluators, which require additional training for target tasks and thus increase the cost of adapting to new tasks. The second adopts verifier-free contrastive selection, comparing candidate actions against negative actions. Although it avoids evaluator training, this approach incurs additional inference costs from negative action generation and external visual grounding models. Task-specific training and additional inference costs constrain the practical deployment of existing selectors. This raises a natural question: Can a frozen flow-based policy itself provide reliable action-ranking signals at low computational cost? Such a capability would enable efficient candidate selection across tasks without training auxiliary evaluators, generating explicit negative actions, or introducing external perception models."
+  ],
+  "exp": [
+   "Parentheses indicate the improvement over single-sample execution ( N=1).",
+   "For pi_0, likelihood scoring achieves the best result, increasing success from 87.07% to 89.93% with N=8.",
+   "Thus, likelihood scoring performs better for pi_0, while likelihood-ratio scoring further benefits pi_0.5 in LIBERO-Long.",
+   "With N=16, it improves SimplerEnv success from 45.14% to 56.94% and RoboTwin success from 48.5% to 53.9%, corresponding to gains of 11.80 and 5.40 percentage points, respectively.",
+   "Moreover, the N=16 likelihood-ratio configuration improves over single-sample execution on all four SimplerEnv tasks and all ten RoboTwin tasks.",
+   "With N=8 and K=4, likelihood-ratio scoring improves the success rate from 53.5% to 67.0%, demonstrating its benefits for precise manipulation."
+  ]
  }
 }

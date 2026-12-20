@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语义匹配",
-  "core": "Prompt-based视觉语义匹配方法用预设的图像信息生成答案，再通过遮蔽图像来测试答案的准确性",
-  "gain": "遮蔽图像后，模型生成的答案正确率提高73%",
+  "task": "视觉问答",
+  "core": "研究了视觉语言模型在生成过程中对图像的注意力机制，以及在提示阶段和生成阶段的注意力对答案的影响",
+  "gain": "87%的图像准确性增益在提示阶段已经实现，遮蔽生成阶段的注意力后，模型的准确性下降",
   "kind": "分析研究"
  },
  "about": {
@@ -50,5 +50,54 @@
    "https://arxiv.org/html/2612.18988v2/main_fig0_overview.png"
   ],
   "cap_zh": "实验框架。VLM 读取提示中的图像标记（金）和问题标记（棕），然后生成（红）。弧线指向信息流动的方向，从被注意的标记（键）到注意它的标记（查询）：一个图像标记指向问题标记，表示问题标记正在阅读图像。击出 1（提示遮蔽）移除每个文本标记对图像的注意力，因此图像从未被整合。击出 2（生成遮蔽）仅移除生成标记的注意力，这相当于在解码时将图像的键和值从缓存中移除。延迟遮蔽在稍后的解码步骤中应用击出 2。状态污染在深度中覆盖问题标记的状态。信息透镜读取答案锁定的深度。右侧：一个 MMStar 项目（InternVL3-2B）及其每个条件的注意力掩码。生成遮蔽保持正确答案，而推理文本改变；提示遮蔽丢失它。"
+ },
+ "aid": "2612.18988",
+ "story": {
+  "task": "视觉问答",
+  "what": "研究了视觉语言模型在生成过程中对图像的注意力机制，以及在提示阶段和生成阶段的注意力对答案的影响",
+  "claim": "作者认为视觉语言模型在生成过程中对图像的注意力机制并不重要，重要的是提示阶段的编码",
+  "prior": "前人通常通过修剪、放大或操纵生成阶段的注意力来改进视觉问答模型",
+  "gap": "前人认为生成阶段的注意力机制对答案有重要影响，但研究发现大部分视觉信息在提示阶段就已经编码好，生成阶段的注意力机制并不增加新的信息",
+  "kind": "分析研究",
+  "hook": "视觉语言模型的生成阶段注意力机制并不重要",
+  "how": [
+   {
+    "h": "prompt",
+    "d": "在提示阶段，模型读取图像信息并编码到模型中"
+   },
+   {
+    "h": "generation",
+    "d": "在生成阶段，模型根据编码信息生成答案"
+   },
+   {
+    "h": "blinding",
+    "d": "在生成阶段遮蔽模型的注意力，观察其对答案的影响"
+   }
+  ],
+  "proof": [
+   {
+    "h": "MMStar",
+    "d": "87%的图像准确性增益在提示阶段已经实现，遮蔽生成阶段的注意力后，模型的准确性下降"
+   },
+   {
+    "h": "MathVista",
+    "d": "遮蔽生成阶段的注意力后，模型的准确性下降，但仍有46%的正确答案被保留"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "When a vision-language model (VLM) answers a question about an image, it keeps attending to the image tokens at every step of generation. Two research lines act on that behavior. Token-pruning and cache-compression methods decide which image tokens generation may attend to (Chen et al. 2024b; Lin et al. 2025; Xing et al. 2025; Yang et al. 2025; Wan et al. 2024), while hallucination-mitigation methods push attention back toward the image to restore visual grounding (Liu, Zheng, and Chen 2024; Huang et al. 2024; Leng et al. 2024). Both assume that what a model reads from the image while generating carries visual information the model does not already have.",
+   "Blinding a model during generation is not a quiet intervention: it changes 34% of all answers, yet the changes are barely directional. Of the decisive flips (those that change correctness), 54% break a correct answer and 46% repair a wrong one; even an uninformative perturbation would break 63% and repair 37%. Blinding at the prompt makes 73% of decisive flips harmful (Figure 2). Replacing the original image’s keys and values with those from another image harms accuracy more than removing the original image’s keys and values altogether, showing that generated tokens use the visual information they read. However, this information largely duplicates what the question tokens already encoded during prompt processing. Correct answers that need the image survive generation-blinding as often as they survive a strength-matched knockout of random prompt text (75% vs. 72%). Pooled over ten models, 87% of the image’s accuracy gain is secured at the prompt.",
+   "The redundancy of generation-time visual attention depends on what the output must specify."
+  ],
+  "exp": [
+   "It is significant for four of eight models on MMStar, sporadic on MathVista, and vanishes on MMMU, where the mean change is -0.3 points and three models are nominally better when blinded.",
+   "InternVL3-14B keeps 91, 97 and 98% of the image’s gain at the prompt (MMStar, MathVista, MMMU), and Qwen2.5-VL-32B keeps 80, 90 and 78%.",
+   "This above-chance rate holds in every model, exceeding its model-specific permutation null by 10–23 percentage points.",
+   "Keeping only surviving answers raises accuracy from 52.8% to 61.4% at 66% coverage, with gains in all six models ( +5.6 to +10.5 points).",
+   "The probe is deterministic, needs one extra greedy pass, and beats thresholding on the model’s own answer confidence in five of six models ( +8.6 vs. +4.0 points at matched coverage)."
+  ]
  }
 }

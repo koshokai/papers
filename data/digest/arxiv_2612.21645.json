@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "双目匹配",
-  "core": "HSAR 用 purified role-conditioned attention 和 multi-layer hidden-state similarity",
-  "gain": "在多个基准测试中提高 12.0-8.9 个百分点",
+  "task": "视觉搜索",
+  "core": "RTP将视觉搜索任务分为两阶段，先召回候选区域，再修剪冗余区域",
+  "gain": "RTP在V*上达到95.3%的准确率，相比HiDe提高12.0个百分点",
   "kind": "分析研究"
  },
  "about": {
@@ -51,5 +51,53 @@
    "zh": "RTP将区域发现与用于回答的采样块选择分离。HSAR恢复了注意力遗漏的候选区域，而PSP利用孤立观察来找到满足联合覆盖的最小标记包，该标记包在有限见证后验下。在V*上，通过使用PSP修剪HSAR的采样块，可以在三个主干网络上提高准确度2.1–4.2个百分点。当目标采样块固定时，PSP能够恢复大部分由于干扰项丢失的准确度。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2612.21645",
+ "story": {
+  "task": "视觉搜索",
+  "what": "RTP将视觉搜索任务分为两阶段，先召回候选区域，再修剪冗余区域",
+  "claim": "作者认为，通过分离候选区域召回和用于回答的候选区域选择，可以解决高分辨率图像中的视觉干扰问题",
+  "prior": "前人通常使用视觉搜索方法来定位候选区域，但没有明确提到如何处理冗余或无关的候选区域",
+  "gap": "前人方法在候选区域召回后，通过固定证据选择候选区域，导致冗余或无关的候选区域干扰最终答案",
+  "kind": "分析研究",
+  "hook": "分离召回和选择候选区域，避免冗余干扰",
+  "how": [
+   {
+    "h": "HSAR",
+    "d": "使用角色条件化注意力和多层隐藏状态相似性来召回遗漏的区域"
+   },
+   {
+    "h": "PSP",
+    "d": "对每个候选区域进行独立评分，选择满足联合证据标准的最小子集"
+   }
+  ],
+  "proof": [
+   {
+    "h": "V*",
+    "d": "RTP在V*上达到95.3%的准确率，相比HiDe提高12.0个百分点"
+   },
+   {
+    "h": "HR-Bench-4K",
+    "d": "RTP在HR-Bench-4K上达到82.8%的准确率，相比HiDe提高5.6个百分点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "High-resolution questions are often decided by a small object, a subtle attribute, or a relation between distant entities. Multimodal large language models (MLLMs) can struggle to represent such evidence at a usable scale (Guo et al. 2025; Zhang et al. 2026; Luo et al. 2025). Visual-search methods therefore retrieve and enlarge promising regions (Wu and Xie 2024; Zhang et al. 2025a; Li et al. 2025; Shen et al. 2025). When one threshold determines both the candidate regions and the crops used for answering, finding more evidence also changes the answerer’s input.",
+   "Recall–Interference Paradox. Broadening the candidate set can recover regions that would otherwise be missed. When the additional candidates are passed to the answerer, however, redundant or irrelevant visual content can interfere with decoding. The same relaxation can therefore improve coverage while reducing answer accuracy.",
+   "Figure 1 isolates this trade-off on frozen attention maps. We vary only the component threshold alpha on HiDe-style purified maps (Liu et al. 2026b) and decode from the Layout-Preserving Decoupling (LPD) rendering alone. LPD enlarges local details while preserving their source-image layout; this diagnostic therefore isolates the thresholded evidence. Across all three backbones, accuracy peaks at intermediate thresholds: low alpha retains high GT@50 but covers much more of the image, whereas high alpha loses annotated objects. Figure 2 shows both failure modes. Attention misses the tissue box in the first example; in the second, HSAR covers both relation roles, and PSP reduces the packet from 10 crops to 2, changing the prediction to the correct answer. With the GT crops held fixed, adding distractors reduces accuracy."
+  ],
+  "exp": [
+   "RTP improves over direct answering in all nine backbone–benchmark pairs in Table 1.",
+   "Against HiDe, the common crop baseline, the mean overall gain is about 2.8 pp across the nine settings.",
+   "On HR-Bench, the largest gains over the strongest listed FCP baselines are 5.8 pp for Qwen2.5 at 8K and 6.3 pp for InternVL3 at 4K.",
+   "In the Qwen3/V* runs in Table 1, RTP achieves 95.3% accuracy compared with 91.6% for HiDe, with nine fixes and two regressions.",
+   "RTP improves on HiDe in all four settings, by 2.02 pp on average.",
+   "Applying PSP to HiDe’s crops also improves each point estimate, reaching 64.4% with InternVL3 on ZoomBench (Table 2).",
+   "HSAR improves coverage over attention alone for every backbone and question type (Figure 4a–b).",
+   "When both methods keep only the highest-mass component per role, HSAR improves GT@50 by 1.2–4.1 pp across the three backbones."
+  ]
+ }
 }

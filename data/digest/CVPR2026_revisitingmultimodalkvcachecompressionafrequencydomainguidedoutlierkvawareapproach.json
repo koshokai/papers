@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "KV缓存压缩",
-  "core": "FlashCache 用频率域引导和异常KV识别模块去除异常KV，再通过动态预算分配模块调整缓存大小",
-  "gain": "80% KV内存使用减少，1.69x更快解码",
-  "kind": "新方法"
+  "task": "KV 缓存压缩",
+  "core": "新的 KV 缓存压缩方法，利用频率域能量分布来识别和保留关键的 KV 对",
+  "gain": "FlashCache 在 LOOK-M 上比其他方法快 1.69 倍，同时 KV 缓存使用量降低 80%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "In this work, we revisit multimodal KV Cache compression from the perspective of the KV matrices’ distribution."
@@ -71,5 +71,54 @@
    "https://arxiv.org/html/2511.16786v2/fig1v7.png"
   ],
   "cap_zh": "频率域KV矩阵能量分布。我们观察到KV矩阵的频率域能量主要集中在低频，高频成分所占比例相对较小。图中红色虚线框强调了低频集中现象。在Qwen2.5-VL-7B上进行了MileBench的实验。"
+ },
+ "aid": "2511.16786",
+ "story": {
+  "task": "KV 缓存压缩",
+  "what": "新的 KV 缓存压缩方法，利用频率域能量分布来识别和保留关键的 KV 对",
+  "claim": "作者认为 KV 缓存压缩中的关键问题是识别和保留对推理至关重要的 KV 对",
+  "prior": "前人主要通过注意力分数来减少 KV 缓存大小，忽略了值向量对注意力输出的贡献",
+  "gap": "前人的做法主要依赖注意力分数，忽略了频率域能量分布，导致 KV 缓存压缩效果不佳",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "低通滤波",
+    "d": "提取频率域中的主要能量，用于 KV 缓存压缩"
+   },
+   {
+    "h": "识别异常 KV",
+    "d": "设计模块识别 KV 对偏离主要能量的程度"
+   },
+   {
+    "h": "动态预算分配",
+    "d": "动态调整每层 KV 缓存大小，保留更多异常 KV"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LOOK-M",
+    "d": "FlashCache 在 LOOK-M 上比其他方法快 1.69 倍，同时 KV 缓存使用量降低 80%"
+   },
+   {
+    "h": "StreamingLLM",
+    "d": "FlashCache 在 StreamingLLM 上比其他方法快 1.69 倍，同时 KV 缓存使用量降低 80%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal large language models (MLLMs) exhibit strong multimodal perception and reasoning, yet their practical deployment is hindered by high computation and memory costs, driven primarily by the substantial volume of visual tokens at inference time. To address this, many techniques, such as token pruning, model quantization, and KV Cache optimizations, have been proposed to accelerate MLLM inference. Among them, KV Cache improves decoding efficiency by storing the Keys and Values of previously seen tokens, avoiding repeated prefix computation during decoding, thereby garnering significant attention. Despite achieving impressive progress, as context length grows (e.g., multi-image, high-resolution and video settings), the length of multimodal KV Cache increases accordingly, leading to substantial GPU memory overhead and a sharp slowdown during the decoding stage.",
+   "In this work, we revisit the problem from the perspective of the data distribution of the visual KV matrices themselves. Inspired by the common use of frequency-domain analysis in image processing, we transform visual KV matrices into the frequency domain and analyze their energy distribution (i.e., the average power spectrum). As shown in Fig. 1, we observe that the frequency-domain energy of KV matrices is predominantly concentrated at low frequencies, with high-frequency components occupying a relatively small proportion. Further, noting that removing outliers in model quantization often causes steep performance drops, we hypothesize that a similar outlier phenomenon may exist for KV Cache compression.",
+   "To the best of our knowledge, we are the first to analyze multimodal KV Cache compression from a frequency-domain perspective."
+  ],
+  "exp": [
+   "We compare FlashCache against state-of-the-art KV cache eviction methods: StreamingLLM, H2O, SnapKV, LOOK-M, and MEDA.",
+   "As shown in Tab. 1, FlashCache outperforms other methods on most tasks without requiring attention score recalculation.",
+   "At KV retention ratios of 0.2 and 0.1, Fig. 6 demonstrates that the reduction in KV cache within FlashCache significantly lowers computational load during inference, thereby accelerating inference speed.",
+   "Acceleration effects become more pronounced with longer input sequences, achieving up to a 1.69× speedup at the retention ratio of 0.2.",
+   "Optimal model performance is achieved when gamma falls within the range of 0.1 to 0.2."
+  ]
  }
 }

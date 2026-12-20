@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像编码",
-  "core": "FoldCache 用模块内分组压缩视觉KV，共享同一模块内的KV",
-  "gain": "节省约一半的前缀KV内存",
-  "kind": "新方法"
+  "task": "视觉语言模型推理",
+  "core": "FoldCache 压缩了视觉 KV 在循环轴上的副本，同时保留了预填充和循环计算",
+  "gain": "在 DocVQA 上，FoldCache-Lite 可以容纳 3,000 个视觉令牌的图像，比全缓存多 59 个批次",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose FoldCache, which compresses visual KV along the recurrent axis while preserving the full prefill computation."
@@ -64,5 +64,53 @@
    "https://arxiv.org/html/2611.25369v2/teaser_elastic_v12.png"
   ],
   "cap_zh": "将循环VLM的视觉KV折叠到一个循环VLM中。LoopVL运行其两个模块八次，（L,L,L,H）×2，每次调用存储自己的视觉KV。经过精确填充后，FoldCache在每个周期中只保留每个模块最后一次调用的视觉KV。其他调用的模块从这个副本（如图1所示，其中r_0和r_1读取r_2）中读取，但从未读取另一个模块的副本（交叉箭头），并且问题KV保持为每个调用独立。左侧：在ChartQA上的前缀KV内存和五个基准的平均准确性。来自Ouro的最后一步共享为每个调用提供服务，跨模块和问题标记，导致24.6分损失，而FoldCache在相同准确性下存储了52%的FullKV前缀缓存。"
+ },
+ "aid": "2611.25369",
+ "story": {
+  "task": "视觉语言模型推理",
+  "what": "FoldCache 压缩了视觉 KV 在循环轴上的副本，同时保留了预填充和循环计算",
+  "claim": "作者认为，循环轴上的视觉 KV 在解码阶段是冗余的",
+  "prior": "现有方法通过视觉令牌修剪、合并、KV 清除和量化来减少 VLM 推理成本",
+  "gap": "在解码阶段，循环轴上的视觉 KV 是冗余的，但前人通常没有充分利用这一点",
+  "kind": "分析研究",
+  "hook": "解码阶段循环轴上的视觉 KV 是冗余的",
+  "how": [
+   {
+    "h": "分组",
+    "d": "将模块内的循环步骤分成组，保留每个组的最后视觉 KV"
+   },
+   {
+    "h": "共享",
+    "d": "让组内的成员共享最后的视觉 KV"
+   },
+   {
+    "h": "压缩",
+    "d": "通过在模块内分组共享来压缩视觉 KV"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LoopVL",
+    "d": "在 LoopVL 上，FoldCache 大约将前缀 KV 压缩到一半，同时在五个开放性基准上保持与全缓存相同的准确度"
+   },
+   {
+    "h": "DocVQA",
+    "d": "在 DocVQA 上，FoldCache-Lite 可以容纳 3,000 个视觉令牌的图像，比全缓存多 59 个批次"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Looped vision-language models deepen visual reasoning through additional computation in latent space. They repeatedly apply weight-tied modules to update image and question representations without adding model parameters or generating longer reasoning traces. However, each recurrent invocation produces new key-value (KV) states that occupy cache memory during decoding. For inputs with many visual tokens, increasing recurrent depth also means retaining more representations of the same image. Higher image resolution makes each copy larger, so image size, recurrent depth and batch size compete for the same memory. We ask whether deeper computation on an image requires keeping more visual states when generating the answer.",
+   "Existing methods reduce VLM inference costs through visual token pruning and merging, KV eviction, and quantization. Cross-layer KV sharing further reduces state copies along depth. Looped models add another dimension. The same visual token passes through a shared module repeatedly and produces separate KV states at different recurrent steps (module invocations). We refer to this dimension as the recurrent axis. Recent looped language models have explored sharing and compression along this axis, but report different conclusions about whether one step’s KV can substitute for those of other steps. In looped VLMs, long visual prefixes make such sharing more valuable but also harder. Visual and textual states serve different roles, and independent modules form their own representations, so it is unclear which states can be shared and when.",
+   "We investigate this question by distinguishing how visual states are constructed from how they are used.",
+   "We find that, in looped vision-language models, visual KV is redundant along the recurrent axis at decoding time."
+  ],
+  "exp": [
+   "Quantizing the retained copies to INT4 further reduces the prefix KV to 16–17% (27% on MathVision), below the 28% of INT4 quantization alone, at comparable accuracy.",
+   "FoldCache + INT4 also stores less than INT2 quantization in KIVI’s recommended configuration (about 0.16×versus 0.24×on DocVQA, InfoVQA and TextVQA) and matches or exceeds their accuracy in all 10 paired comparisons with KIVI-INT2 and FlashLoop-INT2 (supplementary material).",
+   "The gains grow with the number of visual tokens, whose KV dominates the cache, and FoldCache-Lite fits as many images with 3,000 visual tokens (batch 59) as FullKV with 1,008 (batch 57)."
+  ]
  }
 }

@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "自动驾驶规划",
-  "core": "VLG-Drive 用融合接口和规划器融合视觉语言模型和几何基础模型特征",
-  "gain": "在 NavHard 上 EPDMS 提升 31.78，PDMS 提升 88.27",
-  "kind": "新方法"
+  "core": "VLG-Drive将冻结的视觉语言模型和几何基础模型的特征融合成一个联合规划表示",
+  "gain": "在扰动初始状态的情况下，VLG-Drive在NavHard上达到31.78 EPDMS",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We present VLG-Drive, which keeps both models frozen and trains only a fusion interface and a planner from trajectory labels."
@@ -72,5 +72,52 @@
    "https://arxiv.org/html/2611.31952v1/pipeline_cvpr.png"
   ],
   "cap_zh": "VLG-Drive架构。(A) 冻结的VLM读取当前视图（橙色框），冻结的几何模型读取每台相机的图像序列（蓝色面板）。它们的特征被融合到一个联合规划记忆中，轨迹规划器通过条件在路线命令上的规划查询，以及 ego-state 和相机姿态查询，来预测 ego 轨迹。雪花标记冻结模块，火焰标记可训练模块。(B) 在每个3×17×30配对细胞中，点对点余差融合将来自两个来源的学习更新添加到几何特征（方程5），并融合载体的结果标记替换联合记忆中的密集特征。每个来源保留的上下文直接进入联合记忆（虚线箭头）。"
+ },
+ "aid": "2611.31952",
+ "story": {
+  "task": "自动驾驶规划",
+  "what": "VLG-Drive将冻结的视觉语言模型和几何基础模型的特征融合成一个联合规划表示",
+  "claim": "作者认为，轻量级的规划器通过融合冻结的视觉语言和几何基础模型的特征，是有效的替代方案",
+  "prior": "视觉语言模型（VLMs）提供场景语义，几何基础模型从视觉历史中恢复空间结构",
+  "gap": "前人通常将语义和几何结构分离，VLM负责场景语义和任务上下文，几何基础模型从视觉历史中恢复场景结构。VLM和几何基础模型通常被训练得比下游驾驶数据更大",
+  "kind": "分析研究",
+  "hook": "轻量级规划器通过融合冻结的视觉语言和几何基础模型的特征",
+  "how": [
+   {
+    "h": "融合接口",
+    "d": "在每个相机网格单元，融合接口将配对的VLM和几何特征融合成一个联合标记，通过几何锚定的残差进行融合，命令条件的规划器读取这些标记来预测自身轨迹"
+   },
+   {
+    "h": "规划器",
+    "d": "规划器从联合标记中读取命令并预测自身轨迹"
+   },
+   {
+    "h": "点对点融合",
+    "d": "点对点融合优于独立的VLM和几何流，且在所有测试的标签比例下都表现更好"
+   }
+  ],
+  "proof": [
+   {
+    "h": "NavHard",
+    "d": "在扰动初始状态的情况下，VLG-Drive在NavHard上达到31.78 EPDMS，比比较方法中的最高值高4.7 HD-Score点（95%置信区间[1.1,8.4]）"
+   },
+   {
+    "h": "HUGSIM",
+    "d": "在HUGSIM的闭环驾驶中，VLG-Drive优于所有比较规划器"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Driving decisions depend on both what a scene means and what motion its physical structure permits. Recognizing a merging vehicle must be related to its position and the available space; interpreting a turn must account for the road layout. Vision-language models (VLMs) connect visual observations with semantic and task context, while geometric foundation models learn spatial representations through reconstruction. How can a driving planner make joint use of these different sources? Recent systems answer this question in different ways (Figure). UniDriveVLA decouples semantics and geometry into an understanding expert and a sparse-geometry perception expert, VGGDrive injects dense 3D geometry into a VLM-based planner, and DVGT-2 plans with a geometry-centric model that has no semantic stream. A simpler alternative would give the planner both feature streams and let its attention combine them. Both features, however, describe the same image locations, so their correspondence is known in advance, yet this design leaves the planner to rediscover it from limited trajectory labels. What matters is therefore not only access to both sources but also the interface that combines them."
+  ],
+  "exp": [
+   "The gain comes from Stage 2, which scores the plans made after perturbation.",
+   "Paired over all 420 scenarios, VLG-Drive exceeds LTF by 4.7 HD-Score points ( 95% interval [1.1,8.4]), VGGDrive by 15.2 ( [12.3,18.2]), and DVGT-2 by 9.8 ( [6.3,13.4]).",
+   "The no-injection geometry carrier tests this: with the same memory layout but no VLM injection, it scores 86.87 PDMS and 29.18 EPDMS, compared with 87.12 and 28.69 for independent streams, whereas filling that memory with joint tokens raises PDMS to 88.06, with the largest gains in EP, TTC, and DAC, and EPDMS to 30.75.",
+   "Compaction thus accounts for none of the NavTest gain and for 0.49 of the 2.06 -point NavHard gain.",
+   "Table 5: Planning with reduced downstream labels."
+  ]
  }
 }

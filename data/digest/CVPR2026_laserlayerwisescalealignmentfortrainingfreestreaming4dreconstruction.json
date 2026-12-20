@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频编辑",
-  "core": "LASER 用 Sim(3) 对连续时间窗口的预测进行相似变换对齐，再通过分层尺度对齐方法实现跨层尺度传播",
-  "gain": "在 14 FPS 和 6 GB 峰值内存下，RTX A6000 GPU 上实现 K 级别流视频的实用部署",
+  "task": "视频深度估计",
+  "core": "LASER框架，将离线模型转换为流式系统",
+  "gain": "在KITTI数据集上，LASER在delta<1.25精度上表现最佳，超过其离线基线",
   "kind": "分析研究"
  },
  "about": {
@@ -59,5 +59,53 @@
    "https://arxiv.org/html/2512.13680v3/Pipeline.png"
   ],
   "cap_zh": "LASER 将离线重建模型转换为流式版本，而无需重新训练。给定一个视频流，我们在重叠的时间窗口内处理帧，使用冻结的前馈重建器。我们逐步将子图注册到全局图中，使用 Sim(3) 估计和提出的层次式尺度对齐方法。"
+ },
+ "aid": "2512.13680",
+ "story": {
+  "task": "视频深度估计",
+  "what": "LASER框架，将离线模型转换为流式系统",
+  "claim": "作者认为，通过层间尺度对齐，可以实现无训练的流式重建",
+  "prior": "传统方法依赖于几何设计，而现代方法如VGGT和π^3则通过直接回归点图来处理",
+  "gap": "现有流式方法通常需要重新训练，并且可能无法充分利用离线模型的几何先验",
+  "kind": "分析研究",
+  "hook": "通过层间尺度对齐，实现无训练的流式重建",
+  "how": [
+   {
+    "h": "分层尺度对齐",
+    "d": "将深度预测分割成离散层，计算每层的尺度因子，并在相邻窗口和时间戳间传播"
+   },
+   {
+    "h": "滑动窗口",
+    "d": "逐帧滑动窗口，冻结离线模型作为骨干网络，预测局部子图和相机姿态"
+   },
+   {
+    "h": "局部注册",
+    "d": "逐步将当前窗口的局部子图注册到全局图中，完成流式4D重建"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Bonner",
+    "d": "在Bonner数据集上，LASER在所有指标中表现最佳，Abs Rel最低"
+   },
+   {
+    "h": "KITTI",
+    "d": "在KITTI数据集上，LASER在delta<1.25精度上表现最佳，超过其离线基线"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Recovering 3D scene geometry from images has long been a central pursuit in computer vision, with applications ranging from robotic perception to digital cultural preservation. For decades, this problem was addressed through geometry-centric pipelines: Structure-from-Motion (SfM) and Multi-View Stereo (MVS) systems with hand-crated designs. While these classical methods achieve impressive accuracy with careful engineering, they remain sensitive to textureless regions and require known or estimated camera calibration. Recent advent of feed-forward neural approaches have fundamentally changed this landscape. DUSt3R pioneers direct regression of dense pointmaps from uncalibrated image pairs, eliminating the need for explicit correspondence solving. Subsequent work including VGGT and pi3 further handle arbitrary numbers of views, establishing a new paradigm where large-scale transformers trained on diverse data achieve superior reconstruction quality in zero-shot settings.",
+   "While these offline models achieve excellent reconstruction quality, they struggle with streaming scenarios due to quadratic memory complexity and the need to reprocess all frames when new observations arrive. Several recent works have proposed streaming variants that process frames incrementally. Some approaches introduce persistent state or memory mechanisms for continuous 3D perception. Another line of works adapt offline models with causal attention or combine sliding window with camera token pools.",
+   "In this work, we propose LASER, a training-free framework that converts offline models into streaming systems by revisiting classical geometric principles. LASER employs a sliding-window strategy, processing overlapping subsets of frames (windows) sequentially with a frozen offline model as the backbone."
+  ],
+  "exp": [
+   "We evaluate our proposed method, LASER, against state-of-the-art approaches across three tasks: video depth estimation (Sec. 4.2), camera pose estimation (Sec. 4.3), and multi-view point map estimation (Sec. 4.4) with details of the experimental setup in Sec. 4.1.",
+   "Compared to prior streaming baselines such as CUT3R, StreamVGGT, and STream3R beta, LASER achieves the lowest Abs Rel across all three datasets when compared to the best-performing baseline on each, as well as the highest delta<1.25 accuracy on Bonn and KITTI, while ranking second on Sintel.",
+   "On all three datasets, LASER ( pi3) achieves the best results in almost all metrics and even surpasses its offline backbones in several cases.",
+   "On large-scale outdoor sequences (Tab. 3), LASER using pi3 as backbone achieves the second-lowest mean ATE among all methods on both Avg. and Avg.∗ metrics."
+  ]
  }
 }

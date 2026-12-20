@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "事件世界模型",
-  "core": "DEWM 用像素解耦事件计数与相机阈值，再通过解耦运动状态来预测未来步骤",
-  "gain": "减少 2.3-3.4 倍的未知阈值漂移",
-  "kind": "新方法"
+  "task": "机器人抓取",
+  "core": "DEWM模型，分离相机灵敏度和物理运动，避免因相机灵敏度变化导致的预测误差",
+  "gain": "在100Hz验证集上，DEWM的预测误差为6.84cm，显著低于外部基准的6.13cm",
+  "kind": "数据集"
  },
  "about": {
   "en": "We introduce EventManip, a manipulation benchmark pairing five contrast thresholds across identical 100 and 1600 Hz robot motions alongside shared-history counterfactual action branches, and propose the Disentangled Event World Model (DEWM)."
@@ -70,5 +70,53 @@
    "https://arxiv.org/html/2612.09639v2/fig1_overview.png"
   ],
   "cap_zh": "阈值-速度混杂以及DEWM解决方案。左：仅改变相机对比度阈值Cin[0.075,0.30]，相同的3D推就会变成稀疏轮廓或事件云。中：在未见过的阈值下，仅基于物理状态z_t_0滚动候选计划时，DEWM保持动作分支（继续、保持）稳定，而耦合基线则漂移（2.7倍）。右：像素率缩放对齐事件图（ρ_t），配对跨阈值解纠缠分离对象形状（hatg_t）和阈值计数（hatn(B)），而未见过的1600 Hz漂移则减少63%。"
+ },
+ "aid": "2612.09639",
+ "story": {
+  "task": "机器人抓取",
+  "what": "DEWM模型，分离相机灵敏度和物理运动，避免因相机灵敏度变化导致的预测误差",
+  "claim": "作者认为DEWM模型能有效解决因相机灵敏度变化导致的预测误差问题",
+  "prior": "现有模型要么将相机灵敏度与物理运动混为一谈，要么完全忽略相机灵敏度",
+  "gap": "现有模型在相机灵敏度变化时预测误差大，DEWM通过分离相机灵敏度和物理运动来解决这一问题",
+  "kind": "数据集",
+  "hook": "分离相机灵敏度，避免因灵敏度变化导致的预测误差",
+  "how": [
+   {
+    "h": "事件分离",
+    "d": "将事件流和机器人动作作为训练数据，忽略相机灵敏度因素"
+   },
+   {
+    "h": "预测分离",
+    "d": "在预测阶段，忽略相机灵敏度因素，仅基于物理状态进行预测"
+   },
+   {
+    "h": "阈值适应",
+    "d": "通过调整相机灵敏度，使模型适应不同阈值下的事件流"
+   }
+  ],
+  "proof": [
+   {
+    "h": "100Hz-Val",
+    "d": "在100Hz验证集上，DEWM的预测误差为6.84cm，显著低于外部基准的6.13cm"
+   },
+   {
+    "h": "100Hz-Test",
+    "d": "在100Hz测试集上，DEWM的预测误差为6.13cm，显著低于外部基准的6.25cm"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Action-conditioned world models enable robotic planning by predicting how physical scenes evolve from recent observations and candidate control sequences. For rapid, contact-rich manipulation, event cameras are particularly attractive: each pixel asynchronously triggers events whenever local log-intensity changes by ±C, providing microsecond temporal resolution and over 120 dB dynamic range without motion blur.",
+   "However, brightness-change sensing creates an inherent ambiguity (Figure 1). The effective contrast threshold C shifts with ambient lighting, surface reflectance, and camera bias settings. Lowering C from 0.30 to 0.075 more than doubles total event counts ( 0.74 M to 1.60 M) for the exact same 3D robot trajectory. Because faster object motion and higher camera sensitivity both produce more events, standard models trained on raw counts mix physical motion with camera gain.",
+   "Existing methods fail in two opposite ways when camera sensitivity changes (Figure 1). Models that reconstruct raw event counts from a single latent state—DreamerV3-DR, SPR, EST+Voxel, and Denoised-MDP—encode camera sensitivity alongside object motion, causing predicted trajectories to drift at unseen thresholds. Conversely, reconstruction-free contrastive models (JEPA+VICReg) reduce drift by collapsing toward nearly constant predictions that fail to track moving objects.",
+   "A second challenge arises in multi-step prediction. When the robot arm moves near a stationary object, arm motion itself generates dense event activity. Standard L_2 rollout objectives conflate arm-induced events with object displacement, causing moving objects to overshoot, stationary objects to drift, and candidate action rankings to invert under threshold shifts."
+  ],
+  "exp": [
+   "By isolating camera sensitivity in u_t and predicting dynamics strictly within z_t, DEWM achieves the lowest position error on 100Hz-Val (6.84 cm) and 100Hz-Test (6.13 cm) while reducing unseen-threshold drift to 0.29 cm (2.3–3.4 ×lower).",
+   "Once contact initiates object motion, however, the distinction is pronounced: coupled baselines overshoot true displacement by 1.25 – 1.44×, whereas DEWM tracks object trajectories accurately—reducing 0.4 s active-motion error to 3.08 cm (vs. 5.52–6.25 cm across external baselines) and all-horizon active-motion error to 2.48 cm (vs. 4.43–4.91 cm, a 44%–51% reduction).",
+   "During stationary intervals with nearby arm motion, DEWM likewise reduces spurious predicted displacement nearly in half relative to baselines (2.56 cm vs. 4.33–4.87 cm)."
+  ]
  }
 }

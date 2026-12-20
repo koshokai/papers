@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "CAR3T 用风险校准和动态层选择结合参考视图注意力输出重用减少核心注意力计算",
-  "gain": "前向速度提升最高1.41倍",
-  "kind": "新方法"
+  "task": "多视点3D重建",
+  "core": "CAR3T框架通过参考视图注意力输出重用，减少核心注意力计算，同时保留所有输入令牌和访问所有键值",
+  "gain": "在7Scenes上实现1.41倍加速，100视图以内",
+  "kind": "分析研究"
  },
  "about": {
   "en": "To address these challenges, we propose CAR3T, a training-free framework combining reference-view attention output reuse with offline risk calibration and online dynamic layer selection."
@@ -63,5 +63,57 @@
    "https://arxiv.org/html/2611.28591v1/overview.png"
   ],
   "cap_zh": "CAR3T概述。离线校准建立了一个考虑单层、两两层以及更高阶交互的风险模型，风险预算由速度–漂移帕累托前沿决定。在推理过程中，通过在线查询漂移和累积风险约束来指导依赖输入的重用层选择。"
+ },
+ "aid": "2611.28591",
+ "story": {
+  "task": "多视点3D重建",
+  "what": "CAR3T框架通过参考视图注意力输出重用，减少核心注意力计算，同时保留所有输入令牌和访问所有键值",
+  "claim": "作者认为CAR3T解决了通过参考视图注意力输出重用，减少重复计算的问题",
+  "prior": "现有方法通过压缩令牌或稀疏注意力来加速推理，但可能丢失几何细节或限制跨视图聚合，同时未充分利用注意力输出的冗余",
+  "gap": "通过观察发现某些层的注意力分布相似，提出通过参考视图注意力输出重用来减少重复计算，但不同输入下的重用层选择和输出漂移控制具有挑战性",
+  "kind": "分析研究",
+  "hook": "通过参考视图注意力输出重用，减少多视点3D重建的推理开销",
+  "how": [
+   {
+    "h": "分析",
+    "d": "分析跨视图注意力相似性，定义参考查询重用操作"
+   },
+   {
+    "h": "校准",
+    "d": "离线校准重用风险和预算"
+   },
+   {
+    "h": "选择",
+    "d": "基于校准预算的在线层选择"
+   }
+  ],
+  "proof": [
+   {
+    "h": "VGGT",
+    "d": "在7Scenes上实现1.41倍加速，100视图以内"
+   },
+   {
+    "h": "DA3",
+    "d": "在7Scenes上实现1.75倍加速，长序列上"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multi-view 3D reconstruction recovers scene geometry and camera parameters from images, supporting robotic perception and autonomous driving. Current feed-forward models such as VGGT, Depth Anything 3 (DA3), and pi3 learn cross-view feature interactions and predict geometry and camera parameters in a single forward pass. They aggregate information across views through global attention, whose efficiency is central to scaling reconstruction to larger inputs.",
+   "However, global attention remains a bottleneck when scaling these models to many views. Each view contributes queries that attend to the keys and values of all views, so the core attention computation grows quadratically with the number of input views. Efficient kernels such as FlashAttention reduce memory access costs, but retain the quadratic computation of exact dense attention. With dozens or hundreds of input views, repeating global aggregation for every query becomes expensive.",
+   "Existing acceleration methods reduce this cost through token compression, sparse attention, or compact global representations. Such compression or sparsification can lose geometric detail or limit information exchange, yet redundancy among attention outputs remains underexploited. To examine this possibility, we analyze cross-view attention in VGGT, DA3, and pi3 and observe similar attention distributions in certain layers. Since queries across views share the same global keys and values, similar distributions can produce similar aggregation responses. This observation motivates reusing a reference view’s attention response across views to reduce repeated computation while preserving all input tokens and access to all keys and values.",
+   "However, applying this reuse poses challenges in both layer selection and the control of output drift."
+  ],
+  "exp": [
+   "Across all scenes, CAR3T achieves speedups on all three models, demonstrating its ability to reduce inference overhead across architectures.",
+   "The speedup gains are more pronounced on datasets with up to 100 input frames, such as 7Scenes, ScanNet++, and Waymo.",
+   "With pi3, CAR3T remains within 0.020 AUC of the baseline on five datasets and improves performance on ScanNet++.",
+   "CAR3T also improves DA3 on 7Scenes, while results for DA3 and VGGT vary across datasets.",
+   "Table 3 shows that CAR3T reduces the Overall reconstruction error and improves the F-score of pi3 on ETH3D and 7Scenes.",
+   "It also reduces VGGT’s Overall error on 7Scenes.",
+   "As shown in Table 4, CAR3T achieves inference acceleration across all tested configurations, and the acceleration gain generally increases as the input sequence length grows, indicating that feature reuse can further reduce inference overhead in long-sequence scenarios."
+  ]
  }
 }

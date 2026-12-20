@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "语言模型双目匹配",
-  "core": "BOS Summary 用 BOS 查询行解除因果约束，聚合输入所有视觉和文本令牌，再保留其他令牌标准因果注意力",
-  "gain": "在多步骤推理任务上优于直接和链式思维提示",
+  "task": "视觉语言模型生成",
+  "core": "BOS Summary 无需额外训练的推理时间方法，让BOS token携带输入上下文",
+  "gain": "BOS Summary在MMStar上比直接链式思维提示和最近的sink干预方法都表现更好",
   "kind": "分析研究"
  },
  "about": {
@@ -55,5 +55,49 @@
    "https://arxiv.org/html/2611.23508v1/main_bos.png"
   ],
   "cap_zh": "BOS摘要。标准的因果注意力使得BOS只能关注自身，尽管从所有后续标记那里收到了大量的注意力，它仍然是一个无信息的汇。我们在一个选定的层中解封BOS行，使BOS能够关注视觉和指令标记，将其变成一个从生成过程中读取的上下文聚合器（下图）。其他注意力模式、架构保持不变。"
+ },
+ "aid": "2611.23508",
+ "story": {
+  "task": "视觉语言模型生成",
+  "what": "BOS Summary 无需额外训练的推理时间方法，让BOS token携带输入上下文",
+  "claim": "作者认为改变sink携带的内容可以重塑后续层的注意力分配",
+  "prior": "VLMs和LLMs通常存在注意力下沉现象，BOS token特别容易成为注意力焦点",
+  "gap": "BOS token的注意力下沉导致后续token难以获取输入上下文",
+  "kind": "分析研究",
+  "hook": "BOS token的上下文始终可用，重塑后续层的注意力分配",
+  "how": [
+   {
+    "h": "预填充",
+    "d": "放松BOS查询行的因果约束，让BOS聚合所有视觉和文本输入token的上下文表示，其他token保持标准因果注意力"
+   },
+   {
+    "h": "解码",
+    "d": "解码过程中，BOS的上下文表示始终可用，无需额外参数或解码时间开销"
+   }
+  ],
+  "proof": [
+   {
+    "h": "MMStar",
+    "d": "BOS Summary在MMStar上比直接链式思维提示和最近的sink干预方法都表现更好，准确率提升0.74-2.58个百分点"
+   },
+   {
+    "h": "M3CoT",
+    "d": "BOS Summary在M3CoT上的平均准确率比最强基线高出0.29-1.36个百分点，但宏F1得分不总是最高"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Recent advances in vision-language models (VLMs) have enabled strong performance across multimodal understanding, visual reasoning, and instruction-following tasks. Despite this progress, VLMs remain prone to hallucination and context loss: during long-form generation, they may produce statements unsupported by the image or gradually deviate from the original instruction. These limitations are well documented by hallucination benchmarks and have motivated both training-free decoding methods and instruction-tuning approaches. One mechanism associated with these failures is attention drift: as generation proceeds, attention can shift toward previously generated tokens and away from the grounding image and input instruction. This problem becomes particularly important in extended multimodal generation, where visual evidence must remain accessible across many decoding steps even as the generated context continues to grow.",
+   "This motivates us to look for a representation that remains available throughout decoding and is already repeatedly accessed by later tokens. Transformers naturally provide such a candidate through the attention-sink phenomenon, in which the first token receives a disproportionate share of attention from subsequent tokens, often largely independent of its content. Related sink behavior has also been observed in vision and vision-language models, and recent work suggests that sink representations can influence subsequent computation rather than merely absorbing attention. In our setting, this first position is the beginning-of-sequence (BOS) token. Because later tokens repeatedly access BOS throughout decoding, conditioning its representation on the visual input and instruction could turn this existing pathway into a persistent carrier of prompt context."
+  ],
+  "exp": [
+   "Accuracy is the percentage of questions answered correctly, while Macro-F1 computes F1 for each answer class and then averages across classes, reducing the effect of class imbalance.",
+   "Table 1 shows that BOS Summary achieves the highest Accuracy on all eight model–benchmark pairs on MMStar and M3CoT, exceeding the strongest baseline by 0.74 – 2.58 percentage points.",
+   "It also leads in average Accuracy for all four backbones, with gains of 0.29 – 1.36 points, and in average Macro-F1 for three.",
+   "On M3CoT, the Accuracy gains for Qwen2.5-VL and Gemma-3-4B also do not yield the highest Macro-F1.",
+   "The consistent Accuracy gains on MMStar and M3CoT are compatible with the proposed benefit of maintaining access to prompt evidence during reasoning, while the mixed results elsewhere suggest that the benefit depends on the model and task."
+  ]
  }
 }

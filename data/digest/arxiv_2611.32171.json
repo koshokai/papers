@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "几何旋转编码",
-  "core": "Geometric RoPE 用视图坐标旋转特征，频率范围固定",
-  "gain": "频率范围调整可改善性能",
+  "core": "新的几何旋转编码方法，RayRoPE，用于多视图注意力",
+  "gain": "在256×256 RealEstate10K上，频率范围为0.3-3旋转/像素，三种编码方法都表现出稳定性能",
   "kind": "分析研究"
  },
  "about": {
@@ -63,5 +63,49 @@
    "en": "Patch-size sweeps favor fixing frequencies per image rather than per patch (Fig. 4(c)), whereas exact scaling at higher resolutions, video, and omega_0 remains open.",
    "zh": "Patch大小扫掠倾向于固定每个图像的频率而不是每个patch的频率（图4（c）），而在更高分辨率、视频和omega_0的精确缩放仍然开放。"
   }
- ]
+ ],
+ "aid": "2611.32171",
+ "story": {
+  "task": "几何旋转编码",
+  "what": "新的几何旋转编码方法，RayRoPE，用于多视图注意力",
+  "claim": "作者认为频率范围的标准化对几何旋转编码至关重要",
+  "prior": "标准2D RoPE和现有的几何旋转编码方法未标准化频率范围",
+  "gap": "未标准化的频率范围导致性能差异，特别是在不同头数和模型宽度的情况下",
+  "kind": "分析研究",
+  "hook": "频率范围标准化可恢复几何旋转编码的性能差距",
+  "how": [
+   {
+    "h": "频率范围设置",
+    "d": "直接在图像坐标中设置频率范围，而不是依赖d或固定2D网格方案"
+   },
+   {
+    "h": "频率跨度填充",
+    "d": "在48通道头中填充243×的频率跨度，以覆盖所有三种编码方法"
+   },
+   {
+    "h": "避免同视图抑制",
+    "d": "避免对同一视图的抑制，以保持频率范围的稳定性"
+   }
+  ],
+  "proof": [
+   {
+    "h": "RealEstate10K",
+    "d": "在256×256 RealEstate10K上，频率范围为0.3-3旋转/像素，三种编码方法都表现出稳定性能，恢复了1.2dB的性能差距"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision transformers commonly encode 2D token positions with Rotary Position Embedding (RoPE), rotating query and key channels across a geometric progression of frequencies from slow image-wide waves to fast local ones. Within a single image, tokens sit on an integer grid of patch centers, so frequencies above half a rotation per patch alias (Fig. 2(a)), and standard 2D RoPE schedules start at 0.16 rotations ( 1 radian) per patch below that limit. Multi-view tasks such as novel view synthesis and 3D reconstruction, however, must relate tokens across different cameras, where matching pixels depend on 3D scene depth as well as camera pose. Going beyond relative camera transforms, projection-based geometric RoPE methods project each token’s 3D viewing ray into the attending camera so tokens on the same 3D surface receive matching coordinates in attention (Fig. 2(b)). Unknown depth along each ray is represented via fixed depth planes (URoPE), a predicted depth interval (RayRoPE), or predicted 3D Gaussians (WorldRoPE).",
+   "Projecting continuous 3D rays rather than indexing a 2D patch grid changes what a coordinate’s set of rotation frequencies—its frequency band—must capture (Fig. 2(c)). Because reprojected points can land anywhere inside a patch, frequencies near one rotation per patch no longer repeat at every token and instead separate sub-patch offsets across views, while depth uncertainty spreads each projection along a segment over which much faster frequencies cancel out. Yet existing implementations do not standardize the band around this geometry.",
+   "We then analyze why bands fail at both extremes (Fig. 2(c), Fig. 7(a))."
+  ],
+  "exp": [
+   "Under each method’s default rule (Tab. 1), RayRoPE matches WorldRoPE and outperforms URoPE in the 47M backbone ( d=144), yet drops by more than 1,dB in the 25M backbone ( d=48) and trails both.",
+   "At d=48, three-ray RayRoPE leaves only n=2 frequencies per coordinate; stretching two lone frequencies across 243×gains only 0.2,dB whether using one ray or three (supplement), so a wide range also needs intermediate frequencies to populate it.",
+   "Kept at 3×, single-ray RayRoPE performs no better than the three-ray default, ruling out ray count itself as the bottleneck.",
+   "Widening those four frequencies to 243×( omega_n-1≈1 rotation per patch) recovers 0.9,dB of RayRoPE’s 1.2,dB deficit—surpassing URoPE and narrowing the gap to WorldRoPE to 0.3 – 0.4,dB across 68×and 243×."
+  ]
+ }
 }

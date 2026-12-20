@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "视觉令牌修剪",
-  "core": "SeamPrune 用 MLP 读取统计信息并训练，再通过固定规则实现修剪",
-  "gain": "在 PDMS 上比随机和均匀修剪快，且延迟低",
-  "kind": "新方法"
+  "task": "视觉-语言-行动模型剪枝",
+  "core": "SeamPrune学习视觉令牌剪枝规则，避免语言模型层的计算",
+  "gain": "在所有11,576个场景中，保持一半和30%的视觉令牌仅损失0.06和0.05点PDMS",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Driving vision-language-action models spend their inference on thousands of visual tokens."
@@ -67,5 +67,56 @@
    "en": "The title’s any driving VLA is a structural claim: every VLA has the seam, and the 14 statistics never reference hidden width, so one checkpoint loads onto any backbone at a fixed token layout.",
    "zh": "本文的任何驱动的VLA是一个结构性断言：每一个VLA都有缝，而且这14个统计值从未提及隐藏宽度，因此一个检查点加载到任何主干网络上的固定标记布局上。"
   }
- ]
+ ],
+ "aid": "2612.25979",
+ "story": {
+  "task": "视觉-语言-行动模型剪枝",
+  "what": "SeamPrune学习视觉令牌剪枝规则，避免语言模型层的计算",
+  "claim": "作者认为SeamPrune学习视觉令牌剪枝规则，避免语言模型层的计算",
+  "prior": "现有剪枝方法依赖注意力机制来决定剪枝哪些视觉令牌",
+  "gap": "固定规则剪枝方法不依赖语言模型层，但无法适应不同规模和架构的模型",
+  "kind": "分析研究",
+  "hook": "学习规则剪枝，避免语言模型层的计算",
+  "how": [
+   {
+    "h": "统计",
+    "d": "14个宽度无关的统计量，包括11个单帧布局"
+   },
+   {
+    "h": "训练",
+    "d": "一次训练，通过蒸馏固定层12的注意力行"
+   },
+   {
+    "h": "测试",
+    "d": "测试时无需语言模型层运行"
+   }
+  ],
+  "proof": [
+   {
+    "h": "NAVSIM",
+    "d": "在所有11,576个场景中，保持一半和30%的视觉令牌仅损失0.06和0.05点PDMS，与注意力读取的SOTA统计结果相同，且随机和均匀剪枝分别损失5.08和4.21点"
+   },
+   {
+    "h": "InternVL",
+    "d": "在8B到2B的规模和AutoVLA-3B/Qwen2.5-VL的架构中，14个权重在不同规模下保持稳定"
+   },
+   {
+    "h": "CARLA",
+    "d": "在单帧布局中，11个维度的变体在闭环中提高了39分，驾驶评分不变"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language-action (VLA) models have become a dominant design for end-to-end driving: surround-view images are encoded into visual tokens, concatenated with a text prompt, and fed to a language model that emits a trajectory or an action distribution. The visual side dominates the bill. A single ReCogDrive-8B forward pass on NAVSIM consumes 2,304 visual tokens against a few dozen text tokens, so prefill compute and KV-cache memory are set almost entirely by how many visual tokens survive. Pruning them is the cheapest available lever.",
+   "Almost all existing pruners pull their importance signal from inside the backbone. FastV ranks tokens by attention received in an early decoder layer; SparseVLM votes with text-to-vision attention; TransPrune tracks how token representations shift across middle layers. This is a natural choice, but it carries two structural costs that are rarely stated together.",
+   "Reading attention at layer L requires pushing the full token sequence through L layers first, and the two-stage forward makes latency bimodal: FastV@L2, in its official implementation, at a 70% budget runs slower than no pruning at all (Tab. 2) — the wrong failure mode for a driving stack bounded by tail latency rather than the mean.",
+   "A rule that re-reads each backbone’s own attention runs on any new model but pays Cost 1 everywhere. A learned scorer is a different object: if its input is a hidden state of width d, or a reconstruction target tied to one vision encoder, the checkpoint does not load when d or the encoder changes — FastDriveVLA trains its selector per vision encoder for this reason, a recurring tax in a field where backbones swap every few months. The portability we claim is for a learned scorer: one set of weights, read from scalars that do not contain d."
+  ],
+  "exp": [
+   "Every comparison is paired — same scenario, identical diffusion noise — so differences isolate pruning; a 95% CI containing zero is reported as statistically indistinguishable, never as an improvement (paired protocol, seed discipline, and latency measurement details are in the supplementary).",
+   "Three paired gains carry the argument: +31.1 pp from keeping the original (t,h,w) coordinates instead of rebuilding contiguous positions (Sec. 4.4), +39.4 closed-loop completion points ( [+4.3,+74.6], 40 paired routes; Tab. 3), and +27%/+45% end-to-end speedup ( 1.27×/ 1.45×at 50%/30% keep; Tab. 2)."
+  ]
+ }
 }

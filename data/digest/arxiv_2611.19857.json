@@ -71,10 +71,60 @@
   "cap_zh": "PanDWM概述。(a)全景历史被分割成重叠的两半，并由一个VAE进行编码。条件于布局、文本和射线图，一个因果扩散Transformer在四步中预测16帧，基于3历史帧；其最后3帧种子下一个窗口。(b)一个前馈解码器将帧嵌入物提升为与校准源相机射线对齐的高斯分布，范围重新标注为Depth Anything 3；邻近帧的静态几何支持4D完成。全景图以圆柱带显示；椭球体放大以显示。"
  },
  "gist": {
-  "task": "全景4D驾驶世界模型",
-  "core": "PanDWM 用因果学生通过四个步骤生成全景视图，从一个教师那里蒸馏并训练",
-  "gain": "在nuScenes上，速度提升46倍，FID保持不变，FVD降低22-25%",
-  "kind": "新方法"
+  "task": "驾驶世界模型",
+  "core": "PanDWM 将六相机视角合并为一个全景图，保持图像连续性",
+  "gain": "在单个全景图视图上，PanDWM 的FID比多相机基准低，速度为多相机的8-46倍，同时保持了教师的FID",
+  "kind": "分析研究"
  },
- "gv": 1
+ "gv": 1,
+ "aid": "2611.19857",
+ "story": {
+  "task": "驾驶世界模型",
+  "what": "PanDWM 将六相机视角合并为一个全景图，保持图像连续性",
+  "claim": "作者认为PanDWM 生成的全景图在速度和质量上优于多相机基准",
+  "prior": "现有模型将每个相机的视角分别生成，然后通过注意力机制保持一致性",
+  "gap": "现有模型需要通过注意力机制保持不同相机视角的一致性，PanDWM 则通过图像连续性来解决",
+  "kind": "分析研究",
+  "hook": "PanDWM 生成单个全景图，显著提高速度和质量",
+  "how": [
+   {
+    "h": "窗口生成",
+    "d": "块因果扩散模型按窗口生成全景图"
+   },
+   {
+    "h": "生成器训练",
+    "d": "块因果学生从自身生成的历史中训练，保持生成的窗口一致"
+   },
+   {
+    "h": "帧转换",
+    "d": "前馈解码器将生成的帧转换为3D和4D高斯分布"
+   }
+  ],
+  "proof": [
+   {
+    "h": "nuScenes",
+    "d": "在单个全景图视图上，PanDWM 的FID比多相机基准低，速度为多相机的8-46倍，同时保持了教师的FID，降低了FVD 22-25%"
+   },
+   {
+    "h": "nuScenes",
+    "d": "在352×640的视图上，PanDWM 在PSNR和SSIM上超过DrivingForward，且AbsRel更低"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Driving world models predict future surround-view video from scene layouts and past frames, and serve as controllable simulators for autonomous driving. Their predictions must stay consistent across cameras and over long rollouts. Simulating trajectories that leave the recorded one also requires rendering the predicted scene from new viewpoints.",
+   "Existing layout-conditioned generators represent the surround view as six perspective videos, one per camera. This representation cuts the scene at every camera boundary. The cameras have distinct optical centres and overlap only marginally, and content that crosses a boundary is split between two separately generated images. Cross-view consistency then has to be enforced by attention between views, by conditioning some views on others, or by concatenating the views into one canvas. Methods that lift generated video into 3D or 4D scenes reconstruct from these per-camera videos and inherit their seams.",
+   "We propose PanDWM, a driving world model that generates the surround view as a single 360∘ panorama . Instead of aligning six separately generated views, PanDWM places every camera boundary inside one image, where cross-camera consistency becomes spatial continuity. The stitching map also gives each pixel a source camera and its calibrated ray, which later anchor the 3D Gaussians. The network processes the panorama as two halves rather than six camera views, which also lowers the cost. Because camera images sample their periphery more densely, six views that are nowhere coarser than the panorama need 6240 tokens per frame against 4608, and the same network denoises and decodes the halves 1.17 ×faster (supplementary Sec. 2.5)."
+  ],
+  "exp": [
+   "Controllability is measured by object recall from Faster R-CNN and road IoU from Mask2Former, and efficiency by denoiser evaluations (NFE) and time per frame.",
+   "PanDWM has a lower FID, FVD-1 and FVD-2 in the band than every baseline and generates 8 to 46 times faster, at 1.96 s per frame (Tabs. 1 and 4).",
+   "Even without key-value caching, PanDWM runs 17 ×faster than its teacher (1.96 s against 33.7 s per frame).",
+   "It fits the first window slightly better (FVD-1 -2.8, [-4.7,-0.9]), since the evaluated clips also start from recorded frames.",
+   "At 280×518 they exceed ReconDrive by 1.1 dB in PSNR with less than half its AbsRel (0.298 against 0.663).",
+   "At 352×640 they exceed DrivingForward by 0.55 dB in PSNR and also in SSIM, AbsRel and delta_1. 4D completion adds 1.0–1.1 dB over our single-frame 3D Gaussians, and lifting with relabelling takes about 1 s per frame on one H100 (supplementary Sec. 1.7)."
+  ]
+ }
 }

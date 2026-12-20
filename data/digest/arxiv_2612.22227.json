@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "相机姿态估计",
-  "core": "GeoPilot 使用冻结的几何变换器作为相机姿态终点预测器，通过将局部点图变换到共同坐标系来利用几何先验",
-  "gain": "",
+  "task": "3D重建",
+  "core": "GeoPilot 将预训练的几何变换器转换为迭代重建的终点预测器",
+  "gain": "所有配置都提高了 AUC@3，与公开参考相比提高了 10%",
   "kind": "分析研究"
  },
  "about": {
@@ -71,5 +71,50 @@
    "zh": "对于十幅视图，原生 Pi3 需要 0.49 秒。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2612.22227",
+ "story": {
+  "task": "3D重建",
+  "what": "GeoPilot 将预训练的几何变换器转换为迭代重建的终点预测器",
+  "claim": "作者认为预训练的几何变换器可以作为迭代重建的终点预测器",
+  "prior": "前人通常通过多次迭代来估计相机姿态和场景几何",
+  "gap": "前人方法在迭代过程中需要额外的训练来预测目标姿态",
+  "kind": "分析研究",
+  "hook": "预训练几何变换器可作为迭代重建的终点预测器",
+  "how": [
+   {
+    "h": "预测",
+    "d": "使用当前姿态预测目标姿态"
+   },
+   {
+    "h": "更新",
+    "d": "使用预测的姿势更新当前姿态"
+   }
+  ],
+  "proof": [
+   {
+    "h": "HiRoom",
+    "d": "所有配置都提高了 AUC@3，与公开参考相比提高了 10%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Pretrained geometry transformers have learned rich 3D geometric priors from large-scale training. Models such as Pi3, VGGT, DA3, and VGGT- Omega can estimate camera poses and scene geometry from multiple images in a single forward pass. The resulting camera poses provide a natural starting point for further refinement. We can search for camera poses that better align the reconstructed surfaces across views. This search takes place on a product of SE(3) manifolds. A key question is how to use the geometric priors already learned by these models to guide this search.",
+   "One way to guide this search is to predict a target at each iteration and use it to determine the update direction. This idea has been explored in point cloud registration. Diff-Reg and BridgeMatch use geometry derived from the current correspondence estimates to guide refinement. In particular, BridgeMatch predicts the target matching matrix and derives iterative updates from this prediction. For multi-view reconstruction, we seek an endpoint predictor that estimates target camera poses from the images and the current reconstruction. PoseDiffusion, for example, trains a network to recover camera parameters from noisy estimates and images. Can we turn a pretrained geometry transformer into such an endpoint predictor without additional training?",
+   "We introduce GeoPilot, a training-free approach that turns pretrained geometry transformers into endpoint predictors for iterative reconstruction. Our key observation is that the geometric priors learned for single-pass reconstruction can also guide iterative pose refinement when the model is given its current geometric estimate. We encode the geometry of the current reconstruction into the positional embeddings of the transformer."
+  ],
+  "exp": [
+   "In Tables 1–3, green indicates improvement and red indicates degradation.",
+   "All fourteen configurations improve AUC@3 over both published references on HiRoom and ScanNet++.",
+   "On ETH3D every configuration improves AUC@30 over Native Pi3 but trails both references at AUC@3.",
+   "All configurations improve NRGBD AUC@3 over both references, reaching 76.63–77.53%.",
+   "On Sintel, every configuration improves AUC@30 over both references; uniform Brownian gives the highest value, 60.53%, compared with 59.34% and 59.20%.",
+   "Strict-threshold improvements are smaller: backloaded UniPC2 reaches 17.20% AUC@3 versus 16.93% for Native Pi3.",
+   "On TUM-Dynamic, some configurations exceed Native Pi3 at AUC@3, and LoopVGGT retains the highest score.",
+   "On ETH3D, all configurations improve F1 over both references.",
+   "Every configuration improves DTU Chamfer distance over Native Pi3."
+  ]
+ }
 }

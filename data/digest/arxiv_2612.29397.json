@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视频强化学习",
-  "core": "EVidRL 通过分布式共享前缀训练、跨引擎视觉特征重用和提示亲和路由实现计算重用",
-  "gain": "2.94倍和2.90倍的端到端速度提升",
+  "task": "长视频强化学习",
+  "core": "EVidRL通过协调计算重用，减少长视频强化学习中的冗余计算",
+  "gain": "在305B规模模型上，实现了2.94倍和2.90倍的端到端速度提升",
   "kind": "新方法"
  },
  "about": {
@@ -42,5 +42,57 @@
    "zh": "本文，我们提出 EVidRL，一个冗余感知执行框架，该框架利用长视频RL固有的提示共享结构，协调在整个RL管道中计算的重用。具体来说，EVidRL引入了三种互补的技术：分布式共享前缀训练（DST）用于在上下文并行下压缩注意力，跨引擎视觉特征重用（ViTreuse），以及提示亲和路由，以在推演期间改善缓存局部性。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2612.29397",
+ "story": {
+  "task": "长视频强化学习",
+  "what": "EVidRL通过协调计算重用，减少长视频强化学习中的冗余计算",
+  "claim": "作者认为EVidRL解决了长视频中冗余计算的问题",
+  "prior": "现有系统通常将计算工作粒度细化到每个轨迹，导致冗余计算",
+  "gap": "前人未能有效利用不同轨迹间的共享提示，导致冗余计算",
+  "kind": "新方法",
+  "hook": "通过协调计算重用，EVidRL显著加速长视频强化学习",
+  "how": [
+   {
+    "h": "分布式共享前缀训练",
+    "d": "压缩注意力下共享提示的分布式训练"
+   },
+   {
+    "h": "视觉特征重用",
+    "d": "在推演和训练之间转移冻结的视觉特征"
+   },
+   {
+    "h": "提示亲和路由",
+    "d": "优化提示亲和的视觉特征和前缀KV缓存重用"
+   }
+  ],
+  "proof": [
+   {
+    "h": "DeepSeek-V4-Flash-Vi",
+    "d": "在305B规模模型上，实现了2.94倍和2.90倍的端到端速度提升"
+   },
+   {
+    "h": "Baseline",
+    "d": "与verl 0.9.1基准相比，实现了最低的调整延迟"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Reinforcement learning (RL) has emerged as an important approach to improving the long-video understanding and reasoning capabilities of vision-language models (VLMs), particularly in tasks such as movie comprehension and video question answering. However, training VLMs on long videos is computationally expensive, as visual contexts can span tens of thousands of tokens. This cost is further amplified by group-based RL algorithms, such as Group Relative Policy Optimization (GRPO), which generate and optimize multiple responses to the same prompt. The resulting trajectories share an identical, potentially lengthy visual context while differing in their generated responses, creating substantial opportunities for computation reuse.",
+   "Despite this inherent sharing, conventional RL systems execute much of the workload at the granularity of individual trajectories, leading to redundant computation throughout the RL pipeline. During training, both old-log-probability computation and actor updates repeatedly process the shared prompt across trajectories. Our measurements show that these two stages account for approximately three quarters of the end-to-end RL step time under conventional execution. Redundancy also extends across execution engines: the vision encoder and projector may repeatedly process the same video during rollout and training, even when their parameters remain frozen. Furthermore, distributing requests with shared prompts across inference replicas limits the reuse of cached visual features and prefix key-value (KV) states during rollout.",
+   "Existing systems primarily improve execution efficiency through distributed orchestration and resource management.",
+   "Distributed shared-prefix training.",
+   "Visual feature reuse across execution engines.",
+   "Prompt-affinity routing."
+  ],
+  "exp": [
+   "Across warm Steps 11–120 in Configuration A, mean step time falls from 2,706.2 to 921.2 s, sustaining a 2.94×speedup and reducing logged step time from 82.69 to 28.15 hours.",
+   "After excluding the exposed Judge tail, EVidRL achieves a 3.1×system speedup over Baseline across the measured warm RL steps and delivers the lowest adjusted latency in every warm step (Figure 6).",
+   "Figure 7 shows that the largest gains come from training, where old-log-probability computation and actor updates drop from 1,967 s under Baseline to 365 s under EVidRL ( 5.39×).",
+   "Judge-adjusted rollout latency improves by 1.29×, while weight synchronization remains at 153–157 s.",
+   "DST achieves token-row compression ratios of 5.99 – 6.75×across the evaluated visual workloads (Figure 8)."
+  ]
+ }
 }

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态推测解码",
-  "core": "VisHead-Spec 用固定头选择目标模型的顶层层图像特征来关注所有模态的草稿模型",
-  "gain": "在批大小64时，通过自回归解码的吞吐量提升16.0%",
-  "kind": "分析研究"
+  "task": "视觉语言模型加速",
+  "core": "VisHead-Spec选择固定数量的KV头来关注目标模型顶部层的图像特征，从而减少图像上下文构建和注意力成本",
+  "gain": "在Qwen3-VL-8B上，VisHead-Spec-8让8个草案KV头读取图像上下文",
+  "kind": "新方法"
  },
  "about": {
   "en": "Speculative decoding accelerates vision-language models (VLMs) while preserving the target model’s outputs, but its speedup diminishes under high concurrency serving as the system becomes more compute bounded as the batch size increases."
@@ -59,5 +59,57 @@
    "https://arxiv.org/html/2611.21839v1/figures/figure1.png"
   ],
   "cap_zh": "上下文构造和KV-head路由。两图均显示目标模型S={1, 9, 17, 25, 33}在正常目标计算过程中各层缓存的隐藏状态。I和T分别表示图像和文本标记隐藏状态。(a) DSpark从所有五个采样点构造图像和文本行，并让其五个草稿层中的所有40个KV头关注图像上下文。(b) VisHead-Spec-8从两个最高索引采样层25和33构造图像行，而文本行仍使用所有五个。草稿层2和3中的每个KV头保留图像访问，如每行第一列所示，其余KV头仅关注文本上下文。每个单元格表示一个KV头及其四个查询头；所有头都保留普通块注意力。"
+ },
+ "aid": "2611.21839",
+ "story": {
+  "task": "视觉语言模型加速",
+  "what": "VisHead-Spec选择固定数量的KV头来关注目标模型顶部层的图像特征，从而减少图像上下文构建和注意力成本",
+  "claim": "作者认为VisHead-Spec显著减少了图像上下文构建和注意力成本",
+  "prior": "传统的块扩散草案（如DFlash、DSpark）通过在一次前向传播中预测多个草案令牌来提高草案模型效率",
+  "gap": "在高并发情况下，草案模型的效率提升仍然有限，VisHead-Spec旨在解决这一问题",
+  "kind": "新方法",
+  "hook": "选择固定KV头显著减少图像上下文构建和注意力成本",
+  "how": [
+   {
+    "h": "选择KV头",
+    "d": "选择8个固定KV头来关注目标模型顶部层的图像特征"
+   },
+   {
+    "h": "限制剩余头",
+    "d": "限制剩余KV头只关注文本特征"
+   },
+   {
+    "h": "限制上下文",
+    "d": "限制上下文仅包含目标模型顶部层的图像特征"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3-VL-8B",
+    "d": "在Qwen3-VL-8B上，VisHead-Spec-8让8个草案KV头读取图像上下文，保持接受长度在AR草案模型基准（即DSpark）的0.3%以内"
+   },
+   {
+    "h": "MMSpec",
+    "d": "在MMSpec上，VisHead-Spec-8在批大小为64时，通过率增益比自回归解码高出16.0%，而DSpark为9.5%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) such as Qwen3-VL are now widely used for image captioning, document and chart understanding, and multimodal conversation. Because responses in these tasks often span hundreds of tokens and are generated autoregressively, their generation latency grows in proportion to their length. Speculative decoding reduces this latency without altering the output: in each step, a lightweight drafter proposes several future tokens, and the target model evaluates all of them in a single forward pass and accepts the longest prefix that matches its own predictions. However, the speedup of speculative decoding diminishes as more requests are batched together. At small batch sizes, decoding is memory-bound, because each forward pass is dominated by loading the model weights from GPU memory; evaluating several draft tokens in one pass therefore takes about as long as generating a single token. At large batch sizes, decoding can become compute-bound, so the additional computation spent on drafting and on verifying tokens that are eventually rejected reduces the speedup provided by speculative decoding. In vLLM on an H100 GPU, for example, the speedup of EAGLE for Llama-3.1-8B on GSM8K falls from 1.73 ×at batch size 1 to 1.21 ×at batch size 128.",
+   "In practice, the batch size is set by the latency and throughput requirements of a deployment: services with strict per-user latency targets keep batches small, whereas throughput-oriented services process many requests concurrently to make full use of the GPU. In the production serving of DeepSeek-V4, for example, typical loads involve up to 200 concurrent requests for V4-Flash and 150 for V4-Pro.",
+   "Block-diffusion drafters are among the most effective drafters for text-only language models."
+  ],
+  "exp": [
+   "DSpark achieves 2.263 ×AR throughput at batch size 1, falling to 1.619 ×at batch size 16 and 1.095 ×at batch size 64.",
+   "The throughput gain over AR is therefore about 1.7 times the gain obtained with DSpark.",
+   "VisHead-Spec-4 lets four fewer KV heads read image context but reduces AL by another 0.3% relative to VisHead-Spec-8.",
+   "EAGLE-3 tree obtains the highest AL, 4.32, and the highest batch-1 throughput, exceeding DSpark by 3.6%.",
+   "MSD and ViSpec chain achieve lower AL, 1.89 and 1.82, and lower throughput than these block drafters.",
+   "Their trees raise AL to 2.56 and 2.44 and improve batch-1 throughput, but verifying 31 positions leaves both below AR from batch size 8 onward.",
+   "At batch size 64, both VisHead-Spec variants outperform the block-diffusion drafter baseline on all six tasks.",
+   "Multi-turn conversation has the largest improvements: 10.38% for VisHead-Spec-8 and 11.34% for VisHead-Spec-4."
+  ]
  }
 }

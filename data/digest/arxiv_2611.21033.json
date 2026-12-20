@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉动作模型剪枝",
-  "core": "POKE 方法用在线下计算全图动作敏感性，再将结果压缩到一个学生模型中",
-  "gain": "在 LIBERO 上比其他剪枝方法快 1.85 倍，成功率高",
+  "task": "视觉语言动作模型",
+  "core": "POKE方法通过在线探查计算全图动作敏感性，然后将这些信息压缩到一个学生模型中，该学生模型在推理时无需反向传播即可选择当前观察中的视觉令牌",
+  "gain": "在1.85×速度下达到95.15%的成功率，超过VP 5.90个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -92,5 +92,55 @@
    "https://arxiv.org/html/2611.21033v1/intro_motivation/motivation_frame7.png"
   ],
   "cap_zh": "OpenVLA-OFT动机。(a) LIBERO-Goal，64/512 tokens；行：第三人称/手腕；清晰区域：保留。注意力未能捕捉到由动作敏感性保持的目标板。(b) LIBERO-Long，B=32，9个闭环episode（均值，四分位间距）。左：累计保留过的不同token数量；修剪图评分始终返回相同的token。右：分配给先前掩码之外的token份额；修剪图上的19% vs. 全图上的77%（虚线：均匀评分）。"
+ },
+ "aid": "2611.21033",
+ "story": {
+  "task": "视觉语言动作模型",
+  "what": "POKE方法通过在线探查计算全图动作敏感性，然后将这些信息压缩到一个学生模型中，该学生模型在推理时无需反向传播即可选择当前观察中的视觉令牌",
+  "claim": "作者认为动作敏感性是决定模型动作的关键指标，而非仅依赖注意力机制",
+  "prior": "现有方法使用注意力作为决策的代理，包括视觉令牌的注意力、动作到视觉注意力的聚合以及注意力与帧间相似性的结合",
+  "gap": "现有方法在动作敏感性上依赖注意力机制，而动作敏感性不能直接衡量一个令牌对最终动作的影响",
+  "kind": "新方法",
+  "hook": "在线探查计算全图动作敏感性，避免动作敏感性锁入问题",
+  "how": [
+   {
+    "h": "探查",
+    "d": "在线计算全图动作敏感性"
+   },
+   {
+    "h": "压缩",
+    "d": "将全图动作敏感性压缩到一个学生模型中"
+   },
+   {
+    "h": "推理",
+    "d": "在推理时无需反向传播即可选择当前观察中的视觉令牌"
+   }
+  ],
+  "proof": [
+   {
+    "h": "OpenVLA-OFT",
+    "d": "在1.85×速度下达到95.15%的成功率，超过VP 5.90个百分点"
+   },
+   {
+    "h": "π_0.5",
+    "d": "在1.26×速度下达到90.80%的成功率，超过VP 15.75个百分点"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language-action (VLA) models convert camera images and language instructions into robot actions. Their visual inputs often contain hundreds of tokens, making visual token pruning a practical way to reduce inference cost. Removing tokens in early layers reduces computation in every subsequent layer, so a pruner has to decide which tokens to keep while preserving the policy’s actions. Existing methods, however, use attention as a proxy for this decision, including attention received by visual tokens, temporal aggregation of action-to-visual attention, and attention combined with inter-frame similarity. These signals describe how tokens are attended to or reused. Yet the tokens a model attends to most need not be the ones that determine its actions, and none of these signals directly measures how changing a token changes the resulting action.",
+   "A cheaper alternative scores tokens on the pruned forward pass and uses the scores to select the next frame’s tokens. Each frame enters with all visual tokens, but the previous mask removes some before the later layers, so those tokens lose their direct paths to the action and tend to score lower. When these scores set the next mask, removed locations are less likely to return. We call this scoring-graph lock-in (Fig. 1(b)). Even when the previous mask is drawn at random, pruned-graph scores re-select 59% of its tokens, against 6% expected by chance, and switching to full-graph scoring raises closed-loop success (§4.5). The same lock-in appears in the attention histories that VLA pruners reuse from earlier control steps. Scores therefore need a path independent of prior pruning decisions.",
+   "We propose POKE (Probe Offline, Keep Efficiently), which separates importance estimation from inference."
+  ],
+  "exp": [
+   "At B=32, POKE (MMDP) achieves 95.15% average success at 1.85×speedup on OpenVLA-OFT and 90.80% at 1.26×on pi_0.5 (Table 1), exceeding VP by 5.90 and 15.75 pp at comparable speeds.",
+   "The smaller speedup on pi_0.5 comes from the policy’s latency profile: pruning cuts VLM-backbone FLOPs by 4.4×and prefix latency by 2.46×, but the prefix is only 35% of Vanilla latency (28.5 of 81.4 ms; Table 25), so no token pruner can exceed 1.54×here.",
+   "POKE also outperforms VP on autoregressive OpenVLA and SimplerEnv (Table 2).",
+   "Over all categories, POKE (MMDP) retains 82% on pi_0.5 against 43–52%, and its 27.4 pp gap to VP exceeds the 15.75 pp gap on unperturbed LIBERO (Table 22).",
+   "MAP†, which exceeds VP by 11.3 pp on LIBERO with pi_0.5, falls below it here (39.3 vs. 41.0%).",
+   "Scores alone are not always sufficient either: MMDP improves POKE over top- k by 11.75 pp on pi_0.5, 4.70 on OpenVLA, and 1.35 on OFT."
+  ]
  }
 }

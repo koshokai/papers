@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频理解",
-  "core": "CoTAC 用编码器先验指导帧采样、帧内帧保留、帧间帧采样和视觉令牌分类压缩",
-  "gain": "减少峰值GPU内存使用和TTFT",
+  "core": "CoTAC框架，用于严格因果的流式视频理解，减少前端计算和内存消耗",
+  "gain": "在6K KV缓存预算下，与最有效的竞争方法相比，内存峰值降低8.3%，TTFT减少26.4%",
   "kind": "新方法"
  },
  "about": {
@@ -84,5 +84,54 @@
    "https://arxiv.org/html/2612.05248v3/CoTAC_intro.png"
   ],
   "cap_zh": "传统流式 MLLM 管道与 CoTAC 的对比。CoTAC 使用编码器先验来引导非均匀采样、令牌分类以及限定内存管理。"
+ },
+ "aid": "2612.05248",
+ "story": {
+  "task": "视频理解",
+  "what": "CoTAC框架，用于严格因果的流式视频理解，减少前端计算和内存消耗",
+  "claim": "作者认为，通过利用编码器先验，可以高效地进行帧采样、视觉标记和缓存压缩",
+  "prior": "现有方法通常在视频编码和预填充后选择或压缩帧，导致前端计算负担大",
+  "gap": "前人方法在流式场景中缺乏适应性，且训练成本高",
+  "kind": "新方法",
+  "hook": "严格因果、训练自由的流式视频理解框架",
+  "how": [
+   {
+    "h": "采样",
+    "d": "根据编码成本，保留关键帧作为场景锚点，P帧在快速变化段密集采样，静态段稀疏采样"
+   },
+   {
+    "h": "标记",
+    "d": "使用宏块级运动向量将视觉标记分类为动态、静态细节和背景"
+   },
+   {
+    "h": "压缩",
+    "d": "应用类型感知缓存压缩，去除静态和动态缓存中的时空冗余"
+   }
+  ],
+  "proof": [
+   {
+    "h": "StreamingBench",
+    "d": "在6K KV缓存预算下，与最有效的竞争方法相比，内存峰值降低8.3%，TTFT减少26.4%"
+   },
+   {
+    "h": "OVO-Bench",
+    "d": "在6K KV预算下，保持训练自由方法的强准确度，达到81.96%的StreamingBench和62.32%的OVO-Bench"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multimodal large language models (MLLMs) have substantially improved the understanding of events, objects, and temporal relationships in videos. However, in streaming scenarios, the continuous accumulation of visual tokens from sampled frames results in unbounded context expansion, which in turn exacerbates prefill latency and GPU memory footprint. Existing visual token compression methods are primarily designed for offline videos and typically rely on full video statistics or access to future frames, making them difficult to apply to streaming scenarios in which both future content and query arrival times are unknown. Meanwhile, emerging applications such as autonomous driving and embodied intelligence impose increasingly stringent requirements on low latency and continuous video processing.",
+   "Recent training-free streaming methods mitigate long-term context growth through KV cache retrieval, eviction, and compression, including context retrieval, segment memory, hierarchical memory, and fixed-budget memory banks. However, most of these methods make compression decisions only after visual encoding and prefill, so redundant frames and tokens still incur substantial frontend computation. Moreover, they typically use uniform frame sampling, making the sampling budget insensitive to content changes. Figure 1 illustrates these limitations. Compressed video bitstreams provide a natural source of lightweight priors for addressing this problem. During video transmission and storage, codecs encode the spatiotemporal redundancy of videos through signals such as frame-level bits and motion vectors. Frame-level bits causally reflect content changes, while motion vectors describe the spatial distribution of local dynamics."
+  ],
+  "exp": [
+   "CoTAC achieves the best average performance among the compared training-free methods on both LLaVA-OneVision-7B and Qwen3-VL-8B.",
+   "CoTAC also outperforms the codec mode of LLaVA-OneVision-2, which relies on pretrained codec alignment and global bitrate statistics.",
+   "On LLaVA-OneVision-7B, CoTAC consistently outperforms the uncompressed baseline and HERMES in the overall offline evaluation.",
+   "On Qwen3-VL-8B, CoTAC largely preserves the original Video-MME performance and improves the result on EgoSchema, while exhibiting a moderate decrease on MVBench.",
+   "Nevertheless, using only a bounded 6K KV memory, CoTAC still maintains competitive offline performance and outperforms LLaVA-OneVision-2-8B in codec mode.",
+   "Under the same 6K KV budget, CoTAC reduces peak GPU memory by up to 8.3% and TTFT by up to 26.4% compared with HERMES, the most efficient competing method in our evaluation."
+  ]
  }
 }

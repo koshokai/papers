@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "模型合并",
-  "core": "LoRAccord 用统计学方法合并 LoRA adapter，再通过每个 adapter 对未标记输入的匹配度选择合并的尺度",
-  "gain": "提升平均性能，最高 8.8 点",
-  "kind": "新方法"
+  "task": "视觉语言模型合并",
+  "core": "无需共享数据的LoRA合并方法LoRAccord",
+  "gain": "LoRAccord比权重合并和学习AdaMerging、NSC的精度高8.8分，优于所有比较的基线",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Sharing model weights is much easier than sharing data."
@@ -55,5 +55,52 @@
    "zh": "RegMean 以闭式形式合并 LoRA 适配器，而不依赖于它们的训练数据，并且固定合并更新的尺度。我们展示了最佳尺度位于 RegMean 的 1/K 的两侧，并随着适配器的合并而变化，且合并后的模型在未标记输入上的表现与每个适配器一致。LoRAccord 一次回归冻结基础模型的统计信息，选择一致性的尺度，并返回一个精确的 LoRA。"
   }
  ],
- "limits": []
+ "limits": [],
+ "aid": "2611.35640",
+ "story": {
+  "task": "视觉语言模型合并",
+  "what": "无需共享数据的LoRA合并方法LoRAccord",
+  "claim": "作者认为无需数据共享即可实现模型合并",
+  "prior": "现有方法如RegMean通过统计每个专家层输入的Gram矩阵来合并LoRA适配器，但固定合并更新的尺度为1/K",
+  "gap": "现有方法的合并尺度固定且可能不适应所有情况，而LoRAccord通过选择每个合并的尺度来适应每个适配器的输入",
+  "kind": "分析研究",
+  "hook": "无需数据共享即可实现精确的模型合并",
+  "how": [
+   {
+    "h": "统计",
+    "d": "从公共基础模型的每个层的输入统计量中解出合并更新"
+   },
+   {
+    "h": "选择尺度",
+    "d": "根据每个适配器在无标签输入上的共识选择合并尺度"
+   },
+   {
+    "h": "返回LoRA",
+    "d": "返回一个精确的LoRA适配器"
+   }
+  ],
+  "proof": [
+   {
+    "h": "SUN397",
+    "d": "LoRAccord比权重合并和学习AdaMerging、NSC的精度高8.8分，优于所有比较的基线"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Open vision and vision-language models are now adapted with LoRA by many parties, each on data that cannot leave it. Hospitals fine-tune a medical vision-language model on their own imaging studies, one adapter per modality. Within one organization, data-residency rules can keep each region’s images with a regional team that trains the same model for the same task. The next step is one adapter that does what all of them do: served in one backbone pass with no router, and built without moving data or labels. We study two settings (Fig. 2, left). In multi-task merging the adapters cover different tasks, such as imaging modalities or classification datasets, and the merge should keep every capability. In multi-site merging every adapter covers the same task, trained on one site’s skewed share of the data, and the merge should beat every site.",
+   "Existing merges trade accuracy against what they need. Weights-only merges such as task arithmetic and TIES need only the adapters but lose much of the experts’ accuracy on dissimilar tasks. AdaMerging, NSC and Expert Merging learn merge coefficients by gradient descent on unlabeled inputs. RegMean needs neither labels nor gradients: it solves a least-squares problem per layer in closed form from the Gram matrices of each expert’s layer inputs, and gives every regressed update the same coefficient, 1/K for K adapters.",
+   "We show that the best scale of RegMean’s merged update lies on either side of 1/K and moves with the adapters being merged, and that the merged model’s agreement with the adapters on unlabeled inputs finds it: on all seven pools of Tab. 6, the label-free pick equals the labeled pick (Secs. 3.3 and 4.8)."
+  ],
+  "exp": [
+   "Figure 5: LoRAccord’s gain over 1/K grows with K.",
+   "Table 5: One merged adapter beats every site and the ten-site ensemble.",
+   "Weights-only merges and the learned AdaMerging and NSC keep SUN397, where the zero-shot model is already close to the expert, and lose most of the experts’ gain on SVHN and GTSRB.",
+   "RegMean recovers much of that gain on ViT-B/32 but gives up part of SUN397 and EuroSAT, which the picked scale largely keeps.",
+   "Ultrasound on InternVL2-1B shows where the gain comes from: every weights-only and learned merge keeps at most two thirds of the expert’s accuracy, regression at 1/K recovers most of the gap, and the picked scale nearly all of it.",
+   "LoRAccord turns ten site adapters into one adapter that beats every site (Tab. 6).",
+   "At RegMean’s 1/K and shrinkage, base-model Grams match or beat the experts’ own on every pool, most on ViT-B/32."
+  ]
+ }
 }

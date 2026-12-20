@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本摘要生成",
-  "core": "LinearSpec 用目标模型的固定大小状态和注意力层的KV缓存直接读取，不需要自己的KV缓存",
-  "gain": "17%更快，9%更快",
-  "kind": "新方法"
+  "task": "文档问答",
+  "core": "LinearSpec替代了传统块式草案，直接从目标VLM的固定大小状态和注意力层的KV缓存中读取信息",
+  "gain": "在160页图像文档上的文档问答任务中，LinearSpec比DFlash快17.1%，比DSpark快8.6%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We propose LinearSpec, a drafter that reads this memory in place instead of building its own."
@@ -67,5 +67,53 @@
    "https://arxiv.org/html/2612.02985v1/teaser_v2.png"
   ],
   "cap_zh": "LinearSpec 从记忆中抽取一个已经由混合型视觉-语言模型保持的架构，并更快地解码长页面图像文档。(a) 拟稿器继承目标的前四层（蓝色框）并读取其 GDN 状态和其最后注意力层的 KV 缓存。(b) LinearSpec 在 128K 令牌页面图像文档上的相对解码速度，相对于每个基线：DSpark 在 8K 上有最高的接受长度（AL），LinearSpec 从 32K 开始；标签给出 LinearSpec 在 128K 上的相对 AL。Qwen3.5-4B，多模态阶段之后的拟稿器。"
+ },
+ "aid": "2612.02985",
+ "story": {
+  "task": "文档问答",
+  "what": "LinearSpec替代了传统块式草案，直接从目标VLM的固定大小状态和注意力层的KV缓存中读取信息",
+  "claim": "作者认为，通过直接利用目标模型的内存，草案可以更有效地处理长输入",
+  "prior": "传统块式草案如DFlash和DSpark在长输入上表现不佳，因为它们需要自己的KV缓存和预填充",
+  "gap": "前人草案在长输入上卡在需要大量的GPU内存和预填充，且随着文档增长，接受率下降",
+  "kind": "分析研究",
+  "hook": "直接利用目标模型的内存，无需额外的草案缓存",
+  "how": [
+   {
+    "h": "读取",
+    "d": "从目标模型的固定大小状态和注意力层的KV缓存中读取信息"
+   },
+   {
+    "h": "估计输入",
+    "d": "通过一个嵌入投影估计输入到这些层"
+   },
+   {
+    "h": "条件草案",
+    "d": "通过先前的草案条件当前草案"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3.5-4B",
+    "d": "在160页图像文档上的文档问答任务中，LinearSpec比DFlash快17.1%，比DSpark快8.6%"
+   },
+   {
+    "h": "Qwen3.5-2B",
+    "d": "在300长文本提示上的文档问答任务中，LinearSpec比DFlash快9.0%，比DSpark快4.2%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) increasingly read long inputs: documents and subtitled videos fill tens of thousands of tokens, and each new token requires a memory-bound pass over this context. Speculative decoding reduces the number of these passes. A small drafter proposes several tokens, and the target model verifies them in one forward pass and keeps the longest accepted prefix, so the target’s output is unchanged. Block drafters such as DFlash and DSpark propose a whole block in one pass and are among the fastest drafters on short prompts.",
+   "We show which parts of the memory the drafter uses and that its gain concentrates on tokens that depend on far context (Sec. 6)."
+  ],
+  "exp": [
+   "Table 2: LinearSpec matches DFlash on short inputs and is faster on long inputs.",
+   "Relative decode speed is LinearSpec/baseline,-,1 in decode speed, averaged geometrically over runs (positive: LinearSpec faster), and relative AL is the same ratio of ALs. 95% confidence intervals from a paired bootstrap over prompts are in Tab. 11.",
+   "After the multimodal phase, LinearSpec is 17.1% faster than DFlash and 8.6% faster than DSpark on the 160 page-image documents of document QA and GovReport (Tab. 11).",
+   "On long videos without subtitles the gain is 2–6%, and the 2.4% on Video-MME long is not significant (Tab. 12; Sec. 6.2).",
+   "On the 300 long-text prompts without synthetic retrieval, LinearSpec is 9.0% faster than DFlash and 4.2% faster than DSpark, and its lead grows to 15.7% and 13.8% at 128K (Tab. 16)."
+  ]
  }
 }

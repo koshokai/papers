@@ -79,10 +79,58 @@
   "cap_zh": "方法概述。顶部：4D场景生成。移动物体被分割并填充其被遮挡的部分，3D场景生成器重建静态背景，Mosaic4D逐个生成物体，尺度对齐将它们放置在场景中。底部：Mosaic4D。每帧的DINOv3特征f_t=Φ(I_t)沿着其相机射线锚定在其自己的框中。首先，我们进行射线锚定框优化（阶段0）：共享结构变换器共同去噪所有帧的潜在变量和框标记b_t，框标记预测填充p_t、相对尺度s_t和深度d_t，框优化K次。然后，我们联合生成稀疏结构、形状和纹理（阶段1-3），最后可以将网格拟合到单一拓扑（阶段4）。"
  },
  "gist": {
-  "task": "4D网格生成",
-  "core": "Mosaic4D 用锚定在帧相机射线上的盒子生成每个帧的几何形状，通过联合求解所有盒子的位置来保持几何形状投影到像素",
-  "gain": "在ActionBench和Mosaic4DBench上设置新记录，大变形挑战",
+  "task": "4D Mesh Generation",
+  "core": "Mosaic4D将每帧图像与相机射线锚定，生成每个帧的独立紧盒，保持帧间一致性",
+  "gain": "在ActionBench上，Mosaic4D在几何质量（CD-3D）和时间对齐（CD-4D）上都表现最佳",
   "kind": "新方法"
  },
- "gv": 1
+ "gv": 1,
+ "aid": "2612.18685",
+ "story": {
+  "task": "4D Mesh Generation",
+  "what": "Mosaic4D将每帧图像与相机射线锚定，生成每个帧的独立紧盒，保持帧间一致性",
+  "claim": "作者认为Mosaic4D解决了4D生成中的帧间一致性问题",
+  "prior": "现有4D生成器生成整个序列在一个固定的空间中，帧间信息通过图像标记的跨注意力传递",
+  "gap": "现有方法生成的帧间信息不一致，且在大变形和大运动时帧间信息丢失",
+  "kind": "新方法",
+  "hook": "独立锚定射线，保持帧间一致性",
+  "how": [
+   {
+    "h": "锚定",
+    "d": "将每帧图像锚定到其相机射线上，生成独立的紧盒"
+   },
+   {
+    "h": "联合优化",
+    "d": "在测试时，通过射线锚定的盒优化将每个盒调整到正确深度"
+   },
+   {
+    "h": "相对尺度",
+    "d": "提出一种新的盒标记，解决每帧的相对尺度问题"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ActionBench",
+    "d": "在ActionBench上，Mosaic4D在几何质量（CD-3D）和时间对齐（CD-4D）上都表现最佳，优于ActionMesh和Mesh4D"
+   },
+   {
+    "h": "Mosaic4DBench",
+    "d": "在我们的射线锚定盒中，预测的相对尺度使每帧保持一致：在CD-3D和CD-4D中表现最佳，接近地面真实深度，且在大平移物体上表现最好，单次迭代已给出最佳总体序列级误差"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Generating 4D meshes from videos would let AR/VR and robotics simulation environments be populated with dynamic content directly from real or generated footage. This is hard: objects translate, turn and deform, so a generator must accumulate information over many frames while every frame stays faithful to its pixels. Image-to-3D generators now produce detailed, textured assets from a single photograph, and 4D generators extend them to videos, but high-fidelity 4D meshes require two things at once: the geometry of every frame must follow that frame’s pixels, and all frames must agree. Given an input video, our task is to generate one topology-free mesh per frame in the input camera, which serves downstream tasks such as tracking and 4D scene composition.",
+   "Existing 4D generators generate the whole sequence in one object space: a single sequence box fixed in advance, around all frames or around the first frame. They condition on the video through cross-attention to image tokens, so the correspondence between pixels and geometry has to be learned. To keep the frames consistent, this box must cover every pose, so a moving object fills only a fraction of it in each frame. This costs resolution, hinders motions with a large spatial extent, and discards the object’s position in the camera.",
+   "Pixel-aligned conditioning removes the learned correspondence. Pixal3D lifts image features along camera rays into the voxels of a sparse-voxel generator, so each voxel reads the features of exactly the pixel it projects to. For video, however, the information cannot be aggregated in one shared canonical space."
+  ],
+  "exp": [
+   "Table 1 shows that Mosaic4D achieves the best geometry quality (CD-3D) and the best temporal alignment (CD-4D) on every benchmark, both topology-free and with a fixed topology, where our fitted meshes keep this lead over ActionMesh and Mesh4D.",
+   "Under the orbiting camera, Mosaic4D is the only method whose geometry improves over the static camera.",
+   "In our ray-anchored box, the predicted relative scale places every frame consistently: it is best in both CD-3D and CD-4D, comes close to ground-truth depth, and gains most on objects with large translation.",
+   "Ray-anchored box optimization then fits each box in depth (Tab. 4): the few frames that need a much larger pad improve in both metrics, while all other frames stay unchanged or improve slightly, and a single iteration already gives the best overall sequence-level error."
+  ]
+ }
 }

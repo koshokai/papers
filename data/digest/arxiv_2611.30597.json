@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "手部动作重建",
-  "core": "ViDiHand2 用 VDM 基准和几何约束解决手部深度估计问题",
-  "gain": "在野数据集上绝对误差降低42%",
+  "task": "手部运动重建",
+  "core": "ViDiHand2将视频扩散模型的深度估计从直接回归转换为几何约束求解",
+  "gain": "在MPJPE-abs-p上，ViDiHand2将最佳基线WiLoR的误差从56.55mm降低到32.59mm",
   "kind": "新方法"
  },
  "about": {
@@ -46,5 +46,60 @@
    "https://arxiv.org/html/2611.30597v2/method_overview.png"
   ],
   "cap_zh": "ViDiHand2的多级潜在编码器和手部潜在解码器将输入片段转换为视频特征和手部及关节标记。在自回归（AR）rollout中，每个块还关注前一个块的键值（KV）缓存。关节热图精炼预测2D关节位置，而MANO给出拟合的手部。细粒度几何抬升将手放在摄像坐标系中，而置信门融合将其与2D位置融合。在底部一行，精炼器将热图和回归位置融合。抬升使关节在射线上的深度Z_t保持与MANO的距离L_t,b。剪辑级射线拟合添加了一个时间约束。融合将射线上的关节与MANO关节融合，使用门g_j。"
+ },
+ "aid": "2611.30597",
+ "story": {
+  "task": "手部运动重建",
+  "what": "ViDiHand2将视频扩散模型的深度估计从直接回归转换为几何约束求解",
+  "claim": "作者认为ViDiHand2通过几何约束解决了视频中手部深度估计的挑战",
+  "prior": "ViDiHand和ACE-Ego-Hand使用预训练的视频扩散模型直接从全帧视频中重建手部",
+  "gap": "直接从图像中回归深度会导致深度估计和空间定位在未知相机上表现不佳，且在遮挡和图像边界处手部细节丢失",
+  "kind": "新方法",
+  "hook": "几何约束求解提升视频扩散模型在未知相机上的手部深度估计",
+  "how": [
+   {
+    "h": "几何约束求解",
+    "d": "通过像素对齐的2D关节和MANO手的几何结构之间的几何一致性来恢复深度"
+   },
+   {
+    "h": "时间观察",
+    "d": "利用剪辑内的时空观察来增强深度估计"
+   },
+   {
+    "h": "适应性融合",
+    "d": "根据局部化置信度自适应地结合几何约束关节和MANO预测"
+   }
+  ],
+  "proof": [
+   {
+    "h": "MPJPE-abs-p",
+    "d": "在MPJPE-abs-p上，ViDiHand2将最佳基线WiLoR的误差从56.55mm降低到32.59mm，减少了42%"
+   },
+   {
+    "h": "MPJPE-abs",
+    "d": "在MPJPE-abs上，ViDiHand2将ACE-Ego-Hand的误差从24.46mm降低到19.62mm，减少了20%"
+   },
+   {
+    "h": "Jitter",
+    "d": "在Jitter上，ViDiHand2的误差从11.17mm/frame2降低到1.46mm/frame2，提高了8.82倍"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Human videos offer a scalable source of training data for robot manipulation and egocentric world models. Accurate metric 3D hand motion is essential for extracting high-quality supervision from these videos. Egocentric hand motion reconstruction aims to recover the 3D joint positions of both hands in camera coordinates. Detect-then-reconstruct methods first localize hands and then estimate their 3D poses from image crops. Within this paradigm, single-frame approaches lack temporal consistency, while motion-prior-based methods model temporal coherence but remain vulnerable to localization and tracking failures under occlusion. The current state-of-the-art methods ViDiHand and ACE-Ego-Hand instead adapt pretrained video diffusion models (VDMs) to reconstruct hands directly from full-frame videos, eliminating the need for explicit hand detection and enabling recovery of occluded hand motion.",
+   "However, both methods exhibit substantial errors in recovering metric 3D hand trajectories from in-the-wild videos, particularly in depth estimation and spatial localization, as shows. A key limitation is that directly regressing metric depth from appearance requires learning a complex mapping that is highly sensitive to focal length and generalizes poorly to unseen cameras, as illustrated in Fig. 2. Moreover, occlusion and hand truncation at image boundaries weaken the visual cues for hand localization, while coarse tokenization in both methods limits the preservation of fine-grained spatial details. Addressing these challenges further calls for richer spatial-temporal representations from VDMs and more consistent hand trajectory prediction over time.",
+   "We further enhance the VDM-based architecture with improved feature aggregation and temporal modeling in Sec. 3.4."
+  ],
+  "exp": [
+   "On MPJPE-abs-p, which penalizes detection failures and misplaced hands alike, it reduces the error of the best baseline, WiLoR, by 42%, from 56.55 to 32.59 mm.",
+   "In-domain, it reduces that of ACE-Ego-Hand by 20%, from 24.46 to 19.62 mm.",
+   "In the wild, WiLoR comes close in MPJPE-abs, 30.26 against 28.09 mm, but not in MPJPE, 21.88 against 17.82 mm, or Jitter, 11.17 against 1.46 mm/frame2, so ViDiHand2 gains on it mainly by detecting more hands.",
+   "ACE-Ego-Hand and ViDiHand still reach 79.15 and 90.47 mm, so ViDiHand2 gains on them by better placement.",
+   "ViDiHand2 transfers to an unseen camera far better than the video diffusion baselines, which regress the depth.",
+   "In Tab. 4, the rollout cache lowers the boundary jitter at equal or better accuracy.",
+   "As Tab. 6 shows, fitting the hand depth transfers to an unseen camera far better than regressing it."
+  ]
  }
 }

@@ -52,9 +52,57 @@
  ],
  "gist": {
   "task": "图像分割",
-  "core": "RVLM 使用 Felzenszwalb-Huttenlocher 分割将图像划分为区域，再将 ViT 块池化为视觉令牌",
-  "gain": "使用 21.5% 更少的视觉令牌",
-  "kind": "新方法"
+  "core": "RVLM将图像分割成区域，而不是使用固定的空间网格，从而减少视觉令牌数量",
+  "gain": "在SA-Co Gold任务上，RVLM提高了0.9分，使用了32%更少的视觉令牌",
+  "kind": "分析研究"
  },
- "gv": 1
+ "gv": 1,
+ "aid": "2611.29146",
+ "story": {
+  "task": "图像分割",
+  "what": "RVLM将图像分割成区域，而不是使用固定的空间网格，从而减少视觉令牌数量",
+  "claim": "作者认为区域比固定网格更有效地表示图像内容",
+  "prior": "前人通常使用固定的空间网格来标记图像，导致视觉令牌数量与像素面积成正比",
+  "gap": "前人方法在高分辨率图像中使用固定空间池化，导致视觉令牌数量与场景内容无关，浪费了视觉令牌预算",
+  "kind": "分析研究",
+  "hook": "区域替代固定网格，减少视觉令牌数量",
+  "how": [
+   {
+    "h": "分割",
+    "d": "使用Felzenszwalb-Huttenlocher分割算法对图像进行区域分割"
+   },
+   {
+    "h": "分配",
+    "d": "将每个ViT分区分配到一个区域，并将区域内分区合并成一个可变长度的视觉令牌序列"
+   },
+   {
+    "h": "解码",
+    "d": "保留分区到区域的映射，通过粗粒度到细粒度解码支持空间精确预测"
+   }
+  ],
+  "proof": [
+   {
+    "h": "SA-Co Gold",
+    "d": "在SA-Co Gold任务上，RVLM提高了0.9分，使用了32%更少的视觉令牌"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Tokenizing images into a uniform grid of patches is a standard design choice in Vision-Language Models (VLMs). However, patch tokenization ties token count to pixel count rather than scene content. As a result, a high-resolution image of a single object requires more tokens than a lower-resolution image of a cluttered scene, and the blank margins of a document may consume more tokens than the text, simply because they occupy more area. This content-agnostic allocation wastes the visual token budget and limits the maximum image resolution a patch-based VLM can process within a fixed token budget.",
+   "Existing models reduce visual token count through fixed spatial pooling or by pruning and merging patch tokens. Fixed pooling ignores image content, while pruning and merging can remove spatial coverage or obscure the correspondence between visual tokens and image locations needed for spatial grounding. Content-adaptive tokenization offers an alternative by letting visual units follow image content rather than a fixed grid. However, existing approaches rely on learned features or segmentation models, introducing additional computational costs or making region construction sensitive to VLM training (Section 4.4). We find that region tokens depend less on semantic grouping than on whether regions cover the full image, stay spatially connected during end-to-end training, and preserve fine structure such as small text.",
+   "We present RVLM, a VLM trained to use regions rather than patches as its visual units. Unlike fixed spatial pooling, we group neighboring patches based on their visual appearance, forming more meaningful units for pooling visual information.",
+   "What makes region tokens work for general-purpose VLMs.",
+   "An efficient VLM built on region tokens."
+  ],
+  "exp": [
+   "RVLM improves the family-balanced average by 0.7 points and the example-weighted average by 0.6 points while using 21.5% fewer visual tokens.",
+   "Table 2 shows that the largest gains are on counting ( +0.9), segmentation ( +1.3), and depth ( +1.9), with particularly strong improvements on SA-Co Gold, DDAD, Waymo, and nuScenes.",
+   "Regions match or beat patches in every family while using 32-41% fewer visual tokens.",
+   "Regions match or beat patches on average while using 43% fewer visual tokens.",
+   "A finer-grained analysis across image resolutions (Table 11) shows that PVLM is slightly faster at one and four crops for batch size 1, where the savings from fewer tokens do not yet offset region-pooling overhead.",
+   "These results are measured with a 4B-parameter model; larger LLMs may yield greater efficiency gains from shorter visual sequences."
+  ]
+ }
 }

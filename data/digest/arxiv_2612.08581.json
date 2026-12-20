@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "双目匹配",
-  "core": "EdgeWAM 用浅层视频骨干块和动态层混合共享投影、注意力和归一化，提取所有剩余层的动作相关表示",
-  "gain": "在Jetson Orin NX上每块122.0ms，8.6倍于π0.5",
+  "task": "手部操作",
+  "core": "EdgeWAM设计了一个动态层混合机制，保留了浅层视频生成模型块，用于实时边缘设备部署",
+  "gain": "80.4%成功率，优于Fast-WAM，优于所有方法",
   "kind": "新方法"
  },
  "about": {
@@ -72,5 +72,58 @@
    "https://arxiv.org/html/2612.08581v2/methods.png"
   ],
   "cap_zh": "EdgeWAM概览。左侧：冻结的视频VAE编码多视图观察，指令和本体状态构成Wan2.2-5B视频DiT的条件上下文。所有30个块在第一帧因果掩码下训练，未来噪声帧上的视频流匹配损失和当前帧上的点图监督。在推理时，仅对保留的前16个块中的当前干净帧进行一次处理。组动态层混合(GDLM)读取保留的块，轻量级的一步解码器输出动作块。右侧：组动态层混合。动作查询读取每个保留块的当前帧标记。相邻块形成一个共享投影、交叉注意力和层规范化组。组状态被拼接并融合成动作就绪特征。"
+ },
+ "aid": "2612.08581",
+ "story": {
+  "task": "手部操作",
+  "what": "EdgeWAM设计了一个动态层混合机制，保留了浅层视频生成模型块，用于实时边缘设备部署",
+  "claim": "作者认为EdgeWAM解决了视频生成模型深层冗余问题，实现了高效实时操作",
+  "prior": "传统WAMs依赖预训练视频生成模型的物理先验，通常在复杂双手操作任务中优于VLA模型",
+  "gap": "视频生成模型深层冗余导致冗余计算，且迭代去噪的行动解码器在推理中消耗大量计算资源",
+  "kind": "新方法",
+  "hook": "实时边缘设备上的高效双手操作模型",
+  "how": [
+   {
+    "h": "保留浅层块",
+    "d": "仅保留视频生成模型的浅层块，减少内存使用"
+   },
+   {
+    "h": "动态层混合",
+    "d": "动态层混合机制将所有保留块聚合为可以直接解码行动的特征"
+   },
+   {
+    "h": "空间监督",
+    "d": "训练时仅使用伪RGB点图监督，不增加参数或推理成本"
+   }
+  ],
+  "proof": [
+   {
+    "h": "RoboTwin 2.0 C2C",
+    "d": "80.4%成功率，优于Fast-WAM，优于所有方法"
+   },
+   {
+    "h": "LIBERO",
+    "d": "98.9%成功率，优于所有方法，优于Fast-WAM、LightWAM、pi_0.5、X-VLA"
+   },
+   {
+    "h": "LIBERO-Plus",
+    "d": "73.6%成功率，优于所有方法，优于Fast-WAM、LightWAM、pi_0.5、X-VLA"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video-generation-based world action models (WAMs) that explicitly predict future frames have recently shown strong multi-task learning and in-distribution fitting capabilities in robotic manipulation. Built end-to-end upon large-scale video generation priors, such models exploit the rich physical knowledge acquired during pretraining to strengthen action generation, and they generally outperform VLA-based manipulation policies on bimanual tasks that demand spatial perception.",
+   "This paradigm, however, brings substantially larger computation and resource footprints. The resulting policies can hardly provide real-time feedback, are almost undeployable on compute-constrained edge devices, and are difficult to keep stable in realistic industrial settings where network conditions fluctuate. Prior work has shown that a WAM can exploit the internal representations shaped by joint video prediction during training to strengthen action generation, and that multi-step video denoising can be skipped at inference time, which improves the inference efficiency of WAMs. However, our experiments reveal two key observations. (i) The action module predicts actions from the backbone representations, yet the deep representations, having been pretrained for large-scale video generation, retain more video-related rendering information and are therefore partly redundant for action generation. (ii) We revisit the necessity of the flow-matching action decoding module for building real-time WAMs: a single forward pass of the video backbone is fast, but more than 80% of the remaining compute bottleneck then lies in the iterative denoising of the flow-matching action decoder, which still prevents real-time control."
+  ],
+  "exp": [
+   "We compare EdgeWAM with VLA policies, including pi_0, pi_0.5 and X-VLA, and with WAMs policies, including X-WAM, UniWAM, Fast-WAM, Light-WAM and Faster-WAM.",
+   "EdgeWAM achieves 80.4% average success over the 50 tasks, the best score in the table, and outperforms the Fast-WAM baseline with a smaller model and faster inference.",
+   "The gains over UniWAM, pi_0.5, X-WAM and X-VLA are 5.3%, 9.7%, 10.4% and 12.4%, respectively.",
+   "EdgeWAM reaches 98.9% average success, second only to FasterWAM.",
+   "On LIBERO-Long it achieves 98.6%, the best score in the table, surpassing Fast-WAM by 3.4%, LightWAM by 5.6%, pi_0.5 by 6.2% and X-VLA by 1.0%, which reflects its capability on long-horizon tasks.",
+   "With cached text encoding EdgeWAM reaches a 25.4 ms inference latency, faster than every method in the table."
+  ]
  }
 }

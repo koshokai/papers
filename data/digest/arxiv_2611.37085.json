@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "细胞核分裂图分类",
-  "core": "LoRA 适配的病理基础模型蒸馏到 ResNet-18 和 ConvNeXt-T 学生",
-  "gain": "修复后的学生模型恢复了大部分教师模型的优势",
+  "task": "Mitotic Figure Class",
+  "core": "将病理基础模型蒸馏成紧凑网络，保留其分类性能但不保留扫描器鲁棒性",
+  "gain": "蒸馏后的ResNet-18学生（0.879-0.894）的AUROC超过无教师学生（0.872），且保持教师模型的顺序",
   "kind": "分析研究"
  },
  "about": {
@@ -75,5 +75,55 @@
    "en": "Teacher-referenced recalibration drops UPA’s assumption of preserved prevalence (Roschewitz et al., 2023), and prior-shift estimators fail as acquisition shift breaks their assumptions (Garg et al., 2020).",
    "zh": "基于教师参考的校准消除了UPA对保持流行率的假设（Roschewitz等，2023年），而先验偏移估计器在获取偏移破坏其假设时失败（Garg等，2020年）。"
   }
- ]
+ ],
+ "aid": "2611.37085",
+ "story": {
+  "task": "Mitotic Figure Class",
+  "what": "将病理基础模型蒸馏成紧凑网络，保留其分类性能但不保留扫描器鲁棒性",
+  "claim": "作者认为蒸馏后的模型在固定操作点上保持分类性能但鲁棒性丧失",
+  "prior": "前人通常通过蒸馏病理基础模型来创建紧凑网络，以提高分类性能，但鲁棒性问题未得到解决",
+  "gap": "前人发现蒸馏后的模型在固定操作点上保持分类性能，但鲁棒性丧失，作者试图修复这一问题",
+  "kind": "分析研究",
+  "hook": "修复操作点和归一化统计量可恢复蒸馏模型的大部分鲁棒性",
+  "how": [
+   {
+    "h": "拆分损失",
+    "d": "将学生网络的损失分解为三个层次：操作点、归一化统计量、表示层"
+   },
+   {
+    "h": "修复操作点",
+    "d": "首先修复操作点，使其保持与教师模型相同的排名"
+   },
+   {
+    "h": "修复归一化统计量",
+    "d": "修复归一化统计量，使其保持与教师模型相同的排名"
+   },
+   {
+    "h": "修复表示层",
+    "d": "修复表示层，使其保持与教师模型相同的排名"
+   }
+  ],
+  "proof": [
+   {
+    "h": "AUROC",
+    "d": "蒸馏后的ResNet-18学生（0.879-0.894）的AUROC超过无教师学生（0.872），且保持教师模型的顺序"
+   },
+   {
+    "h": "F1值",
+    "d": "在自然预览下，保持源扫描器的阳性率（-0.008到+0.012，与预期相反）对ResNet-18的学生只有0.002的差距"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Pathology foundation models adapted with LoRA are among the strongest classifiers of mitotic figures on unseen domains (Ammeling et al., 2026), but the four we use have 0.3 to 1.2 billion parameters and classify 80 to 342 cells per second on a workstation GPU, 68 to 287 times fewer than a ResNet-18. Because a whole slide holds thousands of mitosis candidates, the natural route to deployment is to distil the foundation model into a small task-specific network (Hinton et al., 2015) that commits to one decision threshold.",
+   "Whether the teacher’s scanner robustness survives this step is not known. Distilled pathology encoders keep most of their teachers’ average downstream performance, and one was reported to be more robust to scanner variation than its teacher in embedding space (Filiot et al., 2025; Cai et al., 2026; Lenz et al., 2026). These evaluations, however, use threshold-free measures. Under scanner shift, the probabilities of foundation models drift even when their AUC does not (Thiringer et al., 2026; Wen et al., 2026), so a threshold chosen on source scanners can fail on a new scanner without any loss in ranking (Roschewitz et al., 2023). Embedding similarity and AUC hide this failure; F1 at the deployed operating point exposes it. No study has measured, at that operating point, how much of a foundation model’s scanner robustness a small distilled student keeps, where the rest goes, and what it costs to get it back."
+  ],
+  "exp": [
+   "The shortfall is not a failure to rank cells: the AUROC of the distilled ResNet-18 students (0.879 to 0.894) exceeds that of the no-teacher student (0.872) and follows the teachers’ order, so the loss in F1 lies elsewhere.",
+   "With a single image it beats AdaBN, whose statistics cannot be estimated from so few cells (+0.025, +0.010 to +0.041, Holm p=0.004), and at every budget it matches or beats a cutoff chosen from the labels of the same images (one image: 0.740 vs. 0.646; Appendix C.4).",
+   "At the natural prevalence, close to that of the source scanners, keeping the source positive rate (what UPA reduces to at one operating point) is only 0.002 below TGR for ResNet-18 ( -0.008 to +0.012, contrary to our expectation) and 0.019 below for ConvNeXt-T (+0.009 to +0.031, Holm p<0.001)."
+  ]
+ }
 }

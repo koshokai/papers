@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像生成解释",
-  "core": "Paintscope 用图像生成器用前 l 层权重，限制源注意力，其余层正常运行在最终层流形上",
-  "gain": "86% 的源对象在完整描述中命名",
+  "task": "图像解释",
+  "core": "Paintscope是一个训练自由的框架，用于揭示视觉语言模型在前l层提取的内容",
+  "gain": "在第17层达到场景词，第19层达到对象，第23层达到颜色，第30层达到文本，单个1/16区域恢复52%的物体词得分增益",
   "kind": "分析研究"
  },
  "about": {
@@ -59,5 +59,52 @@
    "en": "Image readouts need a generator that shares the VLM’s or LLM’s text encoder and reads its late states, so they cover only the Qwen family and two generators; description and question readouts apply to all eight VLMs and Qwen3-8B. Word blocking uses a fixed word list; naming rates vary with the description budget, depth ratios do not. Judges and region ranking are validated on an 80-image subset (Appendix B) against attention baselines, not search-based attribution.",
    "zh": "图像读取需要一个共享VLM或LLM文本编码器及其晚期状态的生成器，因此只能覆盖Qwen家族和两个生成器；描述和问题读取适用于所有八个VLM和Qwen3-8B。词块化使用固定词汇表；描述预算不同，命名率不同，深度比率不变。裁判和区域排名在80图像子集（附录B）上验证，而不是基于搜索的归因。"
   }
- ]
+ ],
+ "aid": "2612.01558",
+ "story": {
+  "task": "图像解释",
+  "what": "Paintscope是一个训练自由的框架，用于揭示视觉语言模型在前l层提取的内容",
+  "claim": "作者认为，理解模型内部表示如何从盲目的先验转变为与图像相关的场景是解释多模态推理的关键",
+  "prior": "前人通常通过预选标签或文本投影来解释视觉语言模型，忽略了子语言的视觉表示",
+  "gap": "前人的做法无法直接渲染隐藏状态中的视觉内容，Paintscope通过图像生成器揭示了模型提取的内容",
+  "kind": "分析研究",
+  "hook": "图像生成器揭示了模型提取的内容，而不仅仅是文本描述",
+  "how": [
+   {
+    "h": "限制注意力",
+    "d": "控制非阻塞令牌在选定的源令牌上进行注意，生成器在最终层状态下进行解码"
+   },
+   {
+    "h": "解码语言头",
+    "d": "通过图像生成器和语言模型头解码最终层状态"
+   },
+   {
+    "h": "使用图像生成器",
+    "d": "使用图像生成器将提取的内容可视化"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Qwen3-VL-8B",
+    "d": "在第17层达到场景词，第19层达到对象，第23层达到颜色，第30层达到文本，单个1/16区域恢复52%的物体词得分增益，两个区域恢复75%，四个区域恢复95%"
+   },
+   {
+    "h": "插入AUC",
+    "d": "插入AUC为0.97，优于注意力权重排名（0.85，胜出78%的物体）和随机选择（0.69）"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "To answer questions about an image, a vision-language model (VLM) transfers visual evidence into its text representations across successive transformer blocks. The intermediate layers carrying this transfer govern when visual concepts become accessible to downstream decoding heads, as well as where object hallucinations and premature safety refusals take hold. Understanding how an internal representation evolves from a blind prior into an image-grounded scene is thus fundamental to interpreting multimodal reasoning. However, because these representations are high-dimensional and sub-verbal, tracing their evolution requires an open-ended readout capable of visualising what the model has actually absorbed.",
+   "Existing interpretability techniques cannot directly render the visual content held within intermediate hidden states. Attention maps and attribution methods highlight input locations rather than extracted content. Linear probes and vocabulary projections test only for concepts pre-selected in advance. Similarly, text-based readouts like Patchscopes and SelfIE project states into verbal descriptions, necessarily filtering out visual nuances that language heads omit. While Diffusion Lens feeds mid-layer representations directly into an image generator, doing so pushes features off their trained manifold and conflates model content with generator priors. Meanwhile, training a new pixel decoder introduces external priors that can hallucinate details absent from the underlying representation.",
+   "An ideal visual readout must satisfy two properties: it must operate strictly on the final-layer representation manifold, and it must separate the generator’s default prior from genuine visual evidence."
+  ],
+  "exp": [
+   "By the first depth that stays above half of the full-reading gain, Qwen3-VL-8B reaches scene words at layer 17, objects at 19, colour at 23, and written text at 30, while number words stay near chance.",
+   "Keeping a single 1/16 region ( k=1) already recovers 52% of the object-word score gain, two regions recover 75%, and four regions recover 95%, against 18%, 33%, and 53% for random regions.",
+   "The insertion AUC is 0.97 for causal ranking, outperforming attention-weight ranking (0.85, winning on 78% of objects) and random selection (0.69)."
+  ]
+ }
 }

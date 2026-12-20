@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频压缩",
-  "core": "ResGraft 用 Gram attribution 和 VIF gate 评估并选择性嫁接 tokens，每阶段耗时不到 1 毫秒",
-  "gain": "在 LongVideoBench、Video-MME 和 MLVU 上",
+  "core": "ResGraft结合了两阶段残差写入归一化和选择性嫁接，用于压缩视频序列中的视觉标记",
+  "gain": "ResGraft在LongVideoBench上比所有压缩基线少使用21.3%的视觉标记层",
   "kind": "新方法"
  },
  "about": {
@@ -71,5 +71,57 @@
    "https://arxiv.org/html/2612.20615v1/SSRA_motivation.png"
   ],
   "cap_zh": "两阶段 attribution 和选择性嫁接。如图 a 所示，单阶段剪枝器过早或过晚地丢弃证据 E，导致高成本；而 ResGraft 在两个阶段中去除干扰项 D，并将同辈 S 嫁接到宿主 E 上。如图 b 所示，嫁接双杠式同辈可以防止反先驱健身房幻觉。"
+ },
+ "aid": "2612.20615",
+ "story": {
+  "task": "视频压缩",
+  "what": "ResGraft结合了两阶段残差写入归一化和选择性嫁接，用于压缩视频序列中的视觉标记",
+  "claim": "作者认为ResGraft解决了视觉标记压缩中的深度时间权衡和截取标记处理权衡问题",
+  "prior": "现有方法要么在解码器入口处进行剪枝，要么在更深层的层中进行剪枝，剪枝时要么丢弃早期视觉线索，要么保留整个序列中的数百万参数",
+  "gap": "前人方法在剪枝时要么丢弃早期视觉线索，要么保留整个序列中的数百万参数，这导致剪枝后的模型在保留视觉细节和语言先验方面存在困难",
+  "kind": "新方法",
+  "hook": "统一框架解决深度时间权衡和截取标记处理权衡问题",
+  "how": [
+   {
+    "h": "预计算输出投影Gram归一化",
+    "d": "通过预计算输出投影Gram归一化来评估每个视觉标记的重要性，使用直接偏好优化（DPO）进行校准，通过方差膨胀因子（VIF）门进行保护"
+   },
+   {
+    "h": "兼容性门",
+    "d": "应用兼容性门来选择性地嫁接兄弟标记，确保保留的视觉线索与背景无关"
+   },
+   {
+    "h": "兼容性嫁接",
+    "d": "在每阶段应用兼容性嫁接，每阶段耗时不到1毫秒"
+   }
+  ],
+  "proof": [
+   {
+    "h": "LongVideoBench",
+    "d": "ResGraft在LongVideoBench上比所有压缩基线少使用21.3%的视觉标记层，比GlimpsePrune少使用42.2%"
+   },
+   {
+    "h": "Video-MME",
+    "d": "ResGraft在Video-MME上比所有压缩基线少使用42.2%的视觉标记层，比GlimpsePrune少使用42.2%"
+   },
+   {
+    "h": "MLVU",
+    "d": "ResGraft在MLVU上比所有压缩基线少使用42.2%的视觉标记层，比GlimpsePrune少使用42.2%"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Long-video MLLMs such as Qwen3-VL (Bai et al., 2025), LLaVA-Video (Zhang et al., 2025b), and InternVL2.5 (Chen et al., 2024) feed thousands of visual tokens per clip into the language decoder, making prefill compute and memory bandwidth the primary serving bottlenecks. While video streams carry heavy spatiotemporal redundancy, pruning them safely is delicate: stripping away background clutter must not erase the brief motions and fine local cues that support targeted reasoning and keep open-ended descriptions faithful to the scene.",
+   "Existing approaches remain constrained by two coupled trade-offs illustrated in Figure 1a. The first concerns when to compress. Pruning at decoder entry (Kim et al., 2026; Fan et al., 2026; Tang et al., 2026; Li et al., 2026; Zhu et al., 2026) risks discarding visual evidence E before cross-frame interactions establish its relevance to the query, whereas deferring pruning to deeper layers (Zeng et al., 2026) provides richer semantic context at the cost of propagating distractors D through preceding layers. The second concerns what to preserve. Even when evidence E is retained, visually similar sibling tokens S may carry complementary fine-grained cues essential for distinguishing closely related events. Hard pruning indiscriminately discards these cues alongside distractors, whereas ungated merging (Bolya et al., 2023) risks diluting the retained evidence with irrelevant features from D. These considerations motivate our central question: How can visual token compression exploit the evolving representations of a frozen decoder to eliminate redundancy early while preserving the fine-grained evidence required for faithful reasoning and generation?"
+  ],
+  "exp": [
+   "As shown in Table 1, ResGraft achieves the highest mean accuracy among the evaluated compression methods on both Qwen3-VL-8B and LLaVA-Video-7B while using 21.3% and 42.2% fewer visual token-layers than GlimpsePrune, respectively.",
+   "On LLaVA-Video-7B, ResGraft matches GlimpsePrune’s accuracy while reducing visual token-layers by 42.2%.",
+   "As shown in Table 2, early spatial consolidation reduces the visual token load across intermediate and deep decoder layers, lowering prefill FLOPs by 55.0% and visual KV-cache memory by 57.7% relative to unpruned LLaVA-Video-7B.",
+   "These savings translate into a 30.1% reduction in mean latency and a 42.9% increase in single-GPU throughput.",
+   "Compared with GlimpsePrune, ResGraft reduces peak GPU memory by 48.3% and P95 latency by 10.0% at comparable accuracy."
+  ]
  }
 }

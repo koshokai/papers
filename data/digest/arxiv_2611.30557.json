@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频理解",
-  "core": "RAPID-Dec 用参考帧信息和随机访问点，通过并行解码保留帧来跳过不必要的帧",
-  "gain": "3.7x 解码速度提升",
+  "core": "RAPID提出了一种编码器依赖的视频解码框架，以减少视频解码和帧选择的开销",
+  "gain": "在H.264/AVC视频上，RAPID-Dec比最快的基线解码器快3.7倍，证明了其在视频解码上的优势",
   "kind": "分析研究"
  },
  "about": {
@@ -82,5 +82,49 @@
    "https://arxiv.org/html/2611.30557v1/figures/1fps_decode.png"
   ],
   "cap_zh": "RAPID动机。(a) Qwen3-VL-8B在MLVU下不同帧采样设置下的准确率。(b) Qwen3-VL-8B在不同采样设置下的TTFT分解。(c) 不使用帧限制的1 fps视频解码延迟，不同视频时长。在(a)和(b)中，f表示均匀采样帧数（64、128或256），而fps表示每秒帧数，对于1 fps设置，采样被限制在2,048帧以内。所有视频均使用TorchCodec进行解码。"
+ },
+ "aid": "2611.30557",
+ "story": {
+  "task": "视频理解",
+  "what": "RAPID提出了一种编码器依赖的视频解码框架，以减少视频解码和帧选择的开销",
+  "claim": "作者认为视频解码是高效长视频理解的关键瓶颈",
+  "prior": "现有方法主要依赖于帧选择和解码，而忽略了视频解码",
+  "gap": "现有方法的视频解码时间远超语言模型预填充时间，且帧选择方法需要密集解码和评分",
+  "kind": "分析研究",
+  "hook": "利用编码器语法加速视频解码和帧选择",
+  "how": [
+   {
+    "h": "Rapid-Dec",
+    "d": "利用编码器语法中的帧依赖性和随机访问点信息，跳过不必要的帧并同时并行解码保留的帧，而无需近似解码"
+   },
+   {
+    "h": "Rapid-Sel",
+    "d": "使用关键帧作为视频段的粗略代表，避免现有帧选择方法密集的候选帧解码和评分，实现与现有方法相当的精度，但解码速度提高3.0倍"
+   }
+  ],
+  "proof": [
+   {
+    "h": "H.264/AVC",
+    "d": "在H.264/AVC视频上，RAPID-Dec比最快的基线解码器快3.7倍，证明了其在视频解码上的优势"
+   },
+   {
+    "h": "H.265/HEVC",
+    "d": "在H.265/HEVC视频上，RAPID-Dec比最快的基线解码器快5.2倍，证明了其在视频解码上的优势"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) have advanced rapidly, and recent models extend their scope from images and short clips to long videos. As their context length grows, these models can take more frames as input, improving their accuracy on long videos, as shown in Fig. 1(a). However, processing long videos incurs substantial inference overhead, including video decoding, which converts compressed bitstreams into RGB frames.",
+   "Fig. 1(b) shows the time to first token (TTFT) breakdown of Qwen3-VL-8B on hour-long videos under different frame sampling settings. In every setting, video decoding takes even longer than LLM prefill, as also reported by a recent study. Moreover, existing frame selection methods decode and score dense candidate frames, typically sampled at 1 frame per second (fps), before selecting a small subset for the VLM. This further increases preprocessing latency, as shown in Fig. 1(c). Existing video decoding accelerators parallelize decoding across CPU cores or GPUs, but still reconstruct frames that the VLM never uses. Therefore, efficient long-video understanding requires reducing decoding costs both for obtaining the frames fed to the VLM and for selecting those frames.",
+   "We observe that compressed video bitstreams contain useful information about frame dependencies and random access points, which can be obtained without decoding the frames. In addition, video encoders can place keyframes at scene changes to improve compression efficiency. These properties provide opportunities to accelerate decoding and frame selection without modifying the VLM. Based on these observations, we propose RAPID, a codec-aware framework consisting of RAPID-Dec for decoding target frames and RAPID-Sel for selecting them."
+  ],
+  "exp": [
+   "With the default 16 threads, RAPID-Dec is 4.3 ×, 7.2 ×, and 5.2 ×faster than TorchCodec, the faster of the two widely used libraries, and 2.0 ×, 1.7 ×, and 1.4 ×faster than QuickCodec on H.264/AVC, H.265/HEVC, and VP9, respectively.",
+   "Thus, group skipping is most effective for sparse sampling and non-reference skipping for dense sampling, but every component reduces the latency in both settings, making the full RAPID-Dec 11.0 ×and 1.88 ×faster than parallel decoding alone with 64 frames and 1 fps, respectively.",
+   "RAPID-Dec achieves the lowest latency for every duration, with 3.6–4.3 ×and 1.8–2.2 ×speedups over TorchCodec and QuickCodec, respectively.",
+   "As shown in Table 3, all frame selection methods improve the average accuracy over uniform sampling, which confirms the benefit of query-aware frame selection for long videos."
+  ]
  }
 }

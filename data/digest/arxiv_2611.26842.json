@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D物体检测",
-  "core": "直接对象级蒸馏方法 + 多模态大语言模型生成图像描述",
-  "gain": "提升 3D 开放词汇检测性能",
+  "task": "3D open-vocabulary d",
+  "core": "直接从2D VLM中提取3D特征的方法，无需手动标注",
+  "gain": "3D mAP提高9.4，显著优于ViLGOD，mAP达到31.1，比ViLGOD高出11.8",
   "kind": "新方法"
  },
  "about": {
@@ -71,5 +71,52 @@
    "https://arxiv.org/html/2611.26842v1/figure_method_v3.png"
   ],
   "cap_zh": "整体流水线。在（a）训练阶段，我们的检测器受三类损失监督：类无关边界框损失 L_det 以及两个蒸馏损失，视觉对齐损失 L_vis 和语言对齐损失 L_lang，用于特征对齐。在（b）推理阶段，我们直接使用训练好的检测器预测边界框和开放词汇嵌入。基于文本的查询由 VLM 文本编码器进行编码，嵌入与查询之间的余弦相似度用于最终分配类别标签。"
+ },
+ "aid": "2611.26842",
+ "story": {
+  "task": "3D open-vocabulary d",
+  "what": "直接从2D VLM中提取3D特征的方法，无需手动标注",
+  "claim": "作者认为通过视觉对齐和语言对齐，可以有效转移开放词汇的3D对象检测知识",
+  "prior": "现有方法依赖于预训练的2D VLM，将2D特征投影到3D点/体素或使用2D开放词汇检测作为伪标签进行3D定位",
+  "gap": "现有方法无法处理场景中的新对象和长尾概念，导致检测性能下降",
+  "kind": "新方法",
+  "hook": "通过视觉和语言对齐，实现开放词汇的3D对象检测",
+  "how": [
+   {
+    "h": "视觉对齐",
+    "d": "生成类无关的3D提案，从整个场景中提取区域，利用空间感知的VLM提取每个提案的2D边界框投影的语义嵌入，监督3D模型在实例级别预测这些嵌入"
+   },
+   {
+    "h": "语言对齐",
+    "d": "使用MLLM生成每个提案的丰富文本描述，将这些描述整合到训练目标中，直接对齐3D特征与这些丰富的语义，创建一个结合直接特征对齐和基于描述语义增强的复合损失"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Waymo Open Dataset",
+    "d": "3D mAP提高9.4，显著优于ViLGOD，mAP达到31.1，比ViLGOD高出11.8"
+   },
+   {
+    "h": "nuScenes",
+    "d": "36.9 mAP，比OpenSight高出2.7，展示了方法的有效性"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Accurate 3D object detection is foundational for safety-critical applications like autonomous driving. Current state-of-the-art 3D detectors, which rely on LiDAR point clouds and multi-view images, have achieved remarkable performance on challenging benchmarks. However, these methods are fundamentally limited: they can only identify and localize objects that belong to a pre-defined set of categories seen during training. In real-world environments, systems constantly encounter novel objects and long-tail concepts, rendering closed-set detectors unreliable. When a closed-set detector fails to identify a novel obstacle such as debris or an unconventional vehicle, it poses a direct threat to downstream motion planning and collision avoidance systems.",
+   "The emerging field of open-vocabulary 3D object detection addresses this limitation by aiming to detect arbitrary objects described by natural language. To achieve this open-set capability, prevailing approaches typically rely on knowledge distillation from large-scale pre-trained 2D Vision-Language Models (VLMs). These methods transfer the VLM’s rich semantic features to the 3D detector, either by projecting 2D features to 3D points/voxels for alignment, or by using 2D open-vocabulary detections as pseudo-labels for 3D localization. This enables the 3D model to predict an embedding vector that can be compared against arbitrary text queries (e.g., object names) at inference time.",
+   "The primary challenge in this domain is bridging the knowledge gap between the feature-rich 2D domain, where vast Vision-Language Models (VLMs) like CLIP have acquired broad open-world knowledge, and the sparse, 3D domain. Directly aligning sparse, unorganized, 3D features with dense, pre-trained 2D image features is notoriously noisy."
+  ],
+  "exp": [
+   "Compared with ViLGOD, our method obtains competitive performance on vehicles and pedestrians but significantly better results on cyclists, resulting in an overall 3D mAP improvement of 9.4 points.",
+   "Our method achieves an mAP of 31.1, significantly outperforming the ViLGOD by 11.8 points.",
+   "Notably, we see massive gains in detecting vulnerable road users (VRUs), with Cyclist AP improving from 4.6 to 27.7 (+23.1).",
+   "Compared to UP-VL, our method achieves large performance gains across both vehicles and VRUs, improving overall mAP by 8.7 points.",
+   "Despite this, our method achieves 36.9 mAP, a 2.7 points improvement over OpenSight, demonstrating the effectiveness of our alignment protocol.",
+   "Without any alignment, the detector is unable to classify objects, achieving a low mAP of 6.0.",
+   "Combining both streams achieves the best performance (47.3 mAP)."
+  ]
  }
 }

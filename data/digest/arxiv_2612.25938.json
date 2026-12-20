@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "图像修复",
-  "core": "confidence 用模型的置信度做判断，再通过隐藏状态探针和门机制改进排名",
-  "gain": "置信度检测错误效果好，但预测修复需要更多像素效果弱",
+  "task": "视觉语言模型推理优化",
+  "core": "评估方法，区分错误检测和修复预测，比较方法与随机分辨率混合效果",
+  "gain": "",
   "kind": "分析研究"
  },
  "about": {
@@ -59,5 +59,50 @@
    "https://arxiv.org/html/2612.25938v1/teaser.png"
   ],
   "cap_zh": "低分辨率答案的置信度标志能够更准确地识别错误答案，而无需依赖更高分辨率来修正。(a)–(c) 在低 (b_0) 和高 (b_1) 分辨率下的 TextVQA 示例，根据不确定性 u=-log p (不确定性越高，置信度越低) 评分。低置信度的答案 (u>tau) 能够修正 (a) 中的问题，但无法修正 (b) 中的问题，并且错过了 (c) 中的高置信度错误 (u<tau)。(d) 在所有 5,000 个验证问题中，不确定性 u 将错误答案与正确答案区分开来 (错误 AUROC 0.819)，而修正和未修正的错误答案则大体重叠 (可修正性 AUROC 0.609)。"
+ },
+ "aid": "2612.25938",
+ "story": {
+  "task": "视觉语言模型推理优化",
+  "what": "评估方法，区分错误检测和修复预测，比较方法与随机分辨率混合效果",
+  "claim": "作者认为视觉语言模型的低分辨率信号只能检测错误答案，无法预测需要更多像素的修复",
+  "prior": "低分辨率信号仅能识别错误答案，无法预测更高分辨率修复哪些答案",
+  "gap": "视觉语言模型的低分辨率信号无法准确预测需要更多像素的修复答案",
+  "kind": "分析研究",
+  "hook": "视觉语言模型的低分辨率信号无法准确预测需要更多像素的修复答案",
+  "how": [
+   {
+    "h": "错误检测",
+    "d": "使用低分辨率信号检测错误答案"
+   },
+   {
+    "h": "修复预测",
+    "d": "使用高分辨率信号预测修复哪些答案"
+   }
+  ],
+  "proof": [
+   {
+    "h": "TextVQA",
+    "d": "低分辨率信号在TextVQA上检测错误答案的效果很好，但预测修复答案的效果很弱"
+   },
+   {
+    "h": "DocVQA",
+    "d": "低分辨率信号在DocVQA上检测错误答案的效果很好，但预测修复答案的效果很弱"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Processing images at high resolution improves vision-language models (VLMs) on fine-grained queries, but sharply increases visual token count and inference cost. In practice, low-resolution inputs already suffice for many questions. On TextVQA, raising resolution improves the score on only 13% to 23% of questions across the four VLMs we evaluate. To reduce this cost, adaptive resolution methods allocate extra pixels selectively, using an external router before generation, confidence or hidden-state gates, or reinforcement learning (RL) policies that request sharper views while answering. All of these approaches assume that low-resolution cues can reveal when extra pixels will improve the answer.",
+   "Even without predicting fixability, re-running low-confidence answers at higher resolution in a training-free confidence cascade can still beat this equal-cost random baseline when low-resolution errors are rare. An idealized error detector that escalates only wrong answers shows why, since it scores at least as well as uniform high resolution while paying for a second pass only on errors. Such a detector beats this baseline whenever the low-resolution error rate stays below the share of visual tokens saved at low resolution, a sufficient break-even condition (50% when higher resolution doubles token cost). Across the five free-form benchmarks in Tab. 1, our cascade clears this baseline where errors sit well below break-even (TextVQA, ChartQA, and DocVQA for all four models), but not where they approach or exceed it (ChartQAPro and three of four InfographicVQA runs). It also fails to beat random mixing on high-resolution multiple-choice benchmarks, where wrong option letters often keep high confidence.",
+   "Equal-cost comparison of richer signals."
+  ],
+  "exp": [
+   "Sending a random fraction lambda of questions directly to b_k and 1-lambda to b_j (random mixing) achieves mean cost (1-lambda)c_b_j+lambda c_b_k and expected score (1-lambda)s_b_j+lambda s_b_k without inspecting any input.",
+   "As a reference, a two-resolution oracle picks the better answer between b_0 and b_max on each question.",
+   "Beating H(c) is demanding for a two-pass cascade because escalated queries pay for both passes, whereas random mixing routes directly to b_1 in one pass.",
+   "Writing g(x)=s_b_1(x)-s_b_0(x) for per-query score change, with population mean Delta=s_b_1-s_b_0, escalating a fraction r of queries with mean gain barg yields cost barc=c_b_0+r,c_b_1 and score bars=s_b_0+r,barg.",
+   "Because escalated queries pay c_b_0+c_b_1, the overhead factor kappa strictly exceeds 1."
+  ]
  }
 }

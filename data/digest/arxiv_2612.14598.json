@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态多步骤生成",
-  "core": "VistaSpec 用物理修剪和视觉门控方法管理历史上下文和特征对齐",
-  "gain": "消除轨迹衰减，实现高达5.79x的解码速度提升",
-  "kind": "新方法"
+  "task": "视觉语言生成",
+  "core": "VistaSpec 解决了长期多模态代理中因累积互动导致的解码速度下降问题",
+  "gain": "在Qwen3.5-9B上，MMFlash比原生草案快1.38倍-2.15倍，达到12.22个接受标记和4.52倍速度提升",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Based on these findings, we introduce VistaSpec, a lossless, retraining-free framework that manages agent history along two dimensions: drafter context and feature alignment."
@@ -63,5 +63,44 @@
    "https://arxiv.org/html/2612.14598v1/fig1-intro-teaser.png"
   ],
   "cap_zh": "问题概述和VistaSpec解决方案。(a) 标准多轮推测解码在读取过去图像偏移目标特征时保留未修剪的草稿缓存，并且存在旋转缺口。(b) 在Qwen2.5-VL-7B基准上的轨迹中，自然MSD在晚期轮次中低于三个任务的1×奇偶校验，而VistaSpec保持超过2×。(c) 在第64轮次时，VistaSpec连续紧凑了第62至第64轮次的最近轮次，并且在忽略历史注意力时关闭了特征校正，以不失真地验证整个轨迹。"
+ },
+ "aid": "2612.14598",
+ "story": {
+  "task": "视觉语言生成",
+  "what": "VistaSpec 解决了长期多模态代理中因累积互动导致的解码速度下降问题",
+  "claim": "作者认为，长期多模态代理中的解码速度下降主要由累积互动导致的注意力稀释和目标特征偏移引起",
+  "prior": "前人通常使用轻量级的视觉语言生成链、树、块或多模态草案来加速生成过程",
+  "gap": "前人草案在长期多模态代理中的表现不佳，草案缓存中的位置间隔和目标特征偏移导致注意力稀释和解码速度下降",
+  "kind": "分析研究",
+  "hook": "历史缓存中的间隔和目标特征偏移导致注意力稀释和解码速度下降",
+  "how": [
+   {
+    "h": "Context Compaction",
+    "d": "物理删除远距离互动从草案缓存中，将间隔删除的远距离互动位置合并为连续无间隔位置，以限制延迟并恢复局部注意力"
+   },
+   {
+    "h": "Feature Rectificatio",
+    "d": "使用低秩多深度残差门控目标历史注意力质量，以重新对齐偏移的目标特征，而无需环境标签"
+   }
+  ],
+  "proof": [
+   {
+    "h": "MMFlash",
+    "d": "在Qwen3.5-9B上，MMFlash比原生草案快1.38倍-2.15倍，达到12.22个接受标记和4.52倍速度提升"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models are shifting from isolated visual question answering to long-horizon agents that navigate embodied worlds, plan in games, and operate desktop and web interfaces. Because each turn appends a new screenshot alongside tool calls or reasoning, prompts expand to 20k–40k tokens over 50–64 turns and autoregressive decoding becomes a primary latency bottleneck. Existing efforts to accelerate generation rely on speculative decoding, training lightweight chain, tree, block, or multimodal drafters whose proposals are verified in parallel with exact greedy outputs so errors never compound across episodes. However, for long-horizon multimodal agents, strong single-turn drafting is not sufficient: how drafters behave as multimodal interaction history accumulates across dozens of turns governs trajectory-level speedup.",
+   "To diagnose why existing drafters degrade in long-horizon multimodal agents, we evaluate heterogeneous target architectures and drafter designs across four interactive benchmarks in Section 2. First, Section 2.1 shows that as turns accumulate, native decode speedup erodes steadily across model families. Figure 1b highlights MSD, which falls below 1.0 ×on three benchmarks while single-turn visual question answering stays flat; controlled replays rule out harder late outputs and action loops, as accepted length halves on non-repetitive Ubuntu desktop trajectories while Gemma 4 EAGLE-3 loses 57% speedup from tripled draft latency."
+  ],
+  "exp": [
+   "On Qwen3.5-9B, full-attention MMFlash gains 1.38 ×–2.15 ×over native drafting, reaching 12.22 accepted tokens and 4.52 ×speedup on BALROG.",
+   "Four-fold leave-one-benchmark-out rectifiers recover 82%–104% of in-pool gains across games, incur zero negative transfer on OSWorld at 2.50 ×, and maintain 1.54 ×–1.66 ×speedup on single-turn ScienceQA and AI2D.",
+   "Across 6,684 held-out tokens in Appendix D.3, multi-depth CE cuts top-quintile harmful flips by 59% from 9.05% to 3.74% while the visual gate g_0(z) shuts off at 7.4×10-16 on VQA and saturates concavely to 0.68; Appendix D.4 shows 16 calibration requests recover 78% of speedup gains across ranks 8–64.",
+   "Once K covers medium-range repeats in Figure 8a, all three drafters surpass full history."
+  ]
  }
 }

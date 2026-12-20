@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多任务决策",
-  "core": "PlanDiv 用轻量级规划器生成多个计划，共享掩码扩散执行器解码每个计划，政策执行得分最高的计划",
-  "gain": "",
+  "task": "视觉语言行动",
+  "core": "PlanDiv引入了一个新的行动头，使得候选行动的不同之处在于计划，而不是噪声",
+  "gain": "从56.9%提高到69.9%，8个计划条件候选者比8个无计划候选者高出5%",
   "kind": "新方法"
  },
  "about": {
@@ -80,5 +80,53 @@
    "https://arxiv.org/html/2611.20010v1/overview_v3.png"
   ],
   "cap_zh": "PlanDiv概览。(a) 推理。一个主干网络遍历一次给出动作位置的隐藏状态H_act和池化上下文c。潜在计划将K_max学习的种子xi_k转换为计划假设z_k，使用先验alpha_k；只有通过先验的前K个被解码，因此一个检查点可以服务于任何预算K≤K_max。一个共享的遮挡扩散执行器在每个计划的S=4个解码步骤下解码候选块hatA_k，因此候选块来自K个不同的计划，而不是一个条件下K个样本。策略执行得分最高的候选块，通常默认为其标记的令牌的平均对数概率。(b) 训练。每个计划下演示块的遮挡重建损失给出软责任w_k，权重执行损失；没有计划标签或奖励使用。阴影区域是我们添加的头部；主干从OpenVLA继承而来。照片是我们的机器人设置的帧，是示意性的；标记条带和条形图是示意性的。"
+ },
+ "aid": "2611.20010",
+ "story": {
+  "task": "视觉语言行动",
+  "what": "PlanDiv引入了一个新的行动头，使得候选行动的不同之处在于计划，而不是噪声",
+  "claim": "作者认为计划是行动候选者之间差异的关键所在",
+  "prior": "前人通常通过重复查询一个解码器来生成行动候选者，候选者之间的差异主要源于噪声",
+  "gap": "前人的做法在行动候选者生成上存在瓶颈，PlanDiv通过引入轻量级规划器解决了这一问题",
+  "kind": "新方法",
+  "hook": "PlanDiv通过计划差异显著提升VLAs的测试时间扩展能力",
+  "how": [
+   {
+    "h": "规划",
+    "d": "引入轻量级规划器生成K个计划假设"
+   },
+   {
+    "h": "执行",
+    "d": "共享掩码扩散解码器从单一主干中解码一个行动片段，政策选择执行片段"
+   },
+   {
+    "h": "选择",
+    "d": "政策选择其自身似然性排名最高的片段"
+   }
+  ],
+  "proof": [
+   {
+    "h": "CALVIN ABC→D",
+    "d": "从56.9%提高到69.9%，8个计划条件候选者比8个无计划候选者高出5%"
+   },
+   {
+    "h": "LIBERO-Long",
+    "d": "4个计划减少40%的单候选失败，8个计划候选者最多减少21%的失败"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language-action (VLA) models map observations and an instruction to robot actions with a single pretrained backbone, and the optimized fine-tuning (OFT) recipe made them fast through parallel decoding and action chunking. Test-time scaling has recently begun to improve these policies without retraining them: instead of executing the policy’s single output, the robot draws several action candidates and executes the best one. RoboMonkey samples N actions and ranks them with a learned verifier, RoVer adds a process reward model, MG-Select removes the verifier and ranks samples by their divergence from a condition-masked reference, and CoVer widens the pool by rephrasing the instruction.",
+   "These methods differ in how candidates are scored, but they share where the candidates come from: one decoder, queried repeatedly through temperature sampling, action perturbation or a rephrased instruction. We measure what this source buys under one training recipe (Sec. 3), turning what prior work has observed into a controlled comparison. Resampling an autoregressive head, a plan-free masked-diffusion head, or a plan-conditioned head held to one fixed plan gives nearly the same curve: most of the gain arrives with the first four candidates, and the next four add only 0.06–0.07 completed tasks on CALVIN (Fig. 1). The candidates themselves show why. Candidates resampled under one plan differ in 18% of their tokens, and even an oracle selector over eight of them succeeds in only 86% of sub-task start states, against 76% for a single candidate. If the policy commits to a wrong approach direction or sub-goal order, its samples tend to inherit that commitment, and no scorer can select a behavior that the candidate set does not contain.",
+   "Evidence."
+  ],
+  "exp": [
+   "Table 1: Eight plan-conditioned candidates outperform every resampling source at the same budget, and four score higher than eight resampled ones in every CALVIN column.",
+   "Four questions organize this section: whether plan-conditioned candidates beat resampled ones at equal budget (Sec. 5.2), whether the plan is the cause (Sec. 5.3), what selection and the training objective contribute and what the candidates cost (Secs. 5.4 and 5.5), and whether on a real robot the gain appears where a task admits more than one solution (Sec. 5.6).",
+   "Table 2 sets these gains beside published test-time scaling results on the same benchmarks and metrics.",
+   "From four to eight candidates it gains another 0.11, where the three resampling sources gain 0.06–0.07; overall eight candidates add +0.39 to PlanDiv and +0.21 to +0.28 to resampling."
+  ]
  }
 }

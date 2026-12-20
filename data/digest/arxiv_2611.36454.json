@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型持续适应",
-  "core": "CREST 使用共享流式传输器路由和固定参数量的共享适配器",
-  "gain": "在多个视觉领域上达到90.1%的最后准确率",
-  "kind": "新方法"
+  "task": "视觉语言模型持续学习",
+  "core": "CREST解决了视觉语言模型在新任务中保留先前知识和适应新类别的挑战",
+  "gain": "在Order-I和Order-II基准上，CREST分别实现了90.1%和89.5%的Last准确率",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We present CREST (Continual REctified-flow with Shared Transport), a unified framework addressing parameter efficiency, routing fidelity, and zero-shot preservation within a single cohesive design."
@@ -68,5 +68,53 @@
    "en": "The limitations surveyed in the prior section become concrete failure modes under the class-incremental protocol. Under TIL evaluation, task identity is provided at inference as an oracle, so routing is never a bottleneck. CIL removes this oracle: the model must infer the task from the input alone and classify over all classes seen so far, making routing quality a primary bottleneck on final performance. Three structural limitations explain why prior methods struggle here.",
    "zh": "本文节述述评的限制在类增量协议下变得具体化的失败模式。在TIL评估下，任务身份在推理时作为占位符提供，因此路由从来不是瓶颈。CIL移除了这个占位符：模型必须从输入中推断任务，并对迄今为止见过的所有类进行分类，使得路由质量成为最终性能的主要瓶颈。三种结构性限制解释了为什么先前的方法在这里挣扎。"
   }
- ]
+ ],
+ "aid": "2611.36454",
+ "story": {
+  "task": "视觉语言模型持续学习",
+  "what": "CREST解决了视觉语言模型在新任务中保留先前知识和适应新类别的挑战",
+  "claim": "作者认为CREST解决了视觉语言模型在新任务中的性能下降问题",
+  "prior": "现有方法通过任务特定的适配器或提示池来分配参数，导致参数数量随任务线性增长；使用单个任务的高斯分布来表示多模态任务内部结构，导致分类器在新任务中表现不佳",
+  "gap": "CREST通过共享适配器和共享流匹配路由器解决了参数增长和路由质量问题，显著提高了视觉语言模型在新任务中的性能",
+  "kind": "分析研究",
+  "hook": "",
+  "how": [
+   {
+    "h": "共享适配器",
+    "d": "保持冻结的视觉编码器参数不变，共享一个参数集，不随任务数量增加而增长，每个任务添加一个小的秩-r_p余项"
+   },
+   {
+    "h": "流匹配路由器",
+    "d": "在冻结的全特征空间中操作，保持判别性路由随着任务的积累而保持不变"
+   },
+   {
+    "h": "置信驱动的旁路门",
+    "d": "在输入不属于分布时，将视觉编码器重新定向到冻结的基础部分，而无需存储示例"
+   }
+  ],
+  "proof": [
+   {
+    "h": "MTIL基准",
+    "d": "在Order-I和Order-II基准上，CREST分别实现了90.1%和89.5%的Last准确率，比DPW高出2.9个百分点"
+   },
+   {
+    "h": "MTIL基准",
+    "d": "在相同冻结的512维CLIP特征上，流匹配路由器在路由准确性上比K=8全协方差高斯混合模型和顺序训练的MLP路由器高出12.3个百分点和8.9个百分点，仅增加了0.9毫秒的延迟"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models trained on internet-scale data have substantially advanced visual recognition, with models such as CLIP achieving strong zero-shot generalization across diverse domains without task-specific supervision. This has motivated considerable interest in adapting these models to specialized sequential tasks, where new domains arrive one at a time and prior knowledge must be retained without retraining the full backbone.",
+   "Existing PEFT continual learning methods share three compounding limitations. First, parameter count grows linearly with every task: dedicated adapters or prompt pools must be allocated per task, limiting long-horizon deployment when the number of future tasks is unknown. Second, routing degrades over time. As fine-grained and semantically adjacent domains accumulate, a single per-task Gaussian cannot represent multimodal intra-task structure, and unimodal densities increasingly fail to discriminate overlapping feature clusters. We show that operating directly in the frozen 512-dimensional CLIP space with multi-prototype flow-matching enables reliable task routing even after 11 sequential task updates. Third, task-adapted visual modules that remain fully active on all inputs progressively distort the frozen CLIP feature manifold, suppressing zero-shot transfer on unseen domains.",
+   "Exemplar-free functional and cross-modal retention with confidence gating. EMA-anchored feature distillation, centroid-conditioned velocity distillation, and cached text-embedding alignment preserve prior knowledge across task boundaries, while a z-score bypass gate attenuates visual adapter drift on unseen domains."
+  ],
+  "exp": [
+   "CREST achieves 73.1% Transfer, 80.3% Avg, and 90.1% Last on Order-I (+2.7, +1.0, and +1.8 pp over DPW), and 67.3% Transfer, 78.2% Avg, and 89.7% Last on Order-II (+1.6, +1.8, and +1.6 pp).",
+   "CREST achieves 72.8% Transfer, 80.5% Avg, and 89.5% Last, surpassing DPW by 2.4, 1.9, and 2.9 pp.",
+   "The substantial CIL Transfer gain over DPW (+2.4 pp) shows that the bypass gate effectively attenuates visual adapter drift on unseen domains when routing confidence is low.",
+   "On identical frozen 512-d CLIP features, the Flow Router outperforms K=8 full-covariance GMM and a sequentially trained MLP router by +12.3 pp and +8.9 pp in routing accuracy ( +1.6 pp and +1.4 pp in CIL Last) with only 0.9 ms added latency over cosine lookup, confirming that multi-scale velocity residuals capture local manifold geometry without router forgetting."
+  ]
+ }
 }

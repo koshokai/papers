@@ -87,10 +87,57 @@
   "cap_zh": "CamCanvas的概述。对于每一块，画布在每一种命令的姿态下都进行渲染，并在时间步零后放置在噪声目标之后，目标k仅关注于渲染k。解码后的块仅在画布仍然为空的地方写回。"
  },
  "gist": {
-  "task": "视频世界模型相机定位",
-  "core": "CamCanvas 使用点云和全景图存储模型生成的世界内容，再根据命令生成视图",
-  "gain": "提升视频世界模型返回角度差 AUC",
-  "kind": "新方法"
+  "task": "相机定位",
+  "core": "CamCanvas解决了视频世界模型在相机返回时无法保持首次访问视角的问题",
+  "gain": "通过命令相机来回并测量帧之间的视角差异，CamCanvas的AUC从0提高到94.7，表明其能够恢复首次访问的视角",
+  "kind": "分析研究"
  },
- "gv": 1
+ "gv": 1,
+ "aid": "2611.36476",
+ "story": {
+  "task": "相机定位",
+  "what": "CamCanvas解决了视频世界模型在相机返回时无法保持首次访问视角的问题",
+  "claim": "作者认为绝对相机定位是视频世界模型的关键缺失",
+  "prior": "当前模型依赖相对相机位置编码和有限注意力窗口",
+  "gap": "模型无法恢复长时间前访问过的位置，因为该位置离开注意力窗口后无法识别",
+  "kind": "分析研究",
+  "hook": "绝对相机定位，恢复首次访问视角",
+  "how": [
+   {
+    "h": "存储世界",
+    "d": "将模型生成的世界存储在注意力窗口外，作为旋转全景图和移动点云"
+   },
+   {
+    "h": "渲染视图",
+    "d": "为每个位置渲染一次，将结果绑定到当前帧，确保每个帧只读取其自身位置的视图"
+   },
+   {
+    "h": "提供视图",
+    "d": "为命令位置提供视图，使模型无需从相对运动中推断相机位置"
+   }
+  ],
+  "proof": [
+   {
+    "h": "返回测试",
+    "d": "通过命令相机来回并测量帧之间的视角差异，CamCanvas的AUC从0提高到94.7，表明其能够恢复首次访问的视角"
+   },
+   {
+    "h": "SANA-WM实验",
+    "d": "在SANA-WM上，PSNR从15.4提高到23.2 dB，LPIPS从0.425降低到0.196，MEt3R从0.253降低到0.118"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Video world models are becoming interactive environments, generating the world chunk by chunk as camera commands arrive. Each camera command is a query: “put me at this pose and show me what is there.” People explore in this way, shifting gaze and head in rapid jumps while the world remains stable, and virtual reality offers snap turning and teleportation as standard controls. An interactive world model should meet two requirements: a command places the camera at the requested pose at once, and a place the camera returns to looks as it did.",
+   "Current streaming world models meet neither requirement (Fig. 1). They follow camera commands of a few degrees per step but execute only a small fraction of the rotation on jumps of 51 – 110circ (Sec. 4.2). When commanded back to a place visited long ago, Wan2.2-5B ends a median 70circ from the view it generated there on 90circ returns. HY-WorldPlay, which retrieves stored views, shows a plausible view at the wrong pose and ends a median 81.4circ away. The missing capability is absolute camera placement: the commanded pose, not the path taken to it, determines which part of the generated world is on screen.",
+   "We trace this failure to how camera commands are encoded: commands are relative to the frames in view, and the model attends only to a finite window of recent frames, so once a place has left the window nothing in the input identifies what was generated there. We prove that a generator conditioned only on window frames and relative commands cannot recover a first visit beyond what the window retains (Theorem 1, Sec. 3.2). Better camera encodings or longer training cannot close this gap. Memory that retrieves earlier views brings content back, but as views taken at other poses, leaving the model to work out the requested one."
+  ],
+  "exp": [
+   "On out-and-back trajectories, CamCanvas reduces bare to 0.5circ from the base model’s 6.3circ, compared with 13.0 – 27.4circ for those baselines, and GEN3C reaches 0.1circ with return PSNR 16.5 dB.",
+   "CamCanvas also improves the rotation cycle on SANA-WM, raising PSNR from 15.4 to 23.2 dB, lowering LPIPS from 0.425 to 0.196 and MEt3R from 0.253 to 0.118, and reducing bare from 8.0circ to 1.4circ (Table 4).",
+   "On 30 returns to a view generated 114circ into a faster sweep, neither the first frame nor recent, its AUC falls to 2.6 against 76.0 for the full canvas."
+  ]
+ }
 }

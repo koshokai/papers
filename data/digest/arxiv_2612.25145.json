@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度估计",
-  "core": "MapSplat 用不同iable 渲染机制预测 3D 原型，再通过深度损失函数进行训练",
-  "gain": "在 ScanNet++V2 上提升 24% 的深度估计性能",
-  "kind": "新方法"
+  "task": "几何重建",
+  "core": "MapSplat将多视图几何预测扩展到部分遮挡表面，实现2.6D重建",
+  "gain": "在ScanNet++V2上训练，测试时在ScanNet++V2、ETH3D和TartanAirV2上实现24%的改进",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce MapSplat, an approach for extending feed-forward geometry engines to predict partially-occluded surfaces, or “2.6D” reconstructions."
@@ -79,5 +79,49 @@
    "https://arxiv.org/html/2612.25145v1/mapsplat_fig1b.png"
   ],
   "cap_zh": "MapSplat 是对现有前馈多视图变换器的轻量级修改，用于预测超出可见表面的几何 3D 正态原语。(a) 给定 N=3 个输入未对齐图像，而不是通过一对一映射监督每个 3D 点，MapSplat 将原语投射到 N 个输入相机和 K 个新相机上，以生成能够建模可见和遮挡表面的深度图，然后通过与真值深度图进行比较进行监督。实际上，MapSplat 可以使用与训练前馈预测器相同的多视图训练数据集进行训练，并且只需要扩展点图 (xyz) 头来预测正态协方差和透明度（参见图 2）。(b) MapSplat 将仅预测可见（2.5D）表面的预测器扩展到也能够建模在 N 个输入视图中不可见的部分（“2.6D”），随着在训练期间监督更多 K 个新视图，接近一个完整的 3D 模型。注意，这种额外的 3D 理解是“免费的”，因为在测试时间推理几乎与原始 N 个视图的多视图变换器相同。"
+ },
+ "aid": "2612.25145",
+ "story": {
+  "task": "几何重建",
+  "what": "MapSplat将多视图几何预测扩展到部分遮挡表面，实现2.6D重建",
+  "claim": "作者认为，预测3D（高斯）原语可以学习到遮挡几何",
+  "prior": "前人通常通过多阶段管道和特征匹配优化来处理多视图几何",
+  "gap": "前人方法仅预测可见表面，无法处理遮挡几何",
+  "kind": "分析研究",
+  "hook": "仅通过改变监督信号，多视图几何预测器就能扩展到不可见表面",
+  "how": [
+   {
+    "h": "添加高斯预测头",
+    "d": "在现有多视图几何预测器（MapAnything）上添加轻量级高斯预测头"
+   },
+   {
+    "h": "深度渲染损失",
+    "d": "应用N+K深度渲染损失，通过分裂技术（泼溅）实现"
+   },
+   {
+    "h": "训练策略",
+    "d": "训练时使用N+K深度渲染损失"
+   }
+  ],
+  "proof": [
+   {
+    "h": "ScanNet++V2",
+    "d": "在ScanNet++V2上训练，测试时在ScanNet++V2、ETH3D和TartanAirV2上实现24%的改进"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Multi-view geometry has been traditionally addressed via multistage pipelines built on feature matching and bundle adjustment optimization. In recent years, it has been revolutionized through data-driven learning, via feed-forward geometry models such as VGGT, DepthAnything3 or MapAnything that predict pointmaps and cameras in a single forward pass. However, such models predict only the surfaces that are visible in their input views: they are fundamentally 2.5D, failing to produce a full 3D reconstruction that includes hidden surfaces.",
+   "Do feed-forward Gaussian splats already capture hidden geometry? Our approach of building Gaussian heads on top of feedforward geometry backbones is well-explored by the literature on large Gaussian reconstruction models. We extensively compare to such approaches in our experiments, but find that such models are rather poor geometry predictors, producing rendered depth maps that are surprisingly even worse than the backbone on which they are built (Table 1). We posit that it is difficult to post-train geometric backbones for both RGB and depth, leading to geometric forgetting. We find that training lightweight heads with geometry-only losses is enough to prevent forgetting while allowing the model to learn to decode hidden geometry. However, to do so, we avoid making large architectural changes (such as learnable queries for capturing hidden geometry) and instead find that novel-view depthmap supervision suffices.",
+   "Showing supervision signal alone changes prediction behavior. We show that switching from per-pixel depth loss to rendering-based supervision is sufficient to shift predictions from pixel-aligned to non-pixel-aligned, even atop a frozen backbone with strong pixel-aligned priors and without any architectural changes."
+  ],
+  "exp": [
+   "Table 1: MapSplat improves geometry prediction quality over the backbone for both visible and non-visible surfaces across 3 benchmark datasets.",
+   "The improvement is most pronounced on non-covisible pixels, where MapSplat reduces average rel by 61% relative (0.37 vs. 0.95) and improves tau by 25 ×(22.5% vs. 0.9%) over its backbone.",
+   "Table 2: MapSplat can optionally take 3D scene attributes as input to improve reconstruction.",
+   "On covisible pixels, MapSplat achieves the best average error in Tab. 1, matching or improving on its backbone’s error across every benchmark."
+  ]
  }
 }

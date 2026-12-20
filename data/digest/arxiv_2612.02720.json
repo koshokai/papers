@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶轨迹预测",
-  "core": "CritiqueWheel 用模型失败的批评作为特权监督，再通过教师-学生方式将行为转移给学生",
+  "task": "自动驾驶",
+  "core": "CritiqueWheel通过诊断模型失败的自然语言批评，将训练时的特权监督转化为部署时的改进策略",
   "gain": "",
-  "kind": "新方法"
+  "kind": "分析研究"
  },
  "about": {
   "en": "We introduce CritiqueWheel, a critique-privileged self-distillation framework that uses explicit critiques of a model’s own failures as privileged supervision for trajectory-producing VLAs."
@@ -80,5 +80,49 @@
    "en": "Critiques rely on ground-truth trajectories and should therefore be viewed as offline training supervision rather than a deployable safety signal, while failure mining depends on the current base policy and hard-example criterion.",
    "zh": "critiques 都依赖于真值轨迹，因此应被视为离线训练监督而非可部署的安全信号，而失败挖掘则依赖于当前的基础策略和困难示例标准。"
   }
- ]
+ ],
+ "aid": "2612.02720",
+ "story": {
+  "task": "自动驾驶",
+  "what": "CritiqueWheel通过诊断模型失败的自然语言批评，将训练时的特权监督转化为部署时的改进策略",
+  "claim": "作者认为通过诊断和纠正模型的错误，可以显著提升自动驾驶模型的性能",
+  "prior": "传统上，通过监督学习来纠正模型在训练数据中的错误",
+  "gap": "模型在训练数据中的错误往往难以通过监督学习纠正，且直接重复训练可能加剧问题",
+  "kind": "分析研究",
+  "hook": "通过诊断和纠正模型的错误，提升自动驾驶性能",
+  "how": [
+   {
+    "h": "预训练",
+    "d": "使用VLA模型进行预训练，生成自然语言批评"
+   },
+   {
+    "h": "生成批评",
+    "d": "使用VLM批评生成自然语言批评，诊断模型的错误"
+   },
+   {
+    "h": "自适应训练",
+    "d": "使用生成的批评作为特权监督，训练一个教师模型，然后将教师模型的行为转移到一个学生模型"
+   }
+  ],
+  "proof": [
+   {
+    "h": "WOD-E2E",
+    "d": "CritiqueWheel显著改善了PDMS指标，降低了ADE和FDE，提高了RFS"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "Autonomous-driving systems benefit from large-scale training data, yet the scenarios that most need improvement often lie in the long tail of the driving distribution. Vision-language-action (VLA) models provide a flexible interface for learning from such data, but their remaining failures can be difficult to correct through standard supervised training alone. Simply revisiting the same trajectory targets may not provide new information about what the model misunderstood or how its prediction should change. This motivates a different question: can a model learn more effectively from its own failures if those failures are explicitly diagnosed?",
+   "When a VLA fails on a training example, its failed trajectory hattau provides model-specific information about the error. Given the scene, hattau, and the ground-truth trajectory tau*, a multimodal model can generate a natural-language critique that identifies the failure and how the prediction should change. Whereas the target trajectory specifies what the model should predict, the critique provides additional supervision about how its current prediction is wrong. Since generating such feedback relies on information unavailable at deployment, we treat it as privileged information, which is useful during training, but unavailable to the deployed policy.",
+   "We introduce CritiqueWheel, a critique-privileged self-distillation framework for learning from VLA trajectory failures. After pretraining a VLA, we mine trajectory failures, generate critiques, and train a same-capacity privileged teacher conditioned on the deployment-time observation together with the failed trajectory and critique. We then distill its predictive distribution into an unprivileged student that receives only standard deployment-time inputs."
+  ],
+  "exp": [
+   "On WOD-E2E, we report ADE (mean waypoint error over the trajectory), FDE (error at the final waypoint), and RFS (a rater-based measure of overall driving quality); lower is better for ADE/FDE and higher is better for RFS.",
+   "Incorporating the information bottleneck further improves PDMS for both backbones, consistent with our WOD-E2E finding that the most effective teacher is not necessarily the one that relies most heavily on privileged information.",
+   "Q7 Can failure distillation improve iteratively?",
+   "Figure 6 shows that repeated application of CritiqueWheel continues to improve PDMS over multiple cycles for both Qwen and Gemma backbones."
+  ]
+ }
 }

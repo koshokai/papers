@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶规划",
-  "core": "RIDE 通过将推理路径上的显式推理内化到潜在决策标记中，使用自我蒸馏学习快速路径匹配慢速路径的潜在决策标记",
-  "gain": "在 WOD-E2E 上测试 Rater 反馈得分 8.0163，保持较低的推理延迟",
-  "kind": "新方法"
+  "task": "end-to-end驾驶",
+  "core": "RIDE将推理路径中的显式推理内化到轻量级下游模块中，保持推理决策的优势",
+  "gain": "2B模型测试Rater Feedback Score为8.0163，优于其他方法，同时保持较低的推理延迟",
+  "kind": "分析研究"
  },
  "about": {
   "en": "We present RIDE (Reasoning Internalization through Distillation for Efficient Driving), a framework that internalizes explicit reasoning into latent decision tokens, preserving its benefits for planning without generating reasoning traces at inference."
@@ -76,5 +76,44 @@
    "https://arxiv.org/html/2612.07060v1/overview.png"
   ],
   "cap_zh": "RIDE 的推理概述。推理条件化的慢路径从驾驶上下文和验证推理中学习潜在决策标记，并冻结以提供给快路径 token 级的自我蒸馏目标。快路径仅接收部署可用的驾驶输入，并通过与慢路径对齐来恢复潜在决策状态。在部署时，单一的 VLM 主干产生潜在标记，这些标记被轻量级的标准解码器和流匹配头用于轨迹生成。"
+ },
+ "aid": "2612.07060",
+ "story": {
+  "task": "end-to-end驾驶",
+  "what": "RIDE将推理路径中的显式推理内化到轻量级下游模块中，保持推理决策的优势",
+  "claim": "作者认为显式推理可以内化到轻量级决策中，无需在推理路径上保留",
+  "prior": "前人通常通过推理文本连接场景理解与驾驶决策",
+  "gap": "推理文本在推理路径上引入了延迟，且需要序列计算",
+  "kind": "分析研究",
+  "hook": "内化推理，保持高效驾驶",
+  "how": [
+   {
+    "h": "慢路径",
+    "d": "处理驾驶上下文和验证推理文本，压缩信息为决策标记"
+   },
+   {
+    "h": "快路径",
+    "d": "冻结慢路径，从慢路径权重初始化快路径"
+   }
+  ],
+  "proof": [
+   {
+    "h": "WOD-E2E",
+    "d": "2B模型测试Rater Feedback Score为8.0163，优于其他方法，同时保持较低的推理延迟"
+   }
+  ]
+ },
+ "sv": 1,
+ "ctx": {
+  "intro": [
+   "A correct driving decision is useful only if it arrives in time. Meeting this requirement is particularly challenging in rare and ambiguous situations: a blocked lane may call for waiting instead of overtaking, while a pedestrian’s hesitation can change whether to proceed or yield. End-to-end driving models have made substantial progress in integrating perception and planning. However, these long-tail scenarios remain challenging because the right action often depends on semantic factors that trajectory supervision captures weakly. A demonstrated trajectory reveals what the vehicle did, but not explicitly which agent mattered, which rule applied, or which risk justified that decision. Learning robust behavior in these cases therefore calls for richer supervision of the decision process, without exceeding the tight inference budget of on-vehicle deployment.",
+   "Recent vision-language-action (VLA) models incorporate explicit language reasoning into end-to-end driving, using it to connect scene understanding with driving decisions. Such reasoning makes otherwise implicit decision factors explicit, such as the critical agent, relevant traffic rule, interaction risk, and intended maneuver. However, generating reasoning at inference time can introduce substantial latency, as autoregressive decoding requires sequential computation before an action can be produced. Parallel iterative decoders can reduce the dependence on reasoning length, but typically replace token-wise decoding with multiple refinement steps, each requiring another backbone evaluation. Recent methods address this overhead through adaptive reasoning, compact meta actions, and latent reasoning representations."
+  ],
+  "exp": [
+   "As shown in Tab. 1(a), RIDE achieves an RFS of 8.0163 with only one serial VLM backbone pass.",
+   "RIDE also obtains the lowest ADE@5s of 2.6316 and the second-lowest ADE@3s of 1.1609, indicating that the efficiency gain does not come at the expense of trajectory accuracy.",
+   "As shown in Tab. 2, replacing the full reasoning trace with a ground-truth-derived meta action, while retaining the same canonical supervision and distillation procedure, reduces RFS from 8.026 to 7.911, suggesting that the full reasoning carries useful information beyond coarse behavioral guidance.",
+   "Removing canonical decision supervision from both paths and setting the flow-matching head’s meta action input to unknown reduces RFS to 7.969, highlighting the combined benefit of structured decision supervision and meta action conditioning."
+  ]
  }
 }
