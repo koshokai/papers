@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "地形建模",
-  "core": "使用AlphaEarth嵌入来改进全球高分辨率地形数据",
-  "gain": "RMSE从2.35m降低到1.95m，显著性 p<0.001",
-  "kind": "分析研究"
+  "task": "高分辨率地形建模",
+  "core": "利用AlphaEarth嵌入作为辅助上下文，通过DEM中心调制架构对GLO-30产品进行残差学习，将其转化为更准确的裸地数字地形模型",
+  "gain": "在随机划分的23个区域中，DualBranch-FiLM(DEM+AE)的RMSE从2.35m降至1.95m",
+  "kind": "新方法"
  },
  "about": {
   "en": "Widely available global elevation products such as Copernicus DEM GLO-30 provide broad coverage, but often retain digital surface model (DSM)-like biases over vegetation and built structures, limiting their use as bare-earth digital terrain models (DTMs)."
@@ -82,39 +82,43 @@
  },
  "aid": "2612.13604",
  "story": {
-  "task": "地形建模",
-  "what": "使用AlphaEarth嵌入来改进全球高分辨率地形数据",
-  "claim": "作者认为AlphaEarth嵌入可以作为辅助信息，改进全球高分辨率地形数据",
-  "prior": "传统方法是使用Sentinel-1/2复合图像进行地形建模",
-  "gap": "传统方法无法有效去除植被和建筑物等非地形特征",
-  "kind": "分析研究",
-  "hook": "AlphaEarth嵌入改进全球地形数据",
+  "task": "高分辨率地形建模",
+  "what": "利用AlphaEarth嵌入作为辅助上下文，通过DEM中心调制架构对GLO-30产品进行残差学习，将其转化为更准确的裸地数字地形模型",
+  "claim": "作者认为地形建模中的DSM偏差本质是植被与建筑结构的误识别，而地理空间基础模型的嵌入能提供可迁移的上下文信息以纠正这种偏差",
+  "prior": "前人使用Sentinel-1/2多源数据复合，通过简单拼接或早期融合方式对GLO-30进行修正，但难以有效处理复杂地物干扰",
+  "gap": "传统融合方法缺乏对高程路径的针对性建模，无法充分抑制植被覆盖和不透水地表带来的DSM偏差，导致地形精度提升有限",
+  "kind": "新方法",
+  "hook": "基础模型调制可显著抑制植被偏差",
   "how": [
    {
-    "h": "预处理",
-    "d": "将所有层注册到3DEP 10m网格，并构建掩码补丁"
+    "h": "数据对齐",
+    "d": "将GLO-30、AlphaEarth嵌入和3DEP 10m DTM统一到3DEP 10m网格上，构建有效区域掩膜以排除无效区域"
    },
    {
-    "h": "实验设计",
-    "d": "使用113个美国合众国兴趣区域进行随机分割和地理转移测试"
+    "h": "残差学习",
+    "d": "以3DEP DTM为真值，将GLO-30作为输入，计算其与真值之间的残差，作为后续模型的训练目标"
    },
    {
-    "h": "融合设计",
-    "d": "比较三种融合设计：原始早期连接、双分支瓶颈连接、DualBranch-FiLM"
+    "h": "DualBranch-FiLM融合",
+    "d": "设计双分支结构，一个分支处理原始DEM，另一个分支注入AlphaEarth嵌入，通过特征级线性调制对高程路径进行条件调整"
    }
   ],
   "proof": [
    {
-    "h": "随机分割",
-    "d": "RMSE从2.35m降低到1.95m，显著性 p<0.001"
+    "h": "random-split",
+    "d": "在随机划分的23个区域中，DualBranch-FiLM(DEM+AE)的RMSE从2.35m降至1.95m，显著优于DEMs+Sentinel-1/2组合（2.35m）"
    },
    {
-    "h": "地理转移",
-    "d": "RMSE从3.14m降低到2.61m，显著性 p<0.001"
+    "h": "LOEO",
+    "d": "在留一生态区外测试中，LOEO宏平均RMSE从3.14m降至2.61m，表明模型在地理迁移下仍保持稳定性能"
+   },
+   {
+    "h": "地形导数误差",
+    "d": "在地形导数误差上表现最优，说明高程修正不仅提升绝对高度精度，也增强了地形结构的保真度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "High-resolution, terrain-accurate digital terrain models (DTMs), representing bare-earth elevation with non-terrain features such as vegetation canopy and buildings removed, underpin a wide range of environmental and sustainability applications, including hydrologic and flood modeling, landslide hazard assessment (Reichenbach et al., 2018; Brock et al., 2020), ecosystem monitoring (Moore et al., 1991), and infrastructure planning (Gomes Pereira and Janssen, 1999). However, DTMs at meter- to decameter-scale resolution are not consistently available with broad geographic coverage. In practice, the most reliable DTMs are typically produced from airborne light detection and ranging (LiDAR) surveys followed by ground-filtering workflows (Meng et al., 2010; Sithole and Vosselman, 2004). Yet, these acquisitions are resource-intensive and expensive, resulting in spatially sparse and uneven coverage (Sugarbaker et al., 2014). This mismatch between the resolution and terrain fidelity required by many applications and the practical availability of such data limits large-area environmental analyses and operational decision-making.",

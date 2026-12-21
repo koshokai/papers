@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型偏见消除",
-  "core": "新的方法WεFix，用于发现和消除视觉语言模型中的偏见短路",
-  "gain": "WεFix在该数据集上提高了11.3点的平均最差组准确率，优于最强基线",
-  "kind": "分析研究"
+  "task": "视觉语言模型去偏",
+  "core": "WeFix通过文本对比发现虚假属性，追踪其在注意力机制中的编码位置，揭示为何该属性会干扰分类决策，并通过闭式权重编辑移除其影响",
+  "gain": "在该数据集上，WεFix比最强基线B2T提升11.3个点的平均最差组准确率，说明去偏有效且优于无偏见先验方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce WεFix, which discovers unknown shortcuts in CLIP and uses mechanistic explanations to guide targeted weight edits."
@@ -62,35 +62,43 @@
  "limits": [],
  "aid": "2612.18990",
  "story": {
-  "task": "视觉语言模型偏见消除",
-  "what": "新的方法WεFix，用于发现和消除视觉语言模型中的偏见短路",
-  "claim": "作者认为WεFix能够直接从模型权重中去除偏见短路，无需事先知道偏见",
-  "prior": "前人通常通过修改模型的权重或使用预训练数据来消除偏见，但不清楚哪些特征被移除",
-  "gap": "前人方法无法明确指出被移除的特征、它们在模型中的位置以及为什么这些特征会影响预测",
-  "kind": "分析研究",
-  "hook": "直接从权重中移除偏见短路，无需偏见先验",
+  "task": "视觉语言模型去偏",
+  "what": "WeFix通过文本对比发现虚假属性，追踪其在注意力机制中的编码位置，揭示为何该属性会干扰分类决策，并通过闭式权重编辑移除其影响",
+  "claim": "作者认为去偏应始于识别具体错误关联，而非直接修改嵌入空间方向，解释机制是判断哪些信息需移除的关键",
+  "prior": "现有方法通过抑制嵌入空间方向或调节稀疏特征来去偏，部分依赖预设偏见属性，部分从标注错误中发现偏见，但缺乏对错误关联的可解释性",
+  "gap": "前人方法无法明确指出模型依赖的虚假属性、其编码位置及为何会覆盖真实类别证据，导致去偏过程缺乏可解释性和针对性",
+  "kind": "新方法",
+  "hook": "去偏从解释开始，而非修改方向",
   "how": [
    {
-    "h": "命名候选偏见特征",
-    "d": "通过对比CLIP文本空间中的类描述来命名候选偏见特征"
+    "h": "命名虚假属性",
+    "d": "通过对比类别名称在CLIP文本空间中的表达，生成可读的候选虚假属性，如‘红色’或‘城市背景’"
    },
    {
-    "h": "定位模型组件",
-    "d": "追踪这些特征对模型决策的影响，定位负责读取这些特征的组件"
+    "h": "定位编码位置",
+    "d": "追踪这些属性在模型注意力头中的影响，识别那些优先响应虚假属性而非类别特征的细粒度注意力组件"
    },
    {
-    "h": "权重编辑",
-    "d": "通过闭形式权重编辑移除这些组件对输入的依赖"
+    "h": "移除影响路径",
+    "d": "通过闭式权重编辑，选择性地移除虚假属性在输入依赖下的贡献，保留类别相关特征的表达"
    }
   ],
   "proof": [
    {
     "h": "Waterbirds L/14",
-    "d": "WεFix在该数据集上提高了11.3点的平均最差组准确率，优于最强基线"
+    "d": "在该数据集上，WεFix比最强基线B2T提升11.3个点的平均最差组准确率，说明去偏有效且优于无偏见先验方法"
+   },
+   {
+    "h": "UrbanCars",
+    "d": "WεFix+在该数据集上比WεFix提升4.3个点的平均最差组准确率，表明引入无标签图像增强了对视觉证据的利用"
+   },
+   {
+    "h": "CelebA B/32",
+    "d": "WεFix在无偏见先验情况下优于所有有偏见先验的基线，说明其去偏策略更有效且不依赖预设偏见"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models can recognize the right object for the wrong reason. A CLIP classifier may rely on a class’s typical surroundings or other correlated attributes rather than on the visual evidence that defines the class: it has learned a shortcut. Learned during web-scale pre-training or downstream fine-tuning, these shortcuts can go unnoticed when average accuracy is high and surface only when the same classes appear in unfamiliar contexts. To remove shortcuts, we must know what spurious concepts the model relies on, where they are encoded, and why they override class-relevant evidence during inference.",

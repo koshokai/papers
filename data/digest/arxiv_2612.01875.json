@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频语言模型时间方向理解",
-  "core": "TRoD方法，利用视频反向作为反事实监督，增强模型对时间方向的理解",
-  "gain": "线性探针在中间隐藏表示中恢复时间方向，准确率超过50%",
-  "kind": "分析研究"
+  "task": "视频时间方向理解",
+  "core": "时间反转对策略蒸馏（TRoD）利用视频与其反向播放版本作为反事实监督，训练学生模型放大教师模型预测中的方向敏感成分，保留方向不变信息，无需方向标签或外部奖励",
+  "gain": "线性探针在中间表示上达到超过50%的配对准确率，显著高于随机猜测，说明模型内部存在可恢复的时间方向信息",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose time-reversal on-policy distillation (TROD), which trains a student to selectively amplify the direction-sensitive component of a frozen teacher’s predictions while retaining their shared, direction-invariant information, without requiring directional labels, external rewards, or architectural changes."
@@ -71,39 +71,47 @@
  },
  "aid": "2612.01875",
  "story": {
-  "task": "视频语言模型时间方向理解",
-  "what": "TRoD方法，利用视频反向作为反事实监督，增强模型对时间方向的理解",
-  "claim": "作者认为Video-LLMs在预测时难以表达时间方向信息",
-  "prior": "前人通常通过强化学习和视频基础模型来增强视频理解能力，但时间方向性仍难以捕捉",
-  "gap": "前人方法未能有效表达视频中的时间方向信息，导致模型难以区分视频正向播放与反向播放",
-  "kind": "分析研究",
-  "hook": "利用视频反向增强时间方向理解",
+  "task": "视频时间方向理解",
+  "what": "时间反转对策略蒸馏（TRoD）利用视频与其反向播放版本作为反事实监督，训练学生模型放大教师模型预测中的方向敏感成分，保留方向不变信息，无需方向标签或外部奖励",
+  "claim": "作者认为视频语言模型虽在中间表示中编码了时间方向信息，但未能将其可靠表达在预测输出中，方向敏感性源于语言模型对序列视觉token的处理过程",
+  "prior": "前人通过箭头时间（AoT）任务评估模型区分正向与反向视频的能力，依赖人工标注或外部奖励进行训练，如ArrowRL、CRPO等方法",
+  "gap": "现有方法依赖方向标签或外部奖励，且难以从模型内部表示中有效提取方向敏感信息，导致模型在时间顺序判断上表现薄弱",
+  "kind": "新方法",
+  "hook": "反向视频自监督，无需标签",
   "how": [
    {
-    "h": "视频反向",
-    "d": "使用视频及其反向版本作为反事实监督"
+    "h": "构建反向视频对",
+    "d": "将每个视频与其精确时间反转版本配对，形成正向与反向视频对，作为模型学习的输入对"
    },
    {
-    "h": "选择性放大",
-    "d": "仅放大与正确时间顺序相关的方向敏感成分"
+    "h": "提取隐藏表示",
+    "d": "在教师模型中对正向和反向视频的中间隐藏状态进行线性探针，识别出方向敏感的表示成分f_dir"
    },
    {
-    "h": "保留不变",
-    "d": "保留与方向无关的不变信息"
+    "h": "选择性放大方向敏感成分",
+    "d": "学生模型在训练中仅学习增强教师模型预测中与方向相关的部分，保留方向不变的共享信息，实现方向敏感性的显式学习"
+   },
+   {
+    "h": "无标签蒸馏训练",
+    "d": "学生模型通过教师模型在正向与反向视频对上的预测差异进行学习，无需额外标注或奖励信号，实现端到端训练"
    }
   ],
   "proof": [
    {
     "h": "Rtime",
-    "d": "线性探针在中间隐藏表示中恢复时间方向，准确率超过50%"
+    "d": "线性探针在中间表示上达到超过50%的配对准确率，显著高于随机猜测，说明模型内部存在可恢复的时间方向信息"
    },
    {
-    "h": "Qwen3.5-9B",
-    "d": "在多个基准测试中平均得分51.7，超过GPT-4o"
+    "h": "AoT-VQA",
+    "d": "在动作顺序判断任务上提升明显，表明方向敏感成分对细粒度时间推理有直接贡献"
+   },
+   {
+    "h": "Vinoground text",
+    "d": "在文本描述中对时间方向的识别能力增强，验证了方向敏感性在自然语言输出中的体现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Two videos can contain exactly the same frames and yet depict fundamentally different events, simply because their temporal order differs. A person folding a piece of fabric becomes a person unfolding it when the video is played backwards (Fig. 1). Distinguishing between these two sequences requires more than recognizing objects, scenes, or actions: it requires understanding the direction in which visual events unfold. This ability is a fundamental component of temporal video understanding and has long been studied through the Arrow of Time (AoT) task,, which asks whether a model can distinguish a video from the same video played backwards. Multimodal large language models (MLLMs) have made substantial progress through stronger video representations, video foundation models, and increasingly capable Video-LLM backbones,. Even so, temporal direction remains surprisingly difficult for them, as recent benchmarks show for action ordering, fine-grained temporal relations, dense temporal reasoning, and arrow-of-time discrimination.",

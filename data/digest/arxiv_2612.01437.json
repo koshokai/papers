@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像生成",
-  "core": "分析框架，分离位置、写入时间与内容，用于验证注意力 sinks 的行为",
-  "gain": "在所有 512 个头中，早期 sinks 随图像内容移动，而后期 sinks 作为粗略参考，保持内容不变",
+  "task": "next-scale视觉自回归中的注意力",
+  "core": "分离位置、写入时间与内容的分析框架，揭示了注意力沉底在多尺度生成中随时间演化的动态行为",
+  "gain": "",
   "kind": "分析研究"
  },
  "about": {
@@ -76,39 +76,43 @@
  "limits": [],
  "aid": "2612.01437",
  "story": {
-  "task": "图像生成",
-  "what": "分析框架，分离位置、写入时间与内容，用于验证注意力 sinks 的行为",
-  "claim": "作者认为注意力 sinks 在下一尺度图像生成模型中是固定且随时间变化的",
-  "prior": "前人通常通过分析注意力机制中的注意力 sinks 来定位和测试模型的反应",
-  "gap": "前人方法无法区分位置、写入时间和内容对 sinks 的影响，导致无法准确理解 sinks 的行为",
+  "task": "next-scale视觉自回归中的注意力",
+  "what": "分离位置、写入时间与内容的分析框架，揭示了注意力沉底在多尺度生成中随时间演化的动态行为",
+  "claim": "作者认为注意力沉底并非无用的冗余结构，而是模型读取自身历史内容的关键机制，承担着对已有图像信息的持续参考作用",
+  "prior": "前人通过扰动实验定位沉底并观察生成响应，但未明确区分沉底与位置、内容或时间的关系，且忽略多尺度缓存中不同层级的动态变化",
+  "gap": "前人方法无法分离位置、写入时间与内容对沉底行为的影响，且未揭示缓存随生成进程演化的角色转变，导致对沉底本质理解不充分",
   "kind": "分析研究",
-  "hook": "注意力 sinks 固定且随时间变化",
+  "hook": "沉底是模型读取自身历史，而非无用冗余",
   "how": [
    {
-    "h": "分离位置",
-    "d": "将位置、写入时间和内容分离，分别控制"
+    "h": "分离控制",
+    "d": "设计独立变量控制：位置、写入时间、内容，通过固定其中两个变量改变一个，以测试沉底行为的依赖关系"
    },
    {
-    "h": "分离写入时间",
-    "d": "仅关注写入时间，忽略位置和内容"
+    "h": "多尺度缓存追踪",
+    "d": "从4x4到24x24逐级追踪冻结缓存，观察其在不同生成阶段中对内容生成的贡献变化"
    },
    {
-    "h": "分离内容",
-    "d": "仅关注内容，忽略位置和写入时间"
+    "h": "动态角色演化",
+    "d": "记录每个缓存层级在生成过程中从合成新内容逐步过渡到作为已有图像内容的粗略参考"
    }
   ],
   "proof": [
    {
     "h": "Infinity-2B",
-    "d": "在所有 512 个头中，早期 sinks 随图像内容移动，而后期 sinks 作为粗略参考，保持内容不变"
+    "d": "早期沉底随图像内容移动而同步变化，且持续携带图像内容，说明其与位置绑定并具有记忆性"
    },
    {
-    "h": "其他模型",
-    "d": "在其他模型中，随着尺度的增加，每个冻结的缓存逐步从生成新内容变为作为粗略参考"
+    "h": "STAR",
+    "d": "在不同模型中观察到相似演化模式，表明沉底行为具有普遍性，但存在模型特定的网格边界"
+   },
+   {
+    "h": "HART",
+    "d": "在混合自回归扩散模型中也发现沉底随尺度增加从内容生成转向历史参考，验证了其作为记忆载体的机制"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Almost every Transformer develops attention sinks: a few keys that absorb a disproportionate share of attention regardless of what the query is looking for. In large language models (LLMs) the story of the sink has largely run its course. Its origin and behavior have been dissected in depth, and frontier architectures now build the handling of the sink of vanilla softmax attention into their design. Three remedies ship in flagship open models: a learned per-head sink bias in the softmax denominator, as in gpt-oss and DeepSeek-V4.1; a gate on the attention output; and linear-attention or state-space layers with no softmax competition, which Qwen3.8-Next pairs with gated attention. The same choices recur across many other recent releases.",

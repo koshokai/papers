@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "Transformer 循环",
-  "core": "ELP 方法通过联合编辑循环结构、状态更新动态和执行控制，发现可执行的推理程序",
-  "gain": "5.19×FLOPs速度提升，优于标准推理",
-  "kind": "分析研究"
+  "task": "训练-free Transformer循",
+  "core": "ELP 方法通过 LLM 搜索发现可执行的循环程序，联合优化循环结构、隐藏状态更新和执行控制，将冻结的Transformer块在推理中重复使用，实现高质量与低计算量的平衡",
+  "gain": "在 RAE 上，选定程序在 GenEval 和 DPG-Bench 上表现提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Evolving Loop Programs (ELP), an offline LLM-based method for discovering executable inference programs with favorable quality–compute trade-offs."
@@ -54,35 +54,47 @@
  "limits": [],
  "aid": "2611.41108",
  "story": {
-  "task": "Transformer 循环",
-  "what": "ELP 方法通过联合编辑循环结构、状态更新动态和执行控制，发现可执行的推理程序",
-  "claim": "作者认为，通过联合编辑循环结构、状态更新动态和执行控制，可以发现具有良好质量-计算权衡的可执行推理程序",
-  "prior": "前人通常通过手动选择块重复、状态更新方式和循环时机来设计循环",
-  "gap": "前人的做法难以系统地探索所有可能的循环组合，且固定参数菜单排除了未实现的更新和重用规则",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "训练-free Transformer循",
+  "what": "ELP 方法通过 LLM 搜索发现可执行的循环程序，联合优化循环结构、隐藏状态更新和执行控制，将冻结的Transformer块在推理中重复使用，实现高质量与低计算量的平衡",
+  "claim": "作者认为，循环设计中的结构、状态演化和执行控制需要协同优化，而非简单重复模块或固定参数",
+  "prior": "前人通过固定参数或简单重复层实现循环，如在语言模型中重复块或在扩散模型中使用固定采样门控，但缺乏对状态更新和采样策略的协调设计",
+  "gap": "前人做法未考虑循环中状态演化与执行控制的交互，导致性能下降或计算效率低下，ELP 通过联合搜索解决了这一协调性缺失问题",
+  "kind": "新方法",
+  "hook": "循环不等于重复，协同优化才是关键",
   "how": [
    {
-    "h": "结构编辑",
-    "d": "联合编辑循环结构，保持预训练权重不变"
+    "h": "搜索初始化",
+    "d": "基于预训练模型，定义循环结构、状态更新规则和执行控制参数，初始化一组候选程序"
    },
    {
-    "h": "状态更新",
-    "d": "联合编辑状态更新动态，保持预训练权重不变"
+    "h": "诊断与反馈",
+    "d": "LLM 生成诊断代码，观察模型行为并结合实验反馈，动态调整循环中的状态更新和采样策略"
    },
    {
-    "h": "执行控制",
-    "d": "联合编辑执行控制，保持预训练权重不变"
+    "h": "多目标优化",
+    "d": "在质量与计算量之间进行权衡，保留帕累托最优的循环程序，形成不同优先级的候选方案"
+   },
+   {
+    "h": "冻结部署",
+    "d": "将最优程序冻结，参数和代码固定，部署时直接执行循环，无需再调用 LLM"
    }
   ],
   "proof": [
    {
-    "h": "GenEval",
-    "d": "5.19×FLOPs速度提升，优于标准推理"
+    "h": "RAE",
+    "d": "在 RAE 上，选定程序在 GenEval 和 DPG-Bench 上表现提升，相比标准推理实现 5.19× 的 FLOPs 降低，证明了计算效率的显著提升"
+   },
+   {
+    "h": "LongLive 2.0",
+    "d": "在 LongLive 2.0 上，100 场景中感知不一致下降 61.3%，尽管需要额外计算，说明长视频一致性显著改善"
+   },
+   {
+    "h": "RememBench",
+    "d": "在 100 场景中，CLIP、LPIPS 和 TempSSIM 均有提升，平均 LPIPS 降低 61.3%，证明长视频帧间一致性增强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Transformer research examines how depth and width affect computation and representations. Reusing blocks increases effective depth without adding distinct parameters. Recurrent transformers have been trained for language modeling and image diffusion; training-free methods also introduce loops into frozen language models, flow-matching generators, and dense-prediction backbones.",

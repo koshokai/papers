@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "胸部CT报告生成",
-  "core": "新的CT报告生成系统，将视觉感知与推理和报告写作分离",
-  "gain": "在所有检索截断下均优于CT-CLIP、Merlin、MPS-CT和BrgSA v2",
-  "kind": "分析研究"
+  "task": "3D CT报告生成",
+  "core": "将视觉感知与报告生成解耦，通过非生成式模型Rad-VL-JEPA统一完成报告检索、病灶识别和细粒度属性表征，由LLM代理根据上下文动态提出视觉问题",
+  "gain": "在3D-RAD-Bench上取得最高平均准确率，包括Photon和Photon Max任务微调",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Rad-VL-JEPA, which unifies report retrieval, finding recognition, and fine-grained attribute characterization through vision–language joint-embedding prediction."
@@ -78,35 +78,43 @@
  },
  "aid": "2611.29167",
  "story": {
-  "task": "胸部CT报告生成",
-  "what": "新的CT报告生成系统，将视觉感知与推理和报告写作分离",
-  "claim": "作者认为视觉感知可以作为一个判别性而非生成性的任务来学习",
-  "prior": "当前CT报告生成模型通常采用通用的视觉-语言模型，可能在数据有限时错过细微异常",
-  "gap": "前人做法将视觉感知与文本生成耦合，导致在数据有限时可能错过细微异常，且报告生成过程中存在延迟",
-  "kind": "分析研究",
-  "hook": "将视觉感知与推理和报告写作分离",
+  "task": "3D CT报告生成",
+  "what": "将视觉感知与报告生成解耦，通过非生成式模型Rad-VL-JEPA统一完成报告检索、病灶识别和细粒度属性表征，由LLM代理根据上下文动态提出视觉问题",
+  "claim": "作者认为，视觉感知应作为独立的判别任务学习，而非与文本生成耦合，这样才能在数据有限时更准确捕捉细微异常",
+  "prior": "前人将视觉编码器与语言模型耦合，训练模型直接生成报告，需同时学习视觉理解与语言表达，易依赖语言先验而忽略视觉证据",
+  "gap": "现有方法在训练数据有限时易忽略细微异常，且生成式模型依赖逐token解码，导致推理延迟高，无法有效分离感知与表达过程",
+  "kind": "新方法",
+  "hook": "感知解耦，细粒度更准",
   "how": [
    {
     "h": "感知模块",
-    "d": "使用联合嵌入预测来统一CT报告检索、发现识别和细粒度属性描述"
+    "d": "Rad-VL-JEPA基于多患者报告检索，通过视觉-语言联合嵌入预测，实现对病灶位置、大小等属性的判别式感知，不生成文本"
    },
    {
-    "h": "推理模块",
-    "d": "通过强化学习训练推理模块以获取患者特定的视觉证据"
+    "h": "推理代理",
+    "d": "LLM代理结合患者上下文和历史问题-答案对，动态选择需要视觉验证的细粒度问题，实现上下文感知的查询规划"
    },
    {
     "h": "编辑模块",
-    "d": "编辑模块将证据整合到最终报告中，进一步分离证据获取与报告实现"
+    "d": "LLM编辑器将视觉工具获取的证据融入报告草稿，实现基于证据的报告生成，与感知过程解耦"
    }
   ],
   "proof": [
    {
     "h": "CT-RATE",
-    "d": "在所有检索截断下均优于CT-CLIP、Merlin、MPS-CT和BrgSA v2，5.3倍加速了基于相同CT编码器和QA数据的生成模型"
+    "d": "在CT-RATE上达到最高宏AUROC，明显优于fVLM和CT-CLIP VocabFine，说明感知模块对细粒度异常的判别能力更强"
+   },
+   {
+    "h": "CT-FineBench",
+    "d": "在CT-FineBench上显著超越MedM-VL-CT等生成式基线，表明其在复杂属性判断上更可靠"
+   },
+   {
+    "h": "3D-RAD-Bench",
+    "d": "在3D-RAD-Bench上取得最高平均准确率，包括Photon和Photon Max任务微调，验证了对多任务细粒度理解的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Automated chest CT reporting aims to describe abnormalities and their attributes accurately from a volumetric scan. Reliable automation could reduce the burden of reviewing hundreds of slices and documenting the findings. The challenge extends beyond recognizing whether an abnormality is present: a useful report must also specify its location, size, and severity. This requires both fine-grained visual perception and faithful expression of the resulting evidence in text.",

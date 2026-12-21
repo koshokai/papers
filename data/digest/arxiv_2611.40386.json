@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频事件中的对象定位",
-  "core": "SD-Track结合了稀疏的多模态语言模型预测和密集的视觉跟踪，用于从自然语言查询中定位和跟踪视频中的对象",
-  "gain": "HOTA得分66.37，超过其他方法",
-  "kind": "分析研究"
+  "task": "问题引导的无模态跟踪",
+  "core": "SD-Track融合稀疏的MLLM无模态定位与密集的视觉跟踪，通过共享跟踪计划协调二者，利用空间一致的框对修正轨迹以恢复遮挡区域的物体范围",
+  "gain": "SD-Track在该数据集上达到66.20的HOTA分数，比纯视觉跟踪（SAM3）提升3.57点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce SD-Track, a framework for amodal tracking that fuses sparse MLLM predictions with dense visual tracks."
@@ -70,43 +70,47 @@
  },
  "aid": "2611.40386",
  "story": {
-  "task": "视频事件中的对象定位",
-  "what": "SD-Track结合了稀疏的多模态语言模型预测和密集的视觉跟踪，用于从自然语言查询中定位和跟踪视频中的对象",
-  "claim": "作者认为SD-Track解决了稀疏多模态语言模型预测和密集视觉跟踪之间的协调问题",
-  "prior": "前人通常使用多模态语言模型来引导预训练的视觉模型进行定位和跟踪",
-  "gap": "前人方法在对象被其他对象遮挡时，难以准确估计对象的完整空间范围",
-  "kind": "分析研究",
-  "hook": "零样本框架结合稀疏多模态语言模型和密集视觉跟踪",
+  "task": "问题引导的无模态跟踪",
+  "what": "SD-Track融合稀疏的MLLM无模态定位与密集的视觉跟踪，通过共享跟踪计划协调二者，利用空间一致的框对修正轨迹以恢复遮挡区域的物体范围",
+  "claim": "作者认为遮挡下的物体完整范围应由视觉跟踪的连续性与MLLM的语义推理共同支撑，而非依赖单一模态的局部观测",
+  "prior": "前人使用MLLM进行零样本查询定位，或依赖视觉跟踪生成密集轨迹，但遮挡下物体范围估计易失真，且两者缺乏协同机制",
+  "gap": "传统方法在遮挡场景下无法准确估计物体完整范围，视觉跟踪易因遮挡导致轨迹断裂，MLLM直接帧级定位又存在计算开销，缺乏联合建模与误差补偿机制",
+  "kind": "新方法",
+  "hook": "遮挡下用语义补全视觉轨迹",
   "how": [
    {
-    "h": "共享计划",
-    "d": "MLLM生成共享的跟踪计划，包括目标对象、可见性区间和初始边界框"
+    "h": "共享规划",
+    "d": "MLLM识别目标对象，在参考帧上生成包含实例身份、可见区间和初始框的共享跟踪计划，为视觉跟踪和无模态估计提供统一的时序结构"
    },
    {
-    "h": "稀疏定位",
-    "d": "MLLM识别目标对象并生成共享的跟踪计划"
+    "h": "稀疏无模态定位",
+    "d": "MLLM基于视频上下文推理目标的完整空间范围，在稀疏帧上输出无模态掩码，包含遮挡区域，作为后续轨迹修正的参考"
    },
    {
-    "h": "密集定位",
-    "d": "视觉跟踪生成密集轨迹，MLLM估计每个对象的完整范围（无模态）"
+    "h": "密集视觉跟踪",
+    "d": "视觉跟踪器（SAM3）在连续帧上生成密集轨迹，保持实例一致性，输出可见区域的边界框，作为轨迹连续性的基础"
+   },
+   {
+    "h": "轨迹融合",
+    "d": "通过空间一致的框对对齐，从密集轨迹中提取坐标修正，插值传播至遮挡区域，修正轨迹并扩展为完整的无模态轨迹"
    }
   ],
   "proof": [
    {
-    "h": "感知测试视频问答",
-    "d": "HOTA得分66.37，超过其他方法"
+    "h": "Perception Test Grounded",
+    "d": "SD-Track在该数据集上达到66.20的HOTA分数，比纯视觉跟踪（SAM3）提升3.57点，表明稀疏MLLM定位有效补充了视觉轨迹的遮挡恢复能力"
    },
    {
-    "h": "感知测试视频问答",
-    "d": "HOTA得分66.20，超过其他方法"
+    "h": "VidSTG Declarative",
+    "d": "在该基准上m_vIoU比最强基线ASTG高11.27点，且在所有指标上均领先，说明融合策略显著提升了遮挡场景下的定位精度"
    },
    {
-    "h": "视频事件中的视觉跟踪",
-    "d": "m_vIoU超过最强的零样本基线ASTG，分别高出11.27、15.09和8.39点"
+    "h": "HC-STVG v1",
+    "d": "m-HIoU达到24.80，优于SVAGFormer（14.15）和LLaVA-Video（20.68），证明SD-Track在复杂遮挡场景下具备更强的实例一致性与空间准确性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Spatio-temporal video grounding (STVG) aims to localize objects in space and time from natural-language queries. These queries can be referring expressions or questions that require identifying relevant instances from video events. Spatio-temporal localization and tracking support applications such as autonomous driving, traffic monitoring, sports analytics, robot perception, etc.",

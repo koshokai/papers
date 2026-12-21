@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频异常检测",
-  "core": "训练自由的方法DeCoVAD，用于视频异常检测",
-  "gain": "AUROC从87.12%提高到88.03%，检测性能提升2.91个百分点",
+  "core": "DeCoVAD 构造分离的键和值，键保留跨时间段的上下文依赖，值则分别表示被评分区间及其周围环境，从而在无需训练的条件下实现更精准的异常判断",
+  "gain": "AUROC 达到 88.30%，比 PRISM 提升 2.27 个百分点，说明在复杂场景下对异常事件的识别能力更强",
   "kind": "新方法"
  },
  "about": {
@@ -80,38 +80,46 @@
  "aid": "2612.09472",
  "story": {
   "task": "视频异常检测",
-  "what": "训练自由的方法DeCoVAD，用于视频异常检测",
-  "claim": "作者认为通过分离的键值构造，模型可以更好地利用背景信息",
-  "prior": "最近的方法使用预训练的视觉语言模型（VLMs）来解释视频事件，而这些方法通常不进行任务特定的训练",
-  "gap": "前人方法仅通过共享的隐藏状态构造键和值，无法反映不同时间点之间的关系",
+  "what": "DeCoVAD 构造分离的键和值，键保留跨时间段的上下文依赖，值则分别表示被评分区间及其周围环境，从而在无需训练的条件下实现更精准的异常判断",
+  "claim": "作者认为，仅提供时间上下文不足以支持有效的异常判断，关键在于如何区分被评分区间与周围环境的表示方式",
+  "prior": "前人使用预训练视觉语言模型进行训练-free 视频异常检测，通过标准因果注意力机制统一构造键和值，使两者共享相同的时间依赖关系",
+  "gap": "标准因果注意力导致键和值继承相同时间依赖，无法区分被评分区间与周围环境的交互关系，限制了对局部事件的准确判断",
   "kind": "新方法",
-  "hook": "通过分离的键值构造，DeCoVAD提高了视频异常检测的性能",
+  "hook": "键用上下文，值用局部",
   "how": [
    {
-    "h": "键值构造",
-    "d": "共享视觉特征，构造键和值"
+    "h": "采样帧",
+    "d": "从被评分窗口及其周围上下文分别采样帧，提取共享视觉特征作为后续构造的基础"
    },
    {
-    "h": "键值分离",
-    "d": "键保留跨组依赖，值分别构造得分窗口和背景组"
+    "h": "构造全键",
+    "d": "基于所有采样帧的特征构造全键（Full K），保留跨组时间依赖，使注意力能够匹配评分窗口与周围上下文之间的关系"
    },
    {
-    "h": "直接评分",
-    "d": "直接在冻结的VLM中进行异常评分"
+    "h": "构造分值",
+    "d": "将被评分窗口和周围上下文分别独立构造值（Partitioned V），确保两者在表示上解耦，避免信息混杂"
+   },
+   {
+    "h": "生成帧得分",
+    "d": "通过平均重叠的区间预测结果，得到每个原始帧的最终异常得分"
    }
   ],
   "proof": [
    {
     "h": "UCF-Crime",
-    "d": "AUROC从87.12%提高到88.03%，检测性能提升2.91个百分点"
+    "d": "AUROC 达到 88.30%，比 PRISM 提升 2.27 个百分点，说明在复杂场景下对异常事件的识别能力更强"
    },
    {
     "h": "MSAD",
-    "d": "Macro-AUROC从79.51%提高到83.17%，提升3.46个百分点"
+    "d": "AUROC 达到 90.15%，在宏平均 AUROC 上超越最强基线 URF-HVAA 3.46 个百分点，表明整体检测性能更优"
+   },
+   {
+    "h": "UCF290",
+    "d": "Prob-AUC 提升 1.59 个百分点，Prob-AP 提升 12.92 点，说明在概率预测层面表现显著优于现有方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video anomaly detection (VAD) aims to identify unusual or dangerous events, such as accidents and violence, and determine when they occur. VAD methods typically assign anomaly scores over time to distinguish these events from normal activity. However, scores computed from individual observations may not capture the broader temporal context needed to interpret them. As a result, an observation may be ambiguous when considered alone. Temporal context can help resolve this ambiguity by revealing how events unfold and relate to one another.",

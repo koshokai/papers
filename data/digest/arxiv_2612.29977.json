@@ -3,64 +3,117 @@
  "t": "Masked Video-Action Prediction",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "视频动作预测",
-  "core": "Video-Action Joint Predictor（VAJP）将帧序列与动作序列交织成一个交错序列，使用双向Transformer模型进行掩码填充，通过不同掩码实现前向预测、动作推断和规划",
-  "gain": "在3D Cube任务中，VAJP的规划性能达到76%-78%，优于基线最多66%的CEM规划结果，说明其规划能力更强",
+  "core": "Video-Action Joint Predictor（VAJP）将帧序列与动作序列交织成一个交错序列，通过单个双向Transformer模型进行掩码填充，实现前向预测、动作推断和规划三种任务",
+  "gain": "在3D Cube任务中，VAJP达到76-78%准确率，优于匹配的前向模型（62%）和更大规模的DINO-WM（66%）",
   "kind": "新方法"
  },
  "about": {
-  "en": "We introduce the Video-Action Joint Predictor (VAJP), which writes a trajectory as one interleaved sequence of frames and actions and trains a single bidirectional Transformer to fill in whatever is masked."
+  "en": "We introduce the Video–Action Joint Predictor (VAJP), which writes a trajectory as one interleaved sequence of frames and actions and trains a single bidirectional Transformer to fill in whatever is masked."
  },
- "abs_zh": "动作并非世界模型的单纯条件；动作本身就是被建模的世界的一部分。当今的潜在世界模型学习一个单一映射：给定当前帧和一个动作，预测下一帧。推断帧间转换背后的动作则需要一个独立的逆动力学模型，而规划则需要一个策略头或数千次采样的rollout。我们提出视频-动作联合预测器（Video-Action Joint Predictor, VAJP），将轨迹表示为帧与动作交替交织的序列，并训练一个单向双向Transformer模型来填充被遮蔽的部分。遮蔽未来帧实现前向预测，遮蔽动作实现动作推断，仅保留起始帧和目标帧实现规划：一个模型，多种遮蔽方式。因此，规划变为遮蔽推断而非搜索。然而，朴素的联合训练会陷入动作盲区：模型能准确预测帧，但其输出对动作的敏感性却消失。我们识别出这种崩溃的两个原因，并通过块跨度遮蔽和视觉-only正则化消除了两者。最终，1.15M参数的VAJP模型在单次1.8毫秒的前向推断中完成规划，无需CEM，且该无需搜索的规划方案在3D Cube任务上（76-78% vs. 最多66%）和Navier-Stokes流体任务上（98% vs. 74%）已优于匹配且规模更大的基线CEM规划器；当需要更高精度时，同一规划方案可作为CEM的热启动。总体而言，VAJP在四个核心领域中的三个领域优于匹配的仅前向预测器，并在平均性能上比17倍更大的DINO-WM高出11%。它在移动相机场景下达到94%，在亮度和噪声变化下达到100%，且在与LeWM使用相同ViT-Tiny主干编码器的前提下，模型规模小于LeWM的一半，却在两个测试领域均优于LeWM。",
+ "abs_zh": "动作不仅仅是世界模型的条件；动作本身就是被建模的世界的一部分。当今的潜在世界模型学习一个单一映射：给定当前帧和一个动作，预测下一帧，即 z_{t+1}=F_θ(z_t,a_t)。推断一个帧转换背后的动作则需要一个独立的逆动力学模型，而规划则需要一个策略头或数千次采样的rollout。我们提出了视频-动作联合预测器（Video–Action Joint Predictor, VAJP），将一条轨迹表示为帧与动作交替交织的序列，并训练一个单向的Transformer模型来填充被遮蔽的部分。遮蔽未来帧实现前向预测，遮蔽动作实现动作推断，仅保留起始点和目标点实现规划：一个模型，不同的遮蔽方式。因此，规划变成了遮蔽推断而非搜索。然而，朴素的联合训练会陷入动作盲区：模型能够准确预测帧，但其对动作的预测变得对动作不敏感。我们识别出这种崩溃的两个原因，并通过块跨度遮蔽和视觉-only正则化消除了两者。最终，1.15M参数的VAJP模型在单次1.8ms前向推断中完成规划，无需CEM，且该无搜索的规划方案在3D Cube任务上（76--78% vs. 最多66%）和Navier–Stokes流体任务上（98% vs. 74%）已优于匹配且更大的基线CEM规划器；当需要更高精度时，相同的规划方案可作为热启动用于CEM。总体而言，VAJP在四个核心领域中的三个领域优于匹配的仅前向预测器，并在平均性能上比17倍更大的DINO-WM高出11%。它在移动相机场景下达到94%，在亮度和噪声变化下达到100%，且在使用与LeWM相同的ViT-Tiny主干网络、模型规模小于其一半的情况下，从原始像素训练，已在两个测试领域上优于LeWM。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method: VAJP via Block-Span Multimodal Predictive Learning",
+  "paras": [
+   {
+    "en": "Given a trajectory window of length T ( T=6 for frozen-feature models, T=4 for end-to-end pixel ViT-Tiny (Dosovitskiy et al., 2021) matching LeWM), we encode visual observations v_t and actions a_t into a shared D -dimensional token space ( D=128 for DINOv2 4×4 -pooled patches; D=192 for from-scratch pixel ViT-Tiny):",
+    "zh": "给定一个长度为 T 的轨迹窗口（对于冻结特征模型 T=6，对于端到端像素 ViT-Tiny (Dosovitskiy et al., 2021) 匹配 LeWM 的模型 T=4），我们将视觉观测 v_t 和动作 a_t 编码到一个共享的 D 维 token 空间中（D=128 对应 DINOv2 4×4 裁剪块；D=192 对应从头开始训练的像素 ViT-Tiny）："
+   }
+  ],
+  "parts": [
+   {
+    "en": "Unified Token Space and Shared Bidirectional Backbone",
+    "zh": "统一的token空间和共享的双向主干网络"
+   },
+   {
+    "en": "Block-Span Joint Masking (Eliminating Temporal Interpolation Shortcuts)",
+    "zh": "块-跨度联合掩码（消除时间插值捷径）"
+   },
+   {
+    "en": "Training Objective and Anti-Collapse Geometry",
+    "zh": "训练目标与防坍塌几何结构"
+   },
+   {
+    "en": "Unified Multi-Mode Inference from One Checkpoint",
+    "zh": "从单一检查点实现统一多模式推理"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Our controlled experiments expose three clear boundaries that define the honest scope of VAJP:",
+   "zh": "我们的受控实验揭示了VAJP有三个明确的边界，定义了其诚实的范围："
+  },
+  {
+   "en": "Flat 1D Tokens vs. Spatial Patch Fields: Compressing each frame into a single 128 -d token limits fine contact geometry on Push-T ( 38% vs. 76% pixel ViT) and large-angle Reacher swings ( 0%). Extending Block-Span VAJP to multi-patch spatial tokens without losing 1.8 ms inference speed is a natural next step.",
+   "zh": "平面1D token与空间patch字段：将每帧压缩为单一128-d token会限制Push-T（38% vs. 76%像素ViT）的精细接触几何结构，以及大角度Reacher摆动（0%）。将Block-Span VAJP扩展到多patch空间token，同时不损失1.8毫秒的推理速度，是自然的下一步。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Our controlled experiments expose three clear boundaries that define the honest scope of VAJP:",
+   "zh": "我们的受控实验揭示了VAJP有三个明确的边界，定义了其诚实的范围："
+  },
+  {
+   "en": "Flat 1D Tokens vs. Spatial Patch Fields: Compressing each frame into a single 128 -d token limits fine contact geometry on Push-T ( 38% vs. 76% pixel ViT) and large-angle Reacher swings ( 0%). Extending Block-Span VAJP to multi-patch spatial tokens without losing 1.8 ms inference speed is a natural next step.",
+   "zh": "平面1D token与空间patch字段：将每帧压缩为单一128-d token会限制Push-T（38% vs. 76%像素ViT）的精细接触几何结构，以及大角度Reacher摆动（0%）。将Block-Span VAJP扩展到多patch空间token，同时不损失1.8 ms的推理速度，是自然的下一步。"
+  }
+ ],
  "story": {
   "task": "视频动作预测",
-  "what": "Video-Action Joint Predictor（VAJP）将帧序列与动作序列交织成一个交错序列，使用双向Transformer模型进行掩码填充，通过不同掩码实现前向预测、动作推断和规划",
-  "claim": "作者认为动作与视觉帧是世界模型中相互依赖的组成部分，而非独立输入，真正的瓶颈在于模型未能在联合训练中保持动作敏感性",
-  "prior": "前人采用单独的前向模型预测下一帧，再通过逆动力学模型推断动作，规划则依赖策略头或大量采样回滚",
-  "gap": "前人方法将动作与帧分离建模，导致动作信息丢失；联合训练易陷入动作盲区，模型能准确预测帧但对动作变化不敏感",
+  "what": "Video-Action Joint Predictor（VAJP）将帧序列与动作序列交织成一个交错序列，通过单个双向Transformer模型进行掩码填充，实现前向预测、动作推断和规划三种任务",
+  "claim": "作者认为动作与视觉状态是世界模型中相互构成的部分，而非独立输入，真正的瓶颈在于模型训练中动作与帧的耦合被破坏",
+  "prior": "前人采用单独的前向预测模型，给定当前帧和动作预测下一帧，规划需额外的策略头或大量采样搜索",
+  "gap": "朴素联合训练导致模型对动作失去敏感性，即出现动作盲区，因为共享表示中动作与帧的依赖关系被破坏",
   "kind": "新方法",
-  "hook": "一个模型，多种任务，无需搜索",
+  "hook": "一个模型，三种任务，无需搜索",
   "how": [
    {
-    "h": "构建交错序列",
-    "d": "将视频帧与动作标签交替排列，形成一个帧-动作-帧-动作的序列，作为Transformer的输入序列"
+    "h": "编码输入",
+    "d": "将连续帧v_t和动作a_t编码到共享的D维token空间，帧和动作以交错方式拼接成一个序列，使用ViT-Tiny作为视觉编码器"
    },
    {
-    "h": "块跨度掩码",
-    "d": "在训练中对动作和帧分别进行掩码，掩码范围覆盖动作或未来帧，使模型在预测时需推断缺失部分，从而学习动作与帧的联合依赖"
+    "h": "掩码设计",
+    "d": "采用Block-Span Joint Masking，对帧和动作进行分块跨度掩码，确保动作信息在训练中被保留并有效传递"
    },
    {
-    "h": "视觉仅正则化",
-    "d": "在训练中加入仅基于视觉帧的损失项，强制模型在预测帧时保留对动作变化的敏感性，防止动作信息被忽略"
+    "h": "正则化",
+    "d": "引入视觉-only正则化，强制模型在训练中关注视觉特征，避免动作信息被忽略或退化"
    }
   ],
   "proof": [
    {
     "h": "3D Cube",
-    "d": "在3D Cube任务中，VAJP的规划性能达到76%-78%，优于基线最多66%的CEM规划结果，说明其规划能力更强"
+    "d": "在3D Cube任务中，VAJP达到76-78%准确率，优于匹配的前向模型（62%）和更大规模的DINO-WM（66%），误差从80.1mm降至44.9mm"
    },
    {
     "h": "Navier-Stokes",
-    "d": "在Navier-Stokes流体任务中，VAJP达到98%，优于基线74%，证明其在复杂动态场景中具备更强的建模能力"
+    "d": "在Navier-Stokes流体任务中，VAJP达到98%准确率，优于基线74%，说明其在复杂动态下具备更强的建模能力"
    },
    {
-    "h": "移动相机",
-    "d": "在移动相机场景下，VAJP达到94%，说明其对动态视角变化具有鲁棒性"
+    "h": "TwoRoom",
+    "d": "在TwoRoom任务中，VAJP达到100%准确率，优于匹配的前向模型（92%），且规划仅需1.8ms，无需搜索"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Predicting in a learned latent space is a leading approach to decoder-free visual world models (Assran et al., 2023; Zhou et al., 2025; Assran et al., 2025; Maes et al., 2026b). They all learn the same single mapping: given the current frame and an action, predict the next frame,",
+   "Trained naively, this model looks good on open-loop prediction yet ignores the actions, and closed-loop control fails. We trace this to two causes:",
+   "Diagnosis and fix of action blindness. We identify the two causes of action blindness in joint models—a shared regularizer that separates frames from actions, and interpolation under random masking—and remove both with visual-only regularization and Block-Span Joint Masking."
+  ],
+  "exp": [
+   "We structure our evaluation around five concrete questions: (Q1) Under identical backbones, data ( N=300), and CEM planners, does VAJP match or outperform action-conditioned forward-only world models across diverse dynamics?",
+   "(Q5) Does Orth-SIGReg provide a systematic variance-reduction advantage over i.i.d.",
+   "VAJP beats matched Forward-Only on 3 of 4 domains (TwoRoom, 3D Cube, Push-T), outperforms 17×-larger official DINO-WM by +11--12 pp, and achieves 96–98% (TwoRoom) and 78.0% (3D Cube, 65.6% non-trivial, 44.9 mm) via zero-search 1.8--1.9 ms 1-Shot planning.",
+   "Joint Modeling Wins 3 of 4 Official Domains by Large Margins: On TwoRoom, 3D Cube, and Push-T, VAJP outperforms matched action-conditioned Fwd-Only by +8.0 pp ( 100% vs. 92%), +12.0--16.0 pp ( 74--78% vs. 62%, cutting 3D cube error nearly in half from 80.1→44.9 mm), and +20.0 pp ( 38% vs. 18%)."
+  ]
+ },
+ "aid": "2612.29977"
 }

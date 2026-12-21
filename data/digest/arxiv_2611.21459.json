@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "模型压缩",
-  "core": "BTWF方法，用于减少模型的延迟和内存使用",
-  "gain": "在六种模型上九个基准上获得2-6%的总体增益",
+  "task": "高效MLLMs权重分解",
+  "core": "BTWF将孪生层共享基础矩阵，通过因子平衡机制降低推理延迟，同时提升模型学习能力，使小层不被忽略",
+  "gain": "在Seen数据集上获得1-3.5%性能提升，说明共享结构对已知任务有更稳定的表现，尤其在小层上表现更优",
   "kind": "新方法"
  },
  "about": {
@@ -75,39 +75,47 @@
  ],
  "aid": "2611.21459",
  "story": {
-  "task": "模型压缩",
-  "what": "BTWF方法，用于减少模型的延迟和内存使用",
-  "claim": "作者认为BTWF解决了WF方法在实践中难以降低延迟的问题",
-  "prior": "前人通常通过共享基础矩阵和层特定混合矩阵来分解权重矩阵",
-  "gap": "前人方法倾向于优先考虑较大的层，导致较小层的性能下降",
+  "task": "高效MLLMs权重分解",
+  "what": "BTWF将孪生层共享基础矩阵，通过因子平衡机制降低推理延迟，同时提升模型学习能力，使小层不被忽略",
+  "claim": "作者认为，权重分解中对大层的偏好会损害整体性能，真正关键的是让各层在共享结构中获得均衡表示",
+  "prior": "前人采用共享基础矩阵的方法，但简单拼接导致大层被优先保留，小层因秩下降而性能退化",
+  "gap": "现有方法因偏向大层而导致小层信息丢失，且在权重分解中未充分考虑不同层对下游任务的贡献差异",
   "kind": "新方法",
-  "hook": "平衡共享因子，减少大层偏袒",
+  "hook": "小层不被忽略，性能更均衡",
   "how": [
    {
-    "h": "一次计算基础矩阵",
-    "d": "将基础矩阵B一次计算并重复使用"
+    "h": "共享基础构建",
+    "d": "对输入相同的孪生层（如注意力的Q/K/V投影）提取共享基础矩阵B，一次计算后复用，减少重复矩阵乘法"
    },
    {
-    "h": "平衡共享因子",
-    "d": "通过FCB平衡不同大小成员的共享因子"
+    "h": "因子成分平衡",
+    "d": "引入因子成分平衡（FCB），调整各层的混合矩阵A_k，确保不同大小层在共享结构中均被充分表征"
    },
    {
-    "h": "考虑下游影响",
-    "d": "通过BCB考虑下游模型的影响"
+    "h": "块贡献平衡",
+    "d": "引入块贡献平衡（BCB），评估各层对下游任务的贡献，动态优化共享因子分配，避免小层被削弱"
+   },
+   {
+    "h": "过参数化组构建",
+    "d": "在敏感层上构建过参数化组（OG），增加总参数量以提升模型容量，训练后推理时恢复原层大小，不增加运行成本"
    }
   ],
   "proof": [
    {
-    "h": "六模型九基准",
-    "d": "在六种模型上九个基准上获得2-6%的总体增益"
+    "h": "Seen Dataset",
+    "d": "在Seen数据集上获得1-3.5%性能提升，说明共享结构对已知任务有更稳定的表现，尤其在小层上表现更优"
    },
    {
-    "h": "恢复后",
-    "d": "恢复后仍获得1-3.5%的增益"
+    "h": "Unseen Dataset",
+    "d": "在Unseen数据集上实现2-3%增益，表明BTWF在未见任务中保持了更强的泛化能力，未依赖额外微调"
+   },
+   {
+    "h": "FLOPs预算对比",
+    "d": "在相同FLOPs预算下，BTWF比前人方法整体提升3-6%，证明其在效率与性能之间实现了更优平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Weight Factorization (WF) methods reduce a model’s latency and memory by decomposing a large weight matrix into two or more smaller ones. However, the latency drop realized by these methods is less than their reduction in the number of floating-point operations (FLOPs) due to the overhead required to launch a sequence of small matrix multiplications. In fact, many optimization methods explicitly avoid this additional cost by reducing the number of matrix multiplications in a forward pass (e.g., by fusing key-query-value attention). Prior work addresses this by creating a shared basis factor between twin layers that see the same input and, thus, a shared basis need only be computed once. Then, unshared mixing factors capture layer-specific information. However, as illustrated in Fig. 1(a), when shared layers are of unequal sizes (e.g., GQA, MQA, and MLA attention as well as gate and up projections of a SwiGLU MLP), their simple concatenation then decomposition results in favoring larger layers.",
