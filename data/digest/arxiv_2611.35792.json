@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言幻觉",
-  "core": "MVP-Steer 方法，通过在线调整减轻多语言视觉语言模型的幻觉",
-  "gain": "在 Gemma-3-12B-IT、Qwen3-VL-8B-IT 和 InternVL3.5-14B-IT 上分别减少 8",
-  "kind": "分析研究"
+  "task": "多语言视觉语言模型中的幻觉抑制",
+  "core": "MVP-Steer 在生成过程中对隐藏状态进行轻量级修正，将语言依赖的残差部分衰减，保留语言中心、共享语义和视觉敏感成分，从而降低幻觉",
+  "gain": "在Gemma-3-12B-IT、Qwen3-VL-8B-IT和InternVL3.5-14B-IT上分别降低8.84%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Motivated by this butterfly effect, we propose Multilingual Visually Protected Language-Residual Steering (MVP-Steer), a training-free method that applies lightweight hidden-state corrections throughout generation."
@@ -75,35 +75,39 @@
  ],
  "aid": "2611.35792",
  "story": {
-  "task": "视觉语言幻觉",
-  "what": "MVP-Steer 方法，通过在线调整减轻多语言视觉语言模型的幻觉",
-  "claim": "作者认为语言特定组件在多语言视觉语言模型中积累的小偏差会逐渐削弱视觉基础",
-  "prior": "前人通常通过在解码阶段干预或在一般视觉语言模型中进行幻觉-aware 训练来减轻幻觉",
-  "gap": "前人方法未能充分考虑多语言隐藏表示中的跨语言结构，导致幻觉率在不同语言间存在显著差异",
-  "kind": "分析研究",
-  "hook": "语言特定偏差在多语言视觉语言模型中积累，导致幻觉",
+  "task": "多语言视觉语言模型中的幻觉抑制",
+  "what": "MVP-Steer 在生成过程中对隐藏状态进行轻量级修正，将语言依赖的残差部分衰减，保留语言中心、共享语义和视觉敏感成分，从而降低幻觉",
+  "claim": "作者认为语言特异性偏差在自回归解码中会累积放大，逐步削弱视觉接地能力，而非语言本身导致幻觉",
+  "prior": "前人通过解码时干预或训练时偏好优化来缓解幻觉，但忽略了隐藏表示中跨语言结构的动态演化",
+  "gap": "现有方法未考虑语言依赖偏差在解码中被逐层放大，导致视觉接地退化，且盲目抑制非共享成分可能破坏视觉信息保留",
+  "kind": "新方法",
+  "hook": "语言偏差会逐层放大，最终破坏视觉接地",
   "how": [
    {
-    "h": "阶段 1",
-    "d": "从对齐的多语言图像-文本数据中估计跨语言共享子空间，并通过反事实图像替换确定视觉敏感方向"
+    "h": "离线拟合",
+    "d": "从对齐的多语言图文数据中估计各层和阶段的共享子空间，并通过反事实图像替换识别出对视觉信息敏感的方向"
    },
    {
-    "h": "阶段 2",
-    "d": "在推理阶段，通过控制范数的更新选择性地减弱非共享残差，同时保护语言中心、共享语义和视觉敏感方向"
+    "h": "推理阶段修正",
+    "d": "在生成过程中，基于范数控制对非共享残差进行选择性衰减，同时保护语言中心、共享语义和视觉敏感方向，不改变模型参数"
    }
   ],
   "proof": [
    {
     "h": "AMBER CHAIR",
-    "d": "在 Gemma-3-12B-IT、Qwen3-VL-8B-IT 和 InternVL3.5-14B-IT 上分别减少 8.84%、7.00% 和 13.77%"
+    "d": "在Gemma-3-12B-IT、Qwen3-VL-8B-IT和InternVL3.5-14B-IT上分别降低8.84%、7.00%和13.77%，说明有效抑制了语言相关的幻觉"
    },
    {
-    "h": "AMBER Cover",
-    "d": "与原始模型相比，AMBER Cover 变化不超过 0.2%，而 Object HalBench Recall 增加 0.87% 至 1.77%，所有改进区间均不为零"
+    "h": "Hal",
+    "d": "在三个模型上幻觉减少6.00%至12.60%，且所有区间不包含零，表明对多语言场景下幻觉有普遍抑制效果"
+   },
+   {
+    "h": "Object HalBench Recall",
+    "d": "提升0.87%至1.77%，说明幻觉减少的同时未牺牲物体识别能力，视觉覆盖得到保障"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have achieved strong performance in visual question answering, image description, and multimodal reasoning, and are increasingly extended to multilingual settings (Maaz et al., 2024; Geigle et al., 2024). However, visual hallucination, generating content unsupported by the input image, remains a persistent limitation. In multilingual VLMs, hallucination rates can vary substantially across languages even when the image and query semantics are held fixed (Qu et al., 2026; Ye et al., 2025). Mitigating it in multilingual VLMs requires preserving visual grounding while supporting generation in the requested language.",

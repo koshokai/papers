@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉令牌修剪",
-  "core": "无需训练的视觉令牌修剪方法PLD-Prune，通过结合空间感知候选选择和伪标签逻辑分解来识别对模型答案预测有支持的视觉令牌",
-  "gain": "PLD-Prune在LLaVA-1.5-7B上平均保留率为100.1%，优于所有基线",
-  "kind": "分析研究"
+  "task": "视觉令牌减少",
+  "core": "PLD-Prune通过伪标签引导的logit分解，在不额外前向传播的情况下，选择与答案预测直接相关的视觉令牌，将冗余的视觉令牌压缩为紧凑且信息丰富的证据集",
+  "gain": "在平均保留192、128、64个令牌时，性能保留率分别达到100.1%、99.6%、98.7%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose PLD-Prune, a training-free visual token pruning method that selects compact yet informative visual evidence for efficient VLM inference."
@@ -52,43 +52,39 @@
  },
  "aid": "2612.10826",
  "story": {
-  "task": "视觉令牌修剪",
-  "what": "无需训练的视觉令牌修剪方法PLD-Prune，通过结合空间感知候选选择和伪标签逻辑分解来识别对模型答案预测有支持的视觉令牌",
-  "claim": "作者认为PLD-Prune能更有效地识别与答案预测相关的视觉证据",
-  "prior": "前人主要依靠视觉注意力或文本到视觉注意力来选择视觉令牌，但这些信号可能无法准确识别与答案预测相关的视觉证据",
-  "gap": "前人的方法可能无法准确识别与答案预测相关的视觉证据，导致冗余和计算开销",
-  "kind": "分析研究",
-  "hook": "无需训练的视觉令牌修剪方法PLD-Prune",
+  "task": "视觉令牌减少",
+  "what": "PLD-Prune通过伪标签引导的logit分解，在不额外前向传播的情况下，选择与答案预测直接相关的视觉令牌，将冗余的视觉令牌压缩为紧凑且信息丰富的证据集",
+  "claim": "作者认为视觉令牌是否重要不应仅依赖空间显著性或注意力权重，而应基于其对中间伪标签的直接logit支持程度",
+  "prior": "前人方法依赖视觉显著性或文本-视觉注意力权重来选择令牌，如基于[CLS]-到-patch注意力的显著性信号，或基于注意力权重的邻域聚类选择",
+  "gap": "现有方法因依赖空间显著性或注意力信号，导致空间覆盖不足和语义冗余，无法准确识别与答案预测直接相关的视觉证据",
+  "kind": "新方法",
+  "hook": "答案感知而非空间显著性",
   "how": [
    {
-    "h": "候选选择",
-    "d": "通过锚定显著区域和多样证据补充来构建紧凑候选集，减少保留令牌之间的空间坍缩和语义冗余"
+    "h": "候选集构建",
+    "d": "通过显著区域锚定和多样证据互补，构建紧凑的候选令牌集，避免令牌在少数显著区域聚集，提升空间覆盖范围并减少语义重复"
    },
    {
-    "h": "逻辑分解",
-    "d": "引入伪标签逻辑分解（PLD）来测量通过每个视觉令牌位置路由的正直接逻辑支持，实现答案感知选择而无需额外前向传递"
-   },
-   {
-    "h": "实验验证",
-    "d": "在LLaVA-1.5-7B、LLaVA-NeXT-7B和Qwen3-VL-8B上，PLD-Prune在基准测试中表现出最佳平均性能，即使在仅保留64个令牌的情况下，也优于VScan"
-   },
-   {
-    "h": "实验验证",
-    "d": "在LLaVA-NeXT-7B上，PLD-Prune在两个基准组中平均保留率为97.9%和100.3%，分别比VScan高出3.7和3.8个百分点"
+    "h": "伪标签logit分解",
+    "d": "引入伪标签logit分解（PLD），测量每个视觉令牌位置对中间伪标签的正向logit支持，实现答案感知的令牌选择，无需额外前向传播"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-1.5-7B",
-    "d": "PLD-Prune在LLaVA-1.5-7B上平均保留率为100.1%，优于所有基线"
+    "d": "在平均保留192、128、64个令牌时，性能保留率分别达到100.1%、99.6%、98.7%，在通用视觉理解与综合推理中优于所有基线方法"
+   },
+   {
+    "h": "LLaVA-NeXT-7B",
+    "d": "在平均保留320个令牌时，性能保留率分别达到97.9%和100.3%，在综合推理和鲁棒性上优于VScan，分别领先3.7和3.8个百分点"
    },
    {
     "h": "Qwen3-VL-8B",
-    "d": "PLD-Prune在Qwen3-VL-8B上平均保留率为98.1%，优于VScan"
+    "d": "在所有令牌预算下均取得最佳平均性能，表明其在不同模型架构下具有稳定性和有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In vision-language models (VLMs), each image is typically encoded into a large number of visual tokens, which are then processed together with text tokens by a large language model (LLM) for cross-modal reasoning (Li et al. 2023b; Wang et al. 2025; Li et al. 2024b). Although dense visual tokens help preserve fine-grained visual information (Li et al. 2024a; Bai et al. 2025b), they usually also contain substantial redundancy, and therefore significantly increase the computation and memory overhead during model inference (Bolya et al. 2023; Qian et al. 2026). As a result, visual token processing becomes a major bottleneck for efficient VLM inference.",

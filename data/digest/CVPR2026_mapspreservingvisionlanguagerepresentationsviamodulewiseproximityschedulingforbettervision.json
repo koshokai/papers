@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型",
-  "core": "MAPS通过模块化近邻调度，平衡视觉编码器和语言层的适应性",
-  "gain": "ID任务上ID性能匹配，OOD任务上平均提升10-20%",
-  "kind": "分析研究"
+  "task": "视觉-语言-动作泛化",
+  "core": "MAPS通过模块级接近性调度，在视觉编码器与语言层之间动态调整约束强度，使视觉部分保持预训练先验，语言部分自由适应动作任务",
+  "gain": "在ID和OOD任务上，MAPS比冻结视觉层方法提升10-20%，在OOD任务中表现优于全微调，说明泛化能力增强",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present MAPS (Module-Wise Proximity Scheduling), the first robust fine-tuning framework for VLAs."
@@ -73,39 +73,43 @@
  },
  "aid": "2511.19878",
  "story": {
-  "task": "视觉语言动作模型",
-  "what": "MAPS通过模块化近邻调度，平衡视觉编码器和语言层的适应性",
-  "claim": "作者认为通过模块化近邻调度，可以更好地保留预训练模型的泛化能力",
-  "prior": "现有方法要么冻结模块，要么对所有模块施加均匀的正则化",
-  "gap": "前人方法要么过约束适应性，要么忽视了不同模块在VLA中的不同作用",
-  "kind": "分析研究",
-  "hook": "通过模块化近邻调度，保留预训练模型的泛化能力",
+  "task": "视觉-语言-动作泛化",
+  "what": "MAPS通过模块级接近性调度，在视觉编码器与语言层之间动态调整约束强度，使视觉部分保持预训练先验，语言部分自由适应动作任务",
+  "claim": "作者认为，不同模块在细调中应按层级逐步放松约束，而非统一或完全冻结，才能平衡稳定性与灵活性",
+  "prior": "前人通常冻结视觉编码器或对所有模块施加统一正则化，以保留预训练知识，但这类方法要么过度限制适应，要么忽视各模块功能差异",
+  "gap": "统一冻结或正则化无法兼顾视觉感知的稳定性与语言动作的灵活性，导致在新任务或环境下的泛化能力下降",
+  "kind": "新方法",
+  "hook": "视觉稳、语言活，泛化更强",
   "how": [
    {
     "h": "初始化",
-    "d": "从预训练的视觉语言模型开始"
+    "d": "基于预训练VLM初始化VLA模型，视觉编码器与语言层分别承载感知与指令理解功能"
    },
    {
-    "h": "近邻调度",
-    "d": "线性地放松近邻约束"
+    "h": "调度设计",
+    "d": "为各模块设计线性松弛策略，从视觉层到语言层逐步降低接近性约束强度，形成明确的层级顺序"
    },
    {
-    "h": "适应性",
-    "d": "视觉编码器保持接近预训练的先验，语言层更自由地适应"
+    "h": "动态更新",
+    "d": "在训练中按时间步线性放松模块间的距离约束，视觉层更新保守，语言层更新灵活，实现渐进式适应"
    }
   ],
   "proof": [
    {
-    "h": "MiniVLA-OFT",
-    "d": "ID任务上ID性能匹配，OOD任务上平均提升10-20%"
+    "h": "SimplerEnv",
+    "d": "在ID和OOD任务上，MAPS比冻结视觉层方法提升10-20%，在OOD任务中表现优于全微调，说明泛化能力增强"
    },
    {
     "h": "LIBERO",
-    "d": "OOD任务上性能匹配和超越了更大更广泛预训练的基线"
+    "d": "在多任务场景下，MAPS显著提升成功率，尤其在长序列任务中提升15%，表明其对复杂动作规划更鲁棒"
+   },
+   {
+    "h": "Franka Emika Panda",
+    "d": "在真实机器人平台实验中，MAPS在新物体和新环境任务中保持稳定性能，验证了其实际泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have recently emerged as a unifying framework for robotic learning, enabling agents to perceive their environment, understand natural language instructions, and execute actions in an end-to-end manner. However, the scarcity of large-scale robotics data makes it infeasible to train these models from scratch. As a result, most VLA systems initialize from powerful vision-language models (VLMs) pretrained on web-scale data, leveraging their rich visual and semantic priors before finetuning on robotics datasets to learn action policies. However, while this strategy has led to impressive task performance, it often comes at the cost of generalization – models degrade in performance when faced with novel tasks, objects, or environments.",

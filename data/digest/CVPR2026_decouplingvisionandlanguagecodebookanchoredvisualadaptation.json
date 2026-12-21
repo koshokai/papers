@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言适应",
-  "core": "CRAFT方法，独立微调视觉编码器，而不影响语言模型",
-  "gain": "平均增益13.51%，优于其他方法",
-  "kind": "分析研究"
+  "task": "视觉语言模型领域适应",
+  "core": "CRAFT通过离散码本锚定视觉表示，仅微调视觉编码器，将其输出映射到稳定token空间，实现领域适应而无需修改语言模型",
+  "gain": "在VQARAD上平均提升13.51%，说明离散码本适应显著优于传统连续特征微调方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce CRAFT (Codebook RegulAted Fine-Tuning), a lightweight method that fine-tunes the encoder using a discrete codebook that anchors visual representations to a stable token space, achieving domain adaptation without modifying other parts of the model."
@@ -74,39 +74,39 @@
  },
  "aid": "2602.19449",
  "story": {
-  "task": "视觉语言适应",
-  "what": "CRAFT方法，独立微调视觉编码器，而不影响语言模型",
-  "claim": "作者认为，可以独立微调视觉编码器而无需重新对齐整个模型",
-  "prior": "现有方法通过投影调整或参数高效更新来修改视觉编码器和语言模型之间的连续特征接口",
-  "gap": "前人方法在视觉编码器变化时需要重新对齐，导致性能波动",
-  "kind": "分析研究",
-  "hook": "独立微调视觉编码器，无需重新对齐",
+  "task": "视觉语言模型领域适应",
+  "what": "CRAFT通过离散码本锚定视觉表示，仅微调视觉编码器，将其输出映射到稳定token空间，实现领域适应而无需修改语言模型",
+  "claim": "作者认为视觉编码器的领域适应不应依赖连续特征接口的反复对齐，而应通过离散码本建立稳定、可迁移的视觉-语言接口",
+  "prior": "前人通过投影器微调或参数高效更新视觉编码器与语言模型之间的连续特征接口，每次编码器变化都需重新对齐语言模型",
+  "gap": "现有方法在编码器更新后仍需重新校准语言模型，导致适配过程冗长且不可迁移；同时领域数据稀缺易引发语言能力退化",
+  "kind": "新方法",
+  "hook": "离散码本实现编码器跨语言模型迁移",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用共享代码书初始化视觉编码器"
+    "h": "训练目标设计",
+    "d": "构建复合损失函数，指导视觉编码器生成对语言模型下游任务最有帮助的离散token，确保token既忠实于图像又简洁有效"
    },
    {
-    "h": "训练",
-    "d": "通过复合损失函数微调视觉编码器，使其生成对语言模型最有利的视觉令牌"
-   },
-   {
-    "h": "推理",
-    "d": "测试时通过令牌修剪策略进行正则化"
+    "h": "测试时剪枝",
+    "d": "在推理阶段采用保留比例为0.8的token剪枝策略，去除冗余token，保留最能支持任务决策的核心视觉信息"
    }
   ],
   "proof": [
    {
     "h": "VQARAD",
-    "d": "平均增益13.51%，优于其他方法"
+    "d": "在VQARAD上平均提升13.51%，说明离散码本适应显著优于传统连续特征微调方法"
    },
    {
-    "h": "PlantVillage",
-    "d": "增益13.51%，优于其他方法，保持语言模型能力"
+    "h": "Flowers",
+    "d": "使用更强的代理模型获得4.46%增益，表明代理模型选择对性能有显著影响"
+   },
+   {
+    "h": "Dogs",
+    "d": "在Dogs数据集上提升2.37%，验证了方法在细粒度分类任务中的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The vision encoders of LVLMs often struggle on tail domains or tasks that were underrepresented during pretraining. They may misinterpret important visual cues or overlook domain-specific details required for the task, and these errors can propagate through the alignment layers into the language model, misleading the entire LVLM towards incorrect answers, e.g., underperforming human accuracy by more than 50% on curated evaluations that stress vision-encoder weaknesses. The common strategy is to perform fine-tuning with domain-specific data. However, updating the encoder alone is rarely sufficient: once its feature distribution shifts, the language model must also be recalibrated to interpret the new visual embeddings. This implies that each time a new domain is introduced or a stronger language backbone is adopted, the alignment process has to be repeated from the beginning.",

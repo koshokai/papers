@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "KV 缓存压缩",
-  "core": "新的 KV 缓存压缩方法，利用频率域能量分布来识别和保留关键的 KV 对",
-  "gain": "FlashCache 在 LOOK-M 上比其他方法快 1.69 倍，同时 KV 缓存使用量降低 80%",
-  "kind": "分析研究"
+  "task": "KV Cache 压缩",
+  "core": "FlashCache 通过频域分析提取KV矩阵低频主能量，并识别显著偏离该主能量的KV对，优先保留这些关键KV对以压缩缓存",
+  "gain": "在0.2保留率下，FlashCache比现有方法提速1.69倍，且任务性能保持稳定",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we revisit multimodal KV Cache compression from the perspective of the KV matrices’ distribution."
@@ -74,39 +74,43 @@
  },
  "aid": "2511.16786",
  "story": {
-  "task": "KV 缓存压缩",
-  "what": "新的 KV 缓存压缩方法，利用频率域能量分布来识别和保留关键的 KV 对",
-  "claim": "作者认为 KV 缓存压缩中的关键问题是识别和保留对推理至关重要的 KV 对",
-  "prior": "前人主要通过注意力分数来减少 KV 缓存大小，忽略了值向量对注意力输出的贡献",
-  "gap": "前人的做法主要依赖注意力分数，忽略了频率域能量分布，导致 KV 缓存压缩效果不佳",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "KV Cache 压缩",
+  "what": "FlashCache 通过频域分析提取KV矩阵低频主能量，并识别显著偏离该主能量的KV对，优先保留这些关键KV对以压缩缓存",
+  "claim": "作者认为KV缓存中真正关键的信息并非来自注意力分数，而是集中在频域低频部分的主能量及其显著偏离的异常KV对",
+  "prior": "现有方法依赖注意力分数进行KV缓存压缩，如StreamingLLM、H2O、SnapKV、LOOK-M和MEDA，这些方法与高效注意力核不兼容且忽略值向量对输出的贡献",
+  "gap": "传统方法基于注意力分数裁剪KV对，忽略了频域中低频主能量的主导作用，且未识别出对推理至关重要的异常KV对（Outlier KVs）",
+  "kind": "新方法",
+  "hook": "频域主能量+异常KV关键",
   "how": [
    {
-    "h": "低通滤波",
-    "d": "提取频率域中的主要能量，用于 KV 缓存压缩"
+    "h": "频域能量建模",
+    "d": "将视觉KV矩阵转换至频域，计算其平均功率谱，发现能量主要集中在低频部分，通过低通滤波提取主频域能量"
    },
    {
-    "h": "识别异常 KV",
-    "d": "设计模块识别 KV 对偏离主要能量的程度"
+    "h": "异常KV识别",
+    "d": "构建一个Outlier KV Recognition Module，检测偏离主频域能量的KV对，将其定义为Outlier KVs，优先保留这些关键KV对"
    },
    {
     "h": "动态预算分配",
-    "d": "动态调整每层 KV 缓存大小，保留更多异常 KV"
+    "d": "设计Dynamic Budget Allocation Module，根据各层KV缓存需求自适应调整保留比例，确保关键Outlier KVs被充分保留"
    }
   ],
   "proof": [
    {
-    "h": "LOOK-M",
-    "d": "FlashCache 在 LOOK-M 上比其他方法快 1.69 倍，同时 KV 缓存使用量降低 80%"
+    "h": "MMLU",
+    "d": "在0.2保留率下，FlashCache比现有方法提速1.69倍，且任务性能保持稳定，说明保留关键Outlier KVs有效维持推理质量"
    },
    {
-    "h": "StreamingLLM",
-    "d": "FlashCache 在 StreamingLLM 上比其他方法快 1.69 倍，同时 KV 缓存使用量降低 80%"
+    "h": "LLaVA-1.5",
+    "d": "在长序列输入下，FlashCache的KV缓存减少达80%，推理速度显著提升，验证了频域引导方法对长输入的适应性"
+   },
+   {
+    "h": "VQA",
+    "d": "在0.1保留率下，FlashCache仍保持与全缓存模型相当的准确率，表明其对关键Outlier KVs的保留有效防止了性能下降"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) exhibit strong multimodal perception and reasoning, yet their practical deployment is hindered by high computation and memory costs, driven primarily by the substantial volume of visual tokens at inference time. To address this, many techniques, such as token pruning, model quantization, and KV Cache optimizations, have been proposed to accelerate MLLM inference. Among them, KV Cache improves decoding efficiency by storing the Keys and Values of previously seen tokens, avoiding repeated prefix computation during decoding, thereby garnering significant attention. Despite achieving impressive progress, as context length grows (e.g., multi-image, high-resolution and video settings), the length of multimodal KV Cache increases accordingly, leading to substantial GPU memory overhead and a sharp slowdown during the decoding stage.",

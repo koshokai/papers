@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "医学图像分割",
-  "core": "新的通用分割框架Concept-to-Pixel (C2P)",
-  "gain": "在超声数据集上，C2P预测出平滑、高度准确且几何上合理的边界，达到新的SOTA，平均Dice为88.22%",
+  "core": "Concept-to-Pixel框架将解剖知识解耦为几何与语义两个组件，利用多模态大语言模型提取临床概念生成语义令牌，并引入显式监督的几何令牌以强化物理结构约束，通过动态核生成精确分割掩码",
+  "gain": "在包含八个数据集的统一基准上，平均Dice达88.22%，优于nnU-NetV2和RWKV-UNet",
   "kind": "新方法"
  },
  "about": {
@@ -84,34 +84,46 @@
  "aid": "2603.17746",
  "story": {
   "task": "医学图像分割",
-  "what": "新的通用分割框架Concept-to-Pixel (C2P)",
-  "claim": "作者认为C2P能够通过分离解剖知识为不同模态的分割任务提供通用解决方案",
-  "prior": "现有方法依赖于手动视觉提示或参考图像，或通过联合训练跨模态数据集",
-  "gap": "前人方法在跨模态训练中容易产生负迁移，且缺乏对解剖知识的自动理解",
+  "what": "Concept-to-Pixel框架将解剖知识解耦为几何与语义两个组件，利用多模态大语言模型提取临床概念生成语义令牌，并引入显式监督的几何令牌以强化物理结构约束，通过动态核生成精确分割掩码",
+  "claim": "作者认为医学图像中不同模态的解剖结构本质是可统一的，真正制约性能的不是模态差异，而是对几何物理规律的忽视和语义概念的模糊表达",
+  "prior": "现有方法依赖手动视觉提示或参考图像对进行推理，如基于点/框的提示方法和基于上下文学习的参考图像-掩码对方法，这些方法缺乏自动性和对医学知识的深层理解",
+  "gap": "前人方法因过度依赖人工干预或参考样本，导致自动化程度低；同时直接联合训练不同模态易引发负迁移，因模态间低级视觉特征冲突导致特征空间坍塌",
   "kind": "新方法",
-  "hook": "通过分离解剖知识，C2P实现跨模态的通用分割",
+  "hook": "无需提示，几何与语义共治",
   "how": [
    {
-    "h": "Token Formulation",
-    "d": "初始化通用几何和MLLM提取的语义表示，使用风格内容融合模块(SCFM)解决跨模态歧义"
+    "h": "令牌构建与模态注入",
+    "d": "初始化通用几何令牌和由多模态大语言模型提取的语义令牌，通过风格-内容融合模块解决跨模态的视觉歧义问题"
    },
    {
-    "h": "Token-Image Interact",
-    "d": "通过双向令牌-图像交互机制，使令牌与图像特征进行深度交互，同时引导令牌遵循高层次先验"
+    "h": "双向令牌-图像交互",
+    "d": "通过交叉注意力机制实现令牌与图像特征的双向交互，令牌查询图像特征同时以高层先验引导特征，增强语义与结构一致性"
+   },
+   {
+    "h": "动态核生成",
+    "d": "基于解耦的几何与语义令牌动态构建输入特定的核函数，用于精确生成分割掩码，确保边界平滑且符合物理结构"
+   },
+   {
+    "h": "几何一致性共识机制",
+    "d": "利用模型预测的几何约束评估分割结果的可靠性，自动抑制不符合物理规律的异常预测，提升整体预测稳定性"
    }
   ],
   "proof": [
    {
-    "h": "Ultrasound",
-    "d": "在超声数据集上，C2P预测出平滑、高度准确且几何上合理的边界，达到新的SOTA，平均Dice为88.22%"
+    "h": "Unified Benchmark",
+    "d": "在包含八个数据集的统一基准上，平均Dice达88.22%，优于nnU-NetV2和RWKV-UNet，比此前SOTA Spider提升0.90%"
    },
    {
-    "h": "CT",
-    "d": "在CT数据集上，C2P同样预测出平滑、高度准确且几何上合理的边界，达到新的SOTA，平均Dice为88.22%"
+    "h": "Ultrasound和CT",
+    "d": "在超声和CT数据上预测出平滑、高精度且几何上合理的边界，刷新各数据集的SOTA表现"
+   },
+   {
+    "h": "未见模态",
+    "d": "在未见过的X光和超声模态上表现优于所有基线方法，证明其强大的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Medical image segmentation is an important task of computer-aided diagnosis, but the vast diversity of modalities and severe domain gaps in tissue contrast and noise distributions have historically confined the field to specialized, modality-specific solutions. Beyond their computational cost and poor scalability, these “one-model-one-task” architectures fundamentally fail to exploit cross-modal anatomical knowledge for mutual performance gains. This has inspired a paradigm shift toward universal segmentation models, which aim to unify diverse segmentation tasks across modalities within a single framework.",

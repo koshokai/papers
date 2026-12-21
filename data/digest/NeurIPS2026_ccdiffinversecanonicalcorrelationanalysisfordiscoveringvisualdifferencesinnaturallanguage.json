@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉差异发现",
-  "core": "CCDiff直接从CLIP嵌入中发现数据集级别的视觉差异，显著减少对大型语言模型的依赖",
-  "gain": "在VisDiffBench上，CCDiff在所有难度级别上都超过了最佳配置（Image (GPT-4V) with CL",
-  "kind": "分析研究"
+  "task": "set difference",
+  "core": "CCDiff 从 CLIP 编码嵌入中直接提取视觉差异概念，通过逆向典型相关分析识别两个图像集之间的低相关方向，将候选概念排序为更偏向某一图像集的描述",
+  "gain": "在 Easy、Medium、Hard 难度下，Acc@1 分别达到 96%、76%、70%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Different from existing approaches which heavily rely on large language models (LLMs), incurring substantial computational cost in terms of time and tokens, we introduce CCDiff, an efficient, auditable, statistically grounded, and training-free framework for set difference captioning that significantly reduces LLM dependence during core difference discovery, achieving over 2×speedup and reducing token usage to zero."
@@ -87,39 +87,43 @@
  },
  "aid": "2612.11169",
  "story": {
-  "task": "视觉差异发现",
-  "what": "CCDiff直接从CLIP嵌入中发现数据集级别的视觉差异，显著减少对大型语言模型的依赖",
-  "claim": "作者认为CCDiff显著降低了对大型语言模型的依赖，实现了高效的视觉差异发现",
-  "prior": "现有方法依赖大型语言模型，计算成本高",
-  "gap": "现有方法依赖大型语言模型，导致计算成本高，且需要大量计算资源",
-  "kind": "分析研究",
-  "hook": "直接从CLIP嵌入发现数据集差异",
+  "task": "set difference",
+  "what": "CCDiff 从 CLIP 编码嵌入中直接提取视觉差异概念，通过逆向典型相关分析识别两个图像集之间的低相关方向，将候选概念排序为更偏向某一图像集的描述",
+  "claim": "作者认为，多模态差异发现的本质是识别嵌入空间中低相关性的方向，而非依赖语言模型生成文本描述",
+  "prior": "前人采用 proposer-ranker 框架，先用大语言模型生成候选概念，再通过排序模型判断差异，依赖大量 LLM 计算资源",
+  "gap": "现有方法高度依赖大语言模型，计算开销大、耗时长且无法在资源受限环境下部署，而真正差异的本质是嵌入空间中的统计相关性结构",
+  "kind": "新方法",
+  "hook": "逆相关发现差异，零 token 生成",
   "how": [
    {
     "h": "构建候选概念池",
-    "d": "从领域词汇或轻量级的图像描述模型中构建共享的概念池"
+    "d": "从领域词汇表或轻量级图文模型中提取候选概念，形成共享的初始概念集合"
    },
    {
-    "h": "过滤候选概念",
-    "d": "从共享概念池中筛选出特定于集合的概念池"
+    "h": "过滤集特有概念",
+    "d": "根据图像集的分布特性，筛选出在某一图像集中更显著出现的概念，形成集特定的概念池"
    },
    {
-    "h": "逆向Canonical相关分析",
-    "d": "使用逆向Canonical相关分析（CCA）在集合之间识别低相关方向，对应于集合差异"
+    "h": "执行逆向 CCA",
+    "d": "在两个图像集的 CLIP 编码嵌入上进行逆向典型相关分析，识别低相关方向，对应于视觉差异的潜在概念"
    }
   ],
   "proof": [
    {
     "h": "VisDiffBench",
-    "d": "在VisDiffBench上，CCDiff在所有难度级别上都超过了最佳配置（Image (GPT-4V) with CLIP ranker）在Acc@1上的表现"
+    "d": "在 Easy、Medium、Hard 难度下，Acc@1 分别达到 96%、76%、70%，在所有难度上均优于基于 GPT-4V 的最佳配置，尤其在 Hard 集上提升显著"
    },
    {
     "h": "MetaShift",
-    "d": "在MetaShift上，CCDiff在所有难度级别上都超过了最佳配置（Image (GPT-4V) with CLIP ranker）在Acc@1上的表现"
+    "d": "在真实场景下，CCDiff 保持了与 LLM 方法相当的准确率，且在计算效率上实现零 token 消耗，显著降低运行成本"
+   },
+   {
+    "h": "MIMIC-CXR",
+    "d": "在医学影像领域，CCDiff 能有效识别疾病与健康图像集之间的视觉差异，表现稳定且可解释"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The increasing deployment of machine learning models in real-world applications ranging from medical imaging (Erickson et al., 2017) and autonomous driving (Janai et al., 2021) to science (Jumper et al., 2021), has heightened concerns about their reliability under distribution shifts (Park et al., 2021; Cascarano et al., 2023; Stocco and Tonella, 2021). When models encounter data that differs from their training distribution, performance can degrade significantly, posing serious risks in safety-critical domains (Koh et al., 2021; Perone et al., 2018; Alcorn et al., 2019; Wang et al., 2022b). These risks are further amplified in resource-constrained environments, such as low-infrastructure regions, where access to large-scale compute and proprietary AI tools is limited. In such settings, researchers and engineers often need to reason about differences between entire datasets rather than individual samples, for example, comparing training and deployment data to diagnose distribution shifts (Eyuboglu et al., 2022), auditing datasets to uncover spurious correlations (Ye et al., 2025), or analyzing failures in deployed systems (Jain et al., 2022). Similar situation arise in applied domains as well; for instance, a doctor may compare sets of medical images to understand how diseased cases differ from healthy ones (Hu et al., 2023). Supporting these workflows requires dataset-level explanations that are not only interpretable, but also computationally efficient and scalable under strict hardware and budget constraints.",

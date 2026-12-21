@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "空间规划",
-  "core": "GridProbe诊断了MLLM在空间规划中的失败阶段",
-  "gain": "视觉感知有限模型的交互式解题成功率从5.8%提高到20.4%，单步解题成功率从13.8%提高到67.1%",
+  "task": "空间规划失败诊断",
+  "core": "GridProbe 在 Sokoban 和迷宫游戏中引入四个探针任务，将视觉感知与规划过程拆解为识别、定位、单步预测和状态追踪四个阶段，从而定位模型在哪个阶段失败",
+  "gain": "视觉感知受限的模型在仅训练视觉模块后，交互式Sokoban成功率从5.8%提升至20.4%",
   "kind": "分析研究"
  },
  "about": {
@@ -75,39 +75,47 @@
  },
  "aid": "2611.34152",
  "story": {
-  "task": "空间规划",
-  "what": "GridProbe诊断了MLLM在空间规划中的失败阶段",
-  "claim": "作者认为MLLM在空间规划中常因多步规划失败",
-  "prior": "现有基准主要报告整体成功率，不区分视觉感知、规则应用或多步规划失败",
-  "gap": "多步规划失败隐藏了视觉感知失败，当规划更容易时，视觉成本从7.6点增加到37.7点",
+  "task": "空间规划失败诊断",
+  "what": "GridProbe 在 Sokoban 和迷宫游戏中引入四个探针任务，将视觉感知与规划过程拆解为识别、定位、单步预测和状态追踪四个阶段，从而定位模型在哪个阶段失败",
+  "claim": "作者认为空间规划失败的根源并非单一，而是可能源于视觉感知、规则应用或多步规划能力的特定瓶颈，而非整体性能下降",
+  "prior": "前人仅依赖端到端成功率评估，无法区分失败是来自视觉理解错误还是规划逻辑错误，如现有基准仅测试最终结果",
+  "gap": "端到端成功率掩盖了失败的具体阶段，无法识别是视觉感知、规则应用还是多步规划导致问题，因此难以针对性改进",
   "kind": "分析研究",
-  "hook": "诊断揭示了训练什么，提高成功率",
+  "hook": "失败在感知，不在规划",
   "how": [
    {
-    "h": "图像输入",
-    "d": "每个板作为图像和等效文本网格给出"
+    "h": "输入配对",
+    "d": "每张棋盘同时提供图像输入和等价的文本网格输入，使模型在相同场景下进行视觉与文本理解对比"
    },
    {
-    "h": "文本输入",
-    "d": "每个板作为文本输入，验证视觉感知和规则应用"
+    "h": "探针任务",
+    "d": "设置四个逐步递进的探针任务：物体识别、坐标定位、单步动作预测和状态追踪，分别检验模型在不同阶段的能力"
    },
    {
-    "h": "解题",
-    "d": "验证解题阶段的诊断，提高视觉感知有限模型的交互式解题成功率3.5倍"
+    "h": "诊断定位",
+    "d": "通过探针任务的失败点，确定模型在视觉感知或规则应用中的具体瓶颈阶段"
+   },
+   {
+    "h": "训练验证",
+    "d": "针对诊断出的瓶颈阶段进行微调，验证该训练是否能提升后续规划任务的性能"
    }
   ],
   "proof": [
    {
     "h": "Sokoban",
-    "d": "视觉感知有限模型的交互式解题成功率从5.8%提高到20.4%，单步解题成功率从13.8%提高到67.1%"
+    "d": "视觉感知受限的模型在仅训练视觉模块后，交互式Sokoban成功率从5.8%提升至20.4%，且在迷宫游戏中单轮成功率达13.8%到67.1%，说明视觉模块训练有效"
    },
    {
-    "h": "未见迷宫游戏",
-    "d": "视觉感知有限模型的单步解题成功率从13.8%提高到67.1%，未见迷宫游戏的单步解题成功率从0%提高到67.1%"
+    "h": "Sokoban",
+    "d": "规则应用受限的模型在训练解法路径后无性能提升，说明规则理解问题无法通过训练解法解决"
+   },
+   {
+    "h": "迷宫游戏",
+    "d": "视觉感知受限模型在训练后零样本迁移至迷宫游戏取得显著提升，表明视觉能力具有跨任务泛化潜力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have advanced considerably on static image understanding tasks such as visual question answering and image captioning. As these models are increasingly used in interactive settings such as robot manipulation and user-interface automation, they must go beyond describing a scene and perform spatial planning, where a model interprets a visual layout and generates an action sequence to reach a goal. In such sequential decisions, a small error in perception or rule application can compound over later steps, so knowing where spatial planning breaks down is important for building reliable multimodal agents. Grid games are a common testbed for this capability: their rules are concise and explicit, state transitions are deterministic, and an algorithmic solver yields the exact solution for every board, so every intermediate step of a model can be checked, not only its final outcome.",

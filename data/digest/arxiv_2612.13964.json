@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "语言引导分割验证",
-  "core": "独立的多模态大型语言模型审计器，用于在没有访问到真实标签或生成器特定信息的情况下验证语言引导分割的掩码",
-  "gain": "在10,834个SAM3-I预测中，审计器的召回率为0.964，特异性为0.774，宏观F1为0.870",
-  "kind": "分析研究"
+  "task": "语言接地分割掩码验证",
+  "core": "引入基于多模态大语言模型的独立审计器，仅利用图像、参考表达和候选掩码，估计掩码与目标的交并比，无需访问生成器内部信息",
+  "gain": "在RefCOCO val上达到0.870的宏F1，优于所有基线，包括Gemma-4-26B-A4B，提升至少0.18",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce an independent multimodal large language model (MLLM)-based auditor that estimates mask IoU from the image, referring expression, and candidate mask alone, without generator-specific information."
@@ -52,39 +52,47 @@
  },
  "aid": "2612.13964",
  "story": {
-  "task": "语言引导分割验证",
-  "what": "独立的多模态大型语言模型审计器，用于在没有访问到真实标签或生成器特定信息的情况下验证语言引导分割的掩码",
-  "claim": "作者认为独立的语言感知掩码验证可以提高分割输出的可靠性和在下游代理任务中的使用",
-  "prior": "前人通常通过学习掩码-IOU预测、参考自由的质量估计和在上下文中的变体来处理这个问题，但没有明确验证与参考表达的一致性",
-  "gap": "前人方法无法准确验证生成的掩码是否正确地覆盖了目标对象，特别是在没有访问到真实标签的情况下",
-  "kind": "分析研究",
-  "hook": "独立语言感知验证提高代理任务中分割输出的可靠性和使用",
+  "task": "语言接地分割掩码验证",
+  "what": "引入基于多模态大语言模型的独立审计器，仅利用图像、参考表达和候选掩码，估计掩码与目标的交并比，无需访问生成器内部信息",
+  "claim": "作者认为，语言接地分割的错误本质是语义错配或几何偏差，真正需要验证的是掩码是否与参考表达一致，而非依赖生成器的置信度",
+  "prior": "前人尝试使用生成器置信度分数或零样本大语言模型估算交并比，但未显式验证掩码与参考表达的一致性",
+  "gap": "前人方法无法区分语义错配与几何错误，且依赖生成器内部信息，导致验证不可泛化，无法有效识别错误掩码",
+  "kind": "新方法",
+  "hook": "验证靠语义一致，不靠置信度",
   "how": [
    {
-    "h": "图像处理",
-    "d": "使用图像、参考表达和候选掩码来估计掩码的IOU，而不访问生成器的内部表示或置信分数"
+    "h": "输入构建",
+    "d": "输入图像I、参考表达T和候选掩码M，构成多模态输入，用于训练审计器预测掩码质量"
    },
    {
-    "h": "模型训练",
-    "d": "在实际分割模型输出上训练任务特定的7B审计器，其性能优于原生置信分数、学习基线和作为零样本IOU裁判的通用MLLM"
+    "h": "质量建模",
+    "d": "定义掩码真实质量为与真实掩码的交并比，审计器学习仅从输入中预测该质量，不依赖生成器内部状态"
    },
    {
-    "h": "信号提供",
-    "d": "通过提供从原始骨干语言条件注意力中提取的接地信号，进一步提高验证"
+    "h": "语言信号注入",
+    "d": "显式加入原始骨干网络的语言条件注意力输出PMass，增强审计器对语义一致性的感知能力"
+   },
+   {
+    "h": "泛化训练",
+    "d": "在单一分割模型输出上训练审计器，使其无需重新训练即可适应不同生成器和复杂表达"
    }
   ],
   "proof": [
    {
-    "h": "SAM3-I",
-    "d": "在10,834个SAM3-I预测中，审计器的召回率为0.964，特异性为0.774，宏观F1为0.870"
+    "h": "RefCOCO val",
+    "d": "在RefCOCO val上达到0.870的宏F1，优于所有基线，包括Gemma-4-26B-A4B，提升至少0.18，说明验证能力更强"
    },
    {
-    "h": "X-SAM",
-    "d": "在RefCOCO val上的X-SAM掩码上，审计器的宏观F1为0.741，优于最强基线0.666"
+    "h": "X-SAM/RefCOCO",
+    "d": "在X-SAM掩码上泛化表现达0.741，优于自身置信度0.666，证明审计器可跨生成器迁移"
+   },
+   {
+    "h": "SAM3-I/RefCOCO",
+    "d": "加入PMass后宏F1从0.870提升至0.907，表明语言信号显著增强语义一致性判断"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Tool-calling agents rely on visual models to connect language instructions with the objects and geometry of a scene. In systems such as SpatialClaw, segmentation masks support subsequent spatial measurements and action decisions; language-grounded masks also guide robotic manipulation. An incorrect mask can therefore compromise downstream reasoning even when the agent’s overall plan is sensible. Reliable tool use requires the agent to decide whether a returned mask is accurate enough to pass to the next step, or should be rejected and another prediction requested. How can an agent make this decision without access to the ground-truth mask?",

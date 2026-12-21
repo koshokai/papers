@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "hallucination mitiga",
-  "core": "基于奖励模型的幻觉分类器，用于有效减少 LVLM 的幻觉",
-  "gain": "我们的方法在 MMHalBench 上将 LLaVA-1.5-7B 的幻觉率从 50.8% 降低到 25.4%",
-  "kind": "分析研究"
+  "task": "幻觉抑制",
+  "core": "基于在线数据的幻觉抑制方法，通过训练幻觉分类器获取干净的偏好数据，并设计迭代DPO算法结合动态样本重加权，将on-policy数据用于模型对齐",
+  "gain": "LLaVA-1.5-7B的幻觉率下降50.8%，表明on-policy数据显著提升幻觉抑制效果",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we first analyze the data generation process in LVLM hallucination mitigation and affirm that on-policy data significantly outperforms off-policy data, which thus calls for efficient and reliable preference annotation of on-policy data."
@@ -70,39 +70,39 @@
  },
  "aid": "2512.00706",
  "story": {
-  "task": "hallucination mitiga",
-  "what": "基于奖励模型的幻觉分类器，用于有效减少 LVLM 的幻觉",
-  "claim": "作者认为幻觉分类器能有效减少 LVLM 的幻觉",
-  "prior": "现有方法主要通过训练奖励模型来标注幻觉",
-  "gap": "现有方法引入额外幻觉，导致模型幻觉模式增强",
-  "kind": "分析研究",
-  "hook": "提出幻觉分类器有效减少 LVLM 的幻觉",
+  "task": "幻觉抑制",
+  "what": "基于在线数据的幻觉抑制方法，通过训练幻觉分类器获取干净的偏好数据，并设计迭代DPO算法结合动态样本重加权，将on-policy数据用于模型对齐",
+  "claim": "作者认为幻觉抑制的关键瓶颈在于训练数据中存在额外幻觉，而on-policy数据因生成过程可控，能更真实反映模型行为",
+  "prior": "前人多采用off-policy方式生成偏好数据，使用外部模型生成响应后由专家模型打分，或直接注入控制幻觉构造负样本，导致数据中包含虚假幻觉",
+  "gap": "off-policy数据因依赖外部模型生成，易引入额外幻觉，污染训练样本；on-policy数据虽更真实但缺乏可靠标注，导致训练数据质量不稳",
+  "kind": "新方法",
+  "hook": "on-policy数据更真实，幻觉更可控",
   "how": [
    {
-    "h": "分类器训练",
-    "d": "训练一个幻觉分类器，生成二元标注，保证后续对齐时使用干净样本"
+    "h": "训练幻觉分类器",
+    "d": "使用LLaVA-1.5-7B生成的响应，仅用8.4K条由DeepSeek-V3标注的数据训练二分类幻觉检测器，输出干净的正负样本对"
    },
    {
-    "h": "迭代优化",
-    "d": "设计一个迭代的直接偏好优化算法，采用动态样本重加权方案"
-   },
-   {
-    "h": "数据重加权",
-    "d": "采用动态样本重加权方案，进一步利用 on-policy 数据的潜力"
+    "h": "迭代DPO优化",
+    "d": "采用动态样本重加权的迭代DPO算法，在每轮训练中根据幻觉分类器输出调整样本权重，增强对真实幻觉样本的惩罚"
    }
   ],
   "proof": [
    {
     "h": "MMHalBench",
-    "d": "我们的方法在 MMHalBench 上将 LLaVA-1.5-7B 的幻觉率从 50.8% 降低到 25.4%"
+    "d": "LLaVA-1.5-7B的幻觉率下降50.8%，表明on-policy数据显著提升幻觉抑制效果"
    },
    {
     "h": "Object HalBench",
-    "d": "我们的方法在 Object HalBench 上将幻觉率从 79.5% 降低到 20.0%"
+    "d": "13B模型在CHAIRs和CHAIRi上分别达到11.33和2.56，远超现有方法，说明模型在真实场景下更可靠"
+   },
+   {
+    "h": "幻觉分类器",
+    "d": "仅用8.4K条响应训练的7B分类器表现优于其他方法，证明其在低数据量下也能提供高质量标注"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The powerful language generation capabilities of pretrained large language models (LLMs) motivates recent advancements of large vision-language models (LVLMs). However, despite the enhanced capacity empowered by LLMs, current LVLMs are still prone to generating responses that contradict with the reference image. This phenomenon, known as hallucination, greatly compromises the generation quality of LVLMs.",

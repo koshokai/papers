@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言代理对抗净化",
-  "core": "针对视觉语言代理的对抗净化方法，处理多元素的原分辨率输入",
-  "gain": "DC在文本VQA中的清洁成本从4.0提升至35.7点，表明了输入缩放的重要性",
+  "task": "对抗净化",
+  "core": "AgenticPure 在原生分辨率下运行，针对多元素输入的视觉语言代理进行净化，通过与代理决策直接对齐的方式，评估扩散净化器在真实场景中的表现",
+  "gain": "Divide-and-Conquer净化器在原生分辨率下清洁成本从4.0升至35.7点，说明缩放输入会显著增加清洁成本",
   "kind": "分析研究"
  },
  "about": {
@@ -70,39 +70,47 @@
  },
  "aid": "2611.34181",
  "story": {
-  "task": "视觉语言代理对抗净化",
-  "what": "针对视觉语言代理的对抗净化方法，处理多元素的原分辨率输入",
-  "claim": "作者认为对抗净化应针对代理的输入分辨率进行",
-  "prior": "现有防御方法仅在固定分辨率下评估，未针对代理的多元素原分辨率输入",
-  "gap": "现有方法在代理的多元素原分辨率输入上表现不佳，且未考虑输入的全局噪声",
+  "task": "对抗净化",
+  "what": "AgenticPure 在原生分辨率下运行，针对多元素输入的视觉语言代理进行净化，通过与代理决策直接对齐的方式，评估扩散净化器在真实场景中的表现",
+  "claim": "作者认为将代理输入视为分类器输入是一种误导，这种假设导致了净化器设计与评估的偏差",
+  "prior": "前人使用固定分辨率输入，将扩散净化器设计在分类器输入上，如DiffPure设置全局噪声水平，Divide-and-Conquer（DC）和SSNI从输入估计掩码或噪声水平",
+  "gap": "现有净化器在代理输入上评估缺失，且基于分类器输入假设，导致清洁成本和鲁棒性被错误衡量，无法反映真实代理场景下的防御能力",
   "kind": "分析研究",
-  "hook": "代理输入的全局噪声水平决定其鲁棒性",
+  "hook": "原生分辨率才是真实战场",
   "how": [
    {
-    "h": "输入缩放",
-    "d": "将输入缩放到与扩散模型分辨率相同的大小，DC的文本VQA清洁成本从4.0提升至35.7点"
+    "h": "原生输入",
+    "d": "输入保持原始分辨率，如960×540的网页渲染图，代理在该分辨率下直接读取并做决策"
    },
    {
-    "h": "攻击适应",
-    "d": "在网页商店中，DC在对抗加固的扰动下保持85.0%的灰色盒式鲁棒准确性，而相同清洁成本的输入变换最多保持40.0%的鲁棒性"
+    "h": "代理决策对齐",
+    "d": "净化器在代理决策层面运行，确保净化过程与代理实际输入一致，而非缩放至扩散模型分辨率"
    },
    {
-    "h": "噪声估计",
-    "d": "输入估计的遮罩和噪声水平对全局噪声水平的鲁棒性没有贡献"
+    "h": "灰盒攻击模拟",
+    "d": "攻击者知晓代理模型结构但不知净化器细节，通过网页内容微调生成对抗扰动，测试净化器鲁棒性"
+   },
+   {
+    "h": "清洁成本匹配",
+    "d": "所有净化器在相同清洁成本下对比，确保比较公平，避免因成本差异导致误判"
    }
   ],
   "proof": [
    {
     "h": "TextVQA",
-    "d": "DC在文本VQA中的清洁成本从4.0提升至35.7点，表明了输入缩放的重要性"
+    "d": "Divide-and-Conquer净化器在原生分辨率下清洁成本从4.0升至35.7点，说明缩放输入会显著增加清洁成本"
    },
    {
-    "h": "网页商店",
-    "d": "DC在网页商店中的灰色盒式鲁棒准确性保持85.0%，证明了输入缩放的必要性"
+    "h": "PRAC",
+    "d": "在网页商店场景中，DC净化器保持85.0%的灰盒鲁棒准确率，而廉价输入变换仅维持最多40.0%，说明鲁棒性来自全局噪声水平"
+   },
+   {
+    "h": "held-out set",
+    "d": "在独立验证集上结果一致，表明发现具有泛化性，不依赖特定训练集"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) now drive agents that read a screenshot or a photograph at its native resolution and act on it, for example by choosing a product on a rendered web page. Third parties supply much of this content, and an adversarial perturbation of one image on the page can change the action. Any content provider can craft such a perturbation on the open model behind the agent, so a plug-in purifier that cleans the input before the agent reads it is the natural first line of defense.",

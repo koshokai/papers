@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "长时机器人操作",
-  "core": "RoboMemo 结合了记忆维护和政策执行，解决了长时操作中任务相关变化的识别和利用问题",
-  "gain": "60.13% 成功率，优于最强方法 T2Mem 和 MemER",
-  "kind": "分析研究"
+  "task": "长时程视觉语言动作规划",
+  "core": "RoboMemo通过语义引导的在线记忆框架，结合策略执行动态判断何时更新记忆，并将记忆与视觉证据联合推理生成子目标和关键帧",
+  "gain": "在16个任务中平均成功率达60.13%，优于T2Mem的56.83%和MemER的42.38%，在9个任务上取得最高得分",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce RoboMemo, a semantic-guided online memory framework that couples memory maintenance with policy execution."
@@ -62,35 +62,47 @@
  "limits": [],
  "aid": "2612.14388",
  "story": {
-  "task": "长时机器人操作",
-  "what": "RoboMemo 结合了记忆维护和政策执行，解决了长时操作中任务相关变化的识别和利用问题",
-  "claim": "作者认为RoboMemo 提供了一种有效的方法来管理并利用长期记忆，以支持后续操作",
-  "prior": "现有的记忆增强策略通常在每个执行步骤后提供反馈，或者定期更新交互历史",
-  "gap": "当前方法在时间上固有的挑战，即任务相关变化在时间上持续存在，而这些变化可能在更新之间被错过",
-  "kind": "分析研究",
-  "hook": "结合记忆和执行的长时机器人操作记忆框架",
+  "task": "长时程视觉语言动作规划",
+  "what": "RoboMemo通过语义引导的在线记忆框架，结合策略执行动态判断何时更新记忆，并将记忆与视觉证据联合推理生成子目标和关键帧",
+  "claim": "作者认为大多数动作仅移动机器人，真正需要记忆的是引发任务相关变化的少数动作",
+  "prior": "T2Mem通过周期性记忆更新采样历史，MemER和EventVLA依赖固定时间间隔或视觉锚点进行记忆维护，方法缺乏对任务进展的感知",
+  "gap": "前人方法要么更新频率固定、无法感知任务进展，要么仅记录动作而忽略语义变化，导致关键信息遗漏",
+  "kind": "新方法",
+  "hook": "多数动作不记，只记真正改变任务的",
   "how": [
    {
-    "h": "状态头",
-    "d": "使用计划动作预测任务相关过渡"
+    "h": "状态预测",
+    "d": "轻量级Status Head基于当前和前序动作块预测任务相关状态变化可能出现的时间窗口"
    },
    {
-    "h": "执行控制器",
-    "d": "收集执行过程中视觉证据"
+    "h": "证据收集",
+    "d": "执行控制器在动作执行过程中实时采集视觉证据，定位与预测窗口对应的证据片段"
    },
    {
-    "h": "冻结视觉语言模型",
-    "d": "根据收集的证据更新记忆，形成短期子目标和关键帧"
+    "h": "语义更新",
+    "d": "冻结的多模态写入器根据收集到的证据判断是否发生语义变化，并相应添加、修改或删除记忆项"
+   },
+   {
+    "h": "记忆利用",
+    "d": "保留的记忆与局部视觉证据联合推理，生成短时程子目标和任务相关的视觉关键帧，作为后续策略的输入条件"
    }
   ],
   "proof": [
    {
     "h": "RoboMME",
-    "d": "60.13% 成功率，优于最强方法 T2Mem 和 MemER"
+    "d": "在16个任务中平均成功率达60.13%，优于T2Mem的56.83%和MemER的42.38%，在9个任务上取得最高得分"
+   },
+   {
+    "h": "Permanence",
+    "d": "平均成功率达73.00%，显著高于T2Mem的49.17%，表明在持久性任务中更有效捕捉关键状态变化"
+   },
+   {
+    "h": "Reference",
+    "d": "成功率达59.50%，优于T2Mem的38.67%，说明在目标追踪类任务中能更好维持语义一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robot manipulation has rapidly progressed from single-skill behaviors toward instruction-following systems, most recently embodied by vision-language-action (VLA) policies. Built upon pretrained vision-language models (VLMs) and large demonstration datasets, VLA policies map visual observations and language instructions to robot actions. However, they largely assume that the information required for action is available in the current observation and instruction. Long-horizon manipulation violates this Markovian assumption: a robot may need to count completed repetitions, remember an object observed earlier, track a target after it becomes occluded, or recall whether a prerequisite step has been completed. As demonstrated by RoboMME, without mechanisms for retaining and recalling such temporally persistent information, even strong VLA policies fail on long-horizon, history-dependent manipulation.",

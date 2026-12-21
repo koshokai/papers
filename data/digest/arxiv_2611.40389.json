@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉决策",
-  "core": "从预训练的多模态大语言模型中提取独立的决策电路",
-  "gain": "16个决策每张图片，加速语言模型推理10.9倍，加速端到端推理2.7倍",
-  "kind": "分析研究"
+  "task": "视觉决策执行",
+  "core": "从多模态大语言模型中提取独立的视觉决策电路，通过token角色选择和图像干预信号保留关键更新，将语言模型FLOPs减少至4.1–42.2%",
+  "gain": "在16个决策场景下，语言模型推理加速达10.9倍，端到端推理加速达2.7倍，说明电路显著降低了语言模型计算负担",
+  "kind": "新方法"
  },
  "about": {
   "en": "Multimodal large language models (MLLMs) typically execute their full computation even for discrete visual decisions."
@@ -67,35 +67,43 @@
  ],
  "aid": "2611.40389",
  "story": {
-  "task": "视觉决策",
-  "what": "从预训练的多模态大语言模型中提取独立的决策电路",
-  "claim": "作者认为提取的电路能够有效再现模型的视觉决策",
-  "prior": "前人通常通过全计算来执行视觉决策",
-  "gap": "前人全计算的模型在执行视觉决策时，计算量过大",
-  "kind": "分析研究",
-  "hook": "提取的电路能有效再现视觉决策且计算量大幅减少",
+  "task": "视觉决策执行",
+  "what": "从多模态大语言模型中提取独立的视觉决策电路，通过token角色选择和图像干预信号保留关键更新，将语言模型FLOPs减少至4.1–42.2%",
+  "claim": "作者认为，多模态大语言模型在处理离散视觉决策时，并非需要完整计算，其决策可由特定token角色和图像依赖的局部计算结构充分还原",
+  "prior": "前人通过模型剪枝或电路提取方法尝试简化计算，但多依赖权重更新或全局剪枝，难以保证决策保真度与结构可解释性",
+  "gap": "前人方法在保留决策保真度的同时，无法精准定位token角色与计算深度的关联，且缺乏对图像依赖决策的显式建模，导致提取电路的可执行性和可解释性不足",
+  "kind": "新方法",
+  "hook": "视觉决策无需完整计算",
   "how": [
    {
-    "h": "选择",
-    "d": "根据token角色选择计算，保持模型权重不变"
-   },
-   {
-    "h": "平均去除",
-    "d": "使用预计算的角色平均值去除更新"
+    "h": "角色选择",
+    "d": "按token角色（如问题头、读取头）划分，通过角色门控保留关键注意力和MLP更新，利用预计算的均值进行均值消融，筛选出对决策贡献显著的更新"
    },
    {
     "h": "图像干预",
-    "d": "使用模型对图像干预的响应作为学习信号"
+    "d": "使用原始模型对图像干预的响应作为学习信号，指导电路中图像到图像的读取路径选择，确保提取的电路能响应真实视觉变化"
+   },
+   {
+    "h": "电路验证",
+    "d": "通过对比原始模型在相同任务上的输出，验证提取电路在决策保真度上的表现，确保其能准确复现视觉决策结果"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-8B",
-    "d": "16个决策每张图片，加速语言模型推理10.9倍，加速端到端推理2.7倍"
+    "d": "在16个决策场景下，语言模型推理加速达10.9倍，端到端推理加速达2.7倍，说明电路显著降低了语言模型计算负担"
+   },
+   {
+    "h": "Qwen3-VL-8B",
+    "d": "在ε=0.25时，峰值GPU内存减少38–69%，表明电路不仅加速推理，也优化了硬件资源占用"
+   },
+   {
+    "h": "Qwen3-VL-8B",
+    "d": "应用分析中学习的读门到执行阶段，可进一步减少7–14%的语言模型推理时间，说明读取路径可被有效跳过"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Many visual tasks, including object existence, attribute recognition and relation recognition, can be solved as discrete decisions without generating textual descriptions. Yet multimodal large language models (MLLMs) typically execute their full computation even for these decisions. How much of the original model’s computation suffices to reproduce its visual decisions, and how is that computation distributed across token roles and layers? We extract computational subgraphs underlying visual decisions as standalone circuits, connecting analysis of their internal structure with inference acceleration .",

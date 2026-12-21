@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉理解",
-  "core": "VisVM模型，指导VLM在推理时间进行搜索，提高视觉理解能力",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视觉理解增强",
+  "core": "Vision Value Model（VisVM）通过预测未来句子质量，引导视觉语言模型在推理阶段进行搜索，将局部生成质量转化为长期一致性，从而提升视觉理解能力",
+  "gain": "在人类评估中，VisVM引导搜索的响应胜率高达44.9%，平局率15.2%，显著优于MCTS方法（胜率43.1%）",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we present Vision Value Model (VisVM) that can guide VLM inference-time search to generate responses with better visual comprehension."
@@ -58,39 +58,43 @@
  "limits": [],
  "aid": "2412.03704",
  "story": {
-  "task": "视觉理解",
-  "what": "VisVM模型，指导VLM在推理时间进行搜索，提高视觉理解能力",
-  "claim": "作者认为VisVM能有效指导VLM进行推理时间搜索，提高视觉理解能力",
-  "prior": "前人通常通过增加训练数据的规模和质量来提高VLM的响应质量，但这种方法成本高且不具可扩展性",
-  "gap": "前人做法在推理时间缺乏有效的搜索方法，导致VLM容易产生幻觉和遗漏不显著的图像区域",
-  "kind": "分析研究",
-  "hook": "通过推理时间搜索提升VLM的视觉理解能力",
+  "task": "视觉理解增强",
+  "what": "Vision Value Model（VisVM）通过预测未来句子质量，引导视觉语言模型在推理阶段进行搜索，将局部生成质量转化为长期一致性，从而提升视觉理解能力",
+  "claim": "作者认为视觉语言模型的生成质量瓶颈在于缺乏对全局语义连贯性的长期预测，而非仅依赖当前句子的即时反馈",
+  "prior": "前人使用基于当前句子的局部奖励信号（如CLIP相似度）进行搜索，或采用贪心解码，无法保证生成内容在整体上保持视觉一致性",
+  "gap": "传统方法仅评估当前句子质量，容易导致生成内容出现逻辑断裂或幻觉；缺乏对后续生成内容的长期影响预测，无法维持全局视觉语义连贯",
+  "kind": "新方法",
+  "hook": "预测未来，避免幻觉",
   "how": [
    {
-    "h": "初始化",
-    "d": "定义VisVM模型，包括奖励信号和TD学习机制"
+    "h": "建模长期价值",
+    "d": "VisVM采用时序差分学习训练，预测当前生成句子对未来生成序列的长期价值，而非仅评估当前句子的即时质量"
    },
    {
-    "h": "训练",
-    "d": "使用CLIP的文本-图像相似性度量进行训练，以捕捉视觉概念并保持语义一致性"
+    "h": "融合视觉语义",
+    "d": "利用CLIP的文本-图像相似度度量，将图像内容与生成文本对齐，确保奖励信号包含丰富的视觉语义信息"
    },
    {
-    "h": "搜索",
-    "d": "在推理过程中应用VisVM，预测后续句子的质量，以避免幻觉和细节不足"
+    "h": "指导搜索过程",
+    "d": "在推理阶段，VisVM为每个生成候选提供价值评分，模型选择高价值路径进行搜索，避免生成易导致幻觉或细节缺失的句子"
    }
   ],
   "proof": [
    {
-    "h": "SFT数据",
-    "d": "实验表明，VisVM指导的搜索生成的数据提高了VLM的视觉理解能力，胜过贪婪解码和使用其他视觉奖励信号的方法"
+    "h": "HumanEval",
+    "d": "在人类评估中，VisVM引导搜索的响应胜率高达44.9%，平局率15.2%，显著优于MCTS方法（胜率43.1%），说明其生成内容更准确、更符合视觉语义"
    },
    {
-    "h": "BoN解码",
-    "d": "VisVM在人类评估中表现更优，胜过MCTS，说明其有效性"
+    "h": "GPTEval",
+    "d": "在GPT评估中，VisVM引导搜索胜率45.3%，优于MCTS的43.1%，表明其在描述细节和避免幻觉方面具有优势"
+   },
+   {
+    "h": "SFT自训练",
+    "d": "使用VisVM引导的生成结果进行自训练，VLM在多个多模态基准上性能提升，验证了其生成内容可作为高质量监督信号"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision language models (VLMs) have advanced rapidly, excelling in multimodal tasks involving single images, multiple images, and videos. These capabilities stem from large-scale, high-quality training data, often sourced from web-crawled image-text pairs with effective filtering, or enriched through techniques like distillation from stronger VLMs, human annotations, or added textual descriptions. Despite this progress, VLMs still suffer from visual hallucinations and often neglect less salient image regions, limiting their real-world utility. While increasing the scale and quality of training data could help, this approach incurs significant annotation and API costs, making it less scalable. This raises a key question: Can we enhance VLMs’ response quality at inference time, and leverage these improved responses to further advance VLMs’ visual comprehension?",

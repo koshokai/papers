@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言任务",
-  "core": "VFlowOpt框架，用于减少LMM中的冗余视觉令牌，同时保留关键视觉信息",
-  "gain": "在50%保留率下，VFlowOpt保持99.9%的原始性能，比第二好的方法高出1.0%",
+  "task": "视觉token剪枝",
+  "core": "VFlowOpt通过注意力相关性与patch级熵计算视觉token重要性地图，结合递进剪枝与回收机制，将冗余视觉token减少90%并保持性能",
+  "gain": "在50%保留率下性能达99.9%，优于第二优方法1.0%；在10%保留率下保留85.5%原性能，领先3.3%",
   "kind": "新方法"
  },
  "about": {
@@ -65,39 +65,39 @@
  },
  "aid": "2508.05211",
  "story": {
-  "task": "视觉语言任务",
-  "what": "VFlowOpt框架，用于减少LMM中的冗余视觉令牌，同时保留关键视觉信息",
-  "claim": "作者认为VFlowOpt能够通过优化视觉信息流，实现对不同LMM的定制化剪枝策略",
-  "prior": "前人通常使用基于注意力得分的重要性映射来评估视觉令牌的重要性，并在视觉令牌或视觉-语言令牌之间进行剪枝",
-  "gap": "前人的剪枝方法往往导致性能下降，且剪枝策略过于简单",
+  "task": "视觉token剪枝",
+  "what": "VFlowOpt通过注意力相关性与patch级熵计算视觉token重要性地图，结合递进剪枝与回收机制，将冗余视觉token减少90%并保持性能",
+  "claim": "作者认为视觉信息流的连续性比单一注意力重要性更关键，剪枝应以最小化信息流差异为目标",
+  "prior": "前人使用基于注意力的视觉token重要性地图进行单阶段或多阶段剪枝，采用固定剪枝比例和启发式策略，缺乏对模型特性的适配",
+  "gap": "传统剪枝方法因忽略信息流连续性，导致剪枝后信息丢失严重，且策略统一无法适配不同LMMs的结构特性",
   "kind": "新方法",
-  "hook": "通过优化视觉信息流，VFlowOpt实现定制化剪枝策略",
+  "hook": "剪枝靠信息流，不是注意力",
   "how": [
    {
-    "h": "计算重要性映射",
-    "d": "基于注意力得分和像素熵计算图像令牌的重要性映射"
+    "h": "计算重要性地图",
+    "d": "基于视觉token的注意力上下文相关性和patch级信息熵，构建融合注意力与熵的视觉token重要性地图"
    },
    {
-    "h": "决定保留或剪枝",
-    "d": "根据重要性映射决定保留或剪枝视觉令牌，并将剪枝后的令牌作为循环令牌"
+    "h": "递进剪枝与回收",
+    "d": "按设定比例逐步剪枝，将被剪枝的token作为回收token重新注入后续阶段，避免关键信息丢失"
    },
    {
-    "h": "信息流引导剪枝",
-    "d": "将最后一个视觉-语言令牌视为文本-视觉交互的代表信号，以最小化剪枝前后令牌表示之间的差异"
+    "h": "信息流引导优化",
+    "d": "以LMM中最后一个token为文本-视觉交互的代表性信号，通过最小化剪枝前后信息流差异，优化剪枝超参数"
    }
   ],
   "proof": [
    {
-    "h": "50%保留率",
-    "d": "在50%保留率下，VFlowOpt保持99.9%的原始性能，比第二好的方法高出1.0%"
+    "h": "LLaVA-1.5",
+    "d": "在50%保留率下性能达99.9%，优于第二优方法1.0%；在10%保留率下保留85.5%原性能，领先3.3%"
    },
    {
-    "h": "10%保留率",
-    "d": "在10%保留率下，VFlowOpt保持85.5%的原始性能，比第二好的方法高出3.3%"
+    "h": "LLaVA-OneVision-7B",
+    "d": "50%剪枝时KV-Cache减少49.5%，推理速度提升1.8倍，性能提升0.7%；75%剪枝时KV-Cache减少74.2%，推理提速3.1倍，性能仅下降0.7%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Multimodal Models (LMMs) have attained remarkable performance in tasks such as visual question answering and multimodal reasoning, making them indispensable for applications like autonomous driving and robotics. To capture fine-grained visual details, modern LMMs treat images as token sequences, with models such as LLaVA-1.5 processing hundreds of tokens and LLaVA-OneVision handling up to several thousand tokens. Nonetheless, the increasing quantity of visual tokens significantly magnifies computational cost, memory usage, and inference time, creating a critical bottleneck for LMM deployment, particularly in resource-constrained environments or latency-sensitive scenarios.",

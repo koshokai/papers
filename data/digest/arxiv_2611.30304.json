@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型定位",
-  "core": "PinGround将VLM定位转换为并行查询，无需架构更改",
-  "gain": "在匹配模式下，GA-DLM比PinGround慢2.6 F1，但速度快8.8倍",
-  "kind": "分析研究"
+  "task": "视觉-语言模型并行定位",
+  "core": "PinGround为每个查询添加一个空间锚点，通过局部邻近匹配确定实例，将原本顺序生成的实例转换为独立并行解码的查询",
+  "gain": "F1比顺序解码低2.6，但速度提升达8.8倍，说明在密集场景下并行解码显著降低延迟且精度损失可控",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose PinGround, which writes a single point into each query as a spatial anchor and asks for the matching instance nearest to that point within a local radius, or None."
@@ -79,35 +79,47 @@
  },
  "aid": "2611.30304",
  "story": {
-  "task": "视觉语言模型定位",
-  "what": "PinGround将VLM定位转换为并行查询，无需架构更改",
-  "claim": "作者认为VLM无需逐个生成查询中的框",
-  "prior": "现有方法逐个生成查询中的框",
-  "gap": "逐个生成查询中的框导致生成时间随实例数量线性增长",
-  "kind": "分析研究",
-  "hook": "用一个点代替逐个生成查询中的框",
+  "task": "视觉-语言模型并行定位",
+  "what": "PinGround为每个查询添加一个空间锚点，通过局部邻近匹配确定实例，将原本顺序生成的实例转换为独立并行解码的查询",
+  "claim": "作者认为实例之间无序且无依赖，真正限制性能的是解码顺序带来的计算膨胀，而非语义理解能力",
+  "prior": "前人采用顺序解码方式，如LA-SFT和Grounding DINO，将所有实例按序列生成，导致解码步数随实例数量线性增长",
+  "gap": "顺序解码在密集场景下计算开销剧增，且无法利用实例间的无序性；并行解码因信息隔离导致实例重复或遗漏，前人未解决如何在并行中保持准确性和一致性",
+  "kind": "新方法",
+  "hook": "一个点锚，解决所有实例的并行定位",
   "how": [
    {
-    "h": "点锚",
-    "d": "每个查询写入一个点作为空间锚点，模型根据局部半径内最近的实例进行匹配"
+    "h": "添加空间锚点",
+    "d": "为每个查询生成一个点锚，要求模型在局部半径内找到最邻近的实例，或返回None，形成独立的锚定查询"
    },
    {
-    "h": "并行解码",
-    "d": "将查询作为前缀树中的叶子并行解码，共享图像和查询信息"
+    "h": "构建前缀树结构",
+    "d": "所有锚定查询作为前缀树的叶子节点并行解码，共享图像和查询，仅在解码时改变提示和注意力掩码"
    },
    {
-    "h": "强化学习",
-    "d": "使用集级别强化学习优化F1分数"
+    "h": "粗到精优化",
+    "d": "仅对检测到实例的区域进行区域级细化，避免冗余计算，提升定位精度"
+   },
+   {
+    "h": "去重与强化学习",
+    "d": "通过实例去重确保每个实例仅生成一个框，结合集合级强化学习优化整体F1分数"
    }
   ],
   "proof": [
    {
+    "h": "Dense200",
+    "d": "F1比顺序解码低2.6，但速度提升达8.8倍，说明在密集场景下并行解码显著降低延迟且精度损失可控"
+   },
+   {
+    "h": "VisDrone",
+    "d": "在该布局检测基准上速度提升3.4倍，精度提升7.3点，表明并行策略在复杂场景中更高效"
+   },
+   {
     "h": "GA-DLM",
-    "d": "在匹配模式下，GA-DLM比PinGround慢2.6 F1，但速度快8.8倍"
+    "d": "PinGround比GA-DLM快1.2到1.4倍，且精度提升2.0至6.3点，证明其在实际部署中具备更强性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Computer vision is moving from task-specific models toward unified models that solve many tasks through one interface. Vision-language models (VLMs) bring this trend to localization. Given an image and a text query, a single VLM returns the boxes of objects, text lines, layout regions or the referent of a free-form expression, writing each coordinate either as a number in ordinary text or as a dedicated coordinate token. Open-vocabulary detectors such as Grounding DINO also take text prompts and predict all boxes in parallel from a fixed set of object queries, but they encode the prompt with a relatively shallow text encoder such as BERT, which suits category names and short phrases but not complex descriptions. A VLM reads the query with a full language model, which makes it a strong candidate for a general-purpose localizer.",

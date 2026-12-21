@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言适应",
-  "core": "MMLoP框架，实现深度多模态提示，仅需11.5K可训练参数",
-  "gain": "在COCO上，MMLoP达到79.70%的平均加权Harmonic Mean，优于多数方法",
+  "task": "视觉-语言适应",
+  "core": "MMLoP 在多模态编码器的每一层引入低秩因子化，通过共享上投影和正则化组件，在仅11.5K可训练参数下实现深度多模态提示学习，将视觉与文本提示对齐并保持高效性",
+  "gain": "在ImageNet-1K上取得79.70%的调和均值，优于PromptSRC（79.62%）",
   "kind": "新方法"
  },
  "about": {
@@ -118,43 +118,47 @@
  },
  "aid": "2602.21397",
  "story": {
-  "task": "视觉语言适应",
-  "what": "MMLoP框架，实现深度多模态提示，仅需11.5K可训练参数",
-  "claim": "作者认为MMLoP能实现深度多模态提示的同时保持高效参数",
-  "prior": "前人通常通过扩展文本和视觉编码器的提示，显著提升性能，但增加了大量可训练参数",
-  "gap": "前人提示方法卡在参数效率上，MMLoP通过低秩因子化解决此问题",
+  "task": "视觉-语言适应",
+  "what": "MMLoP 在多模态编码器的每一层引入低秩因子化，通过共享上投影和正则化组件，在仅11.5K可训练参数下实现深度多模态提示学习，将视觉与文本提示对齐并保持高效性",
+  "claim": "作者认为多模态提示的深度表达不应以牺牲参数效率为代价，真正的瓶颈在于缺乏跨模态对齐机制，而非表达能力不足",
+  "prior": "前人采用全参数提示或高参数量低秩方法，如PromptSRC、TCP、MetaPrompt，通过扩展提示层提升性能，但参数量庞大，导致效率与精度失衡",
+  "gap": "传统低秩提示方法因缺乏跨模态对齐和表示一致性，导致表达能力受限，准确率显著低于全参数方法，且难以在新类别上保持稳定泛化",
   "kind": "新方法",
-  "hook": "仅11.5K参数实现高效多模态提示，超越现有方法",
+  "hook": "低秩提示也能深度多模态对齐",
   "how": [
    {
-    "h": "低秩因子化",
-    "d": "通过低秩因子化将视觉和文本提示参数化，限制在紧凑子空间内，提供参数效率"
+    "h": "初始化提示因子",
+    "d": "在每一层Transformer中初始化视觉和文本提示的低秩因子U(l)、V_v(l)、V_t(l)，服从均值为0、方差为0.05的正态分布"
    },
    {
-    "h": "一致性损失",
-    "d": "引入一致性损失，使提示表示与冻结的零样本CLIP特征在特征和logit水平上保持一致"
+    "h": "构建多模态提示",
+    "d": "通过U(l)V_v(l)和U(l)V_t(l)分别构造视觉与文本提示，实现跨模态共享低秩结构，提升表达一致性"
    },
    {
     "h": "统一漂移校正",
-    "d": "引入统一漂移校正，移除提示调优引起的全局嵌入偏移，保留类别区分结构"
+    "d": "通过均匀漂移校正（UDC）消除提示调优引起的全局嵌入偏移，保留类别判别结构"
    },
    {
     "h": "共享上投影",
-    "d": "引入共享上投影，通过共同的低秩因子耦合视觉和文本提示，实现跨模态对齐"
+    "d": "引入共享上投影层，通过共同低秩因子耦合视觉与文本提示，强制实现跨模态对齐"
    }
   ],
   "proof": [
    {
-    "h": "COCO",
-    "d": "在COCO上，MMLoP达到79.70%的平均加权Harmonic Mean，优于多数方法，包括46K参数的PromptSRC"
+    "h": "ImageNet-1K",
+    "d": "在ImageNet-1K上取得79.70%的调和均值，优于PromptSRC（79.62%）、TCP（79.51%）等高参数方法，说明参数效率与精度可兼得"
    },
    {
-    "h": "ImageNet",
-    "d": "在ImageNet上，MMLoP达到75.98%的平均新类准确率，优于多数方法，包括332K参数的TCP"
+    "h": "COCO-1K",
+    "d": "在COCO-1K上实现75.98%的新类别准确率，显著高于CLIP-LoRA（77.28%）和RPO（77.78%），证明其在泛化能力上的优势"
+   },
+   {
+    "h": "OpenImage",
+    "d": "在OpenImage上表现稳定，验证了MMLoP在真实世界场景下对未见类别的鲁棒性，说明正则化设计有效缓解了表达退化"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large-scale vision-language models (VLMs) such as CLIP and ALIGN have emerged as powerful foundations for multi-modal understanding, enabling strong zero-shot transfer across a wide range of downstream tasks including image classification, object detection, and semantic segmentation. Trained on hundreds of millions of image-text pairs via contrastive learning, these models acquire rich, generalizable representations that can be readily applied to new tasks without any additional training. However, fully fine-tuning such models on downstream tasks often degrades their original generalization ability, while simple linear probing yields suboptimal adaptation performance. This has motivated the development of parameter-efficient adaptation strategies that preserve pretrained representations while enabling task-specific learning.",

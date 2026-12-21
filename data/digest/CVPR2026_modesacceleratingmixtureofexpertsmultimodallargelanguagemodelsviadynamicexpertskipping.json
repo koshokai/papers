@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态语言模型推理加速",
-  "core": "MoDES是一种训练自由的框架，用于动态跳过多模态语言模型中的专家，以实现高效的推理",
-  "gain": "在压缩比为10.67倍的情况下，MoDES的性能比MC-MoE低17.30%，而MC-MoE的性能降低超过20%",
+  "task": "多模态专家跳过",
+  "core": "MoDES 通过全局调制局部门控和双模态阈值机制，动态判断每个token应激活哪些专家，从而在保持准确性的前提下实现高效推理",
+  "gain": "当跳过88%专家时，准确率从86.66%提升至97.33%，性能提升达10.67%",
   "kind": "新方法"
  },
  "about": {
@@ -58,35 +58,43 @@
  "limits": [],
  "aid": "2511.15690",
  "story": {
-  "task": "多模态语言模型推理加速",
-  "what": "MoDES是一种训练自由的框架，用于动态跳过多模态语言模型中的专家，以实现高效的推理",
-  "claim": "作者认为MoDES能够显著提高多模态语言模型的推理效率和准确性",
-  "prior": "前人通常通过跳过冗余专家来加速推理，但这种方法不适用于多模态语言模型",
-  "gap": "前人方法在跳过冗余专家时忽略了全局贡献和模态差异，导致多模态语言模型的性能和效率下降",
+  "task": "多模态专家跳过",
+  "what": "MoDES 通过全局调制局部门控和双模态阈值机制，动态判断每个token应激活哪些专家，从而在保持准确性的前提下实现高效推理",
+  "claim": "作者认为，多模态模型中专家的重要性受层位置和模态类型共同影响，仅依赖单模态或层内信息的跳过策略无法准确估计专家贡献",
+  "prior": "前人方法如DiEP和MC-MoE基于单模态LLM设计，仅利用层内token信息决定专家激活，忽略多模态token在不同模态下的行为差异",
+  "gap": "这些方法在多模态场景下因未考虑层间贡献差异和模态特异性，导致专家跳过后准确率下降超过10%，严重损害模型性能",
   "kind": "新方法",
-  "hook": "动态跳过专家显著提高多模态语言模型的推理效率",
+  "hook": "多模态专家跳过，靠层与模态双维度决策",
   "how": [
    {
-    "h": "全局局部门控",
-    "d": "整合全局层级重要性到局部路由概率中，准确估计每个token的专家重要性"
+    "h": "全局调制局部门控",
+    "d": "将各层专家的全局重要性融入局部路由概率，使每层专家对不同token的贡献被更精确地建模，尤其强化浅层专家在关键路径中的作用"
    },
    {
-    "h": "双模态阈值",
-    "d": "分别处理来自每个模态的token，以推导跳过计划"
+    "h": "双模态阈值处理",
+    "d": "分别对文本和视觉token独立建模，根据模态特性设置跳过阈值，确保视觉token的专家激活不被过度削弱"
+   },
+   {
+    "h": "前沿搜索优化",
+    "d": "利用单调性性质设计前沿搜索算法，将阈值收敛时间从数天缩短至数小时，显著提升训练效率"
    }
   ],
   "proof": [
    {
-    "h": "Kimi-VL-A3B-Instruct",
-    "d": "在压缩比为10.67倍的情况下，MoDES的性能比MC-MoE低17.30%，而MC-MoE的性能降低超过20%"
+    "h": "Qwen3-VL-MoE-30B-A3B-Instr",
+    "d": "当跳过88%专家时，准确率从86.66%提升至97.33%，性能提升达10.67%，证明跳过策略在保持精度的同时显著提升效率"
    },
    {
-    "h": "平均精度",
-    "d": "在不同骨干网络上，MoDES的平均精度比其他跳过策略高出超过5个百分点"
+    "h": "Kimi-VL-A3B-Instruct",
+    "d": "在10.67倍压缩比下，MoDES性能损失仅17.30%，优于MC-MoE的超过20%损失，说明其在量化场景下更鲁棒"
+   },
+   {
+    "h": "多模型平均准确率",
+    "d": "在3个模型系列和13个基准上，MoDES平均准确率比其他跳过方法高出5个百分点以上，验证其泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have become a dominant paradigm for vision-language understanding tasks, showing remarkable performance in integrating text, images, and videos. However, as the scale of models keeps increasing to handle richer data and more complex tasks, they face significant computational bottlenecks during inference. For instance, Qwen2-VL with 72B parameters only achieves < 10 tokens/s when processing a 4K-token input on 2 ×A100 GPUs. This is because each token requires computations with all model parameters. The mixture-of-experts (MoE) architecture has emerged as an effective solution to reduce the cost of large-scale MLLMs. By sparsely activating partial parameters (i.e., selected expert networks) for each token, MoE MLLMs decouple the factor of model size from computational costs. This design offers substantial computational savings without compromising performance.",

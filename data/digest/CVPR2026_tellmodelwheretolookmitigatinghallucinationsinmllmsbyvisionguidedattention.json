@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像描述",
-  "core": "Vision-Guided Attention (VGA)，一种训练自由的方法，用于指导视觉注意力",
-  "gain": "VGA在图像描述任务中表现最佳，总体幻觉率最低，F1分数相当",
-  "kind": "分析研究"
+  "task": "缓解MLLM幻觉",
+  "core": "通过视觉语义置信度构建精确视觉定位，利用该定位引导模型关注相关视觉区域，使模型在推理中更聚焦于实际内容",
+  "gain": "在CHAIR数据集上，VGA实现最低的幻觉率，同时保持与基线模型相当的F1分数，说明其在图像描述中有效抑制了错误输出",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this limitation, we propose Vision-Guided Attention (VGA), a training-free method that first constructs precise visual grounding by exploiting the semantic content of visual tokens, and then uses this grounding to guide the model’s focus toward relevant visual regions."
@@ -66,35 +66,43 @@
  },
  "aid": "2511.20032",
  "story": {
-  "task": "图像描述",
-  "what": "Vision-Guided Attention (VGA)，一种训练自由的方法，用于指导视觉注意力",
-  "claim": "作者认为，明确的视觉指导对增强MLLM的视觉理解能力至关重要",
-  "prior": "前人通常通过构建专门的训练数据集或设计专门的损失函数来缓解幻觉",
-  "gap": "前人方法依赖于视觉注意力本身的固有质量，而视觉注意力在准确定位关键视觉区域方面存在局限性",
-  "kind": "分析研究",
-  "hook": "明确的视觉指导显著提升MLLM的视觉理解能力",
+  "task": "缓解MLLM幻觉",
+  "what": "通过视觉语义置信度构建精确视觉定位，利用该定位引导模型关注相关视觉区域，使模型在推理中更聚焦于实际内容",
+  "claim": "作者认为视觉注意力的定位能力不足是幻觉的根本原因，而非模型对视觉特征的提取能力缺失",
+  "prior": "前人通过优化视觉注意力机制缓解幻觉，如使用专门损失函数或外部工具增强注意力，但这些方法依赖高质量注意力本身，且难以精准定位关键区域",
+  "gap": "前人方法因视觉注意力的固有定位能力有限，无法准确聚焦关键视觉区域，导致模型仍会生成与图像不符的输出，VGA通过视觉语义置信度实现精准定位，解决了这一问题",
+  "kind": "新方法",
+  "hook": "视觉语义置信度指导注意力",
   "how": [
    {
-    "h": "构建视觉基础",
-    "d": "利用视觉标记的语义特征构建精确的视觉基础"
+    "h": "构建视觉语义置信度",
+    "d": "利用视觉token的语义特征计算每个token的置信度，形成精确的视觉接地，用于后续注意力引导"
    },
    {
-    "h": "引导视觉注意力",
-    "d": "使用VSC生成的视觉基础来指导视觉注意力，使模型聚焦于最相关的视觉标记"
+    "h": "引导注意力聚焦",
+    "d": "将视觉语义置信度作为指导信号，调整注意力权重，使模型优先关注高置信度的视觉区域"
+   },
+   {
+    "h": "动态抑制已描述区域",
+    "d": "在图像描述过程中，当某区域已被描述后，自动抑制该区域的注意力，避免重复或错误生成"
    }
   ],
   "proof": [
    {
     "h": "CHAIR",
-    "d": "VGA在图像描述任务中表现最佳，总体幻觉率最低，F1分数相当"
+    "d": "在CHAIR数据集上，VGA实现最低的幻觉率，同时保持与基线模型相当的F1分数，说明其在图像描述中有效抑制了错误输出"
    },
    {
     "h": "AMBER",
-    "d": "VGA在AMBER任务中表现最佳，验证了VGA的有效性"
+    "d": "在AMBER数据集上，VGA取得最佳整体性能，验证了其在多场景幻觉检测中的有效性"
+   },
+   {
+    "h": "",
+    "d": "在无对象样本中，即使VSC接地存在Dice系数低于0.01的伪接地，模型仍达到88.5%的准确率，说明视觉接地对物体感知有持续正向作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) extend the capabilities of large language models (LLMs) into the visual domain, enabling tasks such as visual question answering and image captioning. However, their visual understanding remains limited, as they often exhibit hallucinations—producing outputs that contradict the actual visual content. This hallucination issue significantly affects the usability and reliability of MLLMs.",

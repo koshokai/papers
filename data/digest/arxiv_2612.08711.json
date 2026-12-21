@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "数控编程验证",
-  "core": "VerifyCAM框架在执行每个操作前进行验证，确保程序在机器上可行",
-  "gain": "验证了在ABC基准上的几何成功，IoU从0.941提高到0.995",
-  "kind": "分析研究"
+  "task": "3+2轴数控加工路径规划",
+  "core": "VerifyCAM在每个操作执行前模拟验证，仅当CIMCO仿真确认可行且改善零件形状时才将其纳入最终程序",
+  "gain": "在ABC-50数据集上，执行前验证使联合成功率从30%提升至52%，移除预览或保留门控后该提升消失",
+  "kind": "新方法"
  },
  "about": {
   "en": "To overcome these limitations, we propose VerifyCAM, a closed-loop agentic CAM framework that executes every setup before committing it."
@@ -79,35 +79,47 @@
  },
  "aid": "2612.08711",
  "story": {
-  "task": "数控编程验证",
-  "what": "VerifyCAM框架在执行每个操作前进行验证，确保程序在机器上可行",
-  "claim": "作者认为验证在执行前的程序可以提高执行成功率",
-  "prior": "传统CAM计划在后果未知时就决定切削方向、刀具和切削顺序",
-  "gap": "几何成功并不反映机器能否执行程序，因为接触夹具等不可见因素导致失败",
-  "kind": "分析研究",
-  "hook": "验证在执行前的程序提高了执行成功率",
+  "task": "3+2轴数控加工路径规划",
+  "what": "VerifyCAM在每个操作执行前模拟验证，仅当CIMCO仿真确认可行且改善零件形状时才将其纳入最终程序",
+  "claim": "作者认为真正决定可执行性的不是几何匹配度，而是实际机器运行中是否发生碰撞或接触",
+  "prior": "前人方法如CSGNet、ShapeAssembly和Text2CAD在规划阶段直接基于目标形状决策，不进行实际执行验证",
+  "gap": "前人方法仅依赖几何指标评估，无法检测真实机器中因夹具接触或过行程导致的不可行操作，导致高估可执行性",
+  "kind": "新方法",
+  "hook": "执行前验证，而非规划后提交",
   "how": [
    {
-    "h": "观察",
-    "d": "观察当前工件和剩余材料"
+    "h": "观察当前工件状态",
+    "d": "编码代理根据当前剩余材料状态和残余几何信息生成下一步操作方案"
    },
    {
-    "h": "提议",
-    "d": "提出下一个操作，由确定性CAM编译器生成G代码"
+    "h": "生成G代码",
+    "d": "确定性CAM编译器将操作方案转化为具体的G代码指令序列"
    },
    {
-    "h": "提交",
-    "d": "只有在CIMCO仿真验证可行且改进工件时，工件才被提交"
+    "h": "机器仿真验证",
+    "d": "在CIMCO仿真环境中使用真实工具、夹具和轴限模型对G代码进行运行验证，判断是否发生碰撞或过行程"
+   },
+   {
+    "h": "保留门控决策",
+    "d": "只有当仿真验证通过且当前操作改善了零件形状时，该操作才被正式纳入最终加工程序"
    }
   ],
   "proof": [
    {
-    "h": "Geo2Gcode",
-    "d": "验证了在ABC基准上的几何成功，IoU从0.941提高到0.995"
+    "h": "ABC",
+    "d": "在ABC-50数据集上，执行前验证使联合成功率从30%提升至52%，移除预览或保留门控后该提升消失"
+   },
+   {
+    "h": "ShapeNet",
+    "d": "在ShapeNet上，VerifyCAM在IoU、CD和NC指标上均优于现有学习型CAM方法，且使用真实工具时表现更稳定"
+   },
+   {
+    "h": "CIMCO审计",
+    "d": "机器仿真审计显示，大量学习型CAM方案在真实机器上会因夹具接触或过行程而失败，几何评分严重高估了可执行性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "CNC machining is the standard way to make functional metal and plastic parts, yet programming a CNC machine remains manual, expert work in computer-aided manufacturing (CAM) software. A target shape specifies what the machine should produce, not how, so a planner must choose from which direction to approach the part, which cutter can reach each surface, and how to sequence roughing and finishing. These choices are coupled through the evolving stock, since a setup that roughs one side changes which surfaces later cutters can reach, and a holder that clears the finished part may still hit the stock or the vise midway. Recovering a machining process from shape is therefore shape-program inference, as in CSGNet, ShapeAssembly, and Text2CAD, over a changing physical state, whose program must also be executable on a real machine.",

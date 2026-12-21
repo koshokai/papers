@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉在上下文中的学习",
-  "core": "TaskVICL使用目标VLM的冻结解码器状态来选择上下文中的演示",
-  "gain": "在Qwen上，Raw在所有分类任务中均超过基线，最高达到63.70，比最强基线高出3.30点",
-  "kind": "分析研究"
+  "task": "视觉上下文学习",
+  "core": "TaskVICL 利用目标 VLM 在生成答案前的解码器隐藏状态，作为检索演示的依据，将图像与任务联合编码为任务感知的处理签名",
+  "gain": "在 Qwen 上，Raw 达到 63.70 准确率，显著高于 RICES 变体的最高值 46.39",
+  "kind": "新方法"
  },
  "about": {
   "en": "The usefulness of an in-context demonstration for a vision-language model (VLM) depends on both the query image and the task posed about it."
@@ -61,39 +61,43 @@
  },
  "aid": "2611.28081",
  "story": {
-  "task": "视觉在上下文中的学习",
-  "what": "TaskVICL使用目标VLM的冻结解码器状态来选择上下文中的演示",
-  "claim": "作者认为目标VLM的内部状态可以直接用于任务感知的演示检索",
-  "prior": "现有检索器仅部分解决了这个问题，它们要么只考虑图像相似性，要么需要生成答案或外部编码",
-  "gap": "目标VLM的解码器状态在生成答案之前就已经计算完成，但现有方法通常在生成答案后才使用这些状态",
-  "kind": "分析研究",
-  "hook": "目标VLM的解码器状态直接用于检索上下文中的演示",
+  "task": "视觉上下文学习",
+  "what": "TaskVICL 利用目标 VLM 在生成答案前的解码器隐藏状态，作为检索演示的依据，将图像与任务联合编码为任务感知的处理签名",
+  "claim": "作者认为，目标模型自身在推理前的内部状态比图像相似性或任务文本相似性更能反映任务需求，是任务感知检索的自然基础",
+  "prior": "RICES 仅基于图像相似性检索，MMICES 引入任务文本相似性但实际退化为视觉相似性；GPT-MM 使用生成后的状态，CIRCLES 构造反事实上下文，DeTriever 需训练解码器状态变换",
+  "gap": "前人方法要么忽略任务差异，要么依赖生成后状态或额外训练，无法在不同任务下为同一图像提供适配的演示，导致检索结果不一致",
+  "kind": "新方法",
+  "hook": "同一图像，不同任务，不同演示",
   "how": [
    {
-    "h": "签名生成",
-    "d": "将每个图像和任务表示为任务条件处理签名，即所有解码器层的最终输入位置隐藏状态的集合"
+    "h": "构建任务签名",
+    "d": "将查询图像和任务文本输入冻结的 VLM，提取最终输入位置在所有解码层上的隐藏状态，形成任务条件化的处理签名"
    },
    {
-    "h": "状态平均",
-    "d": "对于分类任务，将对应层状态的余弦相似度平均值作为检索示例的特征"
+    "h": "状态相似性检索",
+    "d": "计算查询任务签名与历史演示任务签名之间的余弦相似度，按相似度排序，选择最匹配的演示作为检索结果"
    },
    {
-    "h": "模型训练",
-    "d": "将检索到的示例及其参考答案传递给同一VLM，以进行答案生成"
+    "h": "解码器状态投影",
+    "d": "引入轻量级共享投影层，将检索到的演示的隐藏状态映射到统一空间，提升分类任务的判别能力"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3-VL",
-    "d": "在Qwen上，Raw在所有分类任务中均超过基线，最高达到63.70，比最强基线高出3.30点"
+    "h": "Qwen",
+    "d": "在 Qwen 上，Raw 达到 63.70 准确率，显著高于 RICES 变体的最高值 46.39，说明任务感知检索有效提升分类性能"
    },
    {
-    "h": "InternVL3.5",
-    "d": "在InternVL3.5上，Raw在所有分类任务中均超过基线，最高达到60.75，比最强基线高出1.41点"
+    "h": "ScienceQA",
+    "d": "在 ScienceQA 上，Raw 达到 94.20，优于所有 RICES 基线，表明其在问答任务中能有效适应任务语义变化"
+   },
+   {
+    "h": "NICO++",
+    "d": "对同一图像，当问及物体或上下文时，Raw 检索到不同演示，且性能优于使用任务匹配演示的图像检索器，说明检索结果与任务强相关"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual in-context learning (ICL) lets a vision-language model (VLM) solve a task from a few demonstrations placed in its prompt, without updating its weights. Each demonstration pairs an image and a task with its answer, and the query supplies a new image and task (Fig. 1). Which demonstrations help depends on both parts: the same NICO++ image can be classified by its object or by its context, and the two questions call for different examples (Fig. 3).",

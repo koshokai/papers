@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D-LLM 接受",
-  "core": "3D-VCD 框架，用于减轻 3D-LLM 的幻觉问题",
-  "gain": "Yes-rate 从 99.81% 降至 75.15%，同时精度从 50.0% 提升至 62.2%",
+  "task": "3D hallucination",
+  "core": "3D-VCD在推理阶段生成3D场景图的负样本，通过语义和几何扰动（如交换类别标签或噪声位置坐标）构建对抗性上下文，将不被3D证据支持的预测概率抑制到更低水平",
+  "gain": "Yes-rate从99.9%降至75.1%，同时精度从50.0%提升至62.2%，说明模型显著减少了无依据的肯定回答",
   "kind": "新方法"
  },
  "about": {
@@ -71,27 +71,39 @@
  },
  "aid": "2604.08645",
  "story": {
-  "task": "3D-LLM 接受",
-  "what": "3D-VCD 框架，用于减轻 3D-LLM 的幻觉问题",
-  "claim": "作者认为 3D-VCD 能有效减轻幻觉，使 3D 代理更可靠和有感知基础",
-  "prior": "传统方法依赖于文本先验，忽略 3D 环境中的感知基础",
-  "gap": "幻觉问题在 3D 环境中尤为严重，3D-LLM 常依赖于文本先验，导致幻觉",
+  "task": "3D hallucination",
+  "what": "3D-VCD在推理阶段生成3D场景图的负样本，通过语义和几何扰动（如交换类别标签或噪声位置坐标）构建对抗性上下文，将不被3D证据支持的预测概率抑制到更低水平",
+  "claim": "作者认为3D 具身智能体的幻觉源于对语言先验的过度依赖，而非感知信息不足，因此通过构造与真实场景矛盾的负样本可有效削弱这种依赖",
+  "prior": "前人使用基于图像模糊或简单遮挡的对抗方法，或依赖训练时的监督信号来缓解幻觉，如3D-VisTA和LEO通过结构化感知增强但未引入推理时的反事实校正",
+  "gap": "现有方法在推理阶段缺乏对3D场景真实性的直接反事实验证，导致模型仍会过度依赖语言先验，尤其在视觉证据弱或模糊时产生高误判率",
   "kind": "新方法",
-  "hook": "训练自由的 3D-VCD 框架有效减轻幻觉",
+  "hook": "负场景压制幻觉",
   "how": [
    {
-    "h": "生成负例",
-    "d": "生成一个“负面”的 3D 场景，通过语义和几何扰动构建变形的场景图"
+    "h": "构建负场景",
+    "d": "对输入的3D场景图施加语义和几何扰动，例如交换物体类别标签或添加噪声到位置坐标，生成一个与原场景逻辑矛盾的‘负场景’"
+   },
+   {
+    "h": "双上下文融合",
+    "d": "将原始场景图与负场景图并行输入模型，通过融合两个场景下的logits，抑制那些在负场景中不成立的预测概率"
    }
   ],
   "proof": [
    {
-    "h": "3D-POPE 随机类别",
-    "d": "Yes-rate 从 99.81% 降至 75.15%，同时精度从 50.0% 提升至 62.2%"
+    "h": "3D-POPE Random",
+    "d": "Yes-rate从99.9%降至75.1%，同时精度从50.0%提升至62.2%，说明模型显著减少了无依据的肯定回答，增强了预测的可信度"
+   },
+   {
+    "h": "3D-POPE Popular",
+    "d": "在流行场景下，3D-VCD保持高精度和低误判率，表明其对常见但可能错误的语义假设具有更强鲁棒性"
+   },
+   {
+    "h": "3D-POPE Adversarial",
+    "d": "在对抗性测试中仍维持较高精度，说明方法对精心设计的误导性语言先验具有有效抵抗能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) have demonstrated powerful reasoning and interaction capabilities across visual and textual modalities, sparking a surge of interest in their application to embodied AI. By integrating MLLM backbones, embodied agents can follow natural-language instructions, perform planning, answer spatial queries, and operate in complex indoor environments. Recent progress in 3D-aware MLLMs has shown that integrating structured 3D information, such as scene graphs, point clouds, or volumetric features, significantly improves spatial grounding and object-centric understanding.",

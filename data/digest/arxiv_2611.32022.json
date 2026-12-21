@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "灾害评估中的时间场景比较",
-  "core": "通过控制实验诊断了视觉语言模型在灾难评估中的时间场景匹配能力",
-  "gain": "重复后图像组比事件M3组提高0.5个准确率点（95%配对bootstrap置信区间[-0.2, +1.2]）",
+  "task": "灾难评估中的时间对齐",
+  "core": "通过控制输入方式对比模型在不同图像配置下的表现，揭示其是否真正利用了预事件图像",
+  "gain": "真实图像对比重复后事件图像准确率高出0.5点（95%置信区间[-0.2, +1.2]），说明图像内容本身未带来显著提升",
   "kind": "分析研究"
  },
  "about": {
@@ -89,39 +89,47 @@
  ],
  "aid": "2611.32022",
  "story": {
-  "task": "灾害评估中的时间场景比较",
-  "what": "通过控制实验诊断了视觉语言模型在灾难评估中的时间场景匹配能力",
-  "claim": "作者认为视觉语言模型在灾难评估中主要依赖于事件后的图像，而非事件前后的对比",
-  "prior": "前人通常通过对比事件前后的图像来评估灾害影响",
-  "gap": "前人方法未能明确区分事件前后的图像信息，导致模型可能忽视了事件前的信息",
+  "task": "灾难评估中的时间对齐",
+  "what": "通过控制输入方式对比模型在不同图像配置下的表现，揭示其是否真正利用了预事件图像",
+  "claim": "作者认为模型对预事件图像的内容并不敏感，其判断更多依赖于图像数量和提示中的时间框架而非实际变化信息",
+  "prior": "前人通常将前后图像一同输入VLM，并假设模型能基于两者进行有效对比，如在DisasterM3中使用真实图像对进行判断",
+  "gap": "前人未区分模型是依赖图像内容还是仅因存在两个图像而产生判断偏差，导致无法判断模型是否真正实现了时间对齐",
   "kind": "分析研究",
-  "hook": "视觉语言模型主要依赖后事件图像，事件前图像几乎无用",
+  "hook": "真实前图无用，模型只看后图",
   "how": [
    {
-    "h": "重复后图像",
-    "d": "将后事件图像重复两次，保持前后对比的结构"
+    "h": "输入控制",
+    "d": "设置固定问题，分别输入仅后事件图像、真实前后图像对、反转图像顺序、无关前事件图像、重复后事件图像等不同配置"
    },
    {
-    "h": "反转顺序",
-    "d": "反转前后事件图像的顺序，导致答案准确性下降"
+    "h": "对比基准",
+    "d": "以仅后事件图像为基准，比较真实图像对与重复后事件图像的准确率差异，排除图像数量带来的影响"
    },
    {
-    "h": "无关前图像",
-    "d": "使用无关的前事件图像，答案准确性提高"
+    "h": "图像顺序测试",
+    "d": "反转前后图像顺序，观察模型回答是否发生显著变化，以检验对时间顺序的敏感性"
+   },
+   {
+    "h": "图像来源替换",
+    "d": "用其他事件中的前事件图像替代真实前事件图像，观察模型是否仍能正确识别变化"
    }
   ],
   "proof": [
    {
-    "h": "事件M3",
-    "d": "重复后图像组比事件M3组提高0.5个准确率点（95%配对bootstrap置信区间[-0.2, +1.2]），反转顺序组比重复后图像组降低0.2个准确率点（[-0.8"
+    "h": "DisasterM3",
+    "d": "真实图像对比重复后事件图像准确率高出0.5点（95%置信区间[-0.2, +1.2]），说明图像内容本身未带来显著提升"
    },
    {
-    "h": "事件M3",
-    "d": "无关前图像组比事件M3组提高2.5个准确率点（[+1.6, +3.4]）"
+    "h": "DisasterM3",
+    "d": "图像顺序反转导致准确率下降0.2点（95%置信区间[-0.8, +0.5]），表明模型对时间顺序不敏感"
+   },
+   {
+    "h": "DisasterM3",
+    "d": "真实图像对比来自其他事件的前事件图像准确率高出2.5点（95%置信区间[+1.6, +3.4]），说明模型更依赖图像内容一致性而非时间顺序"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Rapid damage assessment from Earth observation (EO) needs more than a description of the scene after an event: a system must compare observations across time, decide which structures changed, and tell damaged objects from unchanged ones. Building-damage benchmarks have made this comparison explicit, from optical xBD to the optical–SAR BRIGHT and the instruction-based DisasterM3, and dedicated change-detection networks build the comparison into their architecture. Remote-sensing VLMs instead receive both images in a prompt and are expected to compare them on their own. Instruction-tuned VLMs and their compact successors are attractive for resource-limited response settings, but strong single-image question answering does not imply that a model uses the second image.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型理解运动",
-  "core": "MEANDER是一个管道，用于生成控制下的运动视频，以解决视觉语言模型在多视角、多环境下的运动理解问题",
-  "gain": "九个冻结的视觉语言模型在MEANDER上的平均准确率提高6.8个百分点，六个外部运动、导航和驾驶基准提高5.8个百分点",
+  "task": "运动几何推理",
+  "core": "MEANDER 流程生成多视角同步视频，包含不同环境下的3D运动轨迹，并提供三类空间参考帧的描述，用于评估模型对运动轨迹的几何一致性理解",
+  "gain": "19个VLMs在外观变化下准确率达97%，但在相机或自体-外体视角变化下准确率骤降",
   "kind": "分析研究"
  },
  "about": {
@@ -53,39 +53,47 @@
  },
  "aid": "2612.02737",
  "story": {
-  "task": "视觉语言模型理解运动",
-  "what": "MEANDER是一个管道，用于生成控制下的运动视频，以解决视觉语言模型在多视角、多环境下的运动理解问题",
-  "claim": "作者认为视觉语言模型难以理解运动轨迹的视角不变性",
-  "prior": "现有基准很少暴露这种失败模式，它们通常评估单视角的2D运动、静态3D扫描、动作识别或语境外-内参照对齐",
-  "gap": "视觉语言模型在处理视角变化时表现良好，但在处理场景变化和多视角运动时表现不佳",
+  "task": "运动几何推理",
+  "what": "MEANDER 流程生成多视角同步视频，包含不同环境下的3D运动轨迹，并提供三类空间参考帧的描述，用于评估模型对运动轨迹的几何一致性理解",
+  "claim": "作者认为VLMs的真实瓶颈是依赖2D屏幕空间线索而非3D视角不变的运动轨迹，其对视角变化的鲁棒性严重不足",
+  "prior": "前人多通过单视角动作识别或语义对齐评估VLMs，如Action-Video、EgoExoAlign，仅关注静态外观或局部动作，未控制视角与运动等几何变化",
+  "gap": "前人基准缺乏对多视角下运动轨迹等价性的控制，无法暴露模型在视角变换时的几何推理失效，导致对真实3D运动理解的评估严重缺失",
   "kind": "分析研究",
-  "hook": "视觉语言模型难以理解运动轨迹的视角不变性",
+  "hook": "视角一变，运动全错",
   "how": [
    {
-    "h": "渲染",
-    "d": "MEANDER使用同步的第三人称、自体和移动摄像头生成人类轨迹，跨越不同的环境"
+    "h": "生成轨迹",
+    "d": "基于同步的第三人称、自体中心和移动相机视角，生成具有相同3D运动但不同外观和视角的合成视频，覆盖多种环境和实体"
    },
    {
-    "h": "构建基准",
-    "d": "MEANDER-bench包含12K问题对，来自合成视频和真实Ego-Exo4D视频"
+    "h": "构建多参考帧",
+    "d": "为每段视频提供相机中心、世界中心和身体中心三类空间参考帧的描述，明确区分屏幕空间与真实运动关系"
    },
    {
-    "h": "",
-    "d": "MEANDER-data包含120K标记视频"
+    "h": "构建MEANDER-bench",
+    "d": "构建12K个问题-答案对，涵盖合成视频与真实Ego-Exo4D视频，问题聚焦于实体如何移动而非动作内容"
+   },
+   {
+    "h": "构建MEANDER-data",
+    "d": "收集并标注12万条带三类参考帧描述的视频，支持对模型在多视角、多环境下的运动推理能力测试"
    }
   ],
   "proof": [
    {
-    "h": "MEANDER-bench",
-    "d": "九个冻结的视觉语言模型在MEANDER上的平均准确率提高6.8个百分点，六个外部运动、导航和驾驶基准提高5.8个百分点"
+    "h": "MEANDER",
+    "d": "19个VLMs在外观变化下准确率达97%，但在相机或自体-外体视角变化下准确率骤降，且所有模型偏好屏幕空间描述而非真实运动轨迹"
    },
    {
-    "h": "外部基准",
-    "d": "MEANDER上的平均准确率提高6.8-12.7个百分点，通过零样本插件"
+    "h": "Ego-Exo4D",
+    "d": "在真实自体-外体视频上，开放模型准确率降至或低于随机水平，表明其缺乏对3D运动的几何理解能力"
+   },
+   {
+    "h": "DrivingBench",
+    "d": "在六个外部驾驶与导航基准上，MapMaker零样本注入后平均提升5.8个点，说明其增强了模型对运动几何的推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Understanding how entities move through 3D space is foundational to visual intelligence. From infancy, humans individuate objects through motion and imitate actions across viewpoints by mapping exocentric observations into their own egocentric reference frame. With this geometric understanding, we know that several viewpoints can observe the same motion trajectory and see very different things. A car that goes from right to left from the view of a pedestrian on one corner of the street appears to go left to right for a pedestrian standing opposite, while the driver just sees themselves move forward in a straight line. This can take place in many distinct environments with moving entities of distinct appearances, and as long as the actual kinematic displacements of the entities are equivalent we would know the two trajectories are equal.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像理解",
-  "core": "InCue框架利用模型内部注意力和预测熵梯度作为内部线索，优化测试时间偏移，引导注意力指向模型已知的区域",
-  "gain": "平均增益2.2%，最大增益8.9%",
-  "kind": "分析研究"
+  "task": "测试时视觉引导",
+  "core": "InCue 利用模型内部的注意力和熵梯度作为内部线索，将其融合为空间目标，并仅通过调整已有视觉token的偏移量来引导注意力，无需额外视觉输入",
+  "gain": "使用原始高分辨率区域与下采样区域的裁剪结果，两者在V*上表现相近，原始区域仅比下采样区域高0.5%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose InCue, a test-time framework that makes better use of this evidence without additional visual input."
@@ -82,43 +82,47 @@
  },
  "aid": "2611.31987",
  "story": {
-  "task": "图像理解",
-  "what": "InCue框架利用模型内部注意力和预测熵梯度作为内部线索，优化测试时间偏移，引导注意力指向模型已知的区域",
-  "claim": "作者认为模型内部线索可以有效引导注意力，无需额外视觉输入",
-  "prior": "现有方法通过扩大选中的区域来提供更详细的信息，但InCue提出利用模型已有的线索进行优化",
-  "gap": "现有方法依赖于额外的视觉输入来提供细节，而InCue通过优化模型已有的线索来引导注意力",
-  "kind": "分析研究",
-  "hook": "利用已知线索优化注意力，无需额外视觉输入",
+  "task": "测试时视觉引导",
+  "what": "InCue 利用模型内部的注意力和熵梯度作为内部线索，将其融合为空间目标，并仅通过调整已有视觉token的偏移量来引导注意力，无需额外视觉输入",
+  "claim": "作者认为模型在回答错误时已持有的内部线索中，注意力与熵梯度高置信区域本身就足以指示关键内容，无需依赖新增的高分辨率图像细节",
+  "prior": "前人通常通过选择内部线索指示的区域，将其从原图中裁剪并放大后作为新输入，以提供更细粒度的视觉信息",
+  "gap": "放大裁剪区域的性能提升部分源于对已有低分辨率输入的重新利用，而非新增细节；且裁剪后可能丢失上下文，导致信息不完整",
+  "kind": "新方法",
+  "hook": "无需新图像，仅靠已有线索即可提升性能",
   "how": [
    {
     "h": "读取内部线索",
-    "d": "读取模型的注意力和预测熵梯度"
+    "d": "从冻结的MLLM中提取注意力图和熵梯度敏感性图，作为模型对关键区域的初步判断"
    },
    {
-    "h": "耦合线索",
-    "d": "将注意力和预测熵梯度耦合成一个联合响应"
+    "h": "线索耦合",
+    "d": "通过空间线索耦合（SCC）将注意力与熵梯度联合处理，生成一个更稳定的区域响应"
    },
    {
-    "h": "聚焦区域",
-    "d": "聚焦联合响应中的最强区域作为空间目标"
+    "h": "区域聚焦",
+    "d": "采用区域线索重聚焦（RCR）在联合响应中定位最强区域，形成明确的空间目标"
    },
    {
     "h": "优化偏移",
-    "d": "更新偏移以引导注意力朝向目标"
+    "d": "在测试阶段仅优化一个可学习的偏移量，作用于已缓存的视觉token，使注意力转向目标区域，并在每步刷新线索与目标"
    }
   ],
   "proof": [
    {
-    "h": "V∗",
-    "d": "平均增益2.2%，最大增益8.9%"
+    "h": "V*",
+    "d": "使用原始高分辨率区域与下采样区域的裁剪结果，两者在V*上表现相近，原始区域仅比下采样区域高0.5%，说明增益主要来自已有信息而非新增细节"
+   },
+   {
+    "h": "InternVL3-8B",
+    "d": "在InternVL3-8B上提升达8.9%，表明模型对已有证据的利用显著优于传统重表示方法"
    },
    {
     "h": "Qwen2.5-VL-7B",
-    "d": "平均增益4.7%，最大增益4.8%"
+    "d": "在输入token预算减少时，平均增益从2.7%提升至4.8%，说明在低资源下仍能有效利用已有视觉token"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A growing body of work observes that even when multimodal large language models (MLLMs) answer incorrectly, their internal cues, such as attention and gradient maps, may still point to the relevant region. However, pointing to the region only reveals where it is, whereas answering requires recognizing what it contains. Since the evidence is often small, its features at the limited input resolution of the vision encoder lack the fine-grained details needed for such recognition. Accordingly, a widely used family of inference-time methods adopts these cues to select the indicated region, crops and enlarges it from the original image, and re-presents it as an additional input to supply finer details.",

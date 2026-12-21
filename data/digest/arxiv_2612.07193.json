@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉能力组合",
-  "core": "ComposeVQA和ComposeRL方法，用于训练MLLMs进行多任务视觉推理",
-  "gain": "ComposeRL在2B模型上达到48.96%，在4B模型上达到58.89%，显著优于零样本基线",
-  "kind": "分析研究"
+  "task": "视觉能力组合推理",
+  "core": "ComposeVQA构建依赖链，将不同视觉任务通过数值参数连接；ComposeRL在训练中验证中间答案，并将辅助奖励与最终奖励结合",
+  "gain": "2B模型准确率达48.96%（比Flat-RL高18.56%）",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we investigate whether reinforcement learning with verifiable rewards can improve compositional generalization by training MLLMs on visual task sequences in which later subtasks depend on earlier answers."
@@ -67,39 +67,43 @@
  },
  "aid": "2612.07193",
  "story": {
-  "task": "视觉能力组合",
-  "what": "ComposeVQA和ComposeRL方法，用于训练MLLMs进行多任务视觉推理",
-  "claim": "作者认为，通过强化学习和可验证奖励，可以解决多任务视觉推理中的组合瓶颈",
-  "prior": "前人通常通过多任务训练来提高单个视觉任务的性能，但这些优势在组合推理中难以推广",
-  "gap": "前人方法在组合推理中表现不佳，特别是在深度3和深度4的任务上",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视觉能力组合推理",
+  "what": "ComposeVQA构建依赖链，将不同视觉任务通过数值参数连接；ComposeRL在训练中验证中间答案，并将辅助奖励与最终奖励结合",
+  "claim": "作者认为视觉推理中能力组合的瓶颈在于缺乏对中间结果依赖性的显式建模，而非单一任务能力的掌握",
+  "prior": "Wu等人使用监督指令微调处理多能力任务，但难以泛化到训练数据外的推理路径；相关RL方法关注单图像任务中的中间子目标，未直接建模异构能力间的依赖关系",
+  "gap": "前人方法未显式建立子任务间的依赖关系，导致模型在组合推理中出现性能断崖，无法将原子能力有效整合成连贯的推理链",
+  "kind": "新方法",
+  "hook": "中间答案有奖励，最终答案才重要",
   "how": [
    {
-    "h": "数据链接",
-    "d": "ComposeVQA通过数值桥梁链接不同视觉任务，使下游问题依赖于上游答案"
+    "h": "构建依赖链",
+    "d": "通过数值桥梁将不同视觉任务连接，前一任务的输出作为后一任务的关键参数，形成严格依赖的序列结构"
    },
    {
-    "h": "奖励验证",
-    "d": "ComposeRL通过验证中间预测与这些答案的关系，并将结果奖励与最终答案奖励结合"
+    "h": "设计辅助奖励",
+    "d": "在训练中验证中间预测是否与真实参数匹配，对正确中间答案提供部分奖励，即使最终答案错误也给予正向反馈"
    },
    {
-    "h": "辅助奖励",
-    "d": "辅助奖励提供部分信用，即使最终预测错误，中间预测正确也会获得奖励"
+    "h": "融合奖励信号",
+    "d": "将中间预测的辅助奖励与最终答案的奖励叠加，使模型在训练中同时优化路径完整性和结果正确性"
    }
   ],
   "proof": [
    {
-    "h": "深度2",
-    "d": "ComposeRL在2B模型上达到48.96%，在4B模型上达到58.89%，显著优于零样本基线"
+    "h": "depth-2任务",
+    "d": "2B模型准确率达48.96%（比Flat-RL高18.56%），4B模型达58.89%（比Flat-RL高25.15%），显著优于单一任务训练表现"
    },
    {
-    "h": "深度3和深度4",
-    "d": "ComposeRL在4B模型上达到52.02%和48.96%，优于零样本GPT-6.1-Terra"
+    "h": "depth-3任务",
+    "d": "4B模型在未见过的depth-3任务上达到52.02%，优于零样本GPT-6.1-Terra，体现良好泛化能力"
+   },
+   {
+    "h": "depth-4任务",
+    "d": "4B模型在depth-4任务上达到48.96%，表明模型能稳定处理更深层的组合推理链"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in multimodal large language models (MLLMs), driven by large-scale pretraining and reinforcement learning with verifiable rewards (RLVR), have led to strong performance on atomic visual reasoning tasks. However, real-world visual reasoning often requires models to coordinate multiple capabilities within a single reasoning trajectory. Multitask training with RLVR improves performance on individual tasks, but these gains do not reliably translate to compositional visual reasoning. As shown in Fig. 1, models that perform well on individual atomic questions exhibit substantially lower accuracy when those same questions are combined into compositional queries. Here, the compositional depth denotes the number of sequentially dependent atomic subtasks in a reasoning chain. This gap highlights a compositional generalization bottleneck: mastering atomic visual capabilities does not guarantee that a model can combine them while respecting dependencies between subtasks.",

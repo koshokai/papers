@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "VIVID提出了一种新的视频多模态语言模型，直接将帧间差异融入模型推理中",
-  "gain": "在8,104个问题上达到64.56%，超越所有11个基准",
-  "kind": "分析研究"
+  "task": "视频多模态理解",
+  "core": "VIVID将相邻帧间的局部视觉差异注入多模态大语言模型推理中，通过动态令牌和实体状态链保留运动细节与事件顺序",
+  "gain": "在Speed、Direction和Order任务上表现显著提升，准确率比均匀采样高4.00个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose VIVID (Visual Interframe Variations and Individual Dynamics) to incorporate surrounding patch differences directly into MLLM reasoning."
@@ -69,35 +69,47 @@
  },
  "aid": "2611.23153",
  "story": {
-  "task": "视频问答",
-  "what": "VIVID提出了一种新的视频多模态语言模型，直接将帧间差异融入模型推理中",
-  "claim": "作者认为视频中的动态信息是理解的关键",
-  "prior": "现有模型要么独立编码采样帧，要么将静态特征池化成粗略的记忆槽和摘要",
-  "gap": "静态推理忽略了帧间运动和顺序，导致理解模糊",
-  "kind": "分析研究",
-  "hook": "直接融入帧间差异，超越静态推理",
+  "task": "视频多模态理解",
+  "what": "VIVID将相邻帧间的局部视觉差异注入多模态大语言模型推理中，通过动态令牌和实体状态链保留运动细节与事件顺序",
+  "claim": "作者认为视频理解的关键在于实体状态的演化过程，而非静态帧的简单拼接",
+  "prior": "现有方法要么独立编码采样帧，要么对帧特征进行整体池化，导致运动细节丢失和时间顺序混淆",
+  "gap": "前人方法因帧池化或独立编码，丢失了局部运动和事件时序，VIVID通过引入视觉差异和实体演化路径解决了这一问题",
+  "kind": "新方法",
+  "hook": "动态差异胜过静态帧",
   "how": [
    {
-    "h": "样本",
-    "d": "视频按秒数采样"
+    "h": "提取视觉特征",
+    "d": "冻结视觉编码器Phi_vis提取每帧的patch矩阵，作为后续动态差异计算的基础"
    },
    {
-    "h": "动态标记",
-    "d": "DRCM构建动态标记，相机稳定ROI和时间序列实体状态链"
+    "h": "构建动态令牌",
+    "d": "通过Dual Road Change Memory（DRCM）生成视觉路径中的动态令牌，将相邻帧局部差异注入统一锚帧，不增加视觉token数量"
    },
    {
-    "h": "锚点选择",
-    "d": "ADKP选择8个过渡锚点"
+    "h": "规划关键帧",
+    "d": "采用自主式差分驱动关键帧规划（ADKP）从每秒3帧中选择8个过渡锚点，基于视觉动态规划实现关键帧选择"
+   },
+   {
+    "h": "建立实体链",
+    "d": "构建时序实体状态链，将相机稳定后的运动区域与实体演化过程关联，形成连续的实体状态记录"
    }
   ],
   "proof": [
    {
-    "h": "VIVID-Small",
-    "d": "在8,104个问题上达到64.56%，超越所有11个基准"
+    "h": "MotionBench",
+    "d": "在Speed、Direction和Order任务上表现显著提升，准确率比均匀采样高4.00个百分点，说明模型捕捉了运动方向与速度变化"
+   },
+   {
+    "h": "TempCompass",
+    "d": "VIVID-Small在该基准上达到64.56%，超越所有基线，表明其在事件顺序推理上具备更强能力"
+   },
+   {
+    "h": "Video-MME",
+    "d": "在视频理解任务中达到61.00%，显著优于基线，证明其在复杂场景下的动态推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video understanding differs fundamentally from image recognition because meaning resides in how visual entities and their states evolve across frames. Under practical budgets, however, current video multimodal large language models (MLLMs) largely reduce comprehension to static multi image reasoning. Existing pipelines either encode sampled frames independently as isolated images or pool static features into coarse memory slots and summaries, leaving the language model to infer interframe transitions implicitly. As shown in Fig. 1, this static formulation creates dual bottlenecks in space and time:"

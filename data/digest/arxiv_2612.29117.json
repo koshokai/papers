@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "乳腺MRI分割",
-  "core": "Juno，一种用于乳腺MRI的3D视觉变换器，通过无监督学习从27,732例乳腺MRI中预训练",
-  "gain": "Juno-3D-B在扩散输入上的平均Dice最高，所有模型在DWI上的表现都优于ADC",
+  "task": "乳腺MRI分割与预测",
+  "core": "Juno模型采用DINOv2风格自监督学习，在27732例未标注乳腺MRI数据上预训练3D Vision Transformer，将完整体积信息转化为可复用的三维空间表征",
+  "gain": "Juno-3D-B在肿瘤分割上达到0.6838的平均Dice，优于Juno-2D-B的0.6362",
   "kind": "新方法"
  },
  "about": {
@@ -91,31 +91,43 @@
  },
  "aid": "2612.29117",
  "story": {
-  "task": "乳腺MRI分割",
-  "what": "Juno，一种用于乳腺MRI的3D视觉变换器，通过无监督学习从27,732例乳腺MRI中预训练",
-  "claim": "作者认为Juno提供了一个可重用的基础模型，用于乳腺MRI分割",
-  "prior": "现有医学影像基础模型主要在放射学领域预训练，缺乏乳腺MRI的预训练",
-  "gap": "前人预训练模型不针对乳腺MRI，缺乏针对乳腺MRI的3D空间表示",
+  "task": "乳腺MRI分割与预测",
+  "what": "Juno模型采用DINOv2风格自监督学习，在27732例未标注乳腺MRI数据上预训练3D Vision Transformer，将完整体积信息转化为可复用的三维空间表征",
+  "claim": "作者认为乳腺MRI的多序列三维结构特征才是自动化分析的核心，而非单一序列或切片级信息",
+  "prior": "Curia和MRI-CORE仅使用切片级处理，缺乏体积连续性；Pillar-0虽针对乳腺MRI但仅用于分类，不提供可用于分割的密集空间特征",
+  "gap": "现有模型要么切片处理导致结构断裂，要么仅用于分类任务，无法同时提供乳腺MRI专用预训练与适用于分割的完整三维空间表征",
   "kind": "新方法",
-  "hook": "首个针对乳腺MRI的3D视觉基础模型",
+  "hook": "3D结构比2D更关键",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用DINOv2自监督框架，将图像划分为非重叠的patch，映射每个patch到嵌入，并使用位置嵌入和自注意力交换图像中的信息"
+    "h": "预训练阶段",
+    "d": "基于DINOv2框架，使用3D Vision Transformer对完整乳腺MRI体积进行自监督学习，通过图像块划分、位置编码和自注意力机制建模体积内空间关系"
    },
    {
-    "h": "微调",
-    "d": "通过减少标记训练数据量，保持测试集不变，验证模型性能"
+    "h": "教师-学生匹配",
+    "d": "学生网络学习匹配教师网络在不同增强裁剪图像上的表示，通过全局DINO目标和iBOT目标对CLS token和遮蔽块进行联合优化"
+   },
+   {
+    "h": "冻结特征微调",
+    "d": "在肿瘤、乳腺和纤维腺体组织分割等任务中，冻结预训练权重，仅微调线性探针头，实现高效迁移学习"
    }
   ],
   "proof": [
    {
     "h": "ACRIN-6698",
-    "d": "Juno-3D-B在扩散输入上的平均Dice最高，所有模型在DWI上的表现都优于ADC"
+    "d": "Juno-3D-B在肿瘤分割上达到0.6838的平均Dice，优于Juno-2D-B的0.6362，说明3D结构建模显著提升分割性能"
+   },
+   {
+    "h": "BreastMRI-3D",
+    "d": "在乳腺和纤维腺体组织分割中，Juno-3D-B分别达到0.9385和0.5696的Dice，优于2D版本，证明3D表示更准确捕捉组织结构"
+   },
+   {
+    "h": "T2w序列",
+    "d": "T2w序列在所有模型中Dice最高，表明该序列对组织对比度最敏感，且Juno模型能有效利用其信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Breast MRI is the most sensitive imaging modality for breast cancer detection and is used for high-risk screening, preoperative staging, and monitoring response to neoadjuvant treatment. Unlike mammography, it depicts the breast as a three-dimensional volume and is routinely acquired across multiple contrast phases and sequences, including dynamic contrast-enhanced (DCE) T1-weighted imaging, diffusion-weighted imaging (DWI), and T2-weighted imaging. These acquisitions reveal complementary aspects of anatomy, tissue composition, vascularity, and tumor biology, and for many tasks radiologists interpret them in combination. Automated analysis should therefore be able to capture three-dimensional structure and accommodate the different tissue contrasts provided by these acquisitions.",

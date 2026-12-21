@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "长期导航记忆",
-  "core": "AstraNav-Memory 用于终身导航",
-  "gain": "在HM3D-OVON上，方法也达到了最先进的导航性能，提高了在陌生环境中的探索和熟悉环境中的路径缩短",
+  "task": "长记忆导航",
+  "core": "AstraNav-Memory将每帧图像压缩为30个token，通过视觉上下文压缩模块实现高效图像中心记忆，使模型能在单个上下文中存储数百帧历史画面",
+  "gain": "在HM3D-OVON上实现最短路径，表明压缩后的图像记忆在导航决策中保持高精度和可操作性",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,43 @@
  },
  "aid": "2512.21627",
  "story": {
-  "task": "长期导航记忆",
-  "what": "AstraNav-Memory 用于终身导航",
-  "claim": "作者认为压缩图像可以有效存储和检索长期视觉历史",
-  "prior": "前人通常使用对象为中心的记忆，依赖于检测和重建管道，限制了鲁棒性和可扩展性",
-  "gap": "前人无法有效存储和检索数百帧的历史记录，因为原始视觉流充满了显著的空间和时间冗余",
+  "task": "长记忆导航",
+  "what": "AstraNav-Memory将每帧图像压缩为30个token，通过视觉上下文压缩模块实现高效图像中心记忆，使模型能在单个上下文中存储数百帧历史画面",
+  "claim": "作者认为长期记忆的关键不在于显式存储物体或地图，而在于对视觉流的隐式压缩与结构化表示",
+  "prior": "前人采用基于物体检测的显式记忆方法，依赖检测与重建流程，导致鲁棒性差且难以扩展",
+  "gap": "显式物体检测方法存在模块耦合和误差传播问题，无法高效处理长时序视觉历史，而图像中心隐式记忆缺乏对冗余视觉信息的有效压缩",
   "kind": "新方法",
-  "hook": "压缩图像记忆，实现高效长期导航",
+  "hook": "图像压缩存百帧，隐式记忆更高效",
   "how": [
    {
-    "h": "压缩",
-    "d": "将每帧压缩成30个令牌序列，减少每帧的598个令牌到30个"
+    "h": "特征提取",
+    "d": "使用冻结的DINOv3-ViT-Base提取图像特征，保留空间结构信息"
    },
    {
-    "h": "融合",
-    "d": "将冻结的DINOv3特征通过像素解扰和卷积模块传递，并直接喂给Qwen2.5-VL-3B ViT的第一块"
+    "h": "空间下采样",
+    "d": "依次通过两个PixelUnshuffle阶段，每个阶段配以通道对齐模块，降低分辨率并增强局部结构感知"
    },
    {
-    "h": "合并",
-    "d": "通过2×2的碎片合并形成30个令牌"
+    "h": "序列压缩",
+    "d": "将下采样后的特征展平后输入Qwen2.5-VL-3B ViT首层，经2×2补丁合并生成30个token的紧凑序列"
    }
   ],
   "proof": [
    {
     "h": "GOAT-Bench",
-    "d": "在GOAT-Bench上，方法达到了最先进的导航性能，提高了在陌生环境中的探索和熟悉环境中的路径缩短"
+    "d": "在GOAT-Bench上达到最优导航性能，探索新环境效率提升，熟悉环境路径缩短，说明压缩记忆有效支持长期推理"
    },
    {
     "h": "HM3D-OVON",
-    "d": "在HM3D-OVON上，方法也达到了最先进的导航性能，提高了在陌生环境中的探索和熟悉环境中的路径缩短"
+    "d": "在HM3D-OVON上实现最短路径，表明压缩后的图像记忆在导航决策中保持高精度和可操作性"
+   },
+   {
+    "h": "消融研究",
+    "d": "中等压缩比例在效率与准确性之间取得最佳平衡，证明过度压缩会损失关键空间线索"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "With the recent progress in embodied navigation, the research focus has been shifting towards more complex multi-task navigation settings, giving rise to a series of new benchmarks Song et al. (2025); Zhou et al. (2024); Hu et al. (2024); Zhang et al. (2024d). In real applications (e.g., household assistance), navigation is often lifelong: agents carry memory across tasks, gradually exploring and inferring the next subgoal in unfamiliar environments Yokoyama et al. (2024b); Xue et al. (2025), while leveraging prior experience to reach targets quickly in familiar environments Khanna et al. (2024); Wang et al. (2024). This mirrors human navigation—explore and reason upon first arrival in a new scene, then follow optimal paths based on memory once the environment is known Verma and Mettler (2016); Epstein et al. (2017). The key to lifelong navigation lies in building effective spatial and semantic memory, enabling long-term visual histories to be efficiently stored, retrieved, and transformed into navigational advantages.",

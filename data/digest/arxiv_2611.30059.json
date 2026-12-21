@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "confidence estimatio",
-  "core": "结合生成正确性与查询级预测可靠性的自信学习框架",
-  "gain": "在M3CoT上，与最强基线相比，AUROC提高12.0个百分点",
-  "kind": "分析研究"
+  "task": "信心估计",
+  "core": "信心学习框架，将响应正确性与查询级别的预测可靠性结合，构建分级信心代理",
+  "gain": "在M3CoT上，AUROC分别提升12.0、5.3和3.6个百分点，ECE、NLL和Brier分数均下降",
+  "kind": "新方法"
  },
  "about": {
   "en": "We investigate how learning this assessment can benefit from the model’s predictive reliability on the underlying query."
@@ -54,39 +54,43 @@
  "limits": [],
  "aid": "2611.30059",
  "story": {
-  "task": "confidence estimatio",
-  "what": "结合生成正确性与查询级预测可靠性的自信学习框架",
-  "claim": "作者认为自信学习能通过预测可靠性区分出具有不同可靠性的生成响应",
-  "prior": "现有方法通过二元正确性监督来评估生成响应的正确性",
-  "gap": "二元正确性监督无法区分偶尔错误与频繁失败，孤立的成功与持续的成功，这些差异由模型的随机解码行为引起",
-  "kind": "分析研究",
-  "hook": "结合预测可靠性区分不同可靠性的生成响应",
+  "task": "信心估计",
+  "what": "信心学习框架，将响应正确性与查询级别的预测可靠性结合，构建分级信心代理",
+  "claim": "作者认为，仅依赖二元正确性标签无法区分偶然成功与持续失败，真正的预测差异应来自模型在相同查询下重复生成的可靠性",
+  "prior": "ConfTuner通过二元正确性标签优化Brier分数，ADVICE构建正确与错误答案对并施加依赖性约束，LACIE引入用户接受度偏好",
+  "gap": "前人方法将偶然成功和持续成功归为同一标签，忽略了生成过程中的稳定性差异，导致信心估计缺乏对预测行为差异的敏感性",
+  "kind": "新方法",
+  "hook": "正确性与可靠性分离，才真正可信",
   "how": [
    {
-    "h": "采样",
-    "d": "非贪婪解码以保留随机性，支持生成质量"
+    "h": "构建可靠性",
+    "d": "在固定模型和解码配置下，对同一查询进行多次生成，统计正确响应的比例，得到查询级别的预测可靠性"
    },
    {
-    "h": "预测可靠性",
-    "d": "通过重复生成查询来估计模型的预测可靠性"
+    "h": "构造代理",
+    "d": "将单次响应的正确性与查询的预测可靠性结合，形成一个分级的置信度代理，使相同正确性标签下的响应获得不同置信度评分"
    },
    {
-    "h": "结合",
-    "d": "将预测可靠性与正确性结合，形成等级自信度代理"
+    "h": "训练估计器",
+    "d": "将独立的置信度估计器条件于查询和完整生成响应，联合优化LoRA适配器与投影+标量置信头，使用均方误差进行训练"
    }
   ],
   "proof": [
    {
     "h": "M3CoT",
-    "d": "在M3CoT上，与最强基线相比，AUROC提高12.0个百分点"
+    "d": "在M3CoT上，AUROC分别提升12.0、5.3和3.6个百分点，ECE、NLL和Brier分数均下降，说明置信度估计更准确且更稳定"
    },
    {
     "h": "ChartQA",
-    "d": "在ChartQA上，与最强基线相比，AUROC提高5.3个百分点"
+    "d": "在ChartQA上，AUROC小幅提升，ECE、NLL和Brier显著降低，表明代理在保持正确率的同时提升了置信度质量"
+   },
+   {
+    "h": "MMMU",
+    "d": "在MMMU上，五项置信度指标中表现最优，说明该方法在多模态场景下同样有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large language models (LLMs) and vision-language models (VLMs) have achieved strong performance across a wide range of tasks, yet they continue to produce incorrect answers and flawed reasoning. Average task accuracy alone does not tell users whether a particular generated response should be trusted. Confidence estimation addresses this need by providing scores that help users and downstream systems decide which responses to accept, review, or reject. The usefulness of these decisions depends on whether confidence meaningfully reflects the quality of the response being assessed. Developing reliable confidence estimators is therefore an important step toward dependable use of generative models.",

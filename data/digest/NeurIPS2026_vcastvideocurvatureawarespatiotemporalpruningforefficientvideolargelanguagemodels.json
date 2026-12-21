@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "V-CAST，一种训练自由的视频时空压缩策略",
-  "gain": "在Qwen3-VL-8B-Instruct上，V-CAST保留了98.2%的原始性能",
+  "task": "视频大语言模型token压缩",
+  "core": "V-CAST通过建模帧表示为语义轨迹，利用局部曲率代理时间转折点，将token预算路由至过渡区域，并采用双锚点空间选择机制保留多样且显著的视觉证据，同时保持保留token的原始坐标",
+  "gain": "在25% token保留率下，性能保留达98.2%，预填充延迟降低51.2%，峰值内存使用减少13.0%",
   "kind": "新方法"
  },
  "about": {
@@ -65,35 +65,47 @@
  },
  "aid": "2603.27650",
  "story": {
-  "task": "视频理解",
-  "what": "V-CAST，一种训练自由的视频时空压缩策略",
-  "claim": "作者认为V-CAST能有效减少视频理解任务中的冗余视觉令牌",
-  "prior": "现有方法通过粗略的帧级分配或场景分割引入不连续的时空信息覆盖，令牌合并进一步导致时空坐标错位",
-  "gap": "V-CAST解决了现有方法在时空信息覆盖和坐标对齐上的不足",
+  "task": "视频大语言模型token压缩",
+  "what": "V-CAST通过建模帧表示为语义轨迹，利用局部曲率代理时间转折点，将token预算路由至过渡区域，并采用双锚点空间选择机制保留多样且显著的视觉证据，同时保持保留token的原始坐标",
+  "claim": "作者认为视频中时空信息覆盖的连续性才是关键瓶颈，而非单纯减少token数量",
+  "prior": "前人采用粗粒度帧级分配或场景分割策略进行帧间控制，或通过合并token实现压缩，但易导致时空信息断续或坐标错位",
+  "gap": "现有方法因粗粒度分配或token合并，造成时空信息覆盖不连续或坐标对齐失真，难以在紧预算下维持完整时空语义",
   "kind": "新方法",
-  "hook": "训练自由的视频时空压缩",
+  "hook": "曲率驱动剪裁，保时空连续",
   "how": [
    {
-    "h": "帧轨迹",
-    "d": "将帧表示视为语义轨迹，利用局部曲率作为时间转折的低成本代理"
+    "h": "建模语义轨迹",
+    "d": "将帧表示为连续的语义轨迹，通过局部曲率检测帧间运动变化，识别关键时间转折点作为token保留优先区域"
    },
    {
-    "h": "路由预算",
-    "d": "将预算路由到过渡区域，而不依赖于解码器注意力"
+    "h": "路由预算至转折区",
+    "d": "根据曲率检测结果，将token预算优先分配至运动变化显著的过渡帧区域，避免冗余帧的无差别剪裁"
    },
    {
-    "h": "双锚点选择",
-    "d": "采用双锚点空间选择机制，保留多样性和显著的视觉证据，同时保持保留的令牌在原坐标上"
+    "h": "双锚点空间选择",
+    "d": "在每个保留帧中，通过两个空间锚点（如运动中心与事件中心）选择最具代表性的视觉区域，确保关键事件和结构被保留"
+   },
+   {
+    "h": "保持原始坐标",
+    "d": "所有保留token维持其原始时空坐标（t,h,w），避免因合并或重排导致的时空对齐失真"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-8B-Instruct",
-    "d": "在Qwen3-VL-8B-Instruct上，V-CAST保留了98.2%的原始性能，同时减少了51.2%的预填充延迟和13.0%的峰值内存使用"
+    "d": "在25% token保留率下，性能保留达98.2%，预填充延迟降低51.2%，峰值内存使用减少13.0%，证明在紧预算下仍能保持高精度与效率"
+   },
+   {
+    "h": "64帧输入设置",
+    "d": "在64帧长输入下，V-CAST在25%保留率下达到63.3分，优于32帧设置，说明其在长视频中更有效保留关键时空线索"
+   },
+   {
+    "h": "15%保留率对比",
+    "d": "在15%保留率下仍保持97.0%性能，表明其在极端压缩下仍具备强时空信息保留能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (VideoLLMs) Wang et al. (2025c); Chen et al. (2024b); Zhang et al. (2025); Yang et al. (2025b); Yang et al. (2025c) extend large vision-language models (LVLMs) to large-scale video data Li et al. (2024a); Zhang et al. (2024b) and have achieved strong performance on diverse video understanding tasks Fu et al. (2024); Wen et al. (2025); Wang et al. (2025d); Tao et al. (2026). However, videos introduce highly dense tokens from consecutive frames, so long-context prefill becomes the dominant compute and memory cost in attention-based inference Vaswani et al. (2017). For example, advanced VideoLLM Qwen3-VL Bai et al. (2025a) supports up to a 256K context window and performs well on long-video understanding Wang et al. (2025a); Wu et al. (2024); Zhou et al. (2024), but scaling video inputs to such long contexts becomes prohibitively expensive, which limits practical deployment Liu et al. (2025d); Shao et al. (2025b).",

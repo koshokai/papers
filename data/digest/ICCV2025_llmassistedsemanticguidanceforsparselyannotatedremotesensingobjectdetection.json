@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "远程 sensing目标检测",
-  "core": "结合LLM语义推理能力的框架，用于处理稀疏标注的遥感目标检测问题",
-  "gain": "在DOTA数据集上，相对于密集教师，我们的方法在2%、5%和10%标注率下分别提高了11.65%",
-  "kind": "分析研究"
+  "task": "遥感图像稀疏标注目标检测",
+  "core": "LLM辅助语义引导框架，利用大语言模型的语义推理能力生成高置信度伪标签，结合类感知伪标签分配机制，实现对有标注和无标注数据的自适应标签分配",
+  "gain": "在2%、5%、10%标签率下，相比密集教师模型mAP分别提升11.65%、13.13%和6.98%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we introduce an LLM-assisted semantic guidance framework tailored for sparsely annotated remote sensing object detection, exploiting the advanced semantic reasoning capabilities of large language models (LLMs) to distill high-confidence pseudo-labels."
@@ -74,39 +74,43 @@
  },
  "aid": "2509.16970",
  "story": {
-  "task": "远程 sensing目标检测",
-  "what": "结合LLM语义推理能力的框架，用于处理稀疏标注的遥感目标检测问题",
-  "claim": "作者认为稀疏标注的遥感目标检测问题可以通过先进的语义推理方法得到有效的解决",
-  "prior": "传统方法依赖于密集标注数据，而SSOD则通过少量标注数据和大量未标注数据来提升模型泛化能力",
-  "gap": "稀疏标注数据导致的不确定性，使得传统方法难以生成可靠的伪标签，而本文通过LLM提高了伪标签的质量",
-  "kind": "分析研究",
-  "hook": "利用LLM提高稀疏标注遥感目标检测的伪标签可靠性",
+  "task": "遥感图像稀疏标注目标检测",
+  "what": "LLM辅助语义引导框架，利用大语言模型的语义推理能力生成高置信度伪标签，结合类感知伪标签分配机制，实现对有标注和无标注数据的自适应标签分配",
+  "claim": "作者认为稀疏标注下的检测瓶颈并非来自标签数量，而是伪标签生成中的语义不一致与类别偏移，真正需要的是语义层面的先验引导",
+  "prior": "前人采用密集伪标签方法，通过多次迭代优化边界框，但存在置信度估计模糊、标签选择歧义等问题，导致伪标签可靠性不足",
+  "gap": "传统方法在稀疏标注下因置信度估计不一致和背景干扰导致伪标签噪声大，无法有效指导模型学习，尤其在类别分布不均的遥感场景中表现不稳定",
+  "kind": "新方法",
+  "hook": "语义先验反哺伪标签，稀疏标注下更可靠",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用LLM生成语义先验，用于指导伪标签分配"
+    "h": "语义引导生成",
+    "d": "利用大语言模型对图像内容进行语义理解，生成与目标类别相关的上下文提示，作为伪标签生成的语义先验，提升标签的语义一致性"
    },
    {
-    "h": "适应性重权重",
-    "d": "开发适应性硬负样本重权重模块，以稳定监督分支"
+    "h": "类感知标签分配",
+    "d": "根据类别特性动态调整伪标签分配策略，对不同类别的对象分别设置置信度阈值和分配权重，增强对稀疏标注数据的适应性"
    },
    {
-    "h": "语义预测",
-    "d": "利用LLM进行语义预测，以细化类别特定提示"
+    "h": "硬负样本重加权",
+    "d": "对背景干扰强的负样本进行动态权重调整，降低其对模型训练的误导作用，提升主干网络对真实目标的敏感度"
    }
   ],
   "proof": [
    {
     "h": "DOTA",
-    "d": "在DOTA数据集上，相对于密集教师，我们的方法在2%、5%和10%标注率下分别提高了11.65%、13.13%和6.98%的mAP"
+    "d": "在2%、5%、10%标签率下，相比密集教师模型mAP分别提升11.65%、13.13%和6.98%，说明语义引导显著改善了稀疏标注下的检测性能"
    },
    {
     "h": "HRSC2016",
-    "d": "在HRSC2016数据集上，相对于密集教师，我们的框架在mAP上提高了1.94%"
+    "d": "在mAP指标上优于现有单阶段检测器框架，验证了方法在真实遥感场景中的有效性与鲁棒性"
+   },
+   {
+    "h": "训练集性能",
+    "d": "当置信度阈值设为0.9、权重设为0.15时，模型在训练集上达到68.20%的mAP，表明参数配置对性能有明确优化作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Object detection has been a pivotal task in computer vision, underpinning a wide spectrum of real-world applications, including autonomous driving, surveillance, and remote sensing analysis. Traditional object detection models require extensive human-annotated datasets to ensure optimal performance. To mitigate this reliance on fully annotated data, semi-supervised object detection (SSOD) has emerged as a promising paradigm, leveraging a limited set of fully labeled images alongside an abundant corpus of unlabeled images to enhance model generalization while alleviating annotation burdens. Despite its success in generic vision tasks, SSOD remains underexplored in the domain of remote sensing imagery. This discrepancy stems from the intrinsic challenges posed by remote sensing data, wherein objects are often densely distributed, exhibit significant intra-class variations, and manifest diverse orientations across images. To address this limitation, researchers have introduced the concept of sparsely annotated object detection (SAOD), where only a fraction of objects within an image are explicitly labeled, while the rest remain unannotated. Fig. 1 presents a schematic illustration of sparse annotations with varying label rates for remote sensing images.",

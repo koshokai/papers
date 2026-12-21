@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "量化视觉语言模型",
-  "core": "新的方法OQER，用于修复量化视觉语言模型的量化误差",
-  "gain": "在3比特量化下，OQER修复了57.5%的教师分歧，而激活权重的修复为34.3%；即使权重残差更大",
-  "kind": "分析研究"
+  "task": "修复量化视觉语言模型的错误答案",
+  "core": "OQER方法通过输入激活统计和输出梯度二阶矩加权，对量化残差进行低秩修正，将错误方向聚焦于影响答案判断的关键路径",
+  "gain": "OQER在LLaVA-1.5-7B 3-bit模型上使教师分歧减少57.5%，优于激活加权方法的34.3%",
+  "kind": "新方法"
  },
  "about": {
   "en": "A small low-rank correction added to a low-bit vision-language model (VLM) can repair only part of its quantization error."
@@ -54,35 +54,47 @@
  },
  "aid": "2612.20204",
  "story": {
-  "task": "量化视觉语言模型",
-  "what": "新的方法OQER，用于修复量化视觉语言模型的量化误差",
-  "claim": "作者认为输出权重的低秩重建可以有效修复量化误差",
-  "prior": "前人通常通过权重或激活权重来选择需要修复的误差方向",
-  "gap": "前人选择修复的方向主要基于误差的大小，而作者认为决定答案的是误差方向对答案的移动强度",
-  "kind": "分析研究",
-  "hook": "输出权重的加权低秩重建修复了更多量化误差",
+  "task": "修复量化视觉语言模型的错误答案",
+  "what": "OQER方法通过输入激活统计和输出梯度二阶矩加权，对量化残差进行低秩修正，将错误方向聚焦于影响答案判断的关键路径",
+  "claim": "作者认为答案翻转主要发生在教师模型答案边际较小的区域，因此关键在于修正那些能改变答案边界的输出方向，而非单纯修复权重或激活的大小",
+  "prior": "前人通过未加权或基于输入激活的加权方式对量化残差进行低秩修正，认为修复权重或中间激活值即可提升准确性",
+  "gap": "前人方法未考虑答案翻转的决策机制，忽略了输出方向对答案边界的敏感性，导致修正方向选择不当，无法有效保留与教师模型一致的答案",
+  "kind": "新方法",
+  "hook": "答案翻转源于边界敏感，非误差大小",
   "how": [
    {
-    "h": "输入-激活统计",
-    "d": "权重量化误差重建通过输入-激活统计来加权"
+    "h": "构建残差",
+    "d": "从3-bit量化模型中提取权重残差，即FP16教师模型权重与量化后权重之差"
    },
    {
-    "h": "输出梯度统计",
-    "d": "通过输出梯度的二阶矩来加权，估计每个输出方向对答案的影响"
+    "h": "估计输出梯度",
+    "d": "在200个无标签问题上计算每个线性层输出的梯度二阶矩，衡量各输出方向对答案边界的敏感程度"
    },
    {
-    "h": "输出权重",
-    "d": "输出权重的加权低秩重建"
+    "h": "加权重建",
+    "d": "使用输入激活统计和输出梯度统计对残差进行加权，通过截断奇异值分解（truncated-SVD）生成低秩修正矩阵"
+   },
+   {
+    "h": "应用修正",
+    "d": "将加权后的低秩矩阵加到量化模型权重上，形成修正后的量化模型，用于推理和答案生成"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-1.5-7B",
-    "d": "在3比特量化下，OQER修复了57.5%的教师分歧，而激活权重的修复为34.3%；即使权重残差更大，OQER仍然优于激活权重"
+    "h": "POPE",
+    "d": "OQER在LLaVA-1.5-7B 3-bit模型上使教师分歧减少57.5%，优于激活加权方法的34.3%，说明输出方向加权更有效保留正确答案"
+   },
+   {
+    "h": "MME",
+    "d": "OQER使教师分歧减少33.1%，显著高于激活加权方法的16.6%，表明其在多选题场景下更稳定地维持答案一致性"
+   },
+   {
+    "h": "小预算验证",
+    "d": "在rank 32半存储预算下，OQER仍优于激活加权方法，说明其在资源受限时仍保持优势，体现方法的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Quantizing the language backbone of a VLM to 3–4 bits changes a small fraction of its answers. Because most yes/no and multiple-choice benchmarks are scored on answers, the natural fidelity metric is the flip rate: the fraction of items whose answer no longer matches the FP16 teacher. Flips can also be addressed by keeping some layers in FP16 or by adding a low-rank correction to the quantized weights.",

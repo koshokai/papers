@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D视觉问答",
-  "core": "CORA框架，通过几何冗余去除、代表性场景选择和基于问题的修剪，协调视觉编码器和语言模型之间的计算分配",
-  "gain": "在所有12个参考预算设置中，CORA的平均得分比最强基线高0.84-2.19分，最高得分在所有基板上",
-  "kind": "分析研究"
+  "task": "多视角3D问题回答",
+  "core": "CORA通过几何冗余去除、场景代表性选择和问题感知剪枝，在视觉编码器和语言模型中协调压缩，将重复表面观测剔除，构建多样化场景上下文，并保留问题相关的证据",
+  "gain": "在不同模型上提升0.47至6.11点，最高得分在所有设置中，说明在紧预算下仍能保持高质量推理",
+  "kind": "新方法"
  },
  "about": {
   "en": "Multi-view 3D question answering requires vision-language models (VLMs) to process thousands of visual tokens from overlapping views."
@@ -67,39 +67,43 @@
  ],
  "aid": "2611.39210",
  "story": {
-  "task": "3D视觉问答",
-  "what": "CORA框架，通过几何冗余去除、代表性场景选择和基于问题的修剪，协调视觉编码器和语言模型之间的计算分配",
-  "claim": "作者认为，通过协调视觉编码器和语言模型之间的计算分配，可以更有效地处理多视图3D问答任务",
-  "prior": "前人通常通过视觉注意力机制来选择视觉令牌，但这种方法在早期层中可能丢弃与查询对象相关的令牌",
-  "gap": "前人方法在早期层中丢弃了与查询对象相关的令牌，导致信息损失",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "多视角3D问题回答",
+  "what": "CORA通过几何冗余去除、场景代表性选择和问题感知剪枝，在视觉编码器和语言模型中协调压缩，将重复表面观测剔除，构建多样化场景上下文，并保留问题相关的证据",
+  "claim": "作者认为早期语言模型层中的问题-视觉注意力对物体定位作用弱，其信息在深层才变得关键，因此应分阶段、分位置进行剪枝以匹配推理需求",
+  "prior": "SeGPruner、CoVeR和3DZip利用3D几何消除视图间重复观测；FastV和PyramidDrop在前两层完成剪枝但超出4-4.5%预算，不可行",
+  "gap": "前人方法要么在语言模型前剪枝导致丢弃问题相关证据，要么在早期层剪枝限制了推理效率，未结合3D几何与语言模型深层注意力协同优化",
+  "kind": "新方法",
+  "hook": "早层弱定位，深层强感知",
   "how": [
    {
-    "h": "几何冗余去除",
-    "d": "使用几何信息去除重复的表面观察"
+    "h": "几何剪枝",
+    "d": "利用深度和相机位姿识别同一表面的重复观测，在视觉编码器内部直接剔除冗余视觉token"
    },
    {
-    "h": "代表性场景选择",
-    "d": "选择代表性的场景上下文用于早期语言模型层"
+    "h": "场景代表选择",
+    "d": "基于空间覆盖度和视觉特征多样性，为语言模型前L层选择能覆盖不同区域的代表性场景上下文"
    },
    {
-    "h": "问题条件修剪",
-    "d": "在问题-场景交互后选择保留的证据"
+    "h": "问题感知剪枝",
+    "d": "在问题与场景交互后，通过问题-视觉注意力选择最终保留的证据，仅保留与问题相关的token用于深层推理"
    }
   ],
   "proof": [
    {
     "h": "VSI-Bench",
-    "d": "在所有12个参考预算设置中，CORA的平均得分比最强基线高0.84-2.19分，最高得分在所有基板上"
+    "d": "在不同模型上提升0.47至6.11点，最高得分在所有设置中，说明在紧预算下仍能保持高质量推理"
    },
    {
     "h": "ScanQA",
-    "d": "在Qwen3-VL-4B上，CORA比最强基线高2.86分"
+    "d": "在Qwen3-VL-4B模型上达到2.86点提升，表明在复杂问题理解中具备更强的场景关联能力"
+   },
+   {
+    "h": "综合基准",
+    "d": "平均提升0.84至2.19点，每种模型下均取得最高平均得分，验证了方法在多场景下的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Understanding a 3D scene requires reasoning about objects, their spatial relationships, and the surrounding layout. Recent vision-language models (VLMs) approach this task by processing multiple views of a scene, providing complementary observations for spatial reasoning. However, this representation introduces substantial redundancy. With 12 views, LLaVA-OneVision-7B receives 8,748 visual tokens, many of which depict the same surfaces from different viewpoints. Processing these overlapping observations increases inference latency and memory consumption, motivating progressive token pruning that preserves question-relevant evidence (Fig. 1).",

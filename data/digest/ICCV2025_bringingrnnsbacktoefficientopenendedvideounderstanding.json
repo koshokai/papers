@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "AuroraLong，结合线性RNN模型和排序视觉标记合并策略，用于高效处理长视频",
-  "gain": "在短视频密集描述任务上，AuroraLong平均优于Gemini-1.5-Pro，节省了大量GPU内存",
+  "task": "长视频理解",
+  "core": "AuroraLong将LLM组件替换为RWKV RNN模型，通过视觉token合并与排序策略，实现对任意长度输入序列的高效处理，将长视频理解的计算开销降至线性水平",
+  "gain": "在VDC密集标注基准上，AuroraLong平均优于Gemini-1.5-Pro，说明其在短视频理解任务中具备竞争力",
   "kind": "新方法"
  },
  "about": {
@@ -70,35 +70,43 @@
  },
  "aid": "2507.02591",
  "story": {
-  "task": "视频理解",
-  "what": "AuroraLong，结合线性RNN模型和排序视觉标记合并策略，用于高效处理长视频",
-  "claim": "作者认为线性RNN模型能够降低长视频理解的计算门槛",
-  "prior": "使用Transformer的LLMs和视觉提取器的LMMs，以及增加采样帧数来提高性能",
-  "gap": "线性RNN模型在长上下文长度时表现不佳，而Transformer模型则存在计算成本高问题",
+  "task": "长视频理解",
+  "what": "AuroraLong将LLM组件替换为RWKV RNN模型，通过视觉token合并与排序策略，实现对任意长度输入序列的高效处理，将长视频理解的计算开销降至线性水平",
+  "claim": "作者认为长视频理解的瓶颈并非模型容量，而是Transformer中自注意力机制导致的二次计算复杂度，线性RNN模型在长序列下具备更稳定的内存与计算特性",
+  "prior": "前人采用LLaVA类架构，使用Transformer-based LLMs处理长视频，通过增加采样帧数提升性能，但计算开销随帧数平方增长，导致内存和推理成本急剧上升",
+  "gap": "Transformer在长视频中因自注意力机制产生二次计算开销，且线性RNN模型在超长上下文下易出现过拟合，前人未解决长序列下模型稳定性与效率的矛盾",
   "kind": "新方法",
-  "hook": "用线性RNN模型替代LLMs，降低长视频理解的计算门槛",
+  "hook": "RNN模型也能高效理解长视频",
   "how": [
    {
-    "h": "替换LM组件",
-    "d": "用RWKV替换LLMs中的LM组件"
+    "h": "视觉token合并",
+    "d": "对视频帧中的视觉token按大小升序排序，合并相邻帧的低频特征，减少输入序列长度，降低RNN模型的上下文负担"
    },
    {
-    "h": "排序标记",
-    "d": "按视觉标记大小排序，减少计算量"
+    "h": "token重排排序",
+    "d": "将合并后的视觉token按尺寸升序重新排列，使高频细节优先进入模型，提升关键信息的表达能力"
    },
    {
-    "h": "合并标记",
-    "d": "合并视觉标记，提高模型效率"
+    "h": "RWKV语言模型",
+    "d": "以RWKV作为语言模型主干，利用其常数隐藏状态和线性注意力机制，实现输入序列长度任意增长下的稳定推理"
    }
   ],
   "proof": [
    {
     "h": "VDC",
-    "d": "在短视频密集描述任务上，AuroraLong平均优于Gemini-1.5-Pro，节省了大量GPU内存"
+    "d": "在VDC密集标注基准上，AuroraLong平均优于Gemini-1.5-Pro，说明其在短视频理解任务中具备竞争力"
+   },
+   {
+    "h": "1024帧视频",
+    "d": "处理1024帧视频时，相比InternVL-1.5 2B，AuroraLong GPU内存消耗低34倍，证明其在内存效率上具有显著优势"
+   },
+   {
+    "h": "1分钟视频",
+    "d": "在1fps下处理一分钟视频时，推理速度比InternVL-1.5 2B快8倍，表明其在吞吐量上实现显著提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "By integrating Transformer-based large language models (LLMs) and visual extractors, large multimodal models (LMMs) have demonstrated impressive abilities such as captioning and visual question answering. Video-based LMMs typically follow an architecture similar to LLaVA. This approach has shown promising results and scalability but faces challenges when processing longer videos with complex temporal dynamics. To comprehend rich details and dynamics in long videos, LLaVA-NeXT and subsequent studies demonstrate that increasing the number of sampled frames during training and inference substantially improves model performance. However, this improvement comes with considerable computational costs. As number of sampled frames increases, the computation in ViT scales linearly, as visual tokens in one frame only attend to tokens within the same frame during feature extraction, while the computation overhead in LLM scales quadratically with number of input frames due to causal self-attention mechanism, where each token attends to all previous tokens.",

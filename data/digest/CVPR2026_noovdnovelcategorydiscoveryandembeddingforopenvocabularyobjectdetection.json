@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "开放词汇物体检测",
-  "core": "NoOVD框架，解决训练和测试阶段的类别差距问题",
-  "gain": "NoOVD + DeCLIP ViT-L/14在‘罕见’和总体类别上分别比F-ViT高出2.8%和1.5%",
-  "kind": "分析研究"
+  "core": "NoOVD框架结合冻结视觉语言模型知识，通过K-FPN发现新类别并实现自蒸馏，R-RPN在推理阶段调整提议置信度，避免新类别被误判为背景",
+  "gain": "NoOVD + DeCLIP ViT-L/14在‘rare’类别上比F-ViT提升2.8%，整体类别提升2.3%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these issues, we propose a novel training framework—NoOVD—which innovatively integrates a self-distillation mechanism grounded in the knowledge of frozen vision-language models (VLMs)."
@@ -75,30 +75,34 @@
  "aid": "2603.21069",
  "story": {
   "task": "开放词汇物体检测",
-  "what": "NoOVD框架，解决训练和测试阶段的类别差距问题",
-  "claim": "作者认为NoOVD框架解决了训练和测试阶段的类别识别问题",
-  "prior": "传统方法依赖于大量手动标注，而现代方法则利用预训练的视觉语言模型进行知识迁移",
-  "gap": "训练阶段，模型将未标注的新型类别误判为背景，导致提案被提前过滤；测试阶段，这些提案再次获得低分并被移除，导致召回率下降",
-  "kind": "分析研究",
-  "hook": "",
+  "what": "NoOVD框架结合冻结视觉语言模型知识，通过K-FPN发现新类别并实现自蒸馏，R-RPN在推理阶段调整提议置信度，避免新类别被误判为背景",
+  "claim": "作者认为训练阶段将未标注的新类别强制视为背景是导致检测性能下降的根本原因，而非模型能力不足",
+  "prior": "前人方法在训练时将新类别视为背景，依赖VLM知识蒸馏或图像-文本对齐，但未解决训练与测试阶段类别不一致的问题",
+  "gap": "训练阶段新类别被误判为背景导致提案过早过滤，测试阶段又因低分被剔除，造成召回率显著下降，新类别检测能力被系统性削弱",
+  "kind": "新方法",
+  "hook": "训练时新类被当背景，检测时又被丢弃",
   "how": [
    {
-    "h": "K-FPN",
-    "d": "利用预训练的视觉语言模型知识引导模型发现新型类别，促进知识蒸馏"
+    "h": "K-FPN设计",
+    "d": "基于冻结CLIP模型构建K-FPN，利用其预训练知识指导新类别发现，并在训练中进行自蒸馏，使模型无需额外数据即可学习新类别的语义特征"
    },
    {
-    "h": "R-RPN",
-    "d": "在推理阶段调整提案的置信分数以提高新型类别提案的召回率"
+    "h": "R-RPN调整",
+    "d": "在推理阶段，R-RPN动态调整提案置信度，提升新类别对象的得分，防止其在后处理中被错误丢弃"
    }
   ],
   "proof": [
    {
     "h": "OV-LVIS",
-    "d": "NoOVD + DeCLIP ViT-L/14在‘罕见’和总体类别上分别比F-ViT高出2.8%和1.5%"
+    "d": "NoOVD + DeCLIP ViT-L/14在‘rare’类别上比F-ViT提升2.8%，整体类别提升2.3%，表明新类别召回显著增强"
+   },
+   {
+    "h": "OV-COCO",
+    "d": "在OV-COCO上，NoOVD在‘rare’类别和整体性能上均优于基线方法，验证了其对稀有类别的检测能力提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "General object detection techniques have achieved remarkable progress driven by deep neural networks, with methods such as Faster R-CNN delivering outstanding performance. However, their training still heavily depends on extensive manual annotation, requiring tens of thousands of bounding boxes per category—an expensive and inefficient process. Although high-quality datasets like Pascal VOC and MS COCO are available, the limited number of categories they cover falls far short of human cognitive capabilities. Achieving universal object detection demands exponentially increasing resources, presenting a formidable challenge.",

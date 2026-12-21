@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像压缩",
-  "core": "新的视觉令牌压缩方法，使用外部参考帧来评估每个视觉令牌的重要性",
-  "gain": "在5%预算下，平均保留率为81.4%，比最强的替代方法高出2.5个百分点；在10%预算下，平均保留率为90.6%",
+  "task": "视觉token压缩",
+  "core": "Register-Guided Context Scoring将少量内容无关的注册token作为外部参考，每个视觉token对比所有注册token的 relevance，通过逐token自适应门控实现有界乘法调制",
+  "gain": "在5%预算下达到158.7点的单项增益，平均保留率81.4%，优于所有训练-free和可学习方法",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,43 @@
  },
  "aid": "2612.08889",
  "story": {
-  "task": "图像压缩",
-  "what": "新的视觉令牌压缩方法，使用外部参考帧来评估每个视觉令牌的重要性",
-  "claim": "作者认为通过使用外部参考帧，可以克服当前视觉令牌压缩方法的局限性",
-  "prior": "当前的视觉令牌压缩方法依赖于视觉令牌之间的统计信息，导致某些令牌被保留",
-  "gap": "当前方法无法区分任务相关的令牌和无关的令牌，导致冗余和性能损失",
+  "task": "视觉token压缩",
+  "what": "Register-Guided Context Scoring将少量内容无关的注册token作为外部参考，每个视觉token对比所有注册token的 relevance，通过逐token自适应门控实现有界乘法调制",
+  "claim": "作者认为视觉token的重要性不应依赖于其在局部token中的相似性，而应通过与内容无关的全局参考进行评估",
+  "prior": "前人使用注意力模式或相似性、多样性、重建性等统计量作为重要性评分依据，这些方法易受注意力坑或任务无关性影响，且无法区分前景与背景中真正相关的信息",
+  "gap": "前人方法因仅基于视觉token内部关系，导致同质区域（如天空、草地）被误判为重要，而实际任务相关的细节（如文本、物体）被错误剔除，忽略了内容无关的全局参考对判断的重要性",
   "kind": "新方法",
-  "hook": "使用外部参考帧实现视觉令牌的高效压缩",
+  "hook": "用内容无关参考打破相似性盲区",
   "how": [
    {
-    "h": "初始化",
-    "d": "随机初始化内容无关的注册令牌集"
+    "h": "共享注意力",
+    "d": "视觉token与少量内容无关的注册token进入共享注意力机制，为每个token生成基础得分ell_i和M个参考信号g_i,m"
    },
    {
-    "h": "注意力计算",
-    "d": "共享注意力机制计算每个令牌的基分和M个参考信号"
+    "h": "自适应门控",
+    "d": "通过per-token gating网络将参考信号转化为对基础得分的有界乘法调制，实现对每个token的动态权重调整"
    },
    {
-    "h": "门控调整",
-    "d": "门控网络将信号调整为一个有界的乘性调整，以生成多倍调整信号"
+    "h": "Top-K选择",
+    "d": "根据最终得分保留最高分的Top-K个token，送入LLM进行后续推理"
    }
   ],
   "proof": [
    {
-    "h": "Qwen2.5-VL",
-    "d": "在5%预算下，平均保留率为81.4%，比最强的替代方法高出2.5个百分点；在10%预算下，平均保留率为90.6%，比最强的替代方法高出3.39个百分点"
+    "h": "MME",
+    "d": "在5%预算下达到158.7点的单项增益，平均保留率81.4%，优于所有训练-free和可学习方法，且在三个训练种子中均保持正向优势"
    },
    {
-    "h": "MME",
-    "d": "在5%预算下，平均保留率为78.3%，比锚定方法高出1.9个百分点"
+    "h": "POPE",
+    "d": "在10%预算下平均保留率90.6%，比次优方法高3.39点，三种子平均差距为0.6点，表明门控机制在紧预算下持续有效"
+   },
+   {
+    "h": "单注意力池化锚点",
+    "d": "平均保留率仅78.3%，低于无锚点控制组，说明内容依赖的全局池化无法替代注册token的独立参考作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models such as Qwen2.5-VL (Bai et al. 2025) and LLaVA-OneVision-1.5 (An et al. 2025) encode high-resolution images as dense visual token sequences (Dosovitskiy et al. 2021). Because attention scales quadratically with sequence length, this representation creates severe memory and latency bottlenecks: a single image in Qwen2.5-VL produces up to 16,384 visual tokens, and multi-image or video inputs push the count into the tens of thousands. Visual tokens are highly redundant (Chen et al. 2024; Yang et al. 2025), and in the most aggressive regime keeping only 5 to 10% of them yields more than twofold prefill speedup, shifting the challenge from whether to compress to what to keep.",

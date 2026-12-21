@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频时间定位",
-  "core": "TimeRefine 将视频时间定位任务转化为迭代误差精炼任务",
-  "gain": "在 ActivityNet 数据集上，TimeRefine 实现了 3.6% 的 mIoU 改进",
+  "core": "TimeRefine将时间定位任务重构为迭代误差修正任务，先进行粗略预测再通过预测偏移量逐步优化，最终实现更精确的时间段定位",
+  "gain": "在ActivityNet Captions数据集上，mIoU提升3.6%，说明迭代修正显著提高了时间定位的准确率",
   "kind": "新方法"
  },
  "about": {
@@ -91,38 +91,46 @@
  "aid": "2412.09601",
  "story": {
   "task": "视频时间定位",
-  "what": "TimeRefine 将视频时间定位任务转化为迭代误差精炼任务",
-  "claim": "作者认为 Video LLM 在时间感知上存在不足",
-  "prior": "前人通常通过预测文本中的时间戳来完成视频时间定位",
-  "gap": "前人在时间戳预测上存在挑战，特别是在视频中准确预测时间戳",
+  "what": "TimeRefine将时间定位任务重构为迭代误差修正任务，先进行粗略预测再通过预测偏移量逐步优化，最终实现更精确的时间段定位",
+  "claim": "作者认为视频时间定位的真正瓶颈是预测结果与真实时间边界之间的误差累积，而非模型架构或数据质量",
+  "prior": "前人通过直接预测起止时间戳进行视频时间定位，如VTimeLLM-7B等方法依赖单次时间戳预测完成定位",
+  "gap": "直接预测时间戳容易因初始估计偏差导致后续定位失准，误差在迭代中累积，因此缺乏对预测偏差的动态修正机制",
   "kind": "新方法",
-  "hook": "迭代精炼与辅助监督信号提升视频时间定位精度",
+  "hook": "迭代修正比直接预测更准",
   "how": [
    {
-    "h": "预测粗略时间戳",
-    "d": "模型首先做出粗略预测，然后通过预测目标段落的偏移量来精炼预测"
+    "h": "初始预测",
+    "d": "模型首先对视频中的时间边界进行粗略预测，输出起始和结束时间戳的初步估计"
    },
    {
-    "h": "迭代精炼",
-    "d": "通过多次重复精炼过程，模型逐步提高其时间定位准确性"
+    "h": "偏移预测",
+    "d": "模型预测目标时间段与初始预测之间的偏移量，通过调整时间戳来逼近真实边界，形成对原始预测的修正"
    },
    {
-    "h": "辅助预测头",
-    "d": "引入辅助预测头，如果预测的段落与真实值偏差更大，则惩罚模型，鼓励更接近和准确的预测"
+    "h": "迭代优化",
+    "d": "重复执行偏移预测与时间修正过程多次，使模型在每轮迭代中逐步缩小预测误差，提升定位精度"
+   },
+   {
+    "h": "辅助监督",
+    "d": "引入辅助预测头，对偏离真实时间边界较大的预测施加更强惩罚，引导模型生成更贴近真实时间的输出"
    }
   ],
   "proof": [
    {
-    "h": "ActivityNet",
-    "d": "在 ActivityNet 数据集上，TimeRefine 实现了 3.6% 的 mIoU 改进"
+    "h": "ActivityNet Captions",
+    "d": "在ActivityNet Captions数据集上，mIoU提升3.6%，说明迭代修正显著提高了时间定位的准确率"
    },
    {
     "h": "Charades-STA",
-    "d": "在 Charades-STA 数据集上，TimeRefine 实现了 5.0% 的 mIoU 改进"
+    "d": "在Charades-STA数据集上，mIoU提升5.0%，且最终预测IoU达到0.95，验证了误差修正策略的有效性"
+   },
+   {
+    "h": "零样本测试",
+    "d": "在零样本场景下，相比VTG-LLM，TimeRefine在R@0.3、R@0.5和R@0.7上分别提升4.6%、1.3%和1.0%，证明其泛化能力更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video Temporal Grounding (VTG) Yuan et al. (2019a); Zhang et al. (2019); Yuan et al. (2019b); Zhang et al. (2020a); Ghosh et al. (2019); Cheng and Bertasius (2022); Lin et al. (2023c); Yu et al. (2019); Zhou et al. (2018); Lei et al. (2021a); Zhang et al. (2020b); Zheng et al. (2025); Chen et al. (2020); Chen et al. (2018); Liu et al. (2022) is a foundational task in video understanding that aims to localize relevant temporal boundaries in a video given a textual prompt (e.g., “during which time does the person stir the soup?\"). VTG has numerous real-world applications, including anomaly detection Yao et al. (2020), sports analytics, security and surveillance, consumer video retrieval, and education.",

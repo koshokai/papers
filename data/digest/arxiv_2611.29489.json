@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉令牌修剪",
-  "core": "CAR框架通过选择覆盖和重新分配注意力，减少视觉令牌修剪引起的解码器输出偏移",
-  "gain": "CAR在视觉问题回答任务上保留了77.9%的原始模型性能，而最佳现有方法仅保留26.5%",
-  "kind": "分析研究"
+  "task": "视觉令牌剪枝",
+  "core": "CAR框架通过覆盖选择和注意力重分配，在剪枝视觉令牌的同时保留图像信息并恢复注意力分配，使模型在视觉定位任务上保持高准确率",
+  "gain": "在RefCOCOg数据集上，CAR在视觉定位任务上达到77.9%的准确率，远超现有方法的26.5%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To reduce both errors, we propose CAR (Coverage selection and Attention Reallocation), a token pruning framework that restores attention share while maintaining information."
@@ -70,35 +70,39 @@
  },
  "aid": "2611.29489",
  "story": {
-  "task": "视觉令牌修剪",
-  "what": "CAR框架通过选择覆盖和重新分配注意力，减少视觉令牌修剪引起的解码器输出偏移",
-  "claim": "作者认为视觉令牌修剪导致的解码器输出偏移可以通过选择覆盖和重新分配注意力来解决",
-  "prior": "现有方法主要通过视觉编码器侧修剪、LLM解码器侧修剪和两阶段修剪来减少视觉令牌数量，但这些方法在极端修剪下性能显著下降",
-  "gap": "现有方法在极端修剪下性能下降的原因是丢弃的令牌丢失了视觉信息，同时注意力分配给视觉令牌的比例下降",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视觉令牌剪枝",
+  "what": "CAR框架通过覆盖选择和注意力重分配，在剪枝视觉令牌的同时保留图像信息并恢复注意力分配，使模型在视觉定位任务上保持高准确率",
+  "claim": "作者认为视觉令牌剪枝的性能下降源于图像信息摘要错误与注意力分配错误，而非单纯信息丢失",
+  "prior": "前人方法如随机采样、平均池化和基于编码器的剪枝在强剪枝下对视觉定位任务表现显著退化，且性能仅略优于简单基线",
+  "gap": "现有方法未区分剪枝导致的图像信息丢失与注意力分配减少，因而无法有效缓解视觉定位任务中的性能下降",
+  "kind": "新方法",
+  "hook": "剪枝不伤注意力，关键在重分配",
   "how": [
    {
-    "h": "选择覆盖",
-    "d": "选择具有最高编码器头部标签的视觉令牌，以保持视觉信息的覆盖范围"
+    "h": "覆盖选择",
+    "d": "采用编码器头的无标签探针提取视觉令牌的显著性，保留既显著又非冗余的令牌，以确保保留的令牌能覆盖全部视觉内容"
    },
    {
-    "h": "重新分配注意力",
-    "d": "通过闭形式的对数偏置重新分配丢弃令牌的注意力，以保持视觉令牌的注意力份额"
+    "h": "注意力重分配",
+    "d": "通过闭式对数偏置项将被剪枝令牌的注意力重新分配给保留的令牌，使文本对图像的注意力份额恢复到剪枝前水平"
    }
   ],
   "proof": [
    {
-    "h": "VQA",
-    "d": "CAR在视觉问题回答任务上保留了77.9%的原始模型性能，而最佳现有方法仅保留26.5%"
+    "h": "RefCOCOg",
+    "d": "在RefCOCOg数据集上，CAR在视觉定位任务上达到77.9%的准确率，远超现有方法的26.5%，说明注意力重分配有效缓解了性能退化"
    },
    {
-    "h": "VG",
-    "d": "CAR在视觉理解任务上提高了24分，而最佳现有方法仅提高了12分"
+    "h": "Qwen2.5-VL-7B",
+    "d": "在Qwen2.5-VL-7B模型上，90%视觉令牌剪枝后，CAR在视觉问答任务上保留93.0%的原始准确率，证明其在多任务中具备稳定性"
+   },
+   {
+    "h": "视频理解",
+    "d": "在视频理解任务中，CAR也保持了优于现有方法的性能，表明其方法具有良好的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have achieved strong performance on vision-language tasks such as visual question answering, visual grounding and video understanding. However, modern vision encoders represent a single image as hundreds to thousands of patch tokens, which dominate prefilling at a quadratic attention cost and hinder deployment under real-time or resource constraints. Visual token pruning therefore reduces this cost by retaining only a subset of the visual tokens while maximally preserving performance.",

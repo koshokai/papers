@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言对齐",
-  "core": "SineProject 通过在投影网络中引入余弦变换，解决了投影层在无学习过程中几何不稳定性的问题",
-  "gain": "在5%删除率下，SineProject的遗忘质量（Cls: 43.28，RG: 0.502",
-  "kind": "分析研究"
+  "task": "机器遗忘",
+  "core": "SineProject 在冻结的投影层中加入正弦调制的可训练参数，将投影权重限制在 [-1,1] 范围内，提升了投影矩阵的谱条件数，稳定了视觉-语言对齐",
+  "gain": "SineProject 将良性查询拒绝率（SARR）降低了8%，在完全遗忘目标信息的同时保持100%的良性响应率",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce SineProject, a simple approach that augments the frozen projector with sinusoidally modulated trainable parameters that improve the Jacobian’s spectral conditioning and stabilize alignment throughout unlearning."
@@ -71,35 +71,39 @@
  },
  "aid": "2511.18444",
  "story": {
-  "task": "视觉语言对齐",
-  "what": "SineProject 通过在投影网络中引入余弦变换，解决了投影层在无学习过程中几何不稳定性的问题",
-  "claim": "作者认为无学习过程中几何对齐的稳定性是关键问题",
-  "prior": "现有方法通常通过遗忘效果和能力保留来衡量，但这些方法在多模态模型上的表现不佳",
-  "gap": "投影网络在无学习过程中，其雅可比矩阵变得严重病态，导致优化不稳定和跨模态嵌入漂移",
-  "kind": "分析研究",
-  "hook": "通过余弦变换稳定投影网络，实现无学习过程中的视觉-语言对齐",
+  "task": "机器遗忘",
+  "what": "SineProject 在冻结的投影层中加入正弦调制的可训练参数，将投影权重限制在 [-1,1] 范围内，提升了投影矩阵的谱条件数，稳定了视觉-语言对齐",
+  "claim": "作者认为多模态对齐的几何稳定性是遗忘过程中不被重视的核心瓶颈，投影层的谱条件恶化直接导致跨模态表示漂移",
+  "prior": "现有方法如 SafeEraser 和 MLLMU-Bench 依赖梯度更新进行遗忘，但会引发投影层雅可比矩阵严重退化，导致模型对良性查询也拒绝",
+  "gap": "前人方法在遗忘过程中破坏了视觉与语言表示的几何对齐，造成投影层雅可比条件数上升3–4个数量级，引发跨模态漂移和误拒良性查询",
+  "kind": "新方法",
+  "hook": "正弦调制稳定对齐，遗忘不误拒",
   "how": [
    {
-    "h": "余弦变换",
-    "d": "在投影层参数中引入余弦变换，限制参数范围为[-1,1]"
+    "h": "初始化",
+    "d": "在投影层的权重矩阵中引入正弦函数调制，每个权重参数被映射为 sin(θ·w)，其中 θ 是可学习的频率参数，w 是原始权重"
    },
    {
-    "h": "条件数约束",
-    "d": "通过约束雅可比矩阵的谱条件数，改善其稳定性"
+    "h": "训练",
+    "d": "在遗忘任务中联合优化正弦调制参数和模型参数，使投影层的雅可比矩阵保持良好谱条件，避免其条件数上升"
    },
    {
-    "h": "优化稳定",
-    "d": "在无学习过程中保持视觉-语言对齐的稳定性"
+    "h": "约束",
+    "d": "通过正弦函数的周期性特性，将所有权重限制在 [-1,1] 区间内，防止权重剧烈震荡，增强训练稳定性"
    }
   ],
   "proof": [
    {
+    "h": "LLaVA-1.5-7B",
+    "d": "SineProject 将良性查询拒绝率（SARR）降低了8%，在完全遗忘目标信息的同时保持100%的良性响应率，优于基线方法"
+   },
+   {
     "h": "LLaVA-13B",
-    "d": "在5%删除率下，SineProject的遗忘质量（Cls: 43.28，RG: 0.502，Fct: 3.12）和保留质量（Cls: 43.19，RG: 0.653"
+    "d": "在5%删除率下，SineProject 在分类（Cls）、关系（RG）、功能（Fct）三项指标上均优于NPO基线，遗忘质量与保留能力均显著提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs), such as LLaVA, BLIP-2, and GPT-4V, are increasingly deployed in safety-critical domains, from medical diagnosis to content moderation, creating an urgent need for selective knowledge removal without full retraining. Unlike text-only LLMs, MLLMs maintain geometrically coupled embedding spaces in which vision and language representations are aligned through carefully trained projection layers. This raises a fundamental question: How can unlearning be performed without destabilizing the cross-modal geometry that is essential for vision-language reasoning?",

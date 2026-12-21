@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "第一人称视频理解",
-  "core": "EgoWAVE框架压缩AR眼镜上的眼动和头动信号，决定何时何地编码视觉帧，从而减少计算和能耗",
-  "gain": "在四个VLM上，EgoWAVE保持平均准确率在10%的视觉帧数下为43.1%，而均匀采样为40.7%",
+  "core": "EgoWAVE利用头动和眼动信号，在视觉编码前对时间与空间进行压缩，仅在必要时编码帧，并根据注视点调整空间分辨率",
+  "gain": "在EgoEverything数据集上，EgoWAVE在10%视觉token下准确率保持在0.6点以内",
   "kind": "新方法"
  },
  "about": {
@@ -72,30 +72,34 @@
  "aid": "2612.10018",
  "story": {
   "task": "第一人称视频理解",
-  "what": "EgoWAVE框架压缩AR眼镜上的眼动和头动信号，决定何时何地编码视觉帧，从而减少计算和能耗",
-  "claim": "作者认为EgoWAVE通过眼动和头动信号，压缩视觉输入，减少计算和能耗",
-  "prior": "现有方法在视觉编码后进行帧选择和特征提取，而EgoWAVE在编码前进行",
-  "gap": "现有方法在视觉编码后进行帧选择和特征提取，而EgoWAVE在编码前进行，减少计算和能耗",
+  "what": "EgoWAVE利用头动和眼动信号，在视觉编码前对时间与空间进行压缩，仅在必要时编码帧，并根据注视点调整空间分辨率",
+  "claim": "作者认为，人类视觉系统中头眼运动与注视聚焦的动态特性，决定了视频编码的时机与区域，而非依赖像素内容进行冗余判断",
+  "prior": "现有方法在视觉编码后通过帧选择或token剪枝压缩，依赖像素或视觉特征判断冗余，导致编码阶段仍消耗全分辨率计算资源",
+  "gap": "前人方法在编码前未利用头眼运动信号，且压缩决策本身需访问像素信息，造成额外计算开销，无法满足AR设备的实时性与能效需求",
   "kind": "新方法",
-  "hook": "眼动和头动信号决定何时何地编码视觉帧，减少计算和能耗",
+  "hook": "头眼动决定何时何地编码",
   "how": [
    {
-    "h": "帧选择",
-    "d": "使用眼动和头动信号决定何时编码帧"
+    "h": "时间决策",
+    "d": "基于IMU和眼动信号，训练一个轻量网络判断帧是否值得编码，仅通过头眼运动方向一致性决定是否保留帧，无需访问像素数据"
    },
    {
-    "h": "空间压缩",
-    "d": "聚焦视觉帧中的注视点，其余区域逐渐降低分辨率"
+    "h": "空间聚焦",
+    "d": "对每个编码帧进行视网膜聚焦处理，注视区域保持全分辨率，外围区域逐步降低分辨率，实现空间压缩"
    }
   ],
   "proof": [
    {
     "h": "EgoEverything",
-    "d": "在四个VLM上，EgoWAVE保持平均准确率在10%的视觉帧数下为43.1%，而均匀采样为40.7%，节省了6.1倍计算资源"
+    "d": "在EgoEverything数据集上，EgoWAVE在10%视觉token下准确率保持在0.6点以内，比均匀采样高2.4点，说明压缩不牺牲理解能力"
+   },
+   {
+    "h": "HD-EPIC Kitchens",
+    "d": "在HD-EPIC Kitchens上，EgoWAVE在不同旋转角度下准确率稳定，R=240circ使用更多token但无性能提升，说明压缩策略高效且无冗余"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Augmented reality (AR) is emerging as a promising platform for intelligent computing, integrating sensing, perception, memory, and speech to enable context-aware assistance across healthcare, education, industry, and everyday activities. In particular, AR glasses are evolving into always-on personal assistants that continuously observe the environment from the wearer’s perspective. By combining egocentric perception with persistent memory and reasoning capabilities, these devices can function as embodied AI agents that understand ongoing activities, retain relevant experiences, and answer questions about the wearer’s surroundings. Many of the most useful questions concern the past: “Where did I leave the blue kettle?”, “Did I turn off the stove?”, or “How many plates were in the drawer?”. Answering them requires a vision-language model (VLM) to reason over a long first-person video, often minutes or hours of it. Because answers are needed at any moment, the assistant should process the video on the device itself rather than stream every frame to the cloud, which adds latency.",

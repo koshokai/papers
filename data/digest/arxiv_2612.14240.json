@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像区域理解与掩码生成",
-  "core": "SAMTok-v2保留了两个对象标记，扩展了空间接口，训练数据和后训练流程",
-  "gain": "4B模型达到79.5 gIoU，定性结论",
-  "kind": "分析研究"
+  "task": "物体区域理解与掩码生成",
+  "core": "SAMTok-v2 将点、框、掩码提示映射到共享的两个令牌表示，通过统一编码器和解码器实现多类型提示下的区域理解与掩码生成",
+  "gain": "在 GRES 上达到 79.5 gIoU，表明区域掩码重建精度显著提升，验证了多提示类型下的稳定生成能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present SAMTok-v2 with four significant improvements: (1) A flexible-prompt object tokenizer maps point, box, and mask prompts to a shared two-token representation."
@@ -83,39 +83,47 @@
  },
  "aid": "2612.14240",
  "story": {
-  "task": "图像区域理解与掩码生成",
-  "what": "SAMTok-v2保留了两个对象标记，扩展了空间接口，训练数据和后训练流程",
-  "claim": "作者认为SAMTok-v2解决了MLLM在图像区域理解和掩码生成方面的挑战",
-  "prior": "现有方法如LISA、GLaMM和Sa2VA连接MLLM到分割解码器，Qwen3-VL-Seg使用带框引导的解码器，学习掩码预测时使用分割监督",
-  "gap": "SAMTok的标记器需要掩码，限制了点和框的交互。训练数据大多重新使用检测和分割注释，缺乏详细地地描述覆盖",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "物体区域理解与掩码生成",
+  "what": "SAMTok-v2 将点、框、掩码提示映射到共享的两个令牌表示，通过统一编码器和解码器实现多类型提示下的区域理解与掩码生成",
+  "claim": "作者认为，区域理解与掩码生成的真正瓶颈在于提示输入的灵活性和语义接地的密度，而非模型架构本身",
+  "prior": "LISA、GLaMM、Sa2VA 通过连接 MLLM 与分割解码器实现掩码预测；Qwen3-VL-Seg 使用框引导解码器进行掩码生成",
+  "gap": "前人方法依赖掩码输入限制了点和框的交互，训练数据缺乏密集的语义描述，且在区域理解与掩码生成之间存在性能权衡",
+  "kind": "新方法",
+  "hook": "点框掩码统一编码，语义接地更密",
   "how": [
    {
-    "h": "编码",
-    "d": "给定图像I和空间提示P，编码器产生一个区域嵌入"
+    "h": "统一编码",
+    "d": "一个编码器同时处理点、框、掩码及组合提示，通过共享量化器和代码本生成统一的区域嵌入"
    },
    {
-    "h": "解码",
-    "d": "条件图像解码器重建掩码作为"
+    "h": "共享令牌",
+    "d": "所有提示类型映射为两个共享对象令牌，MLLM 通过现有架构读取并生成掩码，无需额外解码器"
    },
    {
-    "h": "标记",
-    "d": "将代码书索引作为标记在MLLM词汇表中"
+    "h": "中训练扩展",
+    "d": "在 DenseWorld-v2 数据集上进行中训练，结合文本与对象令牌，增强密集语义接地的覆盖范围"
+   },
+   {
+    "h": "专家蒸馏",
+    "d": "通过冷启动 SFT 和多教师在线蒸馏（MOPD）构建分割、区域描述、密集接地描述和 VQA 专家，平衡各任务损失贡献"
    }
   ],
   "proof": [
    {
     "h": "GRES",
-    "d": "4B模型达到79.5 gIoU，定性结论"
+    "d": "在 GRES 上达到 79.5 gIoU，表明区域掩码重建精度显著提升，验证了多提示类型下的稳定生成能力"
    },
    {
     "h": "DGC",
-    "d": "4B模型达到65.5 有依据的 recall，定性结论"
+    "d": "在 DGC 上获得 65.5 地址召回率，说明文本与掩码之间的接地关系更紧密，语义对齐更准确"
+   },
+   {
+    "h": "REGC",
+    "d": "在 REGC 上达到 68.6，证明区域描述能力增强，模型能更准确地生成与区域相关的文本描述"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) need to describe user-specified regions and segment objects referred to in language. LISA, GLaMM, and Sa2VA connect MLLMs to segmentation decoders, while Qwen3-VL-Seg uses a box-guided decoder. These methods learn mask prediction with segmentation supervision.",

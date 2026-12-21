@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "面部特征点检测",
-  "core": "VLMark利用视觉语言模型的几何知识来增强专用地点检测器，而不依赖于目标域的微调",
-  "gain": "相对于STAR，VLMark在ArtFace上降低了12.0%的NME，显示了几何指导在严重外观和形状变化下的有效性",
-  "kind": "分析研究"
+  "task": "跨域面部关键点检测",
+  "core": "VLMark 利用视觉语言模型的粗粒度几何预测与专精检测器的像素级证据结合，通过一致性门控和局部协商机制，将VLM的结构知识选择性地引导至检测器输出",
+  "gain": "NME从3.21降至3.16，表明在标准域上VLMark能有效优化检测精度，且在不同协议下均表现稳定",
+  "kind": "新方法"
  },
  "about": {
   "en": "We explore an alternative direction: using the broad visual knowledge of Vision-Language Models (VLMs) to enhance a specialist landmark detector without target-domain fine-tuning."
@@ -95,35 +95,47 @@
  },
  "aid": "2612.26847",
  "story": {
-  "task": "面部特征点检测",
-  "what": "VLMark利用视觉语言模型的几何知识来增强专用地点检测器，而不依赖于目标域的微调",
-  "claim": "作者认为视觉语言模型可以提供跨域几何指导，改善面部特征点检测",
-  "prior": "现有方法通常通过目标域监督、适应或合成数据生成来缓解跨域问题",
-  "gap": "专用地点检测器在目标域外表现不佳，因为它们依赖于源域的形状先验，导致局部合理但全局偏移",
-  "kind": "分析研究",
-  "hook": "视觉语言模型几何指导改善跨域面部特征点检测",
+  "task": "跨域面部关键点检测",
+  "what": "VLMark 利用视觉语言模型的粗粒度几何预测与专精检测器的像素级证据结合，通过一致性门控和局部协商机制，将VLM的结构知识选择性地引导至检测器输出",
+  "claim": "作者认为，面部几何结构的跨域可迁移性比局部外观特征更稳定，且无需目标域训练即可为关键点定位提供可靠结构约束",
+  "prior": "前人通过目标域监督、数据适应或合成数据生成缓解跨域退化，依赖额外标注或数据生成，难以实现零样本迁移",
+  "gap": "传统方法依赖目标域数据或生成过程，无法在无标注情况下实现有效跨域泛化；VLM的几何理解可提供通用结构先验，但缺乏与专精检测器的协同机制",
+  "kind": "新方法",
+  "hook": "VLM几何引导，零样本跨域提升",
   "how": [
    {
-    "h": "几何引导",
-    "d": "使用视觉语言模型预测粗略的面部特征点，通过检测器的坐标或热图预测进行选择性引导"
+    "h": "获取粗粒度几何预测",
+    "d": "使用细调的Qwen3-VL模型对输入图像生成粗略的面部关键点预测，其结构稳定且对图像表达方式变化鲁棒"
    },
    {
-    "h": "局部一致性",
-    "d": "评估视觉语言模型和专家预测之间的整体面部分歧，选择分歧较大的区域进行进一步分析"
+    "h": "评估整体一致性",
+    "d": "通过比较VLM预测与专精检测器预测的整体差异，判断二者在全脸层面是否一致，若差异显著则触发进一步分析"
    },
    {
-    "h": "方向感知解码",
-    "d": "根据方向感知解码将选择的引导应用于检测器的本地表示，生成最终的特征点"
+    "h": "识别候选区域",
+    "d": "当存在显著不一致时，面部状态预测器定位可能出错的内部区域作为重点检查区域"
+   },
+   {
+    "h": "局部协商与定向解码",
+    "d": "在局部区域中，若VLM与检测器存在局部共识，则将VLM的几何信息定向注入检测器的坐标或热图预测中，实现结构引导"
    }
   ],
   "proof": [
    {
+    "h": "300W",
+    "d": "NME从3.21降至3.16，表明在标准域上VLMark能有效优化检测精度，且在不同协议下均表现稳定"
+   },
+   {
     "h": "ArtFace",
-    "d": "相对于STAR，VLMark在ArtFace上降低了12.0%的NME，显示了几何指导在严重外观和形状变化下的有效性"
+    "d": "NME相对STAR降低12.0%，在艺术肖像中显著提升定位准确性，说明VLM结构引导在极端外观变化下有效"
+   },
+   {
+    "h": "CariFace",
+    "d": "NME相对STAR降低11.0%，在卡通化面部中表现突出，验证了结构先验在严重形状变化下的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Facial landmark detectors have achieved strong localization accuracy on standard benchmarks by learning effective appearance and shape priors from large-scale facial datasets. However, their performance often deteriorates when encountering unseen facial styles or shapes, such as artistic portraits and caricatures. Cross-domain degradation can arise from a mismatch between visible local evidence and shape priors learned from the source domain. The detector may still respond to facial boundaries and textures, yet over-rely on its source-domain shape prior when organizing them, producing landmarks that are locally plausible but globally biased.",

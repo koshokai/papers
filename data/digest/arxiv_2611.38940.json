@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "连续视觉和语言导航",
-  "core": "MaRSNav 结合了视觉语言模型和几何记忆编码器，以处理多步骤指令中的历史空间信息",
-  "gain": "在验证未见数据上达到 65.4% 的成功率，优于其他方法",
-  "kind": "分析研究"
+  "task": "连续视觉-语言导航",
+  "core": "MaRSNav通过外部空间记忆模块存储历史观测，利用上下文条件的交叉注意力机制在不扩展VLM输入序列的情况下检索历史空间信息，并通过可修改的子任务状态跟踪导航进度",
+  "gain": "在val-unseen分割上达到65.4%的成功率，优于CorrectNav（65.1%）和DualVLN",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose MaRSNav, a unified framework that integrates task-conditioned spatial memory retrieval, revisable subtask tracking, and grounded navigation prediction."
@@ -70,39 +70,43 @@
  },
  "aid": "2611.38940",
  "story": {
-  "task": "连续视觉和语言导航",
-  "what": "MaRSNav 结合了视觉语言模型和几何记忆编码器，以处理多步骤指令中的历史空间信息",
-  "claim": "作者认为MaRSNav 解决了直接整合历史观察到视觉语言模型中导致输入序列增长和注意力成本增加的问题",
-  "prior": "早期 VLN 方法开发了针对指令执行和导航历史编码的任务特定策略",
-  "gap": "现有方法通过压缩视觉标记或几何感知视觉表示来保留历史信息，这会增加输入序列长度和注意力成本",
-  "kind": "分析研究",
-  "hook": "历史观察不扩展输入序列，而是通过几何记忆编码器保留",
+  "task": "连续视觉-语言导航",
+  "what": "MaRSNav通过外部空间记忆模块存储历史观测，利用上下文条件的交叉注意力机制在不扩展VLM输入序列的情况下检索历史空间信息，并通过可修改的子任务状态跟踪导航进度",
+  "claim": "作者认为导航中历史空间信息的使用应与当前任务上下文动态关联，而非简单拼接进输入序列，且任务进展的估计需要可修正的机制",
+  "prior": "早期方法通过压缩视觉token或几何感知表示保存历史信息；现有方法多依赖观察历史推断任务进度或通过辅助预测目标估计进展",
+  "gap": "直接将历史观测加入VLM输入会增加序列长度和注意力开销，且任务进展估计易因错误传播导致导航失败，缺乏动态、可修正的进展跟踪机制",
+  "kind": "新方法",
+  "hook": "外部记忆+可修正进度",
   "how": [
    {
-    "h": "几何编码",
-    "d": "冻结的 VGGT- Omega 编码历史信息"
+    "h": "构建空间记忆",
+    "d": "使用冻结的VGGT-Geometry模型对多视角历史观测编码，形成外部空间记忆，避免历史数据进入VLM输入序列"
    },
    {
-    "h": "空间记忆",
-    "d": "通过上下文条件解码器级交叉注意力检索空间信息"
+    "h": "上下文检索",
+    "d": "VLM在决策时通过上下文条件的解码器级交叉注意力从外部空间记忆中检索相关历史空间信息，实现动态、按需的检索"
    },
    {
-    "h": "子任务状态",
-    "d": "持久的子任务状态跟踪导航进度"
+    "h": "子任务状态跟踪",
+    "d": "维护一个持久的子任务状态，用于记录已完成的导航阶段，训练时引入扰动以鼓励模型自动修正不准确的进展估计"
+   },
+   {
+    "h": "联合预测",
+    "d": "通过角色特定查询在单次前向传播中联合预测图像空间目标点和局部轨迹，由辅助的未来特征监督增强预测稳定性"
    }
   ],
   "proof": [
    {
     "h": "R2R-CE",
-    "d": "在验证未见数据上达到 65.4% 的成功率，优于其他方法"
+    "d": "在val-unseen分割上达到65.4%的成功率，优于CorrectNav（65.1%）和DualVLN，说明其在长周期任务中更稳定地利用历史信息"
    },
    {
-    "h": "RxR-CE",
-    "d": "在验证未见数据上达到 66.5% 的成功率，优于其他方法"
+    "h": "R2R-CE",
+    "d": "相比训练于1070万外部样本的JanusVLN，MaRSNav在SR上提升4.9点，说明无需大量额外数据即可实现性能跃升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-and-language navigation (VLN) requires an embodied agent to follow a natural-language instruction through a previously unseen environment using only its visual observations. Early VLN approaches developed task-specific policies for instruction following and navigation history encoding. Recently, these tasks have advanced rapidly since pretrained vision-language models (VLMs) were adopted as navigation policies. The VLMs now enable agents to leverage rich semantic knowledge to act on free-form natural-language instructions directly from egocentric visual observations.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "病理学诊断",
-  "core": "MedGemma-27b-it和Gemma-3-27b-it在病理学验证数据集上测试其不确定性表达",
-  "gain": "MedGemma-27b-it和Gemma-3-27b-it在验证数据集上的准确率分别为40.6%和35.5%",
+  "task": "医疗视觉语言模型置信度诊断",
+  "core": "论文评估了两个医疗视觉语言模型在结直肠组织切片上的置信度表达能力，发现MedGemma的置信度高度集中且无区分性，而Gemma-3的置信度分布更广并能有效引导选择性预测",
+  "gain": "MedGemma置信度-正确性AUROC为0.499，Gemma-3为0.70",
   "kind": "分析研究"
  },
  "about": {
@@ -73,31 +73,47 @@
  },
  "aid": "2611.28993",
  "story": {
-  "task": "病理学诊断",
-  "what": "MedGemma-27b-it和Gemma-3-27b-it在病理学验证数据集上测试其不确定性表达",
-  "claim": "作者认为，现有的模型在表达病理学诊断的不确定性方面存在缺陷",
-  "prior": "前人通常使用医学视觉语言模型来诊断病理学图像，但这些模型的不确定性表达不准确",
-  "gap": "前人的模型在不确定性表达上不准确，无法有效指导病理学家进行审查",
+  "task": "医疗视觉语言模型置信度诊断",
+  "what": "论文评估了两个医疗视觉语言模型在结直肠组织切片上的置信度表达能力，发现MedGemma的置信度高度集中且无区分性，而Gemma-3的置信度分布更广并能有效引导选择性预测",
+  "claim": "作者认为模型的置信度是否可靠，不取决于其预测准确率，而取决于置信度值是否与真实正确性存在可检测的关联",
+  "prior": "前人通常依赖模型输出的置信度进行不确定性判断，例如通过温度缩放校准置信度，或直接使用置信度值进行结果筛选",
+  "gap": "前人假设置信度与正确性正相关，但实际中MedGemma的置信度几乎全部集中在单一值，无法反映预测正确性，导致置信度无法用于选择性预测",
   "kind": "分析研究",
-  "hook": "模型不确定性表达不准确，无法有效指导病理学家进行审查",
+  "hook": "置信度集中等于无信息",
   "how": [
    {
-    "h": "Prompt设置",
-    "d": "使用一个统一的提示来测试模型的不确定性表达"
+    "h": "评估置信度分布",
+    "d": "统计MedGemma和Gemma-3在PathMNIST数据集上输出的置信度值分布，发现MedGemma的置信度96%集中在单一值，Gemma-3则在九个值间均匀分布"
    },
    {
-    "h": "模型训练",
-    "d": "在PathMNIST验证数据集上训练MedGemma-27b-it和Gemma-3-27b-it"
+    "h": "测试置信度与正确性的相关性",
+    "d": "计算两个模型在PathMNIST和外部队列上的置信度-正确性AUROC，发现MedGemma的AUROC仅为0.499和0.528，Gemma-3达到0.70"
+   },
+   {
+    "h": "验证置信度引导的预测效果",
+    "d": "基于置信度对预测结果进行路由，发现MedGemma的路由使选择性准确率AUC下降0.004，而Gemma-3提升0.114，说明置信度可有效指导选择性预测"
+   },
+   {
+    "h": "分析标签概率的作用",
+    "d": "检查MedGemma的标签token概率，发现其前20个替代类包含所有类别，表明其预测缺乏稳定性，无法作为置信度的补充"
    }
   ],
   "proof": [
    {
-    "h": "PathMNIST验证",
-    "d": "MedGemma-27b-it和Gemma-3-27b-it在验证数据集上的准确率分别为40.6%和35.5%"
+    "h": "PathMNIST",
+    "d": "MedGemma置信度-正确性AUROC为0.499，Gemma-3为0.70，说明Gemma-3的置信度与正确性更相关，而MedGemma的置信度无区分能力"
+   },
+   {
+    "h": "外部队列",
+    "d": "Gemma-3在外部队列上置信度-正确性AUROC达0.70，且选择性准确率AUC提升0.115，证明其置信度具有实际可操作性"
+   },
+   {
+    "h": "prompt变体一致性",
+    "d": "不同prompt变体下，多轮prompt的预测一致性在外部队列上比随机高0.106，且仅改变语义的同义表达也提升0.100，说明置信度的可靠性来自预测一致性而非置信值本身"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Colorectal cancer is among the most prevalent malignancies worldwide, and tissue diagnosis depends substantially on histopathological review of H&E-stained biopsies. Interpreting ambiguous cases benefits from subspecialist consultation, but gastrointestinal pathologists are unevenly distributed. Community hospitals in underserved regions often rely on a single generalist pathologist, creating a bottleneck for complex cases.",

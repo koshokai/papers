@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "GUI 地标",
-  "core": "DRS-GUI，一种无需训练的动态区域搜索框架，用于 GUI 地标",
-  "gain": "在所有设置中，DRS-GUI 始终提高地标的准确性，与 Qwen2.5-VL-7B 和 UGround-V1-7B 模型",
-  "kind": "分析研究"
+  "task": "GUI grounding",
+  "core": "DRS-GUI通过轻量级UI Perceptor执行Focus、Shift、Scatter三种人类感知动作，在MCTS规划器引导下动态搜索界面区域，将原始高分辨率截图中的无关元素逐步排除，生成语义相关的目标候选区域",
+  "gain": "在ScreenSpot-Pro上，Qwen2.5-VL-7B和UGround-V1-7B的准确率分别提升14.1%和14",
+  "kind": "新方法"
  },
  "about": {
   "en": "Inspired by how humans dynamically adjust their perceptual scope to locate task-related regions on complex screens, we propose DRS-GUI, a training-free dynamic region search framework for GUI grounding that can be seamlessly integrated into existing MLLMs."
@@ -78,31 +78,43 @@
  },
  "aid": "2605.15542",
  "story": {
-  "task": "GUI 地标",
-  "what": "DRS-GUI，一种无需训练的动态区域搜索框架，用于 GUI 地标",
-  "claim": "作者认为，动态调整感知范围是提高 GUI 地标性能的关键",
-  "prior": "现有方法要么是全屏预测，要么是逐步细化",
-  "gap": "现有方法缺乏动态调整感知范围的机制，导致无法有效识别指令相关的元素",
-  "kind": "分析研究",
-  "hook": "无需训练，动态调整感知范围显著提升 GUI 地标性能",
+  "task": "GUI grounding",
+  "what": "DRS-GUI通过轻量级UI Perceptor执行Focus、Shift、Scatter三种人类感知动作，在MCTS规划器引导下动态搜索界面区域，将原始高分辨率截图中的无关元素逐步排除，生成语义相关的目标候选区域",
+  "claim": "作者认为视觉界面中的感知范围应动态调整，而非依赖静态全图预测或固定迭代裁剪，真正的瓶颈是缺乏对感知路径的可评估与可回溯的自适应机制",
+  "prior": "前人采用单步全图预测直接回归坐标，无法区分背景干扰；或采用多步迭代裁剪，但缺乏对每一步是否符合指令的评估，一旦偏离无法回退",
+  "gap": "现有方法要么忽略感知过程的动态性，要么在搜索路径上缺乏评估与回退机制，导致在复杂界面中容易因初始误判而最终失败",
+  "kind": "新方法",
+  "hook": "动态感知胜过模型大小",
   "how": [
    {
-    "h": "UI Perceptor",
-    "d": "解析当前区域为结构化 UI 元素，提供与指令相关的语义线索，并执行聚焦、移动和散射三个区域级动作"
+    "h": "UI Perceptor解析",
+    "d": "解析当前界面区域为结构化UI元素，输出与用户指令对齐的语义线索，并触发Focus、Shift、Scatter三种感知动作以生成候选视图"
    },
    {
-    "h": "Action Planner",
-    "d": "使用基于蒙特卡洛树搜索的行动计划器，动态调度这些动作，构建区域搜索树"
+    "h": "MCTS规划动作",
+    "d": "基于蒙特卡洛树搜索构建区域搜索树，动态调度Focus、Shift、Scatter动作，通过区域质量奖励评估各候选区域的语义相关性，选择最优路径"
+   },
+   {
+    "h": "区域质量评估",
+    "d": "使用区域质量奖励函数评估候选区域与指令的匹配程度，对低相关性区域进行剪枝，确保搜索过程聚焦于真正相关的界面部分"
    }
   ],
   "proof": [
    {
     "h": "ScreenSpot-Pro",
-    "d": "在所有设置中，DRS-GUI 始终提高地标的准确性，与 Qwen2.5-VL-7B 和 UGround-V1-7B 模型相比，分别提高 14.1% 和 14.3%"
+    "d": "在ScreenSpot-Pro上，Qwen2.5-VL-7B和UGround-V1-7B的准确率分别提升14.1%和14.3%，表明动态搜索显著改善了目标定位精度"
+   },
+   {
+    "h": "ScreenSpot-V1",
+    "d": "在ScreenSpot-V1上，DRS-GUI对通用和GUI专用MLLMs均带来可比提升，验证了其在不同模型架构下的通用有效性"
+   },
+   {
+    "h": "冗余分析图",
+    "d": "冗余元素减少分析显示，DRS-GUI持续缩小搜索空间，聚焦于紧凑且语义相关的界面区域，有效缓解了视觉噪声干扰"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Graphical user interface (GUI) agents, powered by recent advances in multimodal large language models (MLLMs), are transitioning from rule-based scripted control to natural language interaction. The reliability of such interaction fundamentally depends on grounding-accurately localizing the executable UI element specified by a user instruction. However, real GUI screenshots are often high-resolution and visually dense, with substantial redundant elements that distract MLLMs from the instruction-relevant cues needed to reliably isolate the true target. Resulting failures arise not only from visual clutter, but also from the absence of an explicit mechanism for adapting perceptual scope during interaction.",

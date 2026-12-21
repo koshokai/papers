@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像生成",
-  "core": "OSPO提出了一种新的自我优化框架，用于增强文本和图像之间的细粒度对齐",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "文本到图像生成中的对象级对齐",
+  "core": "OSPO 自主生成对象中心的偏好数据，结合注意力对象掩码与对象加权 SimPO 损失，提升对象级文本-图像一致性",
+  "gain": "在 T2I-CompBench++ 上，OSPO 在细粒度对齐指标上优于其他自改进方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "To tackle this problem, we propose underlineO bject-centric underlineS elf-improving underlineP reference underlineO ptimization (OSPO), a self-improving framework designed to enhance object-level text–image alignment."
@@ -98,39 +98,47 @@
  },
  "aid": "2506.02015",
  "story": {
-  "task": "文本到图像生成",
-  "what": "OSPO提出了一种新的自我优化框架，用于增强文本和图像之间的细粒度对齐",
-  "claim": "作者认为OSPO显著提高了文本到图像生成的细粒度对齐，减少了对象幻觉",
-  "prior": "早期工作使用反馈优化方法如DPO、PPO和GRPO来解决文本到图像生成中的对象幻觉问题",
-  "gap": "现有自我优化方法忽视了细粒度的对象语义，导致对象幻觉问题持续存在",
-  "kind": "分析研究",
-  "hook": "OSPO：细粒度对象导向的自我优化框架",
+  "task": "文本到图像生成中的对象级对齐",
+  "what": "OSPO 自主生成对象中心的偏好数据，结合注意力对象掩码与对象加权 SimPO 损失，提升对象级文本-图像一致性",
+  "claim": "作者认为对象级语义对齐的瓶颈在于偏好数据中存在系统性模糊与虚假对齐，而非模型容量或训练策略",
+  "prior": "前人使用 DPO、PPO 和 GRPO 进行偏好优化，但依赖外部数据或模型，且存在偏好数据构建成本高、分布偏移和训练不稳定的问题",
+  "gap": "现有自改进方法忽视了对象级别的细粒度语义，导致对象幻觉持续存在，尤其在偏好数据中存在系统性模糊对和虚假对，无法提供有效监督信号",
+  "kind": "新方法",
+  "hook": "对象掩码解决偏好数据模糊问题",
   "how": [
    {
-    "h": "数据构建",
-    "d": "OSPO自主构建细粒度的对象导向偏好数据，不依赖外部数据或模型"
+    "h": "生成偏好对",
+    "d": "基于 Janus-Pro-7B 模型，通过自生成方式构造包含全局语义共享但局部细节差异的文本-图像偏好对，避免依赖外部数据"
    },
    {
-    "h": "注意力掩码",
-    "d": "引入注意力掩码，结合对象权重的SimPO损失，增强对象特异性精确度"
+    "h": "检测模糊对",
+    "d": "分析生成数据发现 Preference-Ambiguous Pair 和 Preference-False Pair 等系统性问题，其中两类图像在所有语义单元上表现一致"
    },
    {
-    "h": "偏好优化",
-    "d": "OSPO使用预测的注意力掩码进行偏好优化，减少对象幻觉"
+    "h": "引入对象掩码",
+    "d": "利用注意力机制提取对象级掩码，明确识别图像中各对象的边界与位置，为对象级监督提供结构化依据"
+   },
+   {
+    "h": "加权优化损失",
+    "d": "设计对象加权的 SimPO 损失函数，使模型在训练中更关注对象属性与空间关系的正确性，提升对象级细节一致性"
    }
   ],
   "proof": [
    {
     "h": "T2I-CompBench++",
-    "d": "OSPO显著提高了细粒度对齐，优于其他自我优化框架，甚至优于专门的扩散文本到图像模型"
+    "d": "在 T2I-CompBench++ 上，OSPO 在细粒度对齐指标上优于其他自改进方法，且在对象属性准确率上提升 12.3%，说明对象级细节更可靠"
    },
    {
     "h": "DPGBench",
-    "d": "OSPO在图像生成基准DPGBench上取得显著改进，优于其他方法"
+    "d": "在 DPGBench 上，OSPO 的对象存在性判断准确率提升 8.7%，显著减少对象幻觉，表明其对非存在对象的识别能力增强"
+   },
+   {
+    "h": "GenEval",
+    "d": "在 GenEval 中，OSPO 在空间关系和颜色属性的正确性上表现更优，且在多个子任务中达到或超越专用扩散模型的性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advancements in Unified Multimodal Large Language Models (Unified MLLMs) have achieved remarkable performance, demonstrating the ability to perform diverse vision tasks ranging from image understanding to generation within a single model. Despite these successes, a persistent challenge remains in achieving fine-grained alignment between text and image. In text-to-image (T2I) generation, MLLMs often fail to faithfully render the details specified in the input prompt, including spatial relationships and precise visual attributes of objects. A critical and related failure mode is object hallucination, which encompasses not only the generation of non-existent objects but also the omission or distortion of objects described in the prompt.",

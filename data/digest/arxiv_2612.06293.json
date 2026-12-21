@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "分析了视频语言模型在处理特定物体问题时需要的视觉标记",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视频对象推理",
+  "core": "HaloTok 方法通过预测物体位置，保留物体及其周围区域的token，剔除其余背景token，使模型在保持性能的同时减少输入token数量",
+  "gain": "在Plausibility基准上，HaloTok在Qwen3-VL和InternVL模型上准确率与全token模型相当",
+  "kind": "新方法"
  },
  "about": {
   "en": "For this analysis, we build two synthetic video benchmarks with training splits and exact per-object masks, one on physical plausibility, and one on causes, counterfactuals and counts."
@@ -81,39 +81,43 @@
  },
  "aid": "2612.06293",
  "story": {
-  "task": "视觉问答",
-  "what": "分析了视频语言模型在处理特定物体问题时需要的视觉标记",
-  "claim": "作者认为视频语言模型需要周围标记来理解物体信息",
-  "prior": "视频语言模型通常依赖于物体标记来理解特定物体的行为",
-  "gap": "仅物体标记不足以理解物体行为，需要周围标记来补充信息",
-  "kind": "分析研究",
-  "hook": "视频语言模型需要周围标记来理解物体行为",
+  "task": "视频对象推理",
+  "what": "HaloTok 方法通过预测物体位置，保留物体及其周围区域的token，剔除其余背景token，使模型在保持性能的同时减少输入token数量",
+  "claim": "作者认为视频模型中物体的语义信息并非仅存在于物体自身token中，而是通过位置邻近的背景token被直接关注并编码",
+  "prior": "前人通常使用完整帧输入或仅保留物体token，假设物体自身token已包含全部推理所需信息",
+  "gap": "前人认为物体token足够回答问题，忽略了背景token中通过位置注意力传递的物体信息，导致模型推理能力受限",
+  "kind": "新方法",
+  "hook": "物体信息藏在邻近背景中",
   "how": [
    {
-    "h": "合成视频基准",
-    "d": "构建了两个合成视频基准，一个用于物理合理性，一个用于因果、反事实和计数"
+    "h": "预测位置",
+    "d": "使用小规模训练头预测每个物体在视频帧中的空间位置"
    },
    {
-    "h": "训练模型",
-    "d": "训练了两个最先进的视频语言模型，Qwen3-VL-8B和InternVL3.5-8B，使用相同的训练数据集"
+    "h": "构建环形区域",
+    "d": "以预测位置为中心，保留物体token及其周围相邻的背景token，形成‘halo’结构"
    },
    {
-    "h": "实验验证",
-    "d": "在两个基准上验证了模型的表现，发现仅物体标记不足以，周围标记可以弥补差距"
+    "h": "剔除冗余",
+    "d": "移除所有未被包含在物体及其halo区域内的背景patch，仅保留关键token序列"
    }
   ],
   "proof": [
    {
-    "h": "物理合理性",
-    "d": "在物理合理性基准上，HaloTok与全标记模型表现相当，使用约一半的标记量"
+    "h": "Plausibility",
+    "d": "在Plausibility基准上，HaloTok在Qwen3-VL和InternVL模型上准确率与全token模型相当，性能无显著下降"
    },
    {
-    "h": "因果、反事实和计数",
-    "d": "在因果、反事实和计数基准上，HaloTok与全标记模型表现相当，使用约一半的标记量"
+    "h": "Cause and Count",
+    "d": "在Cause and Count基准上，HaloTok在两个模型上均达到与全token模型一致的准确率，未损失推理能力"
+   },
+   {
+    "h": "Perception Test",
+    "d": "在真实视频数据集Perception Test上，HaloTok性能与全token模型相当，token使用量减少约一半，训练速度提升至两倍"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Which object does the duckie toy in Not All Tokens Are Worth Seeing: The Role of Background Tokens in Object-Centric Video Reasoning move first? We can tell by looking at the toys alone. A video language model (VLM), however, sees the clip as thousands of visual tokens, and its vision encoder mixes information across patches, so a token over the table can carry evidence about a toy. Are the tokens over the objects enough for a VLM to answer the question, or does it also need the surrounding tokens? Intuitively, it is tempting to assume that the object tokens are enough, since they cover everything the question is about. In this work, we thus ask how much of what a VLM knows about an object lies in the object’s own tokens.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "逆向生成遮挡行作物几何结构",
-  "core": "CropCode直接从RGB、深度和点云的任意子集恢复完整的行作物的可编辑程序模型",
-  "gain": "RGB-to-参数MAE从0.058降至0.014，提高76%",
+  "task": "作物行遮挡结构重建",
+  "core": "CropCode 从任意模态的稀疏观测中，直接恢复作物植株的完整可编辑生成模型，包括叶数、插入高度、叶角和表面几何",
+  "gain": "在真实植株上微调后，对玉米植株的中位高度误差降至1.6%，且每株耗时毫秒级，远优于传统两阶段方法",
   "kind": "新方法"
  },
  "about": {
@@ -71,35 +71,47 @@
  ],
  "aid": "2612.13988",
  "story": {
-  "task": "逆向生成遮挡行作物几何结构",
-  "what": "CropCode直接从RGB、深度和点云的任意子集恢复完整的行作物的可编辑程序模型",
-  "claim": "作者认为CropCode能从任何子集的多模态观测中恢复完整的行作物程序模型",
-  "prior": "传统方法仅适用于紧凑且大部分凸的物体，且Chamfer距离对薄片不敏感",
-  "gap": "现有方法仅能恢复缺失的几何形状，且需要额外步骤分析以获取植物特征",
+  "task": "作物行遮挡结构重建",
+  "what": "CropCode 从任意模态的稀疏观测中，直接恢复作物植株的完整可编辑生成模型，包括叶数、插入高度、叶角和表面几何",
+  "claim": "作者认为，对细长、高度遮挡的作物行结构建模，关键不在于恢复点云，而在于直接预测可编辑的生成参数",
+  "prior": "前人通常先用图像或点云生成点云，再从点云中推断植株参数，该两阶段方法输出不稳定，且对遮挡敏感",
+  "gap": "前人方法依赖中间点云表示，导致后续参数推断脆弱，尤其在遮挡严重时，叶数预测准确率极低，仅30%和7%",
   "kind": "新方法",
-  "hook": "从单张图片预测叶数准确率高达91%",
+  "hook": "直接预测参数，而非点云",
   "how": [
    {
-    "h": "预训练",
-    "d": "预训练掩码自编码器在所有物种的15000个生成植物上，生成RGB、深度和点云数据"
+    "h": "建模空间定义",
+    "d": "定义物种特异的生成器G，将参数向量θ映射为可编辑3D网格，θ包含植株高度、节间间距等全局属性和每片叶的插入高度、长度、角度等细节"
    },
    {
-    "h": "蒸馏",
-    "d": "蒸馏成单模态学生，用于模拟行作物"
+    "h": "训练教师模型",
+    "d": "在15000个模拟植株上预训练掩码自编码器，使用RGB、深度图和点云三模态数据，学习从观测到完整生成参数的映射"
    },
    {
-    "h": "微调",
-    "d": "微调用于模拟行作物的单模态学生"
+    "h": "学生模型蒸馏",
+    "d": "将教师模型蒸馏为单模态学生模型，使学生在保持跨模态一致性的同时，具备单传感器输入能力"
+   },
+   {
+    "h": "行级微调",
+    "d": "在模拟作物行中微调模型，使相邻叶片接触变形的物理约束被建模，显著降低邻叶遮挡带来的误差"
    }
   ],
   "proof": [
    {
-    "h": "RGB-to-参数",
-    "d": "RGB-to-参数MAE从0.058降至0.014，提高76%"
+    "h": "FieldScan",
+    "d": "在真实植株上微调后，对玉米植株的中位高度误差降至1.6%，且每株耗时毫秒级，远优于传统两阶段方法"
+   },
+   {
+    "h": "Sorghum",
+    "d": "从单张图像预测叶数，准确率提升至91%，远超两阶段方法的30%"
+   },
+   {
+    "h": "Maize",
+    "d": "从单张图像预测叶数准确率达97%，而两阶段方法仅7%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recovering the 3D structure of thin, heavily occluded objects from sparse sensing remains an open problem in computer vision. The problem is becoming more pressing. Autonomous ground robots now make routine measurements in crop fields and forests, and they view plants from within the canopy, in a single pass, where the plants are heavily occluded by their neighbors. Row crops are an extreme case of this problem. A maize leaf is only centimeters wide and millimeters thick, yet up to a meter long, and it is tightly interleaved with the leaves of neighboring plants in the row. In our simulated maize rows, neighboring plants account for 59 to 68% of the plant pixels. The problem is also of practical importance. Accurate 3D models of individual plants are increasingly used by breeders and agronomists to measure morphological traits (such as leaf angle, internode length, and canopy structure) at scale, and they are required for agricultural digital twins and for the in silico evaluation of crop ideotypes. The global precision farming market is estimated at 50 billion per year.",

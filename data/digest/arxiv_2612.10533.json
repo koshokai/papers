@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人抓取",
-  "core": "ToaSt方法，将触觉图像映射为紧凑的物理状态，供视觉语言模型读取和使用",
-  "gain": "GPT-6 Astra的触觉状态成功率为85.3%，比直接触觉图像提高了11.4个百分点",
+  "task": "触觉状态建模",
+  "core": "ToaSt将原始触觉图像通过训练好的触觉解释器转换为紧凑的物理状态，使视觉-语言模型能够以文本形式读取并直接在代码中使用该状态",
+  "gain": "在UniVTAC上，使用GPT-6 Astra时，成功率从73.6%提升至85.3%，提升11.4个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,47 @@
  },
  "aid": "2612.10533",
  "story": {
-  "task": "机器人抓取",
-  "what": "ToaSt方法，将触觉图像映射为紧凑的物理状态，供视觉语言模型读取和使用",
-  "claim": "作者认为触觉状态能更高效地支持视觉语言模型进行抓取任务",
-  "prior": "直接将触觉图像提供给视觉语言模型，或使用代码生成机器人动作",
-  "gap": "直接提供触觉图像会增加每个决策的成本，并且触觉图像不适合代码生成的机器人",
+  "task": "触觉状态建模",
+  "what": "ToaSt将原始触觉图像通过训练好的触觉解释器转换为紧凑的物理状态，使视觉-语言模型能够以文本形式读取并直接在代码中使用该状态",
+  "claim": "作者认为触觉信息的本质是物理状态而非原始图像，代码系统无法直接解析图像，因此需要将触觉转化为可被程序操作的结构化状态",
+  "prior": "前人直接将原始触觉图像输入视觉-语言模型，用于直接观察或上下文演示，但图像无法被代码直接解析，导致控制延迟和额外查询",
+  "gap": "原始触觉图像无法被代码系统直接读取和分支判断，导致在需要实时响应的接触任务中出现失败，且每次决策都带来高昂的模型调用成本",
   "kind": "新方法",
-  "hook": "触觉状态让视觉语言模型更高效地进行抓取任务",
+  "hook": "触觉转状态，代码可直接读",
   "how": [
    {
-    "h": "传感器",
-    "d": "使用GelSight Mini视觉触觉传感器，内部相机捕捉软弹性体与物体接触时的图像"
+    "h": "输入触觉图像",
+    "d": "从模拟GelSight Mini传感器获取两个夹持垫的原始触觉图像Itac"
    },
    {
-    "h": "解释器",
-    "d": "Phi解释器将触觉图像映射为紧凑的物理状态s，供视觉语言模型读取"
+    "h": "触觉状态生成",
+    "d": "通过训练的触觉解释器Phi将Itac映射为紧凑的物理状态s=Phi(Itac)"
    },
    {
-    "h": "集成",
-    "d": "在直接行动和代码生成策略（CaP）的机器人中集成ToaSt，提高触觉状态的成功率"
+    "h": "状态集成到直接动作代理",
+    "d": "在直接动作代理中，VLM将s作为文本状态输入，与视觉观测并行处理，输出机器人动作"
+   },
+   {
+    "h": "状态集成到代码策略代理",
+    "d": "在Code-as-Policies代理中，VLM在生成代码时可直接引用s，实现对接触状态的条件判断和行为响应"
    }
   ],
   "proof": [
    {
     "h": "UniVTAC",
-    "d": "GPT-6 Astra的触觉状态成功率为85.3%，比直接触觉图像提高了11.4个百分点"
+    "d": "在UniVTAC上，使用GPT-6 Astra时，成功率从73.6%提升至85.3%，提升11.4个百分点，且每轮成本降低19%"
    },
    {
     "h": "OpenViTac",
-    "d": "Claude Fable 5.2的触觉状态成功率为100%，比直接触觉图像提高了11.8个百分点"
+    "d": "在OpenViTac上，使用Claude Fable 5.2时，成功率从78.9%提升至96.7%，提升17.8个百分点，成本降低31%"
+   },
+   {
+    "h": "反应任务",
+    "d": "在闭环反应任务中，CaP代理使用ToaSt后，成功率从60%提升至95%（GPT-6 Astra），从0%提升至85%（Claude Fable 5.2）"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Frontier vision-language models (VLMs) such as GPT-6 Astra can now act as robotic agents off the shelf, performing competitively with learned policies on manipulation benchmarks (Galbot Team et al., 2026; Joint Research Team et al., 2026; Zhang et al., 2026a; Chen et al., 2026b; Zhou et al., 2025; Yang et al., 2026c). Recently, these agents have been extended with tactile sensing, where raw images from vision-based tactile sensors are given to the VLM both as observations and within in-context learning demonstrations. Tactile feedback improves manipulation in these works, especially on contact-rich tasks where vision alone is insufficient.",

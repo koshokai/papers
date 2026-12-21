@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像级链式思维推理",
-  "core": "无监督的图像级链式思维推理框架UV-CoT",
-  "gain": "在TextVQA上比LLaVA-1.5-7B高出3.5%，数据效率更高",
+  "task": "视觉链式推理",
+  "core": "UV-CoT通过偏好优化生成无标注的视觉区域候选，利用预训练MLLM自动对比生成的边界框响应，训练目标模型实现图像级链式推理",
+  "gain": "在TextVQA上，UV-CoT比Visual-CoT-7B平均提升1.3%，说明其在文本-视觉推理任务中更有效",
   "kind": "新方法"
  },
  "about": {
@@ -71,39 +71,47 @@
  },
  "aid": "2504.18397",
  "story": {
-  "task": "图像级链式思维推理",
-  "what": "无监督的图像级链式思维推理框架UV-CoT",
-  "claim": "作者认为无监督方式可以有效整合视觉线索进行链式思维推理",
-  "prior": "现有方法仅依赖监督微调，需要大量标注框数据且难以泛化",
-  "gap": "现有方法依赖于监督数据，无法处理未标注或模糊场景中的推理问题",
+  "task": "视觉链式推理",
+  "what": "UV-CoT通过偏好优化生成无标注的视觉区域候选，利用预训练MLLM自动对比生成的边界框响应，训练目标模型实现图像级链式推理",
+  "claim": "作者认为视觉理解的关键不在于固定区域处理，而在于模型能动态聚焦于图像中关键空间区域并基于其进行推理",
+  "prior": "Visual-CoT通过监督微调使用人工标注的边界框，将文本提示与检测到的区域关联，进行多模态链式推理",
+  "gap": "前人方法依赖大量人工标注的边界框数据，成本高且难以泛化到未见或模糊场景；仅学习正例，无法适应动态视觉推理需求",
   "kind": "新方法",
-  "hook": "无监督方式能有效整合视觉线索进行链式思维推理",
+  "hook": "无标注数据驱动视觉推理",
   "how": [
    {
-    "h": "生成框",
-    "d": "使用模板提示生成多个种子框"
+    "h": "区域生成",
+    "d": "给定图像和问题，目标MLLM使用模板提示生成多个初始边界框候选，作为后续推理的视觉输入区域"
    },
    {
-    "h": "评估框",
-    "d": "使用评估模型对生成的框进行排序，作为监督信号"
+    "h": "响应生成",
+    "d": "模型将原始图像与裁剪后的区域图像拼接，输入到目标MLLM中，生成基于特定视觉区域的详细推理回答"
    },
    {
-    "h": "训练模型",
-    "d": "通过最小化负对数似然损失来训练目标模型"
+    "h": "偏好评估",
+    "d": "使用另一个预训练MLLM作为评估器，对不同边界框生成的回答进行排序，形成偏好数据对，用于训练目标模型"
+   },
+   {
+    "h": "偏好优化",
+    "d": "采用Score-DPO（sDPO）方法，最小化负对数似然损失，利用偏好数据直接优化目标模型的视觉链式推理能力"
    }
   ],
   "proof": [
    {
-    "h": "MiniCPM-o-8B",
-    "d": "在TextVQA上比LLaVA-1.5-7B高出3.5%，数据效率更高"
+    "h": "TextVQA",
+    "d": "在TextVQA上，UV-CoT比Visual-CoT-7B平均提升1.3%，说明其在文本-视觉推理任务中更有效"
    },
    {
-    "h": "LLaVA-1.5-7B",
-    "d": "在VSR上比LLaVA-1.5-13B高出1.6%，数据效率更高"
+    "h": "VSR",
+    "d": "在VSR任务中，UV-CoT比Visual-CoT-7B平均提升1.6%，表明其在视觉场景理解上具有更强表现"
+   },
+   {
+    "h": "OmniLLM-12B",
+    "d": "UV-CoT在平均上比其评估器OmniLLM-12B高出5.1%，说明模型能超越评估器的判断，具备更强的自主推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "With the recent advancements in multimodal large language models (MLLMs), many efforts have been made to incorporate text CoT reasoning to handle complex vision-language tasks. However, the visual understanding ability of MLLM is limited by fixed-granularity image processing, i.e., the MLLM cannot dynamically adjust focus across different spatial regions of the input image, even when guided by text CoT prompts. This underscores the critical need to explicitly integrate visual cues into the CoT process.",

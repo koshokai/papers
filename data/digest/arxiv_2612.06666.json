@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言推理",
-  "core": "引入FT-GRPO，通过冻结注意力探针在任务奖励一致时使用，以防止注意力错误掩盖正确性",
-  "gain": "在Qwen3-VL-8B-Thinking上，FT-GRPO提高了7个基准的平均性能",
-  "kind": "分析研究"
+  "task": "缓解重复崩溃",
+  "core": "FT-GRPO 在任务奖励相等时使用冻结的视觉注意力探针，仅在奖励相等的样本中引入顺序保持的优势扰动，将重复生成问题转化为注意力信号驱动的决策",
+  "gain": "在域内准确率提升3.4个百分点，七项OOD基准平均提升2.4个百分点，说明注意力信号有效提升了正确响应率",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce FT-GRPO, which uses a frozen attention probe only within task-reward ties through an order-preserving advantage perturbation."
@@ -59,35 +59,47 @@
  ],
  "aid": "2612.06666",
  "story": {
-  "task": "视觉语言推理",
-  "what": "引入FT-GRPO，通过冻结注意力探针在任务奖励一致时使用，以防止注意力错误掩盖正确性",
-  "claim": "作者认为视觉注意力是正确性关联的信号",
-  "prior": "前人通常通过奖励引导模型生成正确答案，但这种方法可能导致重复生成",
-  "gap": "前人的做法导致注意力从图像转移到生成文本，从而引发重复生成",
-  "kind": "分析研究",
-  "hook": "通过冻结注意力探针，防止注意力错误掩盖正确性",
+  "task": "缓解重复崩溃",
+  "what": "FT-GRPO 在任务奖励相等时使用冻结的视觉注意力探针，仅在奖励相等的样本中引入顺序保持的优势扰动，将重复生成问题转化为注意力信号驱动的决策",
+  "claim": "作者认为视觉注意力的漂移是重复崩溃的根源，而奖励信号在任务一致时对正确性的判断存在偏差，因此需要在奖励相等时引入注意力信号来维持正确性",
+  "prior": "前人使用长度和重复惩罚，或自适应门控机制，但这些方法仅针对表面行为，无法捕捉深层推理正确性",
+  "gap": "传统奖励塑造方法在任务奖励相等时会放大错误置信，导致模型陷入重复生成；视觉注意力虽能反映正确性，但其信号不完美，直接使用会引入错误",
+  "kind": "新方法",
+  "hook": "用注意力信号破除重复循环",
   "how": [
    {
-    "h": "初始化",
-    "d": "训练前生成8个响应"
+    "h": "预训练探针",
+    "d": "在RL训练前，使用冻结的Qwen3-VL-8B-Thinking模型生成每个问题的8个响应，通过视觉注意力判断响应是否在粗粒度奖励下表现相同"
    },
    {
-    "h": "划分数据",
-    "d": "按问题划分训练集和验证集"
+    "h": "分组匹配",
+    "d": "将问题按响应是否在奖励上一致分为发现组和保留组，仅在奖励相等的组中引入注意力探针作为决策依据"
    },
    {
-    "h": "实验设计",
-    "d": "生成8个响应，每个问题8个答案"
+    "h": "优势扰动",
+    "d": "在任务奖励相等的组中，通过顺序保持的优势扰动，将注意力探针得分作为奖励信号，引导模型避免重复生成"
+   },
+   {
+    "h": "保持原样",
+    "d": "非奖励相等的生成路径保持为原始GRPO策略，不引入额外修改，确保整体策略一致性"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-8B-Thinking",
-    "d": "在Qwen3-VL-8B-Thinking上，FT-GRPO提高了7个基准的平均性能，包括MathVision和MMMU-Pro的显著提升"
+    "d": "在域内准确率提升3.4个百分点，七项OOD基准平均提升2.4个百分点，说明注意力信号有效提升了正确响应率"
+   },
+   {
+    "h": "MathVision",
+    "d": "在MathVision上提升6.3个百分点，表明注意力信号对数学类问题的正确性有显著改善"
+   },
+   {
+    "h": "Figure 1",
+    "d": "4-gram重复率从15.3%降至10.6%，截断率从18.3%降至12.6%，降幅约三分之一，证明注意力探针有效抑制了重复崩溃"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Group Relative Policy Optimization (GRPO) (Shao et al., 2024) post-trains reasoning models without a separate value model. On difficult or out-of-distribution vision–language inputs, however, models can repeat their reasoning until they exhaust the generation budget instead of answering (Pipis et al., 2025; Xu et al., 2022). We refer to this as repetition collapse. It coincides with attention drifting from the image toward generated text (Huang et al., 2026; Chu et al., 2025). Length and repetition penalties risk suppressing useful reasoning; adaptive variants add gates and thresholds but still target surface behavior (Liu et al., 2025; Yu et al., 2025). Visual attention is an informative but fallible signal, so we need a way to use it without letting its errors override correctness."

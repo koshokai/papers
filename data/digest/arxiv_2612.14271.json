@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D空间语义理解",
-  "core": "FreeGround统一了3D空间中物体、自由空间和表面的语义理解",
-  "gain": "FreeGround在ScanRefer上达到63.5 Acc@0.25，比RGB-only方法的最好结果高出10点",
-  "kind": "数据集"
+  "task": "3D空间语言接地",
+  "core": "FreeGround模型通过预测3D高斯混合密度，将自由空间、表面和物体的接地统一到一个连续的3D空间分布中",
+  "gain": "在无物体提议情况下达到63.5 Acc@0.25，优于所有RGB-only方法，说明能有效处理自由空间接地",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present FreeGround, a multi-modal large language model that unifies grounding of free space, surfaces, and objects in 3D from multi-view images, by predicting a 3D Gaussian mixture density over the scene."
@@ -53,39 +53,43 @@
  "limits": [],
  "aid": "2612.14271",
  "story": {
-  "task": "3D空间语义理解",
-  "what": "FreeGround统一了3D空间中物体、自由空间和表面的语义理解",
-  "claim": "作者认为统一的语义理解模型能够更好地处理3D空间中的自由空间和表面",
-  "prior": "前人通常通过单一视角预测可见表面上的点，无法处理遮挡和空间覆盖任务",
-  "gap": "前人方法无法处理遮挡、空间覆盖和多视角场景理解，以及模糊查询的不确定性",
-  "kind": "数据集",
-  "hook": "统一的3D空间语义理解模型",
+  "task": "3D空间语言接地",
+  "what": "FreeGround模型通过预测3D高斯混合密度，将自由空间、表面和物体的接地统一到一个连续的3D空间分布中",
+  "claim": "作者认为真正的接地应是查询在3D空间中成立的位置，而非仅识别特定物体",
+  "prior": "前人方法多聚焦于物体接地，或仅在单视图上预测离散点，无法超越遮挡、无法聚合多视角证据",
+  "gap": "前人方法无法在遮挡情况下推理、无法建模完整区域、无法融合多视角信息、无法表达查询的不确定性",
+  "kind": "新方法",
+  "hook": "接地是空间，不是物体",
   "how": [
    {
-    "h": "数据生成",
-    "d": "构建了大规模数据生成管道，使用标注的3D扫描数据"
+    "h": "建模密度",
+    "d": "定义条件密度p(x|E,Q)表示在场景证据E和查询Q下，3D空间中某点x被查询满足的概率分布"
    },
    {
-    "h": "模型训练",
-    "d": "使用3.2M问题密度对对齐对训练模型"
+    "h": "预测分布",
+    "d": "模型输入多视角图像和自然语言查询，输出一个3D高斯混合模型密度，覆盖占用与自由空间"
    },
    {
-    "h": "模型预测",
-    "d": "预测场景中语言查询和图像的3D分布"
+    "h": "训练优化",
+    "d": "在320万对问题-密度标注数据上训练，最小化预测密度与真实密度之间的差异"
    }
   ],
   "proof": [
    {
     "h": "ScanRefer",
-    "d": "FreeGround在ScanRefer上达到63.5 Acc@0.25，比RGB-only方法的最好结果高出10点"
+    "d": "在无物体提议情况下达到63.5 Acc@0.25，优于所有RGB-only方法，说明能有效处理自由空间接地"
    },
    {
     "h": "Nr3D",
-    "d": "FreeGround在Nr3D上达到56.0 Acc@0.25，比RGB-only方法的最好结果高出10点"
+    "d": "在RGB-only方法中达到56.0 Acc@0.25，优于所有基线，证明其在多视角场景中具备更强泛化能力"
+   },
+   {
+    "h": "JSD评估",
+    "d": "在JSD 0.6指标上，FreeGround比FreeGroundKit Pipeline更频繁地找到正确区域，说明其推理更准确"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embodied intelligence needs to understand the structure of free space as much as it needs to reason about objects. A robot asked to search for a phone behind the sofa, clean between the sink and the oven, or stand under the painting must not only localize entities but also model their intrinsic orientations and the spaces surrounding them. Yet most 3D grounding methods in the literature address only the problem of identifying objects and neglect reasoning about free volumes and surfaces. Recent works targeting the latter operate on single views and often output discrete points on visible surfaces, but cannot (1) reason beyond occlusion, (2) capture the full region needed for coverage tasks such as search or cleaning, (3) aggregate evidence across views for full 3D scene understanding, or (4) capture uncertainty given an ambiguous prompt. We argue that unified grounding should predict where a query holds rather than which object it names. A continuous density over 3D space can ground free space, surfaces, and objects alike, and its spread captures the ambiguity of a query. Building on this insight, we propose FreeGround, a unified grounding model that grounds a language query and a set of images to a 3D distribution."

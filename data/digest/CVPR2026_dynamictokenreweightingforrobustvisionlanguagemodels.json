@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型安全",
-  "core": "DTR，一种通过优化模型的KV缓存来抵御视觉模态攻击的方法",
-  "gain": "将有害文本与安全图像结合时，DTR将VLGuard的有害性从66.5%降低到7.4%",
+  "task": "多模态对抗防御",
+  "core": "DTR在推理阶段动态调整视觉token权重，通过优化模型的key-value缓存，减少对抗性视觉输入的影响，同时保持模型在良性任务上的表现",
+  "gain": "在safe-image + harmful-text设置下，DTR将LLM判断的有害性从66.5%降至7.4%",
   "kind": "新方法"
  },
  "about": {
@@ -75,27 +75,39 @@
  },
  "aid": "2505.17132",
  "story": {
-  "task": "视觉语言模型安全",
-  "what": "DTR，一种通过优化模型的KV缓存来抵御视觉模态攻击的方法",
-  "claim": "作者认为DTR通过动态调整视觉令牌权重，能有效抵御视觉模态攻击，同时保持模型的通用能力和推理效率",
-  "prior": "前人通常通过在推理阶段使用防御提示或将图像转换为文本来帮助VLM过滤有害图像，但这些方法要么计算成本高，要么导致性能大幅下降",
-  "gap": "前人的方法在应对视觉模态攻击时存在信息损失和计算开销，且需要准确校准安全相关的分布转移",
+  "task": "多模态对抗防御",
+  "what": "DTR在推理阶段动态调整视觉token权重，通过优化模型的key-value缓存，减少对抗性视觉输入的影响，同时保持模型在良性任务上的表现",
+  "claim": "作者认为视觉模态引入的安全相关分布偏移是导致多模态模型安全退化的根本原因，而非依赖文本转换或外部参考即可校准",
+  "prior": "前人通过在中间激活或解码logits处抵消分布偏移，但需要依赖图像到文本转换或额外模型获取参考分布，导致信息丢失且效果受限",
+  "gap": "现有方法依赖图像-文本转换获取参考分布，造成信息损失和计算开销，且难以在真实对抗场景中有效校准安全相关偏移，DTR通过直接优化KV缓存解决了这一问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "视觉token动态重权，安全不靠转换",
   "how": [
    {
-    "h": "重新加权",
-    "d": "动态调整视觉令牌权重，最小化对抗性视觉输入的影响，同时保持模型的通用能力和推理效率"
+    "h": "建模安全偏移",
+    "d": "提出一种新的安全相关分布偏移建模方式，基于视觉模态对语言输出的影响，直接捕捉视觉输入与安全响应之间的统计关系，无需图像到文本转换"
+   },
+   {
+    "h": "动态重加权",
+    "d": "在推理过程中实时计算视觉token的权重，根据其对安全输出的贡献程度进行动态调整，降低对抗性视觉输入的影响力"
+   },
+   {
+    "h": "优化KV缓存",
+    "d": "通过更新key-value缓存中的视觉token权重，使模型在处理恶意视觉输入时更稳定，同时维持对正常视觉输入的响应能力"
    }
   ],
   "proof": [
    {
     "h": "VLGuard",
-    "d": "将有害文本与安全图像结合时，DTR将VLGuard的有害性从66.5%降低到7.4%，证明其在攻击稳健性和良性任务性能上优于现有防御"
+    "d": "在safe-image + harmful-text设置下，DTR将LLM判断的有害性从66.5%降至7.4%，说明显著提升了安全防御能力"
+   },
+   {
+    "h": "LLaVA-1.5-Vicuna-7B",
+    "d": "在多个视觉语言能力（VLCs）中，DTR保持了识别和语言生成性能，OCR、数学和知识能力仅轻微下降，空间感知甚至略有提升，证明了对良性任务的保留能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision-language models (VLMs) (e.g., LLaVA, InternVL, and MiniGPT) integrate vision and language capabilities, achieving remarkable multimodal modeling performance. However, incorporating visual modality introduces new vulnerabilities, making VLMs more susceptible to malicious manipulations than their backbone language models. In multimodal jailbreaks, adversaries exploit the intricate interactions between visual and textual inputs to circumvent target VLMs’ safety guardrails and elicit harmful responses. A variety of attacks have been proposed, such as pairing harmful text with adversarially perturbed images, and embedding harmful content into images via generative models or typography.",

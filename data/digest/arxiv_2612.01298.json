@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动作序列生成",
-  "core": "新的方法来解决视觉语言动作模型中动作块之间的连续性问题",
-  "gain": "在四个LIBERO套件中，我们的方法平均成功率为98.4%，比最强的竞争对手AAC高出0.5%（表1）",
+  "task": "跨块动作连续性提升",
+  "core": "引入基于注意力的分散预测器（ADP）和历史条件参考预测器（HRP），通过分析专家动作模块的注意力模式预测动作块的分散程度，当预测分散度高时，从执行历史中生成参考动作块以提升跨块连续性",
+  "gain": "在四个LIBERO任务套件中，平均成功率达到98.4%，比π₀.₅基线提升1.2%，显著优于AAC方法",
   "kind": "分析研究"
  },
  "about": {
@@ -57,35 +57,47 @@
  },
  "aid": "2612.01298",
  "story": {
-  "task": "动作序列生成",
-  "what": "新的方法来解决视觉语言动作模型中动作块之间的连续性问题",
-  "claim": "作者认为动作块之间的连续性是视觉语言动作模型中的关键瓶颈",
-  "prior": "前人通常通过选择动作专家的注意力模式来预测动作块的分散性",
-  "gap": "前人的做法在动作块之间引入了不连续性，特别是在重新规划步骤中，动作块可能与当前执行的历史不兼容",
+  "task": "跨块动作连续性提升",
+  "what": "引入基于注意力的分散预测器（ADP）和历史条件参考预测器（HRP），通过分析专家动作模块的注意力模式预测动作块的分散程度，当预测分散度高时，从执行历史中生成参考动作块以提升跨块连续性",
+  "claim": "作者认为动作块内部的注意力模式能预测其在相同上下文下的生成分散性，这种分散性直接决定了是否需要历史信息进行引导",
+  "prior": "现有方法如Adaptive Action Chunking（AAC）和AutoHorizon通过动作熵或自注意力调整执行时长，主要控制何时重规划，但未解决新动作块与已有动作路径的兼容性问题",
+  "gap": "前人方法在动作块间连续性上存在缺陷，新生成的动作块可能与已执行动作不兼容，导致突变和任务失败，而现有方案缺乏对动作块生成分散性的预测与历史引导机制",
   "kind": "分析研究",
-  "hook": "",
+  "hook": "注意力预测分散，历史指导连续",
   "how": [
    {
-    "h": "ADP",
-    "d": "从单次普通推理中估计动作块的分散性"
+    "h": "注意力模式分析",
+    "d": "从动作专家模型中提取选定头的注意力权重，分析其在相同多模态上下文下的分布特征，建立注意力模式与动作块生成分散性的关联模型"
    },
    {
-    "h": "HRP",
-    "d": "根据当前上下文和执行历史预测参考块"
+    "h": "分散度预测",
+    "d": "基于注意力模式的统计特征，使用ADP模型在单次推理中估计当前上下文下动作块的生成分散程度，判断是否需要引入历史指导"
+   },
+   {
+    "h": "参考块生成",
+    "d": "当分散度高时，HRP模型基于当前上下文和已执行动作历史生成一个参考动作块，作为候选动作块的基准"
+   },
+   {
+    "h": "候选匹配选择",
+    "d": "从多个VLA生成的动作块中，选择与参考块最相似的版本作为最终动作块，确保动作序列在块间平滑过渡"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在四个LIBERO套件中，我们的方法平均成功率为98.4%，比最强的竞争对手AAC高出0.5%（表1）"
+    "d": "在四个LIBERO任务套件中，平均成功率达到98.4%，比π₀.₅基线提升1.2%，显著优于AAC方法，验证了历史引导对跨块连续性的有效性"
    },
    {
-    "h": "LIBERO",
-    "d": "在长套件中，我们的方法达到97.0%，比最佳基线AutoHorizon高出1.2%，比固定全套件基线高出3.4%（表1）"
+    "h": "Long",
+    "d": "在Long任务套件中，成功率从97.0%提升至97.0%，比AutoHorizon高1.2%，比固定全时域基线高3.4%，说明历史引导在长时序任务中更有效"
+   },
+   {
+    "h": "真实任务",
+    "d": "在两个真实世界操作任务中，平均成功率从60%提升至78%，表明方法在实际场景中能有效避免动作突变，提升任务完成率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models integrate visual perception, language understanding, and action generation to support general-purpose robotic manipulation. Many policies generate a chunk of future actions, with receding-horizon variants executing a prefix before replanning from updated observations. This receding-horizon execution strategy improves interaction efficiency. However, it also creates a continuity requirement that a newly generated chunk should remain compatible with the motion that the robot has already executed. When a policy replans, the new chunk may prescribe a different continuation from the ongoing motion. Such a mismatch can introduce abrupt changes at chunk boundaries, disturb object interactions, and compromise task execution. Existing approaches have addressed temporal smoothing or continuity constraints in different ways, including temporal ensembling and the preservation or refinement of committed actions. Nevertheless, selecting a suitable continuation remains challenging when multiple plausible actions are consistent with the current observation but differ in their compatibility with the actual execution history.",

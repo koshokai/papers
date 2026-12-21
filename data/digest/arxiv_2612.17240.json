@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "人与物体场景重建",
-  "core": "PRIMA系统重建了包含房间几何、分离物体网格和纹理化人物的可编辑场景",
-  "gain": "几何测量和单独的多视图审查评估候选场景，结果为接触F1为0.44，比最强几何方法提高22%",
+  "task": "单图人类-物体-场景重建",
+  "core": "PRIMA 基于交互场景图重建可编辑的3D场景，通过多模态代理推断人-物关系，为几何优化和编辑提供共享约束，最终生成符合物理接触的完整场景",
+  "gain": "接触F1达到0.44，比最佳几何方法（0.36）提升22%，比最佳代理方法（0.27）提升63%",
   "kind": "新方法"
  },
  "about": {
@@ -66,39 +66,43 @@
  "limits": [],
  "aid": "2612.17240",
  "story": {
-  "task": "人与物体场景重建",
-  "what": "PRIMA系统重建了包含房间几何、分离物体网格和纹理化人物的可编辑场景",
-  "claim": "作者认为，重建包含人与物体互动的场景需要交互先验知识",
-  "prior": "现有方法使用人体模型和接触或穿透目标来拟合人与场景几何，使用预测接触来恢复人与物体的互动，使用多模态模型来检查渲染并修订场景程序、资产和外观",
-  "gap": "前人方法在复杂互动和手持物体上失败，无法完全重建，而PRIMA通过交互场景图提供共享规范，解决了这一问题",
+  "task": "单图人类-物体-场景重建",
+  "what": "PRIMA 基于交互场景图重建可编辑的3D场景，通过多模态代理推断人-物关系，为几何优化和编辑提供共享约束，最终生成符合物理接触的完整场景",
+  "claim": "作者认为单张照片中人与环境的接触关系因遮挡而难以直接观测，真正制约重建质量的是对接触区域的隐式建模与双向修正能力",
+  "prior": "现有方法使用几何优化或接触目标拟合人体到场景，或依赖预测接触恢复交互，但因深度估计仅覆盖可见表面，无法处理复杂遮挡下的接触",
+  "gap": "前人方法因依赖可见表面的单目深度估计，在接触区域（如手部）出现严重结构盲区，无法处理遮挡导致的接触缺失，且缺乏对场景和人体的双向修正机制",
   "kind": "新方法",
-  "hook": "",
+  "hook": "手部接触F1达0.72，遮挡不盲区",
   "how": [
    {
     "h": "构建初始场景",
-    "d": "使用固定重建管道生成初始场景"
+    "d": "基于单张照片和估计深度，使用固定重建流程生成初始姿态和场景布局，包含分离的物体网格和SMPL-X参数化人体"
    },
    {
     "h": "接触求解",
-    "d": "接触求解器提出受约束的身体更新"
+    "d": "通过接触求解器提出对身体的有界更新，确保人体关键部位与支撑表面在几何上保持接触，同时避免穿透"
    },
    {
-    "h": "编辑修订",
-    "d": "编辑代理解决未解决的检查，修订人物和场景资产"
+    "h": "代理编辑",
+    "d": "当存在未解决的交互问题时，编辑代理自动修改人体姿态、物体形状或场景外观，以满足接触约束和视觉一致性"
+   },
+   {
+    "h": "候选评估",
+    "d": "利用几何接触测量和多视角渲染结果，对候选场景进行评估，确保其在不同视角下符合物理接触和视觉合理性"
    }
   ],
   "proof": [
    {
-    "h": "几何测量",
-    "d": "几何测量和单独的多视图审查评估候选场景，结果为接触F1为0.44，比最强几何方法提高22%"
+    "h": "PROX",
+    "d": "接触F1达到0.44，比最佳几何方法（0.36）提升22%，比最佳代理方法（0.27）提升63%，且手部接触F1达0.52，显著优于基线"
    },
    {
-    "h": "手部接触",
-    "d": "手部接触F1为0.52（PROX）和0.72（HOI-M3），显著提高，且减少了场景穿透至最多1.3cm"
+    "h": "HOI-M3",
+    "d": "接触F1达到0.66，比最佳几何方法提升50%，手部接触F1达0.72，场景穿透控制在1.3cm以内，验证了对遮挡区域的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing a person interacting with their surroundings requires recovering relationships that a photograph only partially reveals. A seated body must meet its supporting surface, and a hand must engage the object it holds. These interactions constrain the relative geometry of people and objects, yet a reconstruction can agree with the source image while violating them in depth: the person may float above a seat or reach past a handle when viewed from the side. Our goal is to reconstruct such photographs as editable 3D scenes, with separate objects and textured, re-posable people whose interactions remain plausible beyond the source viewpoint as in Fig. 1.",

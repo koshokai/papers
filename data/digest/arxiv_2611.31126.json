@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Relational Ground",
-  "core": "引入WeaveVLA框架，增强VLA模型，明确编码任务相关的3D关系",
-  "gain": "平均成功率为98.3%，比基线提高1.8个百分点，对应于4.0个百分点的总体提升",
+  "task": "3D关系建模",
+  "core": "WeaveVLA通过构建任务条件稀疏图神经网络，显式建模物体、夹持器与参考物之间的相对3D关系，并利用递归边状态在观测间维持动态空间上下文，将更新后的图表示压缩为紧凑的相对关系标记",
+  "gain": "在LIBERO上，WeaveVLA将成功率从74.9%提升至82.0%（+7.1个百分点），显著优于基线",
   "kind": "新方法"
  },
  "about": {
@@ -78,39 +78,43 @@
  },
  "aid": "2611.31126",
  "story": {
-  "task": "3D Relational Ground",
-  "what": "引入WeaveVLA框架，增强VLA模型，明确编码任务相关的3D关系",
-  "claim": "作者认为，明确编码任务相关的3D关系能提升VLA模型的3D关系理解",
-  "prior": "前人通常通过几何表示和顺序空间约束来增强空间感知",
-  "gap": "前人方法难以明确编码任务相关的3D关系，并且难以持续更新这些关系以支持动作生成",
+  "task": "3D关系建模",
+  "what": "WeaveVLA通过构建任务条件稀疏图神经网络，显式建模物体、夹持器与参考物之间的相对3D关系，并利用递归边状态在观测间维持动态空间上下文，将更新后的图表示压缩为紧凑的相对关系标记",
+  "claim": "作者认为，机器人操作中关键的3D空间关系是任务相关的、动态演化的，且其变化过程必须被显式建模以支持持续的动作决策",
+  "prior": "前人如SpatialVLA、3DS-VLA通过几何表示和序列约束提升空间感知，GraphCoT-VLA和TriRelVLA尝试结构化建模3D关系，但缺乏对关系动态演化和任务相关性的显式建模",
+  "gap": "现有方法未能显式建模任务中关键的相对3D关系及其随操作过程的动态演化，且在几何估计误差、视角变化和遮挡下难以可靠维持空间上下文",
   "kind": "新方法",
-  "hook": "明确编码任务相关的3D关系提升VLA模型的3D关系理解",
+  "hook": "动态关系建模，而非静态感知",
   "how": [
    {
-    "h": "编码3D关系",
-    "d": "使用任务条件化的稀疏图神经网络来编码物体、抓手和附近参考之间的相对3D关系"
+    "h": "构建任务图",
+    "d": "基于RGB观测、本体感知和指令，将追踪实体与视觉特征及3D几何估计关联，构建任务条件稀疏图，组织物体、夹持器与邻近参考物间的相对空间关系"
    },
    {
-    "h": "更新关系",
-    "d": "通过特定配对的递归边状态来维护观察间的演变3D关系，整合几何证据的同时保留历史关系上下文"
+    "h": "递归更新边状态",
+    "d": "为每对实体设计递归边状态，在连续观测中整合有效几何证据，保持关系的动态演化并保留历史上下文"
    },
    {
-    "h": "提取关系表示",
-    "d": "通过学习查询读取器从更新的图特征中提取紧凑的关系表示，这些表示与原始视觉语言上下文结合以条件动作专家"
+    "h": "生成关系标记",
+    "d": "通过学习查询读出模块，从更新后的图特征中提取紧凑的相对关系标记，作为动作专家的补充上下文输入"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "平均成功率为98.3%，比基线提高1.8个百分点，对应于4.0个百分点的总体提升"
+    "d": "在LIBERO上，WeaveVLA将成功率从74.9%提升至82.0%（+7.1个百分点），显著优于基线，说明显式建模关系提升了长期操作成功率"
    },
    {
     "h": "LIBERO-Plus",
-    "d": "成功率从74.9%提高到82.0%，从85.7%提高到87.8%，分别对应7.1和2.1个百分点的提升"
+    "d": "在LIBERO-Plus上，成功率从85.7%提升至87.8%（+2.1个百分点），表明在更复杂场景下关系建模增强了鲁棒性"
+   },
+   {
+    "h": "CALVIN D→D",
+    "d": "在CALVIN D→D任务中取得额外提升，证明方法在真实世界任务中具备更强的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models combine pretrained vision-language representations with robot demonstrations to learn instruction-conditioned manipulation policies. Representative approaches such as OpenVLA and OpenVLA-OFT have advanced general-purpose manipulation, while recent systems have expanded these capabilities across robotic embodiments Kim et al. (2024); Kim et al. (2025); NVIDIA (2026). Flow-based policies, including pi_0, pi_0.5, and pi_0.7, further advance continuous action generation, generalization, and steerable control Black et al. (2025b); Black et al. (2025a); Physical Intelligence et al. (2026). Despite these advances, understanding and maintaining the spatial relationships that govern manipulation remains an important challenge.",

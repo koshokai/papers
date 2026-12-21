@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频推理",
-  "core": "LongVT 是一个端到端的代理框架，通过交替的多模态链式思考和按需视频片段检查，使大型多模态模型能够更有效地和可靠地处理长时间的视频",
-  "gain": "在密集采样下，LongVT 在 652 个 QA 对中取得了 93.5% 的准确率，显著优于现有基准",
-  "kind": "分析研究"
+  "task": "长视频视觉推理",
+  "core": "LongVT 通过内置工具调用实现视频片段的动态裁剪与重采样，将全局浏览与局部细节检查交替进行，使模型在长视频中建立可验证的视觉证据链",
+  "gain": "在 VideoSIAH 数据集上，LongVT 在稀疏采样（64帧）和密集采样（512/768帧）下均优于现有强基线",
+  "kind": "新方法"
  },
  "about": {
   "en": "Inspired by how humans comprehend long videos—by first skimming globally and then examining relevant clips for details—we introduce LongVT, an end-to-end agentic framework that enables “Thinking with Long Videos” via interleaved Multimodal Chain-of-Tool-Thought."
@@ -88,35 +88,47 @@
  },
  "aid": "2511.20785",
  "story": {
-  "task": "视频推理",
-  "what": "LongVT 是一个端到端的代理框架，通过交替的多模态链式思考和按需视频片段检查，使大型多模态模型能够更有效地和可靠地处理长时间的视频",
-  "claim": "作者认为大型多模态模型可以通过模拟人类的视觉操作来更好地进行长时间视频推理",
-  "prior": "前人通常通过监督微调和强化学习来处理视频推理问题，但这些方法往往依赖于粗粒度的片段数据，无法适应长时间视频中的细粒度视觉证据",
-  "gap": "前人的方法在长时间视频推理中容易出现幻觉，因为它们缺乏监督来学习如何形成、验证或修订时间假设，而这些是代理式长时间视频推理的关键能力",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "长视频视觉推理",
+  "what": "LongVT 通过内置工具调用实现视频片段的动态裁剪与重采样，将全局浏览与局部细节检查交替进行，使模型在长视频中建立可验证的视觉证据链",
+  "claim": "作者认为长视频推理的关键瓶颈并非语言理解能力，而是模型缺乏对稀疏、细粒度关键时刻的主动视觉探索能力",
+  "prior": "前人采用 R1 框架，通过文本链式思维（CoT）和强化学习（GRPO）进行监督微调，但其方法语言中心化，无法适应长视频中关键视觉证据的动态发现",
+  "gap": "现有方法依赖均匀采样，无法自适应捕捉细粒度、因果决定性的视觉事件，导致在长视频中出现证据缺失和幻觉问题",
+  "kind": "新方法",
+  "hook": "模型自己动手看视频",
   "how": [
    {
     "h": "全局浏览",
-    "d": "首先快速浏览整个视频，然后选择关键片段进行详细检查"
+    "d": "模型首先对长视频进行粗粒度扫描，基于文本问题生成全局时间假设，识别可能包含关键事件的视频段落"
    },
    {
-    "h": "局部检查",
-    "d": "通过按需检查视频片段来定位关键的视觉证据"
+    "h": "工具调用",
+    "d": "模型利用自身时间定位能力作为原生视频裁剪工具，主动调用工具提取特定时间点的视频片段，并进行高分辨率帧重采样以获取更精细的视觉信息"
    },
    {
-    "h": "推理循环",
-    "d": "通过循环推理过程，直到答案被细粒度的视觉证据所支持"
+    "h": "局部推理",
+    "d": "在裁剪后的片段上执行多模态链式工具思维（Multimodal CoT），结合视觉证据与问题上下文进行细节分析，形成可验证的推理路径"
+   },
+   {
+    "h": "迭代闭环",
+    "d": "当推理未满足证据要求时，模型重新生成时间假设，再次调用工具进行局部检查，形成全局到局部的循环推理机制，直至答案被明确的视觉证据支撑"
    }
   ],
   "proof": [
    {
     "h": "VideoSIAH",
-    "d": "在密集采样下，LongVT 在 652 个 QA 对中取得了 93.5% 的准确率，显著优于现有基准"
+    "d": "在 VideoSIAH 数据集上，LongVT 在稀疏采样（64帧）和密集采样（512/768帧）下均优于现有强基线，证明其在证据稀疏场景下具备更强的视觉推理能力"
+   },
+   {
+    "h": "LongVideoQA",
+    "d": "在 LongVideoQA 基准上，LongVT 的答案与真实视觉事件对齐率显著提升，表明其推理过程更贴近人类观看长视频的自然行为"
+   },
+   {
+    "h": "Temporal Grounding",
+    "d": "模型在多个长视频任务中实现了更精确的时序定位，其答案与视频中实际发生事件的时间点高度一致，说明其具备真正的视觉证据接地能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Understanding long-form videos ( > 15 minutes) poses a major challenge in multimodal intelligence. Compared with short clips, long videos contain complex event structures and require sustained comprehension across thousands of frames, supporting tasks such as video question answering (QA), temporal grounding, and dense captioning. These capabilities underpin applications such as soccer event spotting and film understanding. Recent LMMs exhibit promising short video reasoning, yet most rely on the R1-style paradigm—supervised fine-tuning (SFT) with textual Chain-of-Thought (CoT), followed by Group Relative Policy Optimization (GRPO)-based reinforcement learning (RL). Such pipelines remain largely language-centric, limiting visual reasoning and increasing hallucinations in long-video scenarios. Moreover, their uniform sampling fails to adaptively capture key visual evidence, often missing fine-grained or decisive moments critical for long-video reasoning. This motivates our central question: Can LMMs reliably reason over long videos by performing human-like visual operations to guide their reasoning?",

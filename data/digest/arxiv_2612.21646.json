@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型测试时间适应",
-  "core": "RoAR方法，用于处理测试池中未知先验的情况",
-  "gain": "在ImageNet上，RoAR比SOTA方法高出7.7个百分点",
-  "kind": "分析研究"
+  "task": "测试时适应",
+  "core": "RoAR结合自监督编码器与视觉语言模型，在未知先验条件下对测试池进行转导式细化，通过筛选潜在未知图像并固定零样本锚点，提升预测鲁棒性",
+  "gain": "在原始池上RoAR比SOTA提升7.7个百分点，当类不平衡加剧时，SOTA降至零样本以下，RoAR仍保持在零样本之上",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that strong gains on the original benchmark pools need not persist when their class composition changes."
@@ -69,39 +69,43 @@
  },
  "aid": "2612.21646",
  "story": {
-  "task": "视觉语言模型测试时间适应",
-  "what": "RoAR方法，用于处理测试池中未知先验的情况",
-  "claim": "作者认为测试池中未知先验的模型性能会下降，但RoAR方法仍能保持良好表现",
-  "prior": "最近的方法主要通过估计测试流中的类条件统计量来改进零样本预测",
-  "gap": "部署模型在测试池的先验分布未知时，性能会下降，且无法保证",
-  "kind": "分析研究",
-  "hook": "处理未知先验的测试池，保持零样本性能",
+  "task": "测试时适应",
+  "what": "RoAR结合自监督编码器与视觉语言模型，在未知先验条件下对测试池进行转导式细化，通过筛选潜在未知图像并固定零样本锚点，提升预测鲁棒性",
+  "claim": "作者认为测试时适应的性能优势在先验未知时可能消失，真正的瓶颈是类分布变化和开放集污染对固定机制的破坏",
+  "prior": "前人使用在线或转导方法，依赖视觉语言模型自身的嵌入空间进行修正，如TTA-VLM、SOTA、COSMIC结合DINOv2自监督编码器以增强鲁棒性",
+  "gap": "现有方法在类不平衡、类别缺失或开放集污染等未知先验条件下表现不稳定，其依赖的固定类平衡和置信度过滤机制失效，导致性能下降甚至低于零样本水平",
+  "kind": "新方法",
+  "hook": "未知先验下，零样本优势不保",
   "how": [
    {
-    "h": "筛选",
-    "d": "筛选潜在未知图像"
+    "h": "图像筛选",
+    "d": "在聚合前对测试池中的图像进行成员资格判断，排除可能属于未定义类别的未知图像，防止错误预测传播"
    },
    {
-    "h": "形成锚点",
-    "d": "使用零样本锚点固定模型进行聚合"
+    "h": "锚点构建",
+    "d": "基于零样本分布构建固定锚点，该锚点在整个细化过程中保持不变，作为原型聚合的基准参考"
    },
    {
-    "h": "聚合原型专家",
-    "d": "使用自监督编码器聚合原型专家"
+    "h": "原型聚合",
+    "d": "利用自监督编码器提取图像特征，结合几何得分确定不同视图原型的相对权重，实现动态但稳定的原型融合"
    }
   ],
   "proof": [
    {
     "h": "ImageNet",
-    "d": "在ImageNet上，RoAR比SOTA方法高出7.7个百分点"
+    "d": "在原始池上RoAR比SOTA提升7.7个百分点，当类不平衡加剧时，SOTA降至零样本以下，RoAR仍保持在零样本之上，说明其在动态分布下更稳定"
    },
    {
     "h": "EuroSAT",
-    "d": "在EuroSAT上，RoAR保持6.6个百分点的优势"
+    "d": "SOTA在平衡条件下提升33个百分点，但当类分布变化时反而下降11个百分点，RoAR仅提升13个百分点却维持稳定，表明其对先验变化更具鲁棒性"
+   },
+   {
+    "h": "跨域数据集",
+    "d": "在十组跨域数据集上，RoAR在SOTA性能下降至负值时仍保持正收益，验证了其在开放集和类缺失场景下的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Test-time adaptation (TTA) refines the zero-shot predictions of vision-language models (VLMs) using only unlabeled test images, and recent methods report steady gains. Online methods estimate class-conditional statistics from the test stream, and transductive methods classify the whole test pool jointly. These gains, however, are measured on benchmark test sets whose priors are fixed and known in advance, and a deployed model receives no such guarantee. But where do their gains come from, and do they persist when the priors of the test pool change?",

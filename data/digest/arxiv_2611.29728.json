@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频推理",
-  "core": "新的视频推理方法，通过观察条件下的推理转移来提升开放源代码模型的能力",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视频推理能力迁移",
+  "core": "两阶段迁移框架，将教师模型的推理轨迹用于学生模型学习，并通过多观测条件下的执行优化提升其在不同帧采样下的推理能力",
+  "gain": "在InternVL3.5上，观察条件下的执行优化在所有4B设置中均优于SFT+GRPO，在8B设置中仅有一项未超越",
+  "kind": "新方法"
  },
  "about": {
   "en": "To bridge this gap, we propose an acquisition-to-execution framework that first distills teacher trajectories into a student reasoning prior and then further optimizes the execution capability of this prior across multiple observations."
@@ -75,35 +75,43 @@
  },
  "aid": "2611.29728",
  "story": {
-  "task": "视频推理",
-  "what": "新的视频推理方法，通过观察条件下的推理转移来提升开放源代码模型的能力",
-  "claim": "作者认为视频推理能力可以通过观察条件下的推理转移来提升",
-  "prior": "前人通常通过生成推理轨迹来监督开放源代码模型，使其获得教师模型的推理模式",
-  "gap": "前人的推理轨迹可能基于教师的观察条件，而开放源代码模型可能基于不同的观察条件，导致推理路径在学生模型中不可执行",
-  "kind": "分析研究",
-  "hook": "通过观察条件下的推理转移提升开放源代码模型的能力",
+  "task": "视频推理能力迁移",
+  "what": "两阶段迁移框架，将教师模型的推理轨迹用于学生模型学习，并通过多观测条件下的执行优化提升其在不同帧采样下的推理能力",
+  "claim": "作者认为视频推理中教师与学生因采样差异导致的观察不一致，是推理可执行性缺失的根本原因，而非单纯依赖轨迹监督",
+  "prior": "前人采用直接监督教师推理轨迹的方法进行知识蒸馏，假设教师和学生看到相同的视频内容，从而可直接复现推理路径",
+  "gap": "教师与学生因帧采样策略不同而产生不同观察，导致教师生成的有效推理路径在学生视角下可能无法执行，造成推理轨迹与实际观测脱节",
+  "kind": "新方法",
+  "hook": "观察不同，执行不同",
   "how": [
    {
-    "h": "阶段I",
-    "d": "教师模型生成推理轨迹，学生模型通过这些轨迹进行微调，以获取教师的推理模式"
+    "h": "获取推理先验",
+    "d": "以黑盒教师模型生成视频推理轨迹，对学生模型进行监督微调，使其学习教师的推理模式，形成初始推理先验"
    },
    {
-    "h": "阶段II",
-    "d": "构建多个观察状态，并在这些观察状态下进行群体相对策略优化"
+    "h": "多观测执行优化",
+    "d": "构建多个不同帧采样路径下的观测状态，通过多观测组相对策略优化（MO-GRPO）提升学生在不同观察条件下的推理执行能力"
    },
    {
-    "h": "执行感知参考正则化",
-    "d": "根据观察条件下的推理模式的可执行性，调整参考约束的强度，以平衡参考模式的保留和替代推理的发现"
+    "h": "执行感知正则化",
+    "d": "根据当前观测下推理路径是否可执行，动态调整参考约束的强度，保留可执行路径的同时允许在不可执行时进行适应性调整"
    }
   ],
   "proof": [
    {
     "h": "InternVL3.5",
-    "d": "在多个基准上，观察条件下的推理转移方法提高了性能，表明教师的推理轨迹可以提供有用的结构化推理监督，当学生不依赖于显式的内部思考过程时"
+    "d": "在InternVL3.5上，观察条件下的执行优化在所有4B设置中均优于SFT+GRPO，在8B设置中仅有一项未超越，表明执行适应性显著提升"
+   },
+   {
+    "h": "out-of-domain",
+    "d": "在未见域基准上仍保持性能优势，说明方法具备良好的泛化能力，能应对不同采样策略下的推理差异"
+   },
+   {
+    "h": "4B vs 8B",
+    "d": "4B模型经本方法训练后在多个基准上达到或超越对应预训练8B模型的表现，表明推理能力迁移有效缩小了规模差距"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recently, proprietary Video Large Language Models (Video-LLMs) have demonstrated significant advantages in complex video temporal understanding and reasoning tasks, while open-source models still exhibit a substantial capability gap. These strong teacher models are often accessible only through APIs, exposing only their outputs without providing model parameters, logits, or internal visual representations. Therefore, black-box knowledge distillation based on generated reasoning trajectories emerges as a natural approach for capability transfer: reasoning trajectories from the teacher are used to supervise an open-source student, enabling it to acquire stronger video-reasoning capabilities. However, video scenarios introduce a challenge that differs fundamentally from text-based knowledge distillation: the teacher and the student may not be reasoning under the same visual conditions.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频跟踪",
-  "core": "新的视觉语言模型RecurrentVLM，用于跟踪视频中的隐藏对象",
-  "gain": "在MET-Bench上达到99.6%，在50交换游戏中达到99%",
+  "task": "跟踪隐藏物体",
+  "core": "RecurrentVLM在预训练VLM的每个注意力层中引入循环KV缓存，将每组帧的键值从自身输出计算得出，实现状态随时间递推，从而跟踪隐藏物体的位置",
+  "gain": "准确率达到100%，显著优于其他方法，说明模型能正确推断隐藏物体的最终位置",
   "kind": "新方法"
  },
  "about": {
@@ -54,35 +54,43 @@
  ],
  "aid": "2611.25210",
  "story": {
-  "task": "视频跟踪",
-  "what": "新的视觉语言模型RecurrentVLM，用于跟踪视频中的隐藏对象",
-  "claim": "作者认为VLM的瓶颈在于其结构缺乏时间上的状态转换",
-  "prior": "现有方法要么通过写答案文本，要么依赖外部工具来跟踪隐藏对象",
-  "gap": "现有方法在处理长时间序列时表现不佳，而RecurrentVLM通过在注意力层中引入递归机制解决了这一问题",
+  "task": "跟踪隐藏物体",
+  "what": "RecurrentVLM在预训练VLM的每个注意力层中引入循环KV缓存，将每组帧的键值从自身输出计算得出，实现状态随时间递推，从而跟踪隐藏物体的位置",
+  "claim": "作者认为VLM性能受限于缺乏时间上的状态传递能力，而非数据不足，因为固定深度模型无法在长序列中累积状态变化",
+  "prior": "现有方法包括思维模型（如Claude-Opus-5.5）用文本推理，外部调用追踪器，或对Qwen3.5-4B进行微调，但均在长序列中表现下降，无法可靠跟踪",
+  "gap": "前人方法因缺乏内部状态递推机制，每次交换都需独立处理，导致无法累积长期状态，无法应对超过训练长度的长序列游戏",
   "kind": "新方法",
-  "hook": "递归VLM解决壳游戏",
+  "hook": "状态在注意力层中循环传递",
   "how": [
    {
-    "h": "",
-    "d": "在注意力层中添加递归KV缓存"
+    "h": "构建帧组",
+    "d": "将连续两帧合并为一个时间块，形成帧组序列，每个帧组对应一次杯子交换动作"
    },
    {
-    "h": "",
-    "d": "使用帧级监督进行训练"
+    "h": "循环KV缓存",
+    "d": "在每个注意力层中加入循环KV缓存，利用该层自身输出的键值来更新当前帧组的键值表示，实现状态传递"
+   },
+   {
+    "h": "状态递推",
+    "d": "每轮交换后，模型通过注意力机制将上一轮状态与当前输入结合，形成新的状态表示，持续累积隐藏物体的轨迹"
    }
   ],
   "proof": [
    {
     "h": "VET-Bench",
-    "d": "在MET-Bench上达到99.6%，在50交换游戏中达到99%"
+    "d": "准确率达到100%，显著优于其他方法，说明模型能正确推断隐藏物体的最终位置"
    },
    {
     "h": "MET-Bench",
-    "d": "在50交换游戏中达到99%，在MET-Bench上达到100%"
+    "d": "准确率达到99.6%，在更复杂的场景中保持高精度，验证了模型对长序列的泛化能力"
+   },
+   {
+    "h": "50-swap游戏",
+    "d": "在训练仅30次交换后，准确率仍达99%，表明模型具备对未见长度的泛化能力，解决了微调方法的局限"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Understanding a video often requires knowing where things are when they cannot be seen. Humans keep track of hidden objects from infancy, and video assistants, embodied agents, and world models need the same ability to follow objects through occlusion. For vision language models (VLMs), which have advanced rapidly on video benchmarks, tracking unobserved objects is thus a basic test of how well these models understand what happens in a video.",

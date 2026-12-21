@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频多模态语言模型训练",
-  "core": "研究视频多模态语言模型中视觉编码和跨帧绑定的位置",
-  "gain": "遮挡前几层注意力后，模型决策保留能力下降不超过3.1点",
+  "task": "视频多模态大模型架构分析",
+  "core": "通过训练-free的注意力遮蔽和帧顺序反转实验，发现现有视频MLLMs中帧编码与跨帧绑定主要发生在模型底层",
+  "gain": "在Video-Index上遮蔽后半层注意力，决策保留下降最多3.1点，说明跨帧绑定仅在下层有效",
   "kind": "分析研究"
  },
  "about": {
@@ -74,35 +74,43 @@
  ],
  "aid": "2611.35913",
  "story": {
-  "task": "视频多模态语言模型训练",
-  "what": "研究视频多模态语言模型中视觉编码和跨帧绑定的位置",
-  "claim": "作者认为视频多模态语言模型中的视觉编码和跨帧绑定主要集中在较低层",
-  "prior": "使用单独预训练的视觉编码器或在每一层重复模态特定路径",
-  "gap": "前人认为视觉编码和跨帧绑定应该集中在较低层，但实际模型中这些操作的位置尚不清楚",
+  "task": "视频多模态大模型架构分析",
+  "what": "通过训练-free的注意力遮蔽和帧顺序反转实验，发现现有视频MLLMs中帧编码与跨帧绑定主要发生在模型底层",
+  "claim": "作者认为视频模型中帧编码与跨帧绑定的本质过程应集中在模型早期层，而非贯穿全深度",
+  "prior": "前人通常采用独立视觉编码器或在每一层重复视觉专用路径的方式处理视频输入",
+  "gap": "现有设计将视觉处理贯穿全层，导致计算冗余；而早期融合设计在静态图像中已被证明有效，其在视频中的适用性尚未明确",
   "kind": "分析研究",
-  "hook": "视频多模态模型中的视觉编码和跨帧绑定主要在较低层",
+  "hook": "视频融合在底层完成",
   "how": [
    {
-    "h": "前向遮挡",
-    "d": "使用前向遮挡技术，即在前几层遮挡注意力"
+    "h": "前缀注意力遮蔽",
+    "d": "在解码器前缀层屏蔽跨帧注意力，观察决策保留率变化，判断跨帧绑定发生位置"
    },
    {
-    "h": "反向遮挡",
-    "d": "比较反向帧顺序下的表示"
+    "h": "帧顺序反转",
+    "d": "将输入帧顺序反转后前向传播，比较表示差异，检测模型对时间顺序的敏感性"
    },
    {
-    "h": "帧反转",
-    "d": "比较正向和反向帧顺序下的模型表现"
+    "h": "分层隔离测试",
+    "d": "对每一层进行独立帧隔离，评估在无跨帧交互下模型决策的保留程度"
    }
   ],
   "proof": [
    {
     "h": "Video-Index",
-    "d": "遮挡前几层注意力后，模型决策保留能力下降不超过3.1点"
+    "d": "在Video-Index上遮蔽后半层注意力，决策保留下降最多3.1点，说明跨帧绑定仅在下层有效"
+   },
+   {
+    "h": "Video-Index",
+    "d": "在Gemma 4 12B中，前1/8层独立编码帧，保留91.2%原始决策，表明早期层具备帧独立编码能力"
+   },
+   {
+    "h": "Video-Index",
+    "d": "Qwen3-VL在帧隔离下损失16-23点，说明其跨帧依赖更强，可能与架构设计有关"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Most video multimodal large language models (MLLMs) attach a separately pretrained vision encoder to a language model, or duplicate modality-specific pathways in every transformer layer. Recent studies on static images question both designs. Harwath et al. show that the early layers of encoder-free models form context-invariant implicit encoders. Under compute-matched pretraining, Brown et al. show that dedicated visual capacity placed only in the early decoder layers, termed early in-fusion, matches a separate vision tower and outperforms full-depth modality separation.",

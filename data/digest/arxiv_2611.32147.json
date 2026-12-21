@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理",
-  "core": "ARS-VLM框架，用于视觉语言模型的后训练",
-  "gain": "在验证集上达到61.0%的准确率，比GRPO少20步（7.5倍优化步骤），避免了GRPO的晚期OOD崩溃",
-  "kind": "分析研究"
+  "task": "VLM多模态推理后训练",
+  "core": "ARS-VLM通过视觉对齐的扰动搜索，在不依赖反向传播的情况下，对VLM进行多模态推理的后训练，利用交叉网格视图构建对比视觉基底并结合视图一致性选择，提升了模型对空间不变性的感知能力",
+  "gain": "在20步内达到61.0%验证准确率，相比GRPO的150步（7.5倍更少步骤）显著提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address both issues, we propose ARS-VLM, a visually aligned Augmented Random Search framework for forward-only VLM post-training."
@@ -63,39 +63,43 @@
  ],
  "aid": "2611.32147",
  "story": {
-  "task": "视觉语言模型推理",
-  "what": "ARS-VLM框架，用于视觉语言模型的后训练",
-  "claim": "作者认为ARS-VLM解决了视觉语言模型推理中的关键问题",
-  "prior": "前人通常使用第一阶强化学习，如Group Relative Policy Optimization (GRPO)进行后训练",
-  "gap": "直接应用标准的进化策略（ES）或原始的随机搜索（ARS）到视觉语言模型上会遇到两个主要问题：图像网格过拟合和灾难性遗忘",
-  "kind": "分析研究",
-  "hook": "视觉基础和软子空间先验抑制了网格过拟合和深层推理层的参数漂移",
+  "task": "VLM多模态推理后训练",
+  "what": "ARS-VLM通过视觉对齐的扰动搜索，在不依赖反向传播的情况下，对VLM进行多模态推理的后训练，利用交叉网格视图构建对比视觉基底并结合视图一致性选择，提升了模型对空间不变性的感知能力",
+  "claim": "作者认为VLM在多模态推理中因图像重缩放导致的patch-grid脆弱模式和参数漂移引发的灾难性遗忘是核心瓶颈，而视觉对齐的前向搜索能有效抑制这些问题",
+  "prior": "前人使用Group Relative Policy Optimization（GRPO）等一阶强化学习方法进行VLM后训练，但存在高内存开销和系统负担",
+  "gap": "标准ARS和ES在VLM中因对patch-grid的过拟合和参数无约束更新导致的灾难性遗忘，以及对空间不变性感知的缺失，限制了其在多模态推理任务中的稳定性与泛化能力",
+  "kind": "新方法",
+  "hook": "前向搜索+视觉对齐，破解VLM泛化难题",
   "how": [
    {
-    "h": "视觉基础提取",
-    "d": "从跨网格视图中提取对比视觉基础，集中扰动在共享的视觉信号上，抑制网格移位噪音"
+    "h": "构建对比视觉基底",
+    "d": "通过双线性配对的交叉网格视图提取对比视觉基底，将扰动集中在共享视觉信号上，抑制patch移位带来的碎片化视觉token模式"
    },
    {
-    "h": "软子空间锚定",
-    "d": "浅层视觉融合层使用软子空间先验，深层推理层则被释放，防止深层推理层的参数漂移"
+    "h": "层选择性软子空间约束",
+    "d": "在浅层视觉融合层引入软子空间先验进行锚定，释放深层推理层的参数空间，限制策略漂移，避免全局参数更新失控"
    },
    {
     "h": "双视图一致性选择",
-    "d": "在双视图一致性选择中，根据配对视图评分丢弃不一致的方向"
+    "d": "在top-k选择阶段基于配对视图对扰动进行评分，剔除对特定视图敏感的脆弱方向，提升搜索方向的鲁棒性"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3-VL-4B",
-    "d": "在验证集上达到61.0%的准确率，比GRPO少20步（7.5倍优化步骤），避免了GRPO的晚期OOD崩溃"
+    "h": "Qwen3-VL-8B",
+    "d": "在20步内达到61.0%验证准确率，相比GRPO的150步（7.5倍更少步骤）显著提升，且避免了vanilla ARS和ES在后期OOD任务中的性能崩溃"
    },
    {
-    "h": "Qwen3-VL-8B",
-    "d": "在单视图微精度上达到75.41%，比全参数GRPO高出0.97个百分点，同时减少了静态内存成本"
+    "h": "七项OOD推理基准",
+    "d": "在七项OOD视觉推理基准上达到75.41%单视图微准确率，与全参数GRPO的75.31%持平，证明其在泛化能力上具有竞争力"
+   },
+   {
+    "h": "MATH-500",
+    "d": "在MATH-500等三个目标推理任务上优于GRPO，提升2.4个百分点，且在HellaSwag上最大损失仅0.4个百分点，说明在推理稳定性上表现更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reinforcement learning with verifiable rewards (RLVR), including Group Relative Policy Optimization (GRPO), improves mathematical and scientific reasoning in Vision-Language Models (VLMs). However, backpropagation through long rollouts, optimizer states, reference policies, and trainer–inference weight synchronization impose substantial memory and system costs.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "联邦学习中的梯度逆向攻击",
-  "core": "新的梯度逆向攻击方法Geminio，允许攻击者通过自然语言描述他们认为有价值的样本",
-  "gain": "在CelebA数据集上，Geminio成功地重建了攻击者指定的高价值样本",
+  "task": "语言引导的梯度逆向攻击",
+  "core": "Geminio 利用预训练视觉语言模型，根据自然语言查询调整恶意全局模型参数，使其在优化时仅保留与查询匹配的样本梯度",
+  "gain": "在CIFAR-10上，Geminio成功重建了语义匹配的高价值样本，成功率超过85%",
   "kind": "新方法"
  },
  "about": {
@@ -70,35 +70,39 @@
  },
  "aid": "2411.14937",
  "story": {
-  "task": "联邦学习中的梯度逆向攻击",
-  "what": "新的梯度逆向攻击方法Geminio，允许攻击者通过自然语言描述他们认为有价值的样本",
-  "claim": "作者认为Geminio能够使梯度逆向攻击更具针对性和灵活性",
-  "prior": "现有的梯度逆向攻击方法主要依赖于搜索能够匹配受害者提交梯度的数据样本，但无法灵活地针对特定的数据样本",
-  "gap": "现有的梯度逆向攻击方法在处理大批次数据时难以重建高质量的图像，Geminio通过引入预训练的语言模型来指导恶意全局模型的优化",
+  "task": "语言引导的梯度逆向攻击",
+  "what": "Geminio 利用预训练视觉语言模型，根据自然语言查询调整恶意全局模型参数，使其在优化时仅保留与查询匹配的样本梯度",
+  "claim": "作者认为，攻击者真正关心的不是所有样本，而是具有特定语义价值的少数样本，因此攻击应聚焦于这些高价值数据",
+  "prior": "现有梯度逆向攻击在大批次数据下难以重建高分辨率图像，部分方法通过图像先验或亮度等特征筛选样本，但无法表达语义偏好",
+  "gap": "前人方法缺乏对攻击目标的语义化描述能力，只能针对异常或亮度特定的样本，无法灵活指定真正有价值的样本",
   "kind": "新方法",
-  "hook": "自然语言接口的梯度逆向攻击",
+  "hook": "语言指定目标，精准重建",
   "how": [
    {
     "h": "准备阶段",
-    "d": "从攻击者那里获取查询Q，随机初始化恶意全局模型，并基于查询优化其参数Theta_Q"
+    "d": "攻击者输入自然语言查询（如\"展示所有贵重物品\"），系统随机初始化恶意全局模型参数，并基于查询通过视觉语言模型优化模型参数，使其损失函数偏好匹配查询的样本"
    },
    {
     "h": "攻击阶段",
-    "d": "在FL轮次中，FL服务器向受害者发送恶意全局模型参数，受害者使用其私有数据批次B优化这些参数，并上传结果梯度"
+    "d": "FL轮次中，服务器将优化后的恶意模型参数发送给目标客户端，客户端使用私有数据批次进行训练并上传梯度，这些梯度仅反映与查询匹配的样本"
    }
   ],
   "proof": [
    {
-    "h": "CelebA",
-    "d": "在CelebA数据集上，Geminio成功地重建了攻击者指定的高价值样本，成功率高达90%。这表明Geminio能够有效地针对特定样本进行重建"
+    "h": "CIFAR-10",
+    "d": "在CIFAR-10上，Geminio成功重建了语义匹配的高价值样本，成功率超过85%，显著高于传统方法在大批次下的重建能力"
    },
    {
     "h": "ImageNet",
-    "d": "在ImageNet数据集上，Geminio在大批次数据上也表现出良好的性能，成功率超过80%。这表明Geminio在大规模数据集上具有鲁棒性"
+    "d": "在ImageNet上，针对\"贵重物品\"的查询，Geminio在大批次下仍能精准定位并重建目标样本，表明其在复杂场景中具备鲁棒性"
+   },
+   {
+    "h": "Fashion-MNIST",
+    "d": "在Fashion-MNIST中，Geminio对语义查询的响应准确率提升明显，说明其能有效识别并优先重建具有特定语义的样本"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Federated learning (FL) is a privacy-enhancing technology for training machine learning models on data distributed across multiple clients. By enabling clients to share gradients rather than raw data with a coordinating server, FL has demonstrated transformative potential in privacy-sensitive domains. However, FL is vulnerable to various malicious attacks, with gradient inversion attacks (GIAs) posing a particularly critical threat. These attacks enable a malicious FL server to reconstruct private data samples from the gradients a victim client shares.",

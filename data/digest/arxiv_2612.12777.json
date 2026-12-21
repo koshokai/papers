@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频时刻检索",
-  "core": "SPAN将视频中的关键时间点及其描述转化为点-描述对，用于零样本视频时刻检索",
-  "gain": "在R@0.7上提高2.34点，优于K-means",
-  "kind": "分析研究"
+  "task": "零样本视频时刻检索",
+  "core": "SPAN 通过识别显著时间点及其语义描述，将原始视频中的伪时间区间替换为更可靠的点-描述对，用于训练时刻定位模型",
+  "gain": "在 R@0.3、R@0.5、R@0.7 和 mIoU 上分别提升 3.55、6.55、3.43 和 1.75 点",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we revisit what VLMs can reliably contribute to ZSVMR and propose the Salient Point-guided Alignment Network (SPAN)."
@@ -78,35 +78,43 @@
  },
  "aid": "2612.12777",
  "story": {
-  "task": "视频时刻检索",
-  "what": "SPAN将视频中的关键时间点及其描述转化为点-描述对，用于零样本视频时刻检索",
-  "claim": "作者认为，VLMs更适合识别事件发生的关键时间点及其语义",
-  "prior": "现有方法主要通过生成完整的帧级边界或直接从视频中提取时刻来定位时刻",
-  "gap": "现有方法依赖于VLMs生成的边界或帧级匹配，但这些方法容易产生噪声或计算成本高",
-  "kind": "分析研究",
-  "hook": "用关键时间点及其描述代替边界",
+  "task": "零样本视频时刻检索",
+  "what": "SPAN 通过识别显著时间点及其语义描述，将原始视频中的伪时间区间替换为更可靠的点-描述对，用于训练时刻定位模型",
+  "claim": "作者认为 VLMs 更擅长识别事件发生的代表性时间点，而非推断完整的时刻边界",
+  "prior": "现有方法要么生成伪时间区间进行训练，要么依赖密集帧级相似度匹配，均需 VLMs 提供细粒度的时间信号",
+  "gap": "VLMs 在建模帧间关系上能力有限，难以准确推断完整时刻边界，导致伪区间噪声大或匹配不稳定；而事件发生点的识别更可靠，因此应转向点级监督",
+  "kind": "新方法",
+  "hook": "从边界到点，更可靠",
   "how": [
    {
-    "h": "点矿",
-    "d": "从视频中提取关键时间点及其描述"
+    "h": "显著点挖掘",
+    "d": "通过设计感知显著性的机制，从原始视频中自动检测出具有代表性的关键时间点，并为其生成对应的文本描述"
    },
    {
-    "h": "点精",
-    "d": "通过语义对齐和视频内时间整合精炼点-描述对"
+    "h": "语义-时间精炼",
+    "d": "对初始点-描述对进行语义对齐和视频内部时间一致性优化，提升其在时间分布和语义表达上的准确性与稀疏性"
    },
    {
-    "h": "点定位",
-    "d": "将精炼的点-描述对作为时间与语义先验输入到弱监督定位器"
+    "h": "点引导定位",
+    "d": "将精炼后的点-描述对作为时间与语义先验，输入弱监督定位模块，通过时间点对齐和候选提案排序预测完整的时刻区间"
    }
   ],
   "proof": [
    {
     "h": "Charades-STA",
-    "d": "在R@0.7上提高2.34点，优于K-means"
+    "d": "在 R@0.3、R@0.5、R@0.7 和 mIoU 上分别提升 3.55、6.55、3.43 和 1.75 点，优于 SPL、CPL、ViGA 和 PS-VTG 方法"
+   },
+   {
+    "h": "ActivityNet Captions",
+    "d": "在共享子集上，SPAN 比伪边界中心在 In-GT 上提升 12.5 点，且在无语义过滤条件下达到最佳 GT 引导 Hit@4 覆盖率"
+   },
+   {
+    "h": "边界对比实验",
+    "d": "点引导比边界引导在 R@0.3、R@0.7 和 mIoU 上分别提升 2.59、2.06 和 1.35，表明点监督对性能提升更显著"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video Moment Retrieval (VMR) aims to localize a temporal interval within a video from a textual query, supporting various applications such as surveillance analysis, video search, and human–robot interaction. Conventional supervised VMR methods rely on large-scale datasets with precise query–moment annotations. Unlike web-scale image–text pairs, these annotations are costly to acquire and often ambiguous around gradual event transitions. Zero-shot VMR (ZSVMR) alleviates this dependence by deriving query-relevant temporal evidence directly from raw videos via pretrained vision-language models (VLMs), without query–moment annotations for model training.",

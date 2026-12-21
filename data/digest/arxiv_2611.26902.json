@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉知识问答",
-  "core": "Baton方法，用于小VLM和大VLM之间的视觉记忆传递",
-  "gain": "8B阅读2B的缓存在选择上比2B自己回答高出2.9点（95%置信区间）",
+  "task": "视觉KV记忆传递",
+  "core": "Baton将小VLM的视觉KV缓存传递给大VLM，通过无标签的分层线性映射实现，大模型仅编码当前帧，无需重新编码历史",
+  "gain": "在选择任务上准确率提升+2.9 [1.6, 4.3]，在点识别任务上提升+1.9 [-0.2, 4.1]",
   "kind": "新方法"
  },
  "about": {
@@ -61,39 +61,43 @@
  },
  "aid": "2611.26902",
  "story": {
-  "task": "视觉知识问答",
-  "what": "Baton方法，用于小VLM和大VLM之间的视觉记忆传递",
-  "claim": "作者认为大VLM需要的是一个可用的记忆，而不是一个忠实的副本",
-  "prior": "前人通常通过映射将小VLM的KV记忆复制到大VLM的KV记忆中",
-  "gap": "大VLM需要的是一种可用的记忆，而不是一个忠实的副本，这使得大VLM在处理历史记忆时成本高昂",
+  "task": "视觉KV记忆传递",
+  "what": "Baton将小VLM的视觉KV缓存传递给大VLM，通过无标签的分层线性映射实现，大模型仅编码当前帧，无需重新编码历史",
+  "claim": "作者认为大模型需要的是可使用的记忆，而非对自己缓存的精确复制品",
+  "prior": "前人通过训练映射将小模型的KV缓存转换为大模型可读形式，认为复制缓存结构即可实现记忆传递",
+  "gap": "这种映射虽能还原大模型缓存结构，但无法提升其推理性能，说明记忆的可用性比结构一致性更重要",
   "kind": "新方法",
-  "hook": "通过线性映射，大VLM获得可用的记忆，而不是忠实的副本",
+  "hook": "记忆可用性胜过结构一致性",
   "how": [
    {
-    "h": "预填充",
-    "d": "小VLM预填充历史前缀并保持其KV缓存"
+    "h": "构建记忆通道",
+    "d": "小VLM持续运行并维护历史视觉KV缓存，作为记忆来源，大模型仅处理当前帧输入"
    },
    {
-    "h": "映射",
-    "d": "通过线性映射将小VLM的缓存转换为大VLM可以读取的缓存"
+    "h": "蒸馏分层映射",
+    "d": "从大模型对历史的响应中，无标签地蒸馏出每层的线性映射，将小模型的KV缓存转化为大模型可读的表示"
    },
    {
-    "h": "编码",
-    "d": "大VLM仅编码当前帧"
+    "h": "部署记忆传递",
+    "d": "大模型在推理时直接读取由映射转换后的记忆，不访问原始历史帧，仅依赖当前输入和转换后的记忆进行决策"
    }
   ],
   "proof": [
    {
     "h": "RoboMME",
-    "d": "8B阅读2B的缓存在选择上比2B自己回答高出2.9点（95%置信区间）"
+    "d": "在选择任务上准确率提升+2.9 [1.6, 4.3]，在点识别任务上提升+1.9 [-0.2, 4.1]，显著优于小模型单独运行"
    },
    {
-    "h": "RoboMME",
-    "d": "8B阅读2B的缓存在点上比2B自己回答高出1.9点（95%置信区间）"
+    "h": "2B-8B混合路径",
+    "d": "Baton在选择任务上比翻译映射提升+3.5 [2.4, 4.7]，在点识别任务上提升+3.2 [1.8, 4.7]，性能明显超越传统映射方法"
+   },
+   {
+    "h": "帧数缩减实验",
+    "d": "大模型仅观看4帧时选择准确率下降4.4点，8帧需76%更多计算才能达到Baton性能，说明直接重看历史代价过高"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "An embodied agent that acts over minutes must remember what it saw: where an object was hidden, which button was pressed, what changed since the last step. Running a large vision-language model (VLM) over the whole visual history at every decision is too expensive, so a cascade runs a small VLM continuously and escalates only the decisions it is unsure of to a large one, much as a robot asks an expert for help when it is uncertain.",

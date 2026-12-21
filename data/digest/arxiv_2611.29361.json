@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医学多模态语言模型",
-  "core": "新的方法VIVID，用于通过增强的视觉值来改进从增强对比度图像到非对比度图像的知识转移",
-  "gain": "在所有测试集中超过所有评估的现成模型，内部平均准确率为79.49%，外部平均准确率为72.05%",
-  "kind": "数据集"
+  "task": "医学多模态视觉问答",
+  "core": "VIVID方法引入视觉值辅助分支，利用对比增强图像的视觉值引导非对比图像学生模型的知识迁移，将视觉值融入注意力位置的读取过程，使模型更准确地获取与答案相关的视觉证据",
+  "gain": "VIVID在内部测试集上达到79.49%准确率，优于所有现有蒸馏方法，说明其在真实医学场景中更有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "To examine this assumption, we introduce a medical VQA dataset with paired non-contrast (NC) and contrast-enhanced (CE) images that share corresponding anatomy while providing different cues."
@@ -78,39 +78,43 @@
  },
  "aid": "2611.29361",
  "story": {
-  "task": "医学多模态语言模型",
-  "what": "新的方法VIVID，用于通过增强的视觉值来改进从增强对比度图像到非对比度图像的知识转移",
-  "claim": "作者认为视觉值比注意力权重更能提高视觉理解",
-  "prior": "现有方法主要通过调整注意力权重来改进视觉理解，忽略了视觉值的重要性",
-  "gap": "现有方法通过调整注意力权重来改进视觉理解，但忽略了视觉值的重要性，导致视觉理解仍然有限",
-  "kind": "数据集",
-  "hook": "通过视觉值改进医学多模态语言模型的视觉理解",
+  "task": "医学多模态视觉问答",
+  "what": "VIVID方法引入视觉值辅助分支，利用对比增强图像的视觉值引导非对比图像学生模型的知识迁移，将视觉值融入注意力位置的读取过程，使模型更准确地获取与答案相关的视觉证据",
+  "claim": "作者认为视觉感知的瓶颈不在于模型关注的位置，而在于从关注区域中提取的信息内容",
+  "prior": "前人通过调节注意力权重（attention maps）来提升视觉理解，如强化对相关图像区域的关注或抑制无关区域，但未考察视觉值在信息提取中的作用",
+  "gap": "尽管注意力模式相似，模型在非对比与对比图像上产生不同答案，说明仅优化注意力无法充分提升感知准确性，视觉值的利用被长期忽视",
+  "kind": "新方法",
+  "hook": "视觉值比注意力更重要",
   "how": [
    {
-    "h": "构建辅助分支",
-    "d": "共享学生非对比输入和生成的前缀，同时将增强的视觉值 [V] 引入到学生在关注图像位置的视觉读取中"
+    "h": "构建配对数据集",
+    "d": "构造包含非对比和对比增强图像的医学VQA数据集，确保相同解剖结构但视觉线索不同，用于分析注意力与视觉值的差异"
    },
    {
-    "h": "知识转移",
-    "d": "使用增强的视觉值来更好地识别有用的教师修正，并指导从增强对比度图像到非对比度图像的知识转移"
+    "h": "引入视觉值分支",
+    "d": "在学生模型中添加辅助分支，共享非对比输入和答案前缀，同时注入对比增强图像的视觉值以增强视觉信息读取"
    },
    {
-    "h": "辅助分支注入",
-    "d": "在学生遵循的政策轨迹上注入配对的增强对比度视觉值"
+    "h": "视觉值干预蒸馏",
+    "d": "利用增强的视觉值指导教师模型的修正，筛选与视觉证据一致的修正项，用于非对比学生模型的自蒸馏过程"
    }
   ],
   "proof": [
    {
-    "h": "Gemini 3.5 Flash",
-    "d": "在内部和外部平均准确率上达到最高，优于所有评估的医学多模态语言模型"
+    "h": "内部测试集",
+    "d": "VIVID在内部测试集上达到79.49%准确率，优于所有现有蒸馏方法，说明其在真实医学场景中更有效"
    },
    {
-    "h": "4B模型",
-    "d": "在所有测试集中超过所有评估的现成模型，内部平均准确率为79.49%，外部平均准确率为72.05%"
+    "h": "外部测试集",
+    "d": "在外部测试集上VIVID达到72.05%准确率，显著超越Med-OPD和VA-OPD等基线方法，验证其泛化能力"
+   },
+   {
+    "h": "零样本VQA",
+    "d": "VIVID在通用领域VQA基准上保持强性能，表明其不依赖特定医学数据，具备良好的迁移能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) can produce inaccurate responses when they under-attend to visual inputs or focus on irrelevant image regions. To improve visual understanding, prior work has strengthened attention to relevant image tokens, suppressed distracting visual tokens, or aligned attention with relevant regions. These methods share a common focus: they shape the attention weights, denoted as [M], over visual tokens which can be visualized as a spatial attention map. However, attention weights are only one half of the mechanism. As shown in Figure 1, panel A, while [M] determines where to attend, the visual value representations, denoted as [V], determine what information is retrieved: the attention readout is the [M]-weighted aggregation of [V]. Existing guidance approaches regulate [M] while leaving [V] unexamined. Given that refining [M] yields only limited gains in grounding accuracy, this raises a question: Is visual grounding limited by where the model looks, or by what it retrieves?",

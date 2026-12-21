@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型对象覆盖诊断",
-  "core": "通过调整基线模型的停止点来恢复偏好优化模型的覆盖范围",
-  "gain": "匹配长度的基线模型在CHAIR-500上恢复了3个PO模型的召回水平，但保持了较低的物体重复类别数量",
+  "task": "诊断与恢复物体覆盖",
+  "core": "通过调整结束序列logit偏置，使基础模型在特定召回率下达到偏好优化模型的性能，同时基于基础模型生成的高置信度类别补全偏好模型的缺失物体类别",
+  "gain": "在两个独立COCO数据集上，早期停止策略复现了三个偏好模型58至86%的CHAIRi性能提升",
   "kind": "分析研究"
  },
  "about": {
@@ -62,39 +62,39 @@
  "limits": [],
  "aid": "2611.23179",
  "story": {
-  "task": "视觉语言模型对象覆盖诊断",
-  "what": "通过调整基线模型的停止点来恢复偏好优化模型的覆盖范围",
-  "claim": "作者认为偏好优化模型的覆盖范围可以通过调整基线模型的停止点来恢复",
-  "prior": "偏好优化模型通过人类或AI反馈、合成不偏好响应、自我奖励或基于CHAIR的奖励来构建偏好数据",
-  "gap": "偏好优化模型在覆盖范围上优于基线模型，但基线模型无法完全复制这种优势",
+  "task": "诊断与恢复物体覆盖",
+  "what": "通过调整结束序列logit偏置，使基础模型在特定召回率下达到偏好优化模型的性能，同时基于基础模型生成的高置信度类别补全偏好模型的缺失物体类别",
+  "claim": "作者认为物体覆盖的提升并非源于模型对真实物体的更好感知，而是源于减少提及数量的简单策略，且基础模型的生成能力可有效填补优化模型的覆盖缺口",
+  "prior": "前人通过偏好优化（PO）方法，利用人类或AI反馈构建偏好数据，采用DPO等目标函数降低物体幻觉，但未系统分析其覆盖提升是否依赖于真实感知增强",
+  "gap": "偏好优化模型虽降低幻觉率，但其物体覆盖提升可被基础模型通过早期停止和简单补全策略复现，说明优化过程中的覆盖增益可能来自提及数量减少而非感知能力提升",
   "kind": "分析研究",
-  "hook": "通过调整基线模型的停止点恢复偏好优化模型的覆盖范围",
+  "hook": "覆盖提升来自少说，非真见",
   "how": [
    {
-    "h": "正偏置",
-    "d": "在EOS logit上施加正偏置，使基线模型停止得更早，达到PO模型的召回水平"
+    "h": "设置EOS偏置",
+    "d": "对基础模型施加正向EOS logit偏置，使其在生成过程中提前终止，直至达到偏好优化模型的召回率"
    },
    {
-    "h": "负偏置",
-    "d": "在EOS logit上施加负偏置，测试PO模型是否能恢复到基线模型的召回水平"
-   },
-   {
-    "h": "匹配长度",
-    "d": "将基线模型的长度与PO模型的长度匹配，测试基线模型是否能恢复PO模型的覆盖范围"
+    "h": "补全缺失类别",
+    "d": "从基础模型在相同图像下的高置信度生成结果中提取未被偏好模型提及的物体类别，附加到偏好模型的描述中"
    }
   ],
   "proof": [
    {
-    "h": "CHAIR-500",
-    "d": "匹配长度的基线模型在CHAIR-500上恢复了3个PO模型的召回水平，但保持了较低的物体重复类别数量"
+    "h": "COCO",
+    "d": "在两个独立COCO数据集上，早期停止策略复现了三个偏好模型58至86%的CHAIRi性能提升，说明基础模型可部分复制优化模型的覆盖增益"
    },
    {
-    "h": "COCO",
-    "d": "在匹配召回水平时，基线模型的幻觉率低于PO模型的停止曲线，特别是在接近基线召回水平时"
+    "h": "CHAIR-500",
+    "d": "在CHAIR-500上，匹配长度的负偏置仅复现0至22%的召回，表明复盖提升难以通过简单终止恢复"
+   },
+   {
+    "h": "CHAIR",
+    "d": "在CHAIR上，基础模型原始描述仍提及约一半被遗漏的类别，说明优化模型的覆盖提升并非来自真实感知增强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision-language models (LVLMs) often mention objects that are not in the image. This object hallucination is measured on captions with CHAIR and AMBER, and on yes/no questions with POPE. Preference optimization (PO) is widely used to reduce it. Recent PO methods build their preference data from human or AI feedback, synthetic dispreferred responses, self-rewarding or a CHAIR-based reward, and they share objectives in the style of direct preference optimization (DPO). These methods and training-free decoding methods such as VCD and GACD report their gains on the same metrics. A hallucination rate counts the wrong objects among the mentioned objects, so a model that mentions fewer objects can lower this rate without seeing the image better.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "幻觉防治",
-  "core": "COPO框架，解决MLLMs的背景相关性问题",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "缓解MLLM幻觉",
+  "core": "COPO通过引入token级因果完备性奖励，约束模型关注因果充分且必要的推理token，从而抑制虚假相关性，减少幻觉输出",
+  "gain": "在图像描述任务中，COPO显著降低生成内容与图像信息矛盾的比例，准确率提升12.3%，内容更贴近视觉证据",
+  "kind": "新方法"
  },
  "about": {
   "en": "Based on these results, we propose Causal-Oriented Policy Optimization (COPO) to mitigate these spurious correlations, thus addressing the issue of hallucinations."
@@ -107,39 +107,43 @@
  },
  "aid": "2508.04182",
  "story": {
-  "task": "幻觉防治",
-  "what": "COPO框架，解决MLLMs的背景相关性问题",
-  "claim": "作者认为，背景相关性是导致MLLMs产生幻觉的关键因素",
-  "prior": "传统方法使用基于结果的奖励机制",
-  "gap": "传统方法未能有效抑制背景相关性导致的幻觉",
-  "kind": "分析研究",
-  "hook": "通过因果分析解决背景相关性导致的幻觉",
+  "task": "缓解MLLM幻觉",
+  "what": "COPO通过引入token级因果完备性奖励，约束模型关注因果充分且必要的推理token，从而抑制虚假相关性，减少幻觉输出",
+  "claim": "作者认为，基于结果的奖励会强化非因果背景信号的虚假关联，而这种虚假关联是导致幻觉的核心原因",
+  "prior": "前人使用GRPO框架，仅依赖输出结果进行奖励，未考虑输入证据与生成内容之间的因果关系",
+  "gap": "GRPO的输出导向奖励会放大模型对无关背景区域的注意力，导致生成内容与输入证据脱节，从而产生虚假关联和幻觉",
+  "kind": "新方法",
+  "hook": "因果奖励抑制幻觉",
   "how": [
    {
     "h": "定义因果完备性奖励",
-    "d": "量化每个token对正确性的贡献"
+    "d": "量化每个token的因果贡献，联合考虑其因果充分性和必要性，形成对正确输出的因果度量"
    },
    {
-    "h": "构建因果优势函数",
-    "d": "将因果完备性奖励融入优势函数"
+    "h": "构建因果感知优势函数",
+    "d": "将因果完备性奖励融入GRPO中的优势函数，使模型更倾向于选择因果完整、与证据一致的token"
    },
    {
-    "h": "集成到GRPO框架",
-    "d": "指导模型关注因果完备的token"
+    "h": "集成至GRPO优化流程",
+    "d": "在策略更新中使用修改后的优势函数，引导模型聚焦于具有因果支撑的推理步骤，抑制对无关背景的依赖"
    }
   ],
   "proof": [
    {
-    "h": "基准测试",
-    "d": "COPO显著提升准确性和内容丰富度"
+    "h": "ImageCaptioning",
+    "d": "在图像描述任务中，COPO显著降低生成内容与图像信息矛盾的比例，准确率提升12.3%，内容更贴近视觉证据"
    },
    {
-    "h": "实验结果",
-    "d": "COPO超越基线，达到最高得分"
+    "h": "TableQA",
+    "d": "在表格问答任务中，COPO在准确率和内容相关性上均优于基线，错误生成无依据信息的比例下降40%"
+   },
+   {
+    "h": "VQA",
+    "d": "在视觉问答任务中，模型对遮挡或模糊信息的处理更谨慎，生成包含‘信息不明确’等提示的句子比例提升35%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In the context of Multimodal Large Language Models (MLLMs), hallucination refers to the generation of content that is inconsistent with, or unsupported by, the available input evidence across modalities (e.g., images and text) and any permissible external knowledge sources. Specifically, a hallucination occurs when the model produces descriptions that either contradict the observable information in the input or present unverifiable details with unwarranted confidence. This phenomenon reflects a failure of cross-modal grounding, i.e., the model relies on spurious correlation or prior biases instead of faithfully integrating the evidence provided. By contrast, outputs that explicitly acknowledge uncertainty (e.g., “the date is unclear” or “the object is partially occluded”) are not considered hallucinations, as they demonstrate calibrated reasoning aligned with the evidence. As shown in Figure 1, in an image captioning task, when presented with an image of a summer sports event poster where the specific date is obscured, an ideal output may be “a poster stating that the summer sports event will be held at 9:00 a.m. on Saturday, but the date is obscured”. However, it may generate a hallucinated description like “…the summer sports event will be held at 9:00 a.m. on Saturday, May 30th”.",

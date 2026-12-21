@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型修剪",
-  "core": "新的视觉语言模型修剪算法VLM-Pruner",
-  "gain": "在64个token下，VLM-Pruner比DART等方法高出2.48%的Avg.，绝对提升12.56%",
+  "task": "视觉语言模型 token 剪枝",
+  "core": "VLM-Pruner 通过缓冲空间稀疏性准则，平衡冗余与局部细节完整性，将远距离视觉token延迟选择，保留关键物体细节",
+  "gain": "在小文本识别任务中，VLM-Pruner获得581分，优于DART的481分，绝对提升12.56",
   "kind": "新方法"
  },
  "about": {
@@ -86,39 +86,43 @@
  },
  "aid": "2512.02700",
  "story": {
-  "task": "视觉语言模型修剪",
-  "what": "新的视觉语言模型修剪算法VLM-Pruner",
-  "claim": "作者认为VLM-Pruner能有效平衡冗余和空间稀疏性，同时保留细粒度的视觉细节",
-  "prior": "传统修剪方法仅依赖于token的重要性，忽视了token之间的冗余关系",
-  "gap": "传统方法往往忽略视觉token之间的空间关系，导致稀疏选择的token未能充分覆盖目标对象的区域",
+  "task": "视觉语言模型 token 剪枝",
+  "what": "VLM-Pruner 通过缓冲空间稀疏性准则，平衡冗余与局部细节完整性，将远距离视觉token延迟选择，保留关键物体细节",
+  "claim": "作者认为视觉token的冗余与空间结构完整性是相互制约的，单纯依赖重要性或相似性无法兼顾局部细节覆盖",
+  "prior": "前人采用重要性驱动剪枝或相似性驱动剪枝，仅关注token重要性或冗余，忽略空间邻域结构，导致关键区域细节丢失",
+  "gap": "传统方法忽视视觉token间的空间关系，导致剪枝后物体局部细节缺失，无法有效覆盖目标区域；VLM-Pruner通过空间缓冲机制解决这一覆盖不足问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "空间缓冲优先保留细节",
   "how": [
    {
     "h": "初始化",
-    "d": "通过最大最小规则初始化一个多样化的pivot集"
+    "d": "在特征空间中通过最大最小规则初始化一组多样化的锚点（pivots），确保初始保留的token覆盖不同区域"
    },
    {
-    "h": "扩展保留集",
-    "d": "使用并行贪婪策略，通过BSS准则优先填充局部邻域"
+    "h": "扩展阶段",
+    "d": "采用并行贪心策略，结合缓冲空间稀疏性（BSS）准则，优先扩展局部邻域，确保密集区域细节被充分保留，再逐步向外扩展"
    },
    {
-    "h": "融合丢弃信息",
-    "d": "通过相似性加权聚合丢弃token的信息"
+    "h": "信息注入",
+    "d": "将被剪枝token中具有高相似性的信息，通过相似度加权融合到最相近的保留锚点中，缓解剪枝带来的信息损失"
    }
   ],
   "proof": [
    {
     "h": "OCRBench",
-    "d": "在64个token下，VLM-Pruner比DART等方法高出2.48%的Avg.，绝对提升12.56%"
+    "d": "在小文本识别任务中，VLM-Pruner获得581分，优于DART的481分，绝对提升12.56，说明对细粒度文本区域的覆盖更优"
    },
    {
     "h": "NExTQA",
-    "d": "在NExTQA上，VLM-Pruner比第二好的方法高出0.09 EM和0.15 WUPS，绝对提升显著"
+    "d": "在问答任务中，VLM-Pruner在EM和WUPS上分别提升0.09和0.15，表明其在复杂视觉推理中保持了更强的细节理解能力"
+   },
+   {
+    "h": "VideoMME",
+    "d": "在视频理解任务中，P-score达到54.96，较第二名提升1.00，说明在时空推理中仍能保持关键帧细节的完整性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Building on the powerful reasoning capabilities of large language models (LLMs), vision–language models (VLMs) integrate a visual encoder (e.g., ViT) to introduce visual modalities. This design enables VLMs to excel in tasks such as image captioning, visual question answering, video understanding, and multimodal reasoning. This integration significantly broadens their range of practical applications. However, the visual modality inherently carries high information density, particularly in high-resolution images and multi-frame videos, which results in a number of visual tokens that can exceed textual tokens by hundreds or even thousands of times. When these abundant visual tokens are merely projected and concatenated with textual tokens before being fed into the decoder layers of LLMs, where attention computation exhibits quadratic complexity, the overall efficiency is substantially degraded.",

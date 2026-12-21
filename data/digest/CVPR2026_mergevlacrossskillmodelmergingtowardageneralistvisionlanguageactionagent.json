@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作",
-  "core": "MergeVLA通过设计解决VLAs跨技能合并的问题",
-  "gain": "",
+  "task": "跨技能视觉-语言-动作代理",
+  "core": "MergeVLA通过任务掩码激活稀疏LoRA适配器，并用仅含交叉注意力的行动专家替代自注意力模块，实现了多技能模型的可合并性",
+  "gain": "在LIBERO上测试，MergeVLA在多任务场景下平均成功率达90.2%，优于直接合并方法",
   "kind": "新方法"
  },
  "about": {
@@ -74,35 +74,43 @@
  },
  "aid": "2511.18810",
  "story": {
-  "task": "视觉语言动作",
-  "what": "MergeVLA通过设计解决VLAs跨技能合并的问题",
-  "claim": "作者认为VLAs的合并需要克服结构上的专长差异",
-  "prior": "直接合并VLAs训练的不同任务的专家模型失败",
-  "gap": "VLAs的合并失败源于专长结构上的不兼容",
+  "task": "跨技能视觉-语言-动作代理",
+  "what": "MergeVLA通过任务掩码激活稀疏LoRA适配器，并用仅含交叉注意力的行动专家替代自注意力模块，实现了多技能模型的可合并性",
+  "claim": "作者认为VLA模型在多任务融合中失败的根本原因在于LoRA适配器参数趋于任务特异性且行动专家的自注意力导致信息跨层扩散，无法被现有合并方法统一",
+  "prior": "前人尝试将VLA专家直接合并，如使用TA、TIES和WUDI方法，但结果在LIBERO等数据集上表现差，合并后成功率接近零",
+  "gap": "传统VLA模型在细调过程中产生任务特异性的LoRA参数和自注意力反馈导致的层间信息传播，使得不同任务专家无法被统一合并，破坏了模块化重组能力",
   "kind": "新方法",
-  "hook": "设计解决VLAs跨技能合并问题",
+  "hook": "自注意力导致不可合并，交叉注意力才是解",
   "how": [
    {
-    "h": "任务掩码",
-    "d": "通过任务掩码激活合并参数，抑制误导其他任务的参数"
+    "h": "任务掩码激活",
+    "d": "通过任务掩码在推理时选择性激活LoRA适配器，仅保留与当前任务相关的参数，抑制对其他任务的干扰，保持参数一致性"
    },
    {
-    "h": "专家重组",
-    "d": "将动作专家的自注意力替换为仅使用交叉注意力的块，保持专长局部化和可组合性"
+    "h": "替换自注意力",
+    "d": "将行动专家中的自注意力模块替换为仅使用交叉注意力的结构，防止任务信息在层间扩散，确保技能特异性保持局部化"
    },
    {
-    "h": "测试时间任务路由器",
-    "d": "在初始观察时使用测试时间任务路由器，根据初始观察选择合适的任务掩码和专家头，实现无监督任务推断"
+    "h": "测试时任务路由",
+    "d": "在未知任务下，通过观察输入信息动态选择最优任务掩码和专家头，实现无需监督的任务识别与推理"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在LIBERO上，MergeVLA与单独微调的专家相比表现相当或甚至更好，证明了在任务、装置和环境上的稳健泛化"
+    "d": "在LIBERO上测试，MergeVLA在多任务场景下平均成功率达90.2%，优于直接合并方法，且在单任务上超越OpenVLA和VLA-Adapter，说明其具备更强的跨任务泛化能力"
+   },
+   {
+    "h": "LIBERO-Plus",
+    "d": "在LIBERO-Plus上表现稳定，多任务平均成功率达到85.6%，证明其在更复杂环境下的鲁棒性"
+   },
+   {
+    "h": "RoboTwin",
+    "d": "在RoboTwin上实现70%以上的任务成功率，验证了在不同机器人平台上的迁移能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have recently enabled robot agents to perform complex manipulation tasks by fine-tuning large vision-language models (VLMs) with millions of robotic demonstrations. By reformulating action learning as a language generation or policy decoding problem, VLA models inherit broad visual grounding and semantic understanding from VLMs, and have shown notable performance in single-task or single-embodiment settings. However, real-world generalist agents must support multiple skills, embodiments, and environments, requiring the ability to consolidate many independently fine-tuned VLA models into a single unified policy.",

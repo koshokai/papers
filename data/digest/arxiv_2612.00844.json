@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉令牌修剪",
-  "core": "StandIn 方法，解决训练后视觉令牌修剪导致的注意力问题",
-  "gain": "与基线相比，提高了1.3到1.9分，显著提高",
-  "kind": "分析研究"
+  "task": "视觉令牌剪枝",
+  "core": "StandIn 选择覆盖度高的视觉令牌后，将其置于原始位置，并通过对数注意力偏置继承被移除令牌的注意力质量，实现位置与注意力质量的保留",
+  "gain": "在64令牌预算下，平均保留率达98.1%，优于最强基线的96.4%，说明注意力质量恢复显著",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that this overlooks two side effects of pruning: the kept tokens lose their original positions, and the removed tokens take their share of the softmax with them, so the attention that the LLM pays to vision drops from 62% to 26% in the first layer of LLaVA-1.5-7B with 64 tokens."
@@ -83,39 +83,47 @@
  },
  "aid": "2612.00844",
  "story": {
-  "task": "视觉令牌修剪",
-  "what": "StandIn 方法，解决训练后视觉令牌修剪导致的注意力问题",
-  "claim": "作者认为训练后视觉令牌修剪不仅移除了内容，还改变了注意力分配",
-  "prior": "现有方法主要关注哪些视觉令牌保留，然后将它们传递给语言模型",
-  "gap": "现有方法未能解决视觉令牌修剪后注意力分配的下降问题",
-  "kind": "分析研究",
-  "hook": "训练后修剪视觉令牌改变位置和注意力分配",
+  "task": "视觉令牌剪枝",
+  "what": "StandIn 选择覆盖度高的视觉令牌后，将其置于原始位置，并通过对数注意力偏置继承被移除令牌的注意力质量，实现位置与注意力质量的保留",
+  "claim": "作者认为视觉令牌剪枝不仅移除内容，更会因位置重索引和注意力质量流失导致模型对视觉信息的感知严重下降",
+  "prior": "现有方法在剪枝后将保留的令牌连续重索引，直接输入语言模型，假设模型可像处理完整序列一样处理剪枝后的输入",
+  "gap": "前人方法忽略了剪枝导致的注意力质量流失和位置偏移，使得模型对视觉信息的注意力大幅下降，真实感知能力被削弱",
+  "kind": "新方法",
+  "hook": "剪枝不只删内容，还改注意力",
   "how": [
    {
-    "h": "选择",
-    "d": "使用覆盖率选择器选择保留的视觉令牌"
+    "h": "覆盖选择",
+    "d": "基于图像覆盖度选择保留的视觉令牌，确保关键区域被保留"
    },
    {
-    "h": "注意力偏移",
-    "d": "通过原位置上的注意力质量偏移来保持注意力质量"
+    "h": "原始位置",
+    "d": "保留令牌维持其在原始序列中的位置索引，避免因重索引导致视觉信息偏移"
    },
    {
-    "h": "位置",
-    "d": "保持保留的视觉令牌在原位置"
+    "h": "注意力偏置",
+    "d": "为每个保留令牌添加对数注意力偏置，其强度通过无标签图像校准，模拟被移除令牌的注意力质量"
+   },
+   {
+    "h": "融合实现",
+    "d": "在推理阶段使用融合注意力核，实现剪枝与注意力修正的高效并行计算"
    }
   ],
   "proof": [
    {
+    "h": "LLaVA-1.5-7B",
+    "d": "在64令牌预算下，平均保留率达98.1%，优于最强基线的96.4%，说明注意力质量恢复显著"
+   },
+   {
     "h": "GQA",
-    "d": "与基线相比，提高了1.3到1.9分，显著提高"
+    "d": "在GQA数据集上领先基线1.3至1.9个百分点，表明视觉理解能力得到明显提升"
    },
    {
     "h": "MME",
-    "d": "与基线相比，提高了27到81分，显著提高"
+    "d": "在MME数据集上领先基线27至81个百分点，尤其在感知任务中表现突出"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) such as LLaVA, Qwen-VL and InternVL have shown remarkable progress in visual understanding, but they incur substantial inference costs because each image is encoded into a long sequence of visual tokens. LLaVA-1.5 encodes a 336 ×336 image into 576 tokens, LLaVA-NeXT scales to 2,880 tokens at higher resolution, and video models require thousands more. These tokens far outnumber the text tokens, and since the cost of attention grows quadratically with sequence length, they dominate the cost of every forward pass and hinder deployment on resource-constrained platforms such as edge devices. A natural approach to accelerate inference is therefore training-free visual token pruning, which discards most visual tokens before they enter the language model.",

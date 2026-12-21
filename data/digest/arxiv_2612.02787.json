@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "航天器检查",
-  "core": "基于文本提示的视觉语言模型SAM3，用于在发射后识别航天器部件",
-  "gain": "在1008像素下，SAM3的测试平均精度为0.390，比监督的YOLO11n低0.055",
-  "kind": "分析研究"
+  "task": "空间craft组件检测",
+  "core": "SAM3模型通过文本提示实现航天器部件分割，使用固定权重在无标注条件下完成目标识别，将空间结构部件的分割精度提升至0.390",
+  "gain": "在1008px分辨率下，SAM3在航天器本体和太阳能阵列上的平均精度达到0.390，比监督YOLO11n低0.055",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision–language models let text prompts specify new spacecraft inspection targets after launch but strain tight onboard size, weight, and power budgets."
@@ -81,43 +81,43 @@
  },
  "aid": "2612.02787",
  "story": {
-  "task": "航天器检查",
-  "what": "基于文本提示的视觉语言模型SAM3，用于在发射后识别航天器部件",
-  "claim": "作者认为，基于文本提示的视觉语言模型可以实现航天器检查的灵活性和成本效益",
-  "prior": "传统方法是通过监督学习来识别航天器部件，需要固定的目标类别和额外的标注数据",
-  "gap": "现有方法在目标不熟悉、视觉复杂或条件变化时难以识别部件，而基于文本提示的方法可以减少模型成本",
-  "kind": "分析研究",
-  "hook": "发射后通过文本提示实现航天器检查的灵活性和低成本",
+  "task": "空间craft组件检测",
+  "what": "SAM3模型通过文本提示实现航天器部件分割，使用固定权重在无标注条件下完成目标识别，将空间结构部件的分割精度提升至0.390",
+  "claim": "作者认为视觉-语言模型在发射后通过文本提示动态定义检测目标，其感知能力无需依赖预先标注的类别集合",
+  "prior": "前人采用监督式目标检测方法，如YOLO11n，需在训练阶段固定类别集合，新增目标需重新标注、重训练和验证",
+  "gap": "传统方法在发射后无法灵活响应新目标，受限于带宽和存储；而文本提示模型在无额外训练下即可适应新目标，但其鲁棒性在复杂光照和遮挡下仍存疑",
+  "kind": "新方法",
+  "hook": "文本提示动态定义目标，无需重训练",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用固定权重的Segment Anything Model 3 (SAM3)进行初始分割"
+    "h": "预训练适配",
+    "d": "在发射前对图像编码器进行无标签适应，使其在训练模拟器中学习到阴影下的结构特征，提升对遮挡场景的鲁棒性"
    },
    {
-    "h": "适应",
-    "d": "在发射前对图像编码器进行无标签适应，保持准确性不变"
+    "h": "通道剪枝",
+    "d": "剪除编码器多层感知器30%的通道，使模型推理速度提升约10%，且分割精度无明显下降"
    },
    {
-    "h": "优化",
-    "d": "通过修剪编码器的多层感知器通道和权重量化来优化性能"
+    "h": "权重量化",
+    "d": "采用仅权重的INT8量化，使模型参数量减半，但推理速度略有下降，适合对存储空间敏感的边缘设备"
    }
   ],
   "proof": [
    {
-    "h": "测试",
-    "d": "在1008像素下，SAM3的测试平均精度为0.390，比监督的YOLO11n低0.055"
+    "h": "测试集",
+    "d": "在1008px分辨率下，SAM3在航天器本体和太阳能阵列上的平均精度达到0.390，比监督YOLO11n低0.055，但结构化提示提升了0.077 AP"
    },
    {
-    "h": "验证",
-    "d": "在模拟阴影条件下，SAM3在两个级别（仅对部件和太阳翼）分别减少了0.046和0.068的精度损失"
+    "h": "遮挡鲁棒性测试",
+    "d": "在模拟阴影条件下，无标签适配使本体和太阳能阵列的AP损失分别减少0.046和0.068，说明模型对遮挡更鲁棒"
    },
    {
-    "h": "探索",
-    "d": "修剪30%的编码器多层感知器通道后，SAM3在边缘板上的速度提高了约10%，而准确性没有损失"
+    "h": "边缘硬件测试",
+    "d": "在Jetson Orin Nano 4GB上，1008px下推理耗时4.80秒，比Dell Pro Max快，证明轻量化部署可行"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Spacecraft inspection requires vision systems that can identify components such as spacecraft bodies, solar arrays, antennas, and thrusters for navigation, characterization, servicing, docking, anomaly inspection, and post-launch monitoring. Prior work has studied real-time satellite component recognition, onboard spacecraft feature detection, lightweight characterization of unknown non-cooperative spacecraft, and context-based component detection. These tasks remain difficult when targets are unfamiliar, visually complex, or viewed under changing conditions.",

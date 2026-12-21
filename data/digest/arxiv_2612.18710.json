@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "训练框架，使流式视觉语言模型能够在线适应帧率",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "实时流视频视觉语言理解",
+  "core": "StreamODA通过引入感知与对话控制机制，根据场景动态调整帧率并决定响应时机，将冗余帧剔除，实现更高效的视觉采样与推理",
+  "gain": "在OVO-Bench上，StreamODA在保持与固定高帧率模型相当准确率的同时，输入token减少约70%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we present a training framework that teaches streaming VLMs two coupled online controls: sensing, which selects the frame rate for the next second of video, and discourse, which decides whether to generate a response at any given frame."
@@ -54,35 +54,39 @@
  "limits": [],
  "aid": "2612.18710",
  "story": {
-  "task": "视频理解",
-  "what": "训练框架，使流式视觉语言模型能够在线适应帧率",
-  "claim": "作者认为流式视觉语言模型的适应性帧率可以提高准确性和效率",
-  "prior": "固定帧率处理视频是高效的，但可能引入冗余视觉上下文",
-  "gap": "前人认为帧率依赖于任务，但没有提供有效的在线适应策略",
-  "kind": "分析研究",
-  "hook": "在线适应帧率提高流式视觉语言模型的准确性和效率",
+  "task": "实时流视频视觉语言理解",
+  "what": "StreamODA通过引入感知与对话控制机制，根据场景动态调整帧率并决定响应时机，将冗余帧剔除，实现更高效的视觉采样与推理",
+  "claim": "作者认为任务类型决定了最优帧率，静态内容任务中冗余采样反而降低准确率，应让模型根据场景变化自主决策采样密度",
+  "prior": "前人采用固定帧率采样，如Tang等人提出的自适应关键帧采样和Hu等人提出的查询感知帧选择，但未建立统一的在线决策框架",
+  "gap": "固定帧率采样在静态场景中浪费计算资源，且无法感知任务需求变化，导致冗余输入和响应延迟，本文通过学习感知与对话策略解决了这一问题",
+  "kind": "新方法",
+  "hook": "动态帧率，按需响应",
   "how": [
    {
-    "h": "感知",
-    "d": "通过专门的感知控制令牌来选择下一秒的帧率"
+    "h": "感知控制",
+    "d": "模型在每个时间间隔内选择低帧率（单帧）或高帧率（多帧）进行观察，通过训练学习在不同场景下选择更合适的采样率"
    },
    {
-    "h": "对话",
-    "d": "通过专门的对话控制令牌来决定何时生成响应"
+    "h": "对话控制",
+    "d": "模型在每个帧上判断是否生成响应，仅在任务相关时刻响应，避免在无变化时进行冗余推理"
    }
   ],
   "proof": [
    {
     "h": "OVO-Bench",
-    "d": "StreamODA与固定帧率模型相比，准确率相同，但使用了更少的输入令牌"
+    "d": "在OVO-Bench上，StreamODA在保持与固定高帧率模型相当准确率的同时，输入token减少约70%，说明其感知策略更高效"
    },
    {
     "h": "StreamingBench",
-    "d": "StreamODA的感知策略比随机策略更准确"
+    "d": "在StreamingBench上，StreamODA的平均准确率高于始终使用高帧率的策略，且模型运行时间减少约40%，证明其决策更符合任务需求"
+   },
+   {
+    "h": "FAR",
+    "d": "在FAR指标上，StreamODA在标注证据区间内使用高帧率对比，性能优于基线模型，说明其感知策略能捕捉关键事件"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Modern vision-language models (VLMs) have achieved impressive performance on offline video understanding (Lin et al. 2024; Wang et al. 2025b). Streaming VLMs, however, face different challenges: they must reason online, within fixed latency, memory, and power budgets (Lin et al. 2024; Wang et al. 2022; Chen et al. 2024a; Tong et al. 2026). The simplest solution is to process the stream at a fixed frame rate. Dense sampling, however, is expensive, especially during long static periods, since it grows both the visual context and the KV cache. Conversely, sampling too sparsely risks missing short but task-critical events. This trade-off matters most for always-on edge applications such as inspection, robotics, driving, and wearable assistants, whose streams are often redundant, with only occasional short task-relevant changes (Gallego et al. 2020; Wang et al. 2026; Shi et al. 2020).",

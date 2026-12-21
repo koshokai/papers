@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分类",
-  "core": "ProMD通过零样本图像和文本特征的最近邻一致性来去噪零样本分类分数",
-  "gain": "零样本平均准确度提升6.67pp，超越GTA-CLIP和ECALP",
-  "kind": "分析研究"
+  "task": "源独立领域适应",
+  "core": "ProMD利用目标域无标签数据对冻结的VLM零样本logits进行去噪，通过邻近点共识在代理流形上实现预测优化，从而生成更稳定的伪标签",
+  "gain": "ProMD在CLIP ViT-B基础上提升平均准确率约7个百分点，优于SOTA方法，说明去噪策略有效增强了分类性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "Building on this, we propose Proxy-Manifold-Guided Denoising (ProMD), a training-free adaptation approach for VLMs."
@@ -83,35 +83,43 @@
  ],
  "aid": "2611.36237",
  "story": {
-  "task": "图像分类",
-  "what": "ProMD通过零样本图像和文本特征的最近邻一致性来去噪零样本分类分数",
-  "claim": "作者认为VLM预测可以在不依赖特定任务的源模型的情况下提供更有效的监督",
-  "prior": "现有方法依赖于特定任务的源模型进行适应",
-  "gap": "VLM预测在零样本分类时存在噪声，且这些噪声在适应过程中难以消除",
-  "kind": "分析研究",
-  "hook": "零样本分类去噪无需特定任务的源模型",
+  "task": "源独立领域适应",
+  "what": "ProMD利用目标域无标签数据对冻结的VLM零样本logits进行去噪，通过邻近点共识在代理流形上实现预测优化，从而生成更稳定的伪标签",
+  "claim": "作者认为，领域适应中对基础模型预测的精炼无需依赖特定任务的源模型，仅通过目标域无标签数据即可提供有效监督",
+  "prior": "前人方法依赖于任务特定的源训练模型，在领域迁移中使用VLM作为指导，但其性能对源初始化敏感，且缺乏对基础模型预测的独立精炼",
+  "gap": "现有VLM引导方法对源模型初始化敏感，且依赖源训练模型，导致适应过程不稳定；本文提出无需源模型即可独立优化VLM预测，解决了初始化依赖和知识传递路径不清晰的问题",
+  "kind": "新方法",
+  "hook": "无需源模型，VLM预测可独立优化",
   "how": [
    {
-    "h": "去噪",
-    "d": "使用最近邻一致性在代理流形上去噪零样本分类分数"
+    "h": "构建代理流形",
+    "d": "在目标域无标签数据上，基于图像-文本对的相似性构建代理流形，用于表示类间结构关系"
    },
    {
-    "h": "选择性恢复",
-    "d": "在样本的前5个类别上查询冻结的LVLM以处理去噪后的残留错误"
+    "h": "邻近点共识去噪",
+    "d": "对每个样本的零样本logits，通过其在代理流形上的k个最近邻进行投票，获得加权平均的去噪后logits"
+   },
+   {
+    "h": "选择性语义恢复",
+    "d": "对去噪后仍存在误差的样本，查询冻结的LVLM在前五类中的语义判断，以补充分类信息"
    }
   ],
   "proof": [
    {
-    "h": "CLIP ViT-B",
-    "d": "零样本平均准确度提升6.67pp，超越GTA-CLIP和ECALP"
+    "h": "DomainNet-126",
+    "d": "ProMD在CLIP ViT-B基础上提升平均准确率约7个百分点，优于SOTA方法，说明去噪策略有效增强了分类性能"
+   },
+   {
+    "h": "Office-Home",
+    "d": "ProMD+在SOTA基础上进一步提升2.5-3.5个百分点，表明结合语义恢复的策略显著增强了适应能力"
    },
    {
     "h": "SigLIP2",
-    "d": "零样本平均准确度提升4.43pp，超越SOTA"
+    "d": "ProMD+在零样本准确率上超越SOTA达4.43个百分点，验证了方法在多模态基础模型上的泛化优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Deep learning (DL) models can suffer substantial performance degradation under domain shift, i.e., when the deployment distribution differs from the training distribution. Unsupervised domain adaptation (UDA) addresses this challenge by leveraging labeled source and unlabeled target data to improve target-domain performance. However, privacy, storage, and data-sharing constraints often prevent access to source data during adaptation. SFDAproposes to instead adapt source-trained models using only unlabeled target data. Thus, while SFDAremoves the need for source data, adaptation still relies on source-domain knowledge captured by the source-trained model.",

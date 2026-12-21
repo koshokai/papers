@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体识别",
-  "core": "通过激活修补实验，研究了VLM在识别物体时如何使用图像信息",
+  "task": "视觉信息可解释性",
+  "core": "通过激活插补实验，发现早期层激活可使空白图像模型恢复物体识别，而后期层激活对生成文本必要，且冗余视觉路径的存在导致信息可恢复性早于局部依赖性",
   "gain": "",
   "kind": "分析研究"
  },
@@ -74,39 +74,47 @@
  },
  "aid": "2612.08358",
  "story": {
-  "task": "物体识别",
-  "what": "通过激活修补实验，研究了VLM在识别物体时如何使用图像信息",
-  "claim": "作者认为视觉证据在模型中可以提前可用且可恢复，而不需要在局部依赖它",
-  "prior": "前人通常使用直接从视觉编码器读取答案的方法",
-  "gap": "前人发现VLM在视觉任务上表现不佳，而我们的实验表明视觉证据可以在模型中提前可用",
+  "task": "视觉信息可解释性",
+  "what": "通过激活插补实验，发现早期层激活可使空白图像模型恢复物体识别，而后期层激活对生成文本必要，且冗余视觉路径的存在导致信息可恢复性早于局部依赖性",
+  "claim": "作者认为视觉信息在模型中先表现为可恢复的充分证据，再发展为局部必需的信息，这种时序差异源于冗余的视觉证据流",
+  "prior": "前人通过插补或损伤激活来分析视觉信息使用，认为VLMs存在视觉信息不足，如Fu等人发现VLM在视觉中心任务中表现弱于视觉编码器直接输出",
+  "gap": "前人观察到插补与损伤实验结果矛盾，即模型在早期层可恢复答案但损伤实验在后期才失效，本文揭示这是由于视觉信息在早期即具备可恢复性，而局部依赖性在后期才形成",
   "kind": "分析研究",
-  "hook": "视觉证据在识别物体时可以提前可用且可恢复",
+  "hook": "信息可恢复早于局部依赖",
   "how": [
    {
-    "h": "激活修补",
-    "d": "将真实图像激活替换到空白图像激活中，观察答案质量变化"
+    "h": "插补早期激活",
+    "d": "将真实图像运行中早期层的激活插补到空白图像运行中，发现从中间层开始目标答案排名显著提升，说明早期视觉信息已具备充分可恢复性"
    },
    {
-    "h": "激活切除",
-    "d": "将空白图像激活替换到真实图像激活中，观察答案质量变化"
+    "h": "损伤后期激活",
+    "d": "将空白图像运行中后期层的激活插补到真实图像运行中，发现仅在最后一层造成显著性能下降，说明后期层激活对输出具有必要性"
    },
    {
-    "h": "低秩修补",
-    "d": "仅替换残差流或图像令牌激活，观察答案质量变化"
+    "h": "冗余路径测试",
+    "d": "分别替换最后token残差流或图像token贡献，单替换影响小，双替换导致大退化，表明存在冗余的视觉证据路径"
+   },
+   {
+    "h": "低秩插补分析",
+    "d": "低秩插补显示目标标签恢复信息在后期层集中，移除标签读出方向在Janus-Pro中显著削弱恢复能力，但在Qwen2.5-VL和Emu3中影响较小"
    }
   ],
   "proof": [
    {
-    "h": "Emu3",
-    "d": "激活修补在中层及以后提高目标排名，而切除激活在最后几层造成显著损害"
+    "h": "Emu3-Chat",
+    "d": "插补中间层激活后目标答案排名提升，损伤后期层导致性能下降有限，说明早期层已具备充分视觉证据"
    },
    {
     "h": "Janus-Pro",
-    "d": "低秩修补显示恢复目标标签的信息在后期层变得紧凑，移除标签读取方向显著降低恢复效果"
+    "d": "移除标签读出方向后，目标标签恢复能力大幅下降，表明其后期层依赖强，视觉信息局部必要"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "移除标签读出方向后恢复能力变化不大，说明其视觉信息恢复更早且冗余路径更丰富"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have achieved strong performance on visual question answering, image captioning, and multimodal dialogue. Yet a growing body of work suggests that VLMs can underuse visual information: they may perform far worse than direct readouts from their own vision encoders on vision-centric tasks (Fu et al., 2025), and can exhibit systematic visual shortcomings (Tong et al., 2024). These findings raise a mechanistic question: when a VLM produces an answer conditioned on an image, how, and where in the model, does visual information actually become usable for generating this answer?",

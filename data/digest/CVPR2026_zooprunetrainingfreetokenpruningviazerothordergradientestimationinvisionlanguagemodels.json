@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型剪枝",
-  "core": "无需训练的剪枝框架ZOO-Prune，用于视觉语言模型",
-  "gain": "在77.8%的剪枝下保持98.3%的性能，超过VisionZip和接近基准",
-  "kind": "分析研究"
+  "task": "视觉语言模型 token 剪枝",
+  "core": "ZOO-Prune 通过在轻量投影层使用零阶扰动估计token敏感度，将冗余token识别为低敏感度token，从而实现训练-free的视觉token剪枝",
+  "gain": "在仅保留64个token时，保持95.20%准确率，优于DivPrune的94.40%和FastV的87.75%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose ZOO-Prune, a training-free framework built on the intuition that highly sensitive tokens have a stronger influence on the model’s output and capture complementary visual cues rather than redundant ones."
@@ -74,35 +74,43 @@
  },
  "aid": "2509.24837",
  "story": {
-  "task": "视觉语言模型剪枝",
-  "what": "无需训练的剪枝框架ZOO-Prune，用于视觉语言模型",
-  "claim": "作者认为敏感的视觉令牌对模型输出有更强的影响",
-  "prior": "现有方法要么依赖于注意力得分，要么通过选择空间中较远的令牌来提高鲁棒性",
-  "gap": "现有方法要么导致冗余选择，要么丢弃了预测中需要的区域",
-  "kind": "分析研究",
-  "hook": "无需训练的零次导数剪枝",
+  "task": "视觉语言模型 token 剪枝",
+  "what": "ZOO-Prune 通过在轻量投影层使用零阶扰动估计token敏感度，将冗余token识别为低敏感度token，从而实现训练-free的视觉token剪枝",
+  "claim": "作者认为真正影响输出的token具有高敏感性，且这些token能提供互补的视觉线索，而非重复信息",
+  "prior": "注意力基于方法利用注意力权重评分，常保留背景冗余token；多样性方法通过特征距离最大化选择，却可能丢弃关键视觉区域的token",
+  "gap": "注意力方法易保留冗余内容，多样性方法缺乏对任务相关性的考量，导致关键区域token被误删",
+  "kind": "新方法",
+  "hook": "敏感性胜于注意力或多样性",
   "how": [
    {
-    "h": "零次导数估计",
-    "d": "在轻量级投影层使用零次扰动估计令牌敏感性，以小随机扰动对投影特征的影响来衡量"
+    "h": "估计敏感度",
+    "d": "在轻量投影层对每个token施加微小随机扰动，观察投影特征变化，通过变化量衡量token对输出的敏感程度"
    },
    {
-    "h": "无反向传播剪枝",
-    "d": "无需反向传播或昂贵的全编码器遍历，通过轻量级前向计算提供稳定的令牌重要性排名"
+    "h": "构建重要性排序",
+    "d": "根据零阶扰动响应强度为每个token打分，生成稳定且可解释的敏感性排名，用于后续剪枝决策"
+   },
+   {
+    "h": "执行剪枝",
+    "d": "按敏感性从低到高移除部分token，保留高敏感性token以维持模型输出准确性"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-1.5-7B",
-    "d": "在77.8%的剪枝下保持98.3%的性能，超过VisionZip和接近基准"
+    "d": "在仅保留64个token时，保持95.20%准确率，优于DivPrune的94.40%和FastV的87.75%"
    },
    {
-    "h": "基准",
-    "d": "在20%的剪枝下保持96.2%的性能，10%的剪枝下保持90.8%的性能，超过VisionZip和DivPrune"
+    "h": "LLaVA-1.5-7B",
+    "d": "当剪除77.8%token时，保持98.3%准确率，优于VisionZip，接近基线性能"
+   },
+   {
+    "h": "LLaVA-1.5-7B",
+    "d": "在10%token预算下保持90.8%准确率，显著优于VisionZip和DivPrune"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision–Language Models (VLMs) achieve strong multimodal understanding but at a substantial computational cost. A major contributor to this cost is the large number of visual tokens produced by modern vision backbones. For example, the vision encoder in LLaVA-1.5 generates up to 576 tokens for a single image, whereas the text side often contains only a few tokens, such as “Describe this image in a short sentence”. This imbalance leads to high inference latency and memory overhead. To address this issue, token pruning has emerged as a practical solution that selectively removes less informative visual tokens at inference time. Prior work has shown that aggressive token reduction can yield large speedups with only modest drops in accuracy.",

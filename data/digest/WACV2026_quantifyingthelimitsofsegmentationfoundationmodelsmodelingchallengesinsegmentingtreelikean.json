@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分割",
-  "core": "定量指标量化树状结构和低对比度物体的分割挑战",
-  "gain": "",
+  "task": "树状结构与低对比度物体分割",
+  "core": "引入树状结构和纹理可分性量化指标，分析分割基础模型在树状和低对比度物体上的表现差异，揭示其误判局部结构为全局纹理的机制",
+  "gain": "在细调后，HQ-SAM和SAM 2在树状结构上仍出现大量虚假区域，说明微调无法解决模型对局部结构的误判问题",
   "kind": "分析研究"
  },
  "about": {
@@ -70,39 +70,43 @@
  },
  "aid": "2412.04243",
  "story": {
-  "task": "图像分割",
-  "what": "定量指标量化树状结构和低对比度物体的分割挑战",
-  "claim": "作者认为分割模型在处理树状结构和低对比度物体时存在根本性问题",
-  "prior": "传统分割模型通常依赖于纹理特征来区分物体与其背景",
-  "gap": "分割模型误将密集的树状结构视为大规模纹理，导致过度分割，难以区分与背景相似的物体",
+  "task": "树状结构与低对比度物体分割",
+  "what": "引入树状结构和纹理可分性量化指标，分析分割基础模型在树状和低对比度物体上的表现差异，揭示其误判局部结构为全局纹理的机制",
+  "claim": "作者认为SFMs将局部密集结构误认为全局纹理，导致过度分割而非漏分，这是其在树状和低对比度物体上失败的根本原因",
+  "prior": "前人使用SAM、SAM 2、HQ-SAM等模型进行零样本分割，依赖直观提示或后处理技术如matting来缓解问题，但未系统分析失败机制",
+  "gap": "前人认为通过微调或后处理可解决分割问题，但本文发现这些方法无法缓解树状结构和低对比度物体的过度分割，说明问题源于模型对纹理的误判，而非数据或参数不足",
   "kind": "分析研究",
-  "hook": "分割模型在处理树状结构和低对比度物体时存在根本性问题",
+  "hook": "误判结构为纹理，导致过分割",
   "how": [
    {
-    "h": "数据预处理",
-    "d": "所有输入图像均调整为1024×1024分辨率并归一化至$$"
+    "h": "定义指标",
+    "d": "提出Contour Pixel Rate（CPR）衡量物体的树状程度，通过轮廓像素占比反映分支密度"
    },
    {
-    "h": "模型训练",
-    "d": "使用ViT-H、ViT-B、ViT-L和ViT-B+标准预训练模型，使用25000次迭代，学习率为2.5×10^-4"
+    "h": "构建实验",
+    "d": "在合成数据和真实场景中，对SAM、SAM 2、HQ-SAM等模型进行逐个物体引导分割，输入图像统一缩放至1024×1024并归一化，使用模型的oracle预测结果作为评估基准"
    },
    {
-    "h": "实验验证",
-    "d": "使用给定分割模型逐个分割图像中的物体，其余像素设为背景"
+    "h": "控制变量",
+    "d": "通过控制物体的树状程度和纹理对比度，系统性地测试不同结构下的分割性能，分离出结构复杂度与纹理相似性对性能的影响"
    }
   ],
   "proof": [
    {
-    "h": "HQ-SAM",
-    "d": "HQ-SAM在处理稀疏薄结构时仍存在过度分割问题，表明分割模型在处理树状结构时存在根本性问题"
+    "h": "Synthetic Tree Dataset",
+    "d": "在树状结构合成数据上，高树状物体的分割出现显著过分割，CPR值越高，错误区域越大，说明树状结构越密集，模型越容易误判为纹理"
    },
    {
-    "h": "Fine-tuning",
-    "d": "即使进行微调也无法解决这些问题，说明分割模型存在根本性限制"
+    "h": "Real-World Vessel Dataset",
+    "d": "在真实血管数据中，低对比度的细长结构被严重过分割，DoGD值低且纹理对比度弱，表明模型将局部分支误认为背景纹理"
+   },
+   {
+    "h": "Fine-tuning Test",
+    "d": "在细调后，HQ-SAM和SAM 2在树状结构上仍出现大量虚假区域，说明微调无法解决模型对局部结构的误判问题"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Segment Anything Model (SAM), the most widely-used segmentation foundation model (SFM), has demonstrated promising zero-shot and fine-tuned segmentation ability across diverse domains, including biomedical imaging, remote sensing, and others. However, certain failure modes for SAM have been found empirically, where SAM produces underwhelming performance on datasets with certain uncommon objects or atypical contexts, such as dense, branching structures (e.g., retinal blood vessels), concealed/low-contrast objects, small or irregular objects, and others.",

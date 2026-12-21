@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言理解",
-  "core": "新的视觉语言模型缩放策略，以解决小物体识别问题",
-  "gain": "在8K图像上，两步缩放方法提高了识别准确率，从50.7%提升到83.7%",
+  "task": "小细节识别",
+  "core": "通过眼考代码和真实图像问题，测量七种视觉语言模型在不同缩放设置下对小细节的识别能力，发现分块处理和两步缩放能显著提升细节识别准确率",
+  "gain": "在601个关于小物体的问题中，分块处理使Claude和Gemini准确率提升11.1至14.5个百分点",
   "kind": "分析研究"
  },
  "about": {
@@ -81,43 +81,47 @@
  },
  "aid": "2611.22709",
  "story": {
-  "task": "视觉语言理解",
-  "what": "新的视觉语言模型缩放策略，以解决小物体识别问题",
-  "claim": "作者认为小物体识别的关键在于模型是否能够识别出图像中的小细节",
-  "prior": "现有模型通常会压缩或拒绝小尺寸的图像，导致小物体识别困难",
-  "gap": "现有模型在处理小物体时容易丢失细节，导致识别准确率低",
+  "task": "小细节识别",
+  "what": "通过眼考代码和真实图像问题，测量七种视觉语言模型在不同缩放设置下对小细节的识别能力，发现分块处理和两步缩放能显著提升细节识别准确率",
+  "claim": "作者认为图像缩放决策本身是关键瓶颈，而非模型能力不足，细节丢失主要源于服务端的无意识压缩或拒绝",
+  "prior": "前人通常直接使用原始图像或默认缩放，如Claude将图像缩小至约1/3宽度，OpenAI在默认设置下直接拒绝超过3万patch的图像",
+  "gap": "前人做法因盲目缩放或拒绝导致小细节丢失，未建立基于细节大小或模型置信度的动态缩放机制，从而错失关键信息",
   "kind": "分析研究",
-  "hook": "小物体识别的关键在于模型是否能识别出图像中的小细节",
+  "hook": "不确定就放大，细节才不丢",
   "how": [
    {
-    "h": "缩放",
-    "d": "将图像放大至7680×4320像素，使小物体识别成为可能"
+    "h": "检测细节尺寸",
+    "d": "在提问前评估图像中目标物体的像素宽度，判断是否可能被缩放导致细节丢失"
    },
    {
-    "h": "分割",
-    "d": "将大图像分割成9个区域，提高识别准确率"
+    "h": "分块处理",
+    "d": "将大图像分割为最多九个区域，分别输入模型，再融合结果，提升对小目标的识别准确率"
    },
    {
     "h": "两步缩放",
-    "d": "首先识别需要关注的区域，再进行缩放"
+    "d": "模型先识别需要关注的区域，再对目标区域进行放大处理，减少整体图像token消耗"
+   },
+   {
+    "h": "置信度触发",
+    "d": "当模型对细节回答不确定时，触发分块处理，避免在高置信度下丢失关键信息"
    }
   ],
   "proof": [
    {
+    "h": "眼考代码",
+    "d": "在601个关于小物体的问题中，分块处理使Claude和Gemini准确率提升11.1至14.5个百分点"
+   },
+   {
     "h": "GPT-6.1 Sol",
-    "d": "在8K图像上，两步缩放方法提高了识别准确率，从50.7%提升到83.7%"
+    "d": "避免图像拒绝后，准确率从50.7%提升至83.7%，说明拒绝机制是主要信息丢失来源"
    },
    {
-    "h": "Gemini",
-    "d": "两步缩放方法在Gemini模型上与分割方法的结果相当，准确率提升14.5个百分点"
-   },
-   {
-    "h": "Claude",
-    "d": "两步缩放方法在Claude模型上的准确率提升11.1个百分点，接近分割方法的结果"
+    "h": "置信度触发",
+    "d": "仅在模型不确定时分块，准确率接近始终分块，且图像token消耗降低至62%至70%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Many questions about images turn on small details. A satellite scene may show a vehicle only a few pixels wide, and a security camera frame may hold a license plate in one corner. Imagine asking a vision-language model about the color of one car in an 8000 by 6000 drone photo of a parking lot, where the car is 20 pixels wide. Claude shrinks the photo to less than a third of its width before the model sees it, so the car arrives about 6 pixels wide. OpenAI, at its default setting, rejects the photo outright. A user who does not know these rules cannot tell whether a wrong answer came from the model or from the shrinking.",

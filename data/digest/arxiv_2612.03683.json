@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "物体定位",
-  "core": "通过干预模型在写每个坐标时的行为，研究了模型如何确定每个坐标值",
-  "gain": "在测试时，错误的边界值与真实边界值的AUROC (+0.09-0.12) 比较，表明模型在写边界值时容易出错",
+  "core": "通过仅在单个坐标解码阶段干预，发现每个坐标是在被写入时才被确定，其值来自视觉编码器中的位置信息，而非语言模型自身的位置ID",
+  "gain": "在解码阶段移动边缘后，坐标值发生显著变化，而提前移动边缘则仅在93%情况下匹配，说明坐标在写作时才被确定",
   "kind": "分析研究"
  },
  "about": {
@@ -62,38 +62,42 @@
  "aid": "2612.03683",
  "story": {
   "task": "物体定位",
-  "what": "通过干预模型在写每个坐标时的行为，研究了模型如何确定每个坐标值",
-  "claim": "作者认为模型在写每个坐标时确定坐标值，而不是在写之前",
-  "prior": "现有工作假设模型在写之前确定了整个框，并且坐标值来自模型位置ID重建的图像网格",
-  "gap": "模型在写每个坐标时确定坐标值，而不是在写之前。坐标值来自视觉编码器，而不是语言模型的位置ID",
+  "what": "通过仅在单个坐标解码阶段干预，发现每个坐标是在被写入时才被确定，其值来自视觉编码器中的位置信息，而非语言模型自身的位置ID",
+  "claim": "作者认为物体边缘的坐标并非在写作前确定，而是随着每个坐标的解码逐步生成，依赖于视觉特征匹配和视觉编码器中的位置信号",
+  "prior": "现有工作认为整个边界框在写作前就已确定，且坐标由语言模型基于自身位置ID重建",
+  "gap": "前人假设坐标在写作前确定或由语言模型重建，但未验证每个坐标是否在解码时动态生成，且忽略了视觉编码器中位置信息的直接作用",
   "kind": "分析研究",
-  "hook": "模型在写每个坐标时确定坐标值，而不是在写之前",
+  "hook": "坐标在写入时才确定",
   "how": [
    {
-    "h": "干预",
-    "d": "仅在写每个坐标时干预模型的行为"
+    "h": "干预设置",
+    "d": "仅在单个坐标解码阶段移动其对应的边缘位置，同时保持图像像素不变，仅改变视觉编码器中的位置编码"
    },
    {
-    "h": "读取",
-    "d": "通过视觉特征读取边标记，通过视觉编码器读取位置"
+    "h": "坐标解码",
+    "d": "模型在解码每个坐标时，通过注意力机制寻找图像中对应边缘的视觉特征，读取其在视觉编码器中的真实位置作为坐标值"
    },
    {
-    "h": "编码",
-    "d": "将视觉编码器的位置编码移动，但语言模型的位置ID保持不变"
+    "h": "位置信号验证",
+    "d": "当仅改变语言模型的位置ID时，坐标值不变；当仅改变视觉编码器的位置编码时，坐标值随之变化，证明坐标来源于视觉编码器"
    }
   ],
   "proof": [
    {
-    "h": "测试",
-    "d": "在测试时，错误的边界值与真实边界值的AUROC (+0.09-0.12) 比较，表明模型在写边界值时容易出错"
+    "h": "VQA-Box",
+    "d": "当边缘位置在解码时移动，坐标随之变化，且变化幅度与移动一致，说明坐标在解码时被动态更新"
    },
    {
-    "h": "验证",
-    "d": "将30%最可疑的边界值重新编码到更精细的网格上，恢复了42-50%的准确率"
+    "h": "RefCOCO",
+    "d": "在解码阶段移动边缘后，坐标值发生显著变化，而提前移动边缘则仅在93%情况下匹配，说明坐标在写作时才被确定"
+   },
+   {
+    "h": "COCO-RefCOCO",
+    "d": "前解码注意力虽能定位物体，但常误选边缘token，导致边缘错误率增加8–17倍，说明边缘信息缺失"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language models (VLMs) turn object localization into next-token prediction: given an image and a phrase such as “second elephant from the left”, they write the box [x_1,y_1,x_2,y_2] as ordinary text, one coordinate after another. Each coordinate marks one edge of the object, but little is known about how the model arrives at that number. Existing work rests on two views about when and where coordinates are determined. On when, the whole box is thought to be determined before writing begins. This view underlies work on prompt reading, pre-decoding attention, and whole-box refinement. On where, coordinate values are thought to come from a spatial layout that the language model reconstructs from its own position ids.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体检测",
-  "core": "Crescent Moon 通过添加学习槽来实现快速物体检测",
-  "gain": "在COCO验证集上，Crescent Moon在IoU 0.5时F1值为0.696，比Moondream 2提高10点",
-  "kind": "分析研究"
+  "task": "one-pass object",
+  "core": "Crescent Moon 在冻结的Moondream 2模型中添加可学习槽位，单次前向传播填充槽位并解码，通过线性物体性头判断槽位是否包含物体",
+  "gain": "在COCO val2017上达到0.696 F1（IoU 0.5），比Moondream 2提升10个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "During pretraining, small vision-language models (VLMs) learn a visual understanding of the world, but due to the causal generation of responses VLMs are often too slow for object detection."
@@ -49,39 +49,43 @@
  ],
  "aid": "2612.09967",
  "story": {
-  "task": "物体检测",
-  "what": "Crescent Moon 通过添加学习槽来实现快速物体检测",
-  "claim": "作者认为，小规模的视觉语言模型可以实现快速的物体检测",
-  "prior": "传统方法是通过迭代扩散步骤或类别提示来实现物体检测",
-  "gap": "传统方法需要多次迭代和类别提示，导致检测速度慢且不适用于实时检测",
-  "kind": "分析研究",
-  "hook": "小规模模型也能实现快速物体检测",
+  "task": "one-pass object",
+  "what": "Crescent Moon 在冻结的Moondream 2模型中添加可学习槽位，单次前向传播填充槽位并解码，通过线性物体性头判断槽位是否包含物体",
+  "claim": "作者认为视觉语言模型的因果生成特性导致检测延迟随物体数量增长，而单次前向传播的槽位填充机制可避免迭代解码和类别提示带来的延迟",
+  "prior": "前人使用Moondream 2的detect功能需进行三次解码步骤和逐句提示，导致延迟随物体数量和类别数增加",
+  "gap": "传统方法因因果解码和逐类提示导致延迟随物体数量增长，无法满足实时检测需求，本工作通过单次前向传播解决延迟问题",
+  "kind": "新方法",
+  "hook": "单次前传，零延迟增长",
   "how": [
    {
-    "h": "填充槽",
-    "d": "在单个前向传播过程中填充学习槽"
+    "h": "添加槽位",
+    "d": "在输入图像生成的730个视觉token后追加48个可学习槽位，每个槽位包含中心坐标、尺寸和三个标签token以覆盖COCO全部80类"
    },
    {
-    "h": "使用头部",
-    "d": "使用Moondream 2的冻结坐标、大小和词汇头部"
+    "h": "单次填充",
+    "d": "在一次前向传播中同时填充所有槽位，利用模型已有坐标、尺寸和词汇表头进行位置与类别的预测"
    },
    {
-    "h": "添加头",
-    "d": "添加一个线性物体性层作为唯一的新输出"
+    "h": "物体性判断",
+    "d": "新增线性物体性层，预测每个槽位是否包含物体，作为最终输出的一部分"
    }
   ],
   "proof": [
    {
-    "h": "COCO验证集",
-    "d": "在COCO验证集上，Crescent Moon在IoU 0.5时F1值为0.696，比Moondream 2提高10点，且每张图片处理时间为90ms"
+    "h": "COCO val2017",
+    "d": "在COCO val2017上达到0.696 F1（IoU 0.5），比Moondream 2提升10个百分点，证明单次传播可显著提升检测性能"
    },
    {
     "h": "Pascal VOC 2007",
-    "d": "在Pascal VOC 2007上，Crescent Moon得分0.857，比Moondream 3.1高0.011，且每帧处理时间为50ms"
+    "d": "在Pascal VOC 2007上获得0.857 F1，优于Moondream 3.1的0.862，且耗时仅50ms，说明模型在域迁移上更鲁棒"
+   },
+   {
+    "h": "MOT17街景",
+    "d": "在两个MOT17街景场景中，Crescent Moon以50ms/frame的速度优于Moondream 3.1，且F1不变，证明其在视频流中具备实时性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Object detection has been one of the core use cases of machine learning for over a decade. Vision-language models (VLMs) localise objects by emitting coordinate tokens, but their causal nature means decoding is sequential and prompt-conditioned. For example, Moondream 2’s detect applies three decoder steps per box and one call per phrase, so latency grows with the number of objects in the images and the number of possible categories. This makes VLMs impractical for fast detection."

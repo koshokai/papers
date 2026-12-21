@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型隐私保护",
-  "core": "针对视觉语言模型的逆向攻击方法，包括基于令牌和序列的逆向策略",
-  "gain": "攻击准确率为67.05%，表明重建图像与文本目标之间的匹配率超过95%",
-  "kind": "分析研究"
+  "task": "模型逆向攻击",
+  "core": "基于序列的逆向攻击方法，通过动态调整token权重，利用视觉语义关联性重建私有图像",
+  "gain": "攻击准确率达到78.13%，显著高于其他方法，说明重建图像与真实图像高度一致，验证了自适应权重的有效性",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we present the first systematic study of MI attacks on VLMs to understand their susceptibility to leaking private visual training data."
@@ -75,39 +75,47 @@
  },
  "aid": "2508.04097",
  "story": {
-  "task": "视觉语言模型隐私保护",
-  "what": "针对视觉语言模型的逆向攻击方法，包括基于令牌和序列的逆向策略",
-  "claim": "作者认为视觉语言模型容易泄露私人视觉训练数据",
-  "prior": "传统逆向攻击方法主要针对单模态深度网络，未充分探索视觉语言模型的脆弱性",
-  "gap": "视觉语言模型的逆向攻击方法依赖于语言模型和投影器参数中的私人信息，而非直接从视觉编码器中提取视觉特征",
-  "kind": "分析研究",
-  "hook": "视觉语言模型容易泄露私人视觉训练数据",
+  "task": "模型逆向攻击",
+  "what": "基于序列的逆向攻击方法，通过动态调整token权重，利用视觉语义关联性重建私有图像",
+  "claim": "作者认为视觉信息在不同token中的表达程度存在差异，因此模型梯度的信噪比应根据视觉接地性进行自适应调整",
+  "prior": "前人主要针对单模态网络设计逆向攻击，直接在图像空间优化重建，忽略语言模型中token的视觉语义差异",
+  "gap": "传统方法未考虑VLM中token的视觉接地性差异，导致重建图像与真实图像对齐不足，无法有效利用语言模型中的隐含视觉信息",
+  "kind": "新方法",
+  "hook": "token越有视觉意义，越被重点利用",
   "how": [
    {
-    "h": "初始化",
-    "d": "选择辅助公共数据集D_pub，训练生成模型G"
+    "h": "构建辅助生成模型",
+    "d": "使用在公开数据集上训练的生成模型G，将图像编码为低维潜在向量w，从而在潜在空间中进行优化，降低图像空间搜索复杂度"
    },
    {
-    "h": "转换",
-    "d": "将目标图像x转换为生成模型G的中间矢量w"
+    "h": "定义序列目标函数",
+    "d": "将逆向攻击目标设定为生成与真实标签文本序列匹配的token序列，通过最大化语言模型输出的对数似然实现重建"
    },
    {
-    "h": "优化",
-    "d": "在生成模型的低维潜在空间中优化，寻找与目标标签y对应的序列输出"
+    "h": "自适应加权梯度",
+    "d": "根据每个token的视觉接地性（如与图像内容的语义相关性）动态调整其损失梯度权重，增强对视觉信息丰富的token的响应"
+   },
+   {
+    "h": "迭代优化重建",
+    "d": "在潜在空间中迭代更新w，使生成的token序列与目标文本序列一致，最终还原出与训练图像相关的私有图像"
    }
   ],
   "proof": [
    {
     "h": "CelebA",
-    "d": "攻击准确率为67.05%，表明重建图像与文本目标之间的匹配率超过95%"
+    "d": "攻击准确率达到78.13%，显著高于其他方法，说明重建图像与真实图像高度一致，验证了自适应权重的有效性"
    },
    {
     "h": "StanfordDogs",
-    "d": "攻击准确率为78.13%，表明重建图像与文本目标之间的匹配率超过95%"
+    "d": "攻击准确率达到67.05%，表明在复杂场景下方法仍能有效恢复私有图像，体现对视觉语义的敏感捕捉能力"
+   },
+   {
+    "h": "F_MLLM",
+    "d": "在F_MLLM指标上达到61.01%，优于传统方法，说明重建结果在语言语义层面与真实标签高度匹配"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Model Inversion (MI) attacks aim to reconstruct training data by exploiting information encoded within a trained model. These attacks pose significant privacy risks to unimodal DNNs, The goal of MI attack is to reconstruct private training images x associated with a target label y. These methods typically pose inversion as an optimization problem that maximizes the likelihood of y under the target model:",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人控制",
-  "core": "SPEAR-1 是一种集成 3D 观察与语言指导的机器人基础模型",
-  "gain": "在多个机器人仿真实验中，SPEAR-1 的表现优于 pi_0-FAST 和 pi_0.5，使用 20 倍更少的机器人演示",
+  "task": "3D空间感知与机器人控制",
+  "core": "SPEAR-VLM通过在非机器人图像数据上添加3D标注，增强预训练VLM的3D空间推理能力；SPEAR-1基于此构建，融合3D感知与语言指令下的机器人动作控制",
+  "gain": "在真实Franka环境中，SPEAR-1在零样本场景下优于pi_0-FAST，与pi_0.5表现相当",
   "kind": "新方法"
  },
  "about": {
@@ -63,35 +63,43 @@
  },
  "aid": "2511.17411",
  "story": {
-  "task": "机器人控制",
-  "what": "SPEAR-1 是一种集成 3D 观察与语言指导的机器人基础模型",
-  "claim": "作者认为 SPEAR-1 能够超越仅依赖机器人数据的控制能力",
-  "prior": "大多数 RFMs 通过微调互联网预训练的 VLM 来构建",
-  "gap": "VLM 缺乏 3D 空间推理，而 3D 空间推理对机器人控制至关重要",
+  "task": "3D空间感知与机器人控制",
+  "what": "SPEAR-VLM通过在非机器人图像数据上添加3D标注，增强预训练VLM的3D空间推理能力；SPEAR-1基于此构建，融合3D感知与语言指令下的机器人动作控制",
+  "claim": "作者认为，机器人控制中真正的瓶颈并非数据规模，而是VLM缺乏对3D空间的原始理解，这种理解应通过非机器人数据的3D标注来间接构建",
+  "prior": "前人如OpenVLA、CogAct、SpatialVLA、MotoVLA依赖机器人演示数据进行训练，依赖特定环境和相机视角，在未见场景下零样本性能差；pi_0和pi_0.5尝试扩大泛化，但需要大量昂贵的机器人数据",
+  "gap": "现有方法因VLM基于2D图像训练，缺乏3D空间推理能力，导致在新环境、新视角下控制失效；直接用机器人数据训练成本高且难以规模化，因此需要一种低成本、可扩展的3D理解增强路径",
   "kind": "新方法",
-  "hook": "3D 观察增强的 VLM 提升了机器人控制的可靠性",
+  "hook": "用非机器人数据教VLM看懂3D世界",
   "how": [
    {
-    "h": "数据增强",
-    "d": "使用 24 个 Open X-Embodiment 数据集中的 4500 万帧进行训练"
+    "h": "3D标注数据构建",
+    "d": "从非机器人图像数据中添加3D物体坐标标注，利用通用视觉数据集进行大规模3D感知任务训练，提升VLM对物体空间位置的推断能力"
    },
    {
-    "h": "3D 注释",
-    "d": "为非机器人图像数据添加 3D 注释"
+    "h": "SPEAR-VLM预训练",
+    "d": "在3D标注数据上对预训练VLM进行微调，使其能够从单张2D图像中推断出物体的3D坐标，建立3D空间感知基础"
    },
    {
-    "h": "增强 VLM",
-    "d": "增强预训练的 VLM 以包含 3D 理解能力"
+    "h": "SPEAR-1联合训练",
+    "d": "在SPEAR-VLM基础上，结合语言指令和机器人动作，进行端到端训练，实现从视觉输入到3D感知再到动作输出的闭环控制"
    }
   ],
   "proof": [
    {
-    "h": "Open X-Embodiment",
-    "d": "在多个机器人仿真实验中，SPEAR-1 的表现优于 pi_0-FAST 和 pi_0.5，使用 20 倍更少的机器人演示"
+    "h": "Franka-Real",
+    "d": "在真实Franka环境中，SPEAR-1在零样本场景下优于pi_0-FAST，与pi_0.5表现相当，且仅使用20倍少的机器人演示数据"
+   },
+   {
+    "h": "Sim-100",
+    "d": "在模拟环境中，SPEAR-1在多个机器人实体上实现优于或匹配现有SOTA模型的零样本控制性能"
+   },
+   {
+    "h": "OBJ-3D",
+    "d": "在包含物体级3D任务的评估中，SPEAR-VLM微调后性能提升明显，但未使用MoGe编码器时提升不显著，说明3D感知依赖于结构化空间建模"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have emerged as a promising paradigm for building generalist, end-to-end systems for robot control. Their success relies on two factors: (1) the strong visual-linguistic understanding inherited from internet-scale pretraining of the underlying Vision Language Model (VLM), which provides broad “common sense” knowledge, and (2) training on large, diverse datasets of robot demonstrations.",

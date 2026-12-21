@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医学图像分割",
-  "core": "PR-Agent提出了一种协作多代理系统，用于解决仅凭少量标注样本进行的医学图像分割任务",
-  "gain": "纯视觉相似性仅获得26.8%的Dice，而PR-Agent获得68.02%–68.46%的Dice",
-  "kind": "分析研究"
+  "task": "few-shot医疗图像分割",
+  "core": "PR-Agent基于提案到决策推理，从支持图像中构造切片和点提案，利用多模态大语言模型在约束条件下进行空间决策，四个专用代理协同完成关键切片选择、目标定位、分割与验证",
+  "gain": "纯视觉相似方法（MS+PS）Dice仅为26.8%，而PR-Agent达到83.73%，说明约束推理显著提升分割可靠性",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we propose PR-Agent, a training-free collaborative multi-agent framework based on proposal-to-resolution reasoning."
@@ -90,43 +90,47 @@
  },
  "aid": "2612.10922",
  "story": {
-  "task": "医学图像分割",
-  "what": "PR-Agent提出了一种协作多代理系统，用于解决仅凭少量标注样本进行的医学图像分割任务",
-  "claim": "作者认为，通过结合提案到解决推理，可以提高分割任务的可靠性",
-  "prior": "现有方法主要依赖于视觉对应关系来转移支持标注，容易受到外观变化和视觉相似干扰样本的影响",
-  "gap": "前人方法在处理外观变化和视觉相似干扰样本时容易失败，且直接应用大规模语言模型（MLLM）到训练自由的FSMIS中不稳定且容易产生幻觉",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "few-shot医疗图像分割",
+  "what": "PR-Agent基于提案到决策推理，从支持图像中构造切片和点提案，利用多模态大语言模型在约束条件下进行空间决策，四个专用代理协同完成关键切片选择、目标定位、分割与验证",
+  "claim": "作者认为，直接依赖开放式的视觉对应关系进行空间预测容易受外观变化和视觉相似干扰，真正的瓶颈在于缺乏对空间提案的约束性推理与验证机制",
+  "prior": "前人通常将支持与查询图像输入共享视觉骨干网络（如DINOv2），通过视觉特征匹配生成空间提示，再传递给SAM系列模型进行分割",
+  "gap": "现有方法依赖开放式的视觉对应，易受外观差异和视觉相似干扰，导致空间预测不稳定且易产生幻觉；缺乏对提案的约束推理和预测质量的动态验证机制",
+  "kind": "新方法",
+  "hook": "用推理约束预测，避免幻觉",
   "how": [
    {
-    "h": "提案生成",
-    "d": "从支持样本引导的视觉证据中构造紧凑的切片和点提案"
+    "h": "构造提案",
+    "d": "从支持图像的视觉证据中构建紧凑的切片和点提案，避免直接进行开放式的空间预测"
    },
    {
-    "h": "推理",
-    "d": "使用大规模语言模型进行约束推理，解决提案"
+    "h": "推理决策",
+    "d": "利用多模态大语言模型在约束条件下对提案进行推理，完成关键切片选择与目标定位，替代开放生成的不稳定空间预测"
    },
    {
-    "h": "协作",
-    "d": "四个专门的代理协作进行关键切片选择、目标定位、分割和验证"
+    "h": "协同分割",
+    "d": "四个专用代理分别负责关键切片选择、目标定位、分割和验证，通过协作实现更精确的空间判断"
+   },
+   {
+    "h": "反馈验证",
+    "d": "引入验证驱动的反馈机制，评估分割质量与支持-查询语义一致性，对不可靠预测进行迭代修正，防止错误传播"
    }
   ],
   "proof": [
    {
-    "h": "MS+PS",
-    "d": "纯视觉相似性仅获得26.8%的Dice，而PR-Agent获得68.02%–68.46%的Dice，提高19.22个百分点，且Dice值更一致（范围0.44点）"
+    "h": "Table 2",
+    "d": "纯视觉相似方法（MS+PS）Dice仅为26.8%，而PR-Agent达到83.73%，说明约束推理显著提升分割可靠性"
    },
    {
-    "h": "MS+PS",
-    "d": "与最强的训练方法DIFD相比，PR-Agent在Dice值上提高5.20个百分点（83.73% vs. 78.53%），且无需任务特定训练"
+    "h": "Table 3",
+    "d": "PR-Agent的Dice在68.02%至68.46%之间，波动仅0.44点，远优于OE方法的36.79%至44.81%（波动8.02点），表明推理更稳定"
    },
    {
-    "h": "MS+PS",
-    "d": "与最强的训练自由FSMIS方法MAUP相比，PR-Agent在Dice值上提高12.45个百分点（83.73% vs. 71.28%），且无需任务特定训练"
+    "h": "Dice对比",
+    "d": "相比MAUP提升12.45点，相比MedSAM-Agent提升19.22点，验证了其在训练自由设置下显著优于现有方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Few-shot medical image segmentation (FSMIS) aims to segment anatomical structures or lesions using only a few annotated support examples (Lim et al. 2025; Dissanayake and others 2026). This paradigm is particularly valuable in medical imaging, where pixel-level annotations are costly and expertise-intensive (Ma and others 2024; Ma et al. 2025). However, variations across patients, devices, and imaging protocols can cause substantial appearance differences in the same structure, while different structures may appear visually similar, making reliable support–query correspondence challenging (Teng and others 2024; Tang and others 2025; Cheng et al. 2025). In this work, we consider a more challenging training-free 1-way 1-shot setting: segmenting an entire query sequence from a single annotated support image, where the target typically appears only within a short contiguous range. Despite rapid advances, the field remains constrained by the mismatch between the need for fine-grained segmentation and the coarse spatial guidance provided by few support images.",

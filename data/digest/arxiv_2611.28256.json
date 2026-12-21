@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言行动推理",
-  "core": "FlowPAC 是一种联合优化视觉和行动计算的方法，利用任务感知的光流作为共享物理信号",
-  "gain": "在 30% 保留率下，中位延迟从 306.19 ms 降低到 143.45 ms (2.134 倍加速)",
+  "task": "高效VLA推理",
+  "core": "FlowPAC利用任务感知光流作为共享物理信号，联合优化视觉与动作计算，通过动态分配资源将视觉token保留与动作计算刷新对齐，实现内存压缩和计算效率提升",
+  "gain": "在30%视觉token保留下，FlowPAC成功率达到92.2%",
   "kind": "新方法"
  },
  "about": {
@@ -82,35 +82,43 @@
  },
  "aid": "2611.28256",
  "story": {
-  "task": "视觉语言行动推理",
-  "what": "FlowPAC 是一种联合优化视觉和行动计算的方法，利用任务感知的光流作为共享物理信号",
-  "claim": "作者认为通过动态优化视觉和行动计算，可以显著提高 VLA 推理效率",
-  "prior": "前人通常通过视觉令牌修剪和行动缓存来优化 VLA 推理效率",
-  "gap": "前人的方法在动态机器人交互中表现不佳，导致硬件效率低下，如 KV 缓存碎片化和计算资源浪费",
+  "task": "高效VLA推理",
+  "what": "FlowPAC利用任务感知光流作为共享物理信号，联合优化视觉与动作计算，通过动态分配资源将视觉token保留与动作计算刷新对齐，实现内存压缩和计算效率提升",
+  "claim": "作者认为视觉与动作计算应与物理动态同步，而非独立静态分配，才能真正匹配边缘设备的硬件约束和真实交互需求",
+  "prior": "前人采用视觉token剪枝和动作缓存分别优化视觉与动作路径，但各自独立、缺乏协同，导致整体推理效率受限且KV-cache碎片化严重",
+  "gap": "静态资源分配无法适应动态机器人交互，导致计算冗余和内存碎片，视觉与动作路径优化割裂，未实现端到端效率协同提升",
   "kind": "新方法",
-  "hook": "动态优化视觉和行动计算以提高 VLA 推理效率",
+  "hook": "光流指导计算，动态匹配物理交互",
   "how": [
    {
     "h": "DATP",
-    "d": "结合指令条件语义相关性和定向光流，预测未来关键令牌并沿预测轨迹分配视觉令牌"
+    "d": "结合指令条件语义相关性与带符号光流，预测未来关键交互区域，沿预测轨迹分配视觉token，增强空间相关性"
    },
    {
     "h": "LACT",
-    "d": "将空间评分转换为精确预算的、空间上一致的掩码，并进行延迟物理打包"
+    "d": "将空间评分转化为精确预算下的空间一致掩码，并通过延迟物理打包实现连续、紧凑的token保留布局"
    },
    {
     "h": "FCAR",
-    "d": "将任务感知的运动证据聚合为因果刷新信号，根据当前交互动态调整行动专家的重新计算"
+    "d": "将语义加权的双视角运动映射为因果且基于episode的刷新预算，根据当前交互动态调整动作专家的重计算频率"
    }
   ],
   "proof": [
    {
-    "h": "LIBERO",
-    "d": "在 30% 保留率下，中位延迟从 306.19 ms 降低到 143.45 ms (2.134 倍加速)，P95 延迟从 313.89 ms 降低到 147.51 ms"
+    "h": "LIBERO-Long",
+    "d": "在30%视觉token保留下，FlowPAC成功率达到92.2%，远高于FastV（71.2%）和VLA-ADP（83.2%），说明动态分配显著提升控制性能"
+   },
+   {
+    "h": "LIBERO-Long",
+    "d": "在30%保留下，中位延迟从306.19ms降至143.45ms，P95延迟从313.89ms降至147.51ms，实现2.13倍端到端加速，验证了动态优化的有效性"
+   },
+   {
+    "h": "LIBERO-Long",
+    "d": "视觉路径基线仅实现1.09倍加速，而FlowPAC在相同预算下实现2.13倍加速，说明联合优化显著优于单路径优化"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have emerged as a promising solution to enhance generalization of robotic control in embodied intelligence. The mainstream VLA architecture pairs a pretrained VLM backbone with a dedicated action expert to unify visual, textual, and action information within a token-domain framework. While implementations like the pi series demonstrate strong generalization, they suffer from prohibitive end-to-end latency on device deployment.",

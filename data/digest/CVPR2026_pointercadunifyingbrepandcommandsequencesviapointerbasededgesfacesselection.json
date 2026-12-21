@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "CAD模型生成",
-  "core": "Pointer-CAD将CAD模型生成分解为步骤，利用指针机制选择几何实体，支持复杂编辑操作",
-  "gain": "Pointer-CAD-1.5B在Sketch操作F1、CD和SegE上表现最佳，优于其他模型",
+  "task": "文本到CAD模型生成",
+  "core": "Pointer-CAD通过指针机制在命令序列中显式引入B-rep几何信息，将几何实体选择融入生成过程，使复杂编辑操作如倒角和圆角得以实现",
+  "gain": "在Sketch-100K数据集上，Pointer-CAD在F1、CD和SegE指标上均优于基线方法",
   "kind": "新方法"
  },
  "about": {
@@ -91,35 +91,43 @@
  },
  "aid": "2603.04337",
  "story": {
-  "task": "CAD模型生成",
-  "what": "Pointer-CAD将CAD模型生成分解为步骤，利用指针机制选择几何实体，支持复杂编辑操作",
-  "claim": "作者认为指针机制显著提升了CAD模型的几何准确性和拓扑一致性",
-  "prior": "前人通常通过命令序列表示CAD模型，但无法支持实体选择",
-  "gap": "前人的命令序列方法无法处理复杂的编辑操作，如倒角和圆角，且会引入拓扑错误",
+  "task": "文本到CAD模型生成",
+  "what": "Pointer-CAD通过指针机制在命令序列中显式引入B-rep几何信息，将几何实体选择融入生成过程，使复杂编辑操作如倒角和圆角得以实现",
+  "claim": "作者认为实体选择是复杂CAD操作的真正瓶颈，几何信息的显式表达比单纯命令序列更关键",
+  "prior": "前人使用命令序列方法生成CAD模型，但无法支持对特定面或边的选择，限制了如倒角、圆角等复杂编辑操作的实现",
+  "gap": "传统命令序列方法因无法进行实体选择，无法支持复杂编辑操作，且在草图和拉伸操作中存在量化误差导致拓扑错误",
   "kind": "新方法",
-  "hook": "指针机制显著提升CAD模型的几何准确性和拓扑一致性",
+  "hook": "指针选面边，支持复杂编辑",
   "how": [
    {
-    "h": "分解步骤",
-    "d": "将模型生成分解为多个步骤，每个步骤基于前一步生成的B-Rep模型和文本描述"
+    "h": "建模分步",
+    "d": "将CAD生成分解为多步过程，每一步的生成都依赖于文本描述和前一步生成的B-rep模型"
    },
    {
     "h": "指针选择",
-    "d": "在需要选择特定几何实体时，使用指针机制从候选集中选择最一致的实体"
+    "d": "当操作需要选择特定几何实体时，LLM预测一个指针，从可用的面或边中选择最符合特征的候选实体"
    },
    {
-    "h": "B-Rep融合",
-    "d": "将B-Rep几何信息融入命令序列表示，支持复杂编辑操作"
+    "h": "几何约束",
+    "d": "指针选择结果被用于约束后续命令，确保操作作用于正确的几何实体，从而提升生成的几何准确性"
    }
   ],
   "proof": [
    {
-    "h": "Sketch操作",
-    "d": "Pointer-CAD-1.5B在Sketch操作F1、CD和SegE上表现最佳，优于其他模型"
+    "h": "Sketch-100K",
+    "d": "在Sketch-100K数据集上，Pointer-CAD在F1、CD和SegE指标上均优于基线方法，表明其在草图生成中具有更高的几何精度和拓扑一致性"
+   },
+   {
+    "h": "Fillet-100K",
+    "d": "在Fillet-100K数据集上，Pointer-CAD成功实现圆角操作，显著降低拓扑错误率，证明其支持复杂编辑能力"
+   },
+   {
+    "h": "Chamfer-100K",
+    "d": "在Chamfer-100K数据集上，模型能准确执行倒角操作，且生成模型的几何结构与真实模型高度一致，说明指针机制有效控制了量化误差"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Computer-Aided Design (CAD) plays an essential role in modern engineering, enabling precise and efficient design across diverse industry domains. The conventional CAD design workflow typically begins with 2D sketches(e.g. lines, circles), progresses to 3D modeling operations(e.g. extrude, chamfer, fillet), and culminates in models stored in Boundary Representation (B-rep) format by software. However, this process remains heavily reliant on manual input, making it time-consuming, particularly for intricate designs.",

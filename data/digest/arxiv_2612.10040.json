@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "胸部X光报告定位与解析",
-  "core": "MAGFIND-CXR，一种联合训练四类任务的胸部X光模型",
-  "gain": "在14个数据集中，MAGFIND-CXR的宏观语句定位IoU最高（0.456），比最强的基线CURE高出0.116",
+  "task": "多视图胸片定位与找寻",
+  "core": "MAGFIND-CXR 联合训练四个接地任务，将发现和解剖结构与图像证据关联，实现前后视图中解剖结构的精准定位和发现条件下的报告生成",
+  "gain": "MAGFIND-CXR在无标注框报告上的未框定位IoU达0.862，显著高于CURE的0.698",
   "kind": "新方法"
  },
  "about": {
@@ -68,39 +68,43 @@
  },
  "aid": "2612.10040",
  "story": {
-  "task": "胸部X光报告定位与解析",
-  "what": "MAGFIND-CXR，一种联合训练四类任务的胸部X光模型",
-  "claim": "作者认为MAGFIND-CXR能更准确地定位报告中的解剖结构和回答临床问题",
-  "prior": "前人主要通过报告生成模型进行胸部X光解读，缺乏解剖结构的定位信息",
-  "gap": "前人模型无法准确识别胸部X光的解剖结构，尤其在侧位图像上表现不佳，且无法回答特定解剖结构是否存在的问题",
+  "task": "多视图胸片定位与找寻",
+  "what": "MAGFIND-CXR 联合训练四个接地任务，将发现和解剖结构与图像证据关联，实现前后视图中解剖结构的精准定位和发现条件下的报告生成",
+  "claim": "作者认为，当前视觉语言模型在报告中缺乏可验证的图像证据，尤其是对侧视图的解剖结构和特定发现的定位存在系统性缺失",
+  "prior": "前人多依赖单一视图（如正位）进行发现描述，使用如CURE、M4CXR等模型仅在正位上进行找寻和报告生成，缺乏对侧视图的解剖定位和发现条件下的证据响应",
+  "gap": "前人模型在侧视图解剖定位上表现差，且无法在被问及特定发现时提供可验证的图像证据，导致报告难以被临床医生核查",
   "kind": "新方法",
-  "hook": "联合训练四类任务的胸部X光模型",
+  "hook": "侧视图解剖定位，报告可验证",
   "how": [
    {
-    "h": "数据集构建",
-    "d": "从579,501份报告中提取数据，包括金标准的解剖结构标注和报告标签"
+    "h": "构建多视图数据",
+    "d": "从4个公开数据集提取579,501份报告，包含发现与解剖描述、解剖框标注及79类报告标签，扩展至14个数据集，覆盖前后视图"
    },
    {
-    "h": "模型训练",
-    "d": "使用层级化、错误驱动的课程进行训练"
+    "h": "设计四任务联合训练",
+    "d": "包含发现条件报告生成（FCRG）、解剖结构报告生成（AGRG）、短语定位（PG）和接地报告生成（GRG），每个任务提供不同类型的图像证据支持"
    },
    {
-    "h": "任务扩展",
-    "d": "扩展了语句定位到14个数据集，增加了解剖结构定位和特定解剖结构是否存在的问题"
+    "h": "采用分层错误驱动课程学习",
+    "d": "按错误率从易到难逐步训练，先处理简单任务，再引入复杂任务，提升模型对多视图和多类发现的泛化能力"
    }
   ],
   "proof": [
    {
-    "h": "宏观语句定位",
-    "d": "在14个数据集中，MAGFIND-CXR的宏观语句定位IoU最高（0.456），比最强的基线CURE高出0.116，比M4CXR高出0.136"
+    "h": "PadChest-GR",
+    "d": "MAGFIND-CXR在无标注框报告上的未框定位IoU达0.862，显著高于CURE的0.698，说明其对正常报告的定位更准确"
    },
    {
-    "h": "解剖结构定位",
-    "d": "在侧位图像上，MAGFIND-CXR的解剖结构定位IoU接近于前人的表现（0.552 vs. 0.059），显著提高"
+    "h": "LATTE-CXR",
+    "d": "在侧视图解剖定位上，MAGFIND-CXR的IoU达0.552，远超其他模型最多0.059，证明其在侧视图解剖定位上实现突破"
+   },
+   {
+    "h": "VinDr-CXR",
+    "d": "在解剖结构报告生成中，MAGFIND-CXR的宏平均短语定位IoU达0.456，高于CURE的0.341，且在12个数据集上优于所有基线"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Current vision-language models (VLMs) for chest radiographs write reports in plausible medical language, but a radiologist who signs such a report must still check each of its statements against the image. A model can name a finding the image does not show, miss one it does, or describe an organ without having looked at it, and absences are the hardest to check: a report silent on pneumothorax may have ruled it out or missed it. Grounding, i.e. tying each statement to the image evidence that supports it, makes these errors visible. It should also reach the lateral view, which radiologists read with the frontal one because it shows regions the frontal hides, such as the retrocardiac space.",

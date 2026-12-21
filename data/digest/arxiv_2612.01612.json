@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶场景理解",
-  "core": "引入READ方法，评估VLM对LiDAR和雷达输入的报告准确性",
-  "gain": "在遮挡条件下，文本表示的准确率比矢量表示高69.1%，高于基线（58.9%），低于参考读者（94.0%）的准确率",
+  "task": "传感器接地验证",
+  "core": "READ协议通过替换、删除和退化输入，对比模型回答与基于规则的参考读者，检验VLM是否真正读取并准确报告LiDAR和雷达的测量值",
+  "gain": "在模拟相机模糊下，网格文本模型准确率为69.1%，低于参考读者的94.0%，说明模型未准确读取LiDAR信息",
   "kind": "分析研究"
  },
  "about": {
@@ -62,35 +62,47 @@
  ],
  "aid": "2612.01612",
  "story": {
-  "task": "驾驶场景理解",
-  "what": "引入READ方法，评估VLM对LiDAR和雷达输入的报告准确性",
-  "claim": "作者认为VLM在处理LiDAR和雷达输入时，仅部分读取信息，而非完全理解",
-  "prior": "前人研究主要关注输入是否被使用，而非输入是否被正确读取",
-  "gap": "前人研究未能揭示VLM在处理LiDAR和雷达输入时的报告准确性问题",
+  "task": "传感器接地验证",
+  "what": "READ协议通过替换、删除和退化输入，对比模型回答与基于规则的参考读者，检验VLM是否真正读取并准确报告LiDAR和雷达的测量值",
+  "claim": "作者认为模型对输入的敏感性不能等同于其对输入内容的准确解读，仅依赖输入使用情况无法判断其是否真正读取了传感器测量",
+  "prior": "现有工作通过改变输入来检测模型使用情况，如DriveBench测试相机缺失输入，Radar4D-VLM测试雷达依赖性，但仅能证明输入被使用，无法验证是否被正确读取",
+  "gap": "前人方法只能判断模型是否使用输入，无法区分模型是否真正读取并准确报告传感器测量，导致误判其感知能力",
   "kind": "分析研究",
-  "hook": "仅部分读取，遮挡条件下准确率下降",
+  "hook": "敏感不等于准确",
   "how": [
    {
-    "h": "替换",
-    "d": "用另一个场景的LiDAR数据替换原始数据，比较答案变化"
+    "h": "替换输入",
+    "d": "将LiDAR地图替换为另一场景的地图，观察模型回答是否跟随新地图变化，发现回答仅在63%的平衡率下跟随新地图"
    },
    {
-    "h": "删除",
-    "d": "移除LiDAR数据，观察答案变化"
+    "h": "删除输入",
+    "d": "移除相机输入后，模型性能下降显著，且该下降被误认为是相机内容依赖的体现，实则可能源于模型训练中的冗余依赖"
    },
    {
-    "h": "降噪",
-    "d": "模拟相机模糊，观察答案变化"
+    "h": "退化输入",
+    "d": "在模拟相机模糊和雾化条件下，LiDAR地图的准确性下降至51.7%，连参考读者的表现也受损，说明感知退化会系统性影响模型判断"
+   },
+   {
+    "h": "重建训练",
+    "d": "训练中不进行网格重建的模型，其准确率（58.9%）低于直接使用文本形式的网格模型（69.1%），表明重建过程会引入错误表示"
    }
   ],
   "proof": [
    {
-    "h": "Unboxed",
-    "d": "在遮挡条件下，文本表示的准确率比矢量表示高69.1%，高于基线（58.9%），低于参考读者（94.0%）的准确率"
+    "h": "RoadOccupancy",
+    "d": "在模拟相机模糊下，网格文本模型准确率为69.1%，低于参考读者的94.0%，说明模型未准确读取LiDAR信息"
+   },
+   {
+    "h": "FoggedScene",
+    "d": "在雾化条件下，网格文本模型准确率降至51.7%，表明感知退化严重削弱了模型对真实环境的判断能力"
+   },
+   {
+    "h": "ReconstructionTraining",
+    "d": "未进行重建训练的模型准确率（58.9%）低于网格文本模型（69.1%），说明重建过程反而降低了测量报告的准确性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Is the path 15–25 meters ahead free? A vision-language model (VLM) may receive camera images and object detections to answer this question. An obstacle can occupy the queried region without appearing in those detections. Further modalities can provide more information. In Fig. 1a, LiDAR records laser-beam returns from such an obstacle, providing evidence that the supplied object list misses.",

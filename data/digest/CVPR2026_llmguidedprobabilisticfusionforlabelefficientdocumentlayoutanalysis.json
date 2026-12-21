@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "文档布局分析",
-  "core": "结合视觉检测和语言模型结构先验的框架，用于半监督文档布局分析",
-  "gain": "仅需5%标注数据即达到88.2±0.3 AP，显著优于所有半监督基线",
+  "core": "通过视觉检测与文本预训练LLM的结构先验融合，生成更准确的伪标签，提升半监督学习下的标签效率",
+  "gain": "在PubLayNet上，轻量模型（SwiftFormer）使用5%标签达到88.2±0.3 AP",
   "kind": "新方法"
  },
  "about": {
@@ -87,38 +87,46 @@
  "aid": "2511.08903",
  "story": {
   "task": "文档布局分析",
-  "what": "结合视觉检测和语言模型结构先验的框架，用于半监督文档布局分析",
-  "claim": "作者认为语言模型结构先验能互补轻量级和预训练模型",
-  "prior": "传统方法依赖大量标注数据，半监督学习通过教师-学生框架减少标注成本",
-  "gap": "传统方法受教师模型系统偏差影响，难以处理罕见布局元素和细微区分",
+  "what": "通过视觉检测与文本预训练LLM的结构先验融合，生成更准确的伪标签，提升半监督学习下的标签效率",
+  "claim": "作者认为，语言结构先验能有效补充视觉模型在识别稀有布局元素和细粒度结构上的不足，弥补教师模型的系统性偏差",
+  "prior": "前人使用教师-学生框架，通过均值融合或软标签策略生成伪标签，如Dense Teacher、STEP-DETR、SoftTeacher和Mean Teacher",
+  "gap": "传统方法受教师模型偏见影响，难以准确识别罕见布局结构，如标题与页脚的区分，且缺乏对语义结构的建模能力",
   "kind": "新方法",
-  "hook": "语言模型结构先验互补轻量级和预训练模型",
+  "hook": "LLM结构先验补足视觉模型盲区",
   "how": [
    {
-    "h": "OCR-LLM管道",
-    "d": "通过文本预训练语言模型识别文档结构区域"
+    "h": "提取OCR文本块",
+    "d": "从无标签文档中提取OCR识别出的文本块，作为输入送入文本预训练LLM进行结构区域推理"
    },
    {
-    "h": "融合机制",
-    "d": "使用逆方差权重融合视觉检测结果和结构先验"
+    "h": "LLM结构推理",
+    "d": "LLM根据文本内容推断出文档的层级结构区域，如标题、正文、页脚等，输出结构化区域预测"
    },
    {
-    "h": "轻量级检测器",
-    "d": "训练轻量级检测器使用融合后的伪标签"
+    "h": "逆方差融合",
+    "d": "将LLM推断的结构区域与教师检测器的视觉预测通过逆方差加权融合，生成更可信的伪标签"
+   },
+   {
+    "h": "自适应门控",
+    "d": "引入实例自适应门控机制，根据数据动态调整LLM与视觉预测的权重，提升对稀有结构的识别能力"
    }
   ],
   "proof": [
    {
     "h": "PubLayNet",
-    "d": "仅需5%标注数据即达到88.2±0.3 AP，显著优于所有半监督基线"
+    "d": "在PubLayNet上，轻量模型（SwiftFormer）使用5%标签达到88.2±0.3 AP"
    },
    {
     "h": "DocLayNet",
-    "d": "仅需5%标注数据即达到89.7±0.4 AP，超过预训练模型LayoutLMv3"
+    "d": "在DocLayNet上，融合方法达到89.7±0.4 AP，超越标准半监督学习的LayoutLMv3（89.1±0.4 AP，p=0.02），表明LLM结构先验具有互补性"
+   },
+   {
+    "h": "PAC边界验证",
+    "d": "数据依赖的PAC边界正确预测了模型收敛，验证了自适应门控机制在不同数据分布下的稳定性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Document layout analysis is fundamental to digital libraries, automated form processing, and document question answering systems. Modern transformer-based detectors have achieved impressive performance but rely heavily on large-scale labeled datasets. Semi-supervised learning reduces annotation costs by leveraging unlabeled data through teacher-student frameworks. However, these methods inherit systematic biases from the teacher model, struggling with rare layout elements and fine-grained distinctions like captions versus footers.",

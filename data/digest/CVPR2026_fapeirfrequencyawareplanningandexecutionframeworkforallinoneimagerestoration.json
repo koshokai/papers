@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像修复",
-  "core": "FAPE-IR提出了一种频率感知的规划和执行框架，用于处理多种退化下的图像修复",
-  "gain": "PSNR从21.94 dB提升到28.30 dB，LPIPS从约100.07降低到21.55",
-  "kind": "分析研究"
+  "core": "FAPE-IR 使用冻结的多模态大语言模型作为规划器，分析退化图像并生成频率感知的修复计划，该计划指导基于LoRA的专家混合模块动态选择高频或低频专家，结合输入图像的频率特征进行修复",
+  "gain": "PSNR从21.94 dB提升至28.30 dB，FID从100.07降至21.55",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose FAPE-IR, a Frequency-Aware Planning and Execution framework for image restoration."
@@ -83,34 +83,42 @@
  "aid": "2511.14099",
  "story": {
   "task": "图像修复",
-  "what": "FAPE-IR提出了一种频率感知的规划和执行框架，用于处理多种退化下的图像修复",
-  "claim": "作者认为FAPE-IR提供了一种统一且可解释的解决方案，适用于所有类型的图像修复",
-  "prior": "现有方法通常依赖于任务特定的设计或隐式路由策略，难以适应各种退化的现实场景",
-  "gap": "前人方法在处理多种退化时存在跨任务干扰，难以实现任务特定的优化",
-  "kind": "分析研究",
-  "hook": "频率感知规划与执行框架实现统一图像修复",
+  "what": "FAPE-IR 使用冻结的多模态大语言模型作为规划器，分析退化图像并生成频率感知的修复计划，该计划指导基于LoRA的专家混合模块动态选择高频或低频专家，结合输入图像的频率特征进行修复",
+  "claim": "作者认为图像退化的本质是频域特性差异，而非任务独立性，真正的瓶颈在于缺乏对频率维度的感知与动态路由",
+  "prior": "前人采用多分支映射结构，通过显式任务先验（如提示词、嵌入向量）注入任务条件，学习不同退化下的修复路径，导致任务间梯度冲突和交叉干扰",
+  "gap": "多任务统一模型中任务间梯度冲突严重，且依赖显式标签或文本提示，难以适应真实场景中未知且混合的退化，限制了泛化能力",
+  "kind": "新方法",
+  "hook": "频域感知，而非任务分离",
   "how": [
    {
-    "h": "规划",
-    "d": "使用冻结的多模态大型语言模型作为规划者，分析退化图像并生成频率感知的修复计划"
+    "h": "规划阶段",
+    "d": "构建无标签的低级特征池，利用多模态大语言模型分析退化图像，生成频率感知的修复指令，将频域属性编码为语义理解令牌"
    },
    {
-    "h": "执行",
-    "d": "引入频率感知的LoRA-MoE架构，动态选择高频或低频专家，并结合输入图像的频率特征"
+    "h": "专家路由",
+    "d": "在扩散执行器中设计频率感知的LoRA-MoE结构，根据输入图像的频率特征动态路由至高频或低频专家模块，实现内容自适应修复"
+   },
+   {
+    "h": "对抗训练",
+    "d": "引入对抗训练策略，通过生成对抗样本增强模型对复杂退化模式的鲁棒性，同时加入频率正则化损失以约束频域一致性"
    }
   ],
   "proof": [
    {
     "h": "deraining",
-    "d": "PSNR从21.94 dB提升到28.30 dB，LPIPS从约100.07降低到21.55"
+    "d": "PSNR从21.94 dB提升至28.30 dB，FID从100.07降至21.55，说明在雨天修复中显著提升质量并减少失真"
    },
    {
     "h": "SR",
-    "d": "在所有五个指标上均优于所有竞争对手，PSNR从26.87 dB提升到28.53 dB，SSIM从0.76提升到0.80"
+    "d": "PSNR从26.87 dB提升至28.53 dB，SSIM从0.76提升至更高值，表明在超分辨率任务中恢复细节更清晰"
+   },
+   {
+    "h": "mixed-degradations",
+    "d": "在混合退化场景下实现零样本泛化，优于所有基线方法，证明其对未知组合退化的适应能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Image restoration seeks to recover clean images from degradations such as rain, snow, fog, blur, low-light, and noise, and is fundamental to safety- and quality-critical applications in medical imaging, consumer photography, and autonomous driving. Traditional pipelines typically employ specialized architectures or optimization strategies for each type of degradation. Although recent single-degradation models report strong results on curated benchmarks, real-world images rarely present a single known corruption; degradations are often unknown, co-occurring, and subject to distribution shift, which undermines stability and controllability. This gap motivates All-in-One Image Restoration (AIO-IR), which aims to handle multiple degradations within a single model. Yet, most current efforts still assume task separability or tether restoration to reconstruction pipelines driven by task-level priors, preventing models from autonomously perceiving and disentangling degradation attributes. As a result, model generalization to real-world scenarios remains inadequate.",

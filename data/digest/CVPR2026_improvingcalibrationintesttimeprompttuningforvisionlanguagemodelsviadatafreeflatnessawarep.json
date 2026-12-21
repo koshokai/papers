@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适应性优化",
-  "core": "新的预训练框架FPP，用于改进视觉语言模型的测试时间提示调整",
-  "gain": "FPP方法在SCE指标上优于基准方法，且精度损失仅为0.42%",
-  "kind": "分析研究"
+  "task": "提升视觉语言模型测试时提示调优的校准性",
+  "core": "FPP通过在测试时提示调优前将提示初始化到损失曲面更平坦的区域，使提示在适应过程中更倾向于收敛至平坦极小值",
+  "gain": "在Tab.1中，FPP在ECE和SCE指标上显著优于基线方法，准确率仅下降0.42%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we reveal that these regularization strategies implicitly encourage optimization toward flatter minima, and that the sharpness of the loss landscape around adapted prompts is a key factor governing calibration quality."
@@ -57,35 +57,39 @@
  },
  "aid": "2604.27715",
  "story": {
-  "task": "视觉语言模型适应性优化",
-  "what": "新的预训练框架FPP，用于改进视觉语言模型的测试时间提示调整",
-  "claim": "作者认为，通过在损失景观的平坦区域初始化提示，可以改善模型的预测置信度",
-  "prior": "前人通常通过引入额外的正则化项来改进提示调整的校准，但通常会降低性能",
-  "gap": "前人的正则化策略导致提示调整趋向于平坦的损失景观区域，但这种优化策略对提示的校准效果影响尚不清楚",
-  "kind": "分析研究",
-  "hook": "无需额外数据和计算成本的简单框架显著改善校准和性能",
+  "task": "提升视觉语言模型测试时提示调优的校准性",
+  "what": "FPP通过在测试时提示调优前将提示初始化到损失曲面更平坦的区域，使提示在适应过程中更倾向于收敛至平坦极小值",
+  "claim": "作者认为提示调优中校准质量的关键在于损失曲面的平坦度，而非额外的正则化项",
+  "prior": "前人通过在提示调优中加入熵最小化损失或文本特征分散正则项来提升校准，但这些方法会以性能下降为代价",
+  "gap": "现有正则化策略虽提升校准，却导致准确率下降，且其作用机制不明；本文发现正则化隐式引导提示走向平坦极小值，从而揭示了校准与性能之间的权衡本质",
+  "kind": "新方法",
+  "hook": "校准源于平坦初始化，非正则化",
   "how": [
    {
-    "h": "初始化",
-    "d": "在损失景观的平坦区域初始化提示，无需额外资源"
+    "h": "初始化提示",
+    "d": "在测试时提示调优前，将提示初始化到损失曲面平坦区域，而非固定预设提示，以确保初始点具有更好的泛化潜力"
    },
    {
-    "h": "替换初始化",
-    "d": "简单替换现有TPT框架中的初始化，无需修改其他组件，即可改善校准和性能"
+    "h": "损失曲面分析",
+    "d": "通过分析提示在损失曲面上的梯度变化，验证初始化点的平坦性对后续优化路径的影响，从而建立平坦区域与校准之间的关联"
+   },
+   {
+    "h": "提示更新",
+    "d": "在测试样本上执行单步更新，利用初始化的平坦提示作为起点，观察其在适应过程中的输出分布变化和置信度稳定性"
    }
   ],
   "proof": [
    {
-    "h": "SAM方法",
-    "d": "SAM方法未能显著减少损失景观的尖锐度，但FPP方法显著改善了校准和性能"
+    "h": "Tab.1",
+    "d": "在Tab.1中，FPP在ECE和SCE指标上显著优于基线方法，准确率仅下降0.42%，说明校准提升与性能损失之间达到良好平衡"
    },
    {
-    "h": "SCE指标",
-    "d": "FPP方法在SCE指标上优于基准方法，且精度损失仅为0.42%"
+    "h": "Tab.7",
+    "d": "SAM类方法虽降低校准误差，但准确率明显下降，表明正则化策略会牺牲性能，而FPP在不牺牲性能前提下提升校准"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models such as CLIP have recently achieved remarkable zero-shot performance across a wide range of downstream tasks. In these models, textual input templates play a crucial role in determining performance, motivating recent advances in prompt tuning methods that optimize prompt templates in a few-shot manner. However, these approaches often face limitations in real-world applications, as they cannot directly adapt to distribution shifts in target tasks. To address this limitation, test-time prompt tuning (TPT) introduces an entropy minimization (EM) loss that enables prompt adaptation without requiring labeled data, inspiring extensive subsequent research.",

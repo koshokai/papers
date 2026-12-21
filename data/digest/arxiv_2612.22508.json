@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "零样本跨模态迁移",
-  "core": "让文本模型在没有训练的情况下，通过视觉模型的隐藏状态来回答从未见过的图像问题",
-  "gain": "在 59 个验证图像上，零样本转移达到 39.0% Top-1 准确率，超过随机旋转的控制组",
-  "kind": "分析研究"
+  "core": "通过一个旋转和缩放因子，将视觉语言模型的隐藏状态映射到文本-only模型中，使其在未见过图像的情况下回答图像相关问题",
+  "gain": "Top-1准确率达到39.0%，显著高于随机旋转和灰度控制（均低于7%），说明视觉向量注入有效触发了文本模型的常识回忆",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we ask a simpler question: can a text-only LLM answer a question about an image it never saw, using hidden states from a vision-language model (VLM) of another family?"
@@ -70,30 +70,38 @@
  "aid": "2612.22508",
  "story": {
   "task": "零样本跨模态迁移",
-  "what": "让文本模型在没有训练的情况下，通过视觉模型的隐藏状态来回答从未见过的图像问题",
-  "claim": "作者认为文本模型可以利用视觉模型的隐藏状态来回答从未见过的图像问题",
-  "prior": "前人通常使用简单的线性映射，让一个模型使用另一个模型的隐藏状态来回忆事实",
-  "gap": "前人方法仅适用于英文文本，且未测试图像输入",
-  "kind": "分析研究",
-  "hook": "文本模型能利用视觉模型的隐藏状态回答从未见过的图像问题",
+  "what": "通过一个旋转和缩放因子，将视觉语言模型的隐藏状态映射到文本-only模型中，使其在未见过图像的情况下回答图像相关问题",
+  "claim": "作者认为，不同家族的语言模型在内部表征上存在可对齐的结构，即使未训练，视觉模型的隐藏状态也能触发文本模型的常识性事实回忆",
+  "prior": "Cheng等人使用Plato's Key在英文文本上验证了跨模型隐藏状态迁移；Liang等人发现图像与文本向量在潜空间中存在偏移，但未验证是否能通过校正实现跨模型事实召回",
+  "gap": "前人仅在文本模态间或同一模型内部验证了隐藏状态对齐，未探索将视觉模型的隐藏状态直接用于不同家族的文本-only模型进行零样本事实推理，且缺乏对跨模态对齐有效性的系统验证",
+  "kind": "新方法",
+  "hook": "视觉向量可唤醒文本模型记忆",
   "how": [
    {
-    "h": "旋转",
-    "d": "使用一个正交旋转矩阵 R 来对齐两个模型的隐藏状态"
+    "h": "对齐训练",
+    "d": "使用825条纯英文文本事实，在两个模型的对应层记录隐藏状态，通过正交Procrustes方法计算一个旋转矩阵R和全局缩放因子s，实现两个向量空间的纯旋转对齐"
    },
    {
-    "h": "缩放",
-    "d": "使用一个全局缩放因子 s 来调整隐藏状态的大小"
+    "h": "映射注入",
+    "d": "在测试时，将视觉语言模型提取的视觉向量经过旋转和缩放后，直接注入到冻结的文本-only模型的输入中，使其基于该向量进行事实推理"
    }
   ],
   "proof": [
    {
     "h": "Gemma-2-9B-it",
-    "d": "在 59 个验证图像上，零样本转移达到 39.0% Top-1 准确率，超过随机旋转的控制组"
+    "d": "Top-1准确率达到39.0%，显著高于随机旋转和灰度控制（均低于7%），说明视觉向量注入有效触发了文本模型的常识回忆"
+   },
+   {
+    "h": "Gemma-4-E4B-it",
+    "d": "在去除视觉到文本的恒定偏移后，准确率提升至42.4%，且首次token精确匹配达15.3%，表明模型间表征偏移是性能瓶颈"
+   },
+   {
+    "h": "Llama-3.1-8B-Instruct",
+    "d": "在探索性实验中达到30.5%准确率，且在与随机图像对比中胜出，说明跨家族迁移在特定条件下具备可行性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Models trained on images and models trained on text often organize nearby concepts in similar ways, an idea known as the Platonic Representation Hypothesis (Huh et al., 2024). Measuring similarity with scores like CKA does not tell us if a visual vector from one model can actually make a separate text-only model recall a fact. Cheng et al. (2026) tested this kind of transfer on English text with Plato’s Key: one rotation and one scale factor let a frozen LLM read factual keys from another LLM. However, they did not test whether the same map works when the input is an image.",

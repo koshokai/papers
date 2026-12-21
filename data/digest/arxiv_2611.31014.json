@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医疗影像诊断",
-  "core": "联合审计，测量人口统计编码、诊断公平差距和患者级别MIA脆弱性",
-  "gain": "所有72个CheXpert关联等价于零，NIH ChestX-ray14上只有年龄相关的诊断差距失败",
+  "task": "医疗胸片基础模型的公平性与隐私性审计",
+  "core": "对BiomedCLIP、DINOv2和RAD-DINO嵌入表示进行联合审计，测量其人口学编码、诊断公平性差距和成员推断漏洞，发现三者无显著关联",
+  "gain": "所有72个关联的公平性差距均等价于零，表明人口学编码与诊断偏见无统计关联",
   "kind": "分析研究"
  },
  "about": {
@@ -87,39 +87,47 @@
  ],
  "aid": "2611.31014",
  "story": {
-  "task": "医疗影像诊断",
-  "what": "联合审计，测量人口统计编码、诊断公平差距和患者级别MIA脆弱性",
-  "claim": "作者认为人口统计编码与诊断公平差距和患者级别MIA脆弱性不相关",
-  "prior": "前人通常通过训练模型来获取诊断信息，同时编码人口统计信息",
-  "gap": "前人通常将人口统计编码视为诊断公平差距和患者级别MIA脆弱性的统一问题，但本文发现它们不相关",
+  "task": "医疗胸片基础模型的公平性与隐私性审计",
+  "what": "对BiomedCLIP、DINOv2和RAD-DINO嵌入表示进行联合审计，测量其人口学编码、诊断公平性差距和成员推断漏洞，发现三者无显著关联",
+  "claim": "作者认为人口学编码强度与患者级成员推断风险之间并无内在关联，二者不共享同一因果路径",
+  "prior": "前人将人口学编码视为公平性与隐私泄露的共同根源，认为编码属性会同时导致偏见预测和隐私暴露",
+  "gap": "前人假设人口学信息编码会同时引发公平性偏差和隐私泄露，但缺乏实证验证三者是否真正对齐，本文通过统一审计揭示了其解耦关系",
   "kind": "分析研究",
-  "hook": "人口统计编码与隐私和公平差距不相关",
+  "hook": "编码不等于泄露，公平与隐私可解耦",
   "how": [
    {
-    "h": "训练线性或MLP头",
-    "d": "使用200个线性或MLP头，每个头在冻结的BiomedCLIP、DINOv2和RAD-DINO嵌入上训练，使用三个种子"
+    "h": "数据采样",
+    "d": "从CheXpert-small和NIH ChestX-ray14中各采样15000名患者，按患者层级划分训练集、验证集和测试集，年龄按四分组处理"
    },
    {
-    "h": "审计嵌入",
-    "d": "在CheXpert和NIH ChestX-ray14上审计这些头，使用3000个测试样本"
+    "h": "模型训练",
+    "d": "在冻结的BiomedCLIP、DINOv2和RAD-DINO嵌入上训练200个线性或MLP头，每个配置使用三个随机种子"
    },
    {
-    "h": "线性概念擦除",
-    "d": "通过擦除线性可解的人口统计信息，验证隐私与公平差距的分离"
+    "h": "多维度审计",
+    "d": "同时评估人口学编码强度、诊断公平性差距和成员推断漏洞，采用等价性检验而非p值判断统计显著性"
+   },
+   {
+    "h": "概念擦除",
+    "d": "通过线性概念擦除移除可线性解码的人口学信息，观察隐私泄露与公平性差距的变化"
    }
   ],
   "proof": [
    {
     "h": "CheXpert",
-    "d": "所有72个CheXpert关联等价于零，NIH ChestX-ray14上只有年龄相关的诊断差距失败，所有年龄完全训练的MLP运行都为负"
+    "d": "所有72个关联的公平性差距均等价于零，表明人口学编码与诊断偏见无统计关联"
+   },
+   {
+    "h": "NIH ChestX-ray14",
+    "d": "仅六个全训练MLP模型在年龄上出现负向偏差，其余均等价于零，说明编码与公平性无系统性关联"
    },
    {
     "h": "RAD-DINO",
-    "d": "线性头的MIA AUC为0.694，30个轮的MLP为0.907，测试性能相似"
+    "d": "线性头的成员推断AUC为0.694，30轮MLP头为0.907，表明泄露程度受模型容量和训练长度影响，而非人口学编码"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Foundation models are becoming the default starting point for medical imaging, and they raise two concerns for clinical use. The first concern is fairness. Chest X-ray classifiers underdiagnose under-served patient groups. Image representations also encode protected attributes such as sex, age and self-reported race, and race in particular cannot be read from the image by clinicians. The second concern is privacy. Membership inference attacks (MIAs) can reveal whether a patient’s record was used for training. A recent large-scale audit showed that this risk is unevenly distributed across patients and grows with model capacity.",

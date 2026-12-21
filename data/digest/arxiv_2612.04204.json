@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多对象视频中的方向估计",
-  "core": "CORO-V模型联合利用场景上下文和时间旋转同步，估计视频中所有对象的方向",
-  "gain": "在2154个视频上，CORO-V的CMed降低11.6°，CAcc@15提高17.1点，优于所有基线",
+  "task": "多物体视频方向估计",
+  "core": "CORO-V 从单帧共享编码中解码所有物体的朝向，并利用场景上下文和时间间相对旋转信息联合推断每个物体的朝向，将独立估计改为全局一致性建模",
+  "gain": "在CORO-Bench上，CORO-V将一致中位误差降低11.6°，一致准确率提升17.1点，显著优于基线模型",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,47 @@
  },
  "aid": "2612.04204",
  "story": {
-  "task": "多对象视频中的方向估计",
-  "what": "CORO-V模型联合利用场景上下文和时间旋转同步，估计视频中所有对象的方向",
-  "claim": "作者认为CORO-V解决了多对象视频中方向估计的挑战，提供了一种联合处理的方法",
-  "prior": "现有方法如Orient Anything和OriAny.V2仅考虑单个对象的视图，不利用场景上下文和时间旋转信息",
-  "gap": "现有方法无法同时处理视频中所有对象的方向变化，CORO-V通过共享编码和时序推理解决了这一问题",
+  "task": "多物体视频方向估计",
+  "what": "CORO-V 从单帧共享编码中解码所有物体的朝向，并利用场景上下文和时间间相对旋转信息联合推断每个物体的朝向，将独立估计改为全局一致性建模",
+  "claim": "作者认为物体朝向的不确定性并非源于单个视角，而是由周围场景和其他物体的视觉线索以及时间上的旋转变化共同决定",
+  "prior": "Orient Anything 从单个物体裁剪中估计朝向，Orient Anything V2 在此基础上仅利用两个视角的相对旋转信息",
+  "gap": "前人方法孤立处理每个物体，忽略场景上下文和时间变化的旋转约束，导致朝向估计缺乏一致性与物理合理性",
   "kind": "新方法",
-  "hook": "联合场景上下文与时间旋转同步",
+  "hook": "场景与时间共同决定朝向",
   "how": [
    {
     "h": "共享编码",
-    "d": "使用VGGT- Omega编码共享所有帧中的信息"
+    "d": "对每帧进行共享 VGGT-Omega 编码，所有物体的朝向从同一帧表示中联合解码，共享场景上下文信息"
    },
    {
-    "h": "时序推理",
-    "d": "通过训练模型预测每个对象在不同帧之间的旋转"
+    "h": "全局推理",
+    "d": "通过训练模型从其他物体和场景中推断目标物体的朝向，实现多物体间的相互约束与一致性"
    },
    {
-    "h": "选择一致方向",
-    "d": "选择符合预测旋转的最一致方向"
+    "h": "旋转对齐",
+    "d": "预测物体在相邻帧间的相对旋转，通过3D点对齐监督其旋转变化，确保朝向在时间上平滑且一致"
+   },
+   {
+    "h": "一致性选择",
+    "d": "沿每个轨迹选择与旋转预测一致的朝向，过滤掉与时间变化矛盾的估计结果，提升整体一致性"
    }
   ],
   "proof": [
    {
     "h": "CORO-Bench",
-    "d": "在2154个视频上，CORO-V的CMed降低11.6°，CAcc@15提高17.1点，优于所有基线"
+    "d": "在CORO-Bench上，CORO-V将一致中位误差降低11.6°，一致准确率提升17.1点，显著优于基线模型"
    },
    {
     "h": "CORO-58K",
-    "d": "在58300个视频上，CORO-V的CMed降低11.6°，CAcc@15提高17.1点，优于所有基线"
+    "d": "在训练集CORO-58K上，所有基线模型性能提升，但CORO-V仍保持领先，说明其对场景和时间线索的建模更有效"
+   },
+   {
+    "h": "下游任务",
+    "d": "在三个冻结视觉语言模型中，CORO-V提供的朝向信息使空间推理能力平均提升11.5点，验证其对下游任务的增强作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Estimating the orientation of objects is fundamental to how visual systems reason about and interact with the physical world. Knowing which direction an object faces informs AR/VR content placement, embodied navigation and interaction, robotic manipulation, egocentric perception, and spatial scene understanding. Most of these systems observe the world as a video, in which objects change orientation as they or the camera move. Video also provides more evidence than a single image: each object is seen under several views, and alongside other objects in the same scene. In this paper, we study multi-object orientation estimation in video: given an RGB video with object boxes and tracks, estimate the orientation of every object in every frame (Fig.).",

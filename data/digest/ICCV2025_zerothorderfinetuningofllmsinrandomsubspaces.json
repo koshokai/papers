@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "语言模型微调",
-  "core": "SubZero优化方法，用于高效微调大型语言模型",
-  "gain": "SubZero在各种语言模型任务中均优于MeZO，平均提升2.05%",
-  "kind": "分析研究"
+  "task": "LLM 细调",
+  "core": "随机子空间零阶优化通过低秩扰动估计梯度，将高维参数空间投影到低维子空间，降低内存消耗并提升训练性能",
+  "gain": "在FT方案中，SubZero比S-MeZO提升2.05%，比MeZO提升1.74%，说明在标准微调中性能更优且收敛更快",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we propose the random Subspace Zeroth-order (SubZero) optimization to address the challenges posed by LLMs’ high dimensionality."
@@ -59,39 +59,43 @@
  ],
  "aid": "2410.08989",
  "story": {
-  "task": "语言模型微调",
-  "what": "SubZero优化方法，用于高效微调大型语言模型",
-  "claim": "作者认为SubZero能有效减少大型语言模型微调的内存消耗",
-  "prior": "使用FO优化器如SGD或Adam进行微调，存在内存和计算瓶颈",
-  "gap": "FO优化器的梯度估计方差随模型参数数量线性增加，对大型语言模型不适用",
-  "kind": "分析研究",
-  "hook": "SubZero高效微调大型语言模型，内存消耗接近推理",
+  "task": "LLM 细调",
+  "what": "随机子空间零阶优化通过低秩扰动估计梯度，将高维参数空间投影到低维子空间，降低内存消耗并提升训练性能",
+  "claim": "作者认为高维参数空间中梯度估计的方差主要源于参数维度的线性增长，而非优化过程本身的设计缺陷",
+  "prior": "MeZO 使用有限差分法仅通过前向传播估计梯度，但其梯度方差随模型参数数量线性增长，导致训练不稳定",
+  "gap": "传统零阶方法因参数维度过高导致梯度估计方差过大，影响收敛速度和最终性能，无法有效适配大模型训练需求",
+  "kind": "新方法",
+  "hook": "低维子空间降方差",
   "how": [
    {
-    "h": "初始化",
-    "d": "随机初始化模型参数"
+    "h": "构建低秩扰动",
+    "d": "在LLM参数空间中引入低秩矩阵扰动，随机选择子空间方向，使梯度估计在低维子空间内完成，降低计算复杂度"
    },
    {
-    "h": "梯度估计",
-    "d": "使用低秩扰动进行梯度估计"
+    "h": "子空间梯度估计",
+    "d": "通过前向传播计算扰动前后损失差，利用差分法在随机子空间中估计梯度方向，避免全参数更新"
    },
    {
-    "h": "优化器",
-    "d": "结合SGD进行优化"
+    "h": "与SGD结合优化",
+    "d": "将子空间估计的梯度与SGD更新规则融合，利用SGD的稳定性提升整体收敛性，同时保持零阶方法的内存效率"
    }
   ],
   "proof": [
    {
-    "h": "FT",
-    "d": "SubZero在各种语言模型任务中均优于MeZO，平均提升2.05%"
+    "h": "FT方案",
+    "d": "在FT方案中，SubZero比S-MeZO提升2.05%，比MeZO提升1.74%，说明在标准微调中性能更优且收敛更快"
    },
    {
-    "h": "LoRA",
-    "d": "SubZero在非不同步目标上优于MeZO，平均提升1.74%"
+    "h": "LoRA方案",
+    "d": "在LoRA方案中，SubZero比S-MeZO提升1.74%，比MeZO提升4.90%，表明在低秩适配下显著优于传统方法"
+   },
+   {
+    "h": "非可微目标",
+    "d": "在非可微目标任务中，SubZero持续优于MeZO，证明其能有效处理非连续优化场景"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Language Models (LLMs), such as the GPT and LLaMA series, have recently demonstrated impressive capabilities in natural language processing tasks and beyond. These models utilize deep learning, particularly the transformer architecture, to learn complex patterns in language data. However, LLMs can struggle with specialized tasks that require domain-specific knowledge. Fine-tuning presents an effective solution by slightly adjusting pre-trained LLMs with domain data, enabling them to adapt to specific tasks more effectively.",

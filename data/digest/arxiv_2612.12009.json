@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶视觉语言行动模型",
-  "core": "GlanceDrive框架，加速驾驶VLAs的计算成本",
-  "gain": "平均计算延迟降低9.3-10.1倍，保持驾驶质量",
-  "kind": "分析研究"
+  "task": "实时视觉-语言-动作决策",
+  "core": "GlanceDrive通过增量编码场景变化生成delta tokens，结合动态 gaze policy 选择读取方式，并在单次前向传播中并行评分候选决策，将推理过程从逐token生成变为一过式决策",
+  "gain": "在PhysicalAI-AV上，GlanceDrive-dynamic相较原模型平均计算延迟降低9.3-10.1倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "To overcome these limitations, we propose GlanceDrive, an acceleration framework for driving VLAs with three parts."
@@ -69,35 +69,43 @@
  },
  "aid": "2612.12009",
  "story": {
-  "task": "自动驾驶视觉语言行动模型",
-  "what": "GlanceDrive框架，加速驾驶VLAs的计算成本",
-  "claim": "作者认为GlanceDrive显著降低了驾驶VLAs的计算延迟",
-  "prior": "FlashDrive通过剪枝量化降低每个推理的成本；AutoVLA和BLUE决定何时推理；Flex压缩所有摄像头帧为少量学习的场景标记",
-  "gap": "当前VLAs在每帧都读取所有摄像头图像并写推理标记，导致计算延迟和车辆响应时间不匹配",
-  "kind": "分析研究",
-  "hook": "实时决策加速，每帧只需一次推理",
+  "task": "实时视觉-语言-动作决策",
+  "what": "GlanceDrive通过增量编码场景变化生成delta tokens，结合动态 gaze policy 选择读取方式，并在单次前向传播中并行评分候选决策，将推理过程从逐token生成变为一过式决策",
+  "claim": "作者认为驾驶场景中大多数帧变化微小，持续全帧读取和逐token推理是冗余的，真正关键的是在动态变化中快速感知增量并即时决策",
+  "prior": "FlashDrive通过token剪枝和量化降低计算成本，AutoVLA和BLUE设计了推理时机决策，Flex将多摄像头帧压缩为少量场景token，但均需在每帧固定节奏下运行模型并逐token生成推理",
+  "gap": "前人方法在每帧都读取完整视觉输入且逐token推理，导致高延迟；同时在封闭环路中评估时忽略推理延迟对车辆状态的影响，无法反映真实实时性能",
+  "kind": "新方法",
+  "hook": "增量感知，一过决策",
   "how": [
    {
-    "h": "Look",
-    "d": "读取所有摄像头图像"
+    "h": "Glance编码",
+    "d": "使用小规模编码器提取自上一帧以来的视觉变化，生成紧凑的delta tokens，作为当前帧的增量输入，替代完整图像读取"
    },
    {
-    "h": "Glance",
-    "d": "读取场景变化的摘要标记"
+    "h": "Gaze策略",
+    "d": "动态策略在每个时间步选择读取全部帧（Look）、仅读取变化部分（Glance）或维持原轨迹（Hold），根据场景变化程度决定信息获取方式"
    },
    {
-    "h": "Hold",
-    "d": "继续遵循当前计划"
+    "h": "One-Pass Decide",
+    "d": "在单次前向传播中并行评估所有候选决策短语，直接从缓存表示中生成计划，避免逐token生成推理过程"
    }
   ],
   "proof": [
    {
+    "h": "PhysicalAI-AV",
+    "d": "在PhysicalAI-AV上，GlanceDrive-dynamic相较原模型平均计算延迟降低9.3-10.1倍，minADE1和minADE6分别改善4cm和1cm"
+   },
+   {
+    "h": "nuReasoning",
+    "d": "在nuReasoning上，GlanceDrive在Alpamayo 1.5上NPS达70.72，优于原模型68.55和FlashDrive 66.52，尤其在HL"
+   },
+   {
     "h": "AlpaSim",
-    "d": "平均计算延迟降低9.3-10.1倍，保持驾驶质量"
+    "d": "在真实时间AlpaSim中，GlanceDrive保持与标准评估相当的驾驶质量，而慢速基线因推理延迟导致性能退化，说明其在动态场景中更稳定可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "VLA models are emerging as a promising approach to end-to-end autonomous driving. Their strong visual understanding helps them interpret complex and long-tail scenes, and their reasoning lets them state a driving decision before they predict a trajectory. The same two abilities, however, make them computationally expensive, which challenges their deployment in real time. While the model reads its observations and writes its reasoning, the vehicle advances, surrounding traffic moves, and new hazards can emerge. Hence, a plan that fits the scene when the computation begins may be outdated once it is ready. This creates a fundamental challenge for driving VLAs: the computation used to make a better decision also delays the vehicle’s response to a changing scene.",

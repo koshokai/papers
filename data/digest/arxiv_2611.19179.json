@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多视图规划",
-  "core": "基于Blocksworld的BW-PO基准，用于评估多视图规划在遮挡诱导部分观察下的性能",
-  "gain": "在深度模糊和场景密度下，VLM-as-perceiver的计划成功率从1%提高到97%，表明瓶颈在于视图融合而非局部提取",
+  "task": "多视角规划中的感知隔离",
+  "core": "BW-PO基准通过控制深度模糊和场景复杂度，评估多视角下视觉语言模型在部分可观测环境中的表现；VLM-as-perceiver将视觉语言模型限制在局部感知，将跨视角证据融合与计划生成交由外部求解器完成",
+  "gain": "在Gemma-4-31B上，计划成功率从1%提升至97%，Qwen3.5-122B-A10B从0%提升至95%",
   "kind": "分析研究"
  },
  "about": {
@@ -78,35 +78,39 @@
  },
  "aid": "2611.19179",
  "story": {
-  "task": "多视图规划",
-  "what": "基于Blocksworld的BW-PO基准，用于评估多视图规划在遮挡诱导部分观察下的性能",
-  "claim": "作者认为，当前的视觉规划模型在遮挡诱导部分观察下存在深度模糊和场景密度下的视觉提取不完整两个瓶颈",
-  "prior": "传统方法将视觉规划视为感知、状态估计和动作生成的结合，导致错误难以定位",
-  "gap": "当前模型在深度模糊和场景密度下表现不佳，无法准确提取对象、状态和关系",
+  "task": "多视角规划中的感知隔离",
+  "what": "BW-PO基准通过控制深度模糊和场景复杂度，评估多视角下视觉语言模型在部分可观测环境中的表现；VLM-as-perceiver将视觉语言模型限制在局部感知，将跨视角证据融合与计划生成交由外部求解器完成",
+  "claim": "作者认为多视角规划中的核心瓶颈并非局部感知准确性，而是跨视角证据融合的鲁棒性，而非视觉语言模型本身对物体和关系的提取能力",
+  "prior": "前人将视觉语言模型作为规划器或形式化器，要求其同时完成感知、状态估计和动作生成，或直接输出形式化表示交由经典规划器求解",
+  "gap": "现有方法在多视角下无法有效处理深度模糊和场景密度增长带来的跨视角证据冲突，导致感知与融合过程相互纠缠，难以定位错误来源",
   "kind": "分析研究",
-  "hook": "分离局部视觉提取和跨视图证据融合",
+  "hook": "感知是瓶颈，融合才是关键",
   "how": [
    {
-    "h": "VLM-as-planner",
-    "d": "接收对象集和动作集，处理感知、视图融合和搜索整个管道"
+    "h": "构建基准",
+    "d": "基于Blocksworld领域设计BW-PO，引入深度模糊和物体数量增长两个维度，控制环境部分可观测性，形成可量化评估的挑战子集"
    },
    {
-    "h": "VLM-as-formalizer",
-    "d": "接收谓词词汇，每次处理一个状态，将两个视图转换为符号状态，由Fast Downward解决"
+    "h": "分离角色",
+    "d": "VLM-as-perceiver仅负责从单视角提取局部视觉信息，不参与跨视角证据融合或计划生成，将复杂任务交由外部求解器处理"
    },
    {
-    "h": "VLM-as-perceiver",
-    "d": "仅接收对象集，处理感知和视图融合"
+    "h": "解耦流程",
+    "d": "将视觉语言模型的职责明确限定在感知阶段，避免其在状态估计和搜索中引入错误，从而暴露融合与提取的独立瓶颈"
    }
   ],
   "proof": [
    {
     "h": "BW-PO",
-    "d": "在深度模糊和场景密度下，VLM-as-perceiver的计划成功率从1%提高到97%，表明瓶颈在于视图融合而非局部提取"
+    "d": "在Gemma-4-31B上，计划成功率从1%提升至97%，Qwen3.5-122B-A10B从0%提升至95%，Gemini-3.1-Pro从3%提升至84%"
+   },
+   {
+    "h": "深度模糊",
+    "d": "VLM-as-perceiver在深度模糊场景下选择正确视角的准确率接近完美，说明跨视角融合是主要瓶颈而非局部感知"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In visual planning, vision-language models (VLMs) must jointly perform perception, state estimation, and action generation. This entanglement makes errors difficult to localize and the resulting plans are often plausible but inconsistent with environment dynamics. An alternative is to use these models as formalizers, translating observations into formal representations, such as the Planning Domain Definition Language (PDDL), which classical planners can then solve deterministically.",

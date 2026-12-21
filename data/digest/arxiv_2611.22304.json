@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多语言模型通信",
-  "core": "跨模态状态KV注入方法，用于多语言模型系统中的视频理解",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "多模态大模型间通信",
+  "core": "Cross-Modal StateKV Injection通过在文本token位置注入视觉上下文的KV状态，将互补视频帧信息传递给载体模型，不扩展载体KV缓存长度",
+  "gain": "短视频准确率不变，中视频准确率下降，长视频准确率提升至42.44%，说明在长时序任务中注入视觉状态有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study Cross-Modal StateKV Injection, a provider–carrier framework that communicates through key–value (KV) states at the text-token positions that follow the visual input."
@@ -74,39 +74,39 @@
  },
  "aid": "2611.22304",
  "story": {
-  "task": "多语言模型通信",
-  "what": "跨模态状态KV注入方法，用于多语言模型系统中的视频理解",
-  "claim": "作者认为跨模态状态KV注入方法能有效减少通信延迟，同时保持模型的推理性能",
-  "prior": "前人通常通过文本通信来传递视频观察结果，但引入了中间生成步骤，可能会遗漏后续推理所需的某些信息",
-  "gap": "前人的方法在处理长视频时推理性能下降，而跨模态状态KV注入方法能够保留长视频的推理性能",
-  "kind": "分析研究",
-  "hook": "跨模态状态KV注入方法在长视频推理中保持性能",
+  "task": "多模态大模型间通信",
+  "what": "Cross-Modal StateKV Injection通过在文本token位置注入视觉上下文的KV状态，将互补视频帧信息传递给载体模型，不扩展载体KV缓存长度",
+  "claim": "作者认为视觉上下文信息应以状态形式直接嵌入文本token位置，而非通过中间文本生成传递",
+  "prior": "前人采用文本消息传递方式，在载体模型中生成中间文本，将视觉信息编码为可读文本",
+  "gap": "文本中间生成会引入信息丢失风险，且导致载体输入长度增长，而直接在文本token位置注入视觉状态可避免这一问题",
+  "kind": "新方法",
+  "hook": "视觉信息直接注入文本token，不生成中间文本",
   "how": [
    {
-    "h": "Provider",
-    "d": "Provider模型观察互补的视频帧，共享提示词关注每个模型前的视觉帧，其KV状态携带视觉上下文信息"
+    "h": "视觉观测输入",
+    "d": "载体模型观察自身视频帧，提供者模型观察互补视频帧，两者分别获取对应时间段的视觉输入"
    },
    {
-    "h": "Carrier",
-    "d": "Provider的文本段状态投影到载体表示空间，并通过门控残差更新集成到相应的载体文本帧位置，保持载体的视觉帧不变"
+    "h": "状态投影",
+    "d": "提供者模型的视觉上下文以KV状态形式投影到文本token位置，映射至载体模型的文本表示空间"
    },
    {
-    "h": "Injection",
-    "d": "注入方法保持载体KV缓存序列长度，同时保留提供者和通信模块的额外计算"
+    "h": "门控更新",
+    "d": "通过门控残差机制，将投影后的视觉状态注入对应文本token位置，仅更新文本部分，不改变视觉token"
    }
   ],
   "proof": [
    {
     "h": "MLVU",
-    "d": "在MLVU数据集上，StateKV方法与文本通信基线相比，报告的准确性略有提高，但有些类别保持不变或减少"
+    "d": "短视频准确率不变，中视频准确率下降，长视频准确率提升至42.44%，说明在长时序任务中注入视觉状态有效"
    },
    {
     "h": "Video-MME",
-    "d": "在Video-MME数据集上，StateKV方法与文本通信基线相比，报告的准确性略有提高，但有些类别保持不变或减少"
+    "d": "与纯载体推理和文本通信相比，StateKV在部分任务上表现更优，且延迟低于文本通信基线"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-LLM systems enable language models to collaborate through intermediate messages and coordinated reasoning. In video understanding, complementary observations may be distributed across temporal segments. A carrier model can reason over its own visual input while using information supplied by another model. The challenge is to communicate that additional evidence without expanding the carrier input indefinitely.",

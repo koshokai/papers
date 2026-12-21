@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体级分割",
-  "core": "无需专用解码器的MLLM分割方法SELF1E",
-  "gain": "在验证集上，SELF1E-SEG-2B达到80.4% gIoU，优于所有基准",
-  "kind": "分析研究"
+  "task": "MLLM-based",
+  "core": "SELF1E 通过保留原始分辨率的图像特征并融合来自MLLM压缩特征的残差特征，结合像素去下采样操作，直接利用单个[SEG] token生成分割掩码，无需外部掩码解码器",
+  "gain": "在RefCOCO testA上达到85.4% cIoU，优于Mask2Former等专用解码器方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "Recent segmentation methods leveraging Multi-modal Large Language Models (MLLMs) have shown reliable object-level segmentation and enhanced spatial perception."
@@ -71,39 +71,47 @@
  ],
  "aid": "2603.19026",
  "story": {
-  "task": "物体级分割",
-  "what": "无需专用解码器的MLLM分割方法SELF1E",
-  "claim": "作者认为无需外部解码器即可实现高质量分割",
-  "prior": "前人依赖于解码器生成分割掩码，或使用多个附加标记",
-  "gap": "前人方法受限于MLLM的像素重排降采样，导致分割精度降低",
-  "kind": "分析研究",
-  "hook": "无需解码器的MLLM分割",
+  "task": "MLLM-based",
+  "what": "SELF1E 通过保留原始分辨率的图像特征并融合来自MLLM压缩特征的残差特征，结合像素去下采样操作，直接利用单个[SEG] token生成分割掩码，无需外部掩码解码器",
+  "claim": "作者认为现代MLLM中因像素下采样导致的空间分辨率损失是分割精度的根本瓶颈，而这一问题可以通过保留原始分辨率并增强残差特征来克服",
+  "prior": "前人通常使用专用掩码解码器（如Segment Anything Model、Mask2Former）或引入多个[SEG] token，通过解码器生成高精度分割掩码",
+  "gap": "现有方法因依赖像素下采样导致特征空间分辨率严重下降，丢失了细粒度细节；同时引入外部解码器增加了参数量和复杂性，限制了方法的简洁性与可扩展性",
+  "kind": "新方法",
+  "hook": "单个token即可分割，无需解码器",
   "how": [
    {
-    "h": "保留原分辨率图像特征",
-    "d": "保留图像特征原始压缩分辨率，填充来自MLLM压缩特征的残差特征"
+    "h": "保留原始分辨率",
+    "d": "直接从图像编码器获取未下采样的原始图像特征，避免因像素shuffle操作造成的空间信息丢失"
    },
    {
-    "h": "像素解复排操作",
-    "d": "对带有和不带有MLLM处理的图像特征进行像素解复排操作，放大压缩特征细节"
+    "h": "提取残差特征",
+    "d": "从MLLM处理后的压缩特征中提取残差特征，用于补充原始高分辨率特征中的缺失细节"
    },
    {
-    "h": "注意力掩码设计",
-    "d": "设计双感知路径的注意力掩码，包括图像到图像和图像到分割路径"
+    "h": "融合特征并去下采样",
+    "d": "将原始高分辨率特征与残差特征融合后，分别对有和无LLM处理的特征进行像素去下采样，以放大细节并提升特征分辨率"
+   },
+   {
+    "h": "设计双路径注意力",
+    "d": "构建图像到图像和图像到分割的双感知路径，增强分割token与像素特征之间的交互，提升语义表达能力"
    }
   ],
   "proof": [
    {
-    "h": "RefCOCOg验证",
-    "d": "在验证集上，SELF1E-SEG-2B达到80.4% gIoU，优于所有基准"
+    "h": "RefCOCO testA",
+    "d": "在RefCOCO testA上达到85.4% cIoU，优于Mask2Former等专用解码器方法，说明无需解码器也能获得高精度分割"
    },
    {
-    "h": "RefCOCOg测试",
-    "d": "在测试集上，SELF1E-SEG-2B达到81.0% gIoU，优于所有基准"
+    "h": "RefCOCOg test",
+    "d": "在RefCOCOg测试集上达到81.0% cIoU，比UFO-8B(ft)等零样本方法提升2.2%，证明方法在复杂场景下具备更强鲁棒性"
+   },
+   {
+    "h": "RefCOCO val",
+    "d": "在RefCOCOg验证集上达到80.4% cIoU，表明在零样本设置下仍能保持稳定且领先的性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "With the rapid development of deep learning, especially the Large Language Models (LLMs) and Multi-modal Large Language Models (MLLMs), the vision understanding evolves from classification of limited categories to more generalized and precise component explanations. Recently, several pioneering works integrate specialist mask decoders (e.g., Segment Anything Model, Mask2Former) into MLLMs, enabling challenging tasks like referring and reasoning segmentation. These methods typically introduce a customized [SEG] token whose embedding prompts the mask decoder to generate precise masks from image features. As shown in Fig. 1(a) and Fig. 1(b), previous works typically rely on a specialized decoder that accepts segmentation-related tokens and visual features to generate high-quality masks, utilizing the powerful capabilities of pre-trained MLLMs and mask decoders.",

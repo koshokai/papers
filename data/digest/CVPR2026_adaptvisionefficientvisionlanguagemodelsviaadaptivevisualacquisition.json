@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "AdaptVision通过主动获取视觉信息，减少视觉令牌使用，同时保持高准确率",
-  "gain": "准确率提高5.8%，仅增加7%的视觉令牌，显著减少推理时间",
+  "task": "视觉语言模型中的自适应视觉获取",
+  "core": "AdaptVision通过低分辨率图像初始处理，根据问题复杂性自主决定是否调用裁剪工具获取高分辨率关键区域，将视觉token数量动态调整至最小必要水平",
+  "gain": "在VQA-CLS上准确率从92.1%提升至97.9%，仅增加7%视觉token",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,47 @@
  },
  "aid": "2512.03794",
  "story": {
-  "task": "视觉问答",
-  "what": "AdaptVision通过主动获取视觉信息，减少视觉令牌使用，同时保持高准确率",
-  "claim": "作者认为AdaptVision能够自主确定每个样本所需的最小视觉令牌数",
-  "prior": "现有方法通过固定比率压缩视觉令牌，缺乏根据任务需求动态调整的能力",
-  "gap": "现有方法被动减少视觉令牌，无法适应不同任务需求，AdaptVision则能主动决定所需的视觉令牌数",
+  "task": "视觉语言模型中的自适应视觉获取",
+  "what": "AdaptVision通过低分辨率图像初始处理，根据问题复杂性自主决定是否调用裁剪工具获取高分辨率关键区域，将视觉token数量动态调整至最小必要水平",
+  "claim": "作者认为视觉token的使用应由模型自主判断，而非固定比例压缩，真正的效率瓶颈在于信息获取的被动性而非计算量",
+  "prior": "前人通过固定比例压缩或预设规则（如OCR任务用100%、简单任务用25%）减少视觉token，方法被动且无法根据问题动态调整",
+  "gap": "现有方法缺乏对样本具体需求的感知能力，导致在复杂视觉任务中信息不足，准确率下降；AdaptVision通过工具调用实现动态、自适应的视觉信息获取，解决了信息冗余与信息缺失的矛盾",
   "kind": "新方法",
-  "hook": "主动获取视觉信息，减少令牌使用",
+  "hook": "模型自己决定看多少",
   "how": [
    {
-    "h": "初始化",
-    "d": "处理低分辨率图像，减少视觉令牌使用"
+    "h": "初始低分辨处理",
+    "d": "输入低分辨率图像I_low，将视觉token压缩至原始图像的25%，作为初步推理基础"
    },
    {
-    "h": "决策",
-    "d": "根据问题和图像复杂度决定是否使用工具获取高分辨率图像的细节"
+    "h": "自主决策判断",
+    "d": "模型根据问题内容判断是否需要进一步获取细节，若需则触发裁剪工具调用，生成高分辨率关键区域I_crop"
    },
    {
-    "h": "训练",
-    "d": "通过强化学习框架训练，平衡准确性和效率"
+    "h": "工具调用执行",
+    "d": "通过[x1,y1,x2,y2]坐标裁剪高分辨率图像，获取关键视觉区域，用于后续更精细的推理与回答"
+   },
+   {
+    "h": "DTPO训练优化",
+    "d": "采用Decoupled Turn Policy Optimization算法，分别优化工具使用正确性与回答准确性，解耦学习目标以提升整体性能"
    }
   ],
   "proof": [
    {
+    "h": "VQA-CLS",
+    "d": "在VQA-CLS上准确率从92.1%提升至97.9%，仅增加7%视觉token，证明模型能有效识别复杂问题并动态获取关键信息"
+   },
+   {
     "h": "MathVerse",
-    "d": "准确率提高5.8%，仅增加7%的视觉令牌，显著减少推理时间"
+    "d": "在MathVerse中频繁调用裁剪工具，说明模型对需要细粒度视觉信息的任务有明确感知，显著提升回答正确性"
    },
    {
     "h": "ChartQA",
-    "d": "频繁使用工具获取细节，提高复杂视觉任务的准确性"
+    "d": "相比下采样模型，AdaptVision在ChartQA上避免了因信息不足导致的错误，验证了动态获取机制的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recently, Vision-Language Models (VLMs) have achieved significant breakthroughs in general visual question answering (VQA) and diverse practical applications by projecting and adapting visual tokens into large language model (LLM) space. However, the promising performance of VLMs largely relies on the large amount of vision tokens, inevitably introducing a huge memory and computational overhead when compared to LLMs, particularly for high-resolution images. For instance, a 2048×1024 image yields 2,678 vision tokens in Qwen2.5-VL. Therefore, it is crucial to avoid the excessive consumption of visual tokens.",

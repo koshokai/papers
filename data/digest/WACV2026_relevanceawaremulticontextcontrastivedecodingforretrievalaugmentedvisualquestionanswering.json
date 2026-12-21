@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "RMCD方法，通过对比多个相关上下文，提高RAG模型的生成质量",
-  "gain": "RMCD比SCD提高13.1分，RMCD优于BLIP-2 + RAG",
+  "task": "视觉问答检索增强",
+  "core": "RMCD通过对比多个上下文的 relevancy 来加权融合每个上下文的生成输出，将相关上下文的贡献放大，抑制无关上下文的干扰",
+  "gain": "在InfoSeek上达到22.9的准确率，比无检索生成提升13.1点，说明RMCD有效利用了相关上下文",
   "kind": "新方法"
  },
  "about": {
@@ -66,39 +66,47 @@
  },
  "aid": "2602.06050",
  "story": {
-  "task": "视觉问答",
-  "what": "RMCD方法，通过对比多个相关上下文，提高RAG模型的生成质量",
-  "claim": "作者认为RMCD能有效整合多个相关上下文信息，同时抑制无关上下文的影响",
-  "prior": "前人通常采用单一上下文或多个上下文的生成方法，但未能充分利用相关上下文信息，且容易受到无关上下文的干扰",
-  "gap": "前人方法未能充分考虑上下文的相关性，导致生成质量不高",
+  "task": "视觉问答检索增强",
+  "what": "RMCD通过对比多个上下文的 relevancy 来加权融合每个上下文的生成输出，将相关上下文的贡献放大，抑制无关上下文的干扰",
+  "claim": "作者认为，现有解码方法未能区分上下文的相关性，导致既无法有效利用相关信息，又受无关信息的负面影响",
+  "prior": "前人采用单上下文解码或简单多上下文拼接，无法根据上下文与问题的相关性动态调整权重",
+  "gap": "单上下文解码在检索质量差时表现急剧下降，多上下文解码则被无关上下文干扰，缺乏对相关性进行建模以实现有效信息聚合",
   "kind": "新方法",
-  "hook": "通过对比多个上下文，RMCD提高RAG模型的生成质量",
+  "hook": "用相关性代替权重，解码更聪明",
   "how": [
    {
-    "h": "对比",
-    "d": "将多个上下文的输出进行对比，权重基于上下文对问题的相关性"
+    "h": "获取上下文",
+    "d": "从知识库中检索多个上下文，每个上下文对应一个检索得分，作为后续对比的输入"
    },
    {
-    "h": "聚合",
-    "d": "通过迭代生成过程，结合多个上下文的预测结果"
+    "h": "计算相关性",
+    "d": "基于问题与每个上下文的语义匹配度，计算其相关性得分，作为权重依据"
    },
    {
-    "h": "权重",
-    "d": "每个预测结果的权重基于其对问题的相关性"
+    "h": "加权融合",
+    "d": "将每个上下文生成的logits按相关性得分加权，通过加权平均得到最终预测"
+   },
+   {
+    "h": "生成答案",
+    "d": "在迭代解码过程中，使用加权后的logits进行下一步token选择，直至生成完整答案"
    }
   ],
   "proof": [
    {
     "h": "InfoSeek",
-    "d": "RMCD比SCD提高13.1分，RMCD优于BLIP-2 + RAG"
+    "d": "在InfoSeek上达到22.9的准确率，比无检索生成提升13.1点，说明RMCD有效利用了相关上下文"
    },
    {
-    "h": "Encyclopedic-VQA",
-    "d": "RMCD比SCD提高24.5分，RMCD优于GPT-3在检索或生成阶段的方法"
+    "h": "Encyclopedic-VQA one-hop",
+    "d": "在one-hop上达到41.4的准确率，比基础RAG提升24.5点，表明其对多上下文的利用更优"
+   },
+   {
+    "h": "Encyclopedic-VQA full",
+    "d": "在full split上达到34.6的准确率，比基础RAG提升18.3点，验证了其在复杂场景下的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Despite the remarkable performance of Large Vision Language Models (LVLMs) in various vision-language tasks, including image captioning, visual question answering and more, these models often lack detailed knowledge about specific objects. Pointing out the problem, knowledge-intensive visual question answering (VQA) benchmarks have been proposed, requiring detailed knowledge about specific images. For example, a question might be, “When was this tower built?” when the Eiffel Tower is present in an image.",

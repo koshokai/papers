@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D检测",
-  "core": "LocateAnything3D，将3D检测转化为一个简短的下一步预测问题",
-  "gain": "整体平均rm AP_3D达到38.90，比基线方法高出4.52",
+  "task": "3D目标检测",
+  "core": "LocateAnything3D将3D检测转化为下一个token预测问题，通过Chain-of-Sight序列先生成2D检测结果，再逐步预测3D边界框",
+  "gain": "在Omni3D上达到49.89 AP，比之前最佳方法提升15.51，即使在给定2D检测框的基线下仍表现更优",
   "kind": "新方法"
  },
  "about": {
@@ -66,35 +66,43 @@
  },
  "aid": "2511.20648",
  "story": {
-  "task": "3D检测",
-  "what": "LocateAnything3D，将3D检测转化为一个简短的下一步预测问题",
-  "claim": "作者认为3D检测可以简化为一个自然的自回归模型学习顺序",
-  "prior": "前人通常通过任务特定的头部、封闭标签空间和精心校准的相机来实现3D检测",
-  "gap": "前人卡在3D检测缺乏通用性、组合性和指令遵循行为，而这些正是VLM的优势",
+  "task": "3D目标检测",
+  "what": "LocateAnything3D将3D检测转化为下一个token预测问题，通过Chain-of-Sight序列先生成2D检测结果，再逐步预测3D边界框",
+  "claim": "作者认为3D检测的本质是视觉推理过程，应遵循从2D定位到3D推断的自然认知顺序，而非依赖专用头或先验几何信息",
+  "prior": "现有方法依赖专用3D头或闭合标签空间，如DetAny3D+2D和OVMono3D+2D，需人工提供2D检测框或定制模块",
+  "gap": "前人方法缺乏对VLM原生能力的利用，依赖外部检测器或先验信息，无法实现开放词汇和指令跟随的3D感知",
   "kind": "新方法",
-  "hook": "将3D检测转化为自回归模型的自然顺序",
+  "hook": "3D检测是2D推理的自然延伸",
   "how": [
    {
-    "h": "CoS分解",
-    "d": "使用短序列表达2D和3D对象，遵循人类推理过程：先找到2D对象，再推断距离、大小和姿态"
+    "h": "生成2D链式推理",
+    "d": "解码器首先输出一组2D检测提案，以视觉链式思维形式呈现，确保物体在图像中的位置被准确识别"
    },
    {
-    "h": "易难课程",
-    "d": "先处理近处对象，再处理远处对象，减少早期模糊性；中心从相机位置、尺寸和旋转因子化信息，按稳定性和可学习性排序"
+    "h": "近到远排序",
+    "d": "按物体距离相机的远近顺序排列，减少早期推理中的模糊性，符合人类视角的实用性"
    },
    {
-    "h": "零样本",
-    "d": "在零样本类别上表现良好，零样本类别在5个指标中比基线方法高出0.14、5.26和4.50分"
+    "h": "分解3D属性",
+    "d": "对每个物体的3D边界框按中心点、尺寸和旋转角度分步预测，依据信息稳定性与可学习性进行结构化建模"
    }
   ],
   "proof": [
    {
-    "h": "rm AP_3D",
-    "d": "整体平均rm AP_3D达到38.90，比基线方法高出4.52"
+    "h": "Omni3D",
+    "d": "在Omni3D上达到49.89 AP，比之前最佳方法提升15.51，即使在给定2D检测框的基线下仍表现更优，说明2D定位对3D推断的引导作用关键"
+   },
+   {
+    "h": "全域评测",
+    "d": "在全部7个领域中领先，且在5个指标上优于已有方法，表明其在多场景下的泛化能力更强"
+   },
+   {
+    "h": "零样本测试",
+    "d": "在未见过的类别上实现强校准和鲁棒性，验证了模型对新物体类别的开放词汇泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have rapidly advanced open-ended perception in 2D: with a single model and a single decoding interface, they localize, describe, and reason about arbitrary image content across diverse domains You et al. (2023); Bai et al. (2025); Li et al. (2025). Yet one capability has lagged behind: general, multi-object 3D detection directly from monocular images. Existing monocular 3D detectors perform well within narrow domains, but rely on task-specific heads, closed label spaces, and carefully calibrated cameras; they do not inherit the versatility, compositionality, or instruction-following behavior that makes VLMs compelling. Recent work begins to bridge the gap by either coupling specialized 3D heads to open-vocabulary 2D detectors Zhang et al. (2025a); Yao et al. (2024a), or by prompting foundation models with auxiliary geometric inputs, but they mostly address single-object grounding or require customized modules that break the simplicity of the VLM paradigm Cho et al. (2024). In short, we still lack a VLM that can natively perceive 3D and produce reliable, multi-object 3D boxes from a single image."

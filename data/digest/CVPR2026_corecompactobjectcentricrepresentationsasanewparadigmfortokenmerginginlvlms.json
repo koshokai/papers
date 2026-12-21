@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型压缩",
-  "core": "CORE方法通过高效分割解码器生成对象掩码，作为高层次语义先验，指导视觉令牌合并为紧凑的对象级表示",
-  "gain": "在160令牌预算下，CORE方法在所有六个任务上达到最先进的或高度竞争的表现，节省了大量FLOPs和KV缓存",
+  "task": "视觉token压缩",
+  "core": "CORE利用分割解码器生成物体掩码，以语义先验指导视觉token合并，形成以物体为中心的紧凑表示，并通过质心引导排序保持空间一致性",
+  "gain": "在160-token预算下，CORE在MMB-CN上达到SOTA性能，证明了语义驱动合并对复杂场景理解的有效性",
   "kind": "新方法"
  },
  "about": {
@@ -76,39 +76,43 @@
  },
  "aid": "2511.14072",
  "story": {
-  "task": "视觉语言模型压缩",
-  "what": "CORE方法通过高效分割解码器生成对象掩码，作为高层次语义先验，指导视觉令牌合并为紧凑的对象级表示",
-  "claim": "作者认为，对象级表示能有效和高效地处理视觉语言模型",
-  "prior": "现有方法通常基于变换、相似性、注意力和查询，缺乏高层次语义理解，导致合并不充分、信息冗余或丢失",
-  "gap": "现有方法缺乏高层次语义理解，导致合并不充分、信息冗余或丢失，CORE方法通过对象级表示解决了这些问题",
+  "task": "视觉token压缩",
+  "what": "CORE利用分割解码器生成物体掩码，以语义先验指导视觉token合并，形成以物体为中心的紧凑表示，并通过质心引导排序保持空间一致性",
+  "claim": "作者认为视觉token压缩的瓶颈在于缺乏高层语义理解，单纯基于纹理或注意力的合并无法区分语义不同的物体",
+  "prior": "前人采用基于相似性、注意力分数或查询相关性的token中心压缩方法，将相似纹理或高注意力的token合并，但容易混淆语义不同的物体或丢失场景整体理解",
+  "gap": "前人方法缺乏对场景中物体的高层语义感知，导致合并后出现信息冗余或语义混淆，而CORE通过物体掩码实现了语义驱动的精准合并",
   "kind": "新方法",
-  "hook": "",
+  "hook": "以物体为中心，而非纹理或注意力",
   "how": [
    {
-    "h": "分割解码器",
-    "d": "使用ConvNeXt-L视觉编码器提取多尺度特征金字塔，用于Mask2Former解码器"
+    "h": "生成掩码",
+    "d": "使用ConvNeXt-L编码器提取多尺度特征，输入Mask2Former解码器生成每个物体的精确掩码，作为高层语义先验"
    },
    {
-    "h": "掩码生成",
-    "d": "生成对象掩码作为高层次语义先验"
+    "h": "物体合并",
+    "d": "依据掩码将视觉token按物体边界分组，每个物体对应一组token，合并为一个物体中心表示，实现语义层面的token压缩"
    },
    {
-    "h": "对象合并",
-    "d": "合并每个个体对象，随后通过中心点引导的策略排序这些合并的令牌"
+    "h": "质心排序",
+    "d": "根据物体质心位置对合并后的token进行排序，恢复原始图像中的空间结构，保留关键位置信息"
    }
   ],
   "proof": [
    {
-    "h": "MKB-CN",
-    "d": "在160令牌预算下，CORE方法在所有六个任务上达到最先进的或高度竞争的表现，节省了大量FLOPs和KV缓存"
+    "h": "MMB-CN",
+    "d": "在160-token预算下，CORE在MMB-CN上达到SOTA性能，证明了语义驱动合并对复杂场景理解的有效性"
    },
    {
     "h": "SEED-I",
-    "d": "在极端压缩下，CORE方法在仅保留2.2%的视觉令牌后，仍保持97.4%的基线性能"
+    "d": "在SEED-I数据集上，4张图像token数超出160，但CORE仍保持97.4%的基线性能，说明极端压缩下语义完整性得以保留"
+   },
+   {
+    "h": "六基准",
+    "d": "在六个权威基准上均达到SOTA或高度竞争性能，验证了CORE在多种任务下的通用性和有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "By deeply integrating visual perception with language intelligence, Large Vision-Language Models (LVLMs) represent a milestone step towards Artificial General Intelligence (AGI). However, visual tokens produced by a Vision Transformer (ViT) increase quadratically with the input image resolution. For instance, an image of size 1024×1024 pixels generates 4096 tokens with a 16×16 patch size. This large token count imposes prohibitive computational and memory costs on the downstream Large Language Models (LLMs), as the complexity of self-attention is quadratic ( O(N2)) with respect to the sequence length.",

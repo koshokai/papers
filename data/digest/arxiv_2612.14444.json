@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉自我反思",
-  "core": "Double Take 9,000个可验证感知问题的VeriPercept-9k，以及一种混合反馈SFT-Mix，用于训练一个视觉语言模型进行自我反思",
-  "gain": "单步GRPO在VeriPercept-9k上的准确率从60.3%提高到64.0%，增加了3.7个百分点",
-  "kind": "分析研究"
+  "core": "Double Take VeriPercept-9k构建了9000个可验证的视觉感知问题，涵盖九类任务；SFT-Mix将FIRE对话转化为答案优化、批评与单轮视图，模型在七个通用基准上与基线模型差距不超过1.3点",
+  "gain": "单轮GRPO使BLINK 13个子任务准确率从60.3%提升至64.0%（+3.7点，95% CI [1.6",
+  "kind": "新方法"
  },
  "about": {
   "en": "We build both for Qwen2.5-VL-7B-Instruct."
@@ -46,34 +46,46 @@
  "aid": "2612.14444",
  "story": {
   "task": "视觉自我反思",
-  "what": "Double Take 9,000个可验证感知问题的VeriPercept-9k，以及一种混合反馈SFT-Mix，用于训练一个视觉语言模型进行自我反思",
-  "claim": "作者认为视觉语言模型可以通过训练自我反思来纠正自己的错误",
-  "prior": "前人通常通过强化学习训练视觉语言模型进行自我反思，但效果不佳",
-  "gap": "前人方法在视觉感知问题上缺乏自动验证的标签，且未能有效训练答案、评价和修订步骤",
-  "kind": "分析研究",
-  "hook": "通过自动验证问题，视觉语言模型可以自我反思并提高准确性",
+  "what": "Double Take VeriPercept-9k构建了9000个可验证的视觉感知问题，涵盖九类任务；SFT-Mix将FIRE对话转化为答案优化、批评与单轮视图，模型在七个通用基准上与基线模型差距不超过1.3点",
+  "claim": "作者认为视觉模型自我修正的瓶颈在于缺乏可验证的感知问题和对批评与修正环节的独立奖励设计，而非模型本身能力不足",
+  "prior": "前人使用提示自校正，但常导致准确率不变或下降；已有RL方法多聚焦于数学或代码任务，未系统处理视觉感知中的可验证问题",
+  "gap": "现有方法缺乏可验证的感知问题和完整的自修正训练闭环，导致模型无法有效识别并修正错误；本工作通过构建可验证问题和改进RL训练策略解决了这一问题",
+  "kind": "新方法",
+  "hook": "修正不等于重写，多数改只是加标签",
   "how": [
    {
-    "h": "任务构建",
-    "d": "从八个公共数据集中重建每个任务，使用人类标注的数据作为标签"
+    "h": "构建可验证问题",
+    "d": "从八个公开数据集重建9000个单图问题，覆盖九类任务，每个问题包含一张无损PNG图像和简短任务模板，标签由人工标注提供"
    },
    {
-    "h": "标签生成",
-    "d": "标签来自PixMo-Count、SPair-71k等公共数据集的人类标注"
+    "h": "设计反馈混合策略",
+    "d": "将FIRE对话拆解为答案优化、批评和单轮视图，通过LVLM-NLF和VQA数据重新平衡，使微调模型在通用基准上与基线模型保持1.3点以内差距"
    },
    {
-    "h": "问题生成",
-    "d": "每个问题是一个无损的PNG图像，包含一个简短的任务模板"
+    "h": "单轮GRPO训练",
+    "d": "在VeriPercept-9k上对答案分支进行强化学习，通过奖励函数引导模型在单轮中生成更准确的输出，提升BLINK多子任务准确率"
+   },
+   {
+    "h": "多轮GRPO训练",
+    "d": "训练一个策略的答、评、修三步动作，使用独立奖励信号，但发现多数修正仅添加缺失的<answer>标签，未真正修复错误"
    }
   ],
   "proof": [
    {
     "h": "BLINK",
-    "d": "单步GRPO在VeriPercept-9k上的准确率从60.3%提高到64.0%，增加了3.7个百分点，95%置信区间为[1.6, 5.8]"
+    "d": "单轮GRPO使BLINK 13个子任务准确率从60.3%提升至64.0%（+3.7点，95% CI [1.6,5.8]），在训练任务类型上提升5.2点，在未训练类型上提升0.4点"
+   },
+   {
+    "h": "BLINK-解析项",
+    "d": "在基线模型输出可解析的项目上，准确率提升2.8点（p=0.014），在训练任务类型上提升3.8点（p=0.008），说明模型对已有正确结构的修正更有效"
+   },
+   {
+    "h": "Semantic Correspondence",
+    "d": "在基线无格式错误的项目上，准确率提升13.7点（名义p=0.0094），表明模型在语义对齐任务中具备显著改进潜力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A model that critiques and revises its own answers could repair its mistakes. Prompted self-correction often leaves accuracy unchanged or lowers it (Huang et al., 2024; Kamoi et al., 2024; Stechly et al., 2025), and vision–language models (VLMs) struggle to correct themselves without training (He et al., 2025; Liao et al., 2024). Reinforcement learning (RL) over the whole loop has improved self-correction on math and code (Kumar et al., 2025; Qu et al., 2024; Ma et al., 2025; Xiong et al., 2025b; Jiang et al., 2025). Doing this for visual perception needs automatically checkable problems and an RL recipe that trains the answer, critique and revision turns of one policy.",

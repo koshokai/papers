@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "世界动作建模",
-  "core": "LeanWAM通过压缩未来表示为少量标记，保留了大部分动作解码性能",
-  "gain": "在A100 GPU上预测动作块耗时25.1ms，比代表WAM快41.5倍",
-  "kind": "分析研究"
+  "core": "LeanWAM 从冻结的视频生成器中提取未来表示，将其压缩为32个预测令牌和世界令牌，通过两阶段训练将这些紧凑表示传递给轻量级策略",
+  "gain": "总成功率最高，优于所有WAM基线，比最强基线Motus和Fast-WAM平均提升3.6个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "Motivated by this finding, we introduce LeanWAM, a latent WAM that transfers video priors from a frozen video generator to a lightweight policy via two-stage training."
@@ -84,30 +84,38 @@
  "aid": "2611.31740",
  "story": {
   "task": "世界动作建模",
-  "what": "LeanWAM通过压缩未来表示为少量标记，保留了大部分动作解码性能",
-  "claim": "作者认为，动作预测中的关键信息可以被压缩为少量标记",
-  "prior": "前人通常通过预训练的视频生成器来联合预测未来观察和机器人动作",
-  "gap": "前人做法在压缩未来表示时效率低下，LeanWAM通过两阶段训练解决了这一问题",
-  "kind": "分析研究",
-  "hook": "轻量级策略通过压缩标记直接从视频中预测动作",
+  "what": "LeanWAM 从冻结的视频生成器中提取未来表示，将其压缩为32个预测令牌和世界令牌，通过两阶段训练将这些紧凑表示传递给轻量级策略",
+  "claim": "作者认为政策真正需要的未来信息可以被高度压缩，且无需保留完整视觉细节即可保留有效的动作解码能力",
+  "prior": "前人通常使用百亿参数的视频生成器进行联合训练，保留背景、纹理和外观细节，导致计算开销大且冗余",
+  "gap": "现有方法在视频生成器上训练大量参数，建模过多非控制相关细节，造成冗余计算；而直接利用预训练视频生成器的先验信息却未被有效压缩和利用",
+  "kind": "新方法",
+  "hook": "压缩未来表示，高效传递先验",
   "how": [
    {
-    "h": "未来提取器",
-    "d": "压缩观测过渡为32个预测标记"
+    "h": "提取未来表示",
+    "d": "将观测到的过渡帧编码为32个预测令牌，这些令牌与动作、RGB、语义和几何监督共同塑造，同时从生成器隐藏状态中提取紧凑的世界令牌"
    },
    {
-    "h": "第二阶段",
-    "d": "将标记和世界标记转移给轻量级策略"
+    "h": "训练轻量策略",
+    "d": "第二阶段训练轻量级策略，使其能从当前观测中预测预测令牌和世界令牌，仅该策略被部署，训练中不更新视频生成器"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在A100 GPU上预测动作块耗时25.1ms，比代表WAM快41.5倍"
+    "d": "总成功率最高，优于所有WAM基线，比最强基线Motus和Fast-WAM平均提升3.6个百分点"
+   },
+   {
+    "h": "RoboTwin~2.0",
+    "d": "在该基准上表现最优，成功率达到最高水平，验证了紧凑表示的有效性"
+   },
+   {
+    "h": "延迟测试",
+    "d": "每动作块预测延迟仅25.1ms，比代表性WAM快12.3至41.5倍，证明了模型高效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "World action models (WAMs) couple robot action learning with future prediction. Built on pretrained video generators, they bring two benefits to control: joint video-action learning provides dense supervision for anticipating scene dynamics, and video pretraining supplies spatiotemporal priors that robot demonstrations alone may not capture. This framework also supports learning from videos without action labels. However, these benefits come at a substantial cost. Many WAMs rely on billion-parameter video backbones over dense visual latents. Their representations preserve background, texture, and appearance alongside the robot and object motion needed for control. Modeling all these details increases computation without necessarily improving actions. Compact latent actions and compressed perceptual features offer alternatives, but do not use a pretrained video generator to shape their representations. They therefore do not directly benefit from the motion and interaction priors encoded in these generators, which could complement the supervision available in robot demonstrations.",

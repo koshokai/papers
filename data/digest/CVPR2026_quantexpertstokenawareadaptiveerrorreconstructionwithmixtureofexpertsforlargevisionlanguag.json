@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言模型量化",
-  "core": "Quant Experts (QE)方法，用于视觉语言模型的量化",
-  "gain": "在W4A6设置下，Qwen2VL-2B准确率提高4.01%，仅比全精度模型低4.23%",
+  "core": "Quant Experts 分为token独立和token依赖两类通道，用共享专家处理全局误差，用路由专家处理局部token相关误差，通过低秩适配器动态补偿量化偏差",
+  "gain": "在W4A6设置下，QE使Qwen2VL-2B准确率比MBQ提升4.01%，仅比全精度下降4.23%",
   "kind": "新方法"
  },
  "about": {
@@ -71,42 +71,46 @@
  "aid": "2602.24059",
  "story": {
   "task": "视觉语言模型量化",
-  "what": "Quant Experts (QE)方法，用于视觉语言模型的量化",
-  "claim": "作者认为量化时应考虑不同模态和令牌间重要通道的分布差异",
-  "prior": "现有方法主要依赖于静态识别和全局补偿敏感或异常通道",
-  "gap": "现有方法忽视了不同通道在不同输入中的分布差异，导致量化效果不佳",
+  "what": "Quant Experts 分为token独立和token依赖两类通道，用共享专家处理全局误差，用路由专家处理局部token相关误差，通过低秩适配器动态补偿量化偏差",
+  "claim": "作者认为重要通道的分布和频率在不同模态和不同token间存在显著差异，静态补偿无法适应这种动态变化",
+  "prior": "SmoothQuant和AWQ通过固定系数缩放激活与权重范围；SpQR静态识别敏感通道分配高精度；LQER和ASER使用全局低秩适配器统一重建误差",
+  "gap": "前人方法基于全局或静态通道敏感性建模，忽略了通道在不同token上的分布差异，导致误差补偿不精准，尤其在多模态场景下表现不佳",
   "kind": "新方法",
-  "hook": "考虑通道分布差异的令牌适应性量化补偿",
+  "hook": "通道随token变化，误差需动态补偿",
   "how": [
    {
-    "h": "分组",
-    "d": "将重要通道分为独立于令牌和依赖于令牌的两类"
+    "h": "估计通道分布",
+    "d": "从校准数据中统计重要通道的分布频率，区分出在不同token中出现频率不同的通道组"
    },
    {
-    "h": "共享专家",
-    "d": "设计共享专家处理大部分令牌的全局量化误差，使用低秩适配器"
+    "h": "划分通道组",
+    "d": "将重要通道分为token独立组和token依赖组，前者统一处理，后者通过共现分析聚类为多个子组"
    },
    {
-    "h": "路由专家",
-    "d": "为特定令牌设计路由专家，使用多个路由低秩适配器处理局部量化误差"
+    "h": "构建共享专家",
+    "d": "为token独立通道设计共享专家，采用低秩适配器补偿全局量化误差"
    },
    {
-    "h": "路由选择",
-    "d": "在推理时动态选择最优路由专家进行适应性误差补偿"
+    "h": "构建路由专家",
+    "d": "为每个token依赖通道子组设计路由专家，每个专家通过低秩适配器专门补偿特定token的局部误差"
    }
   ],
   "proof": [
    {
     "h": "W4A6",
-    "d": "在W4A6设置下，Qwen2VL-2B准确率提高4.01%，仅比全精度模型低4.23%"
+    "d": "在W4A6设置下，QE使Qwen2VL-2B准确率比MBQ提升4.01%，仅比全精度下降4.23%，在InternVL2-2B上提升3.13%"
    },
    {
-    "h": "W4A6",
-    "d": "Qwen2VL-72B在W4A6设置下平均准确率提高5.09%，接近全精度性能"
+    "h": "Qwen2VL-72B",
+    "d": "在Qwen2VL-72B上W4A6设置下，准确率提升5.09%，接近全精度性能，验证了方法在大模型中的有效性"
+   },
+   {
+    "h": "Qwen2VL-7B",
+    "d": "在Qwen2VL-7B和InternVL2-2B上均获得稳定提升，表明方法具有跨模型的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Model quantization has become a key technique for reducing the computational and memory costs of large-scale multimodal models. By mapping weights and activations to low-bit representations, it achieves substantial compression and acceleration while preserving accuracy. Among existing approaches, Post-Training Quantization (PTQ) is widely adopted for its efficiency and compatibility without retraining the full model. However, low-bit quantization inevitably introduces numerical perturbations that degrade performance, a problem that is especially pronounced in multimodal scenarios.",

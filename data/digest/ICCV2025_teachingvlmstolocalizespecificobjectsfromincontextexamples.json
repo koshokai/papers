@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "个性化对象定位",
-  "core": "数据驱动的方法，通过视频对象跟踪数据集来训练视觉语言模型，使其具备从上下文学习特定对象的能力",
-  "gain": "我们的最佳模型在1和2个示例上平均提高了9.76%，优于基线模型",
-  "kind": "数据集"
+  "task": "few-shot",
+  "core": "通过视频对象跟踪数据构建上下文对话，对预训练VLM进行微调，使模型能基于在context中出现的物体位置信息，在查询图像中定位相同类型物体",
+  "gain": "在1和2次shot下，微调模型平均比基线模型提升9.76%，说明模型能更好地利用上下文信息进行定位",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we focus on the task of few-shot personalized localization, where a model is given a small set of annotated images (in-context examples) -- each with a category label and bounding box -- and is tasked with localizing the same object type in a query image."
@@ -75,39 +75,43 @@
  },
  "aid": "2411.13317",
  "story": {
-  "task": "个性化对象定位",
-  "what": "数据驱动的方法，通过视频对象跟踪数据集来训练视觉语言模型，使其具备从上下文学习特定对象的能力",
-  "claim": "作者认为，当前的视觉语言模型缺乏学习从上下文学习特定对象的能力",
-  "prior": "前人通常通过特定的上下文示例来训练模型，使其能够定位特定对象",
-  "gap": "前人方法卡在无法处理场景中多个相关对象的模糊性或难以用语言描述的对象上",
-  "kind": "数据集",
-  "hook": "从上下文学习的视觉语言模型",
+  "task": "few-shot",
+  "what": "通过视频对象跟踪数据构建上下文对话，对预训练VLM进行微调，使模型能基于在context中出现的物体位置信息，在查询图像中定位相同类型物体",
+  "claim": "作者认为，当前VLM缺乏对视觉上下文的依赖能力，其定位性能受限于对物体名称的直接记忆而非场景中的空间关系",
+  "prior": "前人使用通用图像数据集进行指令微调，如MS-COCO，仅关注物体类别标签，未引入跨帧连续性或语义相关上下文",
+  "gap": "现有方法依赖物体名称进行推理，忽视了物体在视频序列中的连续运动和空间位置关系，导致模型无法从上下文推断物体位置",
+  "kind": "新方法",
+  "hook": "用伪名称逼模型看画面",
   "how": [
    {
-    "h": "数据准备",
-    "d": "使用视频对象跟踪数据集中的多帧来模拟对话，促进上下文意识"
+    "h": "构建上下文对话",
+    "d": "从视频对象跟踪数据中提取同一物体在多个帧中的轨迹，构造包含物体位置和类别标签的指令对，模拟真实场景中的上下文推理过程"
    },
    {
-    "h": "上下文增强",
-    "d": "通过将对象标签替换为伪名称，确保模型依赖于视觉上下文而非先验知识"
+    "h": "引入伪名称替换",
+    "d": "在训练中将真实物体类别名替换为无意义的伪名称，迫使模型不能依赖标签记忆，必须通过视觉上下文判断物体身份和位置"
    },
    {
-    "h": "对话训练",
-    "d": "通过精心制作的对话数据来训练模型，使其具备上下文意识"
+    "h": "微调VLM",
+    "d": "基于构造的上下文对话数据对预训练VLM进行指令微调，强化其在新场景中通过视觉线索进行物体定位的能力"
    }
   ],
   "proof": [
    {
-    "h": "PDM测试集",
-    "d": "我们的最佳模型在1和2个示例上平均提高了9.76%，优于基线模型"
+    "h": "PDM",
+    "d": "在1和2次shot下，微调模型平均比基线模型提升9.76%，说明模型能更好地利用上下文信息进行定位"
    },
    {
-    "h": "PerSeg和LASOT测试集",
-    "d": "我们的微调模型在PerSeg和LASOT测试集上平均提高了12.58%"
+    "h": "PerSeg",
+    "d": "在PerSeg数据集上平均提升12.58%，表明模型在复杂场景中对物体边界和位置的感知能力增强"
+   },
+   {
+    "h": "LASOT",
+    "d": "在LASOT上平均提升11.07%，验证了模型在动态场景中对连续物体轨迹的感知能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Present-day Vision-Language Models (VLMs), which aim to emulate human learning processes, have achieved unprecedented performance across tasks such as image recognition, video understanding, and Visual Question Answering (VQA). Despite strong capabilities in certain domains, VLMs still lack a fundamental aspect of human cognition: the ability to learn from context. This type of learning, known as in-context learning (ICL) in large language models (LLMs) and VLMs, refers to the model’s ability to draw on cues from in-context examples to infer relevant information in a query. It is surprising that VLMs, despite combining a robust vision encoder (e.g., the CLIP vision encoder) with a powerful language decoder (e.g., Llama), struggle with in-context inference on visual tasks. While LLMs excel at ICL, this ability does not readily transfer to multimodal contexts, rendering VLMs unable to mimic this essential aspect of human cognition. One possible reason for this gap is the nature of the data used for instruction-tuning VLMs. These data, often curated from LLMs and based on general-purpose image collections (e.g., MS-COCO), lack semantically correlated instructions that focus on contextual learning. Although this approach enhances the model’s reasoning about specific instances, it does not encourage the model to focus on context for generalized learning.",

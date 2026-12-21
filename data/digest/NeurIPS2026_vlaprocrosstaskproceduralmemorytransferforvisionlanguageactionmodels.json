@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作任务",
-  "core": "VLA-Pro框架，增强VLAs的跨任务泛化能力",
-  "gain": "在9个零样本任务中，VLA-Pro平均成功率为90.0%，优于其他方法",
-  "kind": "分析研究"
+  "task": "跨任务动作迁移",
+  "core": "VLA-Pro将任务相关的操作记忆以结构化状态索引和特定LoRA适配器的形式存储，在推理时根据当前多模态上下文检索相关记忆，并动态融合生成当前动作片段",
+  "gain": "在RoboTwin上，VLA-Pro将X-VLA的成功率从17.0%提升至30.0%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-Language-Action (VLA) models have shown strong potential for general-purpose robotic manipulation, yet they still struggle to generalize to unseen tasks that necessitate transferring relevant experience across objects, scenes, and action patterns."
@@ -87,35 +87,43 @@
  },
  "aid": "2605.29562",
  "story": {
-  "task": "视觉语言动作任务",
-  "what": "VLA-Pro框架，增强VLAs的跨任务泛化能力",
-  "claim": "作者认为，通过存储和检索任务相关的程序记忆，VLAs可以更有效地泛化到新的任务",
-  "prior": "前人通常通过架构重组和上下文提示来增强VLAs的适应性",
-  "gap": "前人方法在处理新任务时，难以有效转移相关经验，特别是在涉及新物体和场景的情况下",
-  "kind": "分析研究",
-  "hook": "通过程序记忆转移，VLAs能更有效地泛化到新任务",
+  "task": "跨任务动作迁移",
+  "what": "VLA-Pro将任务相关的操作记忆以结构化状态索引和特定LoRA适配器的形式存储，在推理时根据当前多模态上下文检索相关记忆，并动态融合生成当前动作片段",
+  "claim": "作者认为真正的迁移瓶颈在于缺乏对具体操作经验的可检索与动态适配，而非模型架构或提示设计",
+  "prior": "前人通过架构重构（如AtomicVLA的MoE结构）或上下文提示（如MemoryVLA的感知-认知机制）来增强模型的可迁移性，但缺乏对具体操作经验的可检索和动态适配能力",
+  "gap": "现有方法无法在新任务中有效检索并复用与物理结构相似的过往操作经验，导致模型容易陷入高频动作的执行偏见，无法适应新型物体或场景",
+  "kind": "新方法",
+  "hook": "记忆检索对抗动作偏见",
   "how": [
    {
-    "h": "提取状态",
-    "d": "从当前执行阶段提取程序状态摘要"
+    "h": "提取程序状态",
+    "d": "根据当前视觉观测和语言指令，提取一个描述当前执行阶段的程序状态，用于匹配记忆库中的相关条目"
    },
    {
     "h": "查询记忆库",
-    "d": "使用程序状态查询程序记忆库中的任务特定LoRA适配器"
+    "d": "基于提取的程序状态，从训练阶段构建的记忆库中检索与当前任务最相关的任务特定LoRA适配器"
    },
    {
-    "h": "融合记忆",
-    "d": "将检索到的LoRA适配器融合到基础VLAs模型中"
+    "h": "融合适配器",
+    "d": "将检索到的LoRA适配器动态融合进基础VLA模型，使策略在推理时复用有效操作模式，避免无关任务行为的干扰"
    }
   ],
   "proof": [
    {
+    "h": "RoboTwin",
+    "d": "在RoboTwin上，VLA-Pro将X-VLA的成功率从17.0%提升至30.0%，pi_0.5从40.4%提升至59.3%，表明记忆检索有效抑制了默认动作偏见"
+   },
+   {
     "h": "RLBench",
-    "d": "在9个零样本任务中，VLA-Pro平均成功率为90.0%，优于其他方法"
+    "d": "在RLBench的9个零样本任务中，VLA-Pro平均成功率最高，领先RDT、AtomicVLA和pi_0.5基线分别7.1、6.2、10.7个百分点，说明模型能选择性复用有用经验"
+   },
+   {
+    "h": "place_bell_behind",
+    "d": "在place_bell_behind任务中，pi_0.5基线成功率为0%，而VLA-Pro达到100%，证明模型成功避免了对‘放置在支架上’的过度依赖，转向正确空间关系记忆"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Current vision-language-action (VLA) models have made remarkable progress in a wide range of daily and industrial tasks. By adding an additional action head to a vision-language model, VLAs can follow natural language instructions and perform non-programmed tasks in an end-to-end manner. Despite these advances, existing VLAs still struggle severely with cross-task generalization: they often fail to adapt to unseen tasks that involve novel objects and unfamiliar scenes, even when such tasks are semantically or physically similar to those encountered during training.",

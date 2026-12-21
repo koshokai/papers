@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D空间推理",
-  "core": "SQA3D-C基准来诊断点云降质对3D空间推理的影响，提出GeoAnchor来修复解码器面对的视觉标记",
-  "gain": "GeoAnchor在ARKitScenes-SQA上获得5.5%的相对EM改进",
-  "kind": "分析研究"
+  "core": "SQA3D-C构建了清洁与退化点云配对输入，用于诊断退化对空间推理的影响；GeoAnchor在不修改原模型的前提下，通过几何锚点引导修复解码器面对的视觉token",
+  "gain": "在该数据集上，GeoAnchor使相对EM准确率提升5.5%，说明修复机制有效增强了在移动设备点云退化场景下的推理能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "To answer these questions, we introduce SQA3D-C, a controlled degradation benchmark for situated 3D question answering, and GeoAnchor, a query-independent adapter that repairs decoder-facing visual tokens while keeping the original model frozen."
@@ -76,34 +76,38 @@
  "aid": "2612.16572",
  "story": {
   "task": "3D空间推理",
-  "what": "SQA3D-C基准来诊断点云降质对3D空间推理的影响，提出GeoAnchor来修复解码器面对的视觉标记",
-  "claim": "作者认为解码器面对的视觉标记证据是增强3D空间推理鲁棒性的关键目标",
-  "prior": "大多数3D-LMM在干净的点云上进行开发和评估，忽略了实际传感降质下的鲁棒性",
-  "gap": "点云降质可能导致对象级别的语义识别，但会破坏解码器面对的视觉标记和局部邻域，导致解码器接收合理的对象证据但不准确的关联证据",
-  "kind": "分析研究",
-  "hook": "修复解码器面对的视觉标记证据增强3D空间推理鲁棒性",
+  "what": "SQA3D-C构建了清洁与退化点云配对输入，用于诊断退化对空间推理的影响；GeoAnchor在不修改原模型的前提下，通过几何锚点引导修复解码器面对的视觉token",
+  "claim": "作者认为，空间推理的失败源于几何关系的破坏，而非语义识别错误，因此修复解码器接收到的视觉token比重训练模型更直接有效",
+  "prior": "前人通常在干净点云上评估3D-LMM的性能，依赖如3D-LLaVA、Chat-Scene等模型进行空间推理，但未系统研究退化点云下的表现",
+  "gap": "现有模型仅在干净点云上训练和评估，忽略了实际传感中点云噪声、稀疏和不完整对几何关系的破坏，导致对真实场景鲁棒性的误判",
+  "kind": "新方法",
+  "hook": "几何准确比密度更重要",
   "how": [
    {
-    "h": "生成",
-    "d": "使用固定问题和答案生成干净和降质输入，评估解码器面对的视觉标记证据"
+    "h": "构建退化输入",
+    "d": "SQA3D-C生成清洁与退化点云配对，固定问题与答案，控制退化类型（如坐标偏移、稀疏化）以系统分析退化对推理的影响"
    },
    {
-    "h": "修复",
-    "d": "解码器冻结，解码器生成答案；GeoAnchor修复解码器面对的视觉标记"
+    "h": "冻结编码器",
+    "d": "使用3D-LLaVA-7B等模型的冻结编码器和投影器生成原始视觉token，保持模型结构不变，仅在解码器输入端进行干预"
+   },
+   {
+    "h": "几何锚点修复",
+    "d": "GeoAnchor基于已知的几何锚点，对解码器面对的视觉token进行局部修正，恢复其空间关系，而不改变原始模型参数"
    }
   ],
   "proof": [
    {
     "h": "ARKitScenes-SQA",
-    "d": "GeoAnchor在ARKitScenes-SQA上获得5.5%的相对EM改进"
+    "d": "在该数据集上，GeoAnchor使相对EM准确率提升5.5%，说明修复机制有效增强了在移动设备点云退化场景下的推理能力"
    },
    {
-    "h": "MMVR-SQA",
-    "d": "GeoAnchor在MMVR-SQA上获得9.6%的相对EM改进"
+    "h": "SQA3D-C",
+    "d": "在15种退化设置中，GeoAnchor恢复了21.7%的精确匹配损失和22.4%的宽松精确匹配损失，证明其能有效缓解退化带来的token漂移"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Three-dimensional (3D) large multimodal models (3D-LMMs) are increasingly used for embodied spatial reasoning, where language must be grounded in 3D scenes to infer object relations for action-oriented interaction. Recent grounding and question-answering benchmarks establish this setting by pairing 3D scenes with language queries (Chen, Chang, and Nießner 2020; Achlioptas et al. 2020; Azuma et al. 2022; Ma et al. 2023). Building on them, modern 3D-LMMs employ point-cloud encoders and modality projectors to convert geometric observations into large language model (LLM)-compatible visual tokens (Xu et al. 2024; Hong et al. 2023; Wang et al. 2023b; Huang et al. 2024b). However, these models are typically developed and evaluated on clean or well-preprocessed point clouds. This assumption is especially problematic for spatial reasoning, where correct answers depend not only on recognizing the relevant objects but also on preserving their relative geometry. Point-cloud degradation may leave object-level semantics recognizable while perturbing the token anchors and local neighborhoods that encode spatial relations, causing the frozen decoder to receive plausible object evidence but unreliable relational evidence. Clean-only evaluation may therefore overestimate reasoning robustness under practical sensing degradation.",

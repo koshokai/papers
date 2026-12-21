@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理",
-  "core": "VAPOR通过缓存视觉注意力输出并在必要时刷新，减少冗余计算",
-  "gain": "VAPOR在不同预填充一致性组的阈值下提高了平均准确率，改进了0.35-2.15个百分点",
-  "kind": "分析研究"
+  "task": "多模态推理",
+  "core": "VAPOR通过缓存视觉注意力输出并在需要时按需刷新，减少了连续生成中重复计算视觉注意力的现象，将视觉注意力的更新与文本生成解耦",
+  "gain": "在不同prefill一致性组中，VAPOR在多个阈值下均优于密集注意力，准确率提升0.35–2.15个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce VAPOR (Visual Attention Persistence with On-demand Refresh), a training-free framework that reduces this redundancy by reusing visual attention outputs across decoding steps and refreshing them when needed."
@@ -82,31 +82,47 @@
  },
  "aid": "2611.33751",
  "story": {
-  "task": "视觉推理",
-  "what": "VAPOR通过缓存视觉注意力输出并在必要时刷新，减少冗余计算",
-  "claim": "作者认为VAPOR解决了视觉注意力在多模态推理中的冗余计算问题",
-  "prior": "现有方法通过修剪或合并视觉令牌、动态选择视觉信息或跨层重用注意力来加速推理",
-  "gap": "现有方法在每个生成令牌时重新计算视觉注意力，即使后续令牌依赖相似的视觉证据",
-  "kind": "分析研究",
-  "hook": "通过缓存和刷新视觉注意力，VAPOR显著加速推理",
+  "task": "多模态推理",
+  "what": "VAPOR通过缓存视觉注意力输出并在需要时按需刷新，减少了连续生成中重复计算视觉注意力的现象，将视觉注意力的更新与文本生成解耦",
+  "claim": "作者认为视觉注意力无需在每个生成步骤都重新计算，而是可以基于语义需求和缓存时效性进行选择性复用",
+  "prior": "前人通过剪枝视觉token、动态选择视觉信息或跨层复用注意力来加速推理，如FastV、TransPrune、SparseVILA和QCache",
+  "gap": "前人方法要么剪枝视觉内容导致信息丢失，要么在生成过程中频繁更新视觉注意力造成冗余计算，VAPOR通过按需刷新解决了信息保留与计算效率之间的矛盾",
+  "kind": "新方法",
+  "hook": "视觉注意力可复用，不必每步重算",
   "how": [
    {
-    "h": "缓存",
-    "d": "VAPOR缓存视觉注意力输出，继续更新文本注意力"
+    "h": "估计视觉注意力质量",
+    "d": "使用低秩近似方法估计每个解码步骤的视觉注意力质量，判断是否需要刷新缓存"
    },
    {
-    "h": "刷新",
-    "d": "VAPOR根据低秩近似估计视觉注意力质量，决定何时刷新缓存"
+    "h": "独立头级决策",
+    "d": "为每个注意力头独立判断是否持久保留或刷新，结合prefill一致性与缓存年龄做出决策"
+   },
+   {
+    "h": "复用缓存输出",
+    "d": "在无需刷新时复用已缓存的视觉注意力输出，避免重复计算，同时保持文本注意力持续更新"
+   },
+   {
+    "h": "保留完整视觉KV缓存",
+    "d": "始终保留完整的视觉键值缓存，确保后续推理步骤可随时访问新证据"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL",
-    "d": "VAPOR在不同预填充一致性组的阈值下提高了平均准确率，改进了0.35-2.15个百分点"
+    "d": "在不同prefill一致性组中，VAPOR在多个阈值下均优于密集注意力，准确率提升0.35–2.15个百分点"
+   },
+   {
+    "h": "ImageBench",
+    "d": "在图像推理基准上，VAPOR比最先进加速方法准确率提升0.35–2.15个百分点，同时实现1.11–1.21倍的解码速度提升"
+   },
+   {
+    "h": "VideoBench",
+    "d": "在视频推理任务中，VAPOR在端到端上实现1.12倍速度提升，且准确率优于现有最强基线"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have advanced image and video understanding and increasingly support multi-step reasoning over visual inputs [Team, 2026, Team et al., 2026, Clark et al., 2026, Yang et al., 2025c, Feng et al., 2026]. Yet these capabilities come at a cost: high-resolution images and long videos produce large visual contexts, and extended reasoning repeatedly invokes attention over them [Chen et al., 2024, Zhang et al., 2024b, Xing et al., 2024, Yang et al., 2025b]. In standard autoregressive decoding, each generated token induces a new attention query, even when successive tokens concern the same visual observation. The model thus recomputes visual attention during passages that may not require new visual evidence. This raises a simple question: must visual attention be recomputed at every decoding step?",

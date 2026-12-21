@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "决策制定",
-  "core": "引入VLA-ATTC框架，使VLA模型在测试时间动态触发决策过程",
-  "gain": "显著提高了SOTA模型PI0.5的失败率，降低了50%以上",
-  "kind": "分析研究"
+  "task": "适应性测试时计算",
+  "core": "VLA-ATTC框架在模型不确定时动态激活推理阶段，通过相对动作批评模型从候选动作中进行成对比较，替代绝对值估计，实现更稳定的选择",
+  "gain": "在LIBERO-LONG基准上，VLA-ATTC使PI0.5模型失败率降低超过50%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we introduce VLA-ATTC, a framework that endows VLA models with adaptive test-time compute (TTC)."
@@ -94,39 +94,47 @@
  },
  "aid": "2605.01194",
  "story": {
-  "task": "决策制定",
-  "what": "引入VLA-ATTC框架，使VLA模型在测试时间动态触发决策过程",
-  "claim": "作者认为VLA-ATTC使VLA模型具备了在复杂场景中进行深思熟虑的能力",
-  "prior": "传统方法依赖于快速、直觉的决策过程，缺乏深思熟虑",
-  "gap": "在复杂或模糊场景下，快速直觉决策可能导致低效或灾难性后果",
-  "kind": "分析研究",
-  "hook": "为复杂场景提供深思熟虑的决策能力",
+  "task": "适应性测试时计算",
+  "what": "VLA-ATTC框架在模型不确定时动态激活推理阶段，通过相对动作批评模型从候选动作中进行成对比较，替代绝对值估计，实现更稳定的选择",
+  "claim": "作者认为VLA模型在复杂场景中决策的瓶颈在于缺乏对不确定性的感知，真正需要的是根据置信度动态切换直觉执行与深度推理",
+  "prior": "前人采用链式思维（CoT）或外部批评模型进行并行推理，但需大量标注数据且易降低动作性能，或依赖世界模型进行蒙特卡洛树搜索，效率低且不实用",
+  "gap": "前人方法要么依赖昂贵标注数据，要么强制模型生成文本推理导致动作性能下降，未能建立基于不确定性动态触发的高效推理机制",
+  "kind": "新方法",
+  "hook": "不确定性驱动推理，不靠思考，靠判断",
   "how": [
    {
-    "h": "不确定性评估",
-    "d": "通过随机种子z的稳定性来评估模型不确定性"
+    "h": "量化不确定性",
+    "d": "通过分析不同随机种子z下动作输出的方差，判断模型置信度：高方差表示不确定性高，触发测试时计算阶段"
    },
    {
-    "h": "相对行动批评",
-    "d": "通过迭代的两两比较来选择最优行动"
+    "h": "触发TTC阶段",
+    "d": "当模型不确定性超过阈值时，系统自动进入测试时计算阶段，生成一组候选动作并进入决策流程"
    },
    {
-    "h": "自动数据管道",
-    "d": "直接从现有数据集生成高质量的偏好对"
+    "h": "相对动作批评",
+    "d": "使用相对动作批评模型（RAC）对候选动作进行成对比较，通过迭代评估选出最优动作，避免绝对值估计的不稳定性"
+   },
+   {
+    "h": "采样优化",
+    "d": "采用高效采样策略，在保证性能的前提下降低计算开销，使TTC阶段可被实际部署在实时场景中"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-LONG",
-    "d": "显著提高了SOTA模型PI0.5的失败率，降低了50%以上"
+    "d": "在LIBERO-LONG基准上，VLA-ATTC使PI0.5模型失败率降低超过50%，说明在复杂场景中引入推理显著提升鲁棒性"
    },
    {
-    "h": "LIBERO-LONG",
-    "d": "即使使用少量候选行动，也能显著提高性能"
+    "h": "Both pots on stove",
+    "d": "在“Both pots on stove”任务中，PI0模型的成功率从40%提升至58%，证明在关键场景中深度推理能有效防止灾难性失败"
+   },
+   {
+    "h": "Table 4",
+    "d": "当候选动作数量为4时，性能提升显著，表明少量候选动作即可实现有效决策，验证了方法的高效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The advent of VLA models marks a significant milestone in Embodied AI. By leveraging the vast world knowledge embedded in pre-trained backbones, these models have demonstrated impressive generalization capability across diverse complex manipulation tasks. However, their decision-making is governed by a fast, intuitive inference process. While this fast, intuitive strategy is sufficient for simple scenarios, it often leads to suboptimal or even catastrophic failures when facing complex or ambiguous situations that require deeper deliberation. This capability gap raises a fundamental question: How can we endow VLA models with a powerful deliberation process, enabling them to evolve from fast, intuitive System 1 reasoning to the more considerate inference of System 2?",

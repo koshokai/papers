@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "人-物交互检测",
-  "core": "HOLa 通过低秩分解VLM文本特征，增强对未见过类别的泛化能力并改善动作区分",
-  "gain": "在未见过动作设置下，mAP提升27.91，超越了之前最好的结果，展示了强大的泛化能力",
+  "task": "零样本HOI检测",
+  "core": "HOLa LoRD-HOI通过低秩分解VLM文本特征，生成类共享基础特征和可适配权重，形成紧凑的HOI表示，提升对未见类别的泛化能力；再通过类特定权重调整和人类-物体令牌增强交互表示，提升动作区分度",
+  "gain": "在未见动作设置下，mAP达到27.91，比现有方法提升6.40%，HM得分31.09，提升6.73%",
   "kind": "新方法"
  },
  "about": {
@@ -91,39 +91,43 @@
  },
  "aid": "2507.15542",
  "story": {
-  "task": "人-物交互检测",
-  "what": "HOLa 通过低秩分解VLM文本特征，增强对未见过类别的泛化能力并改善动作区分",
-  "claim": "作者认为LoRD-HOI方法能有效提升零样本人-物交互检测的泛化能力",
-  "prior": "现有方法依赖于冻结的视觉语言模型（VLM）进行泛化，而这些模型在区分同一物体的动作上存在困难",
-  "gap": "现有方法在区分同一物体的动作上存在困难，且在未见过类别的泛化上表现不佳",
+  "task": "零样本HOI检测",
+  "what": "HOLa LoRD-HOI通过低秩分解VLM文本特征，生成类共享基础特征和可适配权重，形成紧凑的HOI表示，提升对未见类别的泛化能力；再通过类特定权重调整和人类-物体令牌增强交互表示，提升动作区分度",
+  "claim": "作者认为，VLM在未见动作上的区分能力受限于其对同一物体动作的泛化模糊，真正关键的是通过低秩分解提取类间共享信息并引导动作特异性调整",
+  "prior": "现有方法要么将图像特征映射到冻结VLM特征空间（如CLIP），因VLM以物体识别为主，难以区分相同物体的不同动作；要么采用提示学习适配VLM，但缺乏对动作差异的显式建模",
+  "gap": "前人方法因依赖冻结VLM的通用知识，无法有效区分涉及相同物体的不同动作，且缺乏对未见动作的特异性建模，导致泛化能力不足",
   "kind": "新方法",
-  "hook": "",
+  "hook": "低秩分解解耦共享与特异性，让VLM真正区分动作",
   "how": [
    {
-    "h": "特征分解",
-    "d": "通过低秩因子化分解VLM文本特征，生成类共享的基础特征和可适应的权重"
+    "h": "低秩分解",
+    "d": "对给定HOI类别的VLM文本特征进行低秩因子分解，分离出类共享的基础特征和可学习的类特定权重，保留跨类共享信息，增强对未见类别的泛化能力"
    },
    {
-    "h": "权重适应",
-    "d": "根据LLM衍生的动作正则化和引入人-物标记来丰富交互表示"
+    "h": "权重适配",
+    "d": "为每个HOI类别调整分解后的权重，使模型能更精准地响应特定动作，提升动作间的区分能力"
    },
    {
-    "h": "动作区分",
-    "d": "通过适应每个人-物对的动作权重"
+    "h": "交互增强",
+    "d": "引入人类-物体令牌，丰富视觉交互表示，使模型更关注人与物之间的动态关系，强化动作语义表达"
+   },
+   {
+    "h": "动作正则化",
+    "d": "利用LLM生成的动作正则化信号指导权重适配过程，确保未见动作在语义上保持一致性，避免错误泛化"
    }
   ],
   "proof": [
    {
     "h": "HICO-DET",
-    "d": "在未见过动作设置下，mAP提升27.91，超越了之前最好的结果，展示了强大的泛化能力"
+    "d": "在未见动作设置下，mAP达到27.91，比现有方法提升6.40%，HM得分31.09，提升6.73%，证明方法在未见类别的泛化能力显著增强"
    },
    {
     "h": "HICO-DET",
-    "d": "在非常见第一未见过组合设置下，所有指标均达到最高性能，证明了泛化能力"
+    "d": "在非稀有首次未见组合设置下，各项指标均领先，表明模型对常见HOI类别的泛化能力更强，具备良好的组合推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Human-object interaction (HOI) detection aims to identify humans and objects in images and predict their interactions, essential for many applications. However, existing HOI detection struggles to generalize beyond seen classes, making zero-shot HOI detection a critical challenge. Zero-shot HOI detection includes three primary settings: unseen composition, unseen object, and unseen action. In unseen composition HOI detection, actions and objects seen individually during training appear in novel combinations during testing, requiring models to recognize interactions beyond their training experience. This setting can be addressed via compositional learning strategies that independently classify objects and actions. Unseen object HOI detection focuses on detecting interactions involving objects not seen during training, which can be tackled with open-vocabulary object detectors. However, since these approaches assume that all actions are observed during training, they cannot generalize to unseen actions.",

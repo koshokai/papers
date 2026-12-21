@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "GUI 地图生成",
-  "core": "将扩散模型应用于 GUI 地图生成的方法",
-  "gain": "在测试集上 SSR 为 80.67%，F1 值为 99%",
-  "kind": "分析研究"
+  "task": "GUI grounding",
+  "core": "将LLaDA-V适配为单轮GUI接地任务，通过文本生成从多模态输入中预测动作类型和边界框，采用混合掩码调度提升几何结构建模能力",
+  "gain": "在Mind2Web上，LLaDA-V 8B在7k样本上达到80.67%的SSR和99%的动作类型F1",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we evaluate whether discrete DVLMs can serve as a viable alternative to AR models for GUI grounding."
@@ -66,43 +66,47 @@
  },
  "aid": "2603.26211",
  "story": {
-  "task": "GUI 地图生成",
-  "what": "将扩散模型应用于 GUI 地图生成的方法",
-  "claim": "作者认为扩散模型可以作为 GUI 地图生成的有效替代方案",
-  "prior": "使用自回归模型进行 GUI 地图生成",
-  "gap": "自回归模型在 GUI 地图生成中的性能有限，扩散模型尚未探索其潜力",
-  "kind": "分析研究",
-  "hook": "扩散模型可作为 GUI 地图生成的有效替代方案",
+  "task": "GUI grounding",
+  "what": "将LLaDA-V适配为单轮GUI接地任务，通过文本生成从多模态输入中预测动作类型和边界框，采用混合掩码调度提升几何结构建模能力",
+  "claim": "作者认为GUI元素的空间层级结构在接地任务中至关重要，而传统自回归模型因单向注意力和顺序生成无法充分建模这种结构",
+  "prior": "前人使用自回归VLMs（如LLaDA-V）进行GUI接地，依赖序列解码和单向注意力，通过指令微调实现动作与边界框预测",
+  "gap": "自回归模型因单向注意力和顺序生成难以建模边界框的层级空间结构，导致对复杂GUI布局的接地能力受限",
+  "kind": "新方法",
+  "hook": "混合掩码解构层级几何",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用 LLaDA-V 预训练 7k Mind2Web 样本"
+    "h": "适配模型",
+    "d": "以LLaDA-V为基础，将其框架用于单轮行动与边界框预测，输入为图像和自然语言指令，输出为动作类型和对应边界框"
    },
    {
-    "h": "适应",
-    "d": "将 LLaDA-V 适应为单轮 GUI 地图生成和动作预测"
+    "h": "设计掩码",
+    "d": "提出混合掩码调度，结合线性掩码与确定性掩码，使模型在生成过程中更准确地捕捉边界框的层级几何关系"
    },
    {
-    "h": "改进",
-    "d": "引入混合遮罩计划，结合线性和确定性遮罩"
+    "h": "优化生成",
+    "d": "调整扩散步数、生成长度和块长度，平衡准确率与推理延迟，探索不同参数对接地性能的影响"
+   },
+   {
+    "h": "扩展数据",
+    "d": "增加多样化的GUI领域训练数据，提升模型在多场景下的泛化能力，同时降低推理延迟"
    }
   ],
   "proof": [
    {
     "h": "Mind2Web",
-    "d": "在测试集上 SSR 为 80.67%，F1 值为 99%"
+    "d": "在Mind2Web上，LLaDA-V 8B在7k样本上达到80.67%的SSR和99%的动作类型F1，表明扩散模型具备强接地能力"
    },
    {
     "h": "ScreenSpot-Web-Text",
-    "d": "在 ScreenSpot-Web-Text 上 SSR 为 54.4%，提高 2.5 点"
+    "d": "在ScreenSpot-Web-Text上SSR达到54.4%，显著优于未适配的LLaDA-V模型，说明混合掩码有效提升对文本界面的接地能力"
    },
    {
     "h": "VisualWebArena",
-    "d": "在 VisualWebArena 上 SSR 为 32.4%，提高 2.5 点"
+    "d": "在VisualWebArena上SSR达32.4%，表明扩散模型在复杂桌面界面中仍能保持一定性能，验证其跨场景适应性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in multimodal learning have enabled autoregressive (AR) vision-langauge models (VLMs) to jointly reason over images and text, allowing them to describe, interpret, and interact with visual environments in increasingly sophisticated ways. Among the most promising applications of such multimodal understanding and reasoning is the development of GUI agents, which can perceive digital interfaces and execute actions within them. Within this paradigm, GUI grounding, the ability to locate specific elements in a GUI image from natural language instructions and perform actions on them, serves as a fundamental capability for GUI agents that operate software and automate everyday digital workflows. Each element in the interface is represented by a bounding box B=(x_1,y_1,x_2,y_2), which defines its spatial region of interaction. For example, given the command “enter hello in the search bar” and a webpage screenshot, the model must locate region representing the input field and generate the corresponding action to type the text.",

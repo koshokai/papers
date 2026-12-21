@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D空间理解",
-  "core": "SMVP方法针对多视角输入中的视觉标记进行修剪，保留支持空间理解的标记，同时消除跨视角的冗余",
-  "gain": "在25%的标记预算下，SMVP在相对距离和路线规划任务上略优于全标记模型，证明了冗余性",
+  "task": "多视角视觉令牌剪枝",
+  "core": "SMVP 在多视角联合令牌池中剪枝，通过识别空间支持锚点和消除跨视角冗余，保留更具空间信息的令牌，将视觉令牌减少至10%仍保持98.4%的性能",
+  "gain": "在25%令牌预算下，SMVP在相对距离和路径规划任务上略微超越全令牌模型，表明多视角输入存在显著冗余",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,43 @@
  },
  "aid": "2612.06846",
  "story": {
-  "task": "3D空间理解",
-  "what": "SMVP方法针对多视角输入中的视觉标记进行修剪，保留支持空间理解的标记，同时消除跨视角的冗余",
-  "claim": "作者认为SMVP解决了多视角输入中空间支持标记和冗余问题",
-  "prior": "现有方法主要针对单视角输入设计，忽视了多视角输入中的空间支持标记和冗余",
-  "gap": "现有方法忽视了多视角输入中的空间支持标记，以及跨视角输入中的冗余",
+  "task": "多视角视觉令牌剪枝",
+  "what": "SMVP 在多视角联合令牌池中剪枝，通过识别空间支持锚点和消除跨视角冗余，保留更具空间信息的令牌，将视觉令牌减少至10%仍保持98.4%的性能",
+  "claim": "作者认为3D空间理解依赖于跨视角的对应关系，而非单视角的显著性或多样性，前人方法忽略了这些关键的空间支持令牌",
+  "prior": "现有方法基于单视角设定，通过显著性与多样性评分对每个视角的令牌进行剪枝，未建模跨视角之间的对应关系",
+  "gap": "前人方法在多视角场景中忽视了用于构建空间理解的跨视角对应令牌（空间支持令牌），且未处理相同内容在多个视角中重复出现的冗余问题，导致信息浪费和效率低下",
   "kind": "新方法",
-  "hook": "训练自由的多视角视觉标记修剪",
+  "hook": "跨视角锚点才是空间理解的关键",
   "how": [
    {
     "h": "定位锚点",
-    "d": "通过计算跨视角可见性强度和匹配的独特性来评分，保留具有最高可见性和互补性的标记，抑制重复的跨视角内容"
+    "d": "通过计算令牌在不同视角间的共可见性强度和匹配的唯一性来评分，识别出对空间理解至关重要的跨视角支持令牌作为锚点保留"
    },
    {
-    "h": "保留标记",
-    "d": "保留全局显著且互补的标记，抑制跨视角重复内容，以节省有限的标记预算"
+    "h": "保留互补令牌",
+    "d": "在联合令牌池中保留全局显著且互补的令牌，确保空间结构信息的完整性与多样性"
    },
    {
-    "h": "训练自由",
-    "d": "无需训练、相机姿态或外部几何模型，仅保留10%的视觉标记，节省13%的语言模型FLOPs"
+    "h": "抑制跨视角冗余",
+    "d": "检测并移除在多个视角中重复出现的相同内容，避免令牌预算被冗余信息消耗，提升信息密度"
    }
   ],
   "proof": [
    {
     "h": "VSI-Bench",
-    "d": "在25%的标记预算下，SMVP在相对距离和路线规划任务上略优于全标记模型，证明了冗余性"
+    "d": "在25%令牌预算下，SMVP在相对距离和路径规划任务上略微超越全令牌模型，表明多视角输入存在显著冗余"
+   },
+   {
+    "h": "ScanQA",
+    "d": "CIDEr指标提升1.8，说明剪枝后的令牌集更有利于视觉-语言对齐，提升了问答性能"
    },
    {
     "h": "VSI-Bench",
-    "d": "在10%的标记预算下，SMVP减少了LLM预填充FLOPs的7.6倍，TTFT减少了62%，总延迟减少了41%，仅需48毫秒的选择时间"
+    "d": "在10%令牌预算下，FLOPs减少7.6倍（26.5T→3.5T），TTFT降低62%，总延迟下降41%，验证了剪枝的有效性与效率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have achieved remarkable progress on 2D vision-language tasks such as image captioning and visual question answering. Motivated by these advances, a growing body of work extends MLLMs from flat images to 3D spatial understanding, aiming to endow them with a human-like sense of space. Multi-view inputs, in which a scene is observed by several cameras or from multiple viewpoints, have become a natural and increasingly adopted setting for spatial reasoning. By aggregating complementary evidence across views, MLLMs can reason about object layout, distance, and orientation, showing promising potential for scene understanding.",

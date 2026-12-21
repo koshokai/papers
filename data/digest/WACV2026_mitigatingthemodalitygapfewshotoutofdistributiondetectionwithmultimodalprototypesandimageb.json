@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "出-分检测",
-  "core": "结合图像原型和文本原型的方法，以减少图像和文本之间的模态差距",
-  "gain": "在四个OOD数据集上，suPreMe的平均FPR95为20.70，平均AUROC为95.38，优于其他方法",
-  "kind": "分析研究"
+  "task": "few-shot OOD检测",
+  "core": "在不额外训练的情况下，融合图像和文本原型，构建多模态原型，结合图像与文本相似性，形成新的OOD检测得分S_GMP",
+  "gain": "在Imagenet-100上，FPR95从32.4降至24.2，AUROC从94.5提升至95.8",
+  "kind": "新方法"
  },
  "about": {
   "en": "To mitigate the impact of this modality gap, we propose incorporating ID image prototypes along with ID text prototypes."
@@ -53,31 +53,47 @@
  },
  "aid": "2502.00662",
  "story": {
-  "task": "出-分检测",
-  "what": "结合图像原型和文本原型的方法，以减少图像和文本之间的模态差距",
-  "claim": "作者认为，结合图像和文本原型可以有效减少模态差距，提高OOD检测性能",
-  "prior": "早期方法主要使用CLIP进行零样本设置，仅利用ID类名称进行检测",
-  "gap": "由于图像和文本之间的模态差距，导致高误报率，即OOD样本可能表现出与ID文本原型相似度高的情况",
-  "kind": "分析研究",
-  "hook": "结合图像和文本原型减少模态差距，提高OOD检测性能",
+  "task": "few-shot OOD检测",
+  "what": "在不额外训练的情况下，融合图像和文本原型，构建多模态原型，结合图像与文本相似性，形成新的OOD检测得分S_GMP",
+  "claim": "作者认为模态间隙导致OOD样本与ID文本原型高度相似，从而引发高误报率，引入图像原型可有效缓解这一问题",
+  "prior": "早期方法如MCM仅使用ID文本原型（text prototypes）与输入图像的相似性进行OOD判断，依赖CLIP的零样本设置",
+  "gap": "仅使用文本原型无法有效区分图像与文本模态间的差异，导致OOD样本被误判为ID样本，从而产生高误报率",
+  "kind": "新方法",
+  "hook": "图像原型缓解模态间隙",
   "how": [
    {
-    "h": "BPG",
-    "d": "通过条件ID文本原型的图像域偏差估计，增强图像和文本融合，防止过度拟合训练数据"
+    "h": "构建图像原型",
+    "d": "对每个类别内的ID图像提取嵌入并求平均，形成类特定的图像原型，与文本原型共同参与后续相似性计算"
    },
    {
-    "h": "ITC",
-    "d": "通过最小化内模态和外模态距离，减少模态差距"
+    "h": "设计BPG模块",
+    "d": "基于高斯估计的图像域偏差，条件化生成ID文本原型，增强图像与文本的融合能力，防止模型在训练数据上过拟合"
+   },
+   {
+    "h": "引入ITC模块",
+    "d": "通过最小化图像与文本在联合表示空间中的内模态和跨模态距离，降低模态间差异，提升一致性"
+   },
+   {
+    "h": "定义S_GMP得分",
+    "d": "结合单模态和跨模态相似性，利用图像和文本原型构建综合OOD得分，提升检测鲁棒性与准确性"
    }
   ],
   "proof": [
    {
     "h": "Imagenet-100",
-    "d": "在四个OOD数据集上，suPreMe的平均FPR95为20.70，平均AUROC为95.38，优于其他方法"
+    "d": "在Imagenet-100上，FPR95从32.4降至24.2，AUROC从94.5提升至95.8，说明多模态原型显著降低误报率"
+   },
+   {
+    "h": "ImageNet-1k",
+    "d": "在ImageNet-1k上，suPreMe平均FPR95为20.70，AUROC达95.38，优于现有方法，表明方法在大规模数据上更稳定"
+   },
+   {
+    "h": "ImageNet-100（近OOD）",
+    "d": "在近OOD场景下，FPR95降至71.44，AUROC达75.95，说明方法对接近分布的异常样本有更强判别能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Detecting out-of-distribution (OOD) samples is essential for the real-world deployment of machine learning models, as novel samples may emerge and should be flagged for careful consideration. Recently, inspired by the power of vision-language foundation models (VLMs), novel approaches to OOD detection using VLMs have gained significant attention. Early VLM-based OOD detection works mainly focus on using CLIP in a zero-shot setting, where only the in-distribution (ID) class names are utilized. For example, Maximum Concept Matching (MCM) measures the similarity between input images and text embeddings of ID classes, also referred to as ID text prototypes, in the joint vision-language representation space of CLIP. MCM then uses this similarity score to differentiate OOD and ID samples, on the basis that ID samples should have higher similarity scores.",

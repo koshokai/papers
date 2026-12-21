@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型中的位置嵌入",
-  "core": "新的Pair-Decoupled Rotary Position Embeddings（PD-RoPE）方法",
-  "gain": "在匹配象限的条件图像-1注意力共享层平均值，与原参考相比提高25.0%",
+  "task": "视觉语言模型中的位置编码优化",
+  "core": "Span-Scoped Pair-Decoupled RoPE（PD-RoPE）为每个视觉跨度内的token对设计独立的空间-时间偏移，通过每张图像时间戳+1的增量推进，实现跨图像无碰撞且保持2D感知能力",
+  "gain": "在匹配象限上的图像-1注意力共享达到25.0%，且在零样本下显著优于基线，说明跨图像注意力无碰撞且定位准确",
   "kind": "新方法"
  },
  "about": {
@@ -70,31 +70,43 @@
  },
  "aid": "2612.06572",
  "story": {
-  "task": "视觉语言模型中的位置嵌入",
-  "what": "新的Pair-Decoupled Rotary Position Embeddings（PD-RoPE）方法",
-  "claim": "作者认为PD-RoPE解决了旋转位置嵌入在多模态视觉语言模型中遇到的跨图像相位碰撞和二维坍塌问题",
-  "prior": "前人通常通过静态坐标向量为每个token分配一个旋转空间，导致跨图像注意力碰撞和二维矩阵查找的损失",
-  "gap": "前人的方法在跨图像注意力碰撞和二维矩阵查找方面存在不足，PD-RoPE通过在每个视觉片段内应用空间-时间偏移解决了这些问题",
+  "task": "视觉语言模型中的位置编码优化",
+  "what": "Span-Scoped Pair-Decoupled RoPE（PD-RoPE）为每个视觉跨度内的token对设计独立的空间-时间偏移，通过每张图像时间戳+1的增量推进，实现跨图像无碰撞且保持2D感知能力",
+  "claim": "作者认为单个静态坐标向量无法同时满足图像内部的平移不变性、跨图像空间相位无碰撞以及序列长度与分辨率解耦的需求",
+  "prior": "MRoPE-I和HoPE通过每图像重置空间坐标，导致跨图像注意力碰撞；Pure-1D、Circle-RoPE和Vanilla-1D通过扁平化网格，破坏预训练视觉语言模型中无网格线的矩阵查找能力",
+  "gap": "前人方法要么在跨图像注意力中引入碰撞，要么牺牲了图像内部的二维感知能力，无法在保持2D结构的同时实现跨图像无冲突和紧凑序列长度",
   "kind": "新方法",
-  "hook": "原子视觉预填充下的跨图像注意力碰撞和二维矩阵查找",
+  "hook": "单向旋转无法兼顾2D感知与跨图无碰撞",
   "how": [
    {
-    "h": "原子视觉预填充",
-    "d": "在每个视觉片段内应用空间-时间偏移，每个文本片段的时间戳增加1，跨片段和文本之间保持序列位置独立于图像分辨率"
+    "h": "定义视觉跨度",
+    "d": "将视觉序列划分为K个视觉跨度S_m（m≥1），每个跨度拥有独立的(H_m,W_m)网格，token索引基于其在跨度内的位置"
    },
    {
-    "h": "单次过拟合",
-    "d": "单次过拟合的三轨核比编译的FlexAttention快6%到14%，接近FlashAttention-2"
+    "h": "构建配对解耦旋转",
+    "d": "在每个视觉跨度内，为每对token分配独立的空间-时间偏移，空间偏移用于保持2D平面感知，时间偏移随图像序列递增+1，实现跨图像解耦"
+   },
+   {
+    "h": "应用旋转操作",
+    "d": "对每个token对执行基于配对偏移的旋转操作，避免共享静态坐标向量在不同注意力场景下的冲突"
    }
   ],
   "proof": [
    {
     "h": "SameQ Attn",
-    "d": "在匹配象限的条件图像-1注意力共享层平均值，与原参考相比提高25.0%"
+    "d": "在匹配象限上的图像-1注意力共享达到25.0%，且在零样本下显著优于基线，说明跨图像注意力无碰撞且定位准确"
+   },
+   {
+    "h": "Multi-seed LLM grafts",
+    "d": "在14倍光标压缩下，PD-RoPE-LTA和PD-RoPE+在训练窗口内表现与VideoRoPE和M-RoPE-Interleaved相当，且在旋转位置溢出训练边界后优于未缩放基线"
+   },
+   {
+    "h": "KV-cache内存",
+    "d": "在原子视觉prefill下，PD-RoPE保持精确1x KV-cache内存，无解码开销，验证其在内存效率上的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Autoregressive Vision-Language Models (VLMs) interleave 1D text tokens with 2D image patch grids and 3D video clips inside one causal Transformer decoder (Wang et al. 2024; Bai et al. 2025b; Bai et al. 2025a). Because Rotary Position Embeddings (RoPE) (Su et al. 2024; Barbero et al. 2025) encode relative displacement through planar rotations) rotary subspaces.",

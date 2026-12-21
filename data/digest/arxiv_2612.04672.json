@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶视觉语言行动",
-  "core": "新的方法，通过测量传感器采样分散度来判断当前信息是否足够，从而决定是否需要更换传感器",
-  "gain": "在768个场景中，分散度预测的误差与实际误差的相关系数为0.33，证明了分散度可以预测模型的性能",
+  "task": "驾驶场景下的感知决策",
+  "core": "通过测量模型自身采样轨迹的分散度（dispersion），判断其传感器信息是否足够，并据此决定何时查看、何时等待以及选择何种传感器获取新信息",
+  "gain": "分散度与规划误差在768个场景中呈正相关（rho = +0.33），且在转弯场景中恢复摄像头的收益显著高于直行场景",
   "kind": "分析研究"
  },
  "about": {
@@ -66,43 +66,47 @@
  },
  "aid": "2612.04672",
  "story": {
-  "task": "驾驶视觉语言行动",
-  "what": "新的方法，通过测量传感器采样分散度来判断当前信息是否足够，从而决定是否需要更换传感器",
-  "claim": "作者认为模型自身可以判断当前传感器信息是否足够，从而决定是否需要更换传感器",
-  "prior": "传统方法是通过语言指令来获取路线信息，但作者发现这种方法并不总是有效",
-  "gap": "传统方法依赖于语言指令来获取路线信息，而作者的方法通过测量传感器采样分散度来判断当前信息是否足够",
+  "task": "驾驶场景下的感知决策",
+  "what": "通过测量模型自身采样轨迹的分散度（dispersion），判断其传感器信息是否足够，并据此决定何时查看、何时等待以及选择何种传感器获取新信息",
+  "claim": "作者认为，模型在行动前的采样分散度本身就蕴含了对信息不足的感知能力，无需额外设计信号来判断是否需要更多感知输入",
+  "prior": "前人依赖外部信号或固定策略决定何时获取传感器数据，例如在视觉不足时主动请求语言指令或固定时间间隔切换摄像头",
+  "gap": "前人方法缺乏对模型自身决策过程的内生信号利用，无法判断当前感知是否足够，导致信息获取盲目或浪费；本文通过分散度信号揭示了模型自身具备感知不足的能力",
   "kind": "分析研究",
-  "hook": "通过分散度预测模型是否需要更换传感器",
+  "hook": "一个信号，决定何时看、何时等",
   "how": [
    {
-    "h": "采样",
-    "d": "生成16个轨迹样本，随机分为两半，测量分散度（即两个端点之间的平均距离）"
+    "h": "采样分裂",
+    "d": "从模型训练分布中采样K=16条轨迹，将每条轨迹分为两半，一半用于计算分散度，另一半用于生成最终决策轨迹，确保预测与结果无共享样本"
    },
    {
-    "h": "预测",
-    "d": "预测剩余一半轨迹的平均值，作为模型的预测输出"
+    "h": "计算分散度",
+    "d": "对每条轨迹的一半样本计算平均配对终点距离，得到分散度，作为模型感知不确定性的代理信号"
    },
    {
-    "h": "决策",
-    "d": "根据预测的分散度，决定是否需要更换传感器"
+    "h": "评估信息价值",
+    "d": "在768个场景中，按转向、预转向、轻弯和直行分层，分析恢复不同传感器（如前视、侧视、远视）带来的性能提升"
+   },
+   {
+    "h": "制定策略",
+    "d": "基于分散度设定可校准阈值，当分散度超过阈值时触发‘看’（look）动作，低于阈值则触发‘等’（wait）动作，实现动态感知决策"
    }
   ],
   "proof": [
    {
-    "h": "测试",
-    "d": "在768个场景中，分散度预测的误差与实际误差的相关系数为0.33，证明了分散度可以预测模型的性能"
+    "h": "768场景分层数据",
+    "d": "分散度与规划误差在768个场景中呈正相关（rho = +0.33），且在转弯场景中恢复摄像头的收益显著高于直行场景，说明分散度能有效预测信息缺失位置"
    },
    {
-    "h": "阈值",
-    "d": "通过阈值将分散度转换为是否需要更换传感器的决策，该阈值在未见数据上也能有效应用"
+    "h": "相机增益响应",
+    "d": "在分散度四分位中，摄像头增益从+0.58m提升至+1.49m，表明高分散度区域更需要传感器补充，验证了分散度与信息需求的关联"
    },
    {
-    "h": "剂量响应",
-    "d": "通过剂量响应分析，发现一个额外的远距离摄像头可以关闭86%的延迟视距差距"
+    "h": "LiDAR验证",
+    "d": "在NAVSIM数据集上，分散度优于规划器自身基于模式的不确定性估计，说明该信号具有真实信息价值，而非统计偏差"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A driving VLA answers every query. Given four cameras it plans; given one camera it still plans, with the same confidence interface (a trajectory) and no native channel that says this scene did not contain enough information for this decision. Deployment, however, is full of moments where the information budget is a choice: how many camera streams to feed an expensive backbone, when to run the high-resolution pass, when to slow down and let the scene resolve. Spending the full budget everywhere is safe but wasteful; spending it nowhere is cheap but blind. The useful skill is knowing when it matters. We study whether the model itself already carries the needed signal. Our instrument is deliberately simple: sample K=16 trajectories, split them in half, measure dispersion (mean pairwise endpoint distance) on one half, and commit the mean of the other half, so that the predictor and the outcome never share samples. We run this on the model’s own training distribution (its native dataset), where it is demonstrably healthy (0.48 m vs. a 2.54 m constant-velocity baseline at 1–3 s), degrade it by withholding three of its four cameras, and then measure what restoring them buys, as a full rig and as partial rigs, frame by frame, across 768 scenes stratified over turning, pre-turn, mild-curve and straight driving.",

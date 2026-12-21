@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉对象插入",
-  "core": "新的方法，将概念表示为视觉令牌中的分布，而不是方向",
-  "gain": "在CLIP-L/14上，四阶表示达到了10KB的概念表示，与真实捐赠者相当",
-  "kind": "分析研究"
+  "task": "视觉语言模型中的概念插入",
+  "core": "将概念表示为视觉令牌的低秩高斯分布，通过匹配均值与协方差实现对象插入，替代单一方向向量",
+  "gain": "四维协方差分布的插入率达到20:15（p=0.50），与真实对象插入率相当，说明协方差结构有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that the limitation is distributional."
@@ -62,35 +62,43 @@
  },
  "aid": "2611.39120",
  "story": {
-  "task": "视觉对象插入",
-  "what": "新的方法，将概念表示为视觉令牌中的分布，而不是方向",
-  "claim": "作者认为概念在视觉令牌中的分布可以支持对象插入",
-  "prior": "前人通常将概念表示为激活空间中的方向，通过添加或减去这些方向来诱导或抑制相应的行为",
-  "gap": "前人方法无法可靠地插入不存在于图像中的对象",
-  "kind": "分析研究",
-  "hook": "概念分布比单个方向更适合表示视觉令牌中的概念",
+  "task": "视觉语言模型中的概念插入",
+  "what": "将概念表示为视觉令牌的低秩高斯分布，通过匹配均值与协方差实现对象插入，替代单一方向向量",
+  "claim": "作者认为概念在视觉流中的真正表达依赖于分布的协方差结构，而非单一激活方向",
+  "prior": "前人使用单一方向向量在视觉令牌上操作，如文本导出方向、真实激活方向或高斯采样方向，用于抑制或引入对象",
+  "gap": "单一方向向量无法可靠引入缺失对象，即使能有效抑制对象，其插入效果极差，说明缺乏对概念分布结构的建模",
+  "kind": "新方法",
+  "hook": "插入靠协方差，不是方向",
   "how": [
    {
     "h": "定义干预",
-    "d": "定义了概念插入的干预方法"
+    "d": "在覆盖目标对象的视觉令牌上添加一个概念方向向量，观察是否能引入该对象"
    },
    {
-    "h": "引入代理",
-    "d": "使用代理来诊断插入依赖的统计量"
+    "h": "构建分布代理",
+    "d": "从少量图像中估计概念的均值与协方差，构建低秩高斯分布作为概念的分布表示"
    },
    {
-    "h": "展示方法",
-    "d": "展示了概念分布表示的方法"
+    "h": "采样令牌",
+    "d": "从估计的高斯分布中采样视觉令牌，替代原始令牌，实现概念的插入"
    }
   ],
   "proof": [
    {
     "h": "CLIP-L/14",
-    "d": "在CLIP-L/14上，四阶表示达到了10KB的概念表示，与真实捐赠者相当"
+    "d": "四维协方差分布的插入率达到20:15（p=0.50），与真实对象插入率相当，说明协方差结构有效"
+   },
+   {
+    "h": "CLIP-L/14",
+    "d": "四维协方差分布优于单一方向向量，插入率从32.0%提升至与真实对象相当，证明分布建模更有效"
+   },
+   {
+    "h": "CLIP-L/14",
+    "d": "八维和十六维协方差分布均达到与真实对象一致的插入率，说明更高秩可逼近真实分布"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models generate text from visual tokens produced by an image encoder (Liu et al., 2023). Since each token corresponds to an image patch, the tokens covering an object can be edited directly, without changing the input image or any model weight. Furthermore, existing steering methods for VLMs operate on the same tokens, and our findings also hold at three other points of the model (Appendix H). In language models, many concepts can be approximated by directions in activation space, and adding or subtracting such directions can induce or suppress the corresponding behavior (Arditi et al., 2024). The same view has been adopted for VLMs. Visual-token directions have been used to reduce hallucination (Li et al., 2025) and to remove objects from generated captions (Jiang et al., 2025).",

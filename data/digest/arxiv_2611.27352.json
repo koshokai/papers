@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "道路网络建模",
-  "core": "PAVE 将 VLM 的判断与测量几何和网络 ID 进行锚定，确保模型的判断与实际网络一致",
-  "gain": "PAVE 在信号灯交叉口的准确度从 49-64% 提高到 86-91%，大部分改进来自逐车道阅读",
-  "kind": "分析研究"
+  "core": "PAVE 利用视觉-语言模型读取卫星和街景图像，结合几何测量与交通规则检查，将模型判断锚定在网络ID上，使车道布局从手动标注转向自动推理并保持几何一致性",
+  "gain": "在44个信号交叉口测试中，PAVE使车道布局准确率从49-64%提升至86-91%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Transportation models, whether they simulate traffic or support planning, are only as reliable as the road networks they run on, down to the lanes and turns at each intersection."
@@ -75,38 +75,46 @@
  "aid": "2611.27352",
  "story": {
   "task": "道路网络建模",
-  "what": "PAVE 将 VLM 的判断与测量几何和网络 ID 进行锚定，确保模型的判断与实际网络一致",
-  "claim": "作者认为PAVE 通过视觉和语言模型生成准确的道路网络布局",
-  "prior": "传统方法是通过 GIS 文件手动输入道路网络，或从开放地图数据中生成",
-  "gap": "VLM 无法保持几何一致性，特别是在同一车道在卫星图像和街景照片中被识别时",
-  "kind": "分析研究",
-  "hook": "通过视觉和语言模型生成准确的道路网络布局",
+  "what": "PAVE 利用视觉-语言模型读取卫星和街景图像，结合几何测量与交通规则检查，将模型判断锚定在网络ID上，使车道布局从手动标注转向自动推理并保持几何一致性",
+  "claim": "作者认为，视觉-语言模型在跨视角匹配车道时会因缺乏几何约束而失去一致性，真正的可靠来源是测量数据与交通规则的联合验证",
+  "prior": "前人直接询问VLM获取车道布局，或依赖OpenStreetMap的标签，但标签仅在13/44个路口正确，且存在数据缺失和不准确问题",
+  "gap": "直接使用VLM推理会因视角差异导致几何不一致，且缺乏对测量结果和交通规则的交叉验证，导致布局错误频发",
+  "kind": "新方法",
+  "hook": "几何测量锚定模型判断",
   "how": [
    {
-    "h": "感知",
-    "d": "VLM 读取卫星图像和街景照片，生成网络布局"
+    "h": "Perceive",
+    "d": "输入宏观网络的几何结构和节点链接ID，同时加载卫星与街景图像及其相机姿态，模型基于图像中的可见车道进行初步感知"
    },
    {
-    "h": "验证",
-    "d": "模型的判断与实际网络 ID 进行锚定，通过检查来验证"
+    "h": "Anchor",
+    "d": "将模型对每个车道的判断与网络ID和几何测量绑定，确保每项修改都可追溯到具体图像观测，形成可验证的证据链"
    },
    {
-    "h": "编辑",
-    "d": "代码根据设计模板构建编辑，检查模型的判断"
+    "h": "Verify",
+    "d": "通过代码对模型输出进行多维度检查：与测量几何对比、与网络ID关联性验证、与交通规则（如右转车道规则）匹配，发现矛盾则拒绝修改"
+   },
+   {
+    "h": "Edit",
+    "d": "根据验证通过的结果，生成符合设计模板的网络编辑方案，代码自动构建最终的车道布局，确保结构完整且符合规范"
    }
   ],
   "proof": [
    {
-    "h": "信号灯交叉口",
-    "d": "PAVE 在信号灯交叉口的准确度从 49-64% 提高到 86-91%，大部分改进来自逐车道阅读"
+    "h": "Signalised Intersections",
+    "d": "在44个信号交叉口测试中，PAVE使车道布局准确率从49-64%提升至86-91%，其中多数提升来自逐个路口读取图像并分析迹线车道"
    },
    {
-    "h": "OpenStreetMap",
-    "d": "PAVE 在 OpenStreetMap 上的准确度从 49-64% 提高到 86-91%，大部分改进来自逐车道阅读"
+    "h": "Network Edits",
+    "d": "18个实际网络编辑中，16个通过所有网络检查，错误率从模型自编时的7个下降至2个，说明规则检查显著提升了可靠性"
+   },
+   {
+    "h": "Rule Consistency",
+    "d": "右转车道规则在所有Claude运行中均与标签一致，GPT中42-43个路口一致，表明规则检查有效约束了模型输出偏差"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A transportation model, whether it simulates traffic or supports a planning study, can be no more accurate than the road network behind it. It takes the network as given: building it is the model’s step 0 (Fig. 1). For microscopic simulation, signal timing and intersection capacity analysis, that network must be lane-level: how many lanes each approach of an intersection has, which movements each lane serves and which exit lane each movement enters. Open formats such as the General Modeling Network Specification (GMNS) (Zephyr Foundation 2020; Berg, Smith, and Zhou 2022) store exactly this, and open tools carry it to models of every resolution (Section 2), yet the lanes are still coded by hand. In an FHWA review of practice built on interviews with 19 agencies and companies (Zhou, Hadi, and Hale 2021), analysts take a network from GIS files and supply the junction and movement data manually. Building a midsize network for integrated mesoscopic and microscopic modelling takes a team months, and an update of the base year takes a major effort again. Without a common data format, data must be converted for each tool, which invites errors. Agencies want pilot projects and an analysis shown to be cost-effective before it begins, and the review calls for a tool that converts a link-based network into a lane-based one. Open map data do not close the gap: on our test intersections, OpenStreetMap’s lane tags cover 29 of the 44 approaches, and read as tagged they give the correct lane layout for 13 of those 29.",

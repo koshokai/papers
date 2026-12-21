@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像检索攻击",
-  "core": "FAIRP方法通过图像微调来操纵检索结果，而不影响文本描述",
-  "gain": "平均ASR为77.6%和51.6%，固定查询和类别共享攻击分别下降13.2pp",
-  "kind": "分析研究"
+  "task": "图像仅投毒攻击",
+  "core": "FAIRP 通过优化无关图像的像素扰动，提升其在检索中的排名；KB 自动为这些图像生成配对文本，使无关图像与正确文本记录竞争，导致 VLM 生成错误答案",
+  "gain": "在固定查询攻击下平均攻击成功率达 77.6%，在类别共享攻击下为 51.6%，说明图像投毒可有效误导检索结果",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose FAIRP (Fidelity-Aware Image-only Retrieval Poisoning), an image-only poisoning framework that manipulates retrieval without controlling paired text, specifying target answers, or using gradients from the downstream vision-language model (VLM)."
@@ -74,35 +74,47 @@
  },
  "aid": "2611.39866",
  "story": {
-  "task": "图像检索攻击",
-  "what": "FAIRP方法通过图像微调来操纵检索结果，而不影响文本描述",
-  "claim": "作者认为图像检索结果的准确性可以通过图像微调来操纵，而不会影响文本描述的准确性",
-  "prior": "前人通常通过文本描述来操纵检索结果，而FAIRP则通过图像微调来操纵检索结果",
-  "gap": "前人的方法依赖于文本描述来操纵检索结果，而FAIRP则通过图像微调来操纵检索结果，从而绕过文本控制",
-  "kind": "分析研究",
-  "hook": "通过图像微调操纵检索结果，而不影响文本描述",
+  "task": "图像仅投毒攻击",
+  "what": "FAIRP 通过优化无关图像的像素扰动，提升其在检索中的排名；KB 自动为这些图像生成配对文本，使无关图像与正确文本记录竞争，导致 VLM 生成错误答案",
+  "claim": "作者认为图像-文本一致性不能保证检索相关性，无关图像只要生成正确文本即可误导检索结果",
+  "prior": "前人攻击依赖于攻击者设计的误导性文本或预设目标答案，通过联合检索-生成优化或语义图像编辑实现投毒",
+  "gap": "前人方法需控制配对文本或预设目标答案，忽略了图像本身可独立操纵检索排名，且生成的文本无需被攻击者干预，从而实现隐蔽投毒",
+  "kind": "新方法",
+  "hook": "图像无文本也能误导检索",
   "how": [
    {
-    "h": "图像微调",
-    "d": "从无关图像开始，优化图像像素扰动以提高检索排名"
+    "h": "初始图像选择",
+    "d": "从与查询无关的图像中选取初始样本，作为投毒起点"
    },
    {
-    "h": "自动生成文本",
-    "d": "提交后，KB自动通过正常摄入过程生成与图像对应的文本"
+    "h": "像素优化",
+    "d": "基于目标查询，优化图像像素扰动，使图像在检索中排名提升，而不改变其语义内容"
    },
    {
-    "h": "保持文本一致性",
-    "d": "保持图像和文本描述的一致性，使错误答案看起来正确"
+    "h": "自动配文生成",
+    "d": "KB 在正常流程中为注入图像自动生成配对文本，保持文本生成过程不受攻击者控制"
+   },
+   {
+    "h": "证据竞争",
+    "d": "投毒图像与真实记录在检索中竞争，导致 VLM 选择错误证据并生成错误答案"
    }
   ],
   "proof": [
    {
     "h": "InfoSeek",
-    "d": "平均ASR为77.6%和51.6%，固定查询和类别共享攻击分别下降13.2pp"
+    "d": "在固定查询攻击下平均攻击成功率达 77.6%，在类别共享攻击下为 51.6%，说明图像投毒可有效误导检索结果"
+   },
+   {
+    "h": "Clean-RAG",
+    "d": "干净系统中准确率从 17.4% 提升至 30.4%，中毒后平均下降 13.2 个百分点，表明投毒破坏了检索有效性"
+   },
+   {
+    "h": "双模型实验",
+    "d": "当检索器与配文模型为同一模型时，攻击仍可操纵检索，且配文保真度不变，揭示不同任务对视觉特征的利用差异"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Retrieval-augmented generation (RAG) provides models with additional knowledge by retrieving relevant evidence from external knowledge bases (KB). In multimodal question answering, this mechanism incorporates visual and textual evidence to support questions that are difficult to answer using the user input and the model’s parametric knowledge alone. For KBs containing image-text records, a retriever selects relevant records according to the user query and supplies the retrieved images and their paired text to a vision-language model (VLM) for answer generation. These records therefore directly influence the external evidence available to the VLM and its final responses. As new records are added to the KB, they may provide useful knowledge but can also alter retrieval results, potentially displacing relevant evidence with irrelevant records and affecting VLM answers. This makes poisoning attack a relevant security concern for multimodal RAG.",

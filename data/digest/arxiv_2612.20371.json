@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型知识检索",
-  "core": "VISIONKEB模型通过视觉感知的中间层表示来检索实体知识，然后从该表示中读取名称",
-  "gain": "",
+  "task": "视觉语言模型知识检索机制研究",
+  "core": "论文发现VLMs通过图像感知的中间层表示（address）检索知识，名称仅在下游被读出，而非参与检索过程",
+  "gain": "在目标图像上达到55.9%的后续问题回答率，显著优于所有权重编辑基线，说明知识检索有效",
   "kind": "分析研究"
  },
  "about": {
@@ -48,35 +48,43 @@
  "limits": [],
  "aid": "2612.20371",
  "story": {
-  "task": "视觉语言模型知识检索",
-  "what": "VISIONKEB模型通过视觉感知的中间层表示来检索实体知识，然后从该表示中读取名称",
-  "claim": "作者认为视觉语言模型通过视觉感知的中间层表示检索知识，而不是通过名称",
-  "prior": "标准评估指标仅评分名称，不评分知识；编辑器通常通过重写名称来提高性能",
-  "gap": "编辑器通常通过重写名称来提高性能，而视觉语言模型通过视觉感知的中间层表示检索知识",
+  "task": "视觉语言模型知识检索机制研究",
+  "what": "论文发现VLMs通过图像感知的中间层表示（address）检索知识，名称仅在下游被读出，而非参与检索过程",
+  "claim": "作者认为知识的检索依赖于模型看到的图像特征，而非模型说出的名称，名称只是知识表达的下游输出",
+  "prior": "前人通过重写名称（如FT、ROME、GRACE）或输入上下文（如IKE）进行编辑，但未区分知识存储与表达的路径",
+  "gap": "前人方法仅修改名称，未改变图像特征的地址，导致知识无法真正迁移；且标准评估只关注名称正确性，忽略了知识实际是否被正确检索",
   "kind": "分析研究",
-  "hook": "VISIONKEB模型通过视觉感知的中间层表示检索知识",
+  "hook": "知识靠看见，不是靠说名字",
   "how": [
    {
-    "h": "移植",
-    "d": "将另一个实体的中间层图像状态移植到VISIONKEB模型中，保留名称不变，但知识仍然存在"
+    "h": "识别地址层",
+    "d": "模型中提取图像输入的中间层表示，该层编码实体的视觉感知特征，作为知识检索的地址"
    },
    {
-    "h": "沉默",
-    "d": "沉默名称不会移除知识，但会保留名称在原地址"
+    "h": "迁移地址",
+    "d": "将另一个实体的中间层表示（address）迁移到目标图像上，实现知识的跨实体迁移，不修改名称层"
    },
    {
-    "h": "重写",
-    "d": "DualEdit通过视觉相似性门控制名称写入，但名称仍然在地址中"
+    "h": "读出名称",
+    "d": "在地址层基础上，下游模块读出与该地址关联的名称，实现名称与知识解耦"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-4B",
-    "d": "在VISIONKEB模型中，通过移除名称，知识仍然存在，且模型在后续问题上的表现显著提高"
+    "d": "在目标图像上达到55.9%的后续问题回答率，显著优于所有权重编辑基线，说明知识检索有效"
+   },
+   {
+    "h": "Gemma-3-4B",
+    "d": "在相同设置下表现优于所有基线，验证了机制在不同模型中的普适性"
+   },
+   {
+    "h": "NameSp",
+    "d": "在同类别邻居图像上，名称发生有效迁移，且迁移比例与地址匹配度正相关，说明知识通过地址传播"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Fine-tuning a vision-language model (VLM) to call an image by its new name reaches 100% Reliability, yet the edited model then answers only 16.7% / 8.6% of the follow-up questions about the entity, and 72.7% / 61.4% once the name it already says is placed at the start of its answer (Qwen3-VL-4B / Gemma-3-4B). Reliability scores the name, not the knowledge: editors with a perfect score span 0–43% Image Portability (I-Port), and two edits that rarely say the name answer more than all of them. Low Portability is not a hard limit; it is what happens when an edit targets the name instead of what the model sees.",

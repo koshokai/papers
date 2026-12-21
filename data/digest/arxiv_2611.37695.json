@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态推理",
-  "core": "PINC模型检测并通知多模态推理模型不同视图中的冲突线索",
-  "gain": "平均提高精度8.4分，对四个模型和四个基准均有效，降低其他子集的精度0.8到3.0分",
+  "task": "多模态推理中的视觉线索冲突检测",
+  "core": "PINC 检测推理轨迹中视觉线索的冲突，并在发现冲突时通知模型重新推理",
+  "gain": "在冲突样本上，PINC 平均提升准确率 8.4 个点，且在所有模型和基准上均有效，说明冲突干预显著改善错误决策",
   "kind": "分析研究"
  },
  "about": {
@@ -75,31 +75,43 @@
  },
  "aid": "2611.37695",
  "story": {
-  "task": "多模态推理",
-  "what": "PINC模型检测并通知多模态推理模型不同视图中的冲突线索",
-  "claim": "作者认为当线索冲突时，模型会相信最近的线索",
-  "prior": "模型通常在推理过程中多次查看图像，并在推理过程中写下视觉线索",
-  "gap": "模型在不同视图中的线索经常互相矛盾，且后来的线索并不比之前的线索更准确",
+  "task": "多模态推理中的视觉线索冲突检测",
+  "what": "PINC 检测推理轨迹中视觉线索的冲突，并在发现冲突时通知模型重新推理",
+  "claim": "作者认为模型在视觉线索冲突时会自动选择最新线索，即使早期线索正确，这种行为是错误的且可被干预",
+  "prior": "前人通常在推理完成后直接输出最终答案，不检查内部线索是否矛盾",
+  "gap": "前人未意识到模型在不同观察中会生成相互矛盾的视觉线索，且最终答案会盲目跟随最新线索，导致错误累积",
   "kind": "分析研究",
-  "hook": "PINC检测并通知多模态推理模型中的线索冲突",
+  "hook": "最新线索覆盖早期正确线索",
   "how": [
    {
-    "h": "线索检测",
-    "d": "PINC从推理过程中的文本线索中检测冲突线索"
+    "h": "轨迹文本解析",
+    "d": "从推理轨迹的文本内容中提取每轮观察的视觉陈述，识别前后陈述是否在方向、位置等关键属性上矛盾"
    },
    {
-    "h": "通知模型",
-    "d": "PINC通知模型存在冲突线索，并要求模型继续推理以生成新的答案"
+    "h": "冲突检测",
+    "d": "基于文本语义比对，判断不同观察阶段的视觉描述是否构成直接矛盾，例如‘左’与‘右’、‘红色’与‘蓝色’等"
+   },
+   {
+    "h": "冲突通知",
+    "d": "一旦检测到冲突，PINC 向模型发送提示，提示其当前线索存在矛盾，要求重新推理以生成新答案"
    }
   ],
   "proof": [
    {
-    "h": "冲突子集",
-    "d": "平均提高精度8.4分，对四个模型和四个基准均有效，降低其他子集的精度0.8到3.0分"
+    "h": "Conflict Subset",
+    "d": "在冲突样本上，PINC 平均提升准确率 8.4 个点，且在所有模型和基准上均有效，说明冲突干预显著改善错误决策"
+   },
+   {
+    "h": "No Conflict Subset",
+    "d": "在无冲突样本上，PINC 降低准确率 0.8 到 3.0 个点，说明其误触发在无冲突场景下引入噪声，但整体仍优于自一致性方法"
+   },
+   {
+    "h": "Attribute Hint",
+    "d": "仅提示属性的引导提升准确率 1.2 到 1.8 个点，说明指出属性本身不足以解释性能提升，冲突提示才是关键"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal reasoning models generate a reasoning trace before giving the final answer, and they frequently look at the image again within this trace. Looking again, however, brings little new visual information, because the model tends to reuse the reasoning it has already written. Our analysis shows that the visual clues from different looks can even contradict each other. As shown in Fig. 1, the model first states that the beach sign points to the left, but after a later look, it states that all signs point to the right. Across four multimodal reasoning models and four benchmarks, 42% of the samples contain such conflicting clues, and later looks are no more accurate than earlier ones. This raises a question: when the visual clues conflict, which look does the model believe?",

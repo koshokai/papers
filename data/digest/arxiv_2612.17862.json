@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型安全性",
-  "core": "研究了4-bit量化对视觉语言模型安全性的影响",
-  "gain": "FP4在Qwen和InternVL中的不安全率上升超过8.6点，显著提高",
+  "task": "视觉语言模型安全评估",
+  "core": "研究4位量化视觉语言模型在安全性能上的变化，发现量化后语言主干的拒绝机制受损，而视觉编码器量化对安全影响较小",
+  "gain": "恢复文本位置激活后，超过60%的不安全翻转被修复，修复效果是图像位置的两倍以上",
   "kind": "分析研究"
  },
  "about": {
@@ -65,35 +65,39 @@
  },
  "aid": "2612.17862",
  "story": {
-  "task": "视觉语言模型安全性",
-  "what": "研究了4-bit量化对视觉语言模型安全性的影响",
-  "claim": "作者认为4-bit量化会降低视觉表示或语言背板的拒绝机制的安全性",
-  "prior": "前人通常使用16-bit模型评估视觉语言模型的安全性",
-  "gap": "前人未明确指出4-bit量化如何影响视觉表示或语言背板的拒绝机制",
+  "task": "视觉语言模型安全评估",
+  "what": "研究4位量化视觉语言模型在安全性能上的变化，发现量化后语言主干的拒绝机制受损，而视觉编码器量化对安全影响较小",
+  "claim": "作者认为安全失效主要源于语言主干的拒绝机制退化，而非视觉表征的失真",
+  "prior": "前人通常在16位模型上评估安全，或仅分析视觉侧压缩对表征的影响，未区分语言主干与视觉侧的安全脆弱性",
+  "gap": "前人未识别语言主干在量化后失效的机制，导致无法定位安全退化的真正源头",
   "kind": "分析研究",
-  "hook": "4-bit量化会显著增加视觉语言模型的安全性问题",
+  "hook": "语言主干才是安全漏洞所在",
   "how": [
    {
-    "h": "量化",
-    "d": "使用FP4、NF4、AWQ和GPTQ等方法对权重进行量化"
+    "h": "激活修补",
+    "d": "在Qwen和InternVL中，将文本位置的16位激活值恢复到原始状态，修复了超过60%的从安全到不安全的转变"
    },
    {
-    "h": "激活修复",
-    "d": "通过Qwen和InternVL进行激活修复实验"
-   },
-   {
-    "h": "模型调整",
-    "d": "通过LoRA适配器调整模型"
+    "h": "输入依赖分析",
+    "d": "图文混合输入中，有害指令以文本形式嵌入图像时，触发不安全响应的频率比纯视觉危害高1.7到3.2倍"
    }
   ],
   "proof": [
    {
     "h": "MM-SafetyBench",
-    "d": "FP4在Qwen和InternVL中的不安全率上升超过8.6点，显著提高"
+    "d": "在Qwen和InternVL中，包含有害文本的图像输入导致不安全响应率上升，且该现象在所有量化方法下均显著出现"
+   },
+   {
+    "h": "Qwen-activation-patch",
+    "d": "恢复文本位置激活后，超过60%的不安全翻转被修复，修复效果是图像位置的两倍以上"
+   },
+   {
+    "h": "FP4-residual-rotation",
+    "d": "在Qwen上，通过残差流旋转和LoRA适配器恢复后，不安全响应率降至16位水平或以下"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) are often deployed with post-training 4-bit weight quantization, such as NF4, AWQ and GPTQ, to meet latency and memory constraints. Their safety, however, is typically evaluated on the released 16-bit models. Recent studies show that low-bit quantization can weaken safety in text-only LLMs and change the behavior of weight-compressed VLMs. These evaluations mainly measure how much safety changes, without identifying where in a multimodal model the loss arises.",

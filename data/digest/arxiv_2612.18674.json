@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态在场学习",
-  "core": "SLA框架根据样本和模型层面的不确定性动态调整推理过程，减少不必要的计算",
-  "gain": "59.2% FLOPs减少，55.3%延迟减少，105.5%相对性能保留，优于所有匹配保留基线",
-  "kind": "分析研究"
+  "task": "多模态上下文学习加速",
+  "core": "SLA方法根据查询难度和层间差异，动态决定是否启用M-ICL以及如何剪枝视觉token，将简单查询转向零样本路径，对复杂查询在不同层实施可变剪枝",
+  "gain": "Attention-FLOPs和延迟分别降低59.2%和55.3%，性能保持在105.5%，优于所有保留率基准方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we first conduct extensive empirical analyses and show that M-ICL redundancy is highly query- and model-dependent."
@@ -79,31 +79,35 @@
  },
  "aid": "2612.18674",
  "story": {
-  "task": "多模态在场学习",
-  "what": "SLA框架根据样本和模型层面的不确定性动态调整推理过程，减少不必要的计算",
-  "claim": "作者认为SLA解决了M-ICL在样本和模型层面的冗余问题",
-  "prior": "前人通常通过固定剪枝比例来处理样本难度差异，而理想的剪枝方案应保留更多计算用于难样本",
-  "gap": "前人忽略了样本和模型层面的剪枝策略差异，导致冗余计算过多",
-  "kind": "分析研究",
-  "hook": "动态剪枝适应样本和模型层面冗余",
+  "task": "多模态上下文学习加速",
+  "what": "SLA方法根据查询难度和层间差异，动态决定是否启用M-ICL以及如何剪枝视觉token，将简单查询转向零样本路径，对复杂查询在不同层实施可变剪枝",
+  "claim": "作者认为样本难度与模型不确定性高度相关，且视觉token在不同层的重要性存在显著差异，中间层冗余度更高，因此需分层、分样本自适应处理",
+  "prior": "现有方法采用统一剪枝策略，对所有查询使用固定剪枝比例，忽略样本难易差异和层间视觉信息贡献的不均衡性",
+  "gap": "前人方法未考虑查询难度的差异，也未针对模型各层视觉token的重要性进行动态调整，导致计算浪费，尤其在中间层冗余严重时效率低下",
+  "kind": "新方法",
+  "hook": "简单查询零样本，中间层重点剪枝",
   "how": [
    {
-    "h": "样本层面",
-    "d": "评估查询不确定性，引导简单查询零样本路径"
+    "h": "样本路由",
+    "d": "通过评估查询的模型不确定性判断其难度，若不确定性低则直接跳转至零样本路径，避免冗余的M-ICL推理过程"
    },
    {
-    "h": "模型层面",
-    "d": "动态调整各层剪枝策略"
+    "h": "层间剪枝",
+    "d": "在进入M-ICL路径后，根据各层视觉token的重要性动态剪枝，中间层剪枝更激进，以降低冗余计算而不牺牲推理能力"
    }
   ],
   "proof": [
    {
     "h": "OpenFlamingo-9B",
-    "d": "59.2% FLOPs减少，55.3%延迟减少，105.5%相对性能保留，优于所有匹配保留基线"
+    "d": "Attention-FLOPs和延迟分别降低59.2%和55.3%，性能保持在105.5%，优于所有保留率基准方法"
+   },
+   {
+    "h": "TextVQA",
+    "d": "4-shot下准确率提升1.09个百分点，延迟降低76.0%，与基线准确率相当，证明效率提升不以性能损失为代价"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In-context learning (ICL) has emerged as a powerful paradigm that enables Large Language Models (LLMs) to solve new tasks by leveraging a few In-Context Demonstrations (ICDs) (Dong et al. 2024; Akyürek et al. 2024). Building on this success, Multimodal In-Context Learning (M-ICL) extends this technique to Large Vision-Language Models (LVLMs) by using image–text pairs as context, enabling flexible adaptation to downstream multimodal tasks, such as visual question answering (Li et al. 2019; Team et al. 2023; Tsimpoukelli et al. 2021) and complex multimodal reasoning (Laurençon et al. 2023; Alayrac et al. 2022; Li et al. 2025). Although M-ICL models have made notable progress, they still suffer from substantial computational overhead (Gao et al. 2025). For example, 32-shot inference with OpenFlamingo-9B (Awadalla et al. 2023) incurs approximately 25.1 ×higher computational overhead than zero-shot inference, limiting the applicability in resource-constrained scenarios.",

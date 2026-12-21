@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频时刻定位",
-  "core": "EpiSelect 提出了一种基于记忆的选段框架，用于长视频时刻定位",
-  "gain": "在R1@0.3、R1@0.5和mIoU上分别提升2.38%、1.82%和1.87%",
-  "kind": "分析研究"
+  "task": "长视频时刻定位",
+  "core": "EpiSelect基于情景记忆构建候选片段的细粒度推理记忆，将稀疏采样候选转化为包含时间组织证据的细粒度记忆，用于最终选择最匹配的时刻段",
+  "gain": "在 R1@0.3、R1@0.5 和 mIoU 上分别提升 2.38%、1.82% 和 1.87%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this limitation, we propose EpiSelect, an episodic memory-based selection framework for long video moment localization."
@@ -86,39 +86,47 @@
  },
  "aid": "2612.07317",
  "story": {
-  "task": "视频时刻定位",
-  "what": "EpiSelect 提出了一种基于记忆的选段框架，用于长视频时刻定位",
-  "claim": "作者认为，长视频时刻定位的挑战在于有限的视觉标记预算和上下文长度",
-  "prior": "现有方法通常采用粗粒度到细粒度的定位策略，粗粒度阶段的稀疏观察可能无法区分目标时刻与时间上临近或语义相似的难负例",
-  "gap": "现有方法在长上下文约束下难以有效比较候选段并区分难负例",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "长视频时刻定位",
+  "what": "EpiSelect基于情景记忆构建候选片段的细粒度推理记忆，将稀疏采样候选转化为包含时间组织证据的细粒度记忆，用于最终选择最匹配的时刻段",
+  "claim": "作者认为长视频中难以区分的邻近或语义相似时刻，关键在于能否保留与查询相关的、按时间组织的视觉证据，而非依赖粗粒度采样",
+  "prior": "前人通常采用 coarse-to-fine 定位策略，先用稀疏采样粗略定位，再通过细粒度调整边界，但稀疏观测容易遗漏判别性视觉证据，难以区分目标时刻与硬负样本",
+  "gap": "稀疏采样导致关键判别性视觉证据丢失，使得目标时刻与邻近或语义相似时刻难以区分，因此需要一种能保留时间组织证据的细粒度推理机制",
+  "kind": "新方法",
+  "hook": "记忆时间证据，胜过稀疏采样",
   "how": [
    {
-    "h": "候选段提取",
-    "d": "从常规时间定位模型中提取非重叠候选段"
+    "h": "生成候选",
+    "d": "首先由传统时间定位器生成一组非重叠的候选视频片段，作为后续推理的输入"
    },
    {
-    "h": "细粒度推理",
-    "d": "使用MLLM进行细粒度推理，每个候选段经过多轮处理构建记忆"
+    "h": "构建记忆",
+    "d": "每个候选片段在多轮推理中被逐步处理，通过 MLLM 构建情景记忆，保留与查询相关的、按时间顺序组织的视觉证据"
    },
    {
-    "h": "政策优化",
-    "d": "引入步进式政策优化策略，包括带置信度的评分和局部信用分配"
+    "h": "联合推理",
+    "d": "MLLM 联合分析候选片段及其对应的细粒度情景记忆，综合判断并选出最匹配的时刻段"
+   },
+   {
+    "h": "策略优化",
+    "d": "引入分步策略优化，结合置信度评分和局部信用分配，实现多轮推理过程中的密集监督与奖励稀疏性缓解"
    }
   ],
   "proof": [
    {
     "h": "OSGNet",
-    "d": "在R1@0.3、R1@0.5和mIoU上分别提升2.38%、1.82%和1.87%"
+    "d": "在 R1@0.3、R1@0.5 和 mIoU 上分别提升 2.38%、1.82% 和 1.87%，说明 EpiSelect 显著优于基线方法"
    },
    {
     "h": "UniTime-Full",
-    "d": "在mIoU上提升2.76%"
+    "d": "在 mIoU 上优于 UniTime-Full 2.76%，表明其在复杂场景下具备更强的硬负样本区分能力"
+   },
+   {
+    "h": "表 VI",
+    "d": "移除分步信用分配后，mIoU 从 52.76% 降至 52.43%（下降 0.33%），说明局部信用分配对缓解奖励分布不均至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video moment localization aims to identify the temporal segment in an untrimmed video that best corresponds to a given natural language query. As a fundamental task in video understanding, accurate temporal localization allows downstream systems to focus on query-relevant content and provides a compact basis for reasoning over long videos. Earlier approaches typically learn to predict temporal boundaries from visual-textual representations. Although effective on established benchmarks, these methods largely rely on implicit feature matching and provide limited explicit reasoning over the visual evidence underlying a localization decision.",

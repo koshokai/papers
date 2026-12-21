@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频检索",
-  "core": "新的方法，通过保持输出嵌入接近基础模型来保留一般检索性能",
-  "gain": "保留了59.2的通用检索性能，但RTime Hard仅提高了57.9",
-  "kind": "分析研究"
+  "task": "时间敏感视频检索",
+  "core": "三种组件：保持损失维持通用检索，配对损失拉大反向视频嵌入差距，中层LoRA仅训练帧组合层，实现时间敏感检索的同时不损失通用检索能力",
+  "gain": "R@1从55.5提升至63.2，说明配对损失有效增强了时间敏感检索，且在保持通用检索（58.4）的同时提升性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "In text-to-video retrieval, MLLM-based embedding models do well when the text describes the scene (general retrieval), but poorly when it describes actions and their direction (time-sensitive retrieval)."
@@ -61,35 +61,43 @@
  },
  "aid": "2611.32971",
  "story": {
-  "task": "视频检索",
-  "what": "新的方法，通过保持输出嵌入接近基础模型来保留一般检索性能",
-  "claim": "作者认为通过保持输出嵌入接近基础模型，可以同时实现强大的一般和时间敏感检索",
-  "prior": "前人通常使用基于文本的嵌入模型来检索视频，但当文本描述动作及其方向时，性能较差",
-  "gap": "前人的方法在处理时间敏感检索时表现不佳，且在保留一般检索性能方面存在局限",
-  "kind": "分析研究",
-  "hook": "通过保持输出嵌入接近基础模型，实现一般和时间敏感检索",
+  "task": "时间敏感视频检索",
+  "what": "三种组件：保持损失维持通用检索，配对损失拉大反向视频嵌入差距，中层LoRA仅训练帧组合层，实现时间敏感检索的同时不损失通用检索能力",
+  "claim": "作者认为通用检索的关键是输出嵌入与基模型的接近程度，而非模型权重的变动幅度",
+  "prior": "TARA通过引入时间硬负样本进行微调，提升了时间敏感检索但显著降低了通用检索性能",
+  "gap": "前人方法在提升时间敏感检索时牺牲了通用检索能力，未能在单模型中同时实现两者平衡",
+  "kind": "新方法",
+  "hook": "通用不降，时间更强",
   "how": [
    {
     "h": "保持损失",
-    "d": "保持输出嵌入接近基础模型，防止权重移动过多"
+    "d": "在训练中保持输出嵌入接近基模型的嵌入，不更新权重，使通用检索性能稳定在58.4以上"
    },
    {
     "h": "配对损失",
-    "d": "分离动作描述及其逆方向的文本嵌入，但视频嵌入之间的差距较小"
+    "d": "扩大视频片段与其反向复制在嵌入空间中的距离，方向由对应动作描述与其反向描述的文本嵌入差异决定"
    },
    {
     "h": "中层LoRA",
-    "d": "仅在帧组合后的中间层训练LoRA，以匹配大部分时间敏感基准"
+    "d": "仅在帧组合发生的位置（中层）训练LoRA，使用0.15%参数，保留通用检索性能的同时提升时间敏感检索效果"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3-VL-Embedding-8",
-    "d": "保留了59.2的通用检索性能，但RTime Hard仅提高了57.9"
+    "h": "Qwen",
+    "d": "R@1从55.5提升至63.2，说明配对损失有效增强了时间敏感检索，且在保持通用检索（58.4）的同时提升性能"
+   },
+   {
+    "h": "CiA-Charades",
+    "d": "R@1提升10.7，其中约一半提升来自配对损失，表明该损失对时间敏感检索有显著贡献"
+   },
+   {
+    "h": "InternVL2-8B-RA",
+    "d": "在未见基准上表现提升，验证方法的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embedding models built on multimodal large language models (MLLMs) retrieve videos well but are weak when the text query is about what happens over time: when the direction of a motion decides the action. On Qwen3-VL-Embedding-8B (Qwen), Recall@1 (R@1) is 56.1 on MSR-VTT, whose queries mostly describe what is visible, but only 22.4 on SSv2-Template, whose queries describe actions. On RTime, R@1 falls from 89.5 to 55.5 when the reversed copy of each clip (see Fig. 1a for an example) is added to the gallery. We call this RTime Hard.",

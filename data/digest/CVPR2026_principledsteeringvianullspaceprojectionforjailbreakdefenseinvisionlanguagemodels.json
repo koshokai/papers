@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型防御",
-  "core": "NullSteer框架，通过零空间投影增强视觉语言模型的安全性",
-  "gain": "在epsilon=32/255下，NullSteer实现31.82%毒性和8.75%ASR",
+  "task": "视觉语言模型对抗防御",
+  "core": "NullSteer 通过在良性激活的零空间中投影，构造拒绝方向，实现安全诱导，同时不扰动良性子空间内的激活",
+  "gain": "在MiniGPT-4上，NullSteer将平均对抗成功率（ASR）从10.91%降至15%以下",
   "kind": "新方法"
  },
  "about": {
@@ -75,35 +75,43 @@
  },
  "aid": "2603.22094",
  "story": {
-  "task": "视觉语言模型防御",
-  "what": "NullSteer框架，通过零空间投影增强视觉语言模型的安全性",
-  "claim": "作者认为NullSteer通过零空间投影能有效提升模型的安全性",
-  "prior": "现有防御方法主要依赖模型微调或多轮推理，如对抗训练增强安全对齐或迭代响应评估检测有害输出",
-  "gap": "现有方法容易引入过拒绝，导致对良性输入的拒绝，影响模型的通用能力",
+  "task": "视觉语言模型对抗防御",
+  "what": "NullSteer 通过在良性激活的零空间中投影，构造拒绝方向，实现安全诱导，同时不扰动良性子空间内的激活",
+  "claim": "作者认为模型安全性的提升不应以牺牲正常功能为代价，真正的安全边界存在于良性激活的正交空间中",
+  "prior": "前人采用激活引导方法注入拒绝方向向量，如ASTRA，但会导致良性查询也被拒绝，损害模型通用性",
+  "gap": "传统激活引导方法在增强安全的同时引发过度拒绝，破坏模型对正常输入的响应能力，因此缺乏对良性行为的保护",
   "kind": "新方法",
-  "hook": "零空间投影增强视觉语言模型的安全性",
+  "hook": "零空间防御，安全不牺牲功能",
   "how": [
    {
-    "h": "初始化",
-    "d": "构建拒绝方向通过线性变换，保持零扰动在良性子空间内"
+    "h": "构建零空间",
+    "d": "识别模型在正常输入下的激活模式，构造其线性无关的良性子空间，所有扰动被限制在该子空间的正交方向上"
    },
    {
-    "h": "注入拒绝方向",
-    "d": "动态诱导拒绝方向，同时保持零扰动在良性子空间内"
+    "h": "投影拒绝方向",
+    "d": "在零空间中定义一个拒绝方向向量，用于引导模型在恶意输入下转向安全响应，不改变良性输入的激活分布"
    },
    {
-    "h": "验证",
-    "d": "实验表明，NullSteer显著减少各种监狱攻击下的有害输出（平均ASR降低超过15%）"
+    "h": "动态注入扰动",
+    "d": "在推理阶段，将拒绝方向向量注入激活空间，仅在与良性子空间正交的方向上施加扰动，保持正常响应能力"
    }
   ],
   "proof": [
    {
+    "h": "MiniGPT-4",
+    "d": "在MiniGPT-4上，NullSteer将平均对抗成功率（ASR）从10.91%降至15%以下，毒性分数从34.76%降至8.75%，显著优于ASTRA"
+   },
+   {
     "h": "LLaVA-v1.5",
-    "d": "在epsilon=32/255下，NullSteer实现31.82%毒性和8.75%ASR，优于ASTRA的34.76%和10.91%"
+    "d": "在LLaVA-v1.5上，NullSteer的毒性降至5.78%，对抗成功率降至3.00%，比ASTRA低4–5个百分点，且在所有epsilon值下保持最低对抗率"
+   },
+   {
+    "h": "MM-Vet",
+    "d": "在MiniGPT-4上，MM-Vet分数从19.40提升至21.05，表明安全防御未损害模型的通用能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language Models (VLMs) have achieved strong cross-modal understanding and generation, but their increasing deployment in real applications has raised significant and growing safety concerns. VLMs inherit the vulnerability of language models to malicious instructions, and the addition of visual inputs further exposes them to sophisticated adversarial manipulation. These two factors jointly make VLMs susceptible to multimodal jailbreak attacks that exploit both textual and visual modalities to reliably bypass safety alignment.",

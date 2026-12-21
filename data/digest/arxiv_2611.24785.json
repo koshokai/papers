@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型问答",
-  "core": "该方法将多个问题合并到一个提示中，观察模型在不同规模下的表现差异",
-  "gain": "在DCI上，模型修复了15.4%-29.8%的单问题错误，但正确答案被错误答案的比例从弱模型的30.8%下降到强模型的4",
+  "task": "视觉语言模型多问题共问下的答案生成",
+  "core": "通过对比单问与共问场景下的答案变化，发现早期问题能修复后续问题的错误，且修复率在15.4%到29.8%之间，同时后期问题在回答阶段受到干扰导致准确率下降",
+  "gain": "在DCI数据集上，共问下每个模型修复了15.4%至29.8%的单问错误，弱模型错误被纠正的比例从30.8%降至4.7%",
   "kind": "分析研究"
  },
  "about": {
@@ -67,39 +67,43 @@
  },
  "aid": "2611.24785",
  "story": {
-  "task": "视觉语言模型问答",
-  "what": "该方法将多个问题合并到一个提示中，观察模型在不同规模下的表现差异",
-  "claim": "作者认为，早期问题有助于视觉信息的早期处理，从而提高后续问题的准确性",
-  "prior": "前人通常将多个问题合并到一个提示中，但未详细说明每个问题如何影响模型的准确性",
-  "gap": "前人发现，当多个问题合并到一个提示中时，模型的准确性会波动，且不同规模的模型表现差异较大",
+  "task": "视觉语言模型多问题共问下的答案生成",
+  "what": "通过对比单问与共问场景下的答案变化，发现早期问题能修复后续问题的错误，且修复率在15.4%到29.8%之间，同时后期问题在回答阶段受到干扰导致准确率下降",
+  "claim": "作者认为视觉信息在早期问题中被读取并传递，形成对后续问题的正向修复，但回答阶段因交叉注意力而产生负向干扰，这种不对称机制是共问效果波动的根本原因",
+  "prior": "前人将多个问题打包在同一个提示中进行共问，直接评估整体准确率，未区分单个问题答案的变化过程，也未分析早期问题对后续问题的视觉信息传递作用",
+  "gap": "前人评估仅关注整体准确率，忽略了个体问题答案的动态变化，未能揭示早期问题如何通过视觉信息读取帮助后续问题，也未发现回答阶段的交叉干扰导致性能下降",
   "kind": "分析研究",
-  "hook": "早期问题有助于视觉信息的早期处理，从而提高后续问题的准确性",
+  "hook": "早期问题读图，后期答案互扰",
   "how": [
    {
-    "h": "预填充",
-    "d": "将所有问题合并到一个提示中，观察模型的准确性变化"
+    "h": "早期视觉读取",
+    "d": "在预填充阶段，早期问题的查询token会读取图像信息，这一过程发生在模型的早期到中期层，通过注意力读出和层窗口干预可验证其存在"
    },
    {
-    "h": "注意力读取",
-    "d": "通过注意力读取和层窗口干预，发现早期问题有助于后续问题的注意力集中"
+    "h": "目标聚焦增强",
+    "d": "在后续问题处理中，模型对目标区域的注意力集中程度显著提升，且这种聚焦在非重叠区域也能持续积累，说明视觉信息在场景中具有跨区域传播效应"
    },
    {
-    "h": "解码",
-    "d": "引入解码遮罩，保持共享预填充，隔离每个答案与其他问题"
+    "h": "回答阶段隔离",
+    "d": "在解码阶段，通过引入解码掩码，阻止模型在生成答案时关注其他问题的查询文本，从而切断交叉干扰，保留早期问题带来的视觉帮助"
    }
   ],
   "proof": [
    {
     "h": "DCI",
-    "d": "在DCI上，模型修复了15.4%-29.8%的单问题错误，但正确答案被错误答案的比例从弱模型的30.8%下降到强模型的4.7%"
+    "d": "在DCI数据集上，共问下每个模型修复了15.4%至29.8%的单问错误，弱模型错误被纠正的比例从30.8%降至4.7%，说明早期问题对修复效果有显著依赖"
    },
    {
     "h": "DCI",
-    "d": "在所有14个支持自定义注意力掩码的模型中，通过注意力读取和层窗口干预，发现早期问题在早期到中层读取图像信息，帮助后续问题集中注意力在查询目标上"
+    "d": "在14个支持自定义注意力掩码的模型中，阻断早期问题读取图像后，所有模型的定位准确率和整体准确率均下降，证明视觉信息读取是关键机制"
+   },
+   {
+    "h": "WebUI",
+    "d": "在WebUI数据集上，Read Together, Answer Apart使10个模型准确率提升至+11.4点，显著缓解了共问带来的性能损失"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Practical vision-language applications frequently ask many questions about a single image, such as extracting fields from a form or document, inspecting user interfaces, or querying objects and spatial relations across a busy scene. Rather than issuing a separate query per question, practitioners commonly pack the image and all numbered questions into one prompt before decoding the answers (co-asking). Existing evaluations of co-asking in vision-language models (VLMs), however, report conflicting prompt-level conclusions: joint querying improves field extraction on documents, whereas querying several objects at once on natural scenes increases hallucinations. Evaluated on Densely Captioned Images (DCI) across 22 open-weight VLMs from seven model families ( 1B to 35B parameters), net accuracy shifts over asking alone span -12.0 to +6.3 percentage points (Fig. 2a) with no consistent trend across model scale.",

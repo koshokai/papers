@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答评估",
-  "core": "研究了LLM作为裁判在多模态视频问答评估中的标签偏见现象",
-  "gain": "接受率在示例平衡或倾斜接受时保持接近人类共识，但在示例倾斜接受时显著增加（约30点），且错误偏向接受",
+  "task": "LLM-as-judge 偏见分析",
+  "core": "通过改变法官提示中肯定与否定标签的平衡，研究其对判决结果的影响，发现标签偏向仅在向肯定倾斜时显著提升接受率",
+  "gain": "当提示向肯定倾斜时，接受率上升约30点，错误接受数达66，错误拒绝仅7，错误比例高达9.4",
   "kind": "分析研究"
  },
  "about": {
@@ -78,35 +78,47 @@
  },
  "aid": "2611.26881",
  "story": {
-  "task": "视频问答评估",
-  "what": "研究了LLM作为裁判在多模态视频问答评估中的标签偏见现象",
-  "claim": "作者认为LLM作为裁判的标签偏见是单向的，偏向于接受",
-  "prior": "前人通常通过少量示例来训练LLM作为裁判，这些示例的标签分布会影响裁判的决策",
-  "gap": "前人发现，裁判的标签分布会影响其决策，但未明确指出这种偏见是单向的",
+  "task": "LLM-as-judge 偏见分析",
+  "what": "通过改变法官提示中肯定与否定标签的平衡，研究其对判决结果的影响，发现标签偏向仅在向肯定倾斜时显著提升接受率",
+  "claim": "作者认为LLM法官对标签的偏向是方向性的，仅在提示中偏向肯定时才会导致判决偏差，而偏向否定则无法引发类似效应",
+  "prior": "Zhao et al. (2021) 发现GPT-3分类系统会系统性偏向演示中的多数标签；Min et al. (2022) 指出演示标签分布比内容正确性对输出影响更大；Lu et al. (2022) 显示演示顺序可使准确率波动达30点",
+  "gap": "前人研究多关注标签偏向的普遍性，但未揭示其方向性与对判断结果的非对称影响，本文发现当提示偏向肯定时，法官接受率显著上升，而偏向否定时无明显下降",
   "kind": "分析研究",
-  "hook": "LLM裁判标签偏见单向，偏向接受",
+  "hook": "标签偏向只推高不推低",
   "how": [
    {
-    "h": "示例平衡",
-    "d": "保持裁判示例的标签平衡，或偏向于接受或拒绝"
+    "h": "固定生成器输出",
+    "d": "保持生成答案不变，仅改变法官提示中Yes/No标签的分布比例，形成不同标签平衡的演示集"
    },
    {
-    "h": "示例倾斜",
-    "d": "示例偏向于接受或拒绝，导致裁判接受率显著增加"
+    "h": "构建冻结管道",
+    "d": "整个流程不训练任何模型，仅通过调整法官提示中的标签分布来观察其判决变化"
    },
    {
-    "h": "单例验证",
-    "d": "单个示例验证结果不稳定，变化范围大"
+    "h": "验证人类共识",
+    "d": "对200个样本进行双人标注，作为基准判断法官判决的准确性与一致性"
+   },
+   {
+    "h": "多轮抽样分析",
+    "d": "对每个提示设置进行五次独立抽样，评估单次抽样的稳定性与结果波动"
    }
   ],
   "proof": [
    {
     "h": "NExT-QA",
-    "d": "接受率在示例平衡或倾斜接受时保持接近人类共识，但在示例倾斜接受时显著增加（约30点），且错误偏向接受"
+    "d": "当提示向肯定倾斜时，接受率上升约30点，错误接受数达66，错误拒绝仅7，错误比例高达9.4，与人类共识的kappa值0.195无显著提升"
+   },
+   {
+    "h": "MSVD-QA",
+    "d": "提示向肯定倾斜时，接受率上升约20点，错误接受52，错误拒绝13，错误比例达4.0，人类共识kappa值为0.209，未改善"
+   },
+   {
+    "h": "单次抽样波动",
+    "d": "单次抽样结果在不同实验中波动达18点，超过任何提示条件间的平均差异，说明结果不可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A growing share of NLP analysis and evaluation is mediated by a second language model: an “LLM-as-judge” that reads a model output, compares it against a reference or rubric, and emits a verdict. The convenience is real, but the judge is not a neutral instrument. It is a frozen LLM steered by an in-context prompt, and a substantial body of work on in-context learning (ICL) shows that frozen LLMs do not read their context neutrally. Zhao et al. (2021) showed that GPT-3 classification is systematically biased toward the majority label of its demonstrations. Min et al. (2022) showed that the label distribution of the demonstrations conditions the output more than their content correctness does. Lu et al. (2022) showed that demonstration order alone can swing accuracy by up to 30 points.",

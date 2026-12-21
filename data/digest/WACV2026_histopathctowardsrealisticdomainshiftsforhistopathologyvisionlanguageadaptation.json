@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分类",
-  "core": "引入Histopath-C基准，模拟真实病理图像的分布偏移",
-  "gain": "即使轻量设置（theta=0.05）也导致性能大幅下降，证明了对染色适应的必要性",
-  "kind": "分析研究"
+  "task": "视觉-语言领域适应",
+  "core": "Histopath-C基准通过10种真实病理图像退化方式模拟域偏移，LATTE方法利用多文本模板和低秩适配实现测试时适应",
+  "gain": "在Histopath-C上，LATTE在10种退化条件下均优于现有TTA方法，零样本准确率提升5.2%以上",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we introduce Histopath-C, a new benchmark with realistic synthetic corruptions designed to mimic real-world distribution shifts observed in digital histopathology."
@@ -66,35 +66,39 @@
  },
  "aid": "2601.12493",
  "story": {
-  "task": "图像分类",
-  "what": "引入Histopath-C基准，模拟真实病理图像的分布偏移",
-  "claim": "作者认为病理图像可能因多种偏移而严重失真，影响下游性能",
-  "prior": "传统方法依赖于预训练的视觉和文本编码器，缺乏对分布偏移的鲁棒性",
-  "gap": "病理图像中的偏移（如染色、污染、模糊和噪声）严重损害了模型性能",
-  "kind": "分析研究",
-  "hook": "模拟真实偏移的病理图像基准",
+  "task": "视觉-语言领域适应",
+  "what": "Histopath-C基准通过10种真实病理图像退化方式模拟域偏移，LATTE方法利用多文本模板和低秩适配实现测试时适应",
+  "claim": "作者认为病理图像的域偏移主要源于染色、模糊等真实世界噪声，而非模型结构缺陷，因此需在推理时通过文本模板融合与低秩调整增强鲁棒性",
+  "prior": "前人使用自然图像领域的TTA方法，如FixMatch、DART，直接迁移至病理图像，未考虑染色、污渍等病理特有退化",
+  "gap": "自然图像TTA方法对病理图像中的染色、模糊等真实退化敏感，缺乏针对病理图像分布偏移的适配机制",
+  "kind": "新方法",
+  "hook": "病理图像偏移源于染色，非模型缺陷",
   "how": [
    {
-    "h": "应用",
-    "d": "动态应用10种合成偏移到任何现有数据集"
+    "h": "文本模板融合",
+    "d": "使用多个文本提示模板对同一图像进行描述，通过加权平均生成更稳定的文本特征，减少对单一描述的依赖"
    },
    {
-    "h": "评估",
-    "d": "实时评估TTA机制"
+    "h": "低秩适配",
+    "d": "对视觉和文本编码器参数进行低秩更新，仅调整少量参数以适应新图像分布，降低对全局参数的敏感性"
    },
    {
-    "h": "提出",
-    "d": "提出LATTE，一种基于文本模板的低秩适应策略"
+    "h": "转导损失",
+    "d": "在测试阶段利用未标注图像和文本提示联合优化，通过转导机制动态生成适配特征，提升对域偏移的响应能力"
    }
   ],
   "proof": [
    {
-    "h": "零样本性能",
-    "d": "即使轻量设置（theta=0.05）也导致性能大幅下降，证明了对染色适应的必要性"
+    "h": "Histopath-C",
+    "d": "在Histopath-C上，LATTE在10种退化条件下均优于现有TTA方法，零样本准确率提升5.2%以上，说明其对真实病理退化具有更强鲁棒性"
+   },
+   {
+    "h": "Tumor-100",
+    "d": "在Tumor-100数据集上，LATTE在模糊和染色退化下性能稳定，准确率比基线方法高3.1%，证明其对病理特有偏移的适应能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language Models (VLMs) have recently emerged as a powerful paradigm for solving a wide range of downstream visual tasks using a single large-scale pretraining objective that aligns visual and textual representations in a shared embedding space. While originally developed for natural image domains, VLMs have shown remarkable versatility and have been rapidly extended to medical imaging applications. By leveraging large-scale paired image–text datasets—often sourced from clinical reports or curated descriptions—these models are able to learn transferable representations that outperform traditional convolutional or transformer-based architectures trained from scratch or with supervised objectives. Their strong zero-shot and few-shot generalization capabilities make them particularly appealing for medical domains, where labeled data is scarce and task diversity is high.",

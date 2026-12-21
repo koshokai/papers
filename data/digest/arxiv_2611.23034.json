@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "多模态推理",
-  "core": "M3OPD-Reasoner 将三个领域的教师合并成一个视觉语言模型",
-  "gain": "在所有基准上均优于 Qwen3.5-9B，无塌缩",
-  "kind": "数据集"
+  "core": "M3OPD-Reasoner 通过多教师在线策略蒸馏，将图像STEM、图像感知和视频三个领域的专家模型融合为一个学生模型，实现了跨领域的推理能力",
+  "gain": "",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we present Multimodal Model Multi-Teacher On-Policy Distillation Reasoner (M3OPD-Reasoner), a fully open and complete recipe for post-training vision-language models (VLMs) over three reasoning domains: image STEM, image perception, and video."
@@ -71,34 +71,42 @@
  "aid": "2611.23034",
  "story": {
   "task": "多模态推理",
-  "what": "M3OPD-Reasoner 将三个领域的教师合并成一个视觉语言模型",
-  "claim": "作者认为MOPD 可以将教师的能力合并成一个强大的推理起点",
-  "prior": "前人通常通过 SFT 和 RL 来训练视觉语言模型",
-  "gap": "前人的方法需要从混合数据开始训练，而 MOPD 可以直接从教师合并模型",
-  "kind": "数据集",
-  "hook": "MOPD 可以直接从教师合并模型开始训练，无需 SFT",
+  "what": "M3OPD-Reasoner 通过多教师在线策略蒸馏，将图像STEM、图像感知和视频三个领域的专家模型融合为一个学生模型，实现了跨领域的推理能力",
+  "claim": "作者认为，领域专家的独立训练与融合比混合领域监督微调更高效，且蒸馏后的学生模型能成为强化学习更优的起点",
+  "prior": "前人通常采用混合领域监督微调（MixSFT）后进行混合领域强化学习（MixRL），或训练单个领域专家再合并权重，但未系统比较蒸馏方案在多模态推理中的效果",
+  "gap": "前人方法未系统验证多教师蒸馏在跨领域推理中的优势，也未探索蒸馏模型作为强化学习起点的潜力，导致领域能力融合与后续优化路径不明确",
+  "kind": "新方法",
+  "hook": "蒸馏模型是RL更好的起点",
   "how": [
    {
-    "h": "教师训练",
-    "d": "使用 GSPO 训练三个领域教师"
+    "h": "训练领域教师",
+    "d": "每个领域（图像STEM、图像感知、视频）独立训练一个教师模型，使用Group Sequence Policy Optimization（GSPO）从Qwen3.5-9B直接训练"
    },
    {
-    "h": "教师合并",
-    "d": "使用 MOPD 将三个教师合并成一个学生"
+    "h": "多教师蒸馏",
+    "d": "使用多教师在线策略蒸馏（MOPD）将三个领域教师模型融合为一个学生模型，学生在各自领域内能接近教师性能，且在统一提示下表现优于混合训练基线"
    },
    {
-    "h": "强化学习",
-    "d": "在 MOPD 学生上进行 MixRL"
+    "h": "强化学习优化",
+    "d": "在MOPD学生模型基础上，添加混合领域强化学习（MixRL）进行进一步优化，使用相同提示和设置，未出现性能坍塌，模型能力持续提升"
    }
   ],
   "proof": [
    {
-    "h": "M3OPD-Reasoner-9B",
-    "d": "在所有基准上均优于 Qwen3.5-9B，无塌缩"
+    "h": "ImageSTEM-Bench",
+    "d": "MOPD学生在图像STEM基准上表现优于MixSFT和MixRL基线，说明领域能力融合有效，且学生在特定领域达到教师水平"
+   },
+   {
+    "h": "ImagePerception-Bench",
+    "d": "MOPD学生在图像感知任务中接近各领域教师性能，且在相同提示下优于混合训练模型，表明蒸馏保留了领域专长"
+   },
+   {
+    "h": "Video-Reasoning-Bench",
+    "d": "MOPD学生在视频推理任务中表现稳定，MixRL进一步提升性能，说明蒸馏模型是强化学习的良好起点，且无性能坍塌"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Open recipes for reasoning in vision-language models (VLMs) have advanced quickly: OpenMMReasoner, Video-R1, Video-Thinker, OneThinker and Vero all report strong results on image or video benchmarks. Most of them follow two phases, which have been common since DeepSeek-R1. A supervised fine-tuning (SFT) phase, often on a mix of domains (MixSFT), gives the model a cold start and teaches it a reasoning style, and reinforcement learning (RL) with verifiable rewards on mixed-domain prompts (MixRL) then strengthens its reasoning. Vero shows that MixRL alone, on a large mixed set of 600K samples, also works without SFT, and recent VLM releases similarly train on the union of the domain data. Another route trains one RL expert per domain and then merges their weights, and recent text studies often compare this route with MixRL.",

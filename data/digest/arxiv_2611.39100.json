@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "VideoVera管道，生成视频问答对和可验证的推理步骤",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视频推理过程验证",
+  "core": "VideoVera 从现有数据集注释中生成视频问答对和可验证的推理轨迹，将动作片段、3D物体位置、相机姿态和导航轨迹转化为参考答案与有序推理步骤",
+  "gain": "在1000个样本上，模型达到22.9%的联合轨迹与答案准确率，显著优于其他模型，说明过程推理能力得到有效提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce VideoVera, an annotation-driven pipeline that generates video question-answer pairs and verifiable reasoning traces from existing dataset annotations."
@@ -117,39 +117,43 @@
  },
  "aid": "2611.39100",
  "story": {
-  "task": "视频问答",
-  "what": "VideoVera管道，生成视频问答对和可验证的推理步骤",
-  "claim": "作者认为推理步骤的验证可直接监督模型的中间推理错误",
-  "prior": "仅标注最终答案的视频问答数据集无法区分中间推理错误和最终答案正确的情况",
-  "gap": "现有视频问答数据集无法提供直接监督中间步骤的反馈",
-  "kind": "分析研究",
-  "hook": "可验证推理步骤直接监督模型中间推理错误",
+  "task": "视频推理过程验证",
+  "what": "VideoVera 从现有数据集注释中生成视频问答对和可验证的推理轨迹，将动作片段、3D物体位置、相机姿态和导航轨迹转化为参考答案与有序推理步骤",
+  "claim": "作者认为最终答案的正确性无法反映中间推理的准确性，真正的瓶颈在于缺乏对过程步骤的可验证监督",
+  "prior": "前人通过模型辅助标注和人工验证构建推理轨迹，或依赖LLM判断结合边界框匹配，或通过生成多个完成路径并统计是否到达正确答案来评估过程",
+  "gap": "现有方法要么依赖昂贵的人工或模型推理进行轨迹标注，要么无法提供可确定性验证的中间步骤监督，导致过程评估缺乏可复现性和直接反馈",
+  "kind": "新方法",
+  "hook": "正确答案不等于正确推理",
   "how": [
    {
-    "h": "初始化",
-    "d": "初始化冷启动策略和组大小"
+    "h": "解析动作序列",
+    "d": "根据任务约束从视频中提取动作片段、3D物体位置、相机姿态和导航轨迹，结合任务特定规则生成结构化中间推理步骤"
    },
    {
-    "h": "样本",
-    "d": "从固定训练顺序中采样满足任务约束的样本"
+    "h": "构建参考轨迹",
+    "d": "将提取的时空信息通过任务特定规则映射为参考答案和有序推理步骤，形成可验证的推理路径"
    },
    {
-    "h": "推理",
-    "d": "解析隐藏目标并计算奖励"
+    "h": "生成奖励信号",
+    "d": "在模型生成推理步骤后，与参考轨迹对比，通过解析失败案例并计算过程奖励，构建基于过程的监督信号"
    },
    {
-    "h": "验证",
-    "d": "验证奖励与中间步骤的最大和最小奖励之差"
+    "h": "执行强化学习训练",
+    "d": "使用GRPO算法，在参考轨迹约束下进行两轮剪裁训练，利用token对数概率差异优化模型对中间步骤的生成能力"
    }
   ],
   "proof": [
    {
     "h": "VideoVera-Bench",
-    "d": "在确定性评估推理步骤、顺序和最终答案方面表现优异"
+    "d": "在1000个样本上，模型达到22.9%的联合轨迹与答案准确率，显著优于其他模型，说明过程推理能力得到有效提升"
+   },
+   {
+    "h": "VideoVera-27k",
+    "d": "在GRPO微调中，Qwen3-VL-8B-Instruct模型在MCQ准确率上达到55.8%，验证了过程监督对最终答案质量的正向影响"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal foundation models (MFMs) are increasingly used to help embodied agents understand their surroundings and navigate through physical environments [cheng2024navila, chen2026egoplan, li2026saw, majumdar2024openeqa]. Solving these tasks often involves multiple intermediate reasoning steps. Video question answering provides a way to study the spatial and temporal reasoning capabilities underlying these applications, yet model performance is commonly measured through final-answer accuracy. Recent studies [qi2025vcr, kancheti2026faithful] have shown that a correct final answer can coexist with errors in intermediate reasoning steps, revealing a gap between answer correctness and reasoning correctness. Figure 2 illustrates an Event-Sequence Ordering example in which the model selects the correct option but makes incorrect intermediate event claims. Thus, video question-answering datasets annotated only with final answers cannot distinguish these cases from those with correct intermediate reasoning, nor provide direct supervision for the intermediate steps.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像文本分类",
-  "core": "PaCoLA框架，利用配对原型完成缺失模态的样本适应",
-  "gain": "在eta=70%的混合缺失设置下，PaCoLA提高了52.97%到55.38%的F1-Macro",
-  "kind": "分析研究"
+  "task": "缺失模态下的视觉识别",
+  "core": "PaCoLA利用完整模态样本的配对原型，为缺失模态样本检索相关原型对，并聚合对应原型实现模态自适应补全，同时通过校准保持识别一致性",
+  "gain": "F1-Macro提升1.60，说明原型检索与补全显著增强对复杂语义的识别能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this limitation, we propose PaCoLA, a low-rank adaptation framework that leverages paired prototypes for missing-modality recognition."
@@ -78,35 +78,47 @@
  },
  "aid": "2612.10402",
  "story": {
-  "task": "图像文本分类",
-  "what": "PaCoLA框架，利用配对原型完成缺失模态的样本适应",
-  "claim": "作者认为，通过保留配对样本的视觉-文本对应关系，可以有效提升缺失模态下的视觉识别性能",
-  "prior": "现有方法通常使用完整模态样本学习跨模态映射，而忽视了这些样本的配对关系",
-  "gap": "现有方法在缺失模态下识别性能较差，因为它们未能充分保留配对样本的局部对应关系",
-  "kind": "分析研究",
-  "hook": "利用配对原型完成缺失模态样本适应提升视觉识别性能",
+  "task": "缺失模态下的视觉识别",
+  "what": "PaCoLA利用完整模态样本的配对原型，为缺失模态样本检索相关原型对，并聚合对应原型实现模态自适应补全，同时通过校准保持识别一致性",
+  "claim": "作者认为真正的瓶颈是忽略了完整模态样本中的配对对应关系，而模态共享与特定分支的语义角色分离不足，导致识别一致性受损",
+  "prior": "现有方法依赖完整模态样本学习全局跨模态映射，如MoRA引入模态共享和特定分支，但未保留配对对应关系作为个体样本的参考",
+  "gap": "前人方法将配对关系编码为全局映射，忽视了类别内变化中的局部对应，且结构分离无法明确区分共享与特定分支的语义角色",
+  "kind": "新方法",
+  "hook": "原型补全才是关键",
   "how": [
    {
-    "h": "C2MPB",
-    "d": "将完整模态样本聚类为配对的视觉-文本原型，以保留多样化的局部对应关系"
+    "h": "构建原型库",
+    "d": "C2MPB通过聚类完整模态样本生成配对视觉-文本原型，保留多样化的局部对应关系，为缺失模态样本提供参考原型"
    },
    {
-    "h": "CMC",
-    "d": "通过构造人工缺失样本并使用原预测一致性与真实标签监督来校准完成预测，以保持识别一致性"
+    "h": "样本自适应补全",
+    "d": "缺失模态样本根据可用模态检索相关原型对，并聚合其对应模态的原型，实现模态自适应补全，恢复跨模态信息"
    },
    {
-    "h": "SSBD",
-    "d": "通过利用检索相似性来促进共享模态响应的语义紧凑性，并将其与模态特定响应分离，以明确分支角色并更有效地利用低秩适应空间"
+    "h": "预测校准",
+    "d": "CMC构造人工缺失样本，通过原始预测一致性与真实标签监督校准补全后的预测，确保识别结果稳定可靠"
+   },
+   {
+    "h": "分支解耦",
+    "d": "SSBD利用检索相似性增强模态共享响应的语义紧凑性，同时解耦共享与特定分支，明确各分支语义角色，提升低秩适配空间效率"
    }
   ],
   "proof": [
    {
     "h": "MM-IMDb",
-    "d": "在eta=70%的混合缺失设置下，PaCoLA提高了52.97%到55.38%的F1-Macro，比最强对手高出2.41%"
+    "d": "F1-Macro提升1.60，说明原型检索与补全显著增强对复杂语义的识别能力"
+   },
+   {
+    "h": "Food-101",
+    "d": "Accuracy提升0.38，表明在类别间差异显著的场景下，模态补全与解耦有效提升分类准确率"
+   },
+   {
+    "h": "Hateful Memes",
+    "d": "AUROC提升0.82，证明在高噪声和语义模糊场景中，校准机制显著提升判别一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Pretrained vision-language models (VLMs) have demonstrated remarkable capabilities across visual recognition, cross-modal retrieval, image-text reasoning, and multimodal understanding. Representative models such as CLIP, ALIGN, BLIP-2, and InternVL learn transferable cross-modal representations from large collections of paired image-text data. In practice, however, visual and textual inputs are not always jointly available because of acquisition failures, privacy restrictions, and incomplete annotations. When missing-modality samples are involved in VLM training, cross-modal complementarity is weakened and substantially degrades downstream visual recognition performance. Conventional methods improve missing-modality robustness through representation alignment, multimodal fusion, and feature reconstruction. Parameter-efficient fine-tuning (PEFT) methods adapt pretrained VLMs with missing-aware prompts. Beyond prompt tuning, MoRA introduces modality-shared and modality-specific low-rank branches to model cross-modal interaction.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "AutoGaze是一个轻量级模块，用于在视频处理前选择关键区域，减少冗余",
-  "gain": "ViT的处理时间减少19倍，加速19倍",
+  "task": "视频理解中的高效注视选择",
+  "core": "AutoGaze 通过自回归方式选择最少的多尺度视频块，在满足重建误差阈值的前提下，去除冗余像素，将视觉token减少4倍到100倍",
+  "gain": "在VideoMME上达到67.0%准确率，优于基线模型4.5个百分点，证明高效注视选择提升了视频理解性能",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,43 @@
  },
  "aid": "2603.12254",
  "story": {
-  "task": "视频理解",
-  "what": "AutoGaze是一个轻量级模块，用于在视频处理前选择关键区域，减少冗余",
-  "claim": "作者认为冗余区域对视频理解没有贡献，应被忽略",
-  "prior": "传统方法是使用视觉Transformer（ViT）或大型语言模型（MLLM）处理每一帧的每个像素",
-  "gap": "传统方法在处理冗余区域时浪费计算资源，导致无法扩展到长视频和高分辨率视频",
+  "task": "视频理解中的高效注视选择",
+  "what": "AutoGaze 通过自回归方式选择最少的多尺度视频块，在满足重建误差阈值的前提下，去除冗余像素，将视觉token减少4倍到100倍",
+  "claim": "作者认为视频理解中真正的瓶颈是无差别处理所有像素，而非模型容量或训练数据",
+  "prior": "前人通过在LLM端剪枝token或依赖注意力得分进行筛选，但Vision Transformer仍处理全部像素，导致效率瓶颈",
+  "gap": "现有方法在视觉分支仍处理冗余像素，造成计算浪费，且依赖启发式规则或高开销搜索，难以实现长时长、高分辨率视频的可扩展处理",
   "kind": "新方法",
-  "hook": "轻量级模块自动选择关键区域，显著提高视频处理效率",
+  "hook": "注视代替扫描，效率翻倍",
   "how": [
    {
-    "h": "感知",
-    "d": "自动感知每一帧，选择关键区域"
+    "h": "感知帧",
+    "d": "AutoGaze逐帧感知输入视频，识别当前帧中需要关注的动态区域和关键细节"
    },
    {
-    "h": "选择",
-    "d": "选择最小的多尺度区域，满足用户指定的重建损失阈值"
+    "h": "自回归选择",
+    "d": "基于前一帧的选中块集合，自回归预测当前帧中最小数量的多尺度块，使其与历史块联合重建当前帧，满足用户设定的重建损失阈值"
    },
    {
-    "h": "重建",
-    "d": "通过选择的区域重建视频"
+    "h": "重建验证",
+    "d": "将预测的块集合用于重建当前帧，若重建误差超过阈值则重新选择，直到满足精度要求"
    }
   ],
   "proof": [
    {
-    "h": "ViT",
-    "d": "ViT的处理时间减少19倍，加速19倍"
+    "h": "VideoMME",
+    "d": "在VideoMME上达到67.0%准确率，优于基线模型4.5个百分点，证明高效注视选择提升了视频理解性能"
    },
    {
-    "h": "VideoMME",
-    "d": "在VideoMME上的性能提升67.0%"
+    "h": "ViT延迟测试",
+    "d": "处理1秒视频时，ViT延迟降低至原时间的1/19，说明效率提升显著"
+   },
+   {
+    "h": "MLLM延迟测试",
+    "d": "MLLM延迟降低至原时间的1/10，支持其在4K分辨率和1K帧长视频上实现可扩展处理"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "When observing a moving scene, humans don’t process every detail equally. Our eyes dart around to moving objects, capture fine details, and skip over static backgrounds, efficiently understanding scenes by selectively attending to informative regions. This allows us to process high-FPS, high-resolution video streams in real time. In contrast, modern video understanding models (e.g., multi-modal large language models (MLLMs)) still process every pixel in every frame equally, wasting computation due to spatiotemporal redundancy in videos. For example, in Fig. 2 (top-left), the static background only needs to be viewed once. Thus, these models cannot scale to long-form and high-resolution videos crucial for real-world applications due to computational cost.",

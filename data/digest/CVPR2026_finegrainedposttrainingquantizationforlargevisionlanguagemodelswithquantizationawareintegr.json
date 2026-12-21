@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型量化",
-  "core": "基于QIG的细粒度量化方法，量化精度从模态级别提升到token级别",
-  "gain": "在W3A16和W4A8下，平均准确率分别提升1.60%和0.5%，验证了方法的有效性",
+  "task": "LVLMs 量化",
+  "core": "QIG方法基于积分梯度计算每个token对量化误差的敏感度，将量化粒度从模态级细化到token级，反映跨模态与模态内动态交互",
+  "gain": "在W3A16下平均准确率从70.16%提升至70.23%，W4A8下从70.44%提升至72.04%",
   "kind": "新方法"
  },
  "about": {
@@ -67,35 +67,39 @@
  },
  "aid": "2603.17809",
  "story": {
-  "task": "视觉语言模型量化",
-  "what": "基于QIG的细粒度量化方法，量化精度从模态级别提升到token级别",
-  "claim": "作者认为量化精度从模态级别提升到token级别，能够更准确地评估量化误差",
-  "prior": "现有量化方法通常在模态级别测量token敏感性，无法准确量化token级别的量化误差",
-  "gap": "现有量化方法无法准确评估token级别的量化误差，导致量化精度不足",
+  "task": "LVLMs 量化",
+  "what": "QIG方法基于积分梯度计算每个token对量化误差的敏感度，将量化粒度从模态级细化到token级，反映跨模态与模态内动态交互",
+  "claim": "作者认为模态级敏感度建模无法捕捉token间的复杂交互，真正关键的量化误差来源是单个token在跨模态和模态内动态中的贡献",
+  "prior": "前人方法在模态层面评估token敏感度，如RTN、GPTQ和MBQ，通过最小化重建误差自动搜索量化超参数，但缺乏对token级交互的分析",
+  "gap": "模态级量化忽略token内部和跨模态的复杂交互，导致无法准确量化每个token的贡献，从而无法实现细粒度优化",
   "kind": "新方法",
-  "hook": "细粒度量化提升视觉语言模型精度",
+  "hook": "token级敏感度反推量化精度",
   "how": [
    {
-    "h": "初始化",
-    "d": "初始化QIG模型，设置权重和激活量化精度"
+    "h": "构建敏感度模型",
+    "d": "引入量化感知积分梯度（QIG），通过计算每个token在模型输出变化中的梯度贡献，量化其对量化误差的敏感程度"
    },
    {
-    "h": "量化",
-    "d": "应用QIG量化方法，计算token级别的敏感性"
-   },
-   {
-    "h": "验证",
-    "d": "验证量化后的模型性能，对比全精度模型"
+    "h": "细粒度校准",
+    "d": "基于QIG计算出的token敏感度，对不同token进行差异化量化，高敏感度token分配更精细的量化位宽，实现更精准的误差控制"
    }
   ],
   "proof": [
    {
-    "h": "COCO Caption",
-    "d": "在W3A16和W4A8下，平均准确率分别提升1.60%和0.5%，验证了方法的有效性"
+    "h": "LLaVA-onevision-7B",
+    "d": "在W3A16下平均准确率从70.16%提升至70.23%，W4A8下从70.44%提升至72.04%，说明细粒度校准显著提升性能"
+   },
+   {
+    "h": "InternVL2-8B",
+    "d": "在两种位宽下均实现稳定性能提升，表明方法具有模型泛化能力"
+   },
+   {
+    "h": "Qwen2-VL-7B",
+    "d": "在所有配置中表现优于或持平现有方法，验证了其在多模型上的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision Language Models (LVLMs) have greatly advanced in recent years and exhibit astonishing performance across various downstream areas like image captioning, visual question answering, and so on. Meanwhile, the computation and latency scale steeply with model size, especially in the era where models with billions of parameters are commonplace, which limits their practical application in real-world scenarios. To address this, the main approaches include pruning, distillation, and quantization. Among them, post-training quantization (PTQ) provides a feasible approach to accelerate inference. By applying weight-only or weight-activation quantization, it reduces memory usage and computation overload while minimizing reconstruction error with a small calibration set, thereby maintaining task performance and achieving strong accuracy–efficiency trade-offs in a training-free manner.",

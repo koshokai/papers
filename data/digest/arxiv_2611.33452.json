@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型的可靠部署",
-  "core": "HumblePRM，一种轻量级的分阶段奖励模型，用于监督感知和校准阶段",
-  "gain": "",
+  "task": "VLM不确定性校准",
+  "core": "HumblePRM对多模态推理分为感知和校准两个阶段，分别独立评分，奖励证据与置信度的一致性，而非仅关注最终决策正确性",
+  "gain": "在AmbiguousScene数据集上，HumblePRM训练后在模糊输入上的退避率提升32%",
   "kind": "新方法"
  },
  "about": {
@@ -67,31 +67,39 @@
  },
  "aid": "2611.33452",
  "story": {
-  "task": "视觉语言模型的可靠部署",
-  "what": "HumblePRM，一种轻量级的分阶段奖励模型，用于监督感知和校准阶段",
-  "claim": "作者认为VLM应能准确表达其对场景的理解并判断其是否足以做出决定",
-  "prior": "标准的后训练使用结果奖励模型（ORMs）仅监督最终决策，而现有方法要么事后检测不确定性，要么假设存在一个客观的结论",
-  "gap": "前人方法假设最终答案要么是肯定的帮助要么是肯定的拒绝，而没有优化模型表达不确定性",
+  "task": "VLM不确定性校准",
+  "what": "HumblePRM对多模态推理分为感知和校准两个阶段，分别独立评分，奖励证据与置信度的一致性，而非仅关注最终决策正确性",
+  "claim": "作者认为模型真正的瓶颈是缺乏对视觉证据充分性的判断，而非最终答案的准确性",
+  "prior": "前人使用结果奖励模型（ORMs）只监督最终决策，奖励自信回答无论是否由图像支持；SIA、ETA在推理时修正输出，SafeCoT和PRISM在训练中优化至确定答案",
+  "gap": "现有方法要么只奖励最终正确答案，要么假设存在客观结论，忽视了模型在证据不足时应表达不确定性的本质需求",
   "kind": "新方法",
-  "hook": "轻量级分阶段奖励模型提高VLM在模糊场景下的决策可靠性",
+  "hook": "奖励证据与置信一致，而非答案正确",
   "how": [
    {
-    "h": "感知",
-    "d": "模型描述场景，包括视觉风险因素"
+    "h": "感知阶段",
+    "d": "模型首先对场景进行事实性描述，包含可见风险因素，确保描述内容与实际视觉信息一致"
    },
    {
-    "h": "校准",
-    "d": "模型判断描述是否足以做出决定"
+    "h": "校准阶段",
+    "d": "模型基于感知描述判断证据是否足以支持一个确定结论，若证据不足则应表达不确定性"
+   },
+   {
+    "h": "独立评分",
+    "d": "引入过程奖励模型HumblePRM，分别对感知和校准阶段进行评分，奖励描述准确且置信度合理的组合，惩罚描述准确但置信度过高的情况"
    }
   ],
   "proof": [
    {
-    "h": "Gem4E4B",
-    "d": "在不清晰图像上的准确率提高，同时保持清晰图像的准确性"
+    "h": "AmbiguousScene",
+    "d": "在AmbiguousScene数据集上，HumblePRM训练后在模糊输入上的退避率提升32%，准确率在清晰图像上保持稳定"
+   },
+   {
+    "h": "Gemma4E4B",
+    "d": "在Gemma 4 E4B模型上，不确定性表达能力提升明显，且未牺牲清晰场景下的推理准确率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "To be reliable in deployment, Vision Language Models (VLMs) must recognize when a scene is too ambiguous to respond confidently. When a model is advising a technician through a partially disassembled panel of wiring or an embodied agent is navigating an unfamiliar construction site, the models should admit that they cannot see enough to proceed confidently, rather than give potentially dangerous electrical advice or flag the construction site as an emergency hazard. As VLMs are deployed at an increasing rate, ambiguous situations, such as those involving occlusion, low-fidelity capture, or objects whose function is not clear, are becoming more common, and the consequences are sharpest in safety-related settings. Standard post-training uses outcome reward models (ORMs) that supervise only the final decision, which tends to reward a confident answer whether or not the image supports one, and Kalai et al. (2025) show that under such scoring confident guesses usually outscore admissions of uncertainty. Inference-time approaches such as SIA and ETA condition or repair a fixed policy’s outputs, while in-training methods such as SafeCoT and PRISM optimize reasoning toward an objective answer. All presume that either confident help or confident refusal is the answer to be reached, and do not optimize models to express uncertainty. To address this, we decompose multimodal reasoning into two explicitly supervised stages: a perception stage, where the model describes the scene factually including visual risk factors, and a calibration stage, where it judges whether that description allows for committing to a conclusion."

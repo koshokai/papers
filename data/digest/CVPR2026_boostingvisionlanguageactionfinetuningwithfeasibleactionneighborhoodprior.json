@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作适应",
-  "core": "新的正则化方法，利用可行动作邻域（FAN）的性质来指导模型训练",
-  "gain": "在执行OOD任务中，成功率达到7.2%，显著提高",
-  "kind": "分析研究"
+  "task": "视觉-语言-动作微调",
+  "core": "引入了FAN引导正则化，通过高斯先验约束策略分布，使动作输出在局部平滑且单峰，与物理动作的可行邻域几何特性对齐",
+  "gain": "在OpenVLA上成功率从84.7%提升至87.2%，在OpenVLA-OFT上从95.2%提升至98.8%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this limitation, we introduce a FAN-guided regularizer that shapes the model’s output distribution to align with the geometry of FAN."
@@ -69,39 +69,43 @@
  },
  "aid": "2604.01570",
  "story": {
-  "task": "视觉语言动作适应",
-  "what": "新的正则化方法，利用可行动作邻域（FAN）的性质来指导模型训练",
-  "claim": "作者认为FAN邻域指导的正则化能提高样本效率和泛化能力",
-  "prior": "传统的VLA训练方法直接继承了语言模型的学习策略，如one-hot交叉熵或PPO等",
-  "gap": "传统方法忽视了物理动作的近等价性和内在容忍性，无法充分利用FAN的特性",
-  "kind": "分析研究",
-  "hook": "利用FAN邻域指导的正则化提升样本效率和泛化能力",
+  "task": "视觉-语言-动作微调",
+  "what": "引入了FAN引导正则化，通过高斯先验约束策略分布，使动作输出在局部平滑且单峰，与物理动作的可行邻域几何特性对齐",
+  "claim": "作者认为物理操作中动作具有内在的等效容忍性，而现有方法因忽略这一特性导致泛化能力差和样本效率低",
+  "prior": "前人采用语言模型的训练范式，如基于one-hot交叉熵的监督微调或PPO/GRPO的强化微调，将动作离散化为token进行预测",
+  "gap": "传统方法未考虑物理动作的邻域等效性，导致模型输出分布不平滑、不单峰，无法反映真实世界中相近动作可产生相同任务进展的特性",
+  "kind": "新方法",
+  "hook": "动作有邻域，模型要平滑",
   "how": [
    {
-    "h": "初始化",
-    "d": "引入一个高斯先验，促进预测在偏好方向和幅度附近保持局部平滑和单峰分布"
+    "h": "建模FAN几何",
+    "d": "基于物理动作的内在容忍性，定义可行动作邻域（FAN）具有单峰、平滑和局部连续的特性，用高斯分布建模其理想形态"
    },
    {
-    "h": "训练",
-    "d": "将模型的输出分布调整为与FAN的几何结构相匹配"
+    "h": "引入KL正则化",
+    "d": "在策略分布pi与目标高斯分布N(mu(s),Sigma(s))之间引入KL散度正则项，约束模型输出分布向FAN几何结构靠拢"
    },
    {
-    "h": "优化",
-    "d": "通过KL散度计算目标高斯分布与模型分布之间的差异，以引导模型分布"
+    "h": "保持模型结构",
+    "d": "在不改变模型离散化动作token和自回归结构的前提下，通过正则项引导分布平滑性，保留原有训练框架的兼容性"
    }
   ],
   "proof": [
    {
-    "h": "Disturb Recep",
-    "d": "在执行OOD任务中，成功率达到7.2%，显著提高"
+    "h": "LIBERO-Spatial",
+    "d": "在OpenVLA上成功率从84.7%提升至87.2%，在OpenVLA-OFT上从95.2%提升至98.8%，尤其在执行OOD任务中提升超10%"
    },
    {
-    "h": "LIBERO-Spatial",
-    "d": "在OpenVLA和OpenVLA-OFT任务中，成功率分别提高10%以上"
+    "h": "OOD任务",
+    "d": "在Disturb Recep任务中提升7.2%，在多个OOD场景下保持稳定增长，表明模型在未见环境下的泛化能力显著增强"
+   },
+   {
+    "h": "样本效率",
+    "d": "在SFT和RFT中均实现平均+11.7%和+5.2%的性能提升，说明方法有效降低对样本的依赖，提高训练效率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Benefiting from advances in large-scale foundation models, vision-language-action (VLA) models have recently emerged as a unifying paradigm for general robotic manipulation. A VLA model integrates vision perception, language understanding, and low-level control within a single model, which enables an end-to-end mapping from “seeing and understanding” to “acting”. A common design of VLA models leverages an autoregressive language-model backbone, by discretizing each action dimension into a set of bins and encoding the motion as “action tokens”.",

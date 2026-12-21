@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型长上下文能力",
-  "core": "V2PE，改进视觉语言模型在长上下文任务中的表现",
-  "gain": "在Long-VQA上，最佳性能通常出现在位置增量减少到约1/8或1/16时",
-  "kind": "数据集"
+  "task": "长上下文多模态理解",
+  "core": "V2PE采用可变且更小的视觉位置增量，将视觉token的位置编码动态调整，使模型能更高效处理长多模态序列",
+  "gain": "在Long-VQA上，当位置增量降至1/8或1/16时性能最优，说明小步长能有效防止位置索引溢出，提升长序列理解能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose Variable Visual Position Encoding (V2PE), a novel positional encoding approach that employs variable and smaller increments for visual tokens, enabling more efficient management of long multimodal sequences."
@@ -63,31 +63,43 @@
  },
  "aid": "2412.09616",
  "story": {
-  "task": "视觉语言模型长上下文能力",
-  "what": "V2PE，改进视觉语言模型在长上下文任务中的表现",
-  "claim": "作者认为视觉语言模型在处理长上下文任务时，直接使用文本位置编码对视觉位置编码是不合适的",
-  "prior": "现有研究通常使用固定的视觉位置编码机制",
-  "gap": "当位置编码超过模型上下文窗口时，视觉语言模型的性能会急剧下降",
-  "kind": "数据集",
-  "hook": "通过可变位置编码，视觉语言模型能更好地处理长上下文任务",
+  "task": "长上下文多模态理解",
+  "what": "V2PE采用可变且更小的视觉位置增量，将视觉token的位置编码动态调整，使模型能更高效处理长多模态序列",
+  "claim": "作者认为视觉token的位置编码若固定且过大，会导致位置索引超出模型上下文窗口，从而引发性能急剧下降",
+  "prior": "前人将文本token的固定位置编码直接应用于视觉token，如LongVA、LongVILA、LongLLAVA等方法在视频或图像序列中使用统一增量编码",
+  "gap": "固定视觉位置编码在长序列中会导致位置索引溢出模型上下文窗口，造成模型无法有效感知远距离视觉关系，限制了长上下文理解能力",
+  "kind": "新方法",
+  "hook": "视觉位置编码要变小才能更远",
   "how": [
    {
-    "h": "数据增强",
-    "d": "构建长上下文多模态数据集，包括长视觉问答和长多模态检索"
+    "h": "构建长序列数据集",
+    "d": "构造Long Visual Question Answering和Long multimodal Retrieval两个长上下文多模态数据集"
    },
    {
-    "h": "位置编码",
-    "d": "引入V2PE，使用可变且较小的增量对视觉位置编码"
+    "h": "设计可变增量编码",
+    "d": "提出V2PE，对视觉token采用可变且更小的增量步长，例如每8或16个token才增加一个位置索引，避免位置索引超过模型上下文窗口"
+   },
+   {
+    "h": "集成训练与评估",
+    "d": "将V2PE与长上下文数据集结合，对InternVL2-2B进行微调，并在标准和长上下文基准上评估其多模态理解能力"
    }
   ],
   "proof": [
    {
     "h": "Long-VQA",
-    "d": "在Long-VQA上，最佳性能通常出现在位置增量减少到约1/8或1/16时"
+    "d": "在Long-VQA上，当位置增量降至1/8或1/16时性能最优，说明小步长能有效防止位置索引溢出，提升长序列理解能力"
+   },
+   {
+    "h": "Long-VQA",
+    "d": "InternVL2-V2PE-32K在标准短上下文任务上表现与SOTA模型相当，证明V2PE在不增加模型规模下即可提升多模态推理能力"
+   },
+   {
+    "h": "长序列测试",
+    "d": "训练数据达256K token时，模型可处理长达1M token的多模态序列，表明V2PE显著增强了模型对超长上下文的处理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "With the rapid advancement of Large Language Models (LLMs), Vision-Language Models (VLMs) have made substantial strides, excelling at tasks like visual captioning, visual question answering, and complex visual reasoning. Despite this progress, existing research reveals that VLMs struggle to generalize effectively when confronted with multimodal long-sequence inputs (e.g., long videos, high-resolution images, and lengthy image-text documents). This limitation emerges even in relatively straightforward, such as object counting and passkey duplication, significantly restricting VLMs’ potential applications and impeding the enhancement of user experience.",

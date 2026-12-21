@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "环境变化检测",
-  "core": "VLA-ED 基于3D Gaussians的框架，将环境变化分解为删除和添加两部分",
-  "gain": "在PASLCD基准上，VLA-ED在平均mIoU (0.521) 和F1 (0.646) 上均优于其他方法",
+  "task": "多视角环境变化检测",
+  "core": "VLA-ED基于3D高斯溅射重建参考场景，先学习删除掩码，再从后态观测中重建新增几何，通过视图一致性优化实现去耦的变更建模",
+  "gain": "在PASLCD数据集上，VLA-ED平均mIoU达到0.521，F1达到0.646，在9个场景中排名第一或第二",
   "kind": "新方法"
  },
  "about": {
@@ -103,35 +103,43 @@
  },
  "aid": "2612.03148",
  "story": {
-  "task": "环境变化检测",
-  "what": "VLA-ED 基于3D Gaussians的框架，将环境变化分解为删除和添加两部分",
-  "claim": "作者认为环境变化检测应采用不对称分解的方法",
-  "prior": "现有方法要么依赖于视角敏感的图像差分，要么将所有场景变化联合建模，这往往会导致删除和添加线索的混淆",
-  "gap": "前人方法无法有效处理视角变化导致的投影模糊问题，且难以区分真实的场景变化和简单的视角变化",
+  "task": "多视角环境变化检测",
+  "what": "VLA-ED基于3D高斯溅射重建参考场景，先学习删除掩码，再从后态观测中重建新增几何，通过视图一致性优化实现去耦的变更建模",
+  "claim": "作者认为环境变化的本质是不对称的，删除操作可基于稳定参考场景明确识别，而新增操作则依赖于新视角的不确定性",
+  "prior": "现有方法依赖视角敏感的图像差分或联合建模场景变化，导致删除与新增信息混杂，难以分离",
+  "gap": "前人方法在多视角下将删除与新增视为统一任务，导致优化过程耦合严重，无法有效区分真实变化与视角偏移；VLA-ED通过先解删除问题，简化了新增建模的复杂性",
   "kind": "新方法",
-  "hook": "不对称3D分解简化了环境变化检测",
+  "hook": "先删后加，解耦变化",
   "how": [
    {
     "h": "重建参考场景",
-    "d": "从“前”状态的视角图像中重建场景，使用3D Gaussians进行重建"
+    "d": "从"
    },
    {
     "h": "学习删除掩码",
-    "d": "在固定参考表示上学习删除掩码，使用学习到的参数优化3D Gaussians"
+    "d": "在锚定的参考表示上学习删除掩码，通过多视角一致的可微渲染优化，分离重建保真与变化检测目标"
    },
    {
-    "h": "重建添加部分",
-    "d": "从“后”状态的观测中重建添加部分，使用保守的双线索修剪抑制不可靠的变化部分"
+    "h": "重建新增几何",
+    "d": "基于后态观测，从参考场景中剔除已知删除部分，重建剩余新增几何结构"
+   },
+   {
+    "h": "双参数掩码剪枝",
+    "d": "采用空间-外观参数化，要求alpha_ndel和f_ndel均大于0.5，仅保留高置信度的变更高斯，避免误检"
    }
   ],
   "proof": [
    {
     "h": "PASLCD",
-    "d": "在PASLCD基准上，VLA-ED在平均mIoU (0.521) 和F1 (0.646) 上均优于其他方法，尤其在视角变化较大的场景中表现突出"
+    "d": "在PASLCD数据集上，VLA-ED平均mIoU达到0.521，F1达到0.646，在9个场景中排名第一或第二，尤其在视角偏移较大的场景中表现更清晰"
+   },
+   {
+    "h": "PASLCD",
+    "d": "在Meeting Room和Garden场景中，MV-3DCD表现最优，但VLA-ED在整体平均mIoU上领先，说明其在复杂视角变化下更稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Detecting environmental changes in 3D is a cornerstone of modern robotics, long-term mapping, and augmented reality. Unlike traditional 2D change detection on registered image pairs, reasoning about semantic 3D changes from multi-view images with varying camera poses presents a significant challenge. The same 3D modification appears differently across views, which demands robust 3D geometric reasoning to distinguish genuine scene alterations from simple viewpoint shifts.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像语言模型适应",
-  "core": "GRAFT将适应目标从独立的类别原型变为文本锚点和位移场，位移场通过语义类别图上的高斯马尔可夫随机场先验进行部分池化",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "测试时适应",
+  "core": "GRAFT将每类原型表示为文本锚点加上位移场，通过语义类图上的高斯马尔可夫随机场先验进行耦合建模，实现了对缺失类的和谐扩展",
+  "gain": "在ImageNet-1K上所有真实批次协议中，GRAFT均优于零样本模型，尤其在少数类存在时显著提升性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Graph-Regularized Anchor-displacement Field Transduction (GRAFT), which models the adapted prototypes as text anchors plus a displacement field that is partially pooled over a semantic class graph through a Gaussian Markov random field prior, together with an explicit class-presence model."
@@ -77,39 +77,47 @@
  },
  "aid": "2611.23591",
  "story": {
-  "task": "图像语言模型适应",
-  "what": "GRAFT将适应目标从独立的类别原型变为文本锚点和位移场，位移场通过语义类别图上的高斯马尔可夫随机场先验进行部分池化",
-  "claim": "作者认为，适应过程中的类别参数独立性是导致性能下降的根本原因",
-  "prior": "前人通常将每个类别视为独立的参数集，从其样本中估计参数",
-  "gap": "前人方法中的类别参数独立性导致在少数类别或相关流的情况下性能下降，因为缺乏或稀少的类别被偏置为文本锚点或拟合为其他样本",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "测试时适应",
+  "what": "GRAFT将每类原型表示为文本锚点加上位移场，通过语义类图上的高斯马尔可夫随机场先验进行耦合建模，实现了对缺失类的和谐扩展",
+  "claim": "作者认为独立的每类参数导致罕见类被偏置或误拟合，真正的共享结构应来自语义邻近类之间的平滑传播",
+  "prior": "前人使用独立原型方法，如anchor-based transduction，每个类单独估计参数，缺乏对语义相关类的耦合",
+  "gap": "前人方法中罕见类因无样本而被偏置或拟合到异类样本，未建模语义邻近类间的平滑位移关系",
+  "kind": "新方法",
+  "hook": "罕见类靠邻近类平滑扩展",
   "how": [
    {
-    "h": "文本锚点",
-    "d": "文本锚点作为类别的中心点，代表类别在嵌入空间中的位置"
+    "h": "构建位移场",
+    "d": "将每类原型设为mu_k=t_k+d_k，位移场D=[d_1;...;d_K]通过文本嵌入的最近邻图构建语义类图，引入高斯马尔可夫随机场先验"
    },
    {
-    "h": "位移场",
-    "d": "位移场D=[d_1;...;d_K]，通过语义类别图上的高斯马尔可夫随机场先验进行部分池化"
+    "h": "引入图先验",
+    "d": "位移场的精度矩阵设为alpha I + lambda L_T，其中alpha控制锚点收缩，lambda通过图拉普拉斯矩阵耦合语义邻近类的位移"
    },
    {
-    "h": "先验",
-    "d": "高斯马尔可夫随机场先验的精度为alpha I+lambda L_T，其中L_T是文本嵌入的最近邻图的拉普拉斯矩阵"
+    "h": "闭式推断",
+    "d": "最大后验位移场通过图滤波器计算，对有样本类返回经验位移，对无样本类返回邻近类位移的谐波扩展"
+   },
+   {
+    "h": "类存在建模",
+    "d": "引入狄利克雷正则化估计类比例，将词汇表视为标签偏移问题，移除无样本类参与竞争"
    }
   ],
   "proof": [
    {
-    "h": "十一基准",
-    "d": "在十一个基准上，GRAFT在所有设置下都优于零样本模型，并优于基于锚点的转导，当类别较少时表现更好"
+    "h": "ImageNet-1K",
+    "d": "在ImageNet-1K上所有真实批次协议中，GRAFT均优于零样本模型，尤其在少数类存在时显著提升性能"
    },
    {
-    "h": "在线协议",
-    "d": "在四个ImageNet偏移上，GRAFT在所有设置下都优于零样本模型，并优于基于锚点的转导，当类别较少时表现更好"
+    "h": "COCO-1K",
+    "d": "在COCO-1K上，GRAFT在少类批次中优于基于锚点的测试时适应方法，证明了位移场对罕见类的平滑扩展有效"
+   },
+   {
+    "h": "Realistic Batch",
+    "d": "在真实批次协议下，GRAFT在所有基准上均优于零样本模型，且在无样本类场景下表现稳定，说明其对缺失类的和谐扩展是可靠的"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) such as CLIP and SigLIP classify an image by comparing its embedding with the text embeddings of class names. The resulting zero-shot classifier is general but frozen, and a growing family of methods adapts it from the unlabeled test data itself, transductively on a batch or online on a stream, without training and on cached features.",

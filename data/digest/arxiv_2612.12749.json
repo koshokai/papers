@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "报告生成",
-  "core": "EndoVLG将每个内镜图像分解为三个临床有意义的流：全局上下文、局部纹理和几何形态",
-  "gain": "在测试集上，BERT-F1达到95.78，优于最强基线",
+  "task": "内镜报告生成",
+  "core": "EndoVLG将每张内镜图像分解为全局上下文、局部纹理和几何结构三个流，通过区域级特征解耦，保留了微小病灶的细节与表面纹理",
+  "gain": "在ROUGE-1、ROUGE-2、ROUGE-L、BLEU-4和BERT-F1上均优于最强基线",
   "kind": "新方法"
  },
  "about": {
@@ -95,35 +95,47 @@
  },
  "aid": "2612.12749",
  "story": {
-  "task": "报告生成",
-  "what": "EndoVLG将每个内镜图像分解为三个临床有意义的流：全局上下文、局部纹理和几何形态",
-  "claim": "作者认为EndoVLG能够更好地保留病变细节和表面纹理",
-  "prior": "现有方法将每个内镜图像编码为一个全局特征向量，忽略了病变细节和表面纹理",
-  "gap": "现有方法忽略了病变细节和表面纹理，导致报告缺乏专业性",
+  "task": "内镜报告生成",
+  "what": "EndoVLG将每张内镜图像分解为全局上下文、局部纹理和几何结构三个流，通过区域级特征解耦，保留了微小病灶的细节与表面纹理",
+  "claim": "作者认为内镜诊断的关键信息并非来自整体图像的平均特征，而是依赖于局部区域的纹理与几何形态的精细解耦",
+  "prior": "前人方法将整张内镜图像编码为单一全局特征向量，忽略了病灶区域的表面纹理和几何结构，导致微小病变被周围组织噪声稀释",
+  "gap": "现有方法因使用全局特征向量，无法捕捉细微病变的纹理与形态，且缺乏对区域级临床细节的显式建模，导致报告内容不准确、不完整",
   "kind": "新方法",
-  "hook": "",
+  "hook": "区域解耦，细节不丢失",
   "how": [
    {
-    "h": "分割",
-    "d": "通过Hadamard产品和掩码操作，专注于病变区域"
+    "h": "区域掩码提取",
+    "d": "通过图像与掩码的Hadamard乘积 I_roi = I_in • M，对图像进行元素级空间掩码，聚焦于病变区域（如息肉）的计算"
    },
    {
-    "h": "裁剪",
-    "d": "从掩码中提取坐标，去除背景噪声"
+    "h": "纹理分支",
+    "d": "从掩码导出的坐标中裁剪出高分辨率的局部区域，去除背景干扰，提取病变表面的纹理特征"
    },
    {
-    "h": "训练",
-    "d": "采用三阶段训练策略，使用BKAI-IGH NeoPolyp数据集进行预训练，使用Kvasir-VQAx1基准进行语义对齐和报告生成"
+    "h": "几何分支",
+    "d": "基于掩码区域裁剪出几何结构信息，保留病变的形态轮廓与空间布局，用于报告中对病灶形状的描述"
+   },
+   {
+    "h": "全局分支",
+    "d": "保留完整图像的全局上下文信息，用于构建整体诊断背景，如患者病史、器官位置等"
    }
   ],
   "proof": [
    {
     "h": "Kvasir-VQA-x1",
-    "d": "在测试集上，BERT-F1达到95.78，优于最强基线"
+    "d": "在ROUGE-1、ROUGE-2、ROUGE-L、BLEU-4和BERT-F1上均优于最强基线，其中BERT-F1达到95.78，显著高于基线的95.40"
+   },
+   {
+    "h": "BKAI-IGH NeoPolyp",
+    "d": "在图像-掩码配对上完成预训练与诊断对齐，验证了区域解耦对病理细节识别的有效性"
+   },
+   {
+    "h": "Kvasir-VQA-x1",
+    "d": "在METEOR和CHRF++上仅略优于基线，表明整体报告流畅性与可读性保持稳定，未牺牲语言自然性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Gastrointestinal endoscopy is critical for early cancer screening. However, manual report writing remains time-consuming and observer-dependent, and physician fatigue leads to clinical omissions. Multimodal large language models (MLLMs) offer a path toward automated reporting. However, standard MLLM approaches encode each image as a single global feature vector. In endoscopy this dilutes subtle lesions, such as small polyps or ulcers, within surrounding healthy tissue. It also misses the fine surface texture and geometric morphology a clinically useful report depends on.",

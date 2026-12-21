@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适应",
-  "core": "ORION方法通过优化文本编码器，提高预训练视觉语言模型的性能",
-  "gain": "Top-1准确率提升2.76%，显著提高",
+  "task": "文本编码优化",
+  "core": "ORION方法仅使用类名，通过低秩适配优化文本编码器，使不同类别的文本表示相互正交，并约束其接近初始原型",
+  "gain": "Top-1准确率从63.70提升至66.46，提升2.76%，表明正交约束显著增强分类判别能力",
   "kind": "新方法"
  },
  "about": {
@@ -62,39 +62,47 @@
  "limits": [],
  "aid": "2602.19530",
  "story": {
-  "task": "视觉语言模型适应",
-  "what": "ORION方法通过优化文本编码器，提高预训练视觉语言模型的性能",
-  "claim": "作者认为ORION方法通过优化文本编码器，改善了预训练视觉语言模型的泛化能力",
-  "prior": "现有工作主要集中在提示调整和视觉适应上，而文本编码器通常保持冻结",
-  "gap": "现有方法主要通过调整提示或视觉编码器来适应新数据集，文本编码器的几何结构影响显著",
+  "task": "文本编码优化",
+  "what": "ORION方法仅使用类名，通过低秩适配优化文本编码器，使不同类别的文本表示相互正交，并约束其接近初始原型",
+  "claim": "作者认为文本编码器的几何结构——特别是类别间嵌入的正交性——是影响VLM泛化能力的关键因素，而非仅依赖提示词或视觉适配",
+  "prior": "前人主要通过调整提示词或微调视觉编码器来提升性能，文本编码器通常保持冻结，且依赖手工设计的模板或平均嵌入来缓解提示敏感性",
+  "gap": "传统方法中文本嵌入存在相关性，导致类别边界模糊，难以实现良好的判别能力；ORION通过正交约束解决了嵌入空间几何劣化的问题",
   "kind": "新方法",
-  "hook": "仅用类名优化文本编码器，显著提升视觉语言模型性能",
+  "hook": "正交嵌入，胜过提示词",
   "how": [
    {
-    "h": "优化",
-    "d": "通过低秩适应优化文本编码器参数"
+    "h": "构建模板集",
+    "d": "将每个类名扩展为多个文本模板（如\"a photo of a {class}\"），并用冻结文本编码器生成对应嵌入"
    },
    {
-    "h": "集成损失",
-    "d": "集成两个损失项，一个促进类别的正交性，另一个惩罚原型偏离"
+    "h": "计算原型均值",
+    "d": "对每个模板的嵌入取平均，得到初始的类原型，作为后续优化的参考基准"
+   },
+   {
+    "h": "引入正交损失",
+    "d": "设计一个联合损失函数，包含类间正交性项和原型偏差惩罚项，通过低秩适配更新文本编码器参数"
+   },
+   {
+    "h": "概率解释",
+    "d": "从Huygens定理出发，将正交惩罚解释为最大似然估计的自然延伸，提供理论一致性"
    }
   ],
   "proof": [
    {
-    "h": "CLIP ViT-B/16",
-    "d": "Top-1准确率提升2.76%，显著提高"
+    "h": "CLIP-ViT-B/16",
+    "d": "Top-1准确率从63.70提升至66.46，提升2.76%，表明正交约束显著增强分类判别能力"
    },
    {
-    "h": "CLIP ViT-L/14",
-    "d": "Top-1准确率提升1.51%，显著提高"
+    "h": "CLIP-ViT-L/14",
+    "d": "Top-1准确率从71.34提升至72.85，提升1.51%，验证在大模型上同样有效"
    },
    {
     "h": "MetaCLIP",
-    "d": "Top-1准确率提升0.73%，显著提高"
+    "d": "Top-1准确率从69.07提升至69.80，提升0.73%，说明在不同VLM架构下均具普适性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language models (VLMs) such as CLIP, MetaCLIP and ALIGN have revolutionized multimodal learning by aligning vision and language in a shared embedding space. Through large-scale contrastive pretraining, these models enable powerful zero-shot transfer across diverse visual tasks. However, adapting pretrained VLMs to new datasets remains challenging: The representations of class names used as textual prototypes are often suboptimal for downstream domains. As a result, a growing body of work in the literature has focused on prompt tuning and visual adaptation, aiming to bridge the domain gap while keeping the base model frozen. Yet, the role of the text encoder, which defines the classifier space of a VLM, still remains greatly unexplored. This overlooked component is central to how the decision boundaries are formed in the shared embedding space and, as we show in this work, its geometry may influence significantly the generalization behavior of VLMs across zero-shot, few-shot and test-time adaptation settings.",

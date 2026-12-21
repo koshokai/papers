@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "CoTAC框架，用于严格因果的流式视频理解，减少前端计算和内存消耗",
-  "gain": "在6K KV缓存预算下，与最有效的竞争方法相比，内存峰值降低8.3%，TTFT减少26.4%",
+  "task": "流媒体视频理解",
+  "core": "CoTAC利用编码器先验指导帧采样、视觉token分类和KV缓存压缩，将I帧作为场景锚点，P帧根据内容变化密度采样，并基于宏块运动向量划分动态、静态细节和背景",
+  "gain": "在StreamingBench上达到81.96%准确率，优于训练-free方法，说明在保持高精度前提下有效控制了内存增长",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,43 @@
  },
  "aid": "2612.05248",
  "story": {
-  "task": "视频理解",
-  "what": "CoTAC框架，用于严格因果的流式视频理解，减少前端计算和内存消耗",
-  "claim": "作者认为，通过利用编码器先验，可以高效地进行帧采样、视觉标记和缓存压缩",
-  "prior": "现有方法通常在视频编码和预填充后选择或压缩帧，导致前端计算负担大",
-  "gap": "前人方法在流式场景中缺乏适应性，且训练成本高",
+  "task": "流媒体视频理解",
+  "what": "CoTAC利用编码器先验指导帧采样、视觉token分类和KV缓存压缩，将I帧作为场景锚点，P帧根据内容变化密度采样，并基于宏块运动向量划分动态、静态细节和背景",
+  "claim": "作者认为视频编码中的帧级比特和运动向量天然蕴含内容变化的因果信息，可作为无需训练的流式推理中决策的可靠先验",
+  "prior": "现有方法通常在编码后或预填充阶段才进行压缩，依赖全视频统计或未来帧信息，难以适应流式场景；训练-free方法多采用均匀帧采样，对内容变化不敏感",
+  "gap": "前人方法在流式场景中无法实时决策，压缩决策滞后且缺乏对内容动态变化的感知，导致前端计算开销大、内存增长无界",
   "kind": "新方法",
-  "hook": "严格因果、训练自由的流式视频理解框架",
+  "hook": "编码先验指导流式决策",
   "how": [
    {
-    "h": "采样",
-    "d": "根据编码成本，保留关键帧作为场景锚点，P帧在快速变化段密集采样，静态段稀疏采样"
+    "h": "帧采样决策",
+    "d": "根据帧级编码成本采样：I帧全部保留作为场景锚点，P帧在快速变化段密集采样，在静态段稀疏采样，确保关键内容不丢失"
    },
    {
-    "h": "标记",
-    "d": "使用宏块级运动向量将视觉标记分类为动态、静态细节和背景"
+    "h": "token分类",
+    "d": "利用宏块级运动向量将视觉token划分为动态细节、静态细节和背景，识别出可压缩的冗余部分"
    },
    {
-    "h": "压缩",
-    "d": "应用类型感知缓存压缩，去除静态和动态缓存中的时空冗余"
+    "h": "KV压缩",
+    "d": "对分类后的动态和静态token分别应用类型感知的KV缓存压缩，移除时空冗余，保持关键信息的同时降低内存占用"
    }
   ],
   "proof": [
    {
     "h": "StreamingBench",
-    "d": "在6K KV缓存预算下，与最有效的竞争方法相比，内存峰值降低8.3%，TTFT减少26.4%"
+    "d": "在StreamingBench上达到81.96%准确率，优于训练-free方法，说明在保持高精度前提下有效控制了内存增长"
    },
    {
     "h": "OVO-Bench",
-    "d": "在6K KV预算下，保持训练自由方法的强准确度，达到81.96%的StreamingBench和62.32%的OVO-Bench"
+    "d": "在OVO-Bench上达到62.32%准确率，证明方法在复杂场景下仍能稳定保持理解能力"
+   },
+   {
+    "h": "6K KV预算",
+    "d": "在相同6K KV缓存下，相比最高效竞争方法，峰值GPU内存降低8.3%，TTFT降低26.4%，验证了压缩策略的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have substantially improved the understanding of events, objects, and temporal relationships in videos. However, in streaming scenarios, the continuous accumulation of visual tokens from sampled frames results in unbounded context expansion, which in turn exacerbates prefill latency and GPU memory footprint. Existing visual token compression methods are primarily designed for offline videos and typically rely on full video statistics or access to future frames, making them difficult to apply to streaming scenarios in which both future content and query arrival times are unknown. Meanwhile, emerging applications such as autonomous driving and embodied intelligence impose increasingly stringent requirements on low latency and continuous video processing.",

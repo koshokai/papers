@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态嵌入",
-  "core": "新的多模态嵌入框架LCO-Embed，利用语言模型的文本解码器进行轻量级对比学习",
-  "gain": "LCO-Embed在MIEB上的表现优于多个基线，包括GME等",
-  "kind": "分析研究"
+  "task": "多模态表示学习",
+  "core": "LCO-Embed框架利用语言解码器在文本数据上进行仅文本对比学习，将生成式预训练中隐含的跨模态对齐注入多模态表示，使CL成为轻量级优化阶段",
+  "gain": "在MIEB基准上，LCO-Embed在仅0.37M训练对的情况下达到新SOTA，优于GME等主流方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "Leveraging this insight, we propose a Language-Centric Omnimodal Embedding framework, termed LCO-Emb."
@@ -73,35 +73,43 @@
  },
  "aid": "2510.11693",
  "story": {
-  "task": "多模态嵌入",
-  "what": "新的多模态嵌入框架LCO-Embed，利用语言模型的文本解码器进行轻量级对比学习",
-  "claim": "作者认为对比学习可以作为轻量级的增强阶段，帮助多模态嵌入模型更好地学习跨模态信号",
-  "prior": "传统方法依赖于大规模的对比学习来对齐跨模态数据，而现代方法则使用大规模语言模型进行对比学习",
-  "gap": "对比学习通常用于增强模型的性能，但其效果在复杂任务上可能受限，而LCO-Embed通过轻量级对比学习解决了这一问题",
-  "kind": "分析研究",
-  "hook": "轻量级对比学习提升多模态嵌入模型的跨模态信号学习",
+  "task": "多模态表示学习",
+  "what": "LCO-Embed框架利用语言解码器在文本数据上进行仅文本对比学习，将生成式预训练中隐含的跨模态对齐注入多模态表示，使CL成为轻量级优化阶段",
+  "claim": "作者认为多模态表示中的跨模态对齐并非来自显式对比学习，而是源于生成式预训练过程中语言解码器对多模态信号的隐式建模",
+  "prior": "前人依赖CLIP风格模型通过大规模配对数据进行对比学习，主要通过扩大模型规模、数据量和批量大小来提升性能",
+  "gap": "传统CLIP方法在需要深度跨模态理解的任务中性能趋于饱和，而MLLM基于方法虽表现更好，但其优势来源未被解释，缺乏对隐式对齐机制的系统研究",
+  "kind": "新方法",
+  "hook": "生成式预训练隐含跨模态对齐",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用文本对齐的对比学习对语言模型的解码器进行微调"
+    "h": "提取文本解码器",
+    "d": "从MLLM中分离出文本解码器（LLM），用于后续仅文本数据的训练"
    },
    {
-    "h": "融合权重",
-    "d": "将对比学习微调后的权重融合回原始的多模态语言模型"
+    "h": "文本仅对比学习",
+    "d": "使用NLI数据集中的锚定-蕴含文本对，通过LoRA对文本解码器进行文本仅对比学习，以增强文本表示的判别性"
    },
    {
-    "h": "验证",
-    "d": "通过验证LCO-Embed在不同模态上的性能，包括在MIEB基准上的新记录"
+    "h": "权重融合与回插",
+    "d": "将训练后的LoRA权重合并回原LLM，并重新嵌入MLLM架构中，形成具备跨模态隐式对齐能力的多模态表示"
    }
   ],
   "proof": [
    {
     "h": "MIEB",
-    "d": "LCO-Embed在MIEB上的表现优于多个基线，包括GME等，使用少量文本对比学习数据也能超越专有模型Voyage-Multimodal-3"
+    "d": "在MIEB基准上，LCO-Embed在仅0.37M训练对的情况下达到新SOTA，优于GME等主流方法，说明低数据下仍能实现强表示能力"
+   },
+   {
+    "h": "文本仅变体",
+    "d": "即使不使用合成多模态数据，文本仅变体仍超越Voyage-Multimodal-3，表明语言解码器的隐式对齐可泛化至非文本模态"
+   },
+   {
+    "h": "GRSL理论验证",
+    "d": "在低资源视觉文档检索任务中，持续进行生成式预训练后再加CL，显著提升表示能力，验证了生成能力与表示质量的正相关关系"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Cross-modal representation alignment, such as vision-language alignment, has traditionally relied on massive-scale contrastive learning (CL) over paired cross-modal data, as seen in CLIP-style models. Prior work primarily focuses on scaling model size, dataset volume, and batch size during training. While these strategies demonstrate benefits in tasks like linear probing and zero-shot classification, performance tends to plateau on complex tasks requiring deeper cross-modal comprehension, e.g., multilingual image retrieval, visual text representations, and tasks involving interleaved multimodal encodings.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉任务执行",
-  "core": "ViStep-RL 将视觉任务分解为子目标，并通过图结构追踪证据，以确保子目标的证据可用",
-  "gain": "在 ViInteract 上，ViStep-RL 达到 60.0% 的严格完成率，而基线模型仅为 10.0%",
-  "kind": "分析研究"
+  "task": "长时序视觉任务执行",
+  "core": "ViStep-RL将视觉任务分解为依赖链路的子目标图，通过证据验证器和记忆协议实现证据的持续保留与跨步调用，使观察转化为可复用的中间证据",
+  "gain": "在ViInteract上，ViStep-RL在Qwen2.5-VL-7B模型下达到60.0%严格完成率",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present ViStep-RL (Visual Stepwise Reinforcement Learning), which models execution as a dependency-linked graph of evidence-bearing subgoals."
@@ -66,43 +66,47 @@
  },
  "aid": "2611.24170",
  "story": {
-  "task": "视觉任务执行",
-  "what": "ViStep-RL 将视觉任务分解为子目标，并通过图结构追踪证据，以确保子目标的证据可用",
-  "claim": "作者认为ViStep-RL 通过保留和恢复视觉任务中的证据，提高了长期视觉任务的完成率",
-  "prior": "现有方法仅教会视觉代理如何观察，而最终答案奖励缺乏结构来决定哪些观察满足依赖子目标或应保留以供未来使用",
-  "gap": "前人方法无法确保观察证据在后续步骤中仍然可用，导致任务完成率低",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "长时序视觉任务执行",
+  "what": "ViStep-RL将视觉任务分解为依赖链路的子目标图，通过证据验证器和记忆协议实现证据的持续保留与跨步调用，使观察转化为可复用的中间证据",
+  "claim": "作者认为视觉代理真正的瓶颈不是观察位置，而是如何将观察转化为可被后续步骤引用的、结构化的证据链",
+  "prior": "前人方法通过监督微调或最终答案奖励指导视觉代理行为，但缺乏对中间证据是否有效、是否可复用的显式建模",
+  "gap": "前人方法中观察与任务依赖关系断裂，导致有用信息被遗忘或提前使用，无法支撑长时序推理；ViStep-RL通过证据图结构和动态验证解决了证据的可追溯性与可用性问题",
+  "kind": "新方法",
+  "hook": "证据链比观察更重要",
   "how": [
    {
-    "h": "定义子目标",
-    "d": "将任务分解为多个子目标，每个子目标都有明确的证据要求"
+    "h": "构建子目标图",
+    "d": "每个视觉动作生成一个子目标节点，连接到任务依赖关系中，形成证据链，明确哪些观察需用于后续步骤"
    },
    {
-    "h": "追踪证据",
-    "d": "使用图结构追踪子目标的证据，确保证据链的完整性"
+    "h": "引入验证器",
+    "d": "每步执行后，任务程序验证当前子目标是否由有效证据支持，确保依赖关系成立，防止错误推理"
    },
    {
-    "h": "学习进展",
-    "d": "通过比较相同任务不同阶段的行动，学习子目标的进展"
+    "h": "设计潜在能信号",
+    "d": "基于子目标图的潜在能变化作为学习信号，反映任务进展，指导策略更新，而非依赖最终答案"
+   },
+   {
+    "h": "实施主动记忆协议",
+    "d": "代理在决策时选择写入哪些观察，将关键证据存储并链接到下游任务，实现证据的可检索与复用"
    }
   ],
   "proof": [
    {
     "h": "ViInteract",
-    "d": "在 ViInteract 上，ViStep-RL 达到 60.0% 的严格完成率，而基线模型仅为 10.0%，经过微调后为 46.5%"
+    "d": "在ViInteract上，ViStep-RL在Qwen2.5-VL-7B模型下达到60.0%严格完成率，比基线模型10.0%和监督微调后46.5%提升显著"
    },
    {
-    "h": "累积奖励 vs 增量奖励",
-    "d": "增量奖励比累积奖励高出 3.2 点"
+    "h": "Process500",
+    "d": "在Process500上，Graph任务完成率提升19.1点（7B），Tool任务提升17.3点（7B），说明证据链结构对复杂任务有强支持作用"
    },
    {
-    "h": "主动证据写作",
-    "d": "主动证据写作比自动写作高出 7.75 点"
+    "h": "Process500",
+    "d": "增量奖励优于累积奖励，提升3.2点，表明任务状态变化比最终结果更能指导长期执行"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Long-horizon visual tasks require agents to integrate information across a sequence of observations, tool calls, and decisions. An agent may inspect a frame, identify an object, compare it with an earlier image, and rely on that comparison several steps later. Beyond deciding where to look, the agent must convert observations into evidence that remains available to support dependent task steps. When a useful observation is forgotten, detached from its source, or used before its prerequisites are established, subsequent reasoning may fail to complete the task."

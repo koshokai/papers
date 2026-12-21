@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "RetractBench 是第一个评估视频问答模型在视频场景变化时是否撤回先前答案的基准",
-  "gain": "CLAIM 提高了所有 12 部分配置的 RetractF1 0.122 至 0.304，平均增益 0.187",
+  "task": "答案撤回评估",
+  "core": "RetractBench通过保留模型自身答案作为持久承诺，测试模型在后续证据出现时是否能持续撤回该答案",
+  "gain": "注意力路径切断后，撤回率从0.000提升至0.348，证明当前决策直接读取旧答案是失败根源",
   "kind": "基准评测"
  },
  "about": {
@@ -66,35 +66,43 @@
  },
  "aid": "2612.12398",
  "story": {
-  "task": "视频问答",
-  "what": "RetractBench 是第一个评估视频问答模型在视频场景变化时是否撤回先前答案的基准",
-  "claim": "作者认为，视频问答模型需要在场景变化时撤回先前答案",
-  "prior": "现有基准仅评估当前视频状态，未测试模型是否撤回先前答案",
-  "gap": "现有方法无法评估模型在场景变化时是否撤回先前答案，RetractBench填补了这一空白",
+  "task": "答案撤回评估",
+  "what": "RetractBench通过保留模型自身答案作为持久承诺，测试模型在后续证据出现时是否能持续撤回该答案",
+  "claim": "作者认为模型的自我承诺会锚定其决策路径，导致即使证据变化，模型仍会将旧答案视为有效证据",
+  "prior": "现有基准仅评估模型当前状态或回答时机，未测试模型是否撤回自身先前的承诺",
+  "gap": "前人未评估模型在答案被新证据证伪后是否真正撤回，且未发现自我承诺会抑制修正行为",
   "kind": "基准评测",
-  "hook": "评估视频问答模型在场景变化时是否撤回先前答案",
+  "hook": "答案被保留，决策却无法改变",
   "how": [
    {
-    "h": "重放",
-    "d": "固定视频、问题和评估时间，仅改变可读答案历史，以测试撤回行为"
+    "h": "构建基准",
+    "d": "设计包含视频流、问题、时间标记和答案历史的实验单元，要求模型首次回答后在证据变化时撤回答案"
    },
    {
-    "h": "注意力敲击",
-    "d": "切断当前决策到保留答案的单一路径，恢复生成的撤回行为"
+    "h": "控制变量",
+    "d": "固定帧序列、问题和评估时间，仅改变可读答案历史，观察模型是否因历史答案存在而抑制修正"
    },
    {
-    "h": "探针实验",
-    "d": "证明保留答案抑制了撤回，揭示了自我承诺锚定现象"
+    "h": "注意力干预",
+    "d": "切断当前决策与保留答案之间的注意力路径，验证该路径是否是导致无法撤回的根本原因"
    }
   ],
   "proof": [
    {
-    "h": "RetractF1",
-    "d": "CLAIM 提高了所有 12 部分配置的 RetractF1 0.122 至 0.304，平均增益 0.187"
+    "h": "RetractBench",
+    "d": "在帧密度三倍情况下，保留答案仍抑制修正，说明问题源于自我承诺而非证据缺失"
+   },
+   {
+    "h": "RetractBench",
+    "d": "删除答案历史后，初始修正率上升但稳定性下降，表明历史答案对长期行为有锚定作用"
+   },
+   {
+    "h": "RetractBench",
+    "d": "注意力路径切断后，撤回率从0.000提升至0.348，证明当前决策直接读取旧答案是失败根源"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Streaming video models watch continuously and answer while scenes unfold. Later frames can reveal a state change that makes a previously correct answer stale. A streaming system must therefore revise its standing answer as the observed state evolves, because a stale answer misinforms every decision that follows. Recent systems improve causal perception, memory, and response timing, while benchmarks evaluate the current state or when to speak. Neither line of work measures whether a model withdraws its own earlier answer while that answer remains readable in its context. Once a model answers, its output enters the context for later predictions. The context then mixes external observations with conclusions the model drew from earlier observations, and conventional dialogue history does not distinguish these roles. Retraction thus requires updating a standing claim while that claim remains in the model’s input.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型幻觉",
-  "core": "训练免费的推理框架PND，用于直接干预解码过程，以确保视觉真实性",
-  "gain": "PND在POPE基准上提高了6.5%的准确率，显著减少了物体幻觉，同时增强了描述细节",
-  "kind": "分析研究"
+  "task": "多模态解码中的幻觉抑制",
+  "core": "PND在推理阶段引入双路径对比机制，通过增强显著视觉证据和削弱核心对象特征，使生成内容更符合视觉现实",
+  "gain": "准确率提升6.4%，说明在事实性判断上显著减少正幻觉，模型更准确识别图像中真实存在的物体",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Positive-and-Negative Decoding (PND), a training-free inference framework that intervenes directly in the decoding process to enforce visual fidelity."
@@ -82,35 +82,43 @@
  },
  "aid": "2605.06679",
  "story": {
-  "task": "视觉语言模型幻觉",
-  "what": "训练免费的推理框架PND，用于直接干预解码过程，以确保视觉真实性",
-  "claim": "作者认为VLMs在解码过程中存在视觉证据被低估的问题",
-  "prior": "VLMs依赖于语言先验，而忽略了视觉证据",
-  "gap": "VLMs在解码过程中对视觉证据的权重不足，导致生成内容与视觉输入不符",
-  "kind": "分析研究",
-  "hook": "训练免费框架纠正VLMs的视觉证据权重不足问题",
+  "task": "多模态解码中的幻觉抑制",
+  "what": "PND在推理阶段引入双路径对比机制，通过增强显著视觉证据和削弱核心对象特征，使生成内容更符合视觉现实",
+  "claim": "作者认为多模态模型的幻觉源于语言先验与视觉证据之间的贝叶斯推理失衡，而非模型结构缺陷",
+  "prior": "前人采用扰动式负样本构造方法（如VCD）来抑制幻觉，通过破坏视觉区域来削弱语言先验主导，但会过度削弱关键语义信息",
+  "gap": "现有方法仅通过单路径破坏视觉证据，无法在削弱先验的同时保留真实语义，导致真实物体被误判或遗漏，且无法恢复被破坏的视觉信号",
+  "kind": "新方法",
+  "hook": "双路径对比，让模型看见真实，也看见虚幻",
   "how": [
    {
-    "h": "正向路径",
-    "d": "通过多层注意力机制增强显著的视觉证据，以鼓励忠实的描述"
+    "h": "正路径增强",
+    "d": "利用多层注意力放大图像中显著的视觉特征，强化视觉证据对生成内容的引导作用，使模型更关注实际存在的物体"
    },
    {
-    "h": "负向路径",
-    "d": "识别并削弱核心物体的特征，创建强有力的反事实，以惩罚不基于现实的生成"
+    "h": "负路径削弱",
+    "d": "识别并降解核心对象的视觉特征，制造强反事实场景，从而惩罚那些过度依赖语言先验的生成行为"
+   },
+   {
+    "h": "双路径对比",
+    "d": "在每一步解码中对比正路径和负路径的输出，通过动态调整语言先验与视觉证据的权重，引导生成内容既语言合理又视觉真实"
    }
   ],
   "proof": [
    {
     "h": "POPE",
-    "d": "PND在POPE基准上提高了6.5%的准确率，显著减少了物体幻觉，同时增强了描述细节"
+    "d": "准确率提升6.4%，说明在事实性判断上显著减少正幻觉，模型更准确识别图像中真实存在的物体"
    },
    {
     "h": "MME",
-    "d": "PND在MME基准上提高了5.5%的F1分数，进一步证明了其在减少幻觉和增强描述方面的有效性"
+    "d": "F1分数提高5.5%，表明在多模态理解中，模型对真实物体的识别和描述更精确，减少了遗漏与虚构"
+   },
+   {
+    "h": "CHAIR",
+    "d": "幻觉率下降，真实物体被正确识别，说明负路径有效抑制了语言先验主导导致的物体缺失问题"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large-scale vision language models (VLMs) have achieved remarkable success in multimodal tasks. However, a critical failure mode persists: these models frequently hallucinate, generating plausible but factually incorrect content that contradicts the visual input. We argue this failure is, in essence, a Bayesian reasoning imbalance. From a Bayesian perspective, a VLM’s generative process is determined by two competing forces: a language prior, referring to the model’s learned co-occurrence biases from pre-training that encode how words and visual concepts are statistically aligned; and a visual likelihood, referring to the image-grounded evidence that directly constrains what objects and attributes are actually present. Hallucination occurs when this balance fails and the generation becomes ”prior-dominant”. This imbalance manifests in two primary ways:",

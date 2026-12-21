@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "文档解析",
-  "core": "VenusOCR2.0 是一个紧凑的 1B 参数视觉-语言识别器，用于高精度和高吞吐量的文档解析",
-  "gain": "整体得分 96.45，公式 CDM 98.57，显著优于 Gemini-3-Pro 和 Qwen3-VL-235B",
-  "kind": "分析研究"
+  "core": "VenusOCR2.0采用动态分辨率SigLIP2编码器与2x2空间token合并，结合Qwen3-0.6B解码器，用原子OTSL令牌压缩表结构序列，减少结构错误",
+  "gain": "整体准确率达到96.45，公式CDM达到98.57，显著优于Gemini-3-Pro（92.91",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present VenusOCR 2.0, a compact 1B-parameter vision-language recognizer designed for both high-accuracy and high-throughput document parsing across text, tables, and formulas."
@@ -50,34 +50,42 @@
  "aid": "2611.32617",
  "story": {
   "task": "文档解析",
-  "what": "VenusOCR2.0 是一个紧凑的 1B 参数视觉-语言识别器，用于高精度和高吞吐量的文档解析",
-  "claim": "作者认为，通过结合自递归自我改进的数据引擎和逐步训练管道，VenusOCR2.0 能够实现高精度和高吞吐量的文档解析",
-  "prior": "前人通常使用布局解耦架构和端到端形式来处理文档解析，但这些方法在紧凑模型中难以实现高精度和高吞吐量",
-  "gap": "前人的方法在处理复杂布局结构、嵌套数学表达式和跨表拓扑时容易出错，而这些错误会导致下游语义的破坏",
-  "kind": "分析研究",
-  "hook": "紧凑模型也能达到高精度文档解析",
+  "what": "VenusOCR2.0采用动态分辨率SigLIP2编码器与2x2空间token合并，结合Qwen3-0.6B解码器，用原子OTSL令牌压缩表结构序列，减少结构错误",
+  "claim": "作者认为文档解析的真正瓶颈是结构复杂性与自回归解码延迟，而非单纯模型容量或数据规模",
+  "prior": "前人使用通用VLM进行文档解析，依赖自训练和规则化数据增强，但易陷入标签噪声与结构覆盖不足的问题",
+  "gap": "前人方法在小模型中因数据噪声和结构复杂性导致性能饱和，且自回归解码造成延迟高，无法兼顾准确率与效率",
+  "kind": "新方法",
+  "hook": "小模型解析复杂文档，速度与精度双突破",
   "how": [
    {
-    "h": "编码器",
-    "d": "动态分辨率 SigLIP2 编码器"
+    "h": "编码优化",
+    "d": "采用动态分辨率SigLIP2编码器适应不同页面比例，结合2x2空间token合并，降低高分辨率区域的视觉token数量"
    },
    {
-    "h": "合并",
-    "d": "2x2 空间令牌合并"
+    "h": "结构压缩",
+    "d": "引入原子OTSL令牌表示表格结构，缩短表序列长度，减少因长序列引发的结构错误和解码偏差"
    },
    {
-    "h": "解码器",
-    "d": "Qwen3-0.6B 解码器"
+    "h": "解码加速",
+    "d": "设计PTPv2模块，通过冻结多层验证器条件、独立学习掩码和全位置并行预测，实现轻量级并行草稿生成"
    }
   ],
   "proof": [
    {
     "h": "OmniDocBenchv1.6",
-    "d": "整体得分 96.45，公式 CDM 98.57，显著优于 Gemini-3-Pro 和 Qwen3-VL-235B"
+    "d": "整体准确率达到96.45，公式CDM达到98.57，显著优于Gemini-3-Pro（92.91）和Qwen3-VL-235B（89.78）"
+   },
+   {
+    "h": "OmniDocBenchv1.6",
+    "d": "在文本与表格结构编辑距离上保持低误差，证明结构解析能力稳定可靠"
+   },
+   {
+    "h": "vLLM部署测试",
+    "d": "在单H20 GPU上实现2.96倍单请求速度提升和2.36倍批量吞吐，且保持与标准自回归解码完全等价"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Document parsing converts PDFs, scans, and camera-captured pages into structured formats for retrieval-augmented generation, automated workflows, and agentic tasks [69; 51; 54; 81; 82]. Unlike plain text OCR, faithful parsing requires accuracy across complex layout structures, nested mathematical expressions, and spanning table topology, where dropping a single minus sign, brace, or column boundary breaks downstream semantics. Vision-language models (VLMs) have largely replaced brittle rule-based OCR pipelines, evolving along both layout-decoupled architectures [49; 40; 18; 86] and end-to-end formulations [71; 62; 39; 17]. Yet building a compact ( ~ 1B) parser that matches frontier general VLMs while serving at high throughput remains challenging in terms of both usability and practicality.",

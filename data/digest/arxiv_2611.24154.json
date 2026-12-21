@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "游戏体验收集",
-  "core": "Game2Player框架将开放下载的网页游戏转化为可验证环境，并记录游戏体验用于训练",
-  "gain": "Game2Player-9B在PlayerBench上从14.3%提高到31.2%",
-  "kind": "分析研究"
+  "task": "视觉代理的游戏体验收集",
+  "core": "Game2Player框架通过Builder代理重构网页游戏，定义基于状态的任务，并由编码玩家和VLM玩家执行任务，同时反馈问题供Builder修复，从而构建可验证的游戏环境并收集可训练的玩法轨迹",
+  "gain": "Game2Player-9B在PlayerBench上将任务进展从14.3%提升至31.2%，显著优于基线模型",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these gaps, we introduce Game2Player, a framework that co-develops game environments and players to collect diverse and verifiable gameplay experience at scale."
@@ -61,35 +61,47 @@
  },
  "aid": "2611.24154",
  "story": {
-  "task": "游戏体验收集",
-  "what": "Game2Player框架将开放下载的网页游戏转化为可验证环境，并记录游戏体验用于训练",
-  "claim": "作者认为游戏体验是训练通用视觉代理的关键数据",
-  "prior": "前人通常通过收集人类游戏录像或使用逆动力学和潜在动作模型恢复缺失的动作",
-  "gap": "前人难以大规模收集和验证游戏体验，且现有数据集覆盖范围有限",
-  "kind": "分析研究",
-  "hook": "通过构建、验证和学习现有游戏世界，扩展视觉代理的游戏体验",
+  "task": "视觉代理的游戏体验收集",
+  "what": "Game2Player框架通过Builder代理重构网页游戏，定义基于状态的任务，并由编码玩家和VLM玩家执行任务，同时反馈问题供Builder修复，从而构建可验证的游戏环境并收集可训练的玩法轨迹",
+  "claim": "作者认为游戏环境的可验证性与玩家反馈的闭环比静态任务设计更能保障训练数据的有效性和真实性",
+  "prior": "前人依赖人工录制的游戏视频，或通过逆动力学模型恢复缺失动作，但缺乏明确的成功信号和可验证的进度度量，且游戏覆盖范围有限",
+  "gap": "现有方法无法在开放环境中建立可验证的进度度量和成功判断，导致训练数据缺乏可靠的目标信号；同时，游戏环境本身可能在编码测试中通过但实际不可完成，存在虚假正例问题",
+  "kind": "新方法",
+  "hook": "环境与玩家共进化",
   "how": [
    {
-    "h": "Builder",
-    "d": "适应现有网页游戏，暴露其内部状态，定义任务和进度衡量标准"
+    "h": "环境构建",
+    "d": "Builder代理自动解析网页游戏代码，暴露其内部状态，定义任务初始化、进度度量和成功检查，形成可运行且可验证的环境"
    },
    {
-    "h": "Coding Player",
-    "d": "编写游戏并执行策略，报告问题给Builder进行修复"
+    "h": "任务执行",
+    "d": "编码玩家和VLM玩家分别尝试执行任务，实时记录动作序列、思考过程和失败原因，形成带上下文的训练轨迹"
    },
    {
-    "h": "VLM Player",
-    "d": "执行任务并报告问题，与Coding Player协作"
+    "h": "问题反馈",
+    "d": "玩家在执行中发现环境缺陷，如进度未更新或过早成功，将问题反馈给Builder，用于环境修复和迭代优化"
+   },
+   {
+    "h": "数据训练",
+    "d": "采用进度加权监督微调（progress-weighted SFT），为推进任务进度的步骤赋予更高权重，提升视觉代理在复杂任务中的规划能力"
    }
   ],
   "proof": [
    {
     "h": "PlayerBench",
-    "d": "Game2Player-9B在PlayerBench上从14.3%提高到31.2%，在GameWorld上从30.0%提高到53.1%"
+    "d": "Game2Player-9B在PlayerBench上将任务进展从14.3%提升至31.2%，显著优于基线模型，说明可验证环境与玩家反馈提升了任务完成率"
+   },
+   {
+    "h": "GameWorld",
+    "d": "在GameWorld基准上，Game2Player-9B任务进展从30.0%提升至53.1%，超越多个闭源模型，表明其在多样化游戏场景中具备更强的泛化能力"
+   },
+   {
+    "h": "跨种子稳定性",
+    "d": "在四个实验种子中，进展标准差控制在2.5点以内，说明方法具有高度可重复性和鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual agents powered by vision-language models (VLMs) have made rapid progress on computer-use and embodied tasks. Video games pose a broader challenge for visual intelligence: each game brings its own visuals, rules and controls, which an agent must infer from the screen while reasoning over a changing scene and acting with precise timing. This diversity makes gameplay experience a valuable source of training data for general-purpose visual agents. We therefore aim to collect gameplay data at scale across diverse games for visual agent training.",

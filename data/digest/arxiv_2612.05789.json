@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉进度别名",
-  "core": "CREST框架，统一训练VLA政策和流式自体视频模型",
-  "gain": "验证集上，CREST提高了40.3%的准确率，比基线高出22.6个百分点",
-  "kind": "分析研究"
+  "task": "任务完成学习",
+  "core": "CREST将验证的完成事件转化为明确的停止目标和短目标前缀，同时通过轻量事件探针训练因果记忆，以累计完成事件计数作为监督信号，使模型学会区分已完成阶段与失败尝试",
+  "gain": "在sealed unseen3上，CREST使所有从零开始的架构准确率提升15.4至22.6个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address both failure modes, we propose CREST (Completion-Guided Representation and Event Supervision for Training), a unified training framework built on two core designs."
@@ -78,35 +78,43 @@
  },
  "aid": "2612.05789",
  "story": {
-  "task": "视觉进度别名",
-  "what": "CREST框架，统一训练VLA政策和流式自体视频模型",
-  "claim": "作者认为视觉进度别名是训练中的关键问题",
-  "prior": "前人通常通过验证完成事件来训练模型",
-  "gap": "前人训练方法无法区分已完成事件和未完成事件，导致过早停止和重复动作",
-  "kind": "分析研究",
-  "hook": "通过轻量级探针，CREST解决了视觉进度别名问题",
+  "task": "任务完成学习",
+  "what": "CREST将验证的完成事件转化为明确的停止目标和短目标前缀，同时通过轻量事件探针训练因果记忆，以累计完成事件计数作为监督信号，使模型学会区分已完成阶段与失败尝试",
+  "claim": "作者认为，物理任务中重复视觉场景与任务进展的关联被忽视，真正的问题是模型无法感知累积完成状态，而非单纯动作或记忆结构缺陷",
+  "prior": "前人使用通用视觉编码器和时间记忆模块，通过子目标奖励或显式状态条件化训练，但未建立对完成状态的显式感知机制",
+  "gap": "现有方法在视觉场景重复时无法区分任务完成与失败尝试，导致过执行或过早停止；且缺乏对累积完成进度的显式监督，造成长周期记忆漂移和顺序错误",
+  "kind": "新方法",
+  "hook": "重复画面也能知道任务完成",
   "how": [
    {
-    "h": "Action Alignment",
-    "d": "将验证完成事件转化为明确的停止目标和更短的目标条件前缀"
+    "h": "动作对齐",
+    "d": "将已验证的完成事件作为明确停止信号，生成更短的条件化目标前缀，使策略在完成子目标后及时停止，避免重复抓取"
    },
    {
-    "h": "Event Supervision",
-    "d": "通过轻量级的训练仅事件探针训练因果记忆，累积已完成事件计数"
+    "h": "事件监督",
+    "d": "在训练中使用轻量事件探针，结合失败尝试样本和事件分段记忆（ESM），监督模型学习累计完成事件计数，区分成功与失败阶段"
+   },
+   {
+    "h": "事件分段记忆",
+    "d": "构建事件分段记忆（ESM），将历史任务阶段按完成事件分段存储，支持对已完成里程碑的显式检索与判断，增强长期记忆一致性"
    }
   ],
   "proof": [
    {
-    "h": "Unseen3",
-    "d": "验证集上，CREST提高了40.3%的准确率，比基线高出22.6个百分点"
+    "h": "sealed unseen3",
+    "d": "在sealed unseen3上，CREST使所有从零开始的架构准确率提升15.4至22.6个百分点，ESM达到40.3%的最高准确率，说明完成感知显著提升任务成功率"
    },
    {
-    "h": "Unseen3 Gain",
-    "d": "验证集上，CREST比基线高出22.6个百分点，比Step-Reward RL高出15.4个百分点"
+    "h": "Termination Alignment",
+    "d": "在第三轮预训练中，pi_0.5 VLA的成功率从17.5%提升至48.7%，提升2.78倍，且过执行减少64%，证明完成感知有效抑制了过执行行为"
+   },
+   {
+    "h": "Table 3a",
+    "d": "所有四个骨干网络的过执行率下降67%至89%，表明模型在重复视觉场景下能更准确识别完成状态，避免了盲目重复动作"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In embodied artificial intelligence, vision-language-action (VLA) models and streaming egocentric video networks have become primary engines for physical interaction and procedural reasoning. By pairing pretrained visual backbones with temporal memory modules, recent systems map long observation streams directly to robot actions or online mistake predictions. However, applying generic visual encoders and temporal memories to multi-step procedures overlooks a fundamental property of physical work: how recurring visual scenes interact with cumulative task completion.",

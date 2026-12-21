@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态持续指令调整",
-  "core": "动态梯度引导方法，用于连续学习过程中避免遗忘",
-  "gain": "在视觉问答VQAv2上，达到65.17% FAA，比最强基线SEFE高出1.60%",
+  "task": "多模态持续指令微调",
+  "core": "动态梯度引导方法，利用历史最优参数方向向量近似旧任务梯度，并结合有限记忆回放与伯努利采样策略，实现新任务学习中对旧知识的保留",
+  "gain": "在VQAv2上达到65.17% FAA，优于SEFE基线（63.57%）1.60个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -73,39 +73,43 @@
  },
  "aid": "2511.15164",
  "story": {
-  "task": "多模态持续指令调整",
-  "what": "动态梯度引导方法，用于连续学习过程中避免遗忘",
-  "claim": "作者认为，遗忘问题源于旧任务梯度的缺失",
-  "prior": "前人通常通过有限的重播缓冲区和低秩适应（LoRA）进行参数高效的微调",
-  "gap": "前人方法在新任务学习时无法准确获取旧任务的梯度，导致遗忘",
+  "task": "多模态持续指令微调",
+  "what": "动态梯度引导方法，利用历史最优参数方向向量近似旧任务梯度，并结合有限记忆回放与伯努利采样策略，实现新任务学习中对旧知识的保留",
+  "claim": "作者认为灾难性遗忘的本质是旧任务梯度在新任务学习中缺失，而非模型容量不足或更新策略不当",
+  "prior": "前人基于LLaVA架构结合LoRA进行参数高效微调，通过记忆回放或任务重训练缓解遗忘，但缺乏对梯度缺失机制的建模",
+  "gap": "传统方法未从梯度层面解释遗忘问题，导致无法精准恢复旧任务最优参数，新方法通过几何空间方向向量建模缺失梯度，实现更有效的知识保留",
   "kind": "新方法",
-  "hook": "动态梯度引导避免遗忘，同时保持紧凑架构",
+  "hook": "遗忘是梯度缺失，不是模型退化",
   "how": [
    {
-    "h": "梯度引导",
-    "d": "使用当前参数与先前最优参数之间的方向向量作为梯度引导"
+    "h": "构建方向向量",
+    "d": "以当前参数与历史最优参数之间的方向向量作为梯度引导，利用参数空间的几何特性近似旧任务的梯度方向"
    },
    {
-    "h": "动态采样",
-    "d": "采用伯努利采样策略动态平衡模型稳定性与灵活性"
+    "h": "融合真实梯度",
+    "d": "将近似梯度与来自有限记忆回放缓冲区的真实梯度进行加权融合，提升梯度估计的准确性"
    },
    {
-    "h": "记忆重播",
-    "d": "结合重播缓冲区中的真实梯度进行梯度整合"
+    "h": "动态采样调节",
+    "d": "采用伯努利采样策略动态平衡模型稳定性与可塑性，根据学习阶段调整是否引入旧任务梯度"
    }
   ],
   "proof": [
    {
     "h": "VQAv2",
-    "d": "在视觉问答VQAv2上，达到65.17% FAA，比最强基线SEFE高出1.60%"
+    "d": "在VQAv2上达到65.17% FAA，优于SEFE基线（63.57%）1.60个百分点，尤其在Recognition（55.55%）和Commonsense（76.12%）任务上"
    },
    {
     "h": "UCIT",
-    "d": "在UCIT上，达到73.82% FAA，比最强基线DISCO高出4.16%"
+    "d": "在UCIT上达到73.82% FAA，优于DISCO基线（69.66%）4.16个百分点，尤其在分布显著偏移的6个任务中表现稳定"
+   },
+   {
+    "h": "无回放实验",
+    "d": "仅依赖动态梯度引导（hatg）在VQAv2上达到64.61% FAA，超越所有基线，证明其在无记忆回放情况下的强记忆保留能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In recent years, multimodal large language models (MLLMs) have garnered widespread attention for their remarkable ability to process and generate content across textual and visual modalities. These models typically follow a two-stage development paradigm: large-scale pre-training to establish cross-modal alignment through extensive datasets, followed by instruction tuning using carefully curated instruction-response pairs to enhance task-specific performance and instruction-following abilities. By integrating vision and language processing capabilities, MLLMs have achieved impressive performance in diverse tasks such as image captioning, visual question answering, and multimodal reasoning.",

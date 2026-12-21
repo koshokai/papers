@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像域自适应",
-  "core": "RCL框架，从多个冻结的MLLM中提取稳健监督，用于紧凑的目标模型训练",
-  "gain": "RCL比现有SOTA方法提高+6.4%，且优于单个MLLM和其ensemble",
+  "task": "源域无数据适应",
+  "core": "RCL框架从多个冻结的MLLM生成的伪标签中提取可靠监督，通过三阶段课程学习将知识蒸馏到目标模型中，使模型在不访问源数据的情况下实现稳定适应",
+  "gain": "在Office-Home上提升6.4%，优于现有SOTA方法，说明RCL在多域场景下具备更强的泛化能力",
   "kind": "新方法"
  },
  "about": {
@@ -80,35 +80,47 @@
  },
  "aid": "2405.18376",
  "story": {
-  "task": "图像域自适应",
-  "what": "RCL框架，从多个冻结的MLLM中提取稳健监督，用于紧凑的目标模型训练",
-  "claim": "作者认为MLLMs的泛化能力使它们成为SFDA的理想选择，但其指令遵循失败等问题限制了其应用",
-  "prior": "早期工作依赖ImageNet预训练的骨干网络，近期方法使用CLIP等VLM进行伪标签生成、提示调教或特征对齐",
-  "gap": "MLLMs的指令遵循失败、输出不一致和高推理成本限制了它们在SFDA中的应用",
+  "task": "源域无数据适应",
+  "what": "RCL框架从多个冻结的MLLM生成的伪标签中提取可靠监督，通过三阶段课程学习将知识蒸馏到目标模型中，使模型在不访问源数据的情况下实现稳定适应",
+  "claim": "作者认为，MLLM的不可靠输出和高成本限制了其在SFDA中的直接应用，真正的关键在于如何从多个模型的一致性与置信度中构建可信的训练信号",
+  "prior": "早期方法依赖ImageNet预训练骨干网络，近期方法使用CLIP等VLM进行伪标签或提示调优，但通常只依赖单一模型，且需手动设计提示或微调",
+  "gap": "前人方法受限于单一模型的指令遵循失败、输出不一致和推理成本高，无法有效利用MLLM的丰富语义知识，导致鲁棒性差且难以部署",
   "kind": "新方法",
-  "hook": "从多个冻结的MLLM中提取稳健监督，实现紧凑的目标模型训练",
+  "hook": "多模型一致性胜于单模型输出",
   "how": [
    {
-    "h": "STS",
-    "d": "使用语义匹配方法将开放性MLLM输出转换为类别预测"
+    "h": "STS模块",
+    "d": "通过计算生成文本与类别名称的语义相似度，将开放式的MLLM输出转化为可使用的类别预测，实现从文本到分类标签的映射"
    },
    {
-    "h": "RKT",
-    "d": "通过模型间的一致性和模型信心生成伪标签"
+    "h": "RKT阶段",
+    "d": "首先使用低置信度模型的输出作为初始伪标签，通过高置信度模型的校验进行筛选，建立初步的可靠训练集"
    },
    {
-    "h": "SMKE",
-    "d": "逐步引入伪标签，增强目标特征"
+    "h": "SMKE阶段",
+    "d": "引入模型间一致性评估，仅保留多模型高度一致的预测，进一步过滤噪声，提升伪标签的可靠性"
+   },
+   {
+    "h": "MMR阶段",
+    "d": "在最终阶段融合所有模型的置信度与一致性信息，生成最终的伪标签，完成对目标模型的稳定训练"
    }
   ],
   "proof": [
    {
     "h": "Office-Home",
-    "d": "RCL比现有SOTA方法提高+6.4%，且优于单个MLLM和其ensemble"
+    "d": "在Office-Home上提升6.4%，优于现有SOTA方法，说明RCL在多域场景下具备更强的泛化能力"
+   },
+   {
+    "h": "DomainNet-126",
+    "d": "在DomainNet上提升9.4%，显著优于DIFO等方法，表明RCL在复杂域偏移下更稳定"
+   },
+   {
+    "h": "VisDA-C",
+    "d": "在VisDA-C上提升2.9%，验证了RCL在细粒度分类任务中的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Source-Free Domain Adaptation (SFDA) aims to adapt a pre-trained model to a new target domain without requiring access to labeled source data. A common trend in SFDA is to use pre-trained models to bridge domain gaps and compensate for the absence of source data. Earlier works relied on ImageNet-pretrained backbones, while recent methods incorporate vision-language models (VLMs) like CLIP, using their transferable representations for pseudo-labeling, prompt tuning, or feature alignment. However, these approaches typically focus on a single VLM, often involve prompt design or VLM training or finetuning.",

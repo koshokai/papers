@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像分割",
-  "core": "HiMTok，使用32个层次标记来高效表示图像分割掩膜",
-  "gain": "在ReasonSeg上达到最佳性能，cIoU提升2.5%",
+  "core": "HiMTok 使用最多32个层级化1D掩码令牌表示分割掩码，消除了掩码解码时对原始图像的依赖，实现了紧凑且从粗到细的掩码表示",
+  "gain": "在A-150上取得最佳得分，cIoU达到82.8%（16令牌），扩展至32令牌后提升2.5%",
   "kind": "新方法"
  },
  "about": {
@@ -76,38 +76,46 @@
  "aid": "2503.13026",
  "story": {
   "task": "图像分割",
-  "what": "HiMTok，使用32个层次标记来高效表示图像分割掩膜",
-  "claim": "作者认为，HiMTok解决了LMM在图像分割中的复杂性和信息丢失问题",
-  "prior": "当前方法要么使用边界点表示掩膜，要么引入特殊分割标记，这些标记需要原图像作为输入",
-  "gap": "前人方法在掩膜表示和复杂架构上存在不足，限制了LMM的潜力",
+  "what": "HiMTok 使用最多32个层级化1D掩码令牌表示分割掩码，消除了掩码解码时对原始图像的依赖，实现了紧凑且从粗到细的掩码表示",
+  "claim": "作者认为，掩码表示应与语言模型的下一个token预测范式对齐，而无需依赖额外的图像条件解码器或边界点序列",
+  "prior": "前人使用边界点序列表示掩码，或引入特殊掩码令牌经图像条件解码器解码，但存在掩码表示不完整、信息丢失和架构复杂的问题",
+  "gap": "传统方法因依赖额外解码器或边界点，导致空间定位能力不足，且掩码表示在输入输出间不一致，关键信息在自回归建模中被丢失",
   "kind": "新方法",
-  "hook": "使用32个层次标记实现高效图像分割",
+  "hook": "掩码即语言，无需图像解码",
   "how": [
    {
-    "h": "层次化标记",
-    "d": "使用32个层次标记来表示掩膜"
+    "h": "层级化编码",
+    "d": "将掩码划分为多个层级，每个层级用一组1D令牌表示，从粗略轮廓到精细细节逐层细化，实现从宏观到微观的掩码表达"
    },
    {
-    "h": "信息流双向",
-    "d": "允许边界框和标记之间的双向信息流动"
+    "h": "掩码令牌化",
+    "d": "将掩码转换为最多32个层级化令牌序列，令牌序列作为语言模型的输入，与文本token并列，形成统一的多模态输入"
    },
    {
-    "h": "多任务训练",
-    "d": "通过多任务训练充分利用信息流"
+    "h": "解令牌化",
+    "d": "通过轻量级Mask De-tokenizer将令牌序列还原为掩码图像，无需原始图像输入，实现端到端的掩码重建"
+   },
+   {
+    "h": "三阶段训练",
+    "d": "分阶段训练：先学习视觉特征，再学习粗粒度掩码，最后进行细粒度优化，通过层级掩码损失实现从粗到细的渐进学习"
    }
   ],
   "proof": [
    {
     "h": "ReasonSeg",
-    "d": "在ReasonSeg上达到最佳性能，cIoU提升2.5%"
+    "d": "在ReasonSeg基准上达到此前同类模型规模的SOTA，说明在复杂指令下具备更强的语义理解与分割能力"
    },
    {
     "h": "A-150",
-    "d": "在A-150上达到最佳分数，显著优于其他模型"
+    "d": "在A-150上取得最佳得分，cIoU达到82.8%（16令牌），扩展至32令牌后提升2.5%，说明令牌数量与分割精度正相关"
+   },
+   {
+    "h": "PAS-20",
+    "d": "在PAS-20上表现最优，显著优于现有通用分割模型和InternVL2.5-8B基线，体现更强的视觉接地能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "With the rapid development of large multimodal models (LMMs), visual capabilities are advancing toward more generalized forms. Image segmentation, a fundamental task in computer vision, has recently improved in terms of generalization and instruction-following ability through integration with LMMs. Since large language models (LLMs) were originally designed to generate only text tokens, developing an appropriate representation for image segmentation is both critical and challenging.",

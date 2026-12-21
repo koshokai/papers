@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "ClueProbe诊断基准，区分视频中的可见证据和判断其是否充分的能力",
-  "gain": "监督猜测水平使40.4%的问题从1.6%提升，但拒绝了92%的猜测问题",
+  "task": "视频证据充分性判断",
+  "core": "ClueProbe通过三类标签（可回答、可猜测、不可回答）区分证据的充分程度，并结合可控扰动测试模型对部分证据的感知与判断能力",
+  "gain": "在ClueProbe上，10个模型中多数在部分证据下直接回答或拒绝，而非猜测，表明其缺乏对证据充分性的分级判断能力",
   "kind": "分析研究"
  },
  "about": {
@@ -71,35 +71,43 @@
  },
  "aid": "2611.34126",
  "story": {
-  "task": "视频问答",
-  "what": "ClueProbe诊断基准，区分视频中的可见证据和判断其是否充分的能力",
-  "claim": "作者认为，视频问答模型的失败源于判断而非感知",
-  "prior": "现有基准仅区分可回答和不可回答的问题，未考虑部分证据",
-  "gap": "现有模型感知到部分证据但无法正确判断其是否充分，导致要么拒绝要么回答",
+  "task": "视频证据充分性判断",
+  "what": "ClueProbe通过三类标签（可回答、可猜测、不可回答）区分证据的充分程度，并结合可控扰动测试模型对部分证据的感知与判断能力",
+  "claim": "作者认为视频大语言模型的失败源于对证据充分性的误判，而非无法感知证据本身",
+  "prior": "现有基准仅将问题分为可回答或不可回答，忽略部分证据场景；拒绝对齐方法训练模型在无证据时拒绝，但未测试其在部分证据下的猜测行为",
+  "gap": "前人方法无法区分模型是因未看到证据还是误判证据充分性而失败，且缺乏对部分证据下猜测行为的测量与验证",
   "kind": "分析研究",
-  "hook": "区分感知和判断，诊断视频问答模型失败原因",
+  "hook": "误判而非缺失导致失败",
   "how": [
    {
-    "h": "证据标注",
-    "d": "人工标注598个自然视频的问题，分为可回答、可猜测和不可回答三类"
+    "h": "构建三类标签",
+    "d": "将视频问题划分为可回答、可猜测、不可回答三类，基于人类标注判断证据是否部分可见且可推断"
    },
    {
-    "h": "控制扰动",
-    "d": "对问题文本和视频进行控制扰动，以测试模型的反应"
+    "h": "引入可控扰动",
+    "d": "对问题文本或视频输入进行单因素扰动，如改变描述细节或遮挡关键区域，以分离感知与判断过程"
    },
    {
-    "h": "细调验证",
-    "d": "通过针对性微调验证判断失败是否可通过监督修复"
+    "h": "分离感知与判断",
+    "d": "通过对比扰动前后模型响应，判断模型是否真正看到证据，以及是否在部分证据下做出合理猜测"
    }
   ],
   "proof": [
    {
     "h": "ClueProbe",
-    "d": "监督猜测水平使40.4%的问题从1.6%提升，但拒绝了92%的猜测问题"
+    "d": "在ClueProbe上，10个模型中多数在部分证据下直接回答或拒绝，而非猜测，表明其缺乏对证据充分性的分级判断能力"
+   },
+   {
+    "h": "guess-level fine-tuning",
+    "d": "针对性监督猜测行为使适当猜测率从1.6%提升至40.4%，且未增加虚假拒绝，说明模型本质是缺乏正确监督而非能力不足"
+   },
+   {
+    "h": "refusal-level fine-tuning",
+    "d": "常规拒绝训练导致92%的可猜测问题被错误拒绝，说明模型误判了部分证据的充分性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (Video LLMs) have advanced considerably on video question answering and captioning. As they are deployed on real recordings, such as egocentric assistance, visual accessibility, and surveillance review, they face questions whose evidence is only partially captured: the target may be occluded, too small to identify, or outside the recorded time span. A reliable model should then match its response to the evidence: answer when the video settles the question, make a grounded guess when visible clues narrow the answer, and abstain when nothing relevant is captured. Stating an unseen answer as fact misleads the user, whereas refusing whenever evidence is incomplete discards informative clues.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "音乐识别",
-  "core": "结合CTC和注意力解码器的联合模型，用于识别中世纪平歌谱",
-  "gain": "平均误差减少17点，但旋律错误增加9点",
-  "kind": "分析研究"
+  "task": "中世纪平唱乐谱识别",
+  "core": "结合CRNN编码器、CTC头和Transformer解码器，通过旋律模型初始化解码器并联合重评分，将音符位置识别误差从7.10%降至5.65%",
+  "gain": "在3084个乐谱样本上，联合重评分模型将token错误率从7.10%降至5.84%，旋律初始化进一步降至5.65%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study a staff-level recogniser for medieval plainchant that transcribes staff positions and clefs."
@@ -62,39 +62,47 @@
  },
  "aid": "2611.38029",
  "story": {
-  "task": "音乐识别",
-  "what": "结合CTC和注意力解码器的联合模型，用于识别中世纪平歌谱",
-  "claim": "作者认为前人忽视了旋律模型在识别中的潜在价值",
-  "prior": "前人通常使用CRNN编码器和CTC解码器，有时结合旋律模型进行后处理",
-  "gap": "前人解码器初始化时无法利用旋律模型的知识，导致识别精度受限",
-  "kind": "分析研究",
-  "hook": "旋律模型在识别中能显著提升精度，但需谨慎处理",
+  "task": "中世纪平唱乐谱识别",
+  "what": "结合CRNN编码器、CTC头和Transformer解码器，通过旋律模型初始化解码器并联合重评分，将音符位置识别误差从7.10%降至5.65%",
+  "claim": "作者认为，识别系统在处理共享乐谱传统时，应利用旋律先验知识来指导初始音高和调号选择，而非仅依赖图像特征",
+  "prior": "前人使用纯CTC解码或独立的注意力解码，未引入旋律先验或跨手稿重评分机制",
+  "gap": "传统方法忽略乐谱共享性，无法利用同一旋律在不同手稿中的共现规律，导致对调号和音高判断不稳定",
+  "kind": "新方法",
+  "hook": "旋律先验改调号，反直觉却有效",
   "how": [
    {
-    "h": "编码",
-    "d": "灰度图像编码为128像素高的序列"
+    "h": "编码输入",
+    "d": "输入灰度乐谱图像，经四层3×3卷积与池化操作提取特征，最终通过双向LSTM生成序列表示"
    },
    {
-    "h": "CTC解码",
-    "d": "将序列映射为59个音符和空格"
+    "h": "CTC头输出",
+    "d": "将编码序列映射到59个音符和空白标记，形成候选音符序列，用于生成初始解码路径"
    },
    {
-    "h": "注意力解码",
-    "d": "使用预训练的旋律模型初始化解码器"
+    "h": "Transformer解码",
+    "d": "将编码输出投影至256维，输入Transformer解码器，通过多头注意力机制逐步生成完整音符序列"
    },
    {
-    "h": "联合评分",
-    "d": "结合旋律模型和图像评分"
+    "h": "旋律初始化",
+    "d": "在解码初期使用基于Cantus数据库训练的旋律模型预测初始音高和调号，作为解码起点"
    }
   ],
   "proof": [
    {
-    "h": "A-KN 1012",
-    "d": "平均误差减少17点，但旋律错误增加9点"
+    "h": "fixed_test_set",
+    "d": "在3084个乐谱样本上，联合重评分模型将token错误率从7.10%降至5.84%，旋律初始化进一步降至5.65%，说明先验引导有效"
+   },
+   {
+    "h": "A-KN_1012",
+    "d": "图像判断显示在A-KN 1012上，旋律先验纠正了17处错误，仅2处出错，说明调号修正显著提升识别准确率"
+   },
+   {
+    "h": "unseen_manuscripts",
+    "d": "在五个未见手稿上，旋律先验导致旋律误差上升1.5至3.5个百分点，表明在新手稿中先验可能引入错误，需谨慎使用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Optical music recognition (OMR) for medieval chant manuscripts has to cope with many notational families, scribal hands and states of preservation, while ground truth exists only for a small part of the surviving sources. Chant differs from most other repertoires in one respect that matters for recognition: a large part of every antiphoner or gradual belongs to a shared repertoire whose texts and melodies are documented across hundreds of sources in the Cantus Database, many of them with melodies encoded in Volpiano. A human reader uses this knowledge constantly. This article asks under which conditions a recogniser can use it too, and what it gains from it compared with what it gains from its architecture and its training data."

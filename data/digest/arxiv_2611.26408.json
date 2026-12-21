@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉模型编辑",
-  "core": "新的训练方法Edit-Ready Training (ERT)，用于准备视觉模型以支持语言模型的编辑",
-  "gain": "与ResNet-18相比，GPT-6 Astra的平均净编辑分数提高了0.16，p=0.02",
+  "task": "LLM驱动的权重空间编程",
+  "core": "Edit-Ready Training (ERT) 通过模拟LLM执行的头部权重编辑，反向传播编辑误差到所有权重，使网络更易被LLM修改；LLM在Waterbirds、CIFAR-100等数据集上对网络进行迭代编辑",
+  "gain": "ERT在ResNet-18上对GPT-6 Astra和Claude Opus 5.5的编辑成功率提升0.16和0.10",
   "kind": "分析研究"
  },
  "about": {
@@ -62,31 +62,39 @@
  },
  "aid": "2611.26408",
  "story": {
-  "task": "视觉模型编辑",
-  "what": "新的训练方法Edit-Ready Training (ERT)，用于准备视觉模型以支持语言模型的编辑",
-  "claim": "作者认为训练视觉模型可以提高语言模型编辑的成功率",
-  "prior": "标准训练模型通常不考虑如何使模型易于编辑",
-  "gap": "标准训练的模型难以直接编辑，而语言模型可以直接编辑网络权重",
+  "task": "LLM驱动的权重空间编程",
+  "what": "Edit-Ready Training (ERT) 通过模拟LLM执行的头部权重编辑，反向传播编辑误差到所有权重，使网络更易被LLM修改；LLM在Waterbirds、CIFAR-100等数据集上对网络进行迭代编辑",
+  "claim": "作者认为，标准训练仅优化准确率，未为概念可分离性设计，导致LLM难以进行精准、可逆的权重修改",
+  "prior": "前人使用标准训练或标签平滑训练，仅追求分类准确率，未考虑权重结构是否支持直接、可解释的编辑",
+  "gap": "标准训练使网络概念表示冗余，无法被LLM通过短指令精准修改；ERT通过模拟编辑过程，使网络具备可编辑的权重结构",
   "kind": "分析研究",
-  "hook": "训练视觉模型可提高语言模型编辑的成功率",
+  "hook": "训练让网络更易被编辑",
   "how": [
    {
-    "h": "准备",
-    "d": "通过模拟头部权重编辑，计算编辑后的网络误差，并通过编辑传播到所有权重"
+    "h": "模拟头权重编辑",
+    "d": "ERT在训练中模拟LLM生成的头部权重修改，计算编辑后网络的预测误差，将误差反向传播至所有层权重，使网络学习可被直接修改的表示"
    },
    {
-    "h": "迭代编辑",
-    "d": "语言模型接收编辑请求和几张图片，使用WeightLab服务器检查网络，修改其原权重并检查结果"
+    "h": "迭代权重空间编程",
+    "d": "LLM接收编辑请求和示例图像，通过WeightLab沙箱检查网络激活，生成目标权重修改，并通过前向传播验证修改效果，形成闭环编辑流程"
    }
   ],
   "proof": [
    {
     "h": "Waterbirds",
-    "d": "与ResNet-18相比，GPT-6 Astra的平均净编辑分数提高了0.16，p=0.02"
+    "d": "ERT在ResNet-18上对GPT-6 Astra和Claude Opus 5.5的编辑成功率提升0.16和0.10，p值分别为0.02和0.04，显著优于标准训练"
+   },
+   {
+    "h": "CIFAR-100",
+    "d": "ERT在所有编辑任务中均获得最高平均净得分，GPT-6 Astra和Claude Opus 5.5的平均得分分别为0.68和0.66，显著高于其他方法"
+   },
+   {
+    "h": "PACS",
+    "d": "ERT在多个设置中保持显著优势，且在不同编辑请求下表现稳定，说明其对复杂场景的编辑鲁棒性更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Deployed image classifiers often need small, specific changes: a fine-grained concept has to move to another class, a recurring confusion between two classes has to be repaired, or a rare subgroup is misclassified. Collecting data and fine-tuning is costly and can change behavior far beyond the requested fix. Model editing methods instead compute a targeted weight change for one request. Recently, general-purpose large language models (LLMs) have begun to edit networks directly, a practice called weight-space programming. Here, an LLM agent inspects activations and weights, finds the units that respond to a concept, writes a targeted change and checks its effect with forward passes, all without gradient descent.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频语言模型压缩",
-  "core": "统一的时空压缩方法，用于视频语言模型在极低保留率下的性能保持",
-  "gain": "在极端压缩下（1%保留率），保持84.2%的原始性能，减少2.1%的计算成本",
-  "kind": "分析研究"
+  "task": "视频大语言模型视觉令牌压缩",
+  "core": "统一的时空令牌压缩机制，结合注意力权重和语义相似性全局选择高贡献低冗余令牌，并通过聚类合并未选令牌以保持信息完整性",
+  "gain": "在1%保留率下保持84.2%原始性能，FLOPs降至2.1%，在2%保留率下保持90.1%原始性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose a unified selection mechanism that integrates attention weights and semantic similarity to globally select tokens with high contribution and low redundancy."
@@ -77,39 +77,39 @@
  },
  "aid": "2603.21957",
  "story": {
-  "task": "视频语言模型压缩",
-  "what": "统一的时空压缩方法，用于视频语言模型在极低保留率下的性能保持",
-  "claim": "作者认为提出了一种新的压缩策略，能够在极低保留率下保持模型性能",
-  "prior": "现有方法通常采用两阶段时空压缩策略，依赖于阶段特定的指标和隐式的时空分离假设",
-  "gap": "在极低保留率下，现有方法往往导致资源分配不均，丢失关键视觉证据",
-  "kind": "分析研究",
-  "hook": "统一时空压缩策略在极低保留率下保持视频理解模型性能",
+  "task": "视频大语言模型视觉令牌压缩",
+  "what": "统一的时空令牌压缩机制，结合注意力权重和语义相似性全局选择高贡献低冗余令牌，并通过聚类合并未选令牌以保持信息完整性",
+  "claim": "作者认为视频令牌的时空冗余并非可分离，真正关键在于全局分配而非分阶段独立决策",
+  "prior": "前人采用空间剪枝（如VisionZip、PruMerge）、时间剪枝（如DyCoke、TempMe）或分阶段时空剪枝（如FastVid、HoliTom）方法，依赖各阶段独立评分，隐含假设时空冗余可分离",
+  "gap": "在极低保留率下，分阶段方法因时空冗余不可分导致资源分配失衡，关键视觉证据被丢弃，非关键令牌被保留，破坏问答能力",
+  "kind": "新方法",
+  "hook": "全局分配优于分阶段剪枝",
   "how": [
    {
-    "h": "全局选择",
-    "d": "结合注意力权重和语义相似性，全局选择高贡献度和低冗余度的视觉令牌"
+    "h": "全局令牌选择",
+    "d": "基于注意力权重和语义相似性，在全局令牌池中筛选高贡献、低冗余的令牌，确保保留关键视觉信息"
    },
    {
-    "h": "合并未选",
-    "d": "未选的令牌通过聚类合并，并重新填充，保持信息完整性"
+    "h": "未选令牌聚类合并",
+    "d": "将未被选中的令牌通过聚类合并为语义相近的组，再重新填充到保留池中，维持视觉内容完整性"
    },
    {
     "h": "文本感知合并",
-    "d": "在LLM内部，基于查询相关性进行二次压缩"
+    "d": "在LLM内部，依据查询相关性，优先保留与问题文本强相关的视觉令牌，将弱相关的令牌合并至最相近的保留令牌中"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-OneVision-7B",
-    "d": "在极端压缩下（1%保留率），保持84.2%的原始性能，减少2.1%的计算成本"
+    "d": "在1%保留率下保持84.2%原始性能，FLOPs降至2.1%，在2%保留率下保持90.1%原始性能，FLOPs降至2.6%"
    },
    {
-    "h": "LLaVA-OneVision-7B",
-    "d": "在2%保留率下，保持90.1%的原始性能，减少2.6%的计算成本"
+    "h": "Fig.4",
+    "d": "相比HoliTom，本方法选中的令牌具有更高的注意力分数且内部语义相似性更低，说明选择更聚焦关键信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (Video-LLMs) have exhibited remarkable performance in complex video understanding tasks. However, their practical deployment remains challenging due to high computational costs and substantial resource demands. This bottleneck is driven primarily by the large volumes of visual tokens. For instance, in the representative model LLaVA-OneVision-7B, a single video frame generates 196 visual tokens. A 32-frame video segment thus accumulates up to 6,272 tokens, many of which are highly redundant and information sparse. Even when token retention is reduced to 10%, hundreds of tokens persist, resulting in persistently high inference latency and memory consumption.",

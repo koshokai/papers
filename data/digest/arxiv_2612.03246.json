@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频检索增强生成",
-  "core": "ANCHOR框架通过证据和结果的正确性来校准生成器，提高其在有干扰情况下的准确性",
-  "gain": "在所有设置下，ANCHOR的准确率最高，提高了Noisy Avg. 12.61点",
-  "kind": "分析研究"
+  "task": "视频检索增强生成中的答案偏好校准",
+  "core": "ANCHOR 通过证据感知奖励机制对生成候选答案进行排序，依据其在视频中的定位与正确性，强化更可靠的答案",
+  "gain": "Noisy Avg. 提升12.61点，显著优于SFT等基线，说明校准有效提升了正确答案的偏好",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose ANCHOR, an evidence-grounded preference calibration framework that ranks the candidates sampled for the same input by outcome-level correctness and by their grounding in the annotated evidence, and reinforces the higher-ranked ones."
@@ -70,35 +70,43 @@
  },
  "aid": "2612.03246",
  "story": {
-  "task": "视频检索增强生成",
-  "what": "ANCHOR框架通过证据和结果的正确性来校准生成器，提高其在有干扰情况下的准确性",
-  "claim": "作者认为生成器在有干扰的情况下需要被校准以更好地使用检索到的证据",
-  "prior": "前人主要通过改进检索器来提高检索质量，而忽略了生成器的挑战",
-  "gap": "生成器在有干扰的情况下难以区分正确的答案，因为相似的干扰项会导致相似的输出",
-  "kind": "分析研究",
-  "hook": "即使检索到正确证据，生成器仍会受到干扰项的影响",
+  "task": "视频检索增强生成中的答案偏好校准",
+  "what": "ANCHOR 通过证据感知奖励机制对生成候选答案进行排序，依据其在视频中的定位与正确性，强化更可靠的答案",
+  "claim": "作者认为生成阶段的瓶颈源于视觉相似的干扰片段导致模型偏好错误答案，而非检索失败",
+  "prior": "前人通过增强检索或在生成前过滤干扰片段来提升性能，或将干扰样本加入训练以增强鲁棒性",
+  "gap": "即使正确证据被检索到，视觉相似的干扰片段仍会误导生成模型，使其偏好错误答案，而现有方法未解决生成阶段的偏好偏差问题",
+  "kind": "新方法",
+  "hook": "干扰片段让模型选错答案",
   "how": [
    {
-    "h": "证据测量",
-    "d": "使用冻结的锚点来测量候选答案与证据的关联性"
+    "h": "构建锚定模型",
+    "d": "使用冻结的生成器作为锚，其输出用于评估候选答案与证据的对齐程度"
    },
    {
-    "h": "排序",
-    "d": "根据候选答案在视频中的位置进行排序，以证据为基础"
+    "h": "定义证据接地度",
+    "d": "通过锚模型对候选答案中提及的视频片段进行回溯，判断其是否与标注证据在时间或内容上一致"
    },
    {
-    "h": "强化学习",
-    "d": "通过强化学习来增强排序后的候选答案"
+    "h": "基于正确性与接地度排序",
+    "d": "将候选答案按其在视频中的实际位置与答案正确性联合评分，生成优先级列表"
+   },
+   {
+    "h": "强化高排名候选",
+    "d": "通过策略优化，提升生成模型选择高分候选答案的概率，使正确且接地的答案更可能被选中"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-4B",
-    "d": "在所有设置下，ANCHOR的准确率最高，提高了Noisy Avg. 12.61点"
+    "d": "Noisy Avg. 提升12.61点，显著优于SFT等基线，说明校准有效提升了正确答案的偏好"
+   },
+   {
+    "h": "V-RAGBench",
+    "d": "在端到端检索基准上保持优势，说明方法在真实场景下具备泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "As real-world videos, from egocentric lifelogs to broadcast archives, increasingly extend over hours or even days, processing entire recordings with multimodal large language models (MLLMs) is impractical due to context window limitations and computational costs. Video retrieval-augmented generation (Video-RAG) has thus emerged as a standard way to long-video understanding, retrieving query-relevant segments and providing them as context to a generator. Of its two stages, retrieval is widely regarded as the main bottleneck, and most prior work improves what is retrieved via stronger retrievers, richer indexing, and agentic search.",

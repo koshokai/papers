@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉模型解释",
-  "core": "J-lens的方法，用于解读视觉模型中的视觉令牌",
-  "gain": "在500张图像上调整层和强度，编辑后减少的幻觉最多",
+  "task": "视觉令牌可解释性与引导",
+  "core": "一个仅基于文本拟合的雅各比透镜（J-lens）能够解码四个视觉语言模型中视觉令牌的表示，使其在中间层表现出类似词的读出行为，且能反映模型的视觉推理过程",
+  "gain": "在500张COCO图像上，J-lens编辑使幻觉提及减少620和596次，显著优于logit-lens编辑",
   "kind": "分析研究"
  },
  "about": {
@@ -58,35 +58,47 @@
  ],
  "aid": "2612.08118",
  "story": {
-  "task": "视觉模型解释",
-  "what": "J-lens的方法，用于解读视觉模型中的视觉令牌",
-  "claim": "作者认为视觉令牌可以被解读为类似于语言模型词汇表中的词语",
-  "prior": "前人通常通过将文本令牌解码为词语来解释语言模型",
-  "gap": "前人未能解释视觉模型中的视觉令牌，因为它们从视觉编码器进入而不是从词嵌入中",
+  "task": "视觉令牌可解释性与引导",
+  "what": "一个仅基于文本拟合的雅各比透镜（J-lens）能够解码四个视觉语言模型中视觉令牌的表示，使其在中间层表现出类似词的读出行为，且能反映模型的视觉推理过程",
+  "claim": "作者认为视觉令牌本身不参与语言表达，其意义是通过文本空间中的隐含结构间接体现的，模型的视觉理解本质上依赖于其对文本词汇空间的映射",
+  "prior": "前人使用logit透镜或多模态神经元分析视觉令牌，但这些方法无法有效读取视觉令牌在中间层的表示，且缺乏对模型内部视觉推理路径的可解释性",
+  "gap": "视觉令牌从未被直接解码为语言输出，导致传统可解释工具无法读取其表示；前人方法无法揭示视觉令牌在模型推理中的语义结构和演化路径",
   "kind": "分析研究",
-  "hook": "通过文本提示解读视觉令牌",
+  "hook": "视觉令牌无词，却有语义",
   "how": [
    {
-    "h": "文本提示",
-    "d": "输入文本序列，每个位置嵌入为模型的词汇表中的一个令牌"
+    "h": "文本拟合J-lens",
+    "d": "在文本输入位置构造一个序列，通过文本嵌入空间拟合雅各比矩阵，构建文本空间中的视觉令牌读出通道"
    },
    {
-    "h": "视觉令牌",
-    "d": "图像被分割成块，相邻块合并，每个块投影到嵌入空间，成为视觉令牌"
+    "h": "视觉令牌传递",
+    "d": "视觉令牌从视觉编码器输出后，与文本令牌共享解码器层，其激活在中间层被J-lens读取并映射到文本空间"
    },
    {
-    "h": "J-lens",
-    "d": "将文本提示嵌入到视觉令牌中，通过其输出解码视觉令牌"
+    "h": "层间读出分析",
+    "d": "在早期到中期层中，视觉令牌的激活表现出类似词的结构，其在J空间中的分布反映局部对象或全局图像概念的演化"
+   },
+   {
+    "h": "概念编辑操作",
+    "d": "通过在文本空间中写入或删除特定概念，可直接修改模型对图像内容的感知，且变化在后续推理中持续传播"
    }
   ],
   "proof": [
    {
-    "h": "COCO图像",
-    "d": "在500张图像上调整层和强度，编辑后减少的幻觉最多"
+    "h": "COCO",
+    "d": "在500张COCO图像上，J-lens编辑使幻觉提及减少620和596次，显著优于logit-lens编辑，说明模型依赖的视觉概念可被文本空间中的命名操作有效干预"
+   },
+   {
+    "h": "J-space结构",
+    "d": "视觉令牌在中间层的J空间中呈现局部对象和全局图像概念，其演化路径从物体识别逐步过渡到外观和计数，说明模型存在清晰的视觉推理链条"
+   },
+   {
+    "h": "概念替换",
+    "d": "写入新概念可使模型看到图像中原本不存在的内容，且在注意力区域和后续推理中保持一致性，表明模型的视觉理解可被文本空间中的概念直接引导"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) turn an image into a block of visual tokens and process them with the same decoder layers as text. What these tokens represent along the way is not designed by anyone, and an error there propagates silently into every answer. For text tokens, lenses put intermediate activations into words, and Gurnee et al. recently showed that a Jacobian lens (J-lens) exposes a verbal workspace that language models use to reason. Visual tokens are the hard case for such lenses: they enter the decoder from a vision encoder instead of the word embedding, and they are never decoded into a prediction. Read through their own output, they show words in the last layers (and first, for some models with tied embedding and unembedding) and little in between. We ask whether a lens fitted on text alone reads the visual tokens of a VLM, and whether the model uses what it reads."

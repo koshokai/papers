@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体定位",
-  "core": "新的方法来揭示视觉语言模型中物体定位和图像缩放的隐含坐标和尺度机制",
-  "gain": "在保留50%的视觉标记后，性能损失为3.3%，2.3%，和3.2%，而我们的IVC-Prune仅损失1.0%",
+  "task": "物体定位机制分析",
+  "core": "揭示了物体位置通过稀疏视觉token中的隐式坐标编码，图像尺度则由视觉编码器的绝对位置嵌入决定，二者分别构成定位的核心机制",
+  "gain": "相比其他方法，IVC-Prune在该数据集上仅下降3.3%，而传统方法下降达1.0%，说明其保留关键空间信息更有效",
   "kind": "分析研究"
  },
  "about": {
@@ -53,35 +53,43 @@
  },
  "aid": "2612.10504",
  "story": {
-  "task": "物体定位",
-  "what": "新的方法来揭示视觉语言模型中物体定位和图像缩放的隐含坐标和尺度机制",
-  "claim": "作者认为，视觉语言模型通过隐含坐标和绝对位置嵌入来编码物体位置和图像缩放",
-  "prior": "前人通常使用Rotary Position Embeddings (RoPE)来编码相对位置偏移，缺乏绝对空间参考框架和全局图像范围的意识",
-  "gap": "前人方法无法准确编码物体位置和图像缩放，导致物体定位和图像缩放的准确性问题",
+  "task": "物体定位机制分析",
+  "what": "揭示了物体位置通过稀疏视觉token中的隐式坐标编码，图像尺度则由视觉编码器的绝对位置嵌入决定，二者分别构成定位的核心机制",
+  "claim": "作者认为物体位置的编码依赖于视觉token中隐式的坐标系统，而图像尺度信息完全由绝对位置嵌入提供，而非特定token子集",
+  "prior": "前人依赖Rotary Position Embeddings（RoPE）进行位置编码，认为位置信息由相对token偏移决定，未区分位置与尺度的独立编码机制",
+  "gap": "传统方法未明确区分位置与尺度的编码来源，且忽视了绝对位置嵌入在尺度感知中的关键作用，导致定位机制理解不完整",
   "kind": "分析研究",
-  "hook": "",
+  "hook": "位置靠隐式坐标，尺度靠绝对嵌入",
   "how": [
    {
-    "h": "",
-    "d": "使用IVC编码物体位置，通过闭式形式确定隐含坐标轴的实部和虚部"
+    "h": "解析隐式坐标",
+    "d": "通过理论分析Rotary Position Embeddings（RoPE），推导出其在实轴和虚轴上的坐标参考，发现特定稀疏视觉token构成隐式视觉坐标（IVC）"
    },
    {
-    "h": "",
-    "d": "通过删除背景标记和仅恢复10%的IVC标记来验证IVC的重要性"
+    "h": "验证尺度编码",
+    "d": "对输入图像进行填充操作，预测框系统收缩，即使移除填充token，收缩仍存在；将保留token的abs-PE映射回原始网格后，尺度恢复正确"
    },
    {
-    "h": "",
-    "d": "通过将保留标记的abs-PE重新映射到原始未填充网格来恢复正确的缩放"
+    "h": "构建剪枝策略",
+    "d": "基于IVC与语义前景token的双重保留，设计两阶段选择机制，在语言解码器中实现prompt感知的训练免费剪枝"
    }
   ],
   "proof": [
    {
     "h": "DeepSeek-VL2",
-    "d": "在保留50%的视觉标记后，性能损失为3.3%，2.3%，和3.2%，而我们的IVC-Prune仅损失1.0%"
+    "d": "相比其他方法，IVC-Prune在该数据集上仅下降3.3%，而传统方法下降达1.0%，说明其保留关键空间信息更有效"
+   },
+   {
+    "h": "Qwen3-VL-8B",
+    "d": "在保留token预算与FastV、VScan相当的情况下，IVC-Prune达到99.9%的原始性能，显著优于其他方法"
+   },
+   {
+    "h": "InternVL 2.5-8B",
+    "d": "在11.1% token预算下，IVC-Prune保持99.5%性能，而FastV和PDrop分别降至73.5%和73.1%，显示其在极端剪枝下更稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (LVLMs) have demonstrated remarkable capability in casting object localization as a text generation task, autoregressively predicting bounding box coordinates for referring expressions across images of arbitrary resolution. Although this paradigm is foundational to applications such as visual grounding, spatial reasoning, and embodied perception, the internal mechanisms driving this spatial awareness remain poorly understood. Explaining it requires accounting for two distinct spatial factors: where an object is located within the image, and how large the image is. Notably, the standard LVLM architecture does not explicitly incorporate such spatial priors. These models predominantly rely on Rotary Position Embeddings (RoPE), which strictly encode relative token offsets and therefore lack both an absolute spatial reference frame and awareness of global image extent.",

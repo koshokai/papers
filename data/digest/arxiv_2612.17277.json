@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "文档伪造检测",
-  "core": "DocTwin构建了一个包含伪造文档和原始文档的配对数据集，用于评估和比较视觉检测器和语言模型",
-  "gain": "视觉检测器在伪造文档上的AUC为0.87，比零样本模型Claude Opus 5低五分之一的误报率（6% vs 33%）",
+  "core": "DocTwin构建了配对且因子化的文档伪造数据集，通过冻结编辑计划生成伪造页与真实页的孪生对，实现对生成式伪造的精准建模",
+  "gain": "零样本视觉检测器在页面级检测上AUC仅为0.56，最强MLLM仅在1/3真实页中正确标记",
   "kind": "数据集"
  },
  "about": {
@@ -108,34 +108,42 @@
  "aid": "2612.17277",
  "story": {
   "task": "文档伪造检测",
-  "what": "DocTwin构建了一个包含伪造文档和原始文档的配对数据集，用于评估和比较视觉检测器和语言模型",
-  "claim": "作者认为伪造文档检测需要配对的伪造和原始文档",
-  "prior": "前人通常使用伪造和原始文档的配对数据集进行检测",
-  "gap": "前人的方法无法区分伪造和原始文档，因为伪造文档与原始文档在视觉上几乎相同",
+  "what": "DocTwin构建了配对且因子化的文档伪造数据集，通过冻结编辑计划生成伪造页与真实页的孪生对，实现对生成式伪造的精准建模",
+  "claim": "作者认为，真正的检测瓶颈在于模型无法区分仅由编辑导致的微小差异，而非整体视觉特征变化",
+  "prior": "前人使用通用伪造数据集，如tampered-text数据，仅提供真实与伪造页的对比，但缺乏配对性和编辑可控制性，导致模型易误判来源差异",
+  "gap": "前人数据中伪造页与真实页存在多维度差异，模型无法隔离编辑影响；DocTwin通过孪生结构和因子化设计，使编辑成为唯一变量，解决了检测中混淆来源与编辑的难题",
   "kind": "数据集",
-  "hook": "伪造文档检测需要配对的伪造和原始文档",
+  "hook": "伪造只是改字段，不是改页面",
   "how": [
    {
-    "h": "生成",
-    "d": "使用两个冻结的生成器生成相同的文档页面，伪造和原始文档仅在需要修改的字段上不同"
+    "h": "构建孪生对",
+    "d": "从六类公开文档（收据、发票、多语言表单、技术文档）中选取真实页，通过冻结编辑计划生成仅在特定字段被修改的伪造页，确保伪造页与真实页仅在编辑内容上不同"
    },
    {
-    "h": "评估",
-    "d": "通过相同的页面对视觉检测器和语言模型进行评估，以比较它们的性能"
+    "h": "因子化编辑",
+    "d": "将攻击范围分为单字段修改、耦合语义一致修改和整页重生成，每种攻击场景下保持原始页面结构不变，仅改变指定内容，实现攻击可控制性"
    },
    {
-    "h": "训练",
-    "d": "在冻结的生成器计划上训练视觉检测器，使其在伪造文档上达到0.87 AUC，比零样本模型Claude Opus 5低五分之一的误报率"
+    "h": "统一评估框架",
+    "d": "设计统一评测流程，要求视觉检测器和多模态大模型对相同页面对回答是否被篡改及篡改字段，实现跨模型、跨家族的公平比较"
    }
   ],
   "proof": [
    {
     "h": "DocTwin-Bench",
-    "d": "视觉检测器在伪造文档上的AUC为0.87，比零样本模型Claude Opus 5低五分之一的误报率（6% vs 33%），证明了方法的有效性"
+    "d": "零样本视觉检测器在页面级检测上AUC仅为0.56，最强MLLM仅在1/3真实页中正确标记，表明现有模型对生成式伪造几乎无能力；训练后检测器AUC达0.87，显著优于零样本模型"
+   },
+   {
+    "h": "DocTwin-Bench",
+    "d": "Qwen3-VL-8B在训练后局部定位准确率从41%提升至75%，超越所有零样本MLLM，说明模型能学习到编辑位置的细微变化"
+   },
+   {
+    "h": "AIForge-Doc",
+    "d": "在外部伪造数据集AIForge-Doc上，训练于DocTwin的检测器实现有效迁移，而训练于AIForge-Doc自身数据的模型在DocTwin上表现仅为随机水平"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Documents are how institutions decide whom to pay, insure, admit and trust: an invoice approves a payment, a receipt backs an expense claim, a form verifies an identity. Forging them used to take skill, since the forger had to copy glyphs, match fonts and hide the seams. Generative image editors remove that barrier. Instruction-driven editing has moved from research prototypes to open and commercial models, and rendering legible text, long a weakness of image generators, is now a target capability, including editing text in place in many languages. A single instruction now rewrites a date, a total or a name in the page’s own font, on its own background, and leaves every other pixel untouched; the same tools can redraw an entire page. Such forgeries pass a visual check, and every new generator changes what they look like. The shift already shows in fraud data: digital document forgeries in identity verification rose 244% in one year and, for the first time, outnumbered physical counterfeits, and among fraudulent expense receipts flagged by one audit platform, the AI-generated share went from none in March 2025 to 71% in May 2026.",

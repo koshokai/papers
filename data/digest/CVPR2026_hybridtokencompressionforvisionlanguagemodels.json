@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言模型压缩",
-  "core": "HTC-VLM框架，通过双通道融合连续细节和离散锚点，实现高效且接地的视觉表示",
-  "gain": "在GQA上保持87.2%的性能，优于连续基线81.0%",
+  "core": "HTC-VLM将视觉patch分为语义通道和外观通道，通过MGVQ离散量化生成符号锚点，连续路径保留纹理等细节，融合后经解耦注意力掩码和<voco>瓶颈压缩至一个token",
+  "gain": "在GQA上达到87.2%性能保留，优于连续基线的81.0%，说明离散锚点有效支撑了复杂视觉推理",
   "kind": "新方法"
  },
  "about": {
@@ -68,38 +68,46 @@
  "aid": "2512.08240",
  "story": {
   "task": "视觉语言模型压缩",
-  "what": "HTC-VLM框架，通过双通道融合连续细节和离散锚点，实现高效且接地的视觉表示",
-  "claim": "作者认为HTC-VLM解决了效率与语义保留之间的困境",
-  "prior": "传统方法要么连续压缩导致语义丢失，要么离散量化丢失细节",
-  "gap": "连续压缩导致语义信息丢失，离散量化丢失细节信息",
+  "what": "HTC-VLM将视觉patch分为语义通道和外观通道，通过MGVQ离散量化生成符号锚点，连续路径保留纹理等细节，融合后经解耦注意力掩码和<voco>瓶颈压缩至一个token",
+  "claim": "作者认为一个连续的压缩瓶颈无法同时编码离散语义与连续视觉细节，必须通过引入离散语义锚点来维持高阶结构",
+  "prior": "传统方法采用连续压缩将全部patch映射为单个稠密向量，导致语义信息丢失；或使用全离散化（如VQ码本）保留类别语义但丢失纹理等细节",
+  "gap": "连续压缩导致语义互信息消失，离散化丢失细粒度视觉特征，二者均无法兼顾语义结构与外观细节，形成效率与保真度的不可调和矛盾",
   "kind": "新方法",
-  "hook": "最小化混合框架解决效率与语义保留的困境",
+  "hook": "离散锚点拯救连续瓶颈",
   "how": [
    {
-    "h": "通道分离",
-    "d": "通过ViT连续通道和MGVQ离散通道分离语义和细节"
+    "h": "分离语义与外观",
+    "d": "将576个ViT视觉patch拆分为语义通道（物体类别、布局）和外观通道（纹理、姿态等），分别处理以实现表征解耦"
    },
    {
-    "h": "融合压缩",
-    "d": "将语义和细节融合到580个token中，压缩到一个token"
+    "h": "生成离散锚点",
+    "d": "使用MGVQ量化方法对语义通道进行离散化，投影到四个token上，形成可解释的符号锚点，作为高层结构引导"
    },
    {
-    "h": "注意力掩码",
-    "d": "使用注意力掩码确保语义引导"
+    "h": "融合双通道",
+    "d": "将离散锚点与连续外观路径拼接，形成580-token的混合序列，通过解耦注意力掩码进行特征对齐与融合"
+   },
+   {
+    "h": "压缩至单token",
+    "d": "通过<voco>瓶颈将融合后的580-token序列压缩为一个token，利用注意力机制优先保留离散锚点信息"
    }
   ],
   "proof": [
    {
     "h": "GQA",
-    "d": "在GQA上保持87.2%的性能，优于连续基线81.0%"
+    "d": "在GQA上达到87.2%性能保留，优于连续基线的81.0%，说明离散锚点有效支撑了复杂视觉推理"
    },
    {
-    "h": "MME",
-    "d": "在MME上保持87.2%的性能，优于连续基线81.0%"
+    "h": "MMBench",
+    "d": "在MMBench上性能保留达87.2%，且注意力分析显示压缩token优先关注离散锚点，验证其语义引导作用"
+   },
+   {
+    "h": "ScienceQA-Image",
+    "d": "在ScienceQA-Image上性能优于连续压缩方法，表明解耦结构在科学推理场景中更稳定可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) increasingly rely on large sets of patch-level visual tokens (e.g., N=576 for a single ViT image) to supply rich perceptual information to a large language model (LLM). While effective, this dense coupling imposes a prohibitive quadratic attention cost O((N+L)2), rapidly exhausting GPU memory and context budgets. A natural question thus arises: Can a VLM retain semantically useful visual information when the entire image is compressed to only a few tokens or even to a single one?",

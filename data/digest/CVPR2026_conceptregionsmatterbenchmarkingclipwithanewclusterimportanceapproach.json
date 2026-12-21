@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像-文本对比模型",
-  "core": "CCI方法，使用CLIP的掩码嵌入聚类，评估图像-文本相似性得分",
-  "gain": "平均下降23.78%，但下降程度不均，某些类别对背景变化不敏感，而某些类别则强烈依赖背景",
+  "task": "评估CLIP模型的背景依赖性",
+  "core": "CCI方法利用CLIP的patch嵌入进行聚类，掩蔽每个语义连贯的区域，并评估模型预测变化，从而量化背景对图像-文本相似度的影响",
+  "gain": "在COVAR上测试发现，部分类别（如类5、23、32）背景移除后准确率下降超50%，表明这些类别高度依赖背景信息",
   "kind": "基准评测"
  },
  "about": {
@@ -91,31 +91,35 @@
  },
  "aid": "2511.12978",
  "story": {
-  "task": "图像-文本对比模型",
-  "what": "CCI方法，使用CLIP的掩码嵌入聚类，评估图像-文本相似性得分",
-  "claim": "作者认为背景信息对模型预测有重要影响",
-  "prior": "CounterAnimals（CA）基准，基于CLIP的准确性进行图像划分",
-  "gap": "CA基准无法区分背景依赖和细粒度类别混淆，CCI方法能更准确地评估模型对背景的依赖",
+  "task": "评估CLIP模型的背景依赖性",
+  "what": "CCI方法利用CLIP的patch嵌入进行聚类，掩蔽每个语义连贯的区域，并评估模型预测变化，从而量化背景对图像-文本相似度的影响",
+  "claim": "作者认为准确率无法有效区分背景依赖与细粒度类别混淆，真正的问题根源在于视觉因素的控制不足",
+  "prior": "前人使用CounterAnimals基准通过准确率划分易错与难错图像，假设准确率下降代表背景依赖，但未区分实际错误来源",
+  "gap": "CounterAnimals仅依赖准确率，无法识别错误源于背景关联、视角变化或细粒度混淆，导致对背景依赖的诊断不完整",
   "kind": "基准评测",
-  "hook": "CCI揭示背景依赖对模型预测的影响",
+  "hook": "准确率骗不了背景依赖",
   "how": [
    {
-    "h": "掩码嵌入聚类",
-    "d": "使用K-means聚类方法对掩码嵌入进行聚类，形成C个聚类"
+    "h": "聚类嵌入",
+    "d": "对CLIP的patch嵌入进行K-means聚类，将语义相似的patch分组为语义簇，每个簇代表一个视觉概念区域"
    },
    {
-    "h": "注意力衰减",
-    "d": "在softmax前衰减注意力分数，衰减程度由聚类决定"
+    "h": "掩蔽注意力",
+    "d": "在softmax前对注意力logits施加簇掩蔽，使模型忽略特定语义区域，观察预测得分的变化"
    }
   ],
   "proof": [
    {
-    "h": "MS COCO",
-    "d": "平均下降23.78%，但下降程度不均，某些类别对背景变化不敏感，而某些类别则强烈依赖背景"
+    "h": "COVAR",
+    "d": "在COVAR上测试发现，部分类别（如类5、23、32）背景移除后准确率下降超50%，表明这些类别高度依赖背景信息"
+   },
+   {
+    "h": "CounterAnimals",
+    "d": "准确率下降不必然反映背景依赖，例如水鹨的正确识别依赖周围水体，而猎豹误判为猎豹实为细粒度混淆"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Contrastive vision–language models (VLMs) such as CLIP demonstrate strong generalization in tasks including zero-shot classification, retrieval, and open-vocabulary recognition across diverse domains. Despite this success, they remain vulnerable to spurious correlations, that is, associations driven by dataset biases rather than true semantic grounding. For instance, in Figure 1(a), CLIP predicts water ouzel by relying on the surrounding water instead of the object. Such correlations reduce robustness under distribution shifts.",

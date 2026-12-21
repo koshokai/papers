@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "反应动作生成",
-  "core": "RIVEN方法，用于生成第一人称观察下的反应动作",
-  "gain": "",
-  "kind": "分析研究"
+  "core": "RIVEN 从视觉语言模型的隐藏状态中提取提示端特征，生成反应意图向量和可查询的证据记忆，用于指导3D身体动作生成",
+  "gain": "在源域不重叠划分上，RIVEN的FID最低，R@1/R@2/R@3优于HERO和适配的文本到动作基线",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study this task with real first-person videos that end before the reaction begins."
@@ -80,34 +80,46 @@
  "aid": "2612.02003",
  "story": {
   "task": "反应动作生成",
-  "what": "RIVEN方法，用于生成第一人称观察下的反应动作",
-  "claim": "作者认为RIVEN能有效生成合理的反应动作",
-  "prior": "现有资源仅提供部分监督，如ViMo仅配对视频与合成动作，HRD依赖于合成管道",
-  "gap": "现有方法无法有效生成合理的反应动作，且缺乏对反应意图的明确表示",
-  "kind": "分析研究",
-  "hook": "生成第一人称观察下的合理反应动作",
+  "what": "RIVEN 从视觉语言模型的隐藏状态中提取提示端特征，生成反应意图向量和可查询的证据记忆，用于指导3D身体动作生成",
+  "claim": "作者认为，反应动作的合理性不依赖于显式生成文本描述，而应基于对场景的隐式理解与意图的建模",
+  "prior": "ViMo 使用现有动作资源或生成器配对视频与反应动作，但动作不具真实性且无对应反应描述；HRD 依赖合成流程，缺乏真实场景与人工撰写的反应描述",
+  "gap": "前人方法要么依赖合成或重复动作，要么将反应动作作为输入直接生成，无法在不暴露目标动作的前提下建立合理的反应推理路径",
+  "kind": "新方法",
+  "hook": "隐式意图优于显式文本",
   "how": [
    {
-    "h": "预处理",
-    "d": "使用VLM处理视频和指令，生成隐藏状态"
+    "h": "提取隐藏状态",
+    "d": "VLM处理（V,P）对，获取提示端隐藏状态，作为后续条件输入"
    },
    {
-    "h": "意图表示",
-    "d": "提取隐藏状态中的意图向量作为全局前缀"
+    "h": "生成反应意图向量",
+    "d": "从隐藏状态中提取全局反应意图向量（RIV），作为整个解码过程的固定前缀条件"
    },
    {
-    "h": "证据查询",
-    "d": "每个解码层查询证据记忆模块"
+    "h": "构建可查询证据记忆",
+    "d": "将隐藏状态拆分为可查询的证据记忆（AEM），每个解码层可动态访问以增强上下文感知"
+   },
+   {
+    "h": "运动生成",
+    "d": "残差VQ-VAE与掩码残差Transformer在RIV和AEM条件下生成HumanML3D表示的3D身体动作序列"
    }
   ],
   "proof": [
    {
     "h": "EgoReReal",
-    "d": "在源分离的分割上，RIVEN在我们的域内评估器下FID最低，优于HERO和适应性文本到运动基线"
+    "d": "在源域不重叠划分上，RIVEN的FID最低，R@1/R@2/R@3优于HERO和适配的文本到动作基线，说明动作分布更接近真实反应"
+   },
+   {
+    "h": "EgoReReal",
+    "d": "在盲测中，RIVEN在真实感和合理性上优于HERO和NOUS，表明生成动作更符合人类对反应的直觉"
+   },
+   {
+    "h": "EgoReReal",
+    "d": "使用HERO/NOUS分词器时，RIVEN的FID为2.08，而NOUS为6.48，说明条件建模对动作质量有显著提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embodied agents must respond to events in their surroundings, such as catching a falling cup, stepping aside for a pedestrian, or returning a greeting. Understanding the scene is only part of the problem; the agent must also decide how to respond. First-person video captures the visual context for this decision. Video understanding can describe what is happening, and text-to-motion generation can synthesize a 3D body motion from a written description. However, the first focuses on recognition or anticipation, and the second assumes the action is given. We therefore study how to infer an appropriate reaction from a real first-person observation and synthesize it as a 3D whole-body motion.",

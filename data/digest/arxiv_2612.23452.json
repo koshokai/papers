@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像理解",
-  "core": "研究了五个视觉基础模型在相同图像上的表现一致性",
-  "gain": "在CIFAR-100数据集上，同一范式对的模型在ensemble准确率上总是降低",
+  "task": "视觉基础模型一致性分析",
+  "core": "论文研究了五种视觉基础模型在相同图像上的表示一致性，发现训练范式决定了模型间是否达成共识，相同范式模型间CKA接近1.00，跨范式模型间CKA降至0.05",
+  "gain": "DINOv2-D与DINOv2-L CKA≈1.00，跨范式对（如DINOv2与MAE）CKA≈0.05",
   "kind": "分析研究"
  },
  "about": {
@@ -86,31 +86,47 @@
  },
  "aid": "2612.23452",
  "story": {
-  "task": "图像理解",
-  "what": "研究了五个视觉基础模型在相同图像上的表现一致性",
-  "claim": "作者认为基础模型之间的表现一致性并非连续量，而是由训练范式决定的二元量",
-  "prior": "前人通常通过不同的训练目标来学习图像，如遮罩重建、语言对齐、对比学习等",
-  "gap": "前人认为基础模型之间的表现一致性是一个连续量，但实际发现表现一致性受训练范式的显著影响",
+  "task": "视觉基础模型一致性分析",
+  "what": "论文研究了五种视觉基础模型在相同图像上的表示一致性，发现训练范式决定了模型间是否达成共识，相同范式模型间CKA接近1.00，跨范式模型间CKA降至0.05",
+  "claim": "作者认为模型表示的一致性由训练范式决定，而非模型参数规模或任务差异，相同范式下模型共享同一有效表示空间",
+  "prior": "前人通常认为模型间一致性随参数差距连续变化，或通过标签难度筛选提升效率，如使用EL2N或遗忘分数进行样本选择",
+  "gap": "前人假设一致性与参数规模相关，或认为难度筛选可提升标签效率，但实际中相同范式模型高度一致，跨范式模型则严重分歧，且难度筛选在低标签预算下失效",
   "kind": "分析研究",
-  "hook": "范式决定了基础模型之间的表现一致性",
+  "hook": "范式决定一致性，不是参数",
   "how": [
    {
-    "h": "定义与测量",
-    "d": "定义了两种互补的测量一致性的方式：局部特征空间中的图像组织和相同的预测标签，然后将它们结合起来形成样本级别的分歧得分"
+    "h": "定义一致性",
+    "d": "从两个层面测量模型一致性：一是特征空间中图像局部邻域组织是否一致，二是预测标签是否相同，结合二者形成样本级分歧评分"
    },
    {
-    "h": "实验设计",
-    "d": "在八个基准测试中进行了六种实验条件下的实验，总共进行了680次控制探针训练运行（每个运行平均了四个种子），并分析了所有10对模型之间的分歧得分"
+    "h": "构建模型对",
+    "d": "选取五种视觉基础模型，覆盖四种训练目标，共形成10对模型组合，分别在四个数据集上进行对比分析"
+   },
+   {
+    "h": "计算CKA",
+    "d": "使用中心核对齐（CKA）量化模型间表示相似性，比较同范式与跨范式模型对的CKA值，观察其在不同数据集上的分布"
+   },
+   {
+    "h": "分析样本分歧",
+    "d": "基于样本级分歧评分，评估模型在分类任务上的绝对准确率和相对于单模型的边际增益，验证范式对性能的影响"
    }
   ],
   "proof": [
    {
     "h": "CIFAR-100",
-    "d": "在CIFAR-100数据集上，同一范式对的模型在ensemble准确率上总是降低，而跨范式对的模型几乎总是提高（35/36个正例，p = 1.1×10^-5）"
+    "d": "DINOv2-D与DINOv2-L CKA≈1.00，跨范式对（如DINOv2与MAE）CKA≈0.05，跨范式组合提升模型准确率16个百分点，显著优于同范式组合"
+   },
+   {
+    "h": "CIFAR-100",
+    "d": "EL2N在10%标签预算下准确率仅33.6%，远低于随机选择的73.7%，说明难度筛选在低标签下失效，标签效率本质是覆盖问题"
+   },
+   {
+    "h": "四个分割数据集",
+    "d": "图像级一致性在四个分割数据集上AUROC≈0.50，无法检测空间标注错误，说明全局池化丢失了边界信息，导致错误无法被发现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The landscape of foundation models (FMs) today is genuinely heterogeneous. DINOv2 learns through contrastive self-distillation, pushing similar images together in feature space while separating dissimilar ones. MAE learns through reconstruction, predicting masked patches from context and developing sensitivity to texture and local statistics. CLIP aligns images to natural language, grounding representations in human-written descriptions. I-JEPA predicts abstract patch embeddings in latent space without ever reconstructing pixels. Each objective encodes a different prior about what matters in an image.",

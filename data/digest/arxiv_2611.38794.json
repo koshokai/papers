@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像编辑防御",
-  "core": "DiE-VL 方法利用预训练的 VLM 来优化图像扰动，使其在不同的编辑模型中有效",
-  "gain": "在 89.2% 的编辑输出中没有检测到人脸，优于最强基线 DeContext",
+  "core": "DiE-VL 通过仅使用预训练的视觉语言模型优化图像扰动，使同一保护图像可跨不同编辑模型复用，并在JPEG压缩和缩放后仍保持有效性",
+  "gain": "89.2%的编辑输出未检测到人脸，优于DeContext的31.7%，说明对编辑指令的干扰显著增强",
   "kind": "新方法"
  },
  "about": {
@@ -79,38 +79,46 @@
  "aid": "2611.38794",
  "story": {
   "task": "图像编辑防御",
-  "what": "DiE-VL 方法利用预训练的 VLM 来优化图像扰动，使其在不同的编辑模型中有效",
-  "claim": "作者认为 DiE-VL 能够在不同的编辑模型中有效防御图像编辑",
-  "prior": "现有防御方法主要针对扩散模型的图像编码和去噪",
-  "gap": "现有方法在编辑模型转移和压缩后无法可靠地抑制编辑",
+  "what": "DiE-VL 通过仅使用预训练的视觉语言模型优化图像扰动，使同一保护图像可跨不同编辑模型复用，并在JPEG压缩和缩放后仍保持有效性",
+  "claim": "作者认为图像编辑防御的关键瓶颈在于对编辑指令和图像表示的联合扰动不足，且现有方法缺乏在不同模型和图像处理流程中的可迁移性",
+  "prior": "前人通过优化扩散模型中的图像编码或去噪过程来构建防御，如DeContext、AdvDM，这些方法在特定模型中有效但无法跨模型迁移或抵抗压缩处理",
+  "gap": "现有防御方法依赖下游生成模型参数，无法在不同编辑模型间迁移，且对图像压缩和缩放等预处理操作鲁棒性差，导致保护失效",
   "kind": "新方法",
-  "hook": "仅用预训练的 VLM 即可实现跨模型的图像保护",
+  "hook": "扰动图像与指令表示，防御跨模型迁移",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用预训练的 VLM 生成保护图像"
+    "h": "扰动优化",
+    "d": "基于预训练VLM，同时扰动原始图像和用户编辑指令的表示，使两者在中间层和最终层的表示与原始图像的对应表示分离"
    },
    {
-    "h": "优化",
-    "d": "通过多层表示损失，使保护图像的图像和指令表示远离原始图像的表示"
+    "h": "多层监督",
+    "d": "引入多层表示损失，通过中间层和最终层的表示差异来强化对图像和指令的破坏，提升防御的稳定性"
    },
    {
-    "h": "选择",
-    "d": "基于最终指令表示的相似性，选择优化的指令和提示对"
+    "h": "指令选择",
+    "d": "根据最终层指令表示的相似性，自适应选择系统提示和用户编辑指令对进行优化，确保扰动在不同指令下仍有效"
+   },
+   {
+    "h": "多变换优化",
+    "d": "联合优化单一扰动在不同视觉预处理网格、JPEG压缩和缩放条件下的表现，确保在实际传播中鲁棒"
    }
   ],
   "proof": [
    {
     "h": "Step1X-Edit",
-    "d": "在 89.2% 的编辑输出中没有检测到人脸，优于最强基线 DeContext"
+    "d": "89.2%的编辑输出未检测到人脸，优于DeContext的31.7%，说明对编辑指令的干扰显著增强"
    },
    {
-    "h": "Qwen-Image-Edit",
-    "d": "在 JPEG 压缩下，保护图像的 E 降低 23.3%，优于 NullEdit"
+    "h": "LPIPS",
+    "d": "DiE-VL在所有方法中取得最低LPIPS，表明保护图像与原始图像的感知差异最小"
+   },
+   {
+    "h": "Table3",
+    "d": "在所有八种模型-变换设置中，DiE-VL均取得最低E值，证明其在压缩和缩放后仍保持强防御能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Image editing models allow users to specify desired changes in natural language and modify people’s appearance, object attributes, and scenes in reference images. Editing methods using vision–language models (VLMs) further combine reference-image content with user instructions to identify editing targets and provide semantic conditions for image generation. This ease of editing also exposes public images to unauthorized manipulation, as third parties can combine acquired images with their own instructions to alter a person’s appearance or generate misleading content. Protection methods applied before publication embed visually subtle perturbations into the original image to proactively interfere with subsequent unauthorized editing. After publication, owners have little control over downstream editing models and instructions, and compression and resizing during dissemination can further alter the images received by editing models. The same protected image constructed before publication must therefore suppress editing across different models and instructions and remain effective after dissemination processing.",

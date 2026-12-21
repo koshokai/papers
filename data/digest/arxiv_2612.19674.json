@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "Puget是一种考虑每个片段的时空相关性来修剪视频片段的方法",
-  "gain": "在k=.1时，比Qwen快5.2-11.1倍，准确度低6.1-10.1倍",
+  "task": "视频问答中的补丁剪枝",
+  "core": "Puget 通过联合评估补丁的空间和时间相关性，判断每个补丁是否对问题必要，从而在编码前剔除无关补丁，减少视觉token数量",
+  "gain": "在k=0.6时，准确率超过Qwen，且速度提升1.6倍，说明联合时空相关性判断有效提升了模型性能",
   "kind": "新方法"
  },
  "about": {
@@ -86,35 +86,43 @@
  },
  "aid": "2612.19674",
  "story": {
-  "task": "视频问答",
-  "what": "Puget是一种考虑每个片段的时空相关性来修剪视频片段的方法",
-  "claim": "作者认为视频问答中的片段修剪可以通过时空相关性来优化",
-  "prior": "前人通常通过去除冗余或单独选择帧和片段来修剪片段",
-  "gap": "前人修剪方法忽略了问题的相关性，而Puget则同时考虑了片段的时空相关性",
+  "task": "视频问答中的补丁剪枝",
+  "what": "Puget 通过联合评估补丁的空间和时间相关性，判断每个补丁是否对问题必要，从而在编码前剔除无关补丁，减少视觉token数量",
+  "claim": "作者认为，视频补丁的必要性应由其在空间上是否与问题相关以及在时间上是否处于问题所指事件中共同决定",
+  "prior": "前人方法要么仅基于视觉相似性或注意力分数去除冗余补丁，要么先选择帧再对帧内补丁进行剪枝，忽略问题语义与时空关联",
+  "gap": "现有剪枝方法未考虑问题语义，无法区分背景区域和与问题无关的事件，导致大量无用补丁被保留，造成高延迟和高计算开销",
   "kind": "新方法",
-  "hook": "时空相关性修剪显著提高视频问答模型的效率",
+  "hook": "时空相关性剪枝，一剪到底",
   "how": [
    {
-    "h": "空间相关性",
-    "d": "通过图像分割数据集上的预训练，将问题转化为提示模板来训练模块"
+    "h": "空间相关性判断",
+    "d": "在每个帧内，使用Q-Former风格网络的模块评估补丁与问题文本的视觉匹配度，剔除明显不相关的背景区域补丁"
    },
    {
-    "h": "时间相关性",
-    "d": "通过视频问答数据集上的预训练，从大型推理模型中提取时间标签，进行时间相关性训练"
+    "h": "时间相关性判断",
+    "d": "通过跨帧比较，识别问题所涉及的时间段，仅保留发生在相关事件中的帧及其补丁，排除视频结尾等无关时段的补丁"
+   },
+   {
+    "h": "联合训练优化",
+    "d": "先在图像分割数据集上预训练空间相关性模块，再在带时间标签的视频问答数据集上训练时间相关性模块，最后通过目标模型验证的标签进行偏好微调"
    }
   ],
   "proof": [
    {
     "h": "MVBench",
-    "d": "在k=.1时，比Qwen快5.2-11.1倍，准确度低6.1-10.1倍"
+    "d": "在k=0.6时，准确率超过Qwen，且速度提升1.6倍，说明联合时空相关性判断有效提升了模型性能"
+   },
+   {
+    "h": "VideoMME",
+    "d": "在k=0.8时，比Qwen快1.3倍，且比Vista-LLM快7.3倍，证明其剪枝策略显著降低延迟并保持准确率"
    },
    {
     "h": "LongVideoBench",
-    "d": "在k=.6时，比Qwen快1.6倍，准确度相同"
+    "d": "在k=0.6时，比Qwen快2.0倍，且在所有基准上优于AutoGaze(N)，说明其剪枝策略在长视频场景下更高效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video LLMs answer questions about a video by splitting its frames into patches, encoding the patches with a vision encoder, and passing the resulting visual tokens to an LLM. Both steps are expensive, because the vision encoder runs on every patch, and the LLM prefill grows with the number of visual tokens. On Qwen3.5-9B, a VideoMME question takes 13.40 s to the first token, of which the vision encoder takes 2.66 s (Fig. 9). On the same model and GPU, an image question from MMMU takes an estimated 88 ms, and a text-only question from MMLU-Pro takes an estimated 58 ms, so the video question takes about 150×and 230×as long, respectively. The number of visual tokens also grows quickly with the length of the video. Two minutes of 1080p video sampled at 1 FPS produces 122k visual tokens for Qwen3.5. As a reference, this is as many tokens as the whole book of Harry Potter and the Chamber of Secrets (85k words).",

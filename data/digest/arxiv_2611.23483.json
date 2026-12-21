@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理",
-  "core": "SpecLook框架，用于加速基于图像的多模态语言模型",
-  "gain": "2B Scout比7B代理多8.1分，表明更好的观察选择可以进一步提高准确性",
-  "kind": "分析研究"
+  "task": "视觉代理推理加速",
+  "core": "SpecLook 用小模型草案观察区域，大模型验证并修正，答案融合后仅在缺乏证据时才调用原代理，从而跳过冗余的工具循环",
+  "gain": "在V*数据集上，使用目标中心裁剪的Scout比自身草案准确度高8.1点，说明更优的观察选择能显著提升性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose SpecLook, a training-free speculate-and-verify framework with three levels."
@@ -87,39 +87,43 @@
  },
  "aid": "2611.23483",
  "story": {
-  "task": "视觉推理",
-  "what": "SpecLook框架，用于加速基于图像的多模态语言模型",
-  "claim": "作者认为推测代理下一步观察可以加速推理过程",
-  "prior": "代理通常通过工具调用和推理交替进行，但答案推测保持了循环",
-  "gap": "答案推测未能充分利用小模型的潜力，且无法验证答案的可靠性",
-  "kind": "分析研究",
-  "hook": "推测观察区域加速代理推理",
+  "task": "视觉代理推理加速",
+  "what": "SpecLook 用小模型草案观察区域，大模型验证并修正，答案融合后仅在缺乏证据时才调用原代理，从而跳过冗余的工具循环",
+  "claim": "作者认为真正需要验证的是下一次观察位置，而非最终答案，因为观察可被直接验证且可修正",
+  "prior": "前人通过答案推测或推理步骤推测，答案推测会接受自信错误，无法验证其正确性",
+  "gap": "前人方法中答案推测不可验证，导致错误传播；观察位置的推测可被实际图像验证，因此能有效提升可靠性和效率",
+  "kind": "新方法",
+  "hook": "猜观察，不猜答案",
   "how": [
    {
-    "h": "草案",
-    "d": "小模型草案一个观察区域，大模型验证该区域"
+    "h": "草案观察",
+    "d": "小模型Scout基于问题草案一个观察区域（glimpse），作为后续验证的初始证据"
    },
    {
-    "h": "验证",
-    "d": "大模型验证小模型草案的观察区域，不使用工具"
+    "h": "验证修正",
+    "d": "大模型Overseer在无工具情况下验证并修正草案观察，若发现错误则更新观察区域"
    },
    {
-    "h": "融合",
-    "d": "小模型和大模型的观察区域融合，形成最终答案"
+    "h": "答案融合",
+    "d": "将小模型和大模型的推理结果融合，仅当证据不足时才触发原代理的完整推理流程"
    }
   ],
   "proof": [
    {
     "h": "V*",
-    "d": "2B Scout比7B代理多8.1分，表明更好的观察选择可以进一步提高准确性"
+    "d": "在V*数据集上，使用目标中心裁剪的Scout比自身草案准确度高8.1点，说明更优的观察选择能显著提升性能"
    },
    {
     "h": "POPE",
-    "d": "SpecLook-Fast比SpecEyes快6.3倍，且在所有批大小上都比SpecEyes快"
+    "d": "在POPE上，SpecLook-Fast比DeepEyes-7B准确率更高，且在批大小从1增至32时速度提升约四倍，精度几乎不变"
+   },
+   {
+    "h": "HR-Bench",
+    "d": "在HR-Bench上，SpecLook在所有分割上均优于基线，平均准确率达到86.2%，速度提升达4.7倍"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) are moving from answering in a single pass to agentic inference with visual tools. Models that think with images, such as DeepEyes and Thyme, alternate between reasoning and a tool call that crops a region, and read the crop as a new observation. The crop enlarges details that are too small in the whole image, which helps on questions about a small region.",

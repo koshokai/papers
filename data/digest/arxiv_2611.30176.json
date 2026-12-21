@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "人类动作估计、理解与预测",
-  "core": "OmniSenMo 能够从任何传感器子集估计、理解并预测人类动作",
-  "gain": "在MM-Fi的未见动作上，OmniSenMo模型在所有五个传感器下优于比较模型",
+  "task": "人类动作估计与理解",
+  "core": "OmniSenMo将人体骨骼作为统一参考，将五种传感器的观测转化为关节级离散运动标记，实现任意传感器子集的联合建模与跨模态融合",
+  "gain": "在未见动作上，OmniSenMo在动作识别和问答任务中分别达到69.2%和64.6%",
   "kind": "新方法"
  },
  "about": {
@@ -62,39 +62,47 @@
  },
  "aid": "2611.30176",
  "story": {
-  "task": "人类动作估计、理解与预测",
-  "what": "OmniSenMo 能够从任何传感器子集估计、理解并预测人类动作",
-  "claim": "作者认为，OmniSenMo能够从任何传感器子集统一估计、理解并预测人类动作",
-  "prior": "前人主要依靠RGB摄像头进行动作估计、理解与预测，但现有多模态模型仅支持部分传感器任务",
-  "gap": "前人方法主要依赖RGB，无法处理深度、LiDAR、mmWave和WiFi等传感器的多模态信息，且不同传感器的语义不一致和空间对齐问题",
+  "task": "人类动作估计与理解",
+  "what": "OmniSenMo将人体骨骼作为统一参考，将五种传感器的观测转化为关节级离散运动标记，实现任意传感器子集的联合建模与跨模态融合",
+  "claim": "作者认为，不同传感器的语义不一致和空间错位本质上是由于缺乏统一的运动表示，而人体骨骼可作为所有传感器的共同语义锚点",
+  "prior": "X-Fi和LEO-Fuse分别支持姿态估计和动作识别，但需单独训练，且动作识别仅限预定义标签；传感器-语言模型连接多模态数据到语言模型，但无法估计姿态或预测运动",
+  "gap": "现有方法因传感器语义不一致、空间对齐困难、多任务需独立建模，导致无法统一处理姿态估计、动作理解与预测，且缺乏对未见动作的泛化能力",
   "kind": "新方法",
-  "hook": "统一模型从任何传感器子集估计、理解并预测人类动作",
+  "hook": "骨骼统一，万物皆可对齐",
   "how": [
    {
-    "h": "参考骨架",
-    "d": "将人体骨架作为所有传感器的共同参考，将每个传感器转换为关节令牌，每个关节一个令牌"
+    "h": "骨骼对齐",
+    "d": "以17个关节的人体骨架为统一参考，将各传感器观测映射到关节层面，确保不同模态数据在空间上对齐"
    },
    {
-    "h": "多粒度观察",
-    "d": "通过多粒度观察给每个任务提供所需的帧，使模型能够处理不同粒度的任务"
+    "h": "关节编码",
+    "d": "使用在AMASS上预训练的冻结向量量化（VQ）分词器，将每个关节的轨迹编码为离散的运动标记，保留连续轨迹结构"
    },
    {
-    "h": "预训练",
-    "d": "在五种传感器生成的多模态模拟器上预训练模型，包括RGB、深度、LiDAR、mmWave和WiFi"
+    "h": "多粒度观测",
+    "d": "通过Multi-Granularity Observation机制，为不同任务（如姿态估计、动作识别）提供所需的时间帧粒度，适配任务需求"
+   },
+   {
+    "h": "统一建模",
+    "d": "所有传感器输入被统一表示为关节级运动标记，输入同一语言模型进行联合训练，实现姿态估计、动作理解与预测的端到端统一"
    }
   ],
   "proof": [
    {
     "h": "MM-Fi",
-    "d": "在MM-Fi的未见动作上，OmniSenMo模型在所有五个传感器下优于比较模型，包括LEO-Fuse在姿态估计（84.1 vs. 89.0 mm MPJPE）和HoloLLM在未见"
+    "d": "在未见动作上，OmniSenMo在动作识别和问答任务中分别达到69.2%和64.6%，优于HoloLLM的42.8%和55.6%，说明其在未见动作上具有更强泛化能力"
    },
    {
     "h": "XRF55",
-    "d": "在XRF55的交叉验证中，OmniSenMo识别未见动作远优于HoloLLM"
+    "d": "在跨数据集验证中，OmniSenMo对未见动作的识别准确率显著高于HoloLLM，表明其在真实场景中具备更强的泛化性能"
+   },
+   {
+    "h": "BERTScore",
+    "d": "在动作描述任务中，OmniSenMo的BERTScore达到46.3，高于HoloLLM的45.3，说明其生成的描述更符合语言语义"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embodied agents such as household robots increasingly share homes with people. To assist humans, an agent needs to know where they are, what they are doing, and how they will move next. Vision-based multimodal large language models (MLLMs) combine visual perception with language reasoning to support human pose estimation, action understanding, and motion prediction, with recent models unifying multiple motion tasks and outperforming their single-task counterparts. Yet relying solely on RGB cameras limits these models in real-world settings. For example, depth sensors complement RGB with direct depth measurements, while LiDAR, mmWave, and WiFi enable sensing under poor lighting. Moreover, mmWave and WiFi enable sensing through occlusions and even walls and support privacy-sensitive applications by not recording visual appearance. These complementary capabilities have motivated multisensory human sensing.",

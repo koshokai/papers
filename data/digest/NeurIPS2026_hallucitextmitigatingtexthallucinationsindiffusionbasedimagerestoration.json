@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像复原",
-  "core": "HalluciText框架，解决文本复原中的文本幻觉问题",
-  "gain": "OCR-F1从53.74提升到57.11，提升3.36点",
-  "kind": "分析研究"
+  "task": "文本修复中的幻觉抑制",
+  "core": "HalluciText通过OCR置信度加权引导和VLM引导的测试时校正，提升了文本恢复的准确性，将错误生成的文本修正为事实正确的结果",
+  "gain": "在Real-Text上，UniT的OCR-F1从53.74提升至57.11，TeReDiff提升至52.72",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we present a systematic study on how to improve text restoration during denoising, demonstrating that standard global conditioning alone is inadequate and that optical character recognition (OCR) confidence scores reliably predict word-level correctness."
@@ -72,35 +72,39 @@
  },
  "aid": "2612.12446",
  "story": {
-  "task": "图像复原",
-  "what": "HalluciText框架，解决文本复原中的文本幻觉问题",
-  "claim": "作者认为文本幻觉是文本复原中的关键问题，需要有效解决",
-  "prior": "现有方法通过在提示中加入文本识别结果来缓解文本幻觉，但未能检测和纠正幻觉",
-  "gap": "现有方法仅通过全局条件化无法有效恢复文本，且文本幻觉仍频繁出现",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "文本修复中的幻觉抑制",
+  "what": "HalluciText通过OCR置信度加权引导和VLM引导的测试时校正，提升了文本恢复的准确性，将错误生成的文本修正为事实正确的结果",
+  "claim": "作者认为文本正确性的关键在于OCR置信度，而非视觉相似性或全局条件引导，且幻觉区域可通过语言模型识别并修正",
+  "prior": "前人采用文本检测模块在去噪过程中提取中间结果作为条件输入，如TeReDiff和UniT利用文本斑点模型反馈信息",
+  "gap": "前人方法无法检测或纠正生成文本中的幻觉，仅依赖视觉匹配，导致错误字符仍被保留；缺乏对文本正确性的可量化判断机制",
+  "kind": "新方法",
+  "hook": "OCR置信度预测文本正确性",
   "how": [
    {
-    "h": "噪声预测阶段",
-    "d": "使用OCR置信度对文本区域进行加权指导，提高文本召回"
+    "h": "置信加权引导",
+    "d": "根据OCR对每个文本区域的置信度，动态调整去噪过程中的引导强度，使高置信区域获得更多注意力，从而提升真实字符的召回率"
    },
    {
-    "h": "测试时间阶段",
-    "d": "利用VLM识别并修正幻觉区域，提高文本精确度"
+    "h": "VLM引导校正",
+    "d": "在去噪过程中，利用视觉语言模型比对生成图像与高保真参考图像，识别出幻觉区域，并在测试阶段对这些区域进行潜变量修正，提升文本精确性"
    }
   ],
   "proof": [
    {
     "h": "Real-Text",
-    "d": "OCR-F1从53.74提升到57.11，提升3.36点"
+    "d": "在Real-Text上，UniT的OCR-F1从53.74提升至57.11，TeReDiff提升至52.72，表明HalluciText显著增强文本识别准确率"
    },
    {
     "h": "SA-Text-Test",
-    "d": "OCR-F1从26.58提升到30.22，提升3.64点"
+    "d": "在SA-Text-Test上，OCR-F1提升3.53点（UniT）和3.64点（TeReDiff），验证了方法在不同数据集上的泛化能力"
+   },
+   {
+    "h": "Real-Text",
+    "d": "使用PaddleOCR替代内置文本检测模块后，OCR-F1仍达到56.36，说明方法对文本检测模型选择不敏感，具备鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Diffusion models have emerged as the dominant paradigm for image restoration, achieving state-of-the-art perceptual quality on super-resolution (SR), deblurring, and general degradation removal. Methods such as StableSR, DiffBIR, PiSA-SR, SUPIR, and the recent text-aware models TeReDiff and UniT produce images that are visually compelling to humans. However, a critical and under-explored failure mode undermines their reliability: text hallucination.",

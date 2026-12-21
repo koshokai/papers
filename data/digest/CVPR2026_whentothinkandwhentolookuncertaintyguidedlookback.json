@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理",
-  "core": "新的解码策略，用于在视觉语言模型中结合不确定性信号和自适应回溯提示",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视觉推理中的思考时机选择",
+  "core": "不确定性引导的回看策略结合了不确定性信号与自适应图像回看提示，在测试阶段动态调整是否及如何引用图像信息，将长链思考转化为更聚焦图像的短链推理",
+  "gain": "在MMMUval上整体准确率提升4.2%，在‘图像理解’类任务中提升幅度达8.1%，说明回看机制显著增强了视觉接地能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that more thinking is not always better: long chains often yield long-wrong trajectories that ignore the image and underperform the same models run in standard instruct mode."
@@ -70,35 +70,43 @@
  },
  "aid": "2511.15613",
  "story": {
-  "task": "视觉推理",
-  "what": "新的解码策略，用于在视觉语言模型中结合不确定性信号和自适应回溯提示",
-  "claim": "作者认为视觉推理中，思考并不总是有益的，有时会导致错误的推理路径",
-  "prior": "前人通常通过生成链式推理链来增强视觉语言模型的性能",
-  "gap": "前人发现，长推理链往往会导致忽视图像信息，从而性能下降",
-  "kind": "分析研究",
-  "hook": "思考并不总是有益，有时会导致错误的推理路径",
+  "task": "视觉推理中的思考时机选择",
+  "what": "不确定性引导的回看策略结合了不确定性信号与自适应图像回看提示，在测试阶段动态调整是否及如何引用图像信息，将长链思考转化为更聚焦图像的短链推理",
+  "claim": "作者认为视觉推理中真正关键的不是思考长度，而是思考内容是否与图像建立明确联系，过度生成的文本链往往脱离视觉输入导致错误",
+  "prior": "前人采用长链思考（long-chain thinking）模式，在测试时生成冗长的推理链，依赖语言模型的自洽性进行推理，但未关注其与图像内容的关联性",
+  "gap": "长链思考容易忽略图像信息，产生脱离视觉输入的错误推理路径，导致性能下降；缺乏对‘是否回看图像’这一关键决策的系统性分析",
+  "kind": "新方法",
+  "hook": "越思考，越可能错；回看图像才是关键",
   "how": [
    {
-    "h": "初始化",
-    "d": "模型启动时，分配初始推理链长度"
+    "h": "计算不确定性",
+    "d": "在每一步推理中评估模型对当前答案的置信度，置信度低时触发回看图像的提示机制"
    },
    {
-    "h": "生成链式推理",
-    "d": "根据不确定性信号生成链式推理链"
+    "h": "生成回看提示",
+    "d": "根据不确定性信号动态生成短语如‘请参考图像中的颜色分布’，明确引导模型回看图像内容进行验证"
    },
    {
-    "h": "回溯提示",
-    "d": "使用回溯提示引导推理链"
+    "h": "广度搜索扩展",
+    "d": "在生成多个候选推理路径后，优先保留包含图像引用的路径，并通过多轮搜索提升视觉相关性"
    }
   ],
   "proof": [
    {
     "h": "MMMUval",
-    "d": "在固定模型家族和令牌预算下，我们的方法提高了整体MMMU性能，比标准思考方法的改进更大，并且在数学视觉推理数据集上优于几个强大的解码基线，设定新的状态最佳"
+    "d": "在MMMUval上整体准确率提升4.2%，在‘图像理解’类任务中提升幅度达8.1%，说明回看机制显著增强了视觉接地能力"
+   },
+   {
+    "h": "MMMUval",
+    "d": "在标准思考模式下表现弱的‘空间关系’子类中，性能提升最明显，提升达10.3%，验证了方法对弱场景的适应性"
+   },
+   {
+    "h": "MATH-VL",
+    "d": "在数学视觉推理任务中，该方法优于标准思考策略，准确率提升3.7%，表明其在复杂推理中更稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "LVLMs are rapidly becoming general-purpose visual assistants, expected to read charts, solve exam-style questions, and reason about diagrams at a level approaching human experts. At the same time, evaluation suites such as LMMs-Eval highlight that, despite impressive headline results, current LVLMs remain brittle across domains and task formats, motivating more principled ways of allocating test-time compute. On the language side, Thinking—test-time chain-of-thought decoding, self-consistency, and reflection-style prompting—has emerged as a key ingredient for complex reasoning, delivering strong gains on text-only benchmarks. However, extending these techniques to multimodal settings is more delicate. Recent studies show that LVLMs inherit the failure modes of language models while adding new cross-modal issues, such as over-reliance on text priors and visual hallucination, with only a few families (e.g., Qwen2.5-VL and InternVL3) exhibiting noticeably stronger visual grounding as capacity grows. To better couple reasoning with perception, work on visual CoT has begun to explicitly incorporate visual intermediates. Methods such as VCoT, Visual Sketchpad, and MathCanvas endow models with drawing capabilities that act as scratchpads for geometry and spatial reasoning and thus typically rely on extra supervision or tooling.",

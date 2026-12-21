@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医疗视觉语言模型不确定性",
-  "core": "LATA通过图平滑和均值场推理，对医疗视觉语言模型的零样本预测进行优化，提高其不确定性保证",
-  "gain": "平均预测大小从3.35减少到2.95，CCV从7.47减少到6.40，表明置信区间更小",
-  "kind": "分析研究"
+  "task": "医疗VLM不确定性校准",
+  "core": "LATA在共享图像-图像kNN图上对零样本概率进行平滑，通过少量CCCP均场更新实现预测集优化，不改变模型结构，保持SCP的有效性",
+  "gain": "平均预测集大小从3.35降至2.95，CCV从7.18降至6.32，说明预测集更紧凑且类间覆盖更均衡",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose LATA (Laplacian-Assisted Transductive Adaptation), a training- and label-free refinement that operates on the joint calibration and test pool by smoothing zero-shot probabilities over an image–image k NN graph using a small number of CCCP mean-field updates, preserving SCP validity via a deterministic transform."
@@ -83,39 +83,43 @@
  },
  "aid": "2602.17535",
  "story": {
-  "task": "医疗视觉语言模型不确定性",
-  "what": "LATA通过图平滑和均值场推理，对医疗视觉语言模型的零样本预测进行优化，提高其不确定性保证",
-  "claim": "作者认为LATA显著改善了医疗视觉语言模型的零样本预测的可靠性和不确定性保证",
-  "prior": "传统方法依赖于零样本预测的非规范性得分，SCP通过持有外的校准样本来计算置信阈值",
-  "gap": "零样本预测的置信区间往往过大（低效率），且类别间的置信不平衡，特别是在少量样本和不平衡情况下",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "医疗VLM不确定性校准",
+  "what": "LATA在共享图像-图像kNN图上对零样本概率进行平滑，通过少量CCCP均场更新实现预测集优化，不改变模型结构，保持SCP的有效性",
+  "claim": "作者认为领域迁移中预测集的不均衡和低效率源于非交换性校准标签的误用，真正的瓶颈是缺乏对实例难易程度的感知",
+  "prior": "前人采用SCA-T和Conf-OT等转导方法，依赖校准标签进行适应，破坏了交换性假设，导致覆盖不均和预测集膨胀",
+  "gap": "传统转导方法因直接使用校准标签破坏了交换性，导致类间覆盖差距大（CCV）且预测集效率低，无法在保持覆盖保证的前提下提升性能",
+  "kind": "新方法",
+  "hook": "用图像邻域平滑概率，不改模型却提升置信度",
   "how": [
    {
-    "h": "图平滑",
-    "d": "使用图像间k-最近邻图平滑零样本概率"
+    "h": "构建kNN图",
+    "d": "基于图像-图像相似性构建共享的k-最近邻图，连接训练与测试样本，形成联合校准-测试池的结构化邻域"
    },
    {
-    "h": "均值场推理",
-    "d": "通过少量CCCP均值场更新平滑零样本概率"
+    "h": "平滑概率分布",
+    "d": "在kNN图上对零样本概率进行KL正则化平滑，通过少量CCCP均场更新迭代优化，增强预测置信度分布的连续性"
    },
    {
-    "h": "确定性变换",
-    "d": "通过确定性变换保持SCP的有效性"
+    "h": "引入失败感知评分",
+    "d": "嵌入视觉-语言失败预测模块，对高难度输入放大非一致性得分，对图像一致标签弱化惩罚，提升预测集的平衡性与效率"
    }
   ],
   "proof": [
    {
     "h": "APS",
-    "d": "平均预测大小从3.35减少到2.95，CCV从7.47减少到6.40，表明置信区间更小"
+    "d": "平均预测集大小从3.35降至2.95，CCV从7.18降至6.32，说明预测集更紧凑且类间覆盖更均衡"
    },
    {
     "h": "LAC",
-    "d": "平均预测大小从3.30减少到3.07，CCV从7.18减少到6.32，表明置信区间更小"
+    "d": "预测集大小从3.30降至3.07，CCV从7.47降至6.40，表明在少样本、不平衡场景下显著改善了类间覆盖不均"
+   },
+   {
+    "h": "APS（alpha=0.05）",
+    "d": "预测集大小从4.03降至3.76，CCV从4.03降至3.35，验证在严格覆盖下仍实现更优的类平衡与效率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Foundation-scale vision–language models (VLMs) such as CLIP have emerged as strong zero-shot recognizers across many visual domains, including healthcare. Modality-specialized variants (e.g., radiology, computational pathology, ophthalmology) inherit broad transfer from generalist pretraining while exposing practical failure modes when classes are fine-grained, label marginals are imbalanced, or domain frequencies at pretraining diverge from deployment. In safety–critical settings, the central question is therefore not only how accurate a model is, but how reliably it communicates uncertainty—ideally with guarantees that hold at deployment time.",

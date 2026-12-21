@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频多模态理解",
-  "core": "TEMPURA 通过路由中间视觉表示到语言解码器，解决了 MLLM 在处理时间信号时的不足",
-  "gain": "通过 37.2 个百分点的改进，LQCA 在 AoT-PsyPhyBench 上优于原生模型",
-  "kind": "分析研究"
+  "task": "视频MLLM的时序理解",
+  "core": "TEMPURA将视觉编码器中间层的时序表示通过中继token路由至语言解码器，不改变原视觉路径，仅引入少量参数实现信息传递",
+  "gain": "LQCA方法在该基准上比原模型提升37.2个百分点，Attn-Pool提升39.7个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study how temporal information is represented and flows through Video-MLLMs to explain their poor fine-grained temporal reasoning."
@@ -63,35 +63,43 @@
  },
  "aid": "2612.11552",
  "story": {
-  "task": "视频多模态理解",
-  "what": "TEMPURA 通过路由中间视觉表示到语言解码器，解决了 MLLM 在处理时间信号时的不足",
-  "claim": "作者认为 MLLM 在处理时间信号时存在显著不足",
-  "prior": "前人通常使用层级探查来显示，对于某些视频-LLM，时间信息可以从中间表示中更轻松地解码，而不是从最终层",
-  "gap": "前人发现时间信号在视觉编码器的中间层中丰富，但在最终层中稀释，导致 MLLM 在时间推理上表现不佳",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视频MLLM的时序理解",
+  "what": "TEMPURA将视觉编码器中间层的时序表示通过中继token路由至语言解码器，不改变原视觉路径，仅引入少量参数实现信息传递",
+  "claim": "作者认为时序信号在视觉编码器中间层被有效编码，但在最终层被稀释，解码器中与语言token的交互导致其丢失",
+  "prior": "前人使用视觉编码器最终层输出进行语言解码，或在解码器中直接融合帧信息，未关注中间层的时序特征",
+  "gap": "前人方法依赖最终层输出，忽略了中间层蕴含的丰富时序信息，且未探索如何将这些信息有效传递至语言解码器以提升时序推理能力",
+  "kind": "新方法",
+  "hook": "中间层时序信号被稀释，路由可唤醒",
   "how": [
    {
-    "h": "路由设计1",
-    "d": "使用少量 1.1M 参数的 relay tokens 路由中间视觉表示到语言解码器"
+    "h": "探测时序信号位置",
+    "d": "通过箭头时间（AoT）任务对InternVideo2-Chat-8B和VideoChat2-Mistral-7B等模型的各层视觉编码器进行线性探针，发现中间层具有更强的时序表征能力"
    },
    {
-    "h": "路由设计2",
-    "d": "探索三种路由设计，每种设计使用 1.1M 参数"
+    "h": "设计路由机制",
+    "d": "在视觉编码器中间层提取时序特征，通过少量中继token将其注入语言解码器，保持原视觉路径不变，仅新增轻量级路由模块"
    },
    {
-    "h": "路由设计3",
-    "d": "三种设计均保持视觉路径的完整性"
+    "h": "训练路由模块",
+    "d": "在少量可训练参数下，使用标准监督混合或方向性监督训练路由模块，使中间层时序信号在解码器中被有效激活和利用"
    }
   ],
   "proof": [
    {
     "h": "AoT-PsyPhyBench",
-    "d": "通过 37.2 个百分点的改进，LQCA 在 AoT-PsyPhyBench 上优于原生模型"
+    "d": "LQCA方法在该基准上比原模型提升37.2个百分点，Attn-Pool提升39.7个百分点，表明中间层时序信号经路由后显著增强时序判断能力"
+   },
+   {
+    "h": "InternVideo2-Chat-8B",
+    "d": "在八个时序理解基准上平均准确率提升达8.2个百分点，证明时序信号通过路由可有效提升整体视频理解性能"
+   },
+   {
+    "h": "VideoChat2-Mistral-7B",
+    "d": "平均准确率提升5.1个百分点，说明不同架构下中间层时序特征的路由均能有效改善时序推理表现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Humans perceive the flow of time effortlessly and build complex reasoning on top of it. Can a multimodal large language model (MLLM) similarly perceive and reason about temporal information? Beyond static, scene-level understanding, an MLLM should be able to tell if a video is playing forward or backward (the concept of arrow of time), reason about the order of events, and recognize physically irreversible processes. Yet a growing body of work shows that present-day MLLMs struggle even with these basic temporal tasks. For instance, on TimeBlind, which tests sensitivity to temporal differences between visually similar videos, Gemini-3.6-Flash scores 57.17% instance accuracy, far below the human 98.2%. This raises the question: where is the temporal signal encoded in an MLLM and how is it leveraged?",

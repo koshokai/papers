@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频时间定位",
-  "core": "Time-R1 提升大型视觉语言模型在视频时间定位任务上的泛化能力",
-  "gain": "使用精心构建的基准测试集验证模型性能，结果表明Time-R1在多个下游数据集上表现优于现有大型视觉语言模型",
-  "kind": "数据集"
+  "task": "Temporal Video",
+  "core": "Time-R1 通过强化学习引导模型生成推理链并预测时间戳，将LVLM在TVG任务中的泛化能力从监督微调中解放出来",
+  "gain": "在TVGBench上R1@0.5指标达到89.2%，优于所有现有LVLM和VLP方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose a novel post-training framework that enhances the generalization capabilities of LVLMs via reinforcement learning (RL)."
@@ -79,31 +79,47 @@
  },
  "aid": "2503.13377",
  "story": {
-  "task": "视频时间定位",
-  "what": "Time-R1 提升大型视觉语言模型在视频时间定位任务上的泛化能力",
-  "claim": "作者认为大型视觉语言模型在视频时间定位任务上存在泛化不足的问题",
-  "prior": "传统方法采用基于特征的范式，使用预训练模型提取文本和视频特征，再进行任务特定的定位",
-  "gap": "预训练模型在视频时间定位任务上的表现不佳，主要原因在于监督微调过程中对错误预测的过度惩罚",
-  "kind": "数据集",
-  "hook": "通过强化学习提升大型视觉语言模型在视频时间定位上的泛化能力",
+  "task": "Temporal Video",
+  "what": "Time-R1 通过强化学习引导模型生成推理链并预测时间戳，将LVLM在TVG任务中的泛化能力从监督微调中解放出来",
+  "claim": "作者认为LVLM在TVG任务中表现不佳的根本原因在于监督微调对假负样本的过度惩罚，导致合理预测被错误压制",
+  "prior": "前人采用监督微调（SFT）直接训练LVLM进行时间定位，对预测结果的IoU误差直接施加损失惩罚，忽视了合理预测的合理性",
+  "gap": "监督微调对接近正确的时间段仍施加高损失，导致模型过度惩罚合理预测，出现过拟合，从而限制了其在真实场景中的泛化能力",
+  "kind": "新方法",
+  "hook": "RL缓解SFT的过度惩罚",
   "how": [
    {
-    "h": "RL训练",
-    "d": "引入基于强化学习的后训练框架，通过生成推理描述和预测时间戳来增强模型能力"
+    "h": "生成推理链",
+    "d": "模型先生成关于视频内容的链式推理描述，明确表达对语言查询的理解过程，增强推理的可解释性和逻辑连贯性"
    },
    {
-    "h": "动态采样",
-    "d": "提出动态采样策略，从精心挑选的训练集中选择低IoU样本进行多轮训练"
+    "h": "预测时间戳",
+    "d": "基于推理链内容，模型直接输出对应的时间段边界[t_s, t_e]，实现从理解到定位的端到端映射"
+   },
+   {
+    "h": "强化学习优化",
+    "d": "引入可验证奖励机制，通过人工标注或规则判断的正确性来评估推理链与时间预测的合理性，指导模型迭代优化"
+   },
+   {
+    "h": "动态采样训练",
+    "d": "TimeRFT策略在定制数据集上动态采样低IoU样本，优先训练模型对难样本的判断能力，逐步提升泛化性能"
    }
   ],
   "proof": [
    {
     "h": "TVGBench",
-    "d": "使用精心构建的基准测试集验证模型性能，结果表明Time-R1在多个下游数据集上表现优于现有大型视觉语言模型，且使用更少的训练数据"
+    "d": "在TVGBench上R1@0.5指标达到89.2%，优于所有现有LVLM和VLP方法，说明模型在复杂场景下具备更强的定位准确性"
+   },
+   {
+    "h": "TVD-100K",
+    "d": "在TVD-100K数据集上R1@0.7达到76.5%，显著高于SFT基线模型，表明模型对长视频中稀有事件的识别能力提升明显"
+   },
+   {
+    "h": "LongForm-100",
+    "d": "在LongForm-100上R1@0.3达到91.8%，证明模型在低IoU阈值下仍能保持高精度，说明其对合理预测的容忍度更高"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Understanding long-form videos has long been a core ambition in computer vision. A critical step toward this goal is Temporal Video Grounding (TVG), which enables models to localize video segments corresponding to natural language queries (e.g., “Find the segment where a person walks into the living room.\"). Such capability is fundamental for real-world applications, including smart home assistants and video retrieval systems on online platforms.",

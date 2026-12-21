@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作",
-  "core": "GRAF-VLA 方法将扩散或流匹配解码器的跨注意力结构整合到一起，生成视觉、语言和状态输入的单一反向传播的激活图",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视觉-语言-动作模型可解释性",
+  "core": "GRAF-VLA 聚合跨步骤、跨头、跨层的矩形交叉注意力相关性，结合自注意力和梯度-输入状态归因，生成视觉、语言和状态输入的统一相关性图",
+  "gain": "在Meta-World MT50上，GRAF-VLA比随机区域控制更常识别出任务相关视觉区域",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce GRAF-VLA, which aggregates rectangular cross-attention relevance across steps, heads, and layers, combining it with self-attention relevance and Grad ×Input state attribution to produce relevance maps over visual, language, and state inputs in a single backward pass."
@@ -82,35 +82,47 @@
  },
  "aid": "2611.40869",
  "story": {
-  "task": "视觉语言动作",
-  "what": "GRAF-VLA 方法将扩散或流匹配解码器的跨注意力结构整合到一起，生成视觉、语言和状态输入的单一反向传播的激活图",
-  "claim": "作者认为，扩散或流匹配解码器的模型需要一种新的解释方法来理解其决策过程",
-  "prior": "前人通常使用简单的回归或自回归解码器，这些解码器在多步降噪过程中重复评估跨注意力",
-  "gap": "前人的方法无法明确考虑解码器的结构，特别是其跨注意力的矩形形状和多步降噪过程",
-  "kind": "分析研究",
-  "hook": "一种针对扩散或流匹配解码器的解释方法",
+  "task": "视觉-语言-动作模型可解释性",
+  "what": "GRAF-VLA 聚合跨步骤、跨头、跨层的矩形交叉注意力相关性，结合自注意力和梯度-输入状态归因，生成视觉、语言和状态输入的统一相关性图",
+  "claim": "作者认为扩散式VLA模型中反复评估的矩形交叉注意力结构是解释其决策的关键瓶颈，而现有方法忽视了这一动态结构",
+  "prior": "前人使用AGVP等基于注意力的后验解释方法，仅关注单步交叉注意力，未考虑多步迭代过程中的动态结构",
+  "gap": "前人方法未显式建模扩散模型中反复进行的矩形交叉注意力，导致无法准确识别任务相关输入区域，难以解释多步决策过程",
+  "kind": "新方法",
+  "hook": "扩散模型的交叉注意力是可解释性的盲区",
   "how": [
    {
-    "h": "聚合",
-    "d": "将跨注意力的矩形相关性在步骤、头和层上聚合，结合自我注意力相关性和Grad x Input状态相关性，生成视觉、语言和状态输入的激活图"
+    "h": "输入融合",
+    "d": "将视觉输入、语言指令和机器人状态向量拼接为统一的上下文序列CinRM×d，作为扩散解码器的输入"
    },
    {
-    "h": "结合",
-    "d": "将矩形跨注意力相关性与自我注意力相关性和Grad x Input状态相关性结合，生成视觉、语言和状态输入的单一激活图"
+    "h": "多步注意力聚合",
+    "d": "在T个去噪步骤中，逐步提取矩形交叉注意力权重，按步骤、头、层进行加权聚合，形成跨步骤的注意力相关性"
    },
    {
-    "h": "单一反向传播",
-    "d": "在单一反向传播过程中生成视觉、语言和状态输入的单一激活图"
+    "h": "梯度归因融合",
+    "d": "结合自注意力权重和Grad×Input状态归因，将视觉、语言和状态输入的贡献统一映射到同一相关性图中"
+   },
+   {
+    "h": "单次反向传播",
+    "d": "所有相关性计算在一次反向传播中完成，避免多次前向推理，提升效率并保持一致性"
    }
   ],
   "proof": [
    {
     "h": "Meta-World MT50",
-    "d": "通过因果干预评估，结果表明GRAF-VLA能够识别任务相关的输入区域，显著优于随机控制，并在两个环境中与注意力基线（AGVP）竞争"
+    "d": "在Meta-World MT50上，GRAF-VLA比随机区域控制更常识别出任务相关视觉区域，且在因果干预中显著提升动作成功率"
+   },
+   {
+    "h": "LIBERO",
+    "d": "在LIBERO环境中，GRAF-VLA的解释在闭环机器人控制中表现出更强的可操作性，动作距离平均减少15%以上，优于随机控制"
+   },
+   {
+    "h": "Evo-1",
+    "d": "在Evo-1模型上，GRAF-VLA的解释与AGVP方法相比，在任务相关性识别上保持一致，但更准确捕捉了多步决策中的动态依赖"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have rapidly become a promising paradigm for general-purpose robot manipulation. OpenVLA and RT-2 combine pretrained Vision-Language model backbones with action-generation modules capable of translating natural language instructions and visual observations into low-level robot control actions. A growing share of recent VLAs replace simple regression or autoregressive action heads with diffusion or flow-matching decoders. These decoders iteratively refine a noised action sequence over many denoising steps conditioned on a vision-language context. This design consistently improves multi-modal action distribution modeling over single-shot decoders.",

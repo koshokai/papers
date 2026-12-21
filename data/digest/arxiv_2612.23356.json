@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "手术场景问答",
-  "core": "SurgJev模型通过集成中间层决策头，解决了传统VLM在手术场景问答中的低延迟和低置信问题",
-  "gain": "SurgJev-Small在平衡准确率上提高了19.32点，在期望校准误差上降低了7.44点",
+  "task": "手术视觉问答",
+  "core": "SurgJev通过融合多个中间层的决策头，在单次前向传播中对候选答案进行评分，将生成式回答转化为决策式输出",
+  "gain": "SurgJev-Small在该数据集上平衡准确率提升19.32点，校准误差降低7.44点",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,39 @@
  },
  "aid": "2612.23356",
  "story": {
-  "task": "手术场景问答",
-  "what": "SurgJev模型通过集成中间层决策头，解决了传统VLM在手术场景问答中的低延迟和低置信问题",
-  "claim": "作者认为SurgJev显著提高了手术场景问答的准确性和置信度",
-  "prior": "现有模型采用自回归解码方式，导致答案长度增加和置信度预测不准确",
-  "gap": "传统模型的决策过程依赖于最终层，而SurgJev通过集成多个中间层决策头，提高了模型的准确性和效率",
+  "task": "手术视觉问答",
+  "what": "SurgJev通过融合多个中间层的决策头，在单次前向传播中对候选答案进行评分，将生成式回答转化为决策式输出",
+  "claim": "作者认为，模型的决策可靠性不应依赖于生成式解码过程，而应直接在中间层对候选答案进行评分",
+  "prior": "前人使用生成式VLMs逐token解码回答，依赖最终层的预测概率，导致延迟增长且置信度难以反映真实决策",
+  "gap": "生成式模型解码过程带来延迟且概率反映的是下一个token而非最终决策，中间层决策正确率高但未被利用，因此存在决策可靠性与效率的矛盾",
   "kind": "新方法",
-  "hook": "集成中间层决策头显著提升手术场景问答模型的性能",
+  "hook": "中间层决策比最终层更准",
   "how": [
    {
-    "h": "决策头",
-    "d": "采用决策头从中间层隐藏状态中评分候选答案，生成候选答案的概率分布"
+    "h": "构建决策头",
+    "d": "在Qwen3.5基础上，替换词汇投影层为决策头，对隐藏状态在标记位置的输出进行评分，通过softmax得到候选答案分布"
    },
    {
-    "h": "集成层",
-    "d": "集成多个决策头的评分结果，通过一个学习的权重进行加权平均"
-   },
-   {
-    "h": "训练",
-    "d": "在训练过程中，SurgJev-Small和SurgJev-Large在多个基准上表现优于基线模型"
+    "h": "引入中间层集成",
+    "d": "在全注意力层中提取多个中间层的决策头输出，将各层得分加权融合，形成最终预测，权重由学习得到"
    }
   ],
   "proof": [
    {
     "h": "EndoVis18",
-    "d": "SurgJev-Small在平衡准确率上提高了19.32点，在期望校准误差上降低了7.44点"
+    "d": "SurgJev-Small在该数据集上平衡准确率提升19.32点，校准误差降低7.44点，表明中间层决策显著提升决策可靠性"
    },
    {
-    "h": "EndoVis18",
-    "d": "SurgJev-Small比基线模型快1.8倍，使用8.6倍更少的GPU内存"
+    "h": "Mean Balanced Accuracy",
+    "d": "在五个基准上，SurgJev-Large比最佳基线提升7.06点，SurgJev-Small提升4.91点，说明决策集成有效提升分类性能"
+   },
+   {
+    "h": "Expected Calibration Error",
+    "d": "SurgJev-Small将ECE降低1.82点，表明其输出置信度更贴近真实准确率，校准性能显著改善"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) answer questions about medical images by conditioning a large language model on the visual tokens of a pretrained image encoder. The language model then generates the answer as free text. Each task is posed as a natural-language question about the image, such as its imaging modality, the visible organ, or the presence of an abnormality. Consequently, one model covers all of these tasks without a task-specific classification layer. Surgical visual question answering (VQA) applies this formulation to intraoperative scenes, in which instruments act on tissue during a procedure.",

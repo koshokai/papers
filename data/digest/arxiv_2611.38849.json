@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "地图和图表理解",
-  "core": "TerraArt 标签定位探针测试模型是否正确绑定地图和图表中的数字与其对应的几何元素",
-  "gain": "在控制项中正确率为0.986，在冲突项中正确率为0.586，差异显著",
+  "task": "地图与图表理解",
+  "core": "TerraArt 通过固定标签所属几何元素仅改变其与查询点的距离，测试视觉语言模型是否能正确绑定标签与元素，发现多数模型错误地将标签绑定到最近的几何元素",
+  "gain": "GPT-6.1 Sol在控制项准确率为0.986，在冲突项仅为0.586，说明模型在标签绑定上存在系统性偏差",
   "kind": "分析研究"
  },
  "about": {
@@ -63,35 +63,47 @@
  ],
  "aid": "2611.38849",
  "story": {
-  "task": "地图和图表理解",
-  "what": "TerraArt 标签定位探针测试模型是否正确绑定地图和图表中的数字与其对应的几何元素",
-  "claim": "作者认为当前的视觉语言模型倾向于将标签绑定到最近的元素，而不是其对应的线条",
-  "prior": "前人通常将标签绑定到最近的元素，而不是其对应的线条",
-  "gap": "前人方法卡在无法区分标签的打印位置与其对应的几何元素，导致模型在测试中表现不佳",
+  "task": "地图与图表理解",
+  "what": "TerraArt 通过固定标签所属几何元素仅改变其与查询点的距离，测试视觉语言模型是否能正确绑定标签与元素，发现多数模型错误地将标签绑定到最近的几何元素",
+  "claim": "作者认为当前视觉语言模型读取图表标签的能力并不等同于理解，真正的问题在于模型倾向于将标签绑定到最近的几何元素而非其实际所属",
+  "prior": "前人仅通过最终答案判断模型是否理解图表，如基准测试中不区分标签位置与几何元素的绑定关系",
+  "gap": "现有评测方法无法区分模型是正确读取标签还是错误绑定到最近元素，导致模型实际理解能力被严重低估",
   "kind": "分析研究",
-  "hook": "标签定位探针揭示了当前视觉语言模型的阅读缺陷",
+  "hook": "读标签≠懂绑定",
   "how": [
    {
-    "h": "固定标签线",
-    "d": "保持每个标签在其对应的线条上，仅改变其到查询点的距离"
+    "h": "设置标签位置探针",
+    "d": "在等值线图中保持每个标签所属的几何线不变，仅调整标签与查询点的距离，形成控制项和冲突项以测试绑定行为"
    },
    {
-    "h": "移动竞争标签",
-    "d": "逐步移动竞争标签，其准确性随着其距离增加而提高，无论它位于下一条还是下一条"
+    "h": "分析模型响应差异",
+    "d": "对比模型在控制项（最近标签为真标签）和冲突项（最近标签为其他线）上的准确率变化，观察是否出现显著下降"
+   },
+   {
+    "h": "测试训练无关干预",
+    "d": "尝试使用指令、示例、oracle工具等11种无训练干预手段，发现均无法消除模型在冲突项上的准确率下降"
+   },
+   {
+    "h": "进行LoRA微调",
+    "d": "在等值线图上对模型进行LoRA微调，成功消除准确率下降；但在未见过的图表类型上未产生效果"
    }
   ],
   "proof": [
    {
-    "h": "GPT-6.1 Sol",
-    "d": "在控制项中正确率为0.986，在冲突项中正确率为0.586，差异显著"
+    "h": "contour plots",
+    "d": "GPT-6.1 Sol在控制项准确率为0.986，在冲突项仅为0.586，说明模型在标签绑定上存在系统性偏差"
    },
    {
-    "h": "Claude Opus 5.5",
-    "d": "在控制项中正确率为0.96，在冲突项中正确率为0.48，差异显著"
+    "h": "isobar charts",
+    "d": "在等压图上同样观察到准确率下降，表明该问题在多种图表类型中普遍存在"
+   },
+   {
+    "h": "terrain maps",
+    "d": "在地形图上，相同标签位置设置导致7个模型对‘路径是否穿越某等高线’的回答发生变化，证明绑定错误影响实际推理"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "We ask whether foundation models understand maps and charts, and we study vision-language models (VLMs), the foundation models that answer questions about images. We call a model’s reading of a figure understanding if it binds each printed number to the geometric element it labels, be it a line, a point or a region, and reasons from that binding; reading the digits correctly is not sufficient. Benchmarks for chart and map question answering score only the final answer, and to our knowledge none of them varies where a label is printed independently of the element that it belongs to (Sec. 2). When the nearest label belongs to the element that is queried, a model that takes the nearest label is right, so these scores cannot separate binding from proximity.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人控制",
-  "core": "CauSyncVLA控制器，解决异步机器人控制中感知记忆和动作连续性的问题",
-  "gain": "在LIBERO-10上，CauSyncVLA达到了93.8%的成功率，同时提高了闭环鲁棒性和机器人运动的平滑性",
-  "kind": "分析研究"
+  "task": "异步机器人控制",
+  "core": "CauSyncVLA 基于执行状态预测感知记忆，利用未执行的动作轨迹作为动作前驱，实现感知与动作的对齐",
+  "gain": "共享GPU延迟从60.01ms降至36.00ms，独立计算能力提升十二倍，且感知条件质量由W_theta保持",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present CauSyncVLA, an asynchronous dual-system controller that aligns perceptual-memory prediction and trajectory correction with actual robot execution."
@@ -74,35 +74,35 @@
  },
  "aid": "2611.25667",
  "story": {
-  "task": "机器人控制",
-  "what": "CauSyncVLA控制器，解决异步机器人控制中感知记忆和动作连续性的问题",
-  "claim": "作者认为CauSyncVLA解决了异步机器人控制中感知记忆和动作连续性的问题",
-  "prior": "前人通常通过异步执行和动作分块来缓解感知记忆和动作连续性的问题",
-  "gap": "前人的做法在感知记忆和动作连续性上存在明显问题，CauSyncVLA解决了这一问题",
-  "kind": "分析研究",
-  "hook": "基于执行的异步控制器，解决感知记忆和动作连续性问题",
+  "task": "异步机器人控制",
+  "what": "CauSyncVLA 基于执行状态预测感知记忆，利用未执行的动作轨迹作为动作前驱，实现感知与动作的对齐",
+  "claim": "作者认为真正的瓶颈是感知记忆滞后于执行动作，而非推理速度，共享执行时间可作为感知与动作对齐的基准",
+  "prior": "现有方法通过动作分块或潜在外推来连接动作片段，依赖重放或拼接历史查询，导致中间状态感知陈旧",
+  "gap": "前人方法因感知记忆依赖延迟视觉锚点，导致动作片段间空间错位，无法保证轨迹连续性与实时响应",
+  "kind": "新方法",
+  "hook": "执行即感知基准",
   "how": [
    {
-    "h": "预测记忆",
-    "d": "使用Causal Latent World Model预测当前感知记忆，结合延迟的视觉锚点和执行状态历史"
+    "h": "预测感知记忆",
+    "d": "Causal Latent World Model W_theta 利用最新视觉锚点与已执行的状态-动作历史，预测当前感知记忆，监督通过动作敏感蒸馏实现"
    },
    {
-    "h": "预测流预热",
-    "d": "使用Predictive Flow Warm-Starting对未执行的动作段进行修正，以保持冻结专家的控制响应"
-   },
-   {
-    "h": "动作敏感蒸馏",
-    "d": "通过动作敏感蒸馏指导模型预测记忆"
+    "h": "动作前驱热启动",
+    "d": "Predictive Flow Warm-Starting（PFWS）在单个冻结专家欧拉步中，基于更新后的感知记忆，对未执行动作轨迹进行修正，避免动作边界切换"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-10",
-    "d": "在LIBERO-10上，CauSyncVLA达到了93.8%的成功率，同时提高了闭环鲁棒性和机器人运动的平滑性，提升了五倍的共享GPU和超过十二倍的隔离容量"
+    "d": "共享GPU延迟从60.01ms降至36.00ms，独立计算能力提升十二倍，且感知条件质量由W_theta保持，说明执行状态可有效对齐感知与动作"
+   },
+   {
+    "h": "PCA路径分析",
+    "d": "冷热ODE路径路径到弦长超出单位长度约0.3%，冷后缀[0.5,0]与热路径精度匹配，表明轨迹连续性显著提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–Language–Action (VLA) policies transfer pretrained multimodal knowledge to robotic manipulation. They pair foundation backbones with generative action heads to synthesize continuous motion. During physical deployment, however, the environment does not pause for model inference. Approaching, grasping, and placing continuously alter the robot–scene configuration and demand timely closed-loop decisions grounded in the evolving physical state.",

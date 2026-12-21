@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "articulated object r",
-  "core": "SPARK 从单张RGB图像生成物理一致的、关节级的铰接对象",
-  "gain": "在严格阈值下（F-Score@0.1）显著优于其他方法，表明更精细的几何恢复能力",
+  "task": "部分级关节物体重建",
+  "core": "SPARK 从单张RGB图像出发，利用VLM提取粗略URDF参数并生成部分级参考图像，再通过扩散变换器合成一致的部件与整体形状",
+  "gain": "在F-Score@0.1严格阈值下，SPARK显著优于PartCrafter和OmniPart",
   "kind": "新方法"
  },
  "about": {
@@ -75,39 +75,39 @@
  },
  "aid": "2512.01629",
  "story": {
-  "task": "articulated object r",
-  "what": "SPARK 从单张RGB图像生成物理一致的、关节级的铰接对象",
-  "claim": "作者认为，通过结合扩散变换器和视觉语言模型（VLM）先验，可以生成具有准确关节参数的高质量铰接对象",
-  "prior": "前人通常使用模板网格或多图像来分割部分，或者直接使用关节图作为结构先验",
-  "gap": "前人方法依赖于模板网格或需要多个图像进行可靠分割，无法保证关节级一致性",
+  "task": "部分级关节物体重建",
+  "what": "SPARK 从单张RGB图像出发，利用VLM提取粗略URDF参数并生成部分级参考图像，再通过扩散变换器合成一致的部件与整体形状",
+  "claim": "作者认为，关节结构的运动一致性应由语义理解驱动而非仅依赖外观分割，真正的瓶颈在于忽略运动结构的语义建模",
+  "prior": "前人方法要么依赖模板网格或多状态图像进行分割，要么需要显式输入关节参数，导致生成的物体缺乏运动一致性",
+  "gap": "现有方法因仅基于外观分割部件，忽视了运动结构的语义约束，导致生成的关节物体在运动上不一致，无法用于仿真和交互",
   "kind": "新方法",
-  "hook": "从单张图像生成物理一致的关节级铰接对象",
+  "hook": "用语义理解驱动运动结构，而非外观分割",
   "how": [
    {
-    "h": "VLM引导解析",
-    "d": "生成粗略关节参数u，部分参考图像r_k和预测开放状态图像I_open"
+    "h": "VLM解析阶段",
+    "d": "利用视觉语言模型对输入图像进行解析，输出粗略的URDF参数、每个部件的参考图像以及开放状态下的预测图像"
    },
    {
-    "h": "扩散变换器",
-    "d": "使用部分图像指导和预测结构图进行一致多部分合成"
+    "h": "扩散生成阶段",
+    "d": "将部分图像引导和结构图输入扩散变换器，联合生成具有几何一致性的多部件形状和完整物体结构"
    },
    {
-    "h": "不同步优化",
-    "d": "在VLM引导监督下优化关节参数"
+    "h": "参数优化阶段",
+    "d": "采用可微前向运动学模块，在VLM生成的开放状态监督下，对关节参数进行连续优化，同时通过VLM重预测策略对离散属性进行细化"
    }
   ],
   "proof": [
    {
-    "h": "PartCrafter",
-    "d": "在严格阈值下（F-Score@0.1）显著优于其他方法，表明更精细的几何恢复能力"
+    "h": "Tab.1",
+    "d": "在F-Score@0.1严格阈值下，SPARK显著优于PartCrafter和OmniPart，表明其在细粒度几何恢复上更准确"
    },
    {
-    "h": "OmniPart",
-    "d": "在宽松阈值下（F-Score@0.5）与PartCrafter相当，但在严格阈值下（F-Score@0.1）显著优于其他方法，表明更精细的几何恢复能力"
+    "h": "Tab.2",
+    "d": "在URDF参数估计上，SPARK在多个指标上优于URDFormer，说明其对关节类型、轴线、原点和限值的估计更精确"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Articulated objects are ubiquitous in everyday environments, and scalable creation of high-fidelity, interactable 3D assets is becoming increasingly important for embodied AI, robotics, and scene reconstruction. However, building articulated 3D models remains labor-intensive, often requiring manual labeling and expert modeling of part objects. With the advance of powerful generative models, it is now possible to synthesize high-quality 3D assets directly from images or text prompts. However, the generated shapes are typically fused, making them difficult to reuse for downstream manipulation, animation, and simulation. Recent progress in part-level generation enables the synthesis of semantically meaningful 3D parts, supporting fine-grained editing and control. Yet, despite strong geometric quality, these models often lack kinematic consistency because their part segmentation is driven purely by appearance, ignoring the underlying motion structure.",

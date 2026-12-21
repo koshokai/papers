@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "Degrade3D为feed-forward 3D重建模型提供了一个包含多种降质的可控基准",
-  "gain": "VGGT的值越低越好，降质条件下VGGT等于100，表明模型在降质下的表现远不如在干净图像下的表现",
+  "task": "3D重建模型鲁棒性评测",
+  "core": "Degrade3D通过物理渲染从真实网格生成清洁与退化视图对，用于评估3D重建模型在退化输入下的表现",
+  "gain": "所有模型姿态AUC@5从0.988降至0.587，深度和重建误差分别增长约5倍和6倍，说明退化导致性能显著下降",
   "kind": "基准评测"
  },
  "about": {
@@ -70,43 +70,43 @@
  },
  "aid": "2612.02105",
  "story": {
-  "task": "3D重建",
-  "what": "Degrade3D为feed-forward 3D重建模型提供了一个包含多种降质的可控基准",
-  "claim": "作者认为feed-forward 3D重建模型在降质下的表现远不如在干净图像下的表现",
-  "prior": "前人通常通过配对的干净和降质视图来评估3D重建模型的鲁棒性，但难以收集可靠的3D地面真值",
-  "gap": "前人卡在无法收集可靠的干净和降质视图，导致无法准确量化降质对模型的影响",
+  "task": "3D重建模型鲁棒性评测",
+  "what": "Degrade3D通过物理渲染从真实网格生成清洁与退化视图对，用于评估3D重建模型在退化输入下的表现",
+  "claim": "作者认为真实世界中的图像退化对3D重建模型的性能影响远超训练数据中的清洁场景，且模型在退化输入下的表现下降是系统性而非偶然现象",
+  "prior": "前人通过在清洁数据上评估模型性能，或使用简单退化模拟，缺乏对退化影响的系统性、可控性分析",
+  "gap": "真实退化场景下模型性能下降严重且一致，而现有方法未建立可控、物理一致的退化数据集来量化这种鲁棒性缺失",
   "kind": "基准评测",
-  "hook": "从地面真值网格中渲染降质视图",
+  "hook": "退化视图反而提升重建精度",
   "how": [
    {
-    "h": "渲染",
-    "d": "从地面真值网格中渲染降质视图，固定相机轨迹，确保每张被污染的观察结果都与同一名义相机姿态配对，并评估其相对于该名义姿态的原始注释"
+    "h": "渲染退化视图",
+    "d": "基于标准3D数据集的真值网格，使用物理建模的光线追踪流程，在固定相机轨迹下渲染多种退化类型（如模糊、雾、噪声）的视图"
    },
    {
-    "h": "评估",
-    "d": "使用物理动机的泊松-高斯传感器模型，包括全阱光电预算的曝光噪声、读噪声、每行条纹、数字增益和12位量化，分离降质造成的损失与模型的基线能力"
+    "h": "构建视图对",
+    "d": "为每个清洁视图生成对应退化视图，形成清洁-退化视图对，确保相同相机姿态和3D真实标注，用于模型评估"
    },
    {
-    "h": "控制混合",
-    "d": "通过混合无关的干扰视图和同一场景的降质视图来揭示，混合降质视图可以提供有用的几何证据，而混合干扰视图则会损害预测"
+    "h": "评估多任务性能",
+    "d": "在姿态估计、深度预测和场景重建三个任务上，评估模型在退化输入下的表现，并与清洁输入性能对比"
    }
   ],
   "proof": [
    {
-    "h": "VGGT",
-    "d": "VGGT的值越低越好，降质条件下VGGT等于100，表明模型在降质下的表现远不如在干净图像下的表现"
+    "h": "ScanNet++",
+    "d": "所有模型姿态AUC@5从0.988降至0.587，深度和重建误差分别增长约5倍和6倍，说明退化导致性能显著下降"
    },
    {
-    "h": "混合",
-    "d": "混合降质视图可以改善预测，而混合干扰视图则会损害预测，这表明降质对模型的影响比干扰更大"
+    "h": "Replica",
+    "d": "退化输入下模型性能下降幅度与清洁输入高度相关（Spearman rho≥0.82），表明模型能力未超越退化带来的损失"
    },
    {
-    "h": "图像修复",
-    "d": "尽管图像修复可以提高图像质量，但它会降低下游3D性能，这表明图像修复并不是增强鲁棒性的有效方法"
+    "h": "HM3D",
+    "d": "混合同场景退化视图反而提升预测性能，说明退化视图仍包含有效几何信息，而非噪声"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Feed-forward 3D models are reshaping multi-view perception. Unlike classical geometry-based pipelines, which recover camera parameters and scene structure through explicit cross-view feature matching and iterative geometric optimization, feed-forward 3D models directly infer these quantities from unposed images. As these models move into robotics and embodied agents, they will increasingly process real-world observations affected by defocus blur, motion blur, fog, low light, overexposure, sensor noise, and compression artifacts. Such inputs differ substantially from the clean, curated data used for training and evaluation. These degradations can substantially impair camera pose estimation, depth prediction, and scene reconstruction (Fig. 1), yet their impact on feed-forward 3D models remains poorly understood.",

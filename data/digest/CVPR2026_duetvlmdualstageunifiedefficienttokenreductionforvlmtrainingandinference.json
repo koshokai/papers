@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型压缩",
-  "core": "DUET-VLM框架，联合优化视觉冗余去除和上下文适应",
-  "gain": "67%减少令牌时，保持99%准确率，89%减少时仍保持97%",
+  "task": "视觉语言模型token压缩",
+  "core": "DUET-VLM将视觉编码器输出的冗余视觉token压缩为保留语义的信息token，并在语言骨干网络中逐层根据文本上下文指导删除低信息量的视觉token，实现训练与推理中的协同压缩",
+  "gain": "在67%和89%的token减少下，保持99.7%和97.6%的准确率",
   "kind": "新方法"
  },
  "about": {
@@ -79,35 +79,39 @@
  },
  "aid": "2602.18846",
  "story": {
-  "task": "视觉语言模型压缩",
-  "what": "DUET-VLM框架，联合优化视觉冗余去除和上下文适应",
-  "claim": "作者认为DUET-VLM能高效且准确地压缩视觉语言模型",
-  "prior": "现有方法要么合并冗余视觉令牌，要么逐步在语言骨干中删除视觉令牌，通常以牺牲准确性换取速度",
-  "gap": "前人方法要么无法有效减少冗余视觉令牌，要么在减少冗余时牺牲了模型的准确性",
+  "task": "视觉语言模型token压缩",
+  "what": "DUET-VLM将视觉编码器输出的冗余视觉token压缩为保留语义的信息token，并在语言骨干网络中逐层根据文本上下文指导删除低信息量的视觉token，实现训练与推理中的协同压缩",
+  "claim": "作者认为视觉与语言模态中的冗余既存在于空间结构中，也存在于多模态融合的上下文过程中，二者需协同优化以维持语义一致性",
+  "prior": "前人采用VisionZip或PyramidDrop等方法分别对视觉token进行压缩，或在语言骨干中逐层丢弃token，但缺乏视觉与语言模态间的协同优化",
+  "gap": "单一方向的压缩方法无法保证多模态对齐，导致语义丢失；前人未建立视觉与语言上下文之间的动态交互机制来共同适应token减少",
   "kind": "新方法",
-  "hook": "端到端训练DUET-VLM",
+  "hook": "视觉与语言双向协同压缩",
   "how": [
    {
-    "h": "VisionZip",
-    "d": "视觉令牌减少，保留主要和上下文令牌"
+    "h": "视觉冗余压缩",
+    "d": "通过局部聚类聚合方法，将视觉编码器输出的冗余视觉token聚合成主导token和上下文token，保留关键空间结构与语义信息"
    },
    {
-    "h": "PyramidDrop",
-    "d": "层次化文本引导的视觉令牌修剪，实验多种显著令牌选择方法"
+    "h": "文本引导剪枝",
+    "d": "在语言骨干网络中，基于文本上下文的显著性选择机制，逐层剪除低信息量的视觉token，实现动态、上下文感知的视觉token减少"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-1.5-7B",
-    "d": "67%减少令牌时，保持99%准确率，89%减少时仍保持97%"
+    "d": "在67%和89%的token减少下，保持99.7%和97.6%的准确率，优于PyramidDrop和VisionZip等方法，说明协同压缩有效保留了语义"
    },
    {
     "h": "Video-LLaVA-7B",
-    "d": "53.1%令牌减少，97.6%准确率，极端89.4%设置下仍保持100%"
+    "d": "在93.4%的极端压缩下仍保持97.6%准确率，且实现53.1%的token减少，证明方法在高压缩场景下仍具备鲁棒性"
+   },
+   {
+    "h": "多基准测试",
+    "d": "在5个基准上均取得最高平均性能，准确率维持在98%以上，表明方法具有跨场景的通用性和稳定性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In the realm of multimodal intelligence, an image is worth a thousand words but also thousands of tokens. Each image encodes colors, textures, and spatial cues that enrich linguistic reasoning, yet this expressivity burdens vision-language models (VLMs) with an overwhelming number of visual tokens. For instance, LLaVA-1.5 processes 576 visual tokens per image, while LLaVA-NeXT at 672×672 resolution expands this to over 2,800 tokens—orders of magnitude higher than the accompanying text. Unlike text, whose token count grows linearly, visual tokens scale quadratically with image resolution ( H×W), compounding the already quadratic attention cost and making large vision-language models (LVLMs) both memory- and latency-bound.",

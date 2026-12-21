@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "专家跳过",
-  "core": "ProSE框架，通过探查层间重建误差来指导语义导向的专家跳过",
-  "gain": "在83%跳过率下，ProSE保持96%性能，优于MoDES和其它基准",
-  "kind": "分析研究"
+  "core": "ProSE 通过探查分层重建误差，为视觉和文本token构建语义感知掩码，动态校准各层模态特定的跳过阈值，使跳过后的专家集合保持表示一致性",
+  "gain": "在83%专家跳过下保持超过96%性能，说明在高跳过率下仍能维持语义一致性",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address that, we propose ProSE, a training-free, semantic-guided expert skipping framework that probes layer-wise reconstruction error to promote representation consistency compared with default activation."
@@ -88,38 +88,42 @@
  "aid": "2611.20885",
  "story": {
   "task": "专家跳过",
-  "what": "ProSE框架，通过探查层间重建误差来指导语义导向的专家跳过",
-  "claim": "作者认为，通过探查层间重建误差，可以指导语义导向的专家跳过，以保持表示一致性",
-  "prior": "现有方法通常基于目标跳过比率或最终输出差异来校准阈值，忽略了跳过过程中累积的误差以及不同标记的语义重要性",
-  "gap": "现有方法未能有效探查层间重建误差，导致语义一致性下降和中间层的语义漂移",
-  "kind": "分析研究",
-  "hook": "通过探查层间重建误差，指导语义导向的专家跳过，保持表示一致性",
+  "what": "ProSE 通过探查分层重建误差，为视觉和文本token构建语义感知掩码，动态校准各层模态特定的跳过阈值，使跳过后的专家集合保持表示一致性",
+  "claim": "作者认为，专家跳过中的性能损失源于中间层语义漂移的累积，而关键token的语义重要性应被显式建模以约束跳过行为",
+  "prior": "NAEE和DiEP基于目标跳过率或输出差异设定阈值，MoDES采用两阶段策略通过输出差异校准全局阈值，但存在中间跳过行为与输出差异不匹配、语义漂移累积的问题",
+  "gap": "前人方法忽视了跳过操作在层间积累的语义漂移，且未考虑不同token的语义重要性差异，导致跳过后表示不一致和性能下降",
+  "kind": "新方法",
+  "hook": "语义关键token驱动跳过，而非输出差异",
   "how": [
    {
-    "h": "构建语义标记",
-    "d": "基于跨模态相关性构建语义标记，确保校准主要集中在关键标记上"
+    "h": "构建语义掩码",
+    "d": "基于跨模态相关性构建查询感知的语义掩码，识别视觉token中具有显著语义贡献的token，确保阈值校准聚焦于关键信息"
    },
    {
-    "h": "选择专家集",
-    "d": "应用层间阈值到路由权重，为视觉和文本标记设置模态特定阈值"
+    "h": "设定分层阈值",
+    "d": "为视觉和文本token分别设定层间跳过阈值，依据模态特性调整，避免统一阈值导致重要token被误跳过"
    },
    {
-    "h": "优化阈值",
-    "d": "通过层间优化来最小化语义标记下的重建误差"
+    "h": "优化重建误差",
+    "d": "在每个层上最小化掩码内关键token的重建误差，通过优化过程确定最优跳过阈值，保证跳过后表示一致性"
    }
   ],
   "proof": [
    {
-    "h": "Kimilvl-A3B-Inst",
-    "d": "在83%跳过率下，ProSE保持96%性能，优于MoDES和其它基准"
+    "h": "KimiVL-A3B-Inst",
+    "d": "在83%专家跳过下保持超过96%性能，说明在高跳过率下仍能维持语义一致性"
    },
    {
-    "h": "Tab. 2",
-    "d": "在不同设置下，ProSE均优于MoDES，性能提升显著"
+    "h": "Tab.2",
+    "d": "在多个设置下优于MoDES和其他基线，表明其在不同跳过率下均具有更强的性能稳定性"
+   },
+   {
+    "h": "Tab.3",
+    "d": "在不同跳过率下持续优于MoDES，证明其对层间语义漂移的抑制能力更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Mixture-of-Experts Multimodal Large Language Models (MoE-MLLMs) scale model capacity while controlling computation through sparse expert activation. For each token, a router selects the Top-K experts and aggregates their outputs according to routing weights. However, redundancy remains among these activated experts. Intuitively, when a token’s routing weights are concentrated on a few experts, retaining only those experts may suffice, suggesting opportunities to reduce expert computation further. Expert skipping exploits this redundancy by selectively bypassing low-contribution experts and preserving model performance. The central challenge is to determine which experts to skip under a given computational budget while minimizing performance degradation.",

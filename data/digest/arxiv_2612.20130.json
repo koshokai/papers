@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型幻觉缓解",
-  "core": "SPIRO框架，利用内部探针生成局部奖励信号，用于强化学习微调",
-  "gain": "在五个模型上平均减少37.14%的幻觉，MSCOCO上平均减少32.23%的幻觉",
+  "task": "缓解视觉语言模型幻觉",
+  "core": "SPIRO 利用冻结基础模型的激活训练轻量级探针，将探针输出作为 token 区间奖励，通过 GRPO 进行强化学习微调，使模型生成更符合图像内容的描述",
+  "gain": "平均减少幻觉 37.14%，显著优于传统方法，说明探针能有效识别并抑制局部幻觉",
   "kind": "新方法"
  },
  "about": {
@@ -70,39 +70,43 @@
  },
  "aid": "2612.20130",
  "story": {
-  "task": "视觉语言模型幻觉缓解",
-  "what": "SPIRO框架，利用内部探针生成局部奖励信号，用于强化学习微调",
-  "claim": "作者认为探针奖励能有效减少视觉语言模型的幻觉",
-  "prior": "现有方法依赖外部奖励信号，如LLM裁判、物体检测器或人类标注",
-  "gap": "现有方法依赖外部奖励信号，无法实现局部奖励，导致泛化能力差",
+  "task": "缓解视觉语言模型幻觉",
+  "what": "SPIRO 利用冻结基础模型的激活训练轻量级探针，将探针输出作为 token 区间奖励，通过 GRPO 进行强化学习微调，使模型生成更符合图像内容的描述",
+  "claim": "作者认为幻觉是局部错误而非整体响应的失真，外部奖励信号因粗粒度和泛化能力差而无法准确捕捉这种局部性错误",
+  "prior": "前人依赖 LLM 判决、物体检测器或人工标注等外部信号作为奖励，对整个响应打分，忽略了幻觉通常仅出现在特定 token 区间",
+  "gap": "外部奖励信号是全局评分，无法识别幻觉的局部性，导致无法精准惩罚错误内容，SPIRO 通过内部激活探针实现对局部错误的精准检测与反馈",
   "kind": "新方法",
-  "hook": "探针奖励能有效减少视觉语言模型的幻觉",
+  "hook": "用内部探针替代外部奖励",
   "how": [
    {
     "h": "训练探针",
-    "d": "训练三个跨度级别的探针在冻结基础模型的隐藏状态上"
+    "d": "在冻结基础模型的隐藏状态上训练三个 span-level 探针，用于识别物体提及是否真实存在"
    },
    {
-    "h": "生成奖励",
-    "d": "将探针输出结合成一个评分每个五个词跨度的奖励，提高对象提及的评分，降低幻觉提及的评分，最后求和得到一个句子的奖励"
+    "h": "构建区间奖励",
+    "d": "将探针对每个五 token 区间的输出组合成奖励，提升可能存在的物体提及分数，降低疑似幻觉的 token 区间分数"
    },
    {
-    "h": "强化学习优化",
-    "d": "使用GRPO优化策略，每个样本句子仅与相同图像的同伴滚轮评估"
+    "h": "GRPO 微调",
+    "d": "使用 Group Relative Policy Optimization 方法，仅基于同图像下长度匹配的采样响应进行相对比较，优化生成策略"
    }
   ],
   "proof": [
    {
     "h": "MSCOCO",
-    "d": "在五个模型上平均减少37.14%的幻觉，MSCOCO上平均减少32.23%的幻觉"
+    "d": "平均减少幻觉 37.14%，显著优于传统方法，说明探针能有效识别并抑制局部幻觉"
    },
    {
     "h": "DOCCI",
-    "d": "在DOCCI上平均减少32.23%的幻觉，DOCCI上平均减少42.59%的幻觉"
+    "d": "在分布外图像上平均减少幻觉 32.23%，证明方法具备良好的泛化能力"
+   },
+   {
+    "h": "Open Images",
+    "d": "使用 COCO 训练的探针在 Open Images 上减少幻觉 41.14%，表明探针可跨数据集迁移并保持有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "While large vision-language models (VLMs) excel at producing fluent and detailed image descriptions, they frequently suffer from hallucinations (e.g., fabricating objects, attributes, and relations) that lack any grounding in the visual input (see Fig. 1). Additionally, VLMs typically assert these hallucinations with the same high confidence as factual content. This overconfidence obfuscates errors for both developers and end-users, restricting the reliable deployment of VLMs in applications where strict visual grounding is critical.",

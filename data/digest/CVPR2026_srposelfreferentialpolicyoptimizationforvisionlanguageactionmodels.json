@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操作",
-  "core": "SRPO提出了一种新的强化学习框架，用于解决视觉语言动作模型的演示偏差问题",
-  "gain": "从监督基线48.9%成功率提升到99.2%，200步RL步骤内，相对提升103%",
+  "task": "视觉-语言-动作强化学习",
+  "core": "SRPO利用模型自身生成的成功轨迹作为失败尝试的进展参考，通过潜世界表示衡量行为进度，将失败轨迹中的信息转化为可学习的奖励信号",
+  "gain": "在LIBERO基准上，SRPO从48.9%的成功率提升至99.2%，仅用200个RL步，相对提升103%",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,43 @@
  },
  "aid": "2511.15605",
  "story": {
-  "task": "机器人操作",
-  "what": "SRPO提出了一种新的强化学习框架，用于解决视觉语言动作模型的演示偏差问题",
-  "claim": "作者认为SRPO通过利用模型自身成功的轨迹，可以有效解决奖励稀疏性问题",
-  "prior": "当前的VLA-RL方法，如基于群体优化的方法，受限于奖励信号的稀疏性",
-  "gap": "前人方法依赖于外部演示或手动奖励工程，无法充分利用失败轨迹中的信息",
+  "task": "视觉-语言-动作强化学习",
+  "what": "SRPO利用模型自身生成的成功轨迹作为失败尝试的进展参考，通过潜世界表示衡量行为进度，将失败轨迹中的信息转化为可学习的奖励信号",
+  "claim": "作者认为，失败轨迹中蕴含的进展信息被严重浪费，真正需要的是模型自身对任务进展的可量化感知，而非依赖外部演示或人工设计的奖励",
+  "prior": "前人采用组优化方法如GRPO，依赖二值成功奖励，或通过专家演示和手工定义的中间里程碑提供过程监督，导致信息利用率低且难以扩展",
+  "gap": "现有方法因依赖二值奖励或人工设计的中间目标，无法有效利用失败轨迹中的进展信息，且在缺乏专家演示的情况下难以实现自主学习",
   "kind": "新方法",
-  "hook": "",
+  "hook": "失败也计分，自己当裁判",
   "how": [
    {
-    "h": "生成轨迹",
-    "d": "模型在当前训练批次内生成成功轨迹，作为自我参考"
+    "h": "获取轨迹",
+    "d": "在当前训练批次中，模型根据目标描述生成一系列动作轨迹，包括成功与失败的完整序列，作为后续奖励计算的参考数据"
    },
    {
-    "h": "自参考奖励",
-    "d": "为失败尝试分配进度奖励，利用模型成功轨迹"
+    "h": "构建潜世界表示",
+    "d": "利用世界模型的潜空间编码，提取每个状态的压缩表征，这些表示能跨环境稳定捕捉行为进展模式，避免依赖像素或特定领域微调"
    },
    {
-    "h": "世界表示",
-    "d": "使用世界模型的压缩、可转移编码作为行为进展的衡量标准"
+    "h": "计算进展奖励",
+    "d": "对失败轨迹，根据其潜空间表示与成功轨迹的相似性，动态计算任务完成度，生成连续的、过程性的奖励信号，而非仅二值反馈"
    }
   ],
   "proof": [
    {
-    "h": "LIBERO基准",
-    "d": "从监督基线48.9%成功率提升到99.2%，200步RL步骤内，相对提升103%"
+    "h": "LIBERO",
+    "d": "在LIBERO基准上，SRPO从48.9%的成功率提升至99.2%，仅用200个RL步，相对提升103%，证明其在无额外监督下显著提升任务完成率"
    },
    {
     "h": "LIBERO-Plus",
-    "d": "在LIBERO-Plus上实现167%性能提升，显示了SRPO的鲁棒性"
+    "d": "在LIBERO-Plus上性能提升167%，说明其在更复杂、更具挑战性的场景中仍保持鲁棒性，验证了潜世界表示的泛化能力"
+   },
+   {
+    "h": "对比实验",
+    "d": "在多个任务维度上，SRPO优于基于像素的编码方法和传统视频编码方法，说明潜世界表示能更准确评估任务进展"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models (Zitkovich et al., 2023; Team et al., 2024; Kim et al., 2024; Black et al.,) have demonstrated remarkable capabilities in robotic manipulation by leveraging large-scale pre-trained vision-language models. However, existing VLA systems rely heavily on expert demonstrations and tend to overfit small downstream datasets, resulting in a strong demonstration bias that prevents them from surpassing human performance (Fei et al., 2025a; Zhang et al., 2025). To address such limitations, many recent studies have shown that reinforcement learning (RL) is an effective post-training strategy that can substantially improve VLA performance, both in-distribution and out-of-distribution (Guo et al., 2025b; Liu et al., 2025; Lu et al., 2025). Among RL methods, group-based optimization approaches such as GRPO (Shao et al., 2024) have become particularly attractive, providing a simple yet highly effective learning paradigm for VLA fine-tuning (Li et al., 2025; Zang et al., 2025; Tan et al., 2025).",

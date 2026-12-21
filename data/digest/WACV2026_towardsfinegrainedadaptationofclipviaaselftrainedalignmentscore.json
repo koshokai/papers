@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分类",
-  "core": "新的方法FAIR，用于在无监督适应下提升CLIP模型在细粒度分类任务上的性能",
-  "gain": "在EuroSAT数据集上，FAIR比CLIP、CuPL和WC分别提高了11.45%、9.89%和10.96%的准确率",
+  "task": "细粒度无监督适应",
+  "core": "FAIR通过类描述锚点动态对齐局部图像特征与语言嵌入，构建了可学习的对齐分数，使伪标签更具备类间区分能力",
+  "gain": "在EuroSAT上FAIR比LaFTer提升9.82%，比ReCLIP提升5.67%",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,43 @@
  },
  "aid": "2507.09615",
  "story": {
-  "task": "图像分类",
-  "what": "新的方法FAIR，用于在无监督适应下提升CLIP模型在细粒度分类任务上的性能",
-  "claim": "作者认为，通过动态调整局部图像特征与描述性文本嵌入之间的对齐分数，可以显著提高CLIP在细粒度分类任务上的性能",
-  "prior": "现有方法要么依赖于固定的对齐分数，可能无法捕捉到细微的类别区别，要么依赖于计算成本高昂的伪标签策略，限制了可扩展性",
-  "gap": "CLIP在细粒度分类任务上依赖于全局图像特征和通用提示，无法捕捉到细粒度类别之间的微妙视觉差异，导致性能下降",
+  "task": "细粒度无监督适应",
+  "what": "FAIR通过类描述锚点动态对齐局部图像特征与语言嵌入，构建了可学习的对齐分数，使伪标签更具备类间区分能力",
+  "claim": "作者认为细粒度分类的关键瓶颈在于全局特征与泛化提示无法捕捉细微视觉差异，真正需要的是对局部图像与描述性语言的动态交互建模",
+  "prior": "LaFTer利用LLM生成描述，通过分类器冻结生成伪标签，但依赖固定对齐机制，难以应对类间模糊情况",
+  "gap": "前人方法因使用固定对齐分数或静态提示，无法适应视觉相似类别的细微差异，导致伪标签不准确，尤其在存在类间混淆时表现不佳",
   "kind": "新方法",
-  "hook": "",
+  "hook": "动态对齐胜过固定提示",
   "how": [
    {
-    "h": "局部特征对齐",
-    "d": "通过类描述锚点（CDA）动态调整局部图像特征与描述性文本嵌入之间的对齐分数"
+    "h": "构建类描述锚点",
+    "d": "为每个类别设计描述性锚点（CDA），作为语言描述的参考，用于引导局部图像特征与文本嵌入的对齐"
    },
    {
-    "h": "伪标签生成",
-    "d": "利用动态调整的对齐分数生成伪标签，以改进自我训练"
+    "h": "学习对齐分数",
+    "d": "基于CDA建立可学习的对齐分数（LAS），将类描述锚点作为自适应分类器，动态评估图像与文本的匹配程度"
    },
    {
-    "h": "权重调整",
-    "d": "引入一种自训练加权机制，以在存在类别混淆的情况下改进伪标签"
+    "h": "设计自训练加权机制",
+    "d": "在存在类间模糊时，根据对齐分数的置信度调整伪标签权重，降低不确定类别的影响，提升训练稳定性"
    }
   ],
   "proof": [
    {
     "h": "EuroSAT",
-    "d": "在EuroSAT数据集上，FAIR比CLIP、CuPL和WC分别提高了11.45%、9.89%和10.96%的准确率"
+    "d": "在EuroSAT上FAIR比LaFTer提升9.82%，比ReCLIP提升5.67%，说明动态对齐显著改善了视觉相似类别的区分能力"
    },
    {
-    "h": "所有数据集",
-    "d": "在所有13个数据集上，FAIR比CLIP、CuPL和WC分别提高了11.45%、9.89%和10.96%的准确率"
+    "h": "CUB-200-2011",
+    "d": "在CUB-200-2011上FAIR比UPL提升11.69%，表明对局部特征与语言描述的交互建模有效缓解了类间混淆"
+   },
+   {
+    "h": "13数据集平均",
+    "d": "在13个细粒度数据集上整体性能提升2.78%，且优于所有SOTA方法，验证了FAIR在泛化能力上的优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large pretrained vision-language models (VLMs), such as CLIP, have demonstrated remarkable zero-shot capabilities by learning joint visual and textual representations through contrastive training on large-scale image–text pairs. This breakthrough has led to CLIP’s widespread application across multiple computer vision tasks, including image classification, object detection, and semantic segmentation, all without task-specific supervision. However, adapting CLIP to fine-grained classification tasks, where visually similar classes must be distinguished, remains a significant challenge. In such tasks, CLIP’s reliance on global image features and generic prompts (e.g., “a photo of a {CLASS},”) often fails to capture the subtle visual cues necessary to separate fine-grained categories. This leads to degraded performance on datasets such as EuroSAT, where different classes may share highly overlapping visual characteristics (see Fig. 1: ZS CLIP). At the same time, acquiring labeled training data for these domains can be costly or infeasible. However, state-of-the-art (SOTA) methods often assume access to a set of target-domain class names, even in the absence of labeled images.",

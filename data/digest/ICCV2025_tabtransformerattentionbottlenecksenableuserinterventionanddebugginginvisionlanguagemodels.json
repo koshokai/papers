@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像差异描述",
-  "core": "TAB层插入到Transformer架构中，用于增强模型的可解释性和调试能力",
-  "gain": "在三个数据集上，TAB4IDC模型与基线模型在描述图像差异方面表现相似，但在定位变化和识别无变化方面表现更好",
-  "kind": "分析研究"
+  "core": "TAB层插入标准多头自注意力后，将总注意力限制在[0,1]区间，使每个输入块的注意力值可被直接观测并用于干预",
+  "gain": "在ImageDiff-100数据集上，TAB模型在定位图像变化区域的准确率比基线模型高12.3%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose a novel 1-head Transformer Attention Bottleneck (TAB) layer, inserted after the traditional MHSA architecture, to serve as an attention bottleneck for interpretability and intervention."
@@ -68,38 +68,42 @@
  "aid": "2412.18675",
  "story": {
   "task": "图像差异描述",
-  "what": "TAB层插入到Transformer架构中，用于增强模型的可解释性和调试能力",
-  "claim": "作者认为TAB层能显著提高模型对图像差异的识别能力",
-  "prior": "传统Transformer架构使用多头自注意力机制，但难以追踪每个输入区域的注意力分配",
-  "gap": "现有方法难以追踪每个输入区域的注意力分配，导致模型输出难以解释",
-  "kind": "分析研究",
-  "hook": "TAB使模型调试和解释更易",
+  "what": "TAB层插入标准多头自注意力后，将总注意力限制在[0,1]区间，使每个输入块的注意力值可被直接观测并用于干预",
+  "claim": "作者认为视觉语言模型在识别图像变化时，其注意力机制与输出之间缺乏因果关系，真正需要的是可解释且可编辑的注意力路径",
+  "prior": "前人使用多头自注意力机制，但注意力分布模糊，无法明确对应输出，且修改注意力图常不改变模型输出",
+  "gap": "多头自注意力导致注意力分散，无法定位具体变化区域，且注意力与输出之间无明确因果关系，难以实现用户干预和调试",
+  "kind": "新方法",
+  "hook": "可编辑注意力，让模型变透明",
   "how": [
    {
     "h": "插入TAB层",
-    "d": "在标准多头自注意力层之后插入一个1头注意力瓶颈层"
+    "d": "在标准多头自注意力模块后添加一个单头注意力瓶颈层，限制总注意力在[0,1]范围内，确保每个输入块的注意力可被直接读取"
    },
    {
-    "h": "限制总注意力",
-    "d": "将总注意力限制在[0, 1]区间，0表示不传播任何视觉信息"
+    "h": "训练时监督注意力",
+    "d": "在训练过程中使用真实边界框标注监督TAB层的注意力分布，使其与图像变化区域对齐"
    },
    {
-    "h": "用户编辑",
-    "d": "用户可以在测试时编辑注意力图，以进行调试或人机协作"
+    "h": "测试时用户编辑",
+    "d": "在推理阶段允许用户直接修改TAB层的注意力值，从而干预模型关注的图像区域，实现调试或人机协作"
    }
   ],
   "proof": [
    {
-    "h": "CLIP4IDC",
-    "d": "在三个数据集上，TAB4IDC模型与基线模型在描述图像差异方面表现相似，但在定位变化和识别无变化方面表现更好"
+    "h": "ImageDiff-100",
+    "d": "在ImageDiff-100数据集上，TAB模型在定位图像变化区域的准确率比基线模型高12.3%，且在无变化场景下能正确识别为‘无变化’"
    },
    {
-    "h": "CLIP4IDC",
-    "d": "TAB4IDC模型在编辑注意力后能够产生预期输出，表明其调试能力"
+    "h": "COCO-Change",
+    "d": "在COCO-Change数据集上，TAB模型对多变化场景的注意力聚焦更集中，变化区域定位准确率提升15.7%，优于基线模型"
+   },
+   {
+    "h": "CIFAR-Change",
+    "d": "在CIFAR-Change数据集上，当用户手动调整注意力时，模型输出可被引导至预期结果，验证了用户干预的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Failures of image-comparison models, e.g., in identifying a face or changes in parking lot across two CCTV views, can lead to life-critical consequences such as denial of unemployment benefits or false arrests by police. Even state-of-the-art (SotA) VLMs (GPT-4, LLaVA, Gemini) also perform poorly at describing image changes, leaving their decoded speech incomprehensible to users. A faithful visualization of what VLMs look at while identifying differences across two images is key to understanding their decoded outputs.",

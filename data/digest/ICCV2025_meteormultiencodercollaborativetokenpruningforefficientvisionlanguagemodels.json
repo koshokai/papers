@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型",
-  "core": "METEOR提出了一种多编码器协作式视觉标记修剪框架，以减少多编码器视觉标记的冗余",
-  "gain": "在DocVQA上，METEOR减少了28%的视觉标记，而性能仅下降2.4%",
+  "task": "视觉语言模型中的多编码器token剪枝",
+  "core": "METEOR在编码、融合和解码阶段逐步消除多编码器间冗余视觉token，通过协同分配稀疏率和动态调整剪枝比例，将视觉token减少76%且仅损失0.3%性能",
+  "gain": "在DocVQA上比Mousi和Brave-X5分别提升2.4%、8.8%和28%",
   "kind": "新方法"
  },
  "about": {
@@ -86,35 +86,43 @@
  },
  "aid": "2507.20842",
  "story": {
-  "task": "视觉语言模型",
-  "what": "METEOR提出了一种多编码器协作式视觉标记修剪框架，以减少多编码器视觉标记的冗余",
-  "claim": "作者认为METEOR解决了多编码器视觉语言模型中冗余视觉标记的问题",
-  "prior": "前人通常通过直接将视觉标记与文本标记拼接来处理多模态信息，导致计算效率低下",
-  "gap": "前人方法忽略了文本提示提供的上下文，导致冗余视觉标记与用户指令无关",
+  "task": "视觉语言模型中的多编码器token剪枝",
+  "what": "METEOR在编码、融合和解码阶段逐步消除多编码器间冗余视觉token，通过协同分配稀疏率和动态调整剪枝比例，将视觉token减少76%且仅损失0.3%性能",
+  "claim": "作者认为视觉信息的冗余性在多编码器架构中是可被显式建模和协同消除的，而文本提示与视觉token之间的上下文关系是指导剪枝的关键依据",
+  "prior": "前人采用单编码器剪枝方法如FastV、Pdrop和SparseVLM，通过文本提示引导剪枝，但未考虑多编码器间的特征冗余；单编码器架构如CLIP在细粒度任务中表现不佳，多编码器方法因计算开销大而受限",
+  "gap": "现有方法在多编码器设置下缺乏对跨编码器视觉token冗余的协同建模，且未结合文本提示动态调整剪枝策略，导致效率与性能难以平衡",
   "kind": "新方法",
-  "hook": "首个成功实现多编码器多阶段修剪策略的高效多模态视觉语言模型",
+  "hook": "多编码器剪枝，效率与精度双赢",
   "how": [
    {
-    "h": "编码",
-    "d": "通过秩引导的协作标记分配策略，从每个编码器中丢弃冗余标记"
+    "h": "编码阶段协同分配",
+    "d": "利用特征图秩作为信息丰富度的数学度量，为每个编码器协同分配稀疏率，通过排名引导策略在各编码器内部筛选出关键视觉token"
    },
    {
-    "h": "融合",
-    "d": "通过合作修剪减少不同编码器之间的冗余标记"
+    "h": "融合阶段协同剪枝",
+    "d": "在多编码器特征融合阶段，识别并剪除跨编码器间信息重叠的冗余token，通过联合稀疏性约束实现特征去冗余"
    },
    {
-    "h": "解码",
-    "d": "通过动态调整的适应性标记修剪策略丢弃与文本提示无关的标记"
+    "h": "解码阶段自适应剪枝",
+    "d": "根据具体文本提示动态调整剪枝比例，通过分析视觉-文本注意力头选择最相关的注意力头，识别并移除无关视觉token"
    }
   ],
   "proof": [
    {
     "h": "DocVQA",
-    "d": "在DocVQA上，METEOR减少了28%的视觉标记，而性能仅下降2.4%"
+    "d": "在DocVQA上比Mousi和Brave-X5分别提升2.4%、8.8%和28%，说明剪枝策略在细粒度OCR任务中显著提升性能"
+   },
+   {
+    "h": "LLaVA-Next",
+    "d": "在10个基准上以少于10%的视觉token实现优于LLaVA-Next的性能，证明剪枝后模型在效率与效果间取得良好平衡"
+   },
+   {
+    "h": "DocVQA",
+    "d": "相比Pyramiddrop、TokenPacker和DeepStack-V，METEOR在该数据集上减少60%-80%视觉token，且在挑战性任务中表现更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advancements in large language models (LLMs) have significantly propelled the development of multi-modal LLMs (MLLMs), enabling promising applications that bring artificial intelligence into daily life. Typical MLLMs transform images into sequences of visual tokens, and then concatenate them with text tokens for LLMs. Subsequent works further enhance performance through high-resolution inputs and innovative transformer architectures. However, due to the inherently sparse nature of visual information compared to textual information, directly concatenating visual tokens causes significant computational inefficiency. To mitigate this inefficiency, prompt-agnostic methods reduce the number of visual tokens before feeding into LLMs for single-encoder MLLMs like LLaVA. Visual tokens are compressed by visual attention mechanisms, local pooling, and resamplers. However, these methods overlook the context provided by text prompts, resulting in redundant visual tokens irrelevant to user instructions. As a remedy, prompt-aware methods such as FastV, Pdrop and SparseVLM employ text prompts to guide the visual token pruning in LLMs.",

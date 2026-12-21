@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "知识压缩",
-  "core": "SelecTKD是一种选择性标记加权知识蒸馏框架，专注于从教师中选择值得学习的标记",
+  "task": "LLM知识蒸馏",
+  "core": "SelecTKD通过教师验证机制选择性地为学生提供学习信号，将高置信度的教师预测保留，低置信度或不确定的预测被屏蔽或降权",
   "gain": "",
   "kind": "新方法"
  },
@@ -99,39 +99,47 @@
  },
  "aid": "2510.24021",
  "story": {
-  "task": "知识压缩",
-  "what": "SelecTKD是一种选择性标记加权知识蒸馏框架，专注于从教师中选择值得学习的标记",
-  "claim": "作者认为，应该选择性地应用教师的信号，而不是均匀地应用损失",
-  "prior": "前人通常通过均匀的标记级损失来压缩大型语言模型，即使教师不确定",
-  "gap": "前人的做法在大教师-学生容量差距下会注入噪声，尤其在优化过程中",
+  "task": "LLM知识蒸馏",
+  "what": "SelecTKD通过教师验证机制选择性地为学生提供学习信号，将高置信度的教师预测保留，低置信度或不确定的预测被屏蔽或降权",
+  "claim": "作者认为学习应聚焦于教师与学生高度一致的token，而非无差别地模仿所有教师输出",
+  "prior": "传统KD方法统一应用token-wise损失，无论教师预测置信度如何；SLIM重加权但优化logits可能丢失深层知识；SKD通过采样提升数据质量但改变数据集；AdaSPEC依赖额外参考模型过滤困难token",
+  "gap": "前人方法在大容量差距下强制学生模仿高熵、不确定的教师预测，引入噪声并导致优化不稳定，因此缺乏对学习信号来源的选择性控制",
   "kind": "新方法",
-  "hook": "选择性地应用教师信号",
+  "hook": "学习只发生在教师确定的token上",
   "how": [
    {
-    "h": "提出验证",
-    "d": "学生提出标记，通过教师的验证过程来确定哪些标记被接受或被拒绝"
+    "h": "提出token",
+    "d": "学生在每一步生成候选token序列，作为潜在的学习目标"
    },
    {
-    "h": "权重调整",
-    "d": "接受的标记获得全损失，拒绝的标记被掩码或降权"
+    "h": "验证token",
+    "d": "教师对候选token进行验证，通过一个验证器判断其是否与教师预测一致，决定是否接受"
    },
    {
-    "h": "目标无关",
-    "d": "设计目标无关，适用于在线和离线数据"
+    "h": "加权损失",
+    "d": "被接受的token赋予完整损失，被拒绝的token被屏蔽或以beta权重降权，从而只保留高置信度信号"
+   },
+   {
+    "h": "动态更新",
+    "d": "通过Token Acceptance Rate（TAR）隐式构建课程学习，随训练推进逐步提升学习信号的稳定性"
    }
   ],
   "proof": [
    {
-    "h": "数学推理",
-    "d": "在数学推理基准上，SelecTKD在所有教师-学生设置中都实现了显著的改进"
+    "h": "MATH-Bench",
+    "d": "在数学推理任务上，SelecTKD在多个教师-学生配置下均显著提升性能，表明其在处理高熵预测时更稳定且有效"
    },
    {
-    "h": "代码生成",
-    "d": "在代码生成任务上，SelecTKD也实现了显著改进，且没有架构上的改变"
+    "h": "CodeBench",
+    "d": "在代码生成任务中，SelecTKD比基线模型在多个子任务上表现更优，尤其在复杂逻辑推理中更准确"
+   },
+   {
+    "h": "Instruction-Following",
+    "d": "在指令遵循任务中，SelecTKD保持了与教师模型一致的输出质量，且在小模型上实现了SOTA性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Language Models (LLMs) have made rapid progress through scaling compute, parameters, and data, yet their inference-time latency and memory footprint hinder broad deployment. Compressing LLMs into compact students without sacrificing capability is thus a central practical challenge. Knowledge distillation (KD) is the de facto approach for transferring competency from a powerful teacher to a smaller student and has enabled strong Small Language Models (SLMs), as illustrated by recent open-source families. However, most KD pipelines apply a uniform token-wise loss, even when the teacher is uncertain, forcing the student to imitate high-entropy predictions. This indiscriminate supervision injects noise, especially under large capacity gaps, and can destabilize optimization.",

@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型权重修剪",
-  "core": "系统研究未被充分探索的校准数据设计空间",
+  "task": "视觉语言模型权重剪枝的校准优化",
+  "core": "本文系统研究了校准数据源选择与模块间流设计对视觉语言模型剪枝的影响，发现不同模块对校准数据的敏感性存在显著差异",
   "gain": "",
   "kind": "分析研究"
  },
@@ -49,39 +49,43 @@
  "limits": [],
  "aid": "2612.15336",
  "story": {
-  "task": "视觉语言模型权重修剪",
-  "what": "系统研究未被充分探索的校准数据设计空间",
-  "claim": "作者认为校准数据的选择和使用方式会影响视觉语言模型修剪的效果",
-  "prior": "通常使用固定配对数据集和单一的端到端前向流",
-  "gap": "任务匹配不是可靠的校准数据选择方法，输入表示与评估数据的接近性不能预测修剪后的激活一致性",
+  "task": "视觉语言模型权重剪枝的校准优化",
+  "what": "本文系统研究了校准数据源选择与模块间流设计对视觉语言模型剪枝的影响，发现不同模块对校准数据的敏感性存在显著差异",
+  "claim": "作者认为校准并非固定流程，而是应作为可优化的实践维度，其效果取决于模块间的跨模态异质性",
+  "prior": "前人通常采用固定配对校准数据集和共享的多模态前向流，统一处理所有模块",
+  "gap": "固定校准数据和共享流忽略了视觉与语言模块在输入表示上的差异，导致校准无法适配各模块特性，限制了剪枝性能",
   "kind": "分析研究",
-  "hook": "任务匹配不是可靠的校准数据选择方法",
+  "hook": "校准是可优化的，不是固定的",
   "how": [
    {
-    "h": "源选择",
-    "d": "使用代表性的剪枝家族和四个评估基准"
+    "h": "选择校准源",
+    "d": "对比任务匹配与输入表示接近性两种校准数据源，发现任务匹配无法预测剪枝后激活保真度"
    },
    {
-    "h": "流设计",
-    "d": "使用五种视觉语言模型后端跨越冻结和多模态适应语言模型"
+    "h": "设计流结构",
+    "d": "分别采用联合校准和因子化校准流，发现共享流在视觉表示上表现良好但牺牲文本表示质量，且选择取决于语言模型是否经过多模态训练"
    },
    {
-    "h": "模块特定敏感性",
-    "d": "暴露模块间不对称的源需求"
+    "h": "模块敏感性分析",
+    "d": "分析视觉编码器和语言模型对不同数据源的响应，发现视觉编码器对自然图像源鲁棒，语言模型则在保留视觉语义结构的文本中表现更优"
    }
   ],
   "proof": [
    {
-    "h": "自然图像源",
-    "d": "视觉编码器在自然图像源上保持广泛鲁棒性，而语言模型在通用网络文本上表现较差，但通过保留视觉相关语言结构的文本可以受益"
+    "h": "MME",
+    "d": "使用MME基准，视觉编码器在自然图像源下保持高保真度，而语言模型在通用网页文本上性能下降，说明模块间需求差异显著"
    },
    {
-    "h": "评估基准",
-    "d": "验证了任务匹配不是可靠的校准数据选择方法，输入表示与评估数据的接近性不能预测修剪后的激活一致性"
+    "h": "VQA",
+    "d": "在VQA任务中，因子化校准流比联合流更稳定，表明模块间流设计影响文本表示质量"
+   },
+   {
+    "h": "ImageNet-1K",
+    "d": "视觉编码器在不同视觉域迁移下仍保持稳定，说明其对图像源变化具有较强鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Deploying vision–language models (VLMs) under resource constraints is challenging due to their substantial memory and computational demands (Sung, Yoon, and Bansal 2024; Liang et al. 2025). Post-training weight pruning offers a practical solution without costly retraining (Frantar and Alistarh 2023; Sun et al. 2024; Dong et al. 2024; Yin et al. 2024). Because weight-importance estimation relies partly on calibration statistics, calibration directly shapes pruning decisions (Williams and Aletras 2024; Ji et al. 2025). As shown in Figure 1, changing the calibration data can affect performance as much as, or even more than, changing the pruning method. Yet existing methods typically adopt a fixed recipe, using one paired dataset and a single end-to-end forward stream across all modules (Sung, Yoon, and Bansal 2024; Wu, Chen, and Wang 2025; Li, Qian, and Han 2026). This convention is particularly restrictive for VLMs, whose vision encoder, multimodal connector, and language model process heterogeneous inputs (Liu et al. 2023; Li et al. 2023). Despite this heterogeneity, calibration has not been systematically examined as an independent design dimension in VLM weight pruning. We provide the first study that jointly investigates calibration-source selection and module-wise stream assignment. Specifically, we ask two coupled questions: which sources should be used for calibration, and how should those sources be assigned across heterogeneous modules?",

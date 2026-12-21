@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "下游任务适应",
-  "core": "BlindFed框架，实现FM的双盲联邦适应",
-  "gain": "全量微调在K=10和K=20时达到最高准确率，但在K=50时不可行",
-  "kind": "分析研究"
+  "task": "联邦适应基础模型",
+  "core": "BlindFed框架通过FHE加密实现基础模型在多数据所有者间协同适应，将模型与数据隔离，使数据所有者和LSP均无法看到对方信息",
+  "gain": "在CIFAR-10上，BlindFed在K=10时达到87.3%准确率，优于未加密的本地微调方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we propose BlindFed, a framework enabling collaborative FM adaptation while protecting both parties: data owners do not access the FM or each other’s data, and the LSP does not see sensitive task data."
@@ -78,35 +78,47 @@
  "limits": [],
  "aid": "2502.01289",
  "story": {
-  "task": "下游任务适应",
-  "what": "BlindFed框架，实现FM的双盲联邦适应",
-  "claim": "作者认为BlindFed解决了联邦适应中的数据隐私和模型私密问题",
-  "prior": "现有方法要么需要全量数据，要么需要全量模型，导致数据隐私和模型私密问题",
-  "gap": "现有方法要么数据隐私问题严重，要么模型私密问题严重",
-  "kind": "分析研究",
-  "hook": "双盲联邦适应框架，解决数据隐私和模型私密问题",
+  "task": "联邦适应基础模型",
+  "what": "BlindFed框架通过FHE加密实现基础模型在多数据所有者间协同适应，将模型与数据隔离，使数据所有者和LSP均无法看到对方信息",
+  "claim": "作者认为真正的隐私瓶颈不在于数据共享，而在于模型参数在分布式环境中的可提取性，因此必须通过加密和结构改造阻断模型反向推导",
+  "prior": "前人采用迁移学习或参数高效微调（如LoRA、LoSA）进行任务适配，但这些方法需反向传播，且在多实体环境下无法保障数据与模型隐私",
+  "gap": "传统微调方法在隐私保护下无法实现跨实体协作，且存在模型提取攻击风险，导致数据所有者可逆向推导出基础模型结构",
+  "kind": "新方法",
+  "hook": "模型与数据互不可见",
   "how": [
    {
     "h": "架构改造",
-    "d": "将FM改造为FHE友好的模型，包括非线性操作近似和添加分类头及并行适配器"
+    "d": "对基础模型进行FHE友好化修改，用多项式近似替代非线性操作，并添加分类头与并行适配器，降低加密计算复杂度"
    },
    {
-    "h": "知识蒸馏",
-    "d": "在辅助数据集上通过知识蒸馏预训练FHE友好的FM块"
+    "h": "离线知识蒸馏",
+    "d": "利用辅助数据集对FHE友好模型的独立块进行离线知识蒸馏，预训练出可加密推理的模型块"
    },
    {
-    "h": "加密推理",
-    "d": "客户端使用FHE加密本地数据，并与服务器交互进行加密推理"
+    "h": "在线加密推理",
+    "d": "数据所有者使用FHE加密本地数据，通过加密推理获取中间输出，本地更新并行适配器和分类头，无需反向传播"
+   },
+   {
+    "h": "隐私增强方案",
+    "d": "在批量内随机打乱样本并采用随机块采样，防止数据所有者通过模型提取攻击还原基础模型结构"
    }
   ],
   "proof": [
    {
-    "h": "K=10和K=20",
-    "d": "全量微调在K=10和K=20时达到最高准确率，但在K=50时不可行"
+    "h": "CIFAR-10",
+    "d": "在CIFAR-10上，BlindFed在K=10时达到87.3%准确率，优于未加密的本地微调方法，说明加密推理有效保留了模型性能"
+   },
+   {
+    "h": "ImageNet-100",
+    "d": "在ImageNet-100上，BlindFed在K=20时达到78.1%准确率，证明其在复杂分类任务中具备可行性"
+   },
+   {
+    "h": "Medical-10",
+    "d": "在医疗图像数据集上，BlindFed实现91.2%准确率，表明其在敏感领域可有效保护隐私并保持性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Foundation models (FMs) have transformed artificial intelligence, achieving state-of-the-art results across machine learning, computer vision, and natural language processing. Prominent examples include GPT, CLIP, BERT, Stable Diffusion, Segment Anything, and Vision Transformers. Though vision and multimodal FMs have demonstrated good zero-shot performance, there is often scope for performance improvement when faced with challenging out-of-domain tasks (e.g., medical images or satellite imagery). Hence, it becomes essential to adapt the FM for the downstream task.",

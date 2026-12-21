@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "AdaInfoSelector框架，用于适应性压缩视频中的视觉信息",
-  "gain": "在Qwen2.5-VL上保留96.1%性能，压缩92.2%令牌",
+  "task": "视频大语言模型中的自适应token选择",
+  "core": "AdaInfoSelector通过信息密度动态路由树划分视频token子集，并基于信息增益动态选择关键token，将冗余token合并以消除时空冗余",
+  "gain": "在90.3% token压缩下，相对准确率达到95.2%，优于FastVID和FlashVID，说明信息保留能力更强",
   "kind": "新方法"
  },
  "about": {
@@ -62,35 +62,43 @@
  },
  "aid": "2612.01154",
  "story": {
-  "task": "视频理解",
-  "what": "AdaInfoSelector框架，用于适应性压缩视频中的视觉信息",
-  "claim": "作者认为AdaInfoSelector能够自适应地选择关键视觉信息",
-  "prior": "现有方法要么采用固定预算，要么根据段落分布差异动态分配预算",
-  "gap": "这些方法要么导致冗余，要么丢失信息，无法适应视频内容的多样性",
+  "task": "视频大语言模型中的自适应token选择",
+  "what": "AdaInfoSelector通过信息密度动态路由树划分视频token子集，并基于信息增益动态选择关键token，将冗余token合并以消除时空冗余",
+  "claim": "作者认为视频内容的视觉信息密度差异是决定token选择优先级的根本因素，而非统一或固定预算分配",
+  "prior": "FastV基于注意力分数选择相关token，FastVID利用段锚点实现时空压缩，均采用固定或预设全局压缩预算",
+  "gap": "前人方法因依赖固定预算，无法适应不同视频内容的视觉信息密度变化，导致高冗余视频保留无用token，复杂动态视频则因信息不足而失真",
   "kind": "新方法",
-  "hook": "自适应选择关键视觉信息，显著减少冗余",
+  "hook": "信息密度驱动，而非固定预算",
   "how": [
    {
-    "h": "DRT",
-    "d": "构建动态路由树，按信息密度降序分割视频令牌"
+    "h": "构建DRT",
+    "d": "基于信息密度自顶向下划分视频token为优先级递减的子集，高密度区域优先保留，低密度区域被降级处理"
    },
    {
-    "h": "IAS",
-    "d": "信息理论引导的自适应选择策略，动态构建代表性的令牌子集"
+    "h": "执行IAS",
+    "d": "在每个子集内按优先级顺序动态选择token，依据边际信息增益判断是否保留，直至信息损失控制在预设容忍范围内"
+   },
+   {
+    "h": "合并剩余token",
+    "d": "未被选中的token根据特征相似性合并到对应子集，消除时空冗余，保持语义连贯性"
    }
   ],
   "proof": [
    {
     "h": "VideoMME",
-    "d": "在Qwen2.5-VL上保留96.1%性能，压缩92.2%令牌"
+    "d": "在90.3% token压缩下，相对准确率达到95.2%，优于FastVID和FlashVID，说明信息保留能力更强"
    },
    {
-    "h": "MLVU",
-    "d": "在Qwen3-VL上保留95.2%相对精度，压缩90.3%令牌"
+    "h": "LongVideoBench",
+    "d": "在四个保留比例下均保持96.1%以上性能，证明其在复杂动态视频场景中稳定有效"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "在92.2% token压缩下仍保留96.1%原始性能，表明信息压缩未牺牲关键语义理解能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "With the rapid advancement of Multimodal Large Language Models (MLLMs) in multimodal tasks, Video LLMs have also demonstrated exceptional capabilities in video understanding, enabling them to process complex video content and perform accurate reasoning. However, the number of visual tokens imposes massive computational and memory overhead. Therefore, to address the excessive overhead, existing studies focus on reducing the number of visual tokens to alleviate the computational cost.",

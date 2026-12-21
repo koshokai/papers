@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D对象映射",
-  "core": "IDFormer，一种多视图变换器，用于预测吸引性和排斥性亲和力，并在合成室内数据上训练，能够在域外场景中可靠地泛化",
-  "gain": "IDFormer提高了点mAP +10.5，显著优于零样本端到端基线",
-  "kind": "分析研究"
+  "task": "3D object mapping",
+  "core": "将多视角2D掩码的关联建模为最小成本多割问题，通过IDFormer预测掩码间的吸引力与排斥力，实现跨视角一致的物体身份分配",
+  "gain": "在ScanNet上B3F_1指标提升至最高值，点mAP提升+10.5，表明身份一致性显著优于端到端基线",
+  "kind": "新方法"
  },
  "about": {
   "en": "Instead of relying on monolithic end-to-end learning, we show that the core of this task can be formulated as a structured combinatorial problem."
@@ -75,31 +75,43 @@
  },
  "aid": "2612.23742",
  "story": {
-  "task": "3D对象映射",
-  "what": "IDFormer，一种多视图变换器，用于预测吸引性和排斥性亲和力，并在合成室内数据上训练，能够在域外场景中可靠地泛化",
-  "claim": "作者认为3D对象映射可以通过结构化组合问题来解决",
-  "prior": "传统方法依赖于端到端的网络，这些网络直接从RGB视频中预测3D分割或边界框",
-  "gap": "端到端的方法在开放词汇类别上难以适应多样化的环境，且专有VLM在复杂场景中有时会遗漏检测和混淆身份",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "3D object mapping",
+  "what": "将多视角2D掩码的关联建模为最小成本多割问题，通过IDFormer预测掩码间的吸引力与排斥力，实现跨视角一致的物体身份分配",
+  "claim": "作者认为3D物体映射的本质是结构化的组合优化问题，而非依赖端到端模型的全局感知能力",
+  "prior": "前人采用端到端模型直接预测3D实例分割或边界框，如基于3D重建骨干网络的模型，或使用VLM如GPT-6 Astra进行零样本推理",
+  "gap": "端到端模型在未见环境和复杂场景中泛化能力差，且VLM存在检测遗漏和身份混合问题，缺乏对物体身份一致性进行显式建模的机制",
+  "kind": "新方法",
+  "hook": "结构优化胜过端到端训练",
   "how": [
    {
-    "h": "提取帧级2D掩码和3D场景几何",
-    "d": "使用基础模型（如Foundation Models）提取帧级2D掩码和3D场景几何"
+    "h": "提取2D掩码",
+    "d": "使用现成的图像检测器从每帧RGB视频中提取2D物体掩码提案，作为后续身份关联的输入"
    },
    {
-    "h": "关联多视图2D掩码",
-    "d": "通过IDFormer预测吸引性和排斥性亲和力，然后采用最小成本多切割来组合掩码形成一致的身份集群"
+    "h": "建模掩码间亲疏关系",
+    "d": "引入IDFormer多视角Transformer模型，联合处理多视角2D观测中的外观与几何信息，输出每对掩码之间的吸引与排斥亲和力"
+   },
+   {
+    "h": "求解最小成本多割",
+    "d": "将掩码作为图节点，亲疏关系作为边权重，通过最小成本多割优化求解全局一致的物体身份划分"
    }
   ],
   "proof": [
    {
     "h": "ScanNet",
-    "d": "IDFormer提高了点mAP +10.5，显著优于零样本端到端基线"
+    "d": "在ScanNet上B3F_1指标提升至最高值，点mAP提升+10.5，表明身份一致性显著优于端到端基线"
+   },
+   {
+    "h": "ScanNet++",
+    "d": "点mAP提升+10.9，验证了在更复杂场景下对细粒度物体关联的鲁棒性"
+   },
+   {
+    "h": "Hypersim",
+    "d": "点mAP提升+5.0，说明在真实感强、动态干扰多的场景中仍保持稳定性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Humans instinctively map visual observations into persistent, object-centric 3D representations of their surroundings. In machine perception, this capability can be approached via open-vocabulary 3D instance segmentation and 3D bounding box estimation from RGB videos. Given an input video and arbitrary text queries, a model must recognize and localize all target instances in a global 3D coordinate frame. This task couples semantic visual perception with 3D spatial reasoning, and becomes particularly challenging when scenes contain numerous objects with similar appearances or tight spatial proximity.",

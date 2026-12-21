@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "抓取任务",
-  "core": "Action Assessment Pre-Training (AAPT)方法，训练VLA模型评估候选抓取动作的物理可行性",
-  "gain": "在零样本条件下，AAPT达到88.8%的准确率，优于基线",
-  "kind": "分析研究"
+  "task": "抓取动作评估",
+  "core": "AAPT 方法训练 VLM 在给定场景和候选抓取姿态时，生成物理推理轨迹并输出可行性评分，通过合成接近成功的连续候选动作实现细粒度评估",
+  "gain": "在零样本设置下达到88.8%的性能，显著优于仅使用模拟碰撞与稳定性的预测目标，说明评估型目标更有效传递物理理解",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Action Assessment Pre-Training (AAPT), which trains a VLM to assess a scene and a candidate grasp, given as a 6-DoF pose and a gripper width, generate a physical reasoning trace about the contact geometry, and output a graded viability score."
@@ -91,35 +91,47 @@
  },
  "aid": "2611.35161",
  "story": {
-  "task": "抓取任务",
-  "what": "Action Assessment Pre-Training (AAPT)方法，训练VLA模型评估候选抓取动作的物理可行性",
-  "claim": "作者认为评估抓取动作的物理可行性可以提升VLA模型的性能",
-  "prior": "前人通常使用描述性目标（如视觉问答）或预测性目标（如未来帧）进行预训练，效果有限",
-  "gap": "前人方法未能解决抓取动作评估这一关键问题，而评估抓取动作的物理可行性可以提升模型性能",
-  "kind": "分析研究",
-  "hook": "评估抓取动作的物理可行性提升VLA模型性能",
+  "task": "抓取动作评估",
+  "what": "AAPT 方法训练 VLM 在给定场景和候选抓取姿态时，生成物理推理轨迹并输出可行性评分，通过合成接近成功的连续候选动作实现细粒度评估",
+  "claim": "作者认为，判断多个相近动作中哪个物理上可行的评价型目标，比描述性或预测性目标更能有效传递对空间结构的理解",
+  "prior": "前人使用描述性目标（如视觉问答）或预测性目标（如未来帧生成）进行预训练，但这些目标未涉及对多个候选动作的比较与评估",
+  "gap": "前人目标缺乏对动作可行性的直接比较，无法有效传递物理空间理解，而AAPT通过评估相近动作的可行性弥补了这一缺失",
+  "kind": "新方法",
+  "hook": "评估可行动作比预测动作更有效",
   "how": [
    {
-    "h": "生成物理推理轨迹",
-    "d": "基于场景和候选抓取动作生成物理推理轨迹"
+    "h": "合成候选",
+    "d": "围绕每个成功抓取的标注数据，生成从微小偏差到明显失败的连续候选动作，偏差在毫米或度数级别，形成梯度变化的对比集合"
    },
    {
-    "h": "生成评估分数",
-    "d": "基于场景和候选抓取动作生成评估分数"
+    "h": "生成推理",
+    "d": "VLM接收场景和候选抓取姿态（6-DoF位姿和夹爪宽度），先生成关于接触几何的物理推理轨迹，描述接触点与受力关系"
    },
    {
-    "h": "校准评估分数",
-    "d": "监督微调校准评估分数"
+    "h": "输出评分",
+    "d": "基于距离最近成功抓取的差距，为每个候选动作输出一个连续的可行性分数，分数反映其物理合理性"
+   },
+   {
+    "h": "优化训练",
+    "d": "通过监督微调校准评分，再使用GRPO配合成对排名奖励，强化对邻近候选动作之间可行性的排序能力"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-Plus",
-    "d": "在零样本条件下，AAPT达到88.8%的准确率，优于基线"
+    "d": "在零样本设置下达到88.8%的性能，显著优于仅使用模拟碰撞与稳定性的预测目标，说明评估型目标更有效传递物理理解"
+   },
+   {
+    "h": "CALVIN ABC→D",
+    "d": "在任务迁移中取得4.54的得分，且在相机与传感器扰动下表现更稳定，表明评估目标增强了鲁棒性"
+   },
+   {
+    "h": "seed-1诊断",
+    "d": "当破坏候选动作与其推理轨迹或评分之间的对应关系时，种子1对齐性能下降，说明推理与评分的联合结构是关键"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action models attach an action decoder to a pre-trained vision-language backbone. The backbone supplies the policy’s visual and spatial understanding of the scene, so a natural way to improve policies is to improve the backbone before any action training. The evidence for this is mixed. Scaling the backbone does not monotonically improve manipulation (App. P), Xie et al. obtain competitive results with no language backbone at all, and further pre-training on embodied visual question answering gives little downstream benefit.",

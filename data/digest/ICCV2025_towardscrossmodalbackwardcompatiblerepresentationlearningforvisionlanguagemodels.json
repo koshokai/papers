@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "跨模态检索",
-  "core": "新的投影模块phi，用于将新模型的嵌入与旧模型的嵌入对齐",
-  "gain": "B32/H14的检索性能优于B32/L14，展示了XBT在保持和对齐原模型力量方面的能力",
+  "task": "跨模态后向兼容表示学习",
+  "core": "仅用文本数据预训练的投影模块phi，将新VLP模型的嵌入映射到旧模型的嵌入空间，实现跨模态后向兼容",
+  "gain": "在CLIP-14数据集上，XBT在所有召回率指标上均优于基线方法，且检索性能超过旧模型",
   "kind": "新方法"
  },
  "about": {
@@ -58,35 +58,39 @@
  "limits": [],
  "aid": "2405.14715",
  "story": {
-  "task": "跨模态检索",
-  "what": "新的投影模块phi，用于将新模型的嵌入与旧模型的嵌入对齐",
-  "claim": "作者认为新模型的嵌入可以高效地与旧模型的嵌入对齐",
-  "prior": "前人通常通过图像编码器和文本编码器来生成嵌入，但这些嵌入之间不兼容",
-  "gap": "前人无法实现新模型与旧模型之间的嵌入兼容，导致需要重新计算大量数据样本的嵌入",
+  "task": "跨模态后向兼容表示学习",
+  "what": "仅用文本数据预训练的投影模块phi，将新VLP模型的嵌入映射到旧模型的嵌入空间，实现跨模态后向兼容",
+  "claim": "",
+  "prior": "前人通过在图像检索中训练新模型使其与旧模型嵌入兼容（Backward-compatible Training, BT），但未将该方法扩展至跨模态场景",
+  "gap": "现有方法仅在单模态图像检索中应用后向兼容训练，缺乏在跨模态场景下实现新旧VLP模型嵌入空间对齐的有效方案，导致升级需重新计算大量样本嵌入",
   "kind": "新方法",
-  "hook": "无需重新计算新模型的嵌入，实现后向兼容的跨模态检索",
+  "hook": "文本预训练即可实现跨模态兼容",
   "how": [
    {
-    "h": "预训练",
-    "d": "仅使用文本数据预训练投影模块phi，以减少XBT学习所需的图像-文本对数"
+    "h": "构建投影模块",
+    "d": "设计一个仅用文本数据预训练的投影模块phi，其输入为新模型生成的文本嵌入，输出为与旧模型文本嵌入空间对齐的表示"
    },
    {
-    "h": "训练",
-    "d": "在训练过程中，仅将层归一化设置为可训练组件，以保持原模型的知识不被修改"
+    "h": "映射新嵌入",
+    "d": "在跨模态检索中，当新模型生成图像或文本嵌入时，通过phi将其投影到旧模型的嵌入空间，形成后向兼容的barv和barw嵌入"
+   },
+   {
+    "h": "避免旧模型参与训练",
+    "d": "训练过程中不使用旧模型进行反向传播，仅通过投影模块实现嵌入对齐，确保新模型知识不被破坏"
    }
   ],
   "proof": [
    {
-    "h": "COCO",
-    "d": "在COCO数据集上，XBT显著优于基线，并且在所有召回指标上都超过了旧模型，满足跨模态后向兼容性"
+    "h": "CLIP-14",
+    "d": "在CLIP-14数据集上，XBT在所有召回率指标上均优于基线方法，且检索性能超过旧模型，证明新模型在兼容旧嵌入下仍保持强性能"
    },
    {
-    "h": "B32/L14 vs B32/H14",
-    "d": "B32/H14的检索性能优于B32/L14，展示了XBT在保持和对齐原模型力量方面的能力"
+    "h": "B32/L14",
+    "d": "B32/L14与B32/H14在跨模态检索中均实现后向兼容，且H14在所有场景下性能优于L14，说明模型规模扩大未损害兼容性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "As the volume and variety of data grow exponentially in our multimedia-rich era, developing and maintaining efficient multi-modal retrieval systems becomes increasingly challenging. These systems, which provide data samples relevant to a user’s query, must handle diverse data types, from text and images to audio and video. This growth puts a premium on the scalability and performance of these systems, necessitating continuous advancements in algorithms and technology. Embedding-based deep models for retrieval have emerged as a key solution, transforming high-dimensional data into a lower-dimensional dense embedding space. These models capture the semantic meanings of data samples, enabling the quantification of similarities for retrieval.",

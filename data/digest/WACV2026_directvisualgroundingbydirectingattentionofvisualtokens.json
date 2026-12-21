@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "直接监督视觉令牌注意力的方法，以提高视觉任务的性能",
-  "gain": "LLava-v1.5和Qwen2.5-VL在出站时的准确率分别为16.7%和50%",
-  "kind": "数据集"
+  "task": "视觉定位",
+  "core": "KLAL损失函数，直接监督视觉token对文本答案token的注意力分布，将其对齐到真实注意力图，从而提升视觉-语言对齐效果",
+  "gain": "LLava-v1.5和Qwen2.5-VL在加入KLAL后，Line Intersection准确率分别提升6.6%和7",
+  "kind": "新方法"
  },
  "about": {
   "en": "To demonstrate that this is indeed the case, we propose a novel loss function that directly supervises the attention of visual tokens."
@@ -48,39 +48,43 @@
  },
  "aid": "2511.12738",
  "story": {
-  "task": "视觉问答",
-  "what": "直接监督视觉令牌注意力的方法，以提高视觉任务的性能",
-  "claim": "作者认为直接监督视觉令牌注意力可以显著提高视觉任务的表现",
-  "prior": "VLMs通常将视觉令牌和文本令牌混合处理，且视觉令牌在最终层的注意力分配中往往被忽略",
-  "gap": "视觉令牌在最终层的注意力分配中往往被忽略，导致错误答案，且标准的NTP损失不足以指导视觉令牌的注意力",
-  "kind": "数据集",
-  "hook": "直接监督视觉令牌注意力显著提升视觉任务表现",
+  "task": "视觉定位",
+  "what": "KLAL损失函数，直接监督视觉token对文本答案token的注意力分布，将其对齐到真实注意力图，从而提升视觉-语言对齐效果",
+  "claim": "作者认为视觉token在生成答案时应被直接引导关注与之相关的文本内容，而非在LLM层中被平等对待",
+  "prior": "前人使用标准的next-token预测（NTP）损失，仅通过语言token预测来间接引导视觉token注意力，忽视了视觉token与文本答案之间的直接关联",
+  "gap": "标准NTP损失无法有效引导视觉token关注关键区域，导致视觉信息在LLM层中被稀释，影响低级视觉任务的准确率",
+  "kind": "新方法",
+  "hook": "直接监督注意力，胜过间接预测",
   "how": [
    {
-    "h": "视觉令牌编码",
-    "d": "使用冻结的视觉编码器（如ViT、CLIP或DINOv2）对输入图像进行编码"
+    "h": "构建真实注意力图",
+    "d": "从合成数据的任务几何关系或真实图像中的边界框、点标注等生成真实注意力图，无需人工标注"
    },
    {
-    "h": "注意力分配",
-    "d": "将视觉令牌映射到语言令牌嵌入空间，并在LLM的注意力层中混合视觉令牌"
+    "h": "计算KL散度损失",
+    "d": "将视觉token的注意力分布与真实注意力图作为概率分布，通过KL散度计算差异，形成KLAL损失"
    },
    {
-    "h": "KL divergence",
-    "d": "使用KL divergence比较视觉令牌的注意力分布与目标真值注意力地图"
+    "h": "联合优化训练",
+    "d": "在NTP损失基础上加入KLAL损失，共同训练模型，使视觉token在生成答案时更关注与任务相关的图像区域"
    }
   ],
   "proof": [
    {
     "h": "Line Intersection",
-    "d": "LLava-v1.5和Qwen2.5-VL在出站时的准确率分别为16.7%和50%，而使用KLAL + NTP后分别提高了6.6%和6.8%"
+    "d": "LLava-v1.5和Qwen2.5-VL在加入KLAL后，Line Intersection准确率分别提升6.6%和7.6%，说明模型更关注关键几何关系"
    },
    {
     "h": "Line Tracing",
-    "d": "Qwen2.5-VL在Line Tracing上的准确率提高了8.4%，而LLava-v1.5提高了6.8%"
+    "d": "Qwen2.5-VL在Line Tracing任务上准确率提升8.4%，而LLava-v1.5提升6.8%，表明KLAL有效增强了对细粒度视觉结构的感知能力"
+   },
+   {
+    "h": "Grid Patch",
+    "d": "LLava-v1.5在Grid Patch上准确率提升20.4%，Qwen2.5-VL提升16.3%，说明KLAL显著改善了对网格结构的定位能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language Models (VLMs) have achieved remarkable success in various multimodal tasks, including image captioning, visual question answering (VQA), and image-text retrieval. Models like CLIP, Flamingo, Llava, MiniGPT4, and Qwen-VL have demonstrated the efficacy of aligning visual and textual modalities through contrastive and generative pretraining strategies. However, despite their impressive performance on general benchmarks, VLMs often struggle with tasks requiring intricate visual reasoning, such as spatial relations, object counting, and visual inference. But more alarming is the fact that VLMs struggle with simple, low-level vision tasks like whether two lines intersect or two geometric primitives overlap or are close together. This seems counterintuitive since VLMs excel in complex visual tasks, like a detailed description of image content.",

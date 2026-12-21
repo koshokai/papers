@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文档依赖切分",
-  "core": "新的方法M3DocDep，用于处理多模态、多页、多文档的依赖切分",
-  "gain": "在DUDE上，M3DocDep实现了+28.5--39.6%的STEDS提升，证明了其在长文档上的有效性",
+  "task": "文档依赖分块",
+  "core": "M3DocDep整合SharedDet进行文档解析，利用多模态块嵌入与边界感知的SoftROI，通过biaffine评分重建全局文档树，实现结构感知的依赖分块，将视觉与结构信息融入分块过程",
+  "gain": "在HRDS上M3DocDep在局部父节点预测上优于基线方法，F1分数提升显著，说明其对局部结构依赖建模更准确",
   "kind": "新方法"
  },
  "about": {
@@ -79,43 +79,47 @@
  },
  "aid": "2605.18774",
  "story": {
-  "task": "文档依赖切分",
-  "what": "新的方法M3DocDep，用于处理多模态、多页、多文档的依赖切分",
-  "claim": "作者认为，通过整合视觉和结构信息，可以显著提高文档检索和问答的准确性",
-  "prior": "现有方法主要依赖于文本切分，忽略了文档中的视觉和结构线索",
-  "gap": "现有方法在处理复杂文档时容易产生冗余或模糊的切分，导致检索和问答性能下降",
+  "task": "文档依赖分块",
+  "what": "M3DocDep整合SharedDet进行文档解析，利用多模态块嵌入与边界感知的SoftROI，通过biaffine评分重建全局文档树，实现结构感知的依赖分块，将视觉与结构信息融入分块过程",
+  "claim": "作者认为文档分块的真正瓶颈是忽略多模态结构依赖，而非单纯依赖文本序列生成",
+  "prior": "前人使用文本中心分块方法，或结合文档解析与指令微调的树结构分块，但将页面转为纯文本输入导致视觉线索丢失，无法建模跨页父子关系",
+  "gap": "现有方法因忽略视觉与结构线索，在复杂工业文档中产生冗余或模糊分块，无法建模跨页父子关系，导致检索与问答性能下降",
   "kind": "新方法",
-  "hook": "多模态、结构感知的文档依赖切分提升工业文档检索和问答性能",
+  "hook": "结构依赖优于文本生成",
   "how": [
    {
     "h": "文档解析",
-    "d": "使用SharedDet进行文档解析和OCR输出的标准化，生成文档级框架"
+    "d": "使用SharedDet对扫描文档进行统一解析，将页面内容转化为结构化块（V），保留原始布局与OCR输出的对齐关系"
    },
    {
-    "h": "块嵌入",
-    "d": "采用边界感知的SoftROI进行多模态块嵌入"
+    "h": "多模态嵌入",
+    "d": "为每个视觉文本块生成多模态嵌入，结合边界感知的SoftROI机制，增强对文本与图形区域的边界识别能力"
    },
    {
-    "h": "文档树重建",
-    "d": "通过biaffine评分重建全局文档树"
+    "h": "全局树重建",
+    "d": "通过biaffine评分函数对块间依赖关系建模，重建全局文档树结构，捕捉跨页的父子关系与层级结构"
    },
    {
-    "h": "依赖切分",
-    "d": "结构感知的依赖切分，保留边界并减少冗余"
+    "h": "结构感知分块",
+    "d": "基于重建的文档树进行分块，遵循子树结构，保留图表与标题的绑定关系，并为每个块添加路径元数据以支持跨文档检索"
    }
   ],
   "proof": [
    {
-    "h": "DUDE",
-    "d": "在DUDE上，M3DocDep实现了+28.5--39.6%的STEDS提升，证明了其在长文档上的有效性"
+    "h": "HRDS",
+    "d": "在HRDS上M3DocDep在局部父节点预测上优于基线方法，F1分数提升显著，说明其对局部结构依赖建模更准确"
    },
    {
-    "h": "MP-DocVQA",
-    "d": "在MP-DocVQA上，M3DocDep实现了+15.3%的nDCG提升，证明了其在问答任务上的优势"
+    "h": "DocHieNet",
+    "d": "在DocHieNet上M3DocDep在全局树一致性上表现最优，F1分数达76.01（Qwen2.5-VL），表明其能有效建模跨页父子关系"
+   },
+   {
+    "h": "DUDE",
+    "d": "在DUDE上检索nDCG提升15.3%，问答ANLS提升15.3%，说明分块边界对跨页证据检索至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Retrieval-augmented generation (RAG) has become a core mechanism for enabling large language models (LLMs) to handle long, information-dense documents. However, its effectiveness critically depends on how documents are chunked into semantically coherent units, the retrieval granularity that governs both retrieval precision and answer accuracy. Yet prevailing text-centric chunkers overlook visual and structural cues in real-world documents, making them brittle on scanned pages, multi-page PDFs, and complex industrial layouts. This issue is amplified by OCR noise and misalignment, which cause duplicated or ambiguous chunks and ultimately degrade retrieval and QA performance.",

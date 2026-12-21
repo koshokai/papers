@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频语言模型推理优化",
-  "core": "KVTP框架，用于减少冗余计算，提高长视频处理效率",
-  "gain": "在SparseKV-QA基准上，KVTP将令牌使用量减少了80%，同时保持了性能，显著降低了计算量",
+  "task": "长视频理解中的视觉token剪枝",
+  "core": "KVTP根据查询与帧的相关性动态分配剪枝率，将冗余视觉token剪除，同时保留关键时空上下文信息",
+  "gain": "在SparseKV-QA上，KVTP结合PruMerge使token使用量降至原模型的20%",
   "kind": "新方法"
  },
  "about": {
@@ -70,31 +70,39 @@
  },
  "aid": "2503.10742",
  "story": {
-  "task": "视频语言模型推理优化",
-  "what": "KVTP框架，用于减少冗余计算，提高长视频处理效率",
-  "claim": "作者认为KVTP显著降低了冗余计算，同时保持了模型性能",
-  "prior": "现有方法主要集中在视觉令牌修剪或关键帧选择上，前者可能忽略时空依赖，后者则挑选关键帧，丢弃其他帧，破坏上下文连贯性",
-  "gap": "现有方法无法有效处理长视频中的冗余信息，导致计算效率低下",
+  "task": "长视频理解中的视觉token剪枝",
+  "what": "KVTP根据查询与帧的相关性动态分配剪枝率，将冗余视觉token剪除，同时保留关键时空上下文信息",
+  "claim": "作者认为视频中只有少数关键帧对问题回答至关重要，冗余帧的处理是计算开销的主要来源",
+  "prior": "前人采用视觉token剪枝方法主要关注图像内部的空间冗余，忽略帧间时空依赖；也有人进行关键帧选择，但会破坏视频的连续性",
+  "gap": "传统剪枝方法忽视了查询与帧的相关性，导致剪枝不精准；关键帧选择则丢失了上下文连续性，无法兼顾效率与语义完整性",
   "kind": "新方法",
-  "hook": "基于关键帧的视觉令牌修剪显著提高长视频处理效率",
+  "hook": "关键帧决定答案，冗余帧可剪",
   "how": [
    {
-    "h": "数据增强",
-    "d": "使用增强数据和定制目标函数微调查询帧相关性预测器"
+    "h": "训练相关性预测器",
+    "d": "使用增强数据集和定制目标函数，对SigLIP视觉编码器进行微调，学习查询与视频帧之间的相关性关系"
    },
    {
-    "h": "关键帧修剪",
-    "d": "根据查询帧相关性动态调整帧级修剪率"
+    "h": "帧级剪枝决策",
+    "d": "在推理阶段，根据查询与各帧的相关性分数，为每个帧分配动态剪枝率，实现关键帧保留、冗余帧剔除"
    }
   ],
   "proof": [
    {
     "h": "SparseKV-QA",
-    "d": "在SparseKV-QA基准上，KVTP将令牌使用量减少了80%，同时保持了性能，显著降低了计算量"
+    "d": "在SparseKV-QA上，KVTP结合PruMerge使token使用量降至原模型的20%，性能优于LLaVA-Video基线，说明高效性与准确性并存"
+   },
+   {
+    "h": "VideoMME",
+    "d": "在VideoMME数据集上，模型在稀疏事件场景下仍保持高准确率，表明剪枝未破坏关键语义信息的表达"
+   },
+   {
+    "h": "FLOPs减少",
+    "d": "整体计算量减少64%，证明剪枝策略显著降低了计算开销，且未牺牲模型推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "One variant of multimodal large language models (MLLMs), the vision-language model (VLM), has demonstrated exceptional capabilities in tackling challenging video-language reasoning tasks. A typical VLM workflow involves sampling a video into a sequence of frames, encoding the frames into a long sequence of vision tokens using a vision encoder, and concatenating these vision tokens with query tokens before feeding the combined sequence into the backbone LLM for inference.",

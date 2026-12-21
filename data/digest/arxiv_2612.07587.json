@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型幻觉减少",
-  "core": "SaySee 方法，通过训练自监督稀疏自动编码器，将视觉激活转化为可解释的概念词汇，用于指导解码过程",
-  "gain": "在分类基准 POPE 上，SaySee 降低了所有模型的幻觉率，Gemma 模型降低了 42%",
-  "kind": "分析研究"
+  "task": "视觉语言幻觉减少",
+  "core": "SaySee 通过自监督训练稀疏自编码器，在冻结VLM视觉激活上构建可解释的概念词汇表，利用该词汇表在解码时对输出进行概念级门控，将图像内容显式地与生成内容对齐",
+  "gain": "在Gemma模型上将幻觉率降低42%，在LLaVA和InternVL上分别降低44%，同时提升所有模型的物体召回率",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose SaySee, a label-free single-pass approach that makes image content interpretable by training a sparse autoencoder on a frozen VLM’s visual activations in a self-supervised manner."
@@ -63,39 +63,35 @@
  },
  "aid": "2612.07587",
  "story": {
-  "task": "视觉语言模型幻觉减少",
-  "what": "SaySee 方法，通过训练自监督稀疏自动编码器，将视觉激活转化为可解释的概念词汇，用于指导解码过程",
-  "claim": "作者认为SaySee 方法通过概念词汇使幻觉减少，同时提高物体覆盖",
-  "prior": "现有方法依赖于对比信号，缺乏对图像内容的明确解释",
-  "gap": "现有方法需要标签数据或额外前向传递，导致效率低下、不稳定和解释性差",
-  "kind": "分析研究",
-  "hook": "通过概念词汇直接测量幻觉，提高解码效率和解释性",
+  "task": "视觉语言幻觉减少",
+  "what": "SaySee 通过自监督训练稀疏自编码器，在冻结VLM视觉激活上构建可解释的概念词汇表，利用该词汇表在解码时对输出进行概念级门控，将图像内容显式地与生成内容对齐",
+  "claim": "作者认为视觉语言幻觉的本质是跨模态一致性缺失，而非输出分布的随机偏差，真正需要的是对图像实际支持的概念进行显式建模",
+  "prior": "前人依赖层分布差异或图像篡改后的对比信号来检测视觉支持，如Chuang等人使用层分布差异，Leng等人使用图像腐蚀对比，这些方法无法揭示具体概念支持关系",
+  "gap": "前人方法基于分布差异，缺乏对具体视觉概念的可解释性，无法明确指出哪些概念被图像支持，且依赖额外模型前向传播或标注数据，导致不稳定和不可审计",
+  "kind": "新方法",
+  "hook": "幻觉源于概念不一致，而非分布偏差",
   "how": [
    {
-    "h": "训练稀疏自动编码器",
-    "d": "使用自监督方式训练稀疏自动编码器，将 VLM 的视觉激活转化为概念词汇"
+    "h": "构建概念词汇",
+    "d": "在冻结VLM的视觉激活上训练自监督稀疏自编码器，将高维视觉表示分解为一组可解释的、独立命名的视觉概念，形成跨模态概念词汇表"
    },
    {
-    "h": "测量一致性",
-    "d": "在解码步骤中测量候选令牌与图像实际支持的概念的一致性"
-   },
-   {
-    "h": "概念导向的输出调整",
-    "d": "根据一致性的测量结果调整输出分布，使其与概念一致"
+    "h": "解码时门控",
+    "d": "在每个解码步骤中，评估候选token与图像支持概念之间的语义一致性，仅保留与概念词汇匹配的token，调整输出分布以偏向于图像实际包含的内容"
    }
   ],
   "proof": [
    {
-    "h": "POPE",
-    "d": "在分类基准 POPE 上，SaySee 降低了所有模型的幻觉率，Gemma 模型降低了 42%，LLaVA 和 InternVL 模型分别降低了 44%"
+    "h": "COCO-caption CHAIR",
+    "d": "在Gemma模型上将幻觉率降低42%，在LLaVA和InternVL上分别降低44%，同时提升所有模型的物体召回率，说明概念一致性显著抑制了错误生成"
    },
    {
-    "h": "COCO-caption CHAIR",
-    "d": "SaySee 在所有模型中降低了幻觉率，Gemma 模型降低了 44%，LLaVA 模型降低了 42%"
+    "h": "AMBER-generative",
+    "d": "在InternVL上幻觉率降低69%，在Gemma上降低43%，在两项任务中均实现最高物体覆盖，表明方法在生成质量与内容真实性的平衡上表现优越"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have achieved strong performance across image captioning, visual question answering, and multimodal reasoning. However, they remain prone to object hallucination, describing entities that the input image does not contain (Rohrbach et al. 2018; Li et al. 2023). A substantial body of work mitigates hallucination at decoding time while leaving the model’s weights frozen. Many methods infer visual support through proxy quantities, such as differences between layer distributions (Chuang et al. 2024; Wang et al. 2025a) or between the true image and a deliberately corrupted one (Leng et al. 2024; Lyu et al. 2026). Because these corrections are expressed through distribution differences, they do not reveal which visual concept caused a token to change and are difficult to audit when they misfire. Such proxies can also mislead and require additional model passes.",

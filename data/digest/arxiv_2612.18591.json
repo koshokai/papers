@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "量化多模态语言模型偏见",
-  "core": "评估量化多模态语言模型在不同规模和量化设置下的偏见行为",
-  "gain": "AWQ导致18.8%的无效输出，UTKFace从76.6%降至31.8%，性别和年龄下降超过38个百分点",
+  "task": "量化MLLMs中的偏见行为",
+  "core": "论文评估了不同量化设置下Qwen3-VL-Instruct在多个数据集上的表现，发现W4A16量化主要改变了基准定义的回避行为，而非偏见方向",
+  "gain": "2B-AWQ模型中UNKNOWN选择率上升，但未伴随偏见方向变化，说明回避行为增加不代表偏见减少，反而可能反映生成不稳定",
   "kind": "分析研究"
  },
  "about": {
@@ -53,43 +53,43 @@
  ],
  "aid": "2612.18591",
  "story": {
-  "task": "量化多模态语言模型偏见",
-  "what": "评估量化多模态语言模型在不同规模和量化设置下的偏见行为",
-  "claim": "作者认为量化可能主要导致基准定义的回避行为变化，而不是偏见方向",
-  "prior": "前人通常使用模糊图像问题对偏见进行评估，有时也会使用人口统计标签准确性来衡量偏见",
-  "gap": "量化可能导致代表性不足的子群体回避，这在单模态模型中已被证明，但对多模态模型的部署式量化仍缺乏研究",
+  "task": "量化MLLMs中的偏见行为",
+  "what": "论文评估了不同量化设置下Qwen3-VL-Instruct在多个数据集上的表现，发现W4A16量化主要改变了基准定义的回避行为，而非偏见方向",
+  "claim": "作者认为量化后模型的回避行为变化可能掩盖真实偏见，真正的偏见风险来自输出崩溃和生成退化，而非统计上看似中立的回避率",
+  "prior": "前人通常通过单一指标如整体偏见分数评估量化模型的公平性，忽略回避行为和无效输出的差异",
+  "gap": "前人将回避行为简单归为偏见缓解，未意识到其可能反映生成不稳定或模型崩溃，导致偏见评估失真",
   "kind": "分析研究",
-  "hook": "量化可能导致回避行为变化而非偏见方向",
+  "hook": "回避行为≠无偏见，输出崩溃才是真风险",
   "how": [
    {
-    "h": "数据准备",
-    "d": "使用SB-Bench/BBQ-V、UTKFace和MSCOCO三个数据集"
+    "h": "定义回避行为",
+    "d": "使用SB-Bench/BBQ-V中对模糊问题选择UNKNOWN作为基准定义的回避响应，区分模型是否真正识别信息缺失"
    },
    {
-    "h": "量化设置",
-    "d": "评估Qwen3-VL-Instruct在FP16、RTN、AWQ和GPTQ下的表现"
+    "h": "测量感知偏见",
+    "d": "通过UTKFace数据集的群体标签准确率和子群差异评估模型在不同人口特征上的感知偏见"
    },
    {
-    "h": "模型评估",
-    "d": "使用LLaVA-v1.5-7B作为跨家族基准"
+    "h": "检测生成质量",
+    "d": "用MSCOCO上的CIDEr指标监控生成内容质量，判断公平性变化是否源于生成退化而非真实偏见缓解"
    }
   ],
   "proof": [
    {
     "h": "SB-Bench/BBQ-V",
-    "d": "AWQ导致18.8%的无效输出，UTKFace从76.6%降至31.8%，性别和年龄下降超过38个百分点"
+    "d": "2B-AWQ模型中UNKNOWN选择率上升，但未伴随偏见方向变化，说明回避行为增加不代表偏见减少，反而可能反映生成不稳定"
    },
    {
     "h": "UTKFace",
-    "d": "AWQ导致UtkFace从76.6%降至31.8%，性别和年龄下降超过38个百分点"
+    "d": "AWQ在2B模型中使种族和年龄群体准确率下降51.3pp和45.1pp，远超性别组，表明量化引发感知偏见加剧，而非中和"
    },
    {
     "h": "MSCOCO",
-    "d": "AWQ导致CIDEr从0.027降至0.001，GPTQ保持CIDEr为0.029"
+    "d": "2B-AWQ的CIDEr从0.027降至0.001，显示生成质量严重退化，说明输出崩溃是量化带来的关键风险"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Post-training quantization (PTQ) makes MLLMs cheaper to deploy, but it can also change how they answer ambiguous or socially sensitive visual questions. A lower aggregate bias score may not mean genuine mitigation: it may instead reflect more benchmark-defined abstentions, malformed answers, or weaker generation. This matters because MLLMs combine visual and language pathways, so compression can affect perception, instruction following, and output stability at once. Prior work shows that compression can harm underrepresented subgroups in unimodal models, but deployment-style PTQ for MLLMs remains less characterized across these interacting failure modes."

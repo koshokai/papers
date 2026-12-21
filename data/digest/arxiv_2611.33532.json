@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉提示注入防御",
-  "core": "AVERT 方法针对视觉提示注入攻击，仅在模型答案依赖时移除注入特征方向",
-  "gain": "攻击成功率从86%降至0.6%，同时保留了至少96%的未防御实用性",
+  "task": "对抗视觉提示注入",
+  "core": "AVERT 通过识别异常值子空间并检测回答依赖性，仅在回答依赖这些子空间时移除对应注意力头的值",
+  "gain": "攻击成功率从86%降至0.6%，平均防御-效用F-score达98.0，显著优于其他方法",
   "kind": "新方法"
  },
  "about": {
@@ -58,35 +58,43 @@
  },
  "aid": "2611.33532",
  "story": {
-  "task": "视觉提示注入防御",
-  "what": "AVERT 方法针对视觉提示注入攻击，仅在模型答案依赖时移除注入特征方向",
-  "claim": "作者认为AVERT解决了视觉提示注入攻击，通过识别答案依赖的异常值子空间",
-  "prior": "现有防御方法包括基于扩散的净化和图像标记遮罩，这些方法在处理正常输入时会降低模型的实用性",
-  "gap": "前人方法在处理注入攻击时会显著降低模型的实用性，AVERT则在保持模型实用性的同时降低了攻击成功率",
+  "task": "对抗视觉提示注入",
+  "what": "AVERT 通过识别异常值子空间并检测回答依赖性，仅在回答依赖这些子空间时移除对应注意力头的值",
+  "claim": "作者认为攻击行为依赖于低维的图像特征子空间，而非整个输入图像的全局结构",
+  "prior": "现有方法如图像纯化和图像标记通过修改输入图像来防御，可能误删有用细节",
+  "gap": "传统防御方法会误删良性视觉信息，而AVERT通过回答依赖性判断是否需要移除特征，避免破坏正常响应",
   "kind": "新方法",
-  "hook": "仅在答案依赖时移除注入特征方向，保持模型实用性",
+  "hook": "只移除回答依赖的异常特征",
   "how": [
    {
-    "h": "识别异常值子空间",
-    "d": "比较每个输入的注意力头输出与干净图像的统计，提取偏离最显著的方向"
+    "h": "估计异常值子空间",
+    "d": "比较每个输入图像与干净图像的注意力头输出统计，提取偏差最大的方向，形成异常值子空间"
    },
    {
-    "h": "移除异常值子空间",
-    "d": "将这些方向从注意力头值中移除，仅在答案依赖时移除"
+    "h": "检测回答依赖性",
+    "d": "通过答案在移除异常方向后的似然坍塌和在无关问题下的响应一致性，判断回答是否依赖异常子空间"
    },
    {
-    "h": "检测答案依赖",
-    "d": "使用答案的似然性崩溃和问题独立性测试来区分注入答案和真实答案"
+    "h": "选择性移除",
+    "d": "仅当回答被证实依赖异常子空间时，投影移除该方向上的注意力值，保留良性响应"
    }
   ],
   "proof": [
    {
     "h": "Qwen2-VL",
-    "d": "攻击成功率从86%降至0.6%，同时保留了至少96%的未防御实用性"
+    "d": "攻击成功率从86%降至0.6%，平均防御-效用F-score达98.0，显著优于其他方法"
+   },
+   {
+    "h": "InternVL2.5",
+    "d": "在四个VLM上均实现攻击成功率低于1%，且平均保留96%以上正常功能"
+   },
+   {
+    "h": "Injection Benchmarks",
+    "d": "在四个注入基准上，AVERT将平均攻击成功率从86-90%降至0.6%，表明其对多种攻击有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision Language Models (VLMs) increasingly support agents that interpret visual content and act on users’ requests. This exposes the agents to images provided by other sources. In perturbation-based visual prompt injection, an adversary modifies an image to make the model achieve the attacker’s goal, such as inserting an advertisement, promoting a phishing link, or issuing an unauthorized tool call. The user may ask a legitimate question about the image while the response also advances the adversary’s objective. These can be difficult to notice and cannot be flagged by filters that inspect only text. A useful defense must suppress this influence while still providing the visual information needed to fulfill the user’s request.",

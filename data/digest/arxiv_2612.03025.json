@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "遥感基础模型预训练",
-  "core": "计算意识框架，用于遥感基础模型的自监督预训练",
-  "gain": "在5000步检查点时，兴趣引导的策略比常规采样高出13.00个百分点的分类准确率",
-  "kind": "分析研究"
+  "core": "计算感知的预训练框架，结合缩放研究、数据集混合和兴趣引导采样，用轻量兴趣侧边信息预计算大场景图像统计，通过离线轮计划优先选择结构信息丰富的图像块，从而在受限算力下提升表示质量",
+  "gain": "在5000步检查点，兴趣引导训练比传统采样提升13.00个百分点的分类准确率",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present a compute-aware framework for remote sensing foundation model pretraining that combines scaling studies, dataset mixing, and interest-guided sampling to improve representation quality under constrained computational budgets."
@@ -86,34 +86,42 @@
  "aid": "2612.03025",
  "story": {
   "task": "遥感基础模型预训练",
-  "what": "计算意识框架，用于遥感基础模型的自监督预训练",
-  "claim": "作者认为计算限制是遥感预训练的主要瓶颈",
-  "prior": "前人通常通过增加数据量来提高模型性能，但计算能力仍是限制因素",
-  "gap": "前人在计算资源有限的情况下，难以选择合适的训练内容和区域",
-  "kind": "分析研究",
-  "hook": "轻量计算下也能高效预训练遥感模型",
+  "what": "计算感知的预训练框架，结合缩放研究、数据集混合和兴趣引导采样，用轻量兴趣侧边信息预计算大场景图像统计，通过离线轮计划优先选择结构信息丰富的图像块，从而在受限算力下提升表示质量",
+  "claim": "作者认为，遥感图像训练中的计算瓶颈并非来自数据量，而是来自对图像结构信息的非均衡采样，真正需要优化的是计算资源在结构显著区域的分配",
+  "prior": "前人通常采用均匀采样或简单随机采样，如使用Masked Autoencoder（MAE）框架对卫星图像进行自监督预训练，但未考虑不同区域的视觉结构差异",
+  "gap": "前人方法在训练中未区分图像区域的结构重要性，导致计算资源浪费在低信息量区域，结构显著区域未被充分采样，从而限制了模型对复杂地物的表征能力",
+  "kind": "新方法",
+  "hook": "结构优先，算力不浪费",
   "how": [
    {
-    "h": "混合数据集",
-    "d": "结合不同卫星图像数据集进行预训练"
+    "h": "预计算兴趣侧边信息",
+    "d": "利用GPU计算大范围栅格场景的图像统计特征，生成轻量级兴趣侧边信息，用于后续训练中指导图像块选择"
    },
    {
-    "h": "预计算兴趣侧车",
-    "d": "使用GPU统计计算轻量级兴趣侧车"
+    "h": "构建离线轮计划",
+    "d": "基于预计算的兴趣得分，制定离线轮计划，优先训练结构信息丰富、视觉结构多样的图像块，确保每轮训练中模型接触关键地物"
    },
    {
-    "h": "在线下计划",
-    "d": "制定在线下训练期间优先选择结构信息芯片的计划"
+    "h": "兼容现有MAE流程",
+    "d": "整个框架与现有的Masked Autoencoder（MAE）训练流程完全兼容，无需修改模型结构或训练目标，可直接接入现有预训练流水线"
    }
   ],
   "proof": [
    {
     "h": "EuroSAT",
-    "d": "在5000步检查点时，兴趣引导的策略比常规采样高出13.00个百分点的分类准确率"
+    "d": "在5000步检查点，兴趣引导训练比传统采样提升13.00个百分点的分类准确率，说明结构信息采样显著增强模型对地物的判别能力"
+   },
+   {
+    "h": "DIOR-R",
+    "d": "兴趣引导训练在检测mAP上提升11.50点，表明模型对目标物体的定位和识别能力得到明显增强"
+   },
+   {
+    "h": "PV4GER",
+    "d": "验证mIoU从43.43%提升至91.96%，增长48.53个百分点，证明模型在复杂场景下的分割能力显著改善"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Earth observation datasets offer far more unlabeled imagery than many training campaigns can process. Self-supervised pretraining can turn this imagery into reusable representations for remote sensing, but increasing the available corpus does not remove the practical limits imposed by GPU capacity and training duration. Under a fixed allocation, the central problem is how to distribute computation across model capacity, data sources, and the image regions presented to the model."

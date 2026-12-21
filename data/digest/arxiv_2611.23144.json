@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "4D场景几何和运动恢复",
-  "core": "bmuppi4统一了从无校准RGB观察中恢复4D场景几何、相机姿态和度量尺度的方法",
-  "gain": "bmuppi4在视频深度任务上获得最佳平均排名（3.00，与3.10的Pi3X相比），在面板平均排名上最佳",
+  "task": "4D场景几何与运动重建",
+  "core": "bmuppi4从单张图像、无序图像集或视频中恢复密集几何、相机位姿和度量尺度，同时生成2D/3D点轨迹和运动物体掩码，通过共享主干网络实现几何与运动联合预测",
+  "gain": "在几何基准测试中获得最佳平均排名（3.00），优于Pi3X（3.10），说明几何重建精度显著提升",
   "kind": "新方法"
  },
  "about": {
@@ -82,47 +82,43 @@
  },
  "aid": "2611.23144",
  "story": {
-  "task": "4D场景几何和运动恢复",
-  "what": "bmuppi4统一了从无校准RGB观察中恢复4D场景几何、相机姿态和度量尺度的方法",
-  "claim": "作者认为bmuppi4实现了从无校准RGB观察中恢复4D场景几何、相机姿态和度量尺度",
-  "prior": "现有方法主要通过单图像、无序图像集合和视频序列从RGB观察中恢复几何结构",
-  "gap": "现有方法难以处理无约束的场景内容、相机配置、时间连续性和观察数量",
+  "task": "4D场景几何与运动重建",
+  "what": "bmuppi4从单张图像、无序图像集或视频中恢复密集几何、相机位姿和度量尺度，同时生成2D/3D点轨迹和运动物体掩码，通过共享主干网络实现几何与运动联合预测",
+  "claim": "作者认为，几何重建与运动恢复的本质是相互条件依赖的，运动应基于已重建的几何结构进行预测，而非独立建模",
+  "prior": "前人通常将几何重建与运动估计分离处理，如DVLT和Pi3X分别独立建模点云和轨迹，依赖外部几何先验或逐帧匹配",
+  "gap": "前人方法在真实场景中难以统一处理无序输入和动态变化，且几何与运动解耦导致精度下降和一致性缺失，bmuppi4通过几何条件化运动预测解决了这一问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "几何驱动运动，一通到底",
   "how": [
    {
-    "h": "编码",
-    "d": "共享图像编码器提供特征输入给两个任务特定的循环Transformer解码器"
+    "h": "共享编码器",
+    "d": "使用统一的图像主干网络提取输入图像的特征，为几何分支和运动分支提供共享的语义表示"
    },
    {
     "h": "几何分支",
-    "d": "几何分支预测密集的点图、相机姿态和度量尺度；随后的稀疏3D细化器改进预测的点图"
+    "d": "预测密集点图、相机位姿和度量尺度，再通过稀疏3D优化器对点图进行精细化修正"
    },
    {
     "h": "运动分支",
-    "d": "条件于几何特征，运动分支预测图像空间的点跟踪和移动对象掩码"
-   },
-   {
-    "h": "3D提升",
-    "d": "预测的跟踪在重建的目标视图几何中提升到3D"
+    "d": "在几何特征条件下预测图像空间中的点轨迹和运动物体掩码，然后利用重建的靶视图几何将轨迹提升至3D空间"
    }
   ],
   "proof": [
    {
-    "h": "视频深度",
-    "d": "bmuppi4在视频深度任务上获得最佳平均排名（3.00，与3.10的Pi3X相比），在面板平均排名上最佳"
+    "h": "Table 2",
+    "d": "在几何基准测试中获得最佳平均排名（3.00），优于Pi3X（3.10），说明几何重建精度显著提升"
    },
    {
-    "h": "轨迹/姿态",
-    "d": "bmuppi4在轨迹/姿态任务上获得最佳平均排名（3.00，与3.10的Pi3X相比），在面板平均排名上最佳"
+    "h": "Table 3",
+    "d": "相比DVLT，ATE降低47.2%，CD降低24.1%，证明运动轨迹预测在几何约束下更准确"
    },
    {
-    "h": "多视图重建",
-    "d": "bmuppi4在多视图重建任务上获得最佳平均排名（3.00，与3.10的Pi3X相比），在面板平均排名上最佳"
+    "h": "SegTrackv2",
+    "d": "在区域相似性上达到最优，表明运动物体分割与几何结构高度对齐，分割结果更鲁棒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Feed-forward models have established a powerful paradigm for reconstructing scenes directly from RGB observations (Wang et al., 2024a; Wang et al., 2025a; Wang et al., 2025b). More recently, this paradigm has been extended beyond scene reconstruction to encompass motion recovery (Lu et al., 2026; Fradlin et al., 2026). A key question, however, is how well these capabilities generalize to in-the-wild observations, where scene content, camera configurations, temporal continuity, and the number of observations are unconstrained. Maintaining high-quality geometric reconstruction while robustly recovering motion from such diverse inputs remains a significant practical challenge.",

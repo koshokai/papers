@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉幻觉缓解",
-  "core": "CONCOR 是一个控制基准，直接评估真实候选和不同类型的幻觉候选之间的竞争",
-  "gain": "幻觉修正率提高5.7个百分点，表明对比修正方向上高度一致",
+  "task": "视觉幻觉抑制",
+  "core": "CONCOR基准通过对比真实候选与幻觉候选的分布，用对比接地边际（CGM）直接评估对比解码的修正行为，将幻觉抑制效果从最终输出性能中剥离出来",
+  "gain": "ICD、SID和AvisC的平均CGM分别为0.393、1.279和3.254，AvisC的正CGM率高达98.3%",
   "kind": "基准评测"
  },
  "about": {
@@ -54,39 +54,43 @@
  ],
  "aid": "2611.30460",
  "story": {
-  "task": "视觉幻觉缓解",
-  "what": "CONCOR 是一个控制基准，直接评估真实候选和不同类型的幻觉候选之间的竞争",
-  "claim": "作者认为对比修正本身需要评估，而不是单纯依赖最终输出性能",
-  "prior": "现有方法主要通过下游生成和判别任务的分数来评估对比解码缓解幻觉的能力",
-  "gap": "现有评估方法受解码选择和任务设计的影响，难以孤立地评估对比修正的有效性",
+  "task": "视觉幻觉抑制",
+  "what": "CONCOR基准通过对比真实候选与幻觉候选的分布，用对比接地边际（CGM）直接评估对比解码的修正行为，将幻觉抑制效果从最终输出性能中剥离出来",
+  "claim": "作者认为，仅依赖最终输出性能评估对比解码的修正能力是误导性的，真正关键的是解码过程中对真实与幻觉候选的直接竞争关系",
+  "prior": "前人通过生成或判别任务得分评估对比解码效果，如ICD、SID、AvisC等方法依赖最终输出准确率来判断幻觉抑制能力",
+  "gap": "现有评估被解码策略过滤和生成轨迹变化干扰，无法区分对比分支的真实修正信号，导致误判方法有效性",
   "kind": "基准评测",
-  "hook": "对比修正需要单独评估，而非依赖最终输出性能",
+  "hook": "修正方向比结果更重要",
   "how": [
    {
-    "h": "对比约束",
-    "d": "使用原分支预测概率限制候选令牌"
+    "h": "构建候选集",
+    "d": "系统生成包含真实对象和多种类型幻觉候选的完整候选列表，确保所有候选在解码前均被显式呈现"
    },
    {
-    "h": "修正信号",
-    "d": "对比分支提供一个偏向于视觉真实候选的矫正信号"
+    "h": "计算CGM",
+    "d": "使用对比接地边际（CGM）量化真实候选与幻觉候选之间的得分差异，反映对比分支对真实性的偏好程度"
    },
    {
-    "h": "方向一致性",
-    "d": "测量和诊断对比修正的方向一致性"
+    "h": "分析方向一致性",
+    "d": "统计不同方法在多个样本中是否持续偏好真实候选，判断其修正行为的稳定性和可预测性"
    }
   ],
   "proof": [
    {
-    "h": "InstructBLIP-Vicuna-",
-    "d": "幻觉修正率提高5.7个百分点，表明对比修正方向上高度一致"
+    "h": "Table 2",
+    "d": "ICD、SID和AvisC的平均CGM分别为0.393、1.279和3.254，AvisC的正CGM率高达98.3%，表明其对真实候选的修正高度一致且可靠"
    },
    {
-    "h": "LLaVA-1.5-7B",
-    "d": "替换后幻觉修正率显著提高，表明对比修正方向上高度一致"
+    "h": "Table 2",
+    "d": "ICD在增强对比强度后，准确率提升5.7个百分点，说明其方向性修正在强化后有效，而其他方法可能因过度修正引入错误"
+   },
+   {
+    "h": "单答案设置",
+    "d": "AvisC和SID在InstructBLIP-Vicuna-7B下仍保持正CGM（1.525和0.357），优于VCD和ICD的负值，说明其修正能力在不同模型下稳定存在"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in integrating vision encoders with large language models have endowed multimodal large language models (MLLMs) with broad, general-purpose capabilities in image and video description, visual question answering, multimodal dialogue, visual grounding, document understanding, and visual reasoning. MLLMs are consequently emerging as an important foundation for connecting visual perception with natural-language interaction. Nevertheless, when visual evidence is weak or underutilized, these models often over-rely on linguistic priors and scene co-occurrence patterns, producing plausible yet visually unsupported objects, attributes, or relations. This phenomenon, commonly known as visual hallucination, undermines the trustworthiness of model outputs and limits deployment in high-reliability settings such as medical assistance and autonomous driving.",

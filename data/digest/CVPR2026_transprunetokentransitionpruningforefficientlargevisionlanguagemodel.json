@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型优化",
-  "core": "TransPrune方法，通过token过渡来识别重要性，减少计算开销",
-  "gain": "TFLOPs减少50%以上，性能保持不变",
+  "task": "视觉语言模型 token 剪枝",
+  "core": "TransPrune 通过分析视觉token在模型中传播时的表示变化，结合表示变化幅度与指令注意力强度，对token进行重要性评估并逐级剪枝，将输入视觉token数量减少超过50%",
+  "gain": "在LLaVA-v1.5上，推理TFLOPs减少超过50%，多模态性能保持与全量输入相当，证明剪枝后语义信息未丢失",
   "kind": "新方法"
  },
  "about": {
@@ -70,35 +70,47 @@
  },
  "aid": "2507.20630",
  "story": {
-  "task": "视觉语言模型优化",
-  "what": "TransPrune方法，通过token过渡来识别重要性，减少计算开销",
-  "claim": "作者认为TransPrune能有效识别视觉语言模型中的重要token，提高效率",
-  "prior": "现有方法依赖于注意力或相似性机制来识别重要token",
-  "gap": "现有方法存在任务无关性和位置偏见，TransPrune通过token过渡提供有意义的信号",
+  "task": "视觉语言模型 token 剪枝",
+  "what": "TransPrune 通过分析视觉token在模型中传播时的表示变化，结合表示变化幅度与指令注意力强度，对token进行重要性评估并逐级剪枝，将输入视觉token数量减少超过50%",
+  "claim": "作者认为，token在模型内部传播过程中的表示变化比静态的注意力或相似性更能够反映其语义相关性",
+  "prior": "前人依赖注意力或相似性度量来判断token重要性，如基于注意力权重的剪枝方法或基于表示相似性的合并方法",
+  "gap": "注意力机制存在位置偏置且易过度关注视觉显著区域，相似性方法则缺乏任务感知性，无法准确识别与指令相关的真正关键token",
   "kind": "新方法",
-  "hook": "通过token过渡识别重要性，显著减少计算开销",
+  "hook": "表示变化比注意力更懂语义",
   "how": [
    {
-    "h": "评估",
-    "d": "通过TTV和IGA评估token重要性"
+    "h": "检测表示变化",
+    "d": "计算每个token在模型各模块中表示的差异，通过Token Transition Variation（TTV）量化其表示在方向和幅度上的变化，变化越大说明其在语义传播中越关键"
    },
    {
-    "h": "修剪",
-    "d": "逐步修剪token"
+    "h": "评估指令关注",
+    "d": "利用Instruction-Guided Attention（IGA）测量指令对视觉token的注意力强度，高关注token更可能与用户意图相关"
    },
    {
-    "h": "训练",
-    "d": "无需额外训练"
+    "h": "组合重要性评分",
+    "d": "将TTV和IGA得分融合，生成综合重要性分数，用于排序并决定哪些token可被剪枝"
+   },
+   {
+    "h": "逐步剪枝",
+    "d": "按重要性分数从低到高逐层移除token，保留关键token以维持模型性能，整个过程无需额外训练"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-v1.5",
-    "d": "TFLOPs减少50%以上，性能保持不变"
+    "d": "在LLaVA-v1.5上，推理TFLOPs减少超过50%，多模态性能保持与全量输入相当，证明剪枝后语义信息未丢失"
+   },
+   {
+    "h": "LLaVA-Next",
+    "d": "在LLaVA-Next上，模型在多个视觉理解任务中保持与完整输入一致的准确率，验证了方法的通用性"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "在Qwen2.5-VL上，剪枝后推理效率显著提升，且在指令遵循任务中表现稳定，说明方法对不同架构均有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recently, Large Vision-Language Models (LVLMs) have achieved remarkable progress, demonstrating impressive performance on a wide range of tasks. However, LVLMs typically incur substantial computational overhead. A primary contributor to this computational burden is the large number of visual tokens processed during inference. Consequently, an effective way to improve the efficiency of LVLMs is token pruning, which identifies and retains the most important tokens that typically carry richer semantic information and are more closely related to the user’s instruction. However, reliably estimating the importance of each visual token remains a challenging problem.",

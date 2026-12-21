@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D open-vocabulary d",
-  "core": "直接从2D VLM中提取3D特征的方法，无需手动标注",
-  "gain": "3D mAP提高9.4，显著优于ViLGOD，mAP达到31.1，比ViLGOD高出11.8",
+  "task": "3D open-vocabulary",
+  "core": "双阶段框架，通过视觉对齐生成无类别3D候选区域，并利用多模态大语言模型生成文本描述，将2D语义嵌入与3D特征联合优化",
+  "gain": "mAP提升至31.1，较ViLGOD提升11.8点，骑行者AP从4.6提升至27.7，提升23.1点",
   "kind": "新方法"
  },
  "about": {
@@ -74,35 +74,47 @@
  },
  "aid": "2611.26842",
  "story": {
-  "task": "3D open-vocabulary d",
-  "what": "直接从2D VLM中提取3D特征的方法，无需手动标注",
-  "claim": "作者认为通过视觉对齐和语言对齐，可以有效转移开放词汇的3D对象检测知识",
-  "prior": "现有方法依赖于预训练的2D VLM，将2D特征投影到3D点/体素或使用2D开放词汇检测作为伪标签进行3D定位",
-  "gap": "现有方法无法处理场景中的新对象和长尾概念，导致检测性能下降",
+  "task": "3D open-vocabulary",
+  "what": "双阶段框架，通过视觉对齐生成无类别3D候选区域，并利用多模态大语言模型生成文本描述，将2D语义嵌入与3D特征联合优化",
+  "claim": "作者认为3D场景中开放词汇检测的核心瓶颈是2D语义知识与3D稀疏特征之间的对齐噪声，而非模型结构或训练数据的缺乏",
+  "prior": "前人依赖2D视觉语言模型的知识蒸馏，通过投影2D特征到3D点云或使用伪标签进行训练，但难以有效捕捉场景中细粒度语义",
+  "gap": "现有方法因直接投影或伪标签对齐导致语义噪声大，尤其在检测脆弱路用户（如骑行者）时表现不佳，缺乏对场景语义的上下文丰富性建模",
   "kind": "新方法",
-  "hook": "通过视觉和语言对齐，实现开放词汇的3D对象检测",
+  "hook": "用语言描述激活3D语义",
   "how": [
    {
-    "h": "视觉对齐",
-    "d": "生成类无关的3D提案，从整个场景中提取区域，利用空间感知的VLM提取每个提案的2D边界框投影的语义嵌入，监督3D模型在实例级别预测这些嵌入"
+    "h": "生成候选区域",
+    "d": "从整个场景中直接生成无类别的3D候选区域，不依赖人工标注，基于空间感知的VLM提取每个候选区域投影2D边界框的语义嵌入"
    },
    {
-    "h": "语言对齐",
-    "d": "使用MLLM生成每个提案的丰富文本描述，将这些描述整合到训练目标中，直接对齐3D特征与这些丰富的语义，创建一个结合直接特征对齐和基于描述语义增强的复合损失"
+    "h": "视觉对齐",
+    "d": "以2D语义嵌入作为监督信号，训练3D模型在实例级别上预测该嵌入，实现从2D语义到3D特征的直接蒸馏"
+   },
+   {
+    "h": "生成文本描述",
+    "d": "使用多模态大语言模型为每个候选区域生成高保真上下文文本描述，作为语义补充信息注入训练目标"
+   },
+   {
+    "h": "联合优化",
+    "d": "设计复合损失函数，融合直接特征蒸馏与基于文本的语义增强，使3D特征与自然语言描述在语义层面对齐"
    }
   ],
   "proof": [
    {
     "h": "Waymo Open Dataset",
-    "d": "3D mAP提高9.4，显著优于ViLGOD，mAP达到31.1，比ViLGOD高出11.8"
+    "d": "mAP提升至31.1，较ViLGOD提升11.8点，骑行者AP从4.6提升至27.7，提升23.1点，说明语义对齐显著增强对细粒度对象的识别能力"
    },
    {
     "h": "nuScenes",
-    "d": "36.9 mAP，比OpenSight高出2.7，展示了方法的有效性"
+    "d": "整体mAP达到36.9，较OpenSight提升2.7点，且在车辆和脆弱路用户上均取得明显优势，验证了联合对齐的有效性"
+   },
+   {
+    "h": "无对齐基线",
+    "d": "未使用任何对齐策略时，mAP仅为6.0，表明语义对齐是实现有效检测的必要条件"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Accurate 3D object detection is foundational for safety-critical applications like autonomous driving. Current state-of-the-art 3D detectors, which rely on LiDAR point clouds and multi-view images, have achieved remarkable performance on challenging benchmarks. However, these methods are fundamentally limited: they can only identify and localize objects that belong to a pre-defined set of categories seen during training. In real-world environments, systems constantly encounter novel objects and long-tail concepts, rendering closed-set detectors unreliable. When a closed-set detector fails to identify a novel obstacle such as debris or an unconventional vehicle, it poses a direct threat to downstream motion planning and collision avoidance systems.",

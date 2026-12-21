@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉数量决策",
-  "core": "VMF的视觉强度纤维，用于在视觉语言模型中控制数量决策",
-  "gain": "在自然图像上，VMF使正确率从92.3%提高到98.7%",
+  "task": "视觉数量决策的因果控制",
+  "core": "论文识别出视觉幅度纤维（VMF），该方向在早期多模态层中组织区域数量差异的符号信息，能将空间区域的相对数量差异编码为一个可复用的一维方向",
+  "gain": "VMF移除导致准确率下降16.8点，而非数量行为基本不变，说明VMF对数量决策具有因果影响",
   "kind": "分析研究"
  },
  "about": {
@@ -73,35 +73,47 @@
  },
  "aid": "2612.14485",
  "story": {
-  "task": "视觉数量决策",
-  "what": "VMF的视觉强度纤维，用于在视觉语言模型中控制数量决策",
-  "claim": "作者认为VMF提供了一种可重用的近似数量坐标",
-  "prior": "前人通常通过视觉模型进行数量决策，但未明确识别现代VLM中的空间可重用数量坐标",
-  "gap": "前人方法在处理数量决策时容易卡在累积面积、个体物体大小和紧凑性冲突上，而VMF能够克服这些限制",
+  "task": "视觉数量决策的因果控制",
+  "what": "论文识别出视觉幅度纤维（VMF），该方向在早期多模态层中组织区域数量差异的符号信息，能将空间区域的相对数量差异编码为一个可复用的一维方向",
+  "claim": "作者认为视觉模型中数量判断的本质并非依赖精确计数，而是基于一个可复现的、空间可组合的幅度坐标，该坐标能反映真实数量关系而非仅依赖视觉相关线索",
+  "prior": "前人通过计数提示或视觉线索（如面积、密度）引导模型判断，但未发现一个稳定、可复用的内部数量表示",
+  "gap": "前人方法无法区分模型是基于真实数量还是视觉相关性（如紧凑性）做决策，缺乏对内部表示因果性的直接验证",
   "kind": "分析研究",
-  "hook": "近似数量坐标控制数量决策",
+  "hook": "数量决策靠幅度坐标，非计数",
   "how": [
    {
-    "h": "提取VMF",
-    "d": "从区域激活对比中提取一个主导的一维方向"
+    "h": "提取激活对比",
+    "d": "从500个合成点阵中提取区域间激活差异，构建一维方向VMF，该方向反映区域间的符号数量差异"
    },
    {
-    "h": "跨模型验证",
-    "d": "使用Qwen2.5-VL-7B等模型进行验证"
+    "h": "跨场景迁移",
+    "d": "将VMF从合成点阵迁移至渲染图像和自然图像中，无需重新训练即可保持其数量表示能力"
    },
    {
-    "h": "控制刺激",
-    "d": "使用随机位置、大小、颜色和背景的二元点阵作为控制刺激"
+    "h": "空间加权调控",
+    "d": "通过向特定区域添加空间平衡激活，控制模型判断哪个区域更数量多，实现精准的因果干预"
+   },
+   {
+    "h": "移除VMF验证",
+    "d": "在模型中移除VMF方向，观察数量判断准确率下降，验证其在数量决策中的因果作用"
    }
   ],
   "proof": [
    {
-    "h": "Qwen2.5-VL-7B",
-    "d": "在自然图像上，VMF使正确率从92.3%提高到98.7%"
+    "h": "CountBench-Hard",
+    "d": "VMF移除导致准确率下降16.8点，而非数量行为基本不变，说明VMF对数量决策具有因果影响"
+   },
+   {
+    "h": "合成点阵",
+    "d": "在强紧凑性冲突下，VMF在98.7%的图像中跟随真实数量，而直接回答准确率降至51.3%，说明模型依赖VMF进行数量判断"
+   },
+   {
+    "h": "自然图像",
+    "d": "空间加权激活使目标区域被正确判断的比例达92.3%，而随机或正交方向仅接近偶然水平，说明VMF具有空间可组合性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A Vision-Language Model (VLM) asked which region contains more objects may answer correctly without counting. It may exploit cumulative area, density, object size, spatial compactness, or a coarse magnitude estimate that fails for near-equal quantities. This ambiguity matters both scientifically and practically: behavioral accuracy does not reveal the internal variable used, and a decodable probe does not establish that the model naturally relies on that variable.",

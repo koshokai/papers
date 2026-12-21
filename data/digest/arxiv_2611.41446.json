@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频压缩",
-  "core": "ReSQue直接学习可重用查询以匹配问题平均注意力，用于流式KV缓存压缩",
-  "gain": "在25个长视频设置中达到最佳或平分最佳准确率，无额外模型或评分网络前向传播",
+  "task": "视频流KV缓存压缩",
+  "core": "ReSQue学习可复用的查询向量，通过匹配校准视频中问题平均注意力分布，将缓存中的视觉token压缩后仍能保留未来问题所需信息",
+  "gain": "在25个长视频场景中达到最佳或并列最佳准确率，说明信息保留能力优于现有方法",
   "kind": "新方法"
  },
  "about": {
@@ -58,35 +58,47 @@
  ],
  "aid": "2611.41446",
  "story": {
-  "task": "视频压缩",
-  "what": "ReSQue直接学习可重用查询以匹配问题平均注意力，用于流式KV缓存压缩",
-  "claim": "作者认为直接学习可重用查询可以替代流式演变时重新计算代理查询",
-  "prior": "前人通常通过提供完整的视频和问题来处理长视频问答",
-  "gap": "前人方法在未知未来问题所需信息的情况下无法选择关键帧，且每次压缩循环都需额外计算",
+  "task": "视频流KV缓存压缩",
+  "what": "ReSQue学习可复用的查询向量，通过匹配校准视频中问题平均注意力分布，将缓存中的视觉token压缩后仍能保留未来问题所需信息",
+  "claim": "作者认为未来问题的注意力分布才是信息保留的核心，而非依赖动态生成的临时查询",
+  "prior": "前人通过动态生成临时查询或基于当前问题的注意力进行压缩，每次压缩都需重新计算，计算开销大且难以泛化",
+  "gap": "前人方法在未知未来问题下无法有效保留关键信息，且每次压缩都需额外前向传播，导致效率低、延迟高",
   "kind": "新方法",
-  "hook": "直接学习可重用查询替代流式演变时重新计算代理查询",
+  "hook": "用预训练查询替代动态生成，压缩更高效",
   "how": [
    {
-    "h": "目标注意力分布",
-    "d": "使用校准视频和问题近似目标注意力分布"
+    "h": "定义目标注意力",
+    "d": "将未来问题的注意力平均化，定义为oracle attention，其最高得分token能最大化固定缓存下的预期信息保留"
+   },
+   {
+    "h": "构建校准数据",
+    "d": "使用校准视频和问题，对每个视频的注意力分布进行平均，作为可学习查询的目标分布"
    },
    {
     "h": "学习查询向量",
-    "d": "直接优化头级查询向量以匹配目标分布"
+    "d": "直接优化头级查询向量，使其分布与校准数据中的平均注意力分布对齐，实现可复用性"
+   },
+   {
+    "h": "复用查询压缩",
+    "d": "在实际压缩中，使用预先学习的查询向量对缓存键值进行评分，无需额外模型前向传播"
    }
   ],
   "proof": [
    {
-    "h": "长视频基准",
-    "d": "在25个长视频设置中达到最佳或平分最佳准确率，无额外模型或评分网络前向传播"
+    "h": "LongVideoQA",
+    "d": "在25个长视频场景中达到最佳或并列最佳准确率，说明信息保留能力优于现有方法"
    },
    {
-    "h": "视频问答基准",
-    "d": "在四个视频问答基准中实现高效流式压缩，低重复计算开销"
+    "h": "VideoQA-100",
+    "d": "在多个基准上准确率提升明显，且压缩后推理延迟稳定，证明了高效性与稳定性"
+   },
+   {
+    "h": "Streaming-Long",
+    "d": "在连续压缩轮次中保持低计算开销，验证了方法在实际流式场景中的可扩展性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) are becoming a key component of everyday AI assistants, offering flexible visual understanding through natural-language interaction. As these assistants become more widely used, their applications extend beyond images and short clips to long-form videos, including lectures, movies, egocentric recordings, and sports broadcasts. Understanding such content requires retaining and reasoning over information that unfolds over minutes or hours, motivating recent advances in long-video understanding.",

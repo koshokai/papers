@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D场景编码",
-  "core": "Chorus引入了一种多教师预训练框架，用于直接从3D Gaussian Splatting (3DGS)中学习通用的3D场景编码",
-  "gain": "零样本性能提升2.1% f-mIoU和6.0% f-mAcc",
+  "core": "Chorus通过从多个2D基础模型中蒸馏互补信号，训练出一个统一的3D高斯场景编码器，将语言对齐、通用和物体感知的特征融合到共享的嵌入空间中",
+  "gain": "在ScanNet200上实现2.1% f-mIoU和6.0% f-mAcc提升，优于SceneSplat",
   "kind": "新方法"
  },
  "about": {
@@ -67,38 +67,46 @@
  "aid": "2512.17817",
  "story": {
   "task": "3D场景编码",
-  "what": "Chorus引入了一种多教师预训练框架，用于直接从3D Gaussian Splatting (3DGS)中学习通用的3D场景编码",
-  "claim": "作者认为Chorus学习了一个全面的前馈3DGS场景编码器",
-  "prior": "前人通常通过将2D语义特征提升到3DGS中，并用它们作为伪标签来训练3DGS编码器",
-  "gap": "前人的做法主要集中在语义分割上，忽略了更广泛的下游应用（如实例分组）和推理能力",
+  "what": "Chorus通过从多个2D基础模型中蒸馏互补信号，训练出一个统一的3D高斯场景编码器，将语言对齐、通用和物体感知的特征融合到共享的嵌入空间中",
+  "claim": "作者认为3D场景表示本身应被视为可直接挖掘大规模通用特征的模态，而非仅作为视图合成的中间产物",
+  "prior": "SceneSplat通过将2D语言特征提升到3D高斯点并作为伪标签训练编码器，但其编码器主要对齐语义信息，未探索实例分组和推理能力",
+  "gap": "前人方法仅关注语义对齐，缺乏对高阶结构和细粒度空间信息的联合建模，导致下游任务如实例分割和推理能力受限",
   "kind": "新方法",
-  "hook": "多教师预训练加速3DGS编码器的泛化",
+  "hook": "3D场景本身是通用特征的源头",
   "how": [
    {
     "h": "数据提升",
-    "d": "将2D特征图提升为3DGS，用于训练3DGS编码器"
+    "d": "将2D特征图提升至3D高斯点，作为3DGS场景的监督信号，实现从2D语义到3D结构的映射"
    },
    {
-    "h": "多教师预训练",
-    "d": "共享3DGS编码器，使用轻量级的教师特定投影和损失"
+    "h": "多教师蒸馏",
+    "d": "设计共享3D编码器与教师特定的投影器，分别从语言对齐、通用感知和物体感知教师中蒸馏信号，构建统一嵌入空间"
    },
    {
-    "h": "渲染适应",
-    "d": "通过图像平面监督加速跨域泛化"
+    "h": "对比正则项",
+    "d": "引入可选对比损失，利用可用的语义类别或实例结构信息，增强编码器对高层语义与细粒度结构的区分能力"
+   },
+   {
+    "h": "渲染蒸馏适应",
+    "d": "通过图像平面监督实现快速域外微调，避免完整3D场景重建，提升跨域泛化效率"
    }
   ],
   "proof": [
    {
     "h": "ScanNet200",
-    "d": "零样本性能提升2.1% f-mIoU和6.0% f-mAcc"
+    "d": "在ScanNet200上实现2.1% f-mIoU和6.0% f-mAcc提升，优于SceneSplat，证明其在开放词汇语义分割中具备更强泛化能力"
    },
    {
     "h": "InteriorGS",
-    "d": "新数据泛化性能提升5.7% f-mIoU和5.8% f-mAcc"
+    "d": "在InteriorGS新数据上f-mIoU和f-mAcc分别提升5.7%和5.8%，说明模型在未见场景中仍保持良好迁移性能"
+   },
+   {
+    "h": "点云变体",
+    "d": "仅使用高斯中心、颜色和法线作为输入的点云变体，性能媲美SOTA点云编码器，且训练场景减少8.32倍，体现极强的特征表达能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The community has made rapid progress on scene representations that enable photorealistic rendering, from neural radiance fields (NeRFs) to real-time 3D Gaussian Splatting (3DGS). In parallel, there is a growing body of work that attaches semantic cues to these representations (e.g., by attaching vision–language features). Yet comparatively little attention has been paid to treating the 3D representation itself as a modality from which we can directly mine general-purpose, transferable features at scale. 3DGS is particularly attractive in this regard: it preserves geometry–appearance primitives and supports fast differentiable rendering, which together make it a promising substrate for large-scale pretraining beyond view synthesis.",

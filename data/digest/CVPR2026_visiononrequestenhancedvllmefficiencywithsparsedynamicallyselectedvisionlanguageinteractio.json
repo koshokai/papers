@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型效率提升",
-  "core": "VISOR方法通过减少视觉与文本、视觉与视觉之间的计算层来降低LVLM的推理成本",
-  "gain": "在各种基准测试中，VISOR与现有方法相比性能相当或更好，实现了高达8.6倍的FLOP节省",
+  "task": "视觉语言模型推理效率优化",
+  "core": "VISOR通过动态选择少量自注意力层，在不压缩视觉token的前提下，稀疏化图像与文本之间的交互，实现高效推理",
+  "gain": "在复杂任务中保持或超越现有方法性能，且FLOP节省达8.6×，证明动态自注意力有效支持细粒度推理",
   "kind": "新方法"
  },
  "about": {
@@ -86,31 +86,35 @@
  },
  "aid": "2603.23495",
  "story": {
-  "task": "视觉语言模型效率提升",
-  "what": "VISOR方法通过减少视觉与文本、视觉与视觉之间的计算层来降低LVLM的推理成本",
-  "claim": "作者认为VISOR方法通过减少视觉计算层，可以在不丢失视觉信息的情况下提高LVLM的效率",
-  "prior": "现有方法主要通过动态修剪和/或合并冗余视觉令牌来减少视觉令牌数量",
-  "gap": "现有方法通过减少视觉令牌数量，导致信息瓶颈，无法处理需要精细视觉理解的任务",
+  "task": "视觉语言模型推理效率优化",
+  "what": "VISOR通过动态选择少量自注意力层，在不压缩视觉token的前提下，稀疏化图像与文本之间的交互，实现高效推理",
+  "claim": "作者认为真正的瓶颈不是视觉token数量，而是冗余的计算层，视觉信息的完整保留才是复杂视觉理解的基础",
+  "prior": "前人通过动态剪枝或合并视觉token来减少输入量，如LLaVA-1.5中的token压缩方法",
+  "gap": "视觉token压缩导致信息丢失，尤其在需要细粒度视觉理解的复杂任务中表现不佳，因此缺乏对视觉信息完整性的保障",
   "kind": "新方法",
-  "hook": "通过减少计算层而非减少视觉令牌，VISOR提高LVLM效率",
+  "hook": "不压缩视觉token，反而更高效",
   "how": [
    {
-    "h": "交叉注意力",
-    "d": "使用高效的文本-图像交叉注意力来建模文本-图像交互"
+    "h": "视觉上下文建模",
+    "d": "通过高效的跨注意力机制，在多个层中持续进行文本与图像token的交互，保留全部高分辨率视觉token"
    },
    {
-    "h": "自注意力",
-    "d": "使用少量精心选择的自注意力层来细化视觉表示，必要时进行复杂、高分辨率的推理"
+    "h": "动态选择自注意力",
+    "d": "在推理过程中，根据样本复杂度动态激活少量自注意力层，仅在需要时对视觉表示进行精细化更新"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-OV",
-    "d": "在各种基准测试中，VISOR与现有方法相比性能相当或更好，实现了高达8.6倍的FLOP节省"
+    "h": "LLaVA-OV-easy",
+    "d": "在简单任务上性能持平，FLOP消耗降低，说明高效上下文建模足够支持基础理解"
+   },
+   {
+    "h": "LLaVA-OV-hard",
+    "d": "在复杂任务中保持或超越现有方法性能，且FLOP节省达8.6×，证明动态自注意力有效支持细粒度推理"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (LVLMs) have demonstrated remarkable capabilities in multimodal understanding. These systems typically pair a vision encoder (e.g., CLIP) with a large language model (LLM). The vision encoder maps an input image to dense visual tokens, which are passed through a connector module and fed to the LLM alongside the textual prompt/query. Most of LVLM’s computations are due to the large number of visual tokens, a cost that increases sharply with image resolution. To mitigate this, a large volume of work has been proposed that explores the idea of token reduction/compression. These works reduce the number of visual tokens by dynamically pruning and/or merging redundant tokens at test-time or by training specialised compressors. While they perform well on tasks requiring coarse visual understanding, we show that they often incur substantial information loss on complex, high-resolution tasks that require fine-grained visual understanding. See accuracy on “easy” vs “hard” in Fig. 10. This is not surprising as such approaches, by shrinking the set of visual tokens, inevitably, create an information bottleneck.",

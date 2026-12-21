@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频推理",
-  "core": "新的干预方法，通过集成教师来识别和提供视频推理中的缺失时空依赖性",
-  "gain": "在Video-R1-SFT上，FFR提高了22.33%，展示了其在复杂长期推理任务中的优势",
-  "kind": "分析研究"
+  "task": "视频推理中的上下文修复",
+  "core": "FFR 通过冻结的工具集成教师识别缺失的时空依赖，提供最小证据补丁（如时间戳、区域），学生在不变问题下重新作答，训练使用集成到GRPO中的选择式回放方案",
+  "gain": "在VSI-Bench上，FFR相比传统RFT方法提升22.33%，在视频推理任务中显著优于基线",
+  "kind": "新方法"
  },
  "about": {
   "en": "Building on this capability, we introduce an observation-level intervention: a frozen, tool-integrated teacher identifies the missing spatiotemporal dependency and provides a minimal evidence patch (e.g., timestamps, regions etc.) from the original video while the question remains unchanged."
@@ -58,39 +58,47 @@
  },
  "aid": "2604.16243",
  "story": {
-  "task": "视频推理",
-  "what": "新的干预方法，通过集成教师来识别和提供视频推理中的缺失时空依赖性",
-  "claim": "作者认为现有的视频推理方法受限于模型能力，需要额外的干预来提高推理质量",
-  "prior": "现有的方法依赖于自探索或混合策略，缺乏有效的因果推理",
-  "gap": "前人方法缺乏有效的因果推理，导致推理质量受限",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视频推理中的上下文修复",
+  "what": "FFR 通过冻结的工具集成教师识别缺失的时空依赖，提供最小证据补丁（如时间戳、区域），学生在不变问题下重新作答，训练使用集成到GRPO中的选择式回放方案",
+  "claim": "作者认为视频推理的瓶颈在于缺乏对时空依赖的显式建模，而非单纯依赖模型自身探索或教师干预的强度",
+  "prior": "前人采用自探索式策略（on-policy self-exploration）或混合回放策略（hybrid replay），但易陷入知识边界或熵坍塌；工具集成方法需多轮搜索且受限于小模型能力，导致反复自我怀疑",
+  "gap": "自探索策略受限于模型已有偏见，混合回放易导致熵坍塌，工具搜索方法因小模型能力不足而陷入循环自我怀疑，缺乏对真实时空依赖的精准干预",
+  "kind": "新方法",
+  "hook": "教师诊断，补丁干预，小模型追上大模型",
   "how": [
    {
     "h": "教师诊断",
-    "d": "教师诊断失败的推理中缺失的时空依赖性，并提供原始视频中的证据片段（如时间戳、区域等）"
+    "d": "冻结的工具集成教师分析失败回放中的视频帧，识别出缺失的时空依赖关系，如关键时间点或空间区域"
    },
    {
-    "h": "学生推理",
-    "d": "学生在添加了证据片段后再次推理，并使用选择性滚动方案更新策略"
+    "h": "补丁注入",
+    "d": "在问题不变的前提下，向学生模型注入一个最小证据补丁，包括时间戳、区域等具体信息，作为可控的因果干预"
    },
    {
-    "h": "奖励优化",
-    "d": "引入Robust Improvement Reward (RIR)，以优化推理结果的正确性和证据依赖性"
+    "h": "学生重答",
+    "d": "学生模型基于新增上下文重新生成答案，形成新的推理路径，保留原始问题结构"
+   },
+   {
+    "h": "训练更新",
+    "d": "采用集成到GRPO中的选择式回放方案，对成功路径进行批处理更新，使策略学习聚焦于因果有效的推理方向"
    }
   ],
   "proof": [
    {
     "h": "VSI-Bench",
-    "d": "在Video-R1-SFT上，FFR提高了22.33%，展示了其在复杂长期推理任务中的优势"
+    "d": "在VSI-Bench上，FFR相比传统RFT方法提升22.33%，在视频推理任务中显著优于基线，说明其增强了对复杂时空依赖的建模能力"
    },
    {
     "h": "MMVU",
-    "d": "在MMVU上，FFR提高了11.75%，展示了其在细粒度推理任务中的优势"
+    "d": "在MMVU上提升11.75%（Video-R1-SFT）和15.87%（VideoRFT-SFT），表明其在细粒度推理中有效对齐了真实证据与答案"
+   },
+   {
+    "h": "GLM-4.5V对比",
+    "d": "FFR使小模型性能达到甚至超越GLM-4.5V，证明其具备模型压缩潜力，能以轻量结构匹配大模型表现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advancements in rule-based Reinforcement Learning (RL) have significantly enhanced the reasoning capabilities of Multi-modal Large Language Models (MLLMs), particularly in video understanding. Unlike mathematical or code-based tasks, video reasoning must interpret dynamic spatiotemporal cues to generate causally grounded explanations. However, progress is hindered by the lack of reasoning-rich corpora, preventing systematic exploration of model robustness across diverse scenarios.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "胸部X光分类",
-  "core": "新的微调方法CIFT，用于分离模型编码的概念和预测依赖的概念",
-  "gain": "在冻结特征上提高了214对的平衡AUROC，平均提升0.024",
-  "kind": "分析研究"
+  "task": "控制放射影像基础模型的概念依赖",
+  "core": "CIFT方法通过定位内部表示中的特定混淆方向，并惩罚预测对这一方向的依赖，将模型编码的内容与预测所依赖的概念分离",
+  "gain": "在222个自然混淆的胸部X光分类任务中，CIFT使214个任务的平衡AUROC提升，中位数提升0.024",
+  "kind": "新方法"
  },
  "about": {
   "en": "To separate what a model encodes from what a prediction relies on, we introduce concept-invariant fine-tuning (CIFT), which locates a named confound inside internal representations and penalizes how much a decision depends on it."
@@ -94,35 +94,43 @@
  },
  "aid": "2612.26318",
  "story": {
-  "task": "胸部X光分类",
-  "what": "新的微调方法CIFT，用于分离模型编码的概念和预测依赖的概念",
-  "claim": "作者认为通过控制模型依赖的概念，可以提高诊断性能",
-  "prior": "前人通常通过数据增强、样本平衡等方式来减少模型对临床混淆概念的依赖",
-  "gap": "前人方法无法有效减少模型对自然临床混淆概念的依赖，且无法预测这些改进",
-  "kind": "分析研究",
-  "hook": "通过模型内部表示直接指定概念不变性，分离编码和依赖的概念",
+  "task": "控制放射影像基础模型的概念依赖",
+  "what": "CIFT方法通过定位内部表示中的特定混淆方向，并惩罚预测对这一方向的依赖，将模型编码的内容与预测所依赖的概念分离",
+  "claim": "作者认为模型的预测依赖不应由训练数据中的关联自动决定，而应由临床判断明确界定",
+  "prior": "前人采用数据重平衡、数据增强或概念擦除等方法，但这些方法需要大量反例或会破坏共享的解剖结构",
+  "gap": "现有方法要么依赖稀缺的反例，要么在擦除概念时丢失了共享的临床解剖信息，无法有效分离模型编码与预测依赖",
+  "kind": "新方法",
+  "hook": "分离编码与依赖，控制概念使用",
   "how": [
    {
-    "h": "选择层",
-    "d": "选择模型内部某一层的激活作为目标"
+    "h": "定位混淆方向",
+    "d": "在模型某一层的内部激活中，选择一个单位范数的混淆方向v，该方向对应临床中常见的错误关联，如胸管与气胸的关联"
    },
    {
-    "h": "惩罚机制",
-    "d": "惩罚模型在去除特定方向的混淆成分后读取值的变化"
+    "h": "构建惩罚项",
+    "d": "设计损失函数，惩罚预测输出在移除该混淆方向投影后的变化，即当输入沿v方向被投影消除时，读出值（如logit）的平方变化"
    },
    {
-    "h": "选择方向",
-    "d": "根据平衡验证AUROC选择方向和惩罚参数"
+    "h": "优化参数",
+    "d": "在训练过程中最小化任务目标与惩罚项的加权和，使模型在保持原有编码能力的同时降低对特定混淆概念的依赖"
    }
   ],
   "proof": [
    {
     "h": "MIMIC-CXR",
-    "d": "在冻结特征上提高了214对的平衡AUROC，平均提升0.024"
+    "d": "在222个自然混淆的胸部X光分类任务中，CIFT使214个任务的平衡AUROC提升，中位数提升0.024，说明有效降低了概念依赖"
+   },
+   {
+    "h": "RAD-DINO",
+    "d": "在冻结特征基础上，CIFT在多个医院数据上实现跨机构迁移，表明其对模型内部概念的控制具有泛化能力"
+   },
+   {
+    "h": "临床报告生成",
+    "d": "在两个报告生成模型中，CIFT显著减少了文本和提示驱动的混淆，证明其能控制生成路径中的概念依赖"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Foundation models—large-scale models with general capabilities across many tasks—are increasingly developed for radiology, extending beyond single-disease classifiers to answer clinical questions and draft full reports (Paschali et al., 2025; Pérez-García et al., 2025; Chen et al., 2024; Bannur et al., 2024; Zhang et al., 2026). Yet these models carry clinical risks: chest X-ray models can infer patient race invisible to radiologists (Gichoya et al., 2022; Glocker et al., 2023), exploit hospital or scanner cues (Zech et al., 2018; DeGrave et al., 2021), and miss disease more often in under-served groups (Seyyed-Kalantari et al., 2021). At root, these failures reflect underspecification: standard training objectives specify which outputs should match the training data, not which concepts a model should use to produce them. When a clinically meaningful correlate such as a chest tube predicts pneumothorax during training, optimization has no reason to separate the two, offering no guarantee that a model is right for the right reasons (Ross et al., 2017). Safely deploying radiology foundation models therefore requires controlling not just what they predict, but which concepts they rely on for a given task.",

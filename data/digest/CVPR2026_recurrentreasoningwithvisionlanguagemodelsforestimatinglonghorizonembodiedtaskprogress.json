@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "任务进度估计",
-  "core": "R2VLM 模型，用于估计长期任务进度",
-  "gain": "p_mae 2.19，优于基线（27.87, 24.88）；acc > 0.9，bin > 0.9",
+  "task": "长时域具身任务进展估计",
+  "core": "R²VLM通过迭代处理局部视频片段，结合演进的思维链记录任务分解与关键步骤状态，将长视频轨迹的推理负担转化为局部处理，实现了对复杂时序依赖的建模",
+  "gain": "在ALFRED上p_mae为2.19，优于Qwen2.5-VL-7B（27.87）和Qwen2.5-VL-72B（24.",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,43 @@
  },
  "aid": "2603.17312",
  "story": {
-  "task": "任务进度估计",
-  "what": "R2VLM 模型，用于估计长期任务进度",
-  "claim": "作者认为 R2VLM 能有效处理长期任务中的复杂依赖关系",
-  "prior": "现有方法主要依赖于视频理解能力，忽视了推理潜力",
-  "gap": "长期视频处理成本高，现有方法难以实现实时部署",
+  "task": "长时域具身任务进展估计",
+  "what": "R²VLM通过迭代处理局部视频片段，结合演进的思维链记录任务分解与关键步骤状态，将长视频轨迹的推理负担转化为局部处理，实现了对复杂时序依赖的建模",
+  "claim": "作者认为任务进展的本质是多步子任务间的逻辑依赖，而非单纯对视频内容的语义理解",
+  "prior": "GVL和ROVER依赖VLM的视频理解能力与大上下文窗口，仅将视频内容作为输入进行直接分析，未显式建模任务间的逻辑依赖",
+  "gap": "前人方法忽视了任务分解与步骤间因果关系的推理需求，且处理长视频轨迹时计算开销过大，导致实际部署困难",
   "kind": "新方法",
-  "hook": "迭代推理与CoT保持长期任务的全局上下文",
+  "hook": "用思维链推理替代全视频处理",
   "how": [
    {
-    "h": "初始化",
-    "d": "模型初始化为初始状态，CoT为空"
+    "h": "局部输入",
+    "d": "模型每次处理一段局部视频片段，而非完整长时序视频，降低计算成本"
+   },
+   {
+    "h": "演进思维链",
+    "d": "在每轮推理中更新Chain of Thought，显式记录当前任务的子步骤、完成状态和逻辑依赖关系"
    },
    {
     "h": "迭代推理",
-    "d": "逐帧处理视频片段，更新CoT中的任务分解和步骤状态"
-   },
-   {
-    "h": "长视频处理",
-    "d": "通过CoT保持全局上下文，避免处理完整视频的高成本"
+    "d": "基于上一轮的思维链状态，结合新输入视频，进行新一轮推理，逐步构建完整的任务进展图谱"
    }
   ],
   "proof": [
    {
     "h": "ALFRED",
-    "d": "p_mae 2.19，优于基线（27.87, 24.88）；acc > 0.9，bin > 0.9"
+    "d": "在ALFRED上p_mae为2.19，优于Qwen2.5-VL-7B（27.87）和Qwen2.5-VL-72B（24.88），步级和任务级准确率均超过0.9"
    },
    {
     "h": "Ego4D",
-    "d": "性能下降，但R2VLM仍优于基线"
+    "d": "在Ego4D上性能下降，表明真实世界场景中动作复杂性与环境变化对模型推理构成挑战，验证了模型对结构化依赖的敏感性"
+   },
+   {
+    "h": "对比实验",
+    "d": "R²VLM在所有指标上优于基线模型，证明其推理机制在任务进展建模中具有更强的表达能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Accurately estimating task progress is essential for embodied agents in performing complex, multi-step tasks. By observing and recording actions, agents must assess their advancement toward the goal, including what has been completed and what remains. This internal tracking of progress enables long-horizon planning and context-aware decision-making. For instance, to address the query “Please make me a cup of coffee”, an agent can proceed to the subtask navigate_to_coffee_machine if pick_cup is 100% complete; and it can trigger a recovery behavior if progress stalls.",

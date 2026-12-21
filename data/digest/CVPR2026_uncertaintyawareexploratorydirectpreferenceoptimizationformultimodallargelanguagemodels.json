@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "hallucination mitiga",
-  "core": "新的UE-DPO方法，用于缓解多模态大语言模型的幻觉问题",
-  "gain": "在RLHF-V和更大规模的RLAIF-V数据集上，幻觉分数显著降低，13B模型保持低幻觉率；F1分数提高，Acc.降低",
+  "task": "缓解多模态大语言模型的幻觉",
+  "core": "UE-DPO方法通过量化模型在图像中无法准确接地的token级认知不确定性，动态调整偏好样本中的学习压力，强化视觉认知薄弱区域的优化，同时减轻对已知有效知识的过度惩罚",
+  "gain": "在LLaVA-v1.5-7B上，UE-DPO显著降低幻觉评分，F1得分更高，准确率更低，说明模型更谨慎，减少了虚构内容",
   "kind": "新方法"
  },
  "about": {
@@ -71,39 +71,43 @@
  },
  "aid": "2605.04874",
  "story": {
-  "task": "hallucination mitiga",
-  "what": "新的UE-DPO方法，用于缓解多模态大语言模型的幻觉问题",
-  "claim": "作者认为，缓解幻觉的关键在于识别并纠正模型的认知缺陷",
-  "prior": "现有方法通常根据模型的自我评估视觉敏感度信号来分配训练重点",
-  "gap": "现有方法忽视了模型认知缺陷，导致模型过度关注已习得的视觉线索，而忽略了难以感知但至关重要的细节",
+  "task": "缓解多模态大语言模型的幻觉",
+  "what": "UE-DPO方法通过量化模型在图像中无法准确接地的token级认知不确定性，动态调整偏好样本中的学习压力，强化视觉认知薄弱区域的优化，同时减轻对已知有效知识的过度惩罚",
+  "claim": "作者认为，提升视觉理解的关键不是强化模型已有的视觉敏感性，而是纠正其认知缺陷，从而真正暴露并修复对视觉信息理解不足的部分",
+  "prior": "现有方法依赖模型自评估的视觉敏感性信号来分配训练重点，例如TPO和V-DPO通过自我估计的视觉敏感度来调整训练压力",
+  "gap": "模型自评估的敏感性存在自我参照偏差，会强化已掌握的视觉线索而忽视难以感知但关键的细节，导致对认知缺陷的修复不足，限制了幻觉缓解的深度",
   "kind": "新方法",
-  "hook": "通过识别和纠正认知缺陷，UE-DPO方法有效缓解幻觉",
+  "hook": "修复认知缺陷，而非强化敏感性",
   "how": [
    {
     "h": "量化不确定性",
-    "d": "量化模型在给定图像中无法接地令牌预测的不确定性"
+    "d": "计算每个token预测与图像真实内容之间的不一致程度，基于模型对视觉信息接地失败的程度，构建token级认知不确定性度量"
    },
    {
-    "h": "探索强度",
-    "d": "根据不确定性调整探索强度，对偏好样本中的视觉缺陷令牌施加更多学习压力，减轻对偏好样本中有益知识的过度惩罚"
+    "h": "设定探索强度",
+    "d": "根据token的不确定性水平，动态设定探索强度，对高不确定性的token施加更强的学习压力，以促进其对视觉信息的重新学习"
    },
    {
-    "h": "理论证明",
-    "d": "提供理论证明，支持该方法的有效性和鲁棒性"
+    "h": "调整训练压力",
+    "d": "在偏好样本中，对低视觉敏感性token增加优化压力，同时在非偏好样本中减轻对已有有效知识的惩罚，避免过度强化已知信息"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-v1.5-7B",
-    "d": "在RLHF-V和更大规模的RLAIF-V数据集上，幻觉分数显著降低，13B模型保持低幻觉率；F1分数提高，Acc.降低，表明模型变得更加谨慎以保持可信度"
+    "h": "RLHF-V",
+    "d": "在LLaVA-v1.5-7B上，UE-DPO显著降低幻觉评分，F1得分更高，准确率更低，说明模型更谨慎，减少了虚构内容，同时降低了对明显正确答案的确认"
    },
    {
-    "h": "Qwen2.5-VL-3B",
-    "d": "CHAIRs分数显著降低，表明模型在识别和纠正认知缺陷方面取得了进展"
+    "h": "RLAIF-V",
+    "d": "在更大规模数据集上，UE-DPO同样实现更低的幻觉评分，表明其在不同数据规模下均具备稳定且有效的幻觉抑制能力"
+   },
+   {
+    "h": "CHAIRs",
+    "d": "在Qwen2.5-VL-3B上，CHAIRs评分显著下降，证明模型在复杂视觉场景下的理解准确性得到提升，幻觉问题得到有效缓解"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) align vision and language modalities by integrating large language model and visual encoder, and have demonstrated remarkable visual understanding and reasoning capabilities. Despite the advancements, existing models exhibit a susceptibility to the phenomenon of hallucination, where the model outputs inaccurately describe or completely fabricate the visual context from input images. The hallucination problem undermines the reliability of MLLMs and impedes their practical deployment.",

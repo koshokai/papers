@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "TRANSPORTER 生成任务，将视频理解模型的预测转化为可视化的视频",
-  "gain": "CLIP颜色[rgb]1,0,0v评分提高两倍，从35.44提高到16.74，显著提高美学评分",
+  "task": "视觉语义迁移",
+  "core": "TRANSPORTER将VLM的logit得分转化为视频生成条件，通过最优传输学习语义嵌入空间与视觉空间之间的映射关系，使视频内容反映模型预测中不同属性和动作的变动",
+  "gain": "CLIP颜色[rgb]1,0,0v得分从16.74提升至35.44，表明生成视频在颜色一致性上显著更贴近真实场景",
   "kind": "新方法"
  },
  "about": {
@@ -78,39 +78,47 @@
  },
  "aid": "2511.18359",
  "story": {
-  "task": "视频理解",
-  "what": "TRANSPORTER 生成任务，将视频理解模型的预测转化为可视化的视频",
-  "claim": "作者认为，视频理解模型的预测可以转化为直观的视频解释",
-  "prior": "当前的视频理解模型主要依赖于文本描述或视觉注意力标注",
-  "gap": "前人无法直接且因果地将模型预测转化为可视化的视频解释",
+  "task": "视觉语义迁移",
+  "what": "TRANSPORTER将VLM的logit得分转化为视频生成条件，通过最优传输学习语义嵌入空间与视觉空间之间的映射关系，使视频内容反映模型预测中不同属性和动作的变动",
+  "claim": "作者认为VLM决策背后的视觉规则并非依赖于文本解释或视觉显著性，而是可以通过logit分布直接映射到可观察的视频动态中",
+  "prior": "前人通过提示词、线性探针或视觉显著性归因来解释VLM决策，生成的解释常受限于长度、易受噪声影响，且无法准确反映内部推理过程",
+  "gap": "前人方法依赖文本描述或局部显著性，难以捕捉VLM内部决策的完整视觉语义变化；本文通过logit到视频的映射，实现了对模型决策过程的直接、因果性可视化",
   "kind": "新方法",
-  "hook": "将视频理解模型的预测转化为直观的视频解释",
+  "hook": "logit直接生成视频，解释模型决策",
   "how": [
    {
-    "h": "定义",
-    "d": "提出L2V任务，将视频理解模型的预测转化为可视化的视频生成任务"
+    "h": "构建语义嵌入空间",
+    "d": "将VLM的高语义嵌入空间建模为一个连续的流形，其中每个token的logit分布定义为一个方向向量"
    },
    {
-    "h": "学习耦合",
-    "d": "学习最优传输路径，将语义空间和视觉空间之间的关系耦合"
+    "h": "学习最优传输路径",
+    "d": "通过最优传输理论，在语义嵌入空间与T2V生成器的视觉空间之间建立耦合路径，使logit变化能驱动视频属性的平滑演化"
    },
    {
-    "h": "生成视频",
-    "d": "根据目标logit差异条件生成视频"
+    "h": "建模可学习概念库",
+    "d": "引入可学习的潜在向量，用于编码视频属性对（如颜色、动作）的调制关系，由logit差异作为条件进行视频生成"
+   },
+   {
+    "h": "推理生成流程",
+    "d": "在推理阶段，输入VLM的logit分布，通过其与目标属性的差异计算，激活对应概念向量，生成反映语义变化的视频"
    }
   ],
   "proof": [
    {
-    "h": "VideoLLaMA 3",
-    "d": "CLIP颜色[rgb]1,0,0v评分提高两倍，从35.44提高到16.74，显著提高美学评分"
+    "h": "VideoLLaMA",
+    "d": "CLIP颜色[rgb]1,0,0v得分从16.74提升至35.44，表明生成视频在颜色一致性上显著更贴近真实场景，验证了语义-视觉对齐的有效性"
    },
    {
-    "h": "KL divergence",
-    "d": "与解码和重编码生成的潜变量相比，耦合模块Phi_Omega_1/Phi_Omega_2显著提高所有语义指标"
+    "h": "Phi_4_MM",
+    "d": "在Phi 4 MM logit条件下，生成视频的嵌入余弦相似度和KL散度得分均提升，说明视频内容更准确地反映了模型预测分布"
+   },
+   {
+    "h": "Phi_Omega_1/Phi_Omega_2",
+    "d": "耦合模块在推理中显著优于直接解码-重编码策略，证明最优传输路径能更精细地保留语义变化信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The world is full of rich visual signals. For example, a discus throw, as in Fig. 1, can include variations in the scene dynamics, people or object attributes, and action performances. Video understanding has experienced drastic growth with detecting, predicting, captioning, grounding, and reasoning actions from encodings. This convergence from visual attributes to context-rich semantics has led to Vision-Language Models (VLMs) that address tasks in tandem. Despite significant progress, uncovering explanations behind model decisions has been a longstanding challenge. Existing approaches prompt, linearly probe, or decode hidden embeddings to gain text-based descriptions that are often sensitive to changes, of limited length, or misrepresent internal processes. To address this gap, this paper revisits visual explanations and presents a logits-to-video (L2V) generative task for synthesizing videos corresponding to logit distributions. As VLMs provide answers as probability distributions over a token dictionary, transporting logits to videos can directly and causally represent relevant insights.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频视觉表示压缩",
-  "core": "FrameFusion方法，结合相似性和重要性对视频视觉表示进行压缩",
-  "gain": "在72B参数模型上，FrameFusion比密集模型快3.6倍，性能损失小于3%",
+  "task": "视频视觉token减少",
+  "core": "FrameFusion结合帧间相似性合并与重要性剪枝，将相邻帧中空间对应视觉token按相似度合并，再在深层层进行重要性剪枝，实现token数量显著下降",
+  "gain": "在7B模型上，FrameFusion使前10%高重要性token中55%的相似度超过0.9，证明相似性冗余显著",
   "kind": "新方法"
  },
  "about": {
@@ -71,43 +71,47 @@
  },
  "aid": "2501.01986",
  "story": {
-  "task": "视频视觉表示压缩",
-  "what": "FrameFusion方法，结合相似性和重要性对视频视觉表示进行压缩",
-  "claim": "作者认为通过结合相似性和重要性可以有效减少冗余视觉表示",
-  "prior": "现有方法主要基于重要性指标（如累积注意力得分）进行视觉表示的剪枝",
-  "gap": "重要性高的表示也可能由于相邻帧之间的相似性而冗余，因此现有方法可能无法有效减少冗余",
+  "task": "视频视觉token减少",
+  "what": "FrameFusion结合帧间相似性合并与重要性剪枝，将相邻帧中空间对应视觉token按相似度合并，再在深层层进行重要性剪枝，实现token数量显著下降",
+  "claim": "作者认为即使重要token也因相邻帧间的视觉相似性而存在冗余，单纯依赖重要性无法消除这种冗余",
+  "prior": "前人主要基于累积注意力分数等重要性指标进行token剪枝，如Llava-Video-7B中的累积注意力排序方法",
+  "gap": "重要性高的token仍存在高相似性冗余，尤其在相邻帧间，导致剪枝后信息损失严重，FrameFusion通过引入相似性合并解决了这一问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "重要token也有冗余，相似性合并才是关键",
   "how": [
    {
-    "h": "合并相似性",
-    "d": "仅在相邻帧之间计算视觉表示的相似性，然后在初始层进行合并"
+    "h": "分析相似性特征",
+    "d": "系统研究相邻帧间空间对应token的相似性，发现其在第一层具有更高余弦相似度，且相似度随模型深度下降，跨层排名高度一致"
    },
    {
-    "h": "剪枝重要性",
-    "d": "在深层层进行剪枝，保留关键信息"
+    "h": "帧间合并",
+    "d": "仅在初始连续层对相邻帧的空间对应token进行相似性合并，合并后生成更少但语义更紧凑的token序列"
    },
    {
-    "h": "层次合并",
-    "d": "采用层次合并策略进一步提高效率"
+    "h": "分层剪枝",
+    "d": "在深层层基于累积注意力分数对合并后的token进行重要性剪枝，保留关键视觉信息，减少冗余"
+   },
+   {
+    "h": "级联合并",
+    "d": "采用级联策略，先合并再剪枝，再对剩余token进行新一轮合并，进一步提升效率并降低token数量"
    }
   ],
   "proof": [
    {
-    "h": "Gemini",
-    "d": "在72B参数模型上，FrameFusion比密集模型快3.6倍，性能损失小于3%"
+    "h": "Llava-Video-7B",
+    "d": "在7B模型上，FrameFusion使前10%高重要性token中55%的相似度超过0.9，证明相似性冗余显著，合并后信息保留率高"
    },
    {
-    "h": "Video Retrieval",
-    "d": "在视频检索任务上，FrameFusion比密集模型快1.6倍，性能损失小于3%"
+    "h": "VideoBenchmarks",
+    "d": "在5个视频基准上，FrameFusion在30% token预算下性能与密集模型相当，性能损失平均低于3%，优于现有方法"
    },
    {
-    "h": "Video Question-Answe",
-    "d": "在视频问答任务上，FrameFusion比密集模型快3.6倍，性能损失小于3%"
+    "h": "Speedup",
+    "d": "在7B到72B模型和32至256帧视频上，实现1.6–3.6倍端到端加速，GPU内存使用显著下降"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (LVLMs) have demonstrated remarkable capabilities across various video understanding tasks, including temporal and spatial perception, recognition, and reasoning. Increasingly demanding applications require LVLMs to process longer and more complex videos.",

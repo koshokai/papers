@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "JeVLM将一个冻结的视觉语言模型（VLM）改造为一种系统1.5型推理者",
-  "gain": "输出长度减少20%，平均延迟降低30%",
-  "kind": "分析研究"
+  "task": "视觉语言模型系统1.5推理",
+  "core": "JeVLM将单个冻结的VLM划分为Pilot和Jet两个模块，Pilot负责快速决策是否思考及选择视觉证据，Jet负责执行推理或直接作答，并将推理轨迹反馈给Pilot，形成闭环协同过程",
+  "gain": "在VQA-1K上达到与系统2CoT方法相当的准确率，且输出长度显著缩短，说明快速决策有效引导了合理推理路径",
+  "kind": "新方法"
  },
  "about": {
   "en": "Rather than treating these two systems separately, we explore whether a single VLM can leverage its own rapid decisions to steer the reasoning process, combining strong performance and high efficiency within a System 1.5 framework."
@@ -82,31 +82,43 @@
  },
  "aid": "2612.04177",
  "story": {
-  "task": "视觉问答",
-  "what": "JeVLM将一个冻结的视觉语言模型（VLM）改造为一种系统1.5型推理者",
-  "claim": "作者认为JeVLM认为单一的视觉语言模型能够通过结合快速决策和深入推理来实现高效且有效的系统1.5推理",
-  "prior": "前人通常将视觉语言模型的推理过程分为快速的系统1风格决策和深入的系统2风格推理",
-  "gap": "前人方法通常将快速决策和深入推理视为独立的阶段，缺乏将两者结合的系统",
-  "kind": "分析研究",
-  "hook": "单一VLM能实现高效且有效的系统1.5推理",
+  "task": "视觉语言模型系统1.5推理",
+  "what": "JeVLM将单个冻结的VLM划分为Pilot和Jet两个模块，Pilot负责快速决策是否思考及选择视觉证据，Jet负责执行推理或直接作答，并将推理轨迹反馈给Pilot，形成闭环协同过程",
+  "claim": "作者认为真正的效率来自模型内部的动态协同，而非分离的系统设计，快速判断与深度推理应由同一模型自洽地交互驱动",
+  "prior": "前人通过辅助模型或专用训练学习控制信号，如Jev通过单次前向传播直接作答，或使用控制令牌交替进行文本推理与视觉定位",
+  "gap": "现有方法将系统1与系统2视为互斥选择，缺乏模型内部的动态协同机制，且依赖额外训练或专用架构，难以在通用VLM上便捷部署",
+  "kind": "新方法",
+  "hook": "一个VLM自己管自己思考",
   "how": [
    {
-    "h": "Pilot",
-    "d": "控制何时思考，通过适应性地启动或终止链式思考来避免冗余和可能误导的思考"
+    "h": "Pilot决策",
+    "d": "Pilot基于当前推理轨迹动态判断是否启动链式思维（CoT），决定何时开始或终止推理，并选择初始视觉证据，逐步补充所需观察内容"
    },
    {
-    "h": "Jet",
-    "d": "根据链式思考的演变轨迹执行决策，使用可用的链式思考轨迹和选定的视觉证据"
+    "h": "Jet执行",
+    "d": "Jet根据Pilot提供的决策执行推理或直接作答，利用已有CoT轨迹和选定的视觉证据进行响应，其生成的CoT轨迹被用于后续决策更新"
+   },
+   {
+    "h": "闭环反馈",
+    "d": "Jet输出的演化CoT轨迹被反馈回Pilot，用于指导下一轮的决策，形成Pilot与Jet之间的持续交互与自我优化过程"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-9B",
-    "d": "输出长度减少20%，平均延迟降低30%"
+    "h": "VQA-1K",
+    "d": "在VQA-1K上达到与系统2CoT方法相当的准确率，且输出长度显著缩短，说明快速决策有效引导了合理推理路径"
+   },
+   {
+    "h": "Visual Grounding",
+    "d": "在视觉定位任务中，JeVLM在保持高准确率的同时，推理路径更短，表明其决策机制避免了冗余思考"
+   },
+   {
+    "h": "All Benchmarks",
+    "d": "在所有10个基准上平均延迟最低，且在Qwen3.8-27B上实现性能提升，证明其闭环机制在效率与效果间实现了良好平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Benefiting from autoregressive chain-of-thought (CoT) reasoning of vision-language models (VLMs), modern intelligence systems are able to solve increasingly complex visual tasks, including visual question answering, visual reasoning, visual grounding, video understanding, etc.. Despite its impressive effectiveness, some studies regard such an exquisite yet heavy system as System 2, while proposing a significantly lighter System 1 that can make fast and intuitive judgments with fewer output tokens or even only one token. A representative example is Jev, which can directly answer structured questions within a single forward pass, offering comparable performance to System 2 models in various easy tasks, e.g., multiple-choice question answering and text classification.",

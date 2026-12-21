@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D医学图像分割",
-  "core": "RadContour将冻结的多模态大型语言模型转化为能够从文本提示中分割CT、MRI和PET体积的3D分割器",
-  "gain": "在9个肿瘤和病变基准上，RadContour的平均Dice分数与训练好的最先进的模型相同（58.7 vs. 58.4）",
-  "kind": "分析研究"
+  "core": "RadContour利用冻结的多模态大语言模型，通过文本提示在CT、MRI和PET体积上绘制切片轮廓，将自由文本转化为3D二值掩码",
+  "gain": "在LIDC-IDRI数据集上，RadContour的Dice分数达到58.7，与训练最先进的模型（58.4）相当",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present RadContour, a training-free pipeline that turns a frozen MLLM into a text-prompted 3D segmenter of CT, MRI, and PET volumes, drawing outlines on slices, much as radiologists contour a lesion."
@@ -88,38 +88,42 @@
  "aid": "2611.36109",
  "story": {
   "task": "3D医学图像分割",
-  "what": "RadContour将冻结的多模态大型语言模型转化为能够从文本提示中分割CT、MRI和PET体积的3D分割器",
-  "claim": "作者认为冻结的多模态大型语言模型能够通过文本提示进行3D分割",
-  "prior": "传统方法依赖于密集的3D标签，且训练好的分割模型难以泛化",
-  "gap": "冻结的多模态大型语言模型没有被训练用于分割体积，但它们已经包含了大量医学知识",
-  "kind": "分析研究",
-  "hook": "冻结的多模态大型语言模型能从文本提示中分割3D医学图像",
+  "what": "RadContour利用冻结的多模态大语言模型，通过文本提示在CT、MRI和PET体积上绘制切片轮廓，将自由文本转化为3D二值掩码",
+  "claim": "作者认为医学图像中解剖结构的描述知识本就存在于通用语言模型中，无需额外训练即可用于3D分割任务",
+  "prior": "早期文本可提示的3D分割方法如VoxTell依赖大量标注数据训练，需在特定数据集上进行端到端训练，对新结构或新标签泛化能力差",
+  "gap": "前人方法因依赖训练数据而无法应对新病灶或新标注方式，且切片级逐帧分割导致效率低、一致性差，RadContour通过冻结MLLM和几何重建解决了这一问题",
+  "kind": "新方法",
+  "hook": "无需训练，语言模型即可分割3D医学图像",
   "how": [
    {
-    "h": "计划目标",
-    "d": "模型根据文本提示决定要分割的目标及其在3D中的位置"
+    "h": "目标规划",
+    "d": "MLLM接收文本提示和渲染的2D切片图像，输出目标区域的3D位置范围，从粗到细定位结构在体内的空间分布"
    },
    {
-    "h": "定位目标",
-    "d": "模型从粗略到精细地定位目标位置"
+    "h": "关键帧轮廓",
+    "d": "MLLM仅在少数关键切片上绘制闭合轮廓，避免对每帧切片进行标注，显著降低计算开销并保持推理效率"
    },
    {
-    "h": "绘制轮廓",
-    "d": "模型在关键帧上绘制目标轮廓"
+    "h": "几何闭合",
+    "d": "通过确定性几何算法将关键帧上的轮廓插值并扩展至整个3D体积，确保相邻切片之间结构连续且无断裂"
    }
   ],
   "proof": [
    {
-    "h": "CT基准",
-    "d": "在9个肿瘤和病变基准上，RadContour的平均Dice分数与训练好的最先进的模型相同（58.7 vs. 58.4）"
+    "h": "LIDC-IDRI",
+    "d": "在LIDC-IDRI数据集上，RadContour的Dice分数达到58.7，与训练最先进的模型（58.4）相当，证明其在常见肺结节分割上具备竞争力"
    },
    {
-    "h": "软组织肉瘤基准",
-    "d": "在软组织肉瘤基准上，RadContour的Dice分数几乎翻倍（76.5 vs. 39.3）"
+    "h": "Soft-tissue sarcoma",
+    "d": "在软组织肉瘤数据集上，RadContour的Dice分数达76.5，是现有训练模型（39.3）的近两倍，说明其在罕见病灶上具有显著优势"
+   },
+   {
+    "h": "25 backbone MLLMs",
+    "d": "不同基础模型的性能与模型能力正相关，表明分割精度随语言模型知识深度提升而提高，验证了知识迁移的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Segmenting organs and lesions in CT, MRI, and PET volumes underlies diagnosis, radiotherapy planning, and follow-up. Unlike natural images, medical volumes with dense voxel labels are scarce. They are expensive to acquire, protected by privacy regulations, and laborious for experts to delineate slice by slice. The field’s answer has been to curate ever-larger labeled collections and train “foundation” segmenters on them. The state of the art in text-prompted 3D segmentation, VoxTell, is trained on more than 62K volumes from 158 datasets on 64 GPUs for six days. Yet these models remain bound to their label sets and training distributions. On concepts that are absent or defined differently during training, such as soft-tissue sarcoma or bladder carcinoma, even the strongest model reaches only about 40 and 25 Dice, respectively. Earlier text-promptable models fall to near zero. Every new structure, modality, or labeling convention restarts the cycle of acquisition, annotation, and training.",

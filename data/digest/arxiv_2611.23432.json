@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉定位",
-  "core": "无需标注的方法，通过测量问题对注意力的影响来识别视觉语言模型中定位的层",
-  "gain": "在COCO数据集上，WhereBits的定位精度为0.72，优于使用标注数据的模型",
-  "kind": "分析研究"
+  "task": "视觉定位层选择",
+  "core": "WhereBits 通过测量问题引发的注意力重分布（以比特为单位）构建无标签层先验，并结合每层头部的对比得分，实现无需标注数据的层选择",
+  "gain": "在COCO上，WhereBits的定位准确率达到0.72，远高于平均注意力的0.22，说明重分布信号能有效指示定位层",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that attention itself can identify them."
@@ -75,35 +75,47 @@
  ],
  "aid": "2611.23432",
  "story": {
-  "task": "视觉定位",
-  "what": "无需标注的方法，通过测量问题对注意力的影响来识别视觉语言模型中定位的层",
-  "claim": "作者认为注意力本身可以指示哪些层定位了图像",
-  "prior": "前人通常通过标注或固定规则来确定哪些层定位了图像",
-  "gap": "前人方法依赖于标注数据，无法在没有标注数据的情况下自动选择定位层",
-  "kind": "分析研究",
-  "hook": "无需标注，通过注意力变化识别定位层",
+  "task": "视觉定位层选择",
+  "what": "WhereBits 通过测量问题引发的注意力重分布（以比特为单位）构建无标签层先验，并结合每层头部的对比得分，实现无需标注数据的层选择",
+  "claim": "作者认为，问题对注意力的重分布方式——而非总注意力变化——才是决定定位能力的关键信号",
+  "prior": "ViCrop 使用框标注选择层，CARVE 固定深度层带，LASER 基于注意力变化幅度选择层，PriorTR 在固定早期层上进行token剪枝",
+  "gap": "前人依赖标注数据或固定规则选择层，无法从模型内部注意力动态中直接提取定位能力信号，导致泛化性差且需额外标注",
+  "kind": "新方法",
+  "hook": "重分布比特决定定位层",
   "how": [
    {
-    "h": "测量",
-    "d": "计算问题对注意力的影响，测量结果以比特为单位"
+    "h": "计算注意力变化",
+    "d": "用问题替换通用提示，计算每个头部在视觉token上的注意力变化，得到每token的对数比值"
    },
    {
-    "h": "构建先验",
-    "d": "根据注意力变化量构建无标注层先验"
+    "h": "量化重分布程度",
+    "d": "将注意力重分布的幅度以比特为单位量化，反映问题如何改变注意力在图像上的分布"
    },
    {
-    "h": "结合对比分数",
-    "d": "将注意力对比分数与层先验结合"
+    "h": "构建层先验",
+    "d": "基于重分布比特值，为每个层建立无标签的定位优先级，不依赖标注数据"
+   },
+   {
+    "h": "融合对比得分",
+    "d": "将层先验与每头部的对比得分结合，形成最终的层选择决策"
    }
   ],
   "proof": [
    {
     "h": "COCO",
-    "d": "在COCO数据集上，WhereBits的定位精度为0.72，优于使用标注数据的模型"
+    "d": "在COCO上，WhereBits的定位准确率达到0.72，远高于平均注意力的0.22，说明重分布信号能有效指示定位层"
+   },
+   {
+    "h": "RefCOCO",
+    "d": "在RefCOCO上，WhereBits匹配了基于框标注调优层的定位精度，证明其在复杂场景下具备同等能力"
+   },
+   {
+    "h": "V* Bench",
+    "d": "在V* Bench上，WhereBits的crop区域包含目标token的比例显著高于平均注意力，说明其定位能力更可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Attention maps offer the cheapest view of where a vision-language model (VLM) looks. They need one forward pass and no training, and training-free zoom-in methods already use them to crop the region that a question refers to. Raw attention, however, is unreliable for localization because of attention sinks, tokens that attract attention regardless of the prompt . On held-out COCO questions, the mean attention of Qwen3-VL-8B peaks at the top-left visual token 89% of the time. It hits the queried object for only 9.7% of the questions, less often than a random token (19.3%). On V∗ Bench, only 2–7% of its mean-attention crops contain the target, and the crops do not improve accuracy.",

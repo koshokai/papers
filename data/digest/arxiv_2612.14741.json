@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "异常检测和变化检测",
-  "core": "DiffNeuron通过比较神经元在目标和背景上的激活差异来检测变化或异常",
-  "gain": "在帧级AUROC上比基准提高0.082，比WHU-CD提高0.085",
+  "task": "异常与变化检测",
+  "core": "DiffNeuron 通过比较参考与观测输入下神经元激活差异，筛选出在异常和变化检测中具有高差分选择性的神经元，并基于其激活距离生成检测分数",
+  "gain": "在ShanghaiTech数据集上，选定的DINOv3-L神经元在像素级AUROC上比该层所有神经元高出0.017",
   "kind": "分析研究"
  },
  "about": {
@@ -62,35 +62,47 @@
  },
  "aid": "2612.14741",
  "story": {
-  "task": "异常检测和变化检测",
-  "what": "DiffNeuron通过比较神经元在目标和背景上的激活差异来检测变化或异常",
-  "claim": "作者认为DiffNeuron能够识别出区分异常和变化的神经元",
-  "prior": "现有方法通过比较正常参考和测试样本来计算检测分数",
-  "gap": "前人方法无法区分目标和背景之间的细微差异，而DiffNeuron通过比较激活差异来实现这一目标",
+  "task": "异常与变化检测",
+  "what": "DiffNeuron 通过比较参考与观测输入下神经元激活差异，筛选出在异常和变化检测中具有高差分选择性的神经元，并基于其激活距离生成检测分数",
+  "claim": "作者认为，预训练视觉模型中存在一种潜在的差分知识，能够区分有意义的变化与普通波动，而部分神经元在异常与变化检测任务中共享这种区分能力",
+  "prior": "PaDiM 通过估计每个空间位置的正常特征分布来检测异常；PatchCore 用测试块与存储的正常描述子距离评分；监督式变化检测方法融合两帧特征并学习保留哪些空间差异",
+  "gap": "前人方法未明确识别哪些神经元真正区分了有意义的差异，且缺乏对同一神经元在异常与变化检测中是否共用的分析，导致无法判断关键区分单元的通用性",
   "kind": "分析研究",
-  "hook": "通过激活差异选择神经元实现异常和变化检测",
+  "hook": "同一神经元可区分异常与变化",
   "how": [
    {
-    "h": "选择层",
-    "d": "使用小标记池评分各层输出通道的差异性，固定一个操作层"
+    "h": "计算差分选择性",
+    "d": "对每个神经元，在标注目标和背景上分别计算其在参考与观测输入下的平均绝对激活差，以此衡量其对差异的敏感性"
    },
    {
-    "h": "排名神经元",
-    "d": "在单独的校准池上按差异性排名神经元，并保留最小集"
+    "h": "层级筛选",
+    "d": "在每个冻结主干网络的每一层中，根据差分选择性对神经元进行排序，并选择一个最优层作为工作层"
    },
    {
-    "h": "计算距离",
-    "d": "使用欧几里得距离计算参考和观察之间的激活向量距离"
+    "h": "神经元校准",
+    "d": "使用小规模标注校准集，对每层神经元按差分选择性排序，保留激活AUROC达到预设阈值的最小神经元集合"
+   },
+   {
+    "h": "生成检测分数",
+    "d": "在每个token位置，计算参考与观测输入下选定神经元激活向量的欧氏距离，作为最终的检测得分"
    }
   ],
   "proof": [
    {
-    "h": "上海Tech",
-    "d": "在帧级AUROC上比基准提高0.082，比WHU-CD提高0.085"
+    "h": "ShanghaiTech",
+    "d": "在ShanghaiTech数据集上，选定的DINOv3-L神经元在像素级AUROC上比该层所有神经元高出0.017，表明其对目标的区分能力更强"
+   },
+   {
+    "h": "WHU-CD",
+    "d": "在WHU-CD数据集上，选定神经元的AUROC提升达0.340，且在像素F1和IoU上分别提升0.082和0.085，说明其在变化检测中更精准"
+   },
+   {
+    "h": "TSUNAMI",
+    "d": "在TSUNAMI数据集上，共享神经元集合的AUROC（0.876）显著高于同等规模随机神经元集合（0.646），表明其具有更强的通用区分能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Anomaly detection (AD) compares an observation with a normal reference, while change detection (CD) compares two observations of the same scene over time. Both tasks require a detector to distinguish a meaningful difference from ordinary variation. In building change detection, for example, new construction and seasonal changes in vegetation may both alter a satellite image, but only the construction belongs in the change mask. We hypothesize that pretrained vision models encode latent differential knowledge (LDK) that makes such distinctions possible. We ask whether some of the same neurons carry this information when the reference changes from a normal example to an earlier view of a scene.",

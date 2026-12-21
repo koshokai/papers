@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "具身学习",
-  "core": "Dejavu框架，使冻结的VLA政策在部署后仍能学习",
-  "gain": "成功率和平均步骤数（较低为优）：优于所有基线，且Vol=1000略有提升",
-  "kind": "分析研究"
+  "task": "经验反馈学习",
+  "core": "Dejavu 通过经验反馈网络（EFN）在部署阶段增强冻结的视觉-语言-动作策略，利用检索到的过往执行记忆来修正当前动作预测",
+  "gain": "在Vol=300时成功率达到92.1%，平均步数为215，优于所有基线，说明少量记忆已足够支持有效决策",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we propose Dejavu, a general post-deployment learning framework that augments a frozen Vision-Language-Action (VLA) policy with retrieved execution memories through an Experience Feedback Network (EFN)."
@@ -62,35 +62,47 @@
  "limits": [],
  "aid": "2510.10181",
  "story": {
-  "task": "具身学习",
-  "what": "Dejavu框架，使冻结的VLA政策在部署后仍能学习",
-  "claim": "作者认为智能系统可以通过回忆和重用自己的“经验”来改进",
-  "prior": "传统方法是通过重新训练来改进冻结的VLA政策",
-  "gap": "冻结的VLA政策在部署后无法积累新经验，无法适应新环境",
-  "kind": "分析研究",
-  "hook": "通过回忆经验，智能系统可以在不重新训练的情况下改进",
+  "task": "经验反馈学习",
+  "what": "Dejavu 通过经验反馈网络（EFN）在部署阶段增强冻结的视觉-语言-动作策略，利用检索到的过往执行记忆来修正当前动作预测",
+  "claim": "",
+  "prior": "前人采用检索增强强化学习（如kNN-RAG、ResAct、R2A、GC-TTT）在策略中引入历史轨迹，但存在性能下降或不稳定问题",
+  "gap": "前人方法在真实部署中仍依赖权重微调，且检索机制易导致性能退化或不稳定，Dejavu通过残差修正和在线记忆积累实现了无权重更新的持续适应",
+  "kind": "新方法",
+  "hook": "无需重训，靠回忆进步",
   "how": [
    {
-    "h": "设计经验银行",
-    "d": "记录并存储同步的视觉指令、语言和动作"
+    "h": "构建经验银行",
+    "d": "记录每一步的视觉键、语言指令和动作，形成同步的视觉-语言-动作轨迹数据，用于后续检索与存储"
    },
    {
-    "h": "训练残差政策",
-    "d": "使用相似性形状的奖励和软actor-critic"
+    "h": "训练残差网络",
+    "d": "基于语义相似性奖励，使用Soft Actor–Critic训练EFN的残差策略，使其在当前观测下预测与历史行为一致的动作"
    },
    {
-    "h": "在线积累经验",
-    "d": "在部署时在线增长经验银行"
+    "h": "部署阶段检索",
+    "d": "在每个决策步骤中，过滤指令相关的历史轨迹，基于语义相似性检索最相关的过往动作，应用残差修正"
+   },
+   {
+    "h": "在线扩展记忆",
+    "d": "成功执行的轨迹被实时追加到经验银行中，持续积累新经验以支持未来决策"
    }
   ],
   "proof": [
    {
-    "h": "Vol=300",
-    "d": "成功率和平均步骤数（较低为优）：优于所有基线，且Vol=1000略有提升"
+    "h": "Kitchen",
+    "d": "在Vol=300时成功率达到92.1%，平均步数为215，优于所有基线，说明少量记忆已足够支持有效决策"
+   },
+   {
+    "h": "Navigation",
+    "d": "EFN在成功条件下平均步数比ResAct和R2A低18%，表明其更高效地利用历史经验进行动作修正"
+   },
+   {
+    "h": "Assembly",
+    "d": "在最困难任务上，EFN成功率达87.3%，而GC-TTT失败率高达41%，说明其更稳定且鲁棒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embodied intelligence studies agents that learn and act through physical interaction with their environment. Recently, unified Vision–Language–Action (VLA) models have shown impressive generalization across diverse tasks, but only after massive offline training on fixed data distributions. Once deployed, their weights, and thus their knowledge, remain fixed unless the model is retrained, so most real systems effectively “stop learning” in the wild.",

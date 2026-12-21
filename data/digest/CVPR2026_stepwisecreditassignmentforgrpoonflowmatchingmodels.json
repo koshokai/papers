@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像生成",
-  "core": "新的方法来分配梯度，以反映每个步骤的奖励改进",
-  "gain": "",
+  "task": "文本到图像生成中的信用分配",
+  "core": "Stepwise-Flow-GRPO为每个去噪步骤分配基于奖励提升的信用，利用中间奖励估计和增益优势，将统一奖励改为分步奖励",
+  "gain": "在3个设置中，Stepwise-Flow-GRPO在每轮训练中获得更高的最终图像奖励",
   "kind": "新方法"
  },
  "about": {
@@ -45,35 +45,39 @@
  "limits": [],
  "aid": "2603.28718",
  "story": {
-  "task": "文本到图像生成",
-  "what": "新的方法来分配梯度，以反映每个步骤的奖励改进",
-  "claim": "作者认为新的方法能更公平地分配梯度，提高样本效率和收敛速度",
-  "prior": "前人使用均匀的梯度分配来奖励所有步骤，忽略了扩散生成过程中的时序结构",
-  "gap": "前人的方法忽略了时序结构，导致早期步骤的低频信息和后期步骤的高频细节都被同等奖励",
+  "task": "文本到图像生成中的信用分配",
+  "what": "Stepwise-Flow-GRPO为每个去噪步骤分配基于奖励提升的信用，利用中间奖励估计和增益优势，将统一奖励改为分步奖励",
+  "claim": "作者认为扩散生成过程具有明确的时序结构，早期步骤负责低频结构，晚期步骤负责高频细节，统一奖励会混淆不同阶段的贡献",
+  "prior": "Flow-GRPO对所有去噪步骤使用基于最终图像的相同优势，忽略扩散过程的时间层级结构",
+  "gap": "前人方法因统一奖励忽略了早期结构与晚期细节的差异，导致可能强化被后期修正的劣质早期决策，且无法反映各步骤的真实贡献",
   "kind": "新方法",
-  "hook": "公平分配梯度，提高样本效率和收敛速度",
+  "hook": "早期结构不奖励，晚期细节才得分",
   "how": [
    {
-    "h": "",
-    "d": "使用Tweedie公式计算每个步骤的奖励估计值"
+    "h": "中间奖励估计",
+    "d": "利用Tweedie公式从扩散轨迹中估计每个步骤的中间奖励，反映各阶段对图像质量的增量贡献"
    },
    {
-    "h": "",
-    "d": "引入基于收益的优势，以反映每个步骤的相对收益"
+    "h": "增益优势计算",
+    "d": "基于相邻步骤奖励差值计算增益优势，使每个步骤的信用与其对奖励的提升直接相关"
    },
    {
-    "h": "",
-    "d": "使用改进的SDE，提高奖励信号的质量"
+    "h": "SDE改进",
+    "d": "引入DDIM启发的SDE，提升奖励信号质量，同时保持策略梯度的随机性"
    }
   ],
   "proof": [
    {
-    "h": "SDE",
-    "d": "在所有奖励函数中，Stepwise-Flow-GRPO在训练迭代中始终比Flow-GRPO获得更高的最终图像奖励，证明了其在样本效率上的优势"
+    "h": "GenEval",
+    "d": "在3个设置中，Stepwise-Flow-GRPO在每轮训练中获得更高的最终图像奖励，且最终GenEval准确率不劣于Flow-GRPO，说明学习效率提升未牺牲质量"
+   },
+   {
+    "h": "Fig.5",
+    "d": "在3个设置中，方法在墙钟时间上收敛更快，达到目标奖励所需总计算量更少，表明训练速度显著提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reinforcement learning (RL) has dramatically improved reasoning in large language models (LLMs), but adapting it to flow-matching models for text-to-image generation remains challenging. Flow-GRPO and Dance-GRPO showed that policy gradients can be applied to flow-matching models like SD-3.5-M by converting the deterministic flow ordinary differential equation (ODE) into a stochastic differential equation (SDE) with matched marginals. These approaches assign the same advantage—calculated from the rewards on the final images—to all steps in a trajectory, effectively rewarding or penalizing every denoising step based solely on the final generated image.",

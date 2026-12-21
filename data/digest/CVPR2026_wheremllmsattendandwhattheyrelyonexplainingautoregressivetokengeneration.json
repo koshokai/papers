@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言生成解释",
-  "core": "EAGLE框架，解释MLLM的自回归生成",
-  "gain": "在句子级插入、删除和平均最高得分上，EAGLE比最佳基线高出12.7%、11.9%和3.8%",
+  "task": "解释自回归token生成",
+  "core": "EAGLE为MLLMs的自回归token生成分配感知区域，量化语言先验与视觉证据的相对影响，通过贪心搜索稀疏图像区域实现高效且忠实的归因",
+  "gain": "在句子级插入、删除和平均最高得分上，优于LLaVA-CAM和IGOS++（w/GNC）分别达12.7%",
   "kind": "分析研究"
  },
  "about": {
@@ -71,39 +71,43 @@
  },
  "aid": "2509.22496",
  "story": {
-  "task": "视觉语言生成解释",
-  "what": "EAGLE框架，解释MLLM的自回归生成",
-  "claim": "作者认为EAGLE能准确解释MLLM的生成决策",
-  "prior": "现有方法要么缺乏输入输出间的直接因果关系，要么对长序列中的累积效应敏感",
-  "gap": "现有方法难以解释MLLM如何依赖视觉证据生成特定的输出",
+  "task": "解释自回归token生成",
+  "what": "EAGLE为MLLMs的自回归token生成分配感知区域，量化语言先验与视觉证据的相对影响，通过贪心搜索稀疏图像区域实现高效且忠实的归因",
+  "claim": "作者认为模型生成token的依赖关系中，语言先验与视觉证据的相对贡献才是决定性因素，而非单纯依赖视觉区域的覆盖",
+  "prior": "前人使用梯度法和激活值法进行归因，梯度法受长序列累积效应干扰，激活法缺乏输入输出间的因果联系；VPS方法虽在视觉定位上表现良好，但其目标函数无法直接适用于MLLMs",
+  "gap": "现有方法无法有效分离语言先验与视觉证据对token生成的贡献，且缺乏对自回归生成过程中动态依赖关系的建模，导致解释不准确且易受噪声影响",
   "kind": "分析研究",
-  "hook": "EAGLE能准确解释MLLM的自回归生成决策",
+  "hook": "语言先验与视觉证据的平衡才是关键",
   "how": [
    {
-    "h": "选择区域",
-    "d": "通过贪婪搜索最小的感知区域来最大化生成token的logits，条件是提示和上下文"
+    "h": "构建归因目标",
+    "d": "设计联合优化目标函数，融合充分性（洞察得分）与必要性（必要性得分），通过子集选择最大化token对数概率"
    },
    {
-    "h": "量化影响",
-    "d": "量化语言先验和感知证据对生成的影响"
+    "h": "稀疏区域搜索",
+    "d": "基于贪心策略，在图像中搜索最小的感知区域集合，使生成token的logits最大，条件是给定提示和上下文"
    },
    {
-    "h": "融合得分",
-    "d": "融合充分性得分和不可或缺性得分，通过贪婪搜索来实现"
+    "h": "模态感知分析",
+    "d": "对每个生成token分析其依赖的模态来源，区分是语言先验主导还是视觉证据驱动，实现细粒度决策解释"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-1.5 7B",
-    "d": "在句子级插入、删除和平均最高得分上，EAGLE比最佳基线高出12.7%、11.9%和3.8%"
+    "d": "在句子级插入、删除和平均最高得分上，优于LLaVA-CAM和IGOS++（w/GNC）分别达12.7%、11.9%和3.8%，敏感token层面提升达29.6%"
    },
    {
     "h": "Qwen2.5-VL 7B",
-    "d": "在句子级和敏感token级上，EAGLE比最佳基线高出25.0%、9.4%和4.7%"
+    "d": "在句子级提升25.0%、9.4%和4.7%，敏感token级提升41.9%、17.5%和3.9%，显著优于现有基线"
+   },
+   {
+    "h": "InternVL3.5 4B",
+    "d": "在句子级提升22.2%、18.8%和3.8%，敏感token级提升38.4%、29.9%和3.7%，解释更忠实且定位更准确"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have achieved significant progress in vision–language understanding and generation. By jointly modeling visual and textual modalities, they can now perform a wide range of tasks, such as image captioning and visual question answering (VQA). These advances have enabled MLLMs to approach human-level performance on many benchmarks and to underpin various real-world applications. However, alongside these advances come critical challenges in transparency and reliability. As parameter scales and modality coverage continue to expand, MLLMs become increasingly opaque, making it difficult to trace how specific inputs influence generated outputs. Furthermore, MLLMs are susceptible to hallucinations, which undermine trust in safety-critical domains such as healthcare and autonomous driving. These limitations highlight the urgent need for efficient and faithful attribution methods to improve decision transparency, diagnose errors, and enhance the safety and trustworthiness of MLLMs.",

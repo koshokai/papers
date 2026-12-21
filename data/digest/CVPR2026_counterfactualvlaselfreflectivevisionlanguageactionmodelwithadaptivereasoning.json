@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶轨迹生成",
-  "core": "Counterfactual VLA CF-VLA，一种具有自我反思能力的VLA框架",
-  "gain": "引入元动作后，轨迹误差降低约9%，表明结构化动作抽象提供了更强的运动先验",
-  "kind": "分析研究"
+  "task": "自反思视觉-语言-动作决策",
+  "core": "Counterfactual VLA 生成时间分段的元动作以总结驾驶意图，再基于元动作和视觉上下文进行反事实推理，模拟潜在后果，识别不安全行为并输出修正后的元动作来指导最终轨迹生成",
+  "gain": "CF-VLA 在 minADE 和 minFDE 上比仅使用元动作的模型降低 9%~10%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To efficiently obtain such self-reflective capabilities, we propose a rollout–filter–label pipeline that mines high-value scenes from a base (non-counterfactual) VLA’s rollouts and labels counterfactual reasoning traces for subsequent training rounds."
@@ -87,43 +87,39 @@
  },
  "aid": "2512.24426",
  "story": {
-  "task": "自动驾驶轨迹生成",
-  "what": "Counterfactual VLA CF-VLA，一种具有自我反思能力的VLA框架",
-  "claim": "作者认为CF-VLA能够进行自我反思，修正计划中的不安全行为",
-  "prior": "现有VLAs主要描述观察和意图，缺乏自我反思机制",
-  "gap": "现有VLAs缺乏自我反思机制，无法验证计划是否安全或合适",
-  "kind": "分析研究",
-  "hook": "通过自我反思，CF-VLA改进了自动驾驶轨迹生成的准确性",
+  "task": "自反思视觉-语言-动作决策",
+  "what": "Counterfactual VLA 生成时间分段的元动作以总结驾驶意图，再基于元动作和视觉上下文进行反事实推理，模拟潜在后果，识别不安全行为并输出修正后的元动作来指导最终轨迹生成",
+  "claim": "作者认为当前视觉-语言-动作模型的推理仅是描述性而非反思性，真正需要的是模型在执行前主动评估自身计划是否安全并进行自我修正",
+  "prior": "现有模型通常描述观察到的内容和意图（如‘前方有行人’‘应谨慎’），一旦生成动作意图就直接作为真值用于控制，缺乏对自身决策后果的推演与修正",
+  "gap": "前人做法未实现模型对自身计划的反事实推演，无法在执行前验证动作是否安全，导致推理停留在描述层面，缺乏自修正能力",
+  "kind": "新方法",
+  "hook": "执行前先问自己：这个动作安全吗？",
   "how": [
    {
     "h": "生成元动作",
-    "d": "生成时间分割的元动作，总结驾驶意图"
+    "d": "模型首先将驾驶意图分解为时间分段的元动作，对每个时间步的视觉输入和动作输出进行抽象，形成结构化的动作语义表示"
    },
    {
     "h": "反事实推理",
-    "d": "基于元动作和视觉上下文进行反事实推理，模拟潜在结果，识别不安全行为，输出修正元动作"
+    "d": "基于元动作和视觉上下文，模型模拟不同动作方案的潜在后果，评估其是否与环境冲突，从而识别出不安全或不合理的行为模式"
    },
    {
-    "h": "筛选场景",
-    "d": "从基线VLA的滚动输出中筛选高价值场景，为后续训练提供反事实推理标记"
+    "h": "修正元动作",
+    "d": "根据反事实分析结果，模型对原始元动作进行调整，生成更安全、更符合场景语义的修正版本，作为最终轨迹生成的输入"
    }
   ],
   "proof": [
    {
-    "h": "MinADE/AvgADE",
-    "d": "引入元动作后，轨迹误差降低约9%，表明结构化动作抽象提供了更强的运动先验"
+    "h": "NVIDIA Driving Dataset",
+    "d": "CF-VLA 在 minADE 和 minFDE 上比仅使用元动作的模型降低 9%~10%，且元动作 IOU 提升 0.5–1.0 个点"
    },
    {
-    "h": "MinFDE/AvgFDE",
-    "d": "引入语言监督后，轨迹误差降低约5%，表明语言有助于对场景语义进行意图对齐"
-   },
-   {
-    "h": "Corner Distance",
-    "d": "CF-VLA在没有路线的情况下，轨迹误差降低约9-10%，且元动作IOU增加约0.5-1.0绝对点"
+    "h": "Autonomous Driving",
+    "d": "CF-VLA 在轨迹精度和安全指标上分别提升 17.6% 和 20.5%，表明其自反思机制显著提高了决策的鲁棒性与安全性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in Vision–Language–Action (VLA) models highlight the promise of test-time reasoning for embodied decision-making. By generating intermediate language traces that describe the scene and task, reasoning-augmented VLAs have improved interpretability and robustness in manipulation as well as autonomous driving. In these systems, a large vision-language backbone engages in a slower, more deliberative form of “thinking”, spending additional compute to verbalize the observation and justify the planned actions.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态持续学习",
-  "core": "新的持续学习设置，即在任务序列中替换基模型而不使用过去任务数据，学习继续在新模型上进行",
-  "gain": "",
+  "task": "多模态持续学习中的模型升级",
+  "core": "CoBe 在每个任务学习后生成任务遗赠，包含检索图像、生成问题和模型回答，不存储原始数据，用于在模型替换时迁移知识",
+  "gain": "CoBe 在 TriGap 上实现 1–2 点性能提升，表明在部分任务上仍能有效迁移知识，尽管零样本性能接近",
   "kind": "新方法"
  },
  "about": {
@@ -87,31 +87,43 @@
  },
  "aid": "2612.05233",
  "story": {
-  "task": "多模态持续学习",
-  "what": "新的持续学习设置，即在任务序列中替换基模型而不使用过去任务数据，学习继续在新模型上进行",
-  "claim": "作者认为基模型的持续学习系统能够超越其自身",
-  "prior": "传统方法依赖于适配器，通常只关注语言模态，且在静态场景下进行评估",
-  "gap": "基模型在更广泛的能力上落后于新版本，而持续学习方法通常绑定于单一的基模型",
+  "task": "多模态持续学习中的模型升级",
+  "what": "CoBe 在每个任务学习后生成任务遗赠，包含检索图像、生成问题和模型回答，不存储原始数据，用于在模型替换时迁移知识",
+  "claim": "作者认为，真正的知识保留不依赖于原始训练数据，而在于对任务行为的可迁移表征",
+  "prior": "现有跨模型迁移方法依赖适配器，通常只关注语言模态，且在静态场景下评估",
+  "gap": "前人方法在模型替换时需依赖原始数据或模型架构对应，无法在无历史数据情况下实现知识迁移；且缺乏对兼容性行为的系统性定义",
   "kind": "新方法",
-  "hook": "无需保留原始示例，即可实现基模型的持续学习",
+  "hook": "无需原始数据，也能迁移任务能力",
   "how": [
    {
-    "h": "任务遗产",
-    "d": "每个任务学习后，CoBe记录任务遗产，包括检索的图像、生成的问题和模型答案，不存储原始示例"
+    "h": "任务学习阶段",
+    "d": "在每个任务学习过程中，模型生成与任务相关的网页图像、问题和回答，形成任务行为的表征，不保存原始训练样本"
    },
    {
-    "h": "模型替换",
-    "d": "在替换时，CoBe使用遗产进行训练，无需退役模型或架构对应关系"
+    "h": "任务遗赠构建",
+    "d": "将生成的图像、问题和模型回答打包为任务遗赠，作为可迁移的知识载体，存储于任务行为数据库中"
+   },
+   {
+    "h": "模型替换阶段",
+    "d": "当新模型发布时，使用任务遗赠作为训练数据，直接在新模型上训练，无需访问旧模型或原始数据"
    }
   ],
   "proof": [
    {
     "h": "TriGap",
-    "d": "CoBe在大多数配置中优于旧模型，包括TriGap配置，尽管在TriGap配置中CoBe仅略低于旧模型"
+    "d": "CoBe 在 TriGap 上实现 1–2 点性能提升，表明在部分任务上仍能有效迁移知识，尽管零样本性能接近"
+   },
+   {
+    "h": "LLaVA-1.5→InternVL",
+    "d": "CoBe 在该升级中仅比旧模型略低 5 点，说明迁移收益受限于零样本性能差距，但未完全失效"
+   },
+   {
+    "h": "所有配置",
+    "d": "在 72 种配置中，CoBe 在 61 情况下优于旧模型，且在所有配置中满足非平凡性要求，证明其迁移能力稳定可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) have advanced rapidly, with new and stronger versions released every few months. Yet once deployed, they must keep up with new tasks, domains, and user needs without full retraining. Multimodal Continual Instruction Tuning (MCIT) addresses this by adding new capabilities to a model over time, while preserving what it has already learned. This continual learning scheme avoids full retraining, but it binds the acquired capabilities to a single base model. When a newer MLLM is released, these capabilities must be abandoned or relearned, which is rarely feasible: privacy regulations often restrict data retention, and rehearsal-free MCIT methods deliberately avoid storing training examples. This raises a fundamental question: how can a continual learner outlive its base model?",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态语言模型",
-  "core": "ShortV方法，冻结无效的视觉层",
-  "gain": "FLOPs减少50%，性能保持不变",
+  "task": "MLLM层冗余优化",
+  "core": "ShortV通过Layer Contribution指标识别对视觉token无效的层，并冻结这些层中视觉token的更新，从而大幅降低计算开销",
+  "gain": "在MME上性能无下降，FLOPs减少约50%，证明冻结视觉token不损害多模态理解能力",
   "kind": "新方法"
  },
  "about": {
@@ -67,27 +67,43 @@
  },
  "aid": "2504.00502",
  "story": {
-  "task": "多模态语言模型",
-  "what": "ShortV方法，冻结无效的视觉层",
-  "claim": "作者认为许多视觉层对模型输出影响微小",
-  "prior": "前人通常通过修剪无用的视觉标记来提高效率",
-  "gap": "前人方法忽略了视觉层对文本输出的微小影响",
+  "task": "MLLM层冗余优化",
+  "what": "ShortV通过Layer Contribution指标识别对视觉token无效的层，并冻结这些层中视觉token的更新，从而大幅降低计算开销",
+  "claim": "作者认为MLLM中多数层对视觉token的变换贡献极小，视觉token的处理在深层网络中缺乏必要性",
+  "prior": "前人如FastV通过剪枝无效视觉token来提升效率，但未从层级角度分析视觉token的处理冗余",
+  "gap": "前人方法聚焦于token层面的冗余，未发现层间对视觉token的处理存在显著冗余，因此无法系统性减少计算量",
   "kind": "新方法",
-  "hook": "冻结视觉标记显著减少计算成本",
+  "hook": "视觉token在多数层中无贡献",
   "how": [
    {
-    "h": "计算LC",
-    "d": "计算模型输出的差异，去除指定标记的变换"
+    "h": "计算层贡献",
+    "d": "使用Layer Contribution（LC）指标，通过移除层变换后观察输出差异，量化该层对视觉和文本token的输出影响"
+   },
+   {
+    "h": "识别无效层",
+    "d": "基于LC值，筛选出对视觉token变换贡献低于阈值的层，判定为无效层"
+   },
+   {
+    "h": "冻结视觉token",
+    "d": "在识别出的无效层中，冻结视觉token的更新，使其不再参与后续层的计算"
    }
   ],
   "proof": [
    {
-    "h": "FLOPs",
-    "d": "FLOPs减少50%，性能保持不变"
+    "h": "MME",
+    "d": "在MME上性能无下降，FLOPs减少约50%，证明冻结视觉token不损害多模态理解能力"
+   },
+   {
+    "h": "MMBench",
+    "d": "在MMBench上保持与原模型相当的准确率，验证了冻结操作对视觉理解的稳定性"
+   },
+   {
+    "h": "LLaVA-NeXT-13B",
+    "d": "在LLaVA-NeXT-13B上实现约50%的FLOPs减少，且性能未下降，说明方法有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large language models (LLMs) have achieved remarkable performance in natural language tasks. Building upon LLMs, Multimodal Large Language Models (MLLMs) take a significant step towards understanding the real physical world by incorporating visual information into their processes. Typically, an MLLM consists of a visual encoder, a projector, and an LLM backbone. Most of them preprocess visual information through a visual encoder, e.g. a CLIP-ViT, and project the patch-level visual features into visual tokens through a projector. Then they concatenate visual and text tokens and feed them into the LLM backbone.",

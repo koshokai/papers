@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型攻击",
-  "core": "统一框架，用于在未知架构下对视觉语言动作模型进行通用且可转移的对抗性补丁攻击",
-  "gain": "在优化微调后，我们的成功率从 76.5% 提高到 97.1%，并提高 26 倍的吞吐量",
-  "kind": "分析研究"
+  "task": "通用可迁移的视觉-语言-动作模型攻击",
+  "core": "UPA-RFAS框架，学习一个通用物理补丁，在共享特征空间中诱导可迁移的表示偏移，实现对多种VLA模型的跨模型攻击",
+  "gain": "在OpenVLA上，攻击成功率从98.25%降至5.75%，降幅超92个百分点，证明攻击在真实场景中有效且可迁移",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this gap, we present a systematic study of universal, transferable adversarial patches against VLA-driven robots under unknown architectures, finetuned variants, and sim-to-real shifts."
@@ -86,39 +86,47 @@
  },
  "aid": "2511.21192",
  "story": {
-  "task": "视觉语言动作模型攻击",
-  "what": "统一框架，用于在未知架构下对视觉语言动作模型进行通用且可转移的对抗性补丁攻击",
-  "claim": "作者认为，当前的对抗性补丁攻击方法普遍过拟合于单个模型，无法在黑盒设置中有效工作",
-  "prior": "前人通常使用特定模型、数据集或提示模板的补丁，且在未见过的架构或微调变体上表现不佳",
-  "gap": "前人卡在无法在未知架构和黑盒设置中有效转移补丁攻击，而本文解决了这一问题",
-  "kind": "分析研究",
-  "hook": "首次研究通用且可转移的补丁攻击，解决黑盒条件下的问题",
+  "task": "通用可迁移的视觉-语言-动作模型攻击",
+  "what": "UPA-RFAS框架，学习一个通用物理补丁，在共享特征空间中诱导可迁移的表示偏移，实现对多种VLA模型的跨模型攻击",
+  "claim": "作者认为VLA模型的跨模态对齐瓶颈在视觉-语言注意力耦合处，而非感知分类层，因此攻击应聚焦于扰动注意力流与语义对齐",
+  "prior": "现有攻击方法多针对特定模型设计，依赖特定数据集或提示模板，难以在黑盒设置或模型微调后泛化",
+  "gap": "前人攻击方法在未知架构或微调变体上失效，无法在黑盒场景下迁移，导致安全评估严重高估实际鲁棒性",
+  "kind": "新方法",
+  "hook": "攻击不靠分类，靠劫持注意力",
   "how": [
    {
-    "h": "特征空间目标",
-    "d": "结合 l_1 离差和排斥对比增强，实现模型无关的转移"
+    "h": "特征空间优化",
+    "d": "结合l_1偏差先验与排斥式对比损失，在共享特征空间中学习补丁，诱导跨模型可迁移的表示偏移"
    },
    {
-    "h": "鲁棒性增强",
-    "d": "内循环学习不可见样本级扰动，外循环优化对抗性补丁"
+    "h": "双阶段对抗训练",
+    "d": "内层循环学习不可见的样本级扰动，外层循环优化通用补丁以抵抗该强化邻域，增强攻击鲁棒性"
    },
    {
-    "h": "视觉注意力主导",
-    "d": "劫持文本到视觉注意力"
+    "h": "注意力劫持损失",
+    "d": "设计Patch Attention Dominance损失，使补丁诱导文本到视觉注意力的偏移，干扰跨模态对齐"
+   },
+   {
+    "h": "语义错位损失",
+    "d": "设计Patch Semantic Misalignment损失，制造图像-文本语义不匹配，无需标签即可破坏指令理解"
    }
   ],
   "proof": [
    {
     "h": "OpenVLA",
-    "d": "在模拟和物理设置中，我们的目标仍然比所有基线更强，强调设计的有效性"
+    "d": "在OpenVLA上，攻击成功率从98.25%降至5.75%，降幅超92个百分点，证明攻击在真实场景中有效且可迁移"
    },
    {
     "h": "OpenVLA-oft",
-    "d": "在优化微调后，我们的成功率从 76.5% 提高到 97.1%，并提高 26 倍的吞吐量"
+    "d": "在优化微调版本中，攻击仍保持高破坏性，说明其对模型微调和训练策略具有强泛化能力"
+   },
+   {
+    "h": "物理执行",
+    "d": "在真实机器人执行中，攻击成功引发任务失败，验证了补丁攻击在真实世界中的实际威胁性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have made significant strides, facilitating open-world manipulation, language-conditioned planning, and cross-embodiment transfer. By coupling a visual encoder with language grounding and an action head, modern VLA models are capable of parsing free-form instructions and executing multi-step skills in both simulation and the physical world. Despite their potential, such multi-modal pipelines are vulnerable to structured visual perturbations, aka adversarial attacks, which can mislead perception, disrupt cross-modal alignment, and cascade into unsafe actions. This issue is particularly severe in robotics, as attacks that merely flip a class in perception can translate into performance drops, collisions, or violations of task constraints on real-world systems. Motivated by that, we conduct a systematic study of universal and transferable adversarial patches for VLA-driven robots, where black-box conditions, varying camera poses, and domain shifts from simulation to the real world are the norm in practical robotic deployments.",

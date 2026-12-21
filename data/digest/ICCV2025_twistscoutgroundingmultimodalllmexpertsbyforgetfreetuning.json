@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉定位",
-  "core": "TWIST 框架，通过双专家逐步调优模块，使预训练的 MLLM 获得视觉理解能力",
-  "gain": "mIoU提升22%，超越PIN训练的OpenFlamingo模型",
+  "core": "TWIST框架通过双专家模块并行训练，将预训练MLLM的解码器分为一个冻结的图像理解模块和一个可学习的视觉定位模块，使模型在获得空间感知能力的同时保留原有视觉语言理解能力",
+  "gain": "mIoU提升22%，尤其在中等物体上表现突出，说明模型在复杂场景中具备更强的定位能力且未损害原有视觉理解",
   "kind": "新方法"
  },
  "about": {
@@ -71,34 +71,42 @@
  "aid": "2410.10491",
  "story": {
   "task": "视觉定位",
-  "what": "TWIST 框架，通过双专家逐步调优模块，使预训练的 MLLM 获得视觉理解能力",
-  "claim": "作者认为预训练的 MLLM 可以在不遗忘已有知识的情况下获得视觉理解能力",
-  "prior": "现有 MLLM 通常通过大规模图像-描述数据集来整合视觉和语言理解，缺乏精确的空间理解能力",
-  "gap": "现有方法需要大量标注数据和计算资源，无法适用于需要精确空间理解的任务",
+  "what": "TWIST框架通过双专家模块并行训练，将预训练MLLM的解码器分为一个冻结的图像理解模块和一个可学习的视觉定位模块，使模型在获得空间感知能力的同时保留原有视觉语言理解能力",
+  "claim": "作者认为视觉接地能力的获取不应以牺牲原有图像理解能力为代价，真正的瓶颈是模型在训练中发生灾难性遗忘而非任务设计本身",
+  "prior": "PIN通过修改视觉编码器并使用合成渲染数据进行单目标定位，但其架构改动导致灾难性遗忘；LoRA等参数高效微调方法虽保留知识，但缺乏对多对象空间关系的建模",
+  "gap": "前人方法因架构修改或依赖简单合成数据，导致模型在获得视觉接地能力时丢失原有图像理解能力，且难以处理复杂多对象场景中的空间关系",
   "kind": "新方法",
-  "hook": "不遗忘的视觉理解能力",
+  "hook": "视觉接地不遗忘，双专家并行",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用预训练的视觉理解模块初始化语言模型的解码器"
+    "h": "双专家并行",
+    "d": "将解码器拆分为两个独立模块：一个冻结在图像理解任务上预训练的模块，另一个用于学习视觉接地任务，两个模块并行运行，共享输入但独立输出"
    },
    {
-    "h": "微调",
-    "d": "通过学习的视觉理解模块微调解码器，保留现有语言和视觉理解能力"
+    "h": "逐步推理训练",
+    "d": "引入SCOUT数据集中的链式思维注释，训练模型按步骤进行多模态推理，每一步都包含视觉与语言的对应关系，逐步构建空间理解路径"
    },
    {
-    "h": "生成",
-    "d": "生成 SCOUT 数据集，模拟人类推理过程，提供多步骤的多模态推理信号"
+    "h": "损失函数调整",
+    "d": "在训练中逐步增加视觉接地任务的损失权重，同时保持图像理解任务的损失不变，确保原有能力不被削弱"
    }
   ],
   "proof": [
    {
     "h": "PVOC",
-    "d": "mIoU提升22%，超越PIN训练的OpenFlamingo模型"
+    "d": "mIoU提升22%，尤其在中等物体上表现突出，说明模型在复杂场景中具备更强的定位能力且未损害原有视觉理解"
+   },
+   {
+    "h": "COCO",
+    "d": "mIoU提升32%，在多对象场景中优于Ferret-7B，表明模型能有效处理多物体间的空间关系"
+   },
+   {
+    "h": "LVIS",
+    "d": "mIoU提升39%，在细粒度物体识别中表现优异，证明其在真实复杂场景下具备鲁棒的视觉接地能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) have greatly advanced vision and language tasks, excelling in image captioning and visual question answering. Models like Flamingo, BLIP-2, InstructBLIP, and VisualGLM leverage large image-caption datasets to integrate vision and language, addressing complex multimodal challenges. However, due to their caption-based design, these models often lack visual grounding, limiting their suitability for tasks requiring precise spatial understanding. While extensive pre-training can equip models with localization capabilities, it requires massive datasets, human-annotated bounding boxes, and substantial computational resources, making it impractical for many setups. Instead, we focus on fine-tuning pre-trained MLLMs to instill spatial understanding in a forget-free manner, preserving existing language and vision comprehension skills.",

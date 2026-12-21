@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "PAS机制，用于视频理解中的注意力机制稳定性",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视频语言模型时序编码稳定",
+  "core": "PAS通过为不同注意力头分配相反相位偏移并聚合输出，平滑了时序核的高频涟漪，使注意力对帧间微小偏移更鲁棒，而无需改变原始位置编码结构",
+  "gain": "在该数据集上PAS在动作识别任务中取得最优单模型结果，Delta在0.3到0.8范围内提升显著，说明对微小时间偏移更鲁棒",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Phase Aggregated Smoothing (PAS), a simple, training-free mechanism that applies small opposed phase offsets across heads and then aggregates their outputs."
@@ -66,31 +66,39 @@
  },
  "aid": "2511.10979",
  "story": {
-  "task": "视频理解",
-  "what": "PAS机制，用于视频理解中的注意力机制稳定性",
-  "claim": "作者认为PAS机制能有效减少注意力对时间微小变化的敏感性",
-  "prior": "使用RoPE进行视频中的位置编码，导致注意力依赖于时间的傅里叶变换",
-  "gap": "RoPE编码导致注意力在时间上不平滑，小的帧时间变化会导致注意力的剧烈波动",
-  "kind": "分析研究",
-  "hook": "视频理解中的注意力稳定性",
+  "task": "视频语言模型时序编码稳定",
+  "what": "PAS通过为不同注意力头分配相反相位偏移并聚合输出，平滑了时序核的高频涟漪，使注意力对帧间微小偏移更鲁棒，而无需改变原始位置编码结构",
+  "claim": "作者认为时序编码的不稳定性源于多模态RoPE诱导的逆傅里叶时域核在帧尺度上的固有涟漪，而非采样稀疏性或帧合并导致",
+  "prior": "前人使用多模态RoPE将时间维度编码为一组固定频率线，通过旋转查询和键对诱导周期性注意力依赖，但未解决其时域调制的非平滑性问题",
+  "gap": "多模态RoPE的时域调制因频谱平均导致帧尺度涟漪，使注意力对微小时间偏移敏感，从而引发时序不一致，而现有方法未识别这一固有频谱特性",
+  "kind": "新方法",
+  "hook": "相位抵消平滑时序，无需训练",
   "how": [
    {
-    "h": "相位聚合平滑",
-    "d": "为不同头应用相反相位偏移，仅移动查询流"
+    "h": "相位偏移分配",
+    "d": "为不同注意力头分配相反的相位偏移，仅对查询流进行相位调整，不改变原始位置编码结构"
+   },
+   {
+    "h": "头间输出聚合",
+    "d": "将所有头的输出进行加权平均，通过相位抵消抑制高频涟漪，同时保持每个头的频谱幅度不变"
    }
   ],
   "proof": [
    {
     "h": "20BN-Jester",
-    "d": "在所有方法中，PAS均表现出稳定的显著改进，特别是在低采样率下"
+    "d": "在该数据集上PAS在动作识别任务中取得最优单模型结果，Delta在0.3到0.8范围内提升显著，说明对微小时间偏移更鲁棒"
+   },
+   {
+    "h": "Kinetics-700",
+    "d": "在该数据集上PAS在低采样率下表现更优，且随采样率增加逐渐收敛至原始模型，表明其在稀疏采样下具有更强稳定性"
    },
    {
     "h": "SSv2",
-    "d": "PAS在所有方法中表现出稳定的显著改进，特别是在低采样率下"
+    "d": "堆叠变体取得最强整体性能，说明PAS能有效增强时序注意力的平滑性与鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large multimodal language models extend language-centric architectures to video, enabling open-ended description and reasoning over long temporal contexts. A widely used positional encoding is Rotary Position Embeddings (RoPE), originally designed for discrete text tokens. In Video LLMs, RoPE is generalized to a multimodal variant (M-RoPE) that encodes temporal ( T), height ( H), and width ( W) dimensions. Along the temporal axis, this construction amounts to assigning a finite set of temporal frequencies; each frequency line rotates query and key pairs and induces an independent, periodic contribution to the attention logit. In practice, downstream accuracy is sensitive to sampling details: small changes of frame rate or sampling offsets can alter which motion cues are aggregated per token, exposing fragility in temporal encoding. One of the reasons is that when this text-oriented mechanism is applied to continuous time, the attention distribution may be disrupted.",

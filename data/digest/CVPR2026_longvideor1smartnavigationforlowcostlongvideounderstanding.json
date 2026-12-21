@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "长视频理解",
-  "core": "LongVideo-R1，一种高效的多模态语言模型代理，用于视频上下文导航",
-  "gain": "在LVBench上验证，准确率达到50.0%，优于其他代理方法",
-  "kind": "分析研究"
+  "core": "LongVideo-R1通过高阶视觉线索推理，推断最信息量的视频片段，替代穷举搜索，实现高效视频上下文导航",
+  "gain": "在LVBench上准确率达到50.0%，优于其他代理方法至少5.6%，说明在准确率与效率之间取得更好平衡",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose LongVideo-R1, an active, reasoning-equipped multimodal large language model (MLLM) agent designed for efficient video context navigation, avoiding the redundancy of exhaustive search."
@@ -55,34 +55,46 @@
  "aid": "2602.20913",
  "story": {
   "task": "长视频理解",
-  "what": "LongVideo-R1，一种高效的多模态语言模型代理，用于视频上下文导航",
-  "claim": "作者认为，高效的视频理解需要在准确性和计算效率之间找到更好的平衡",
-  "prior": "当前方法依赖于冗长的视频分割和逐个处理的方法，导致计算成本高",
-  "gap": "前人方法无法在有限的计算预算下高效处理长视频，导致准确性和效率难以兼顾",
-  "kind": "分析研究",
-  "hook": "高效视频理解代理",
+  "what": "LongVideo-R1通过高阶视觉线索推理，推断最信息量的视频片段，替代穷举搜索，实现高效视频上下文导航",
+  "claim": "作者认为长视频理解的瓶颈并非模型容量，而是缺乏目标导向的推理机制来避免冗余搜索",
+  "prior": "前人采用穷举式剪辑策略，将长视频分割为短片段，逐个生成描述并整合答案，如Ego-R1和Videotree",
+  "gap": "前人方法随视频长度线性增长，计算成本极高，无法满足低预算场景下的实时响应需求，LongVideo-R1通过推理导航解决了效率与准确性的矛盾",
+  "kind": "新方法",
+  "hook": "用推理替代穷举，效率翻倍",
   "how": [
    {
-    "h": "初始化",
-    "d": "从视频的高层次摘要开始，启动探索过程"
+    "h": "提取视觉摘要",
+    "d": "从CGBench视频数据集中提取层级化视频字幕，作为高阶视觉线索的输入基础"
    },
    {
-    "h": "迭代推理",
-    "d": "根据推理结果迭代聚焦，直到获取足够的知识回答问题"
+    "h": "生成推理轨迹",
+    "d": "引导GPT-5生成33K条包含工具链的思维链轨迹，用于训练模型的推理能力"
    },
    {
-    "h": "生成轨迹",
-    "d": "通过生成链式思考轨迹，指导GPT-5生成高质量的推理过程"
+    "h": "双阶段微调",
+    "d": "先进行监督微调（SFT）对Qwen-3-8B模型进行对齐，再通过强化学习（RL）优化导航策略，奖励函数设计鼓励高效剪枝"
+   },
+   {
+    "h": "动态导航",
+    "d": "推理过程中从高层视觉摘要出发，迭代聚焦，一旦获得足够知识即终止探索，实现目标导向的剪枝"
    }
   ],
   "proof": [
    {
     "h": "LVBench",
-    "d": "在LVBench上验证，准确率达到50.0%，优于其他代理方法"
+    "d": "在LVBench上准确率达到50.0%，优于其他代理方法至少5.6%，说明在准确率与效率之间取得更好平衡"
+   },
+   {
+    "h": "TG子集",
+    "d": "在TG子集上达到56.4%，领先所有模型10.9个百分点，证明其在复杂场景下的强推理能力"
+   },
+   {
+    "h": "Qwen3-VL-32B-Instruct",
+    "d": "使用更强的多模态工具后，整体准确率显著提升，且在KIR和TG子集上的优势持续，说明工具增强可放大推理效果"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The rapid advancement of multimodal large language models (MLLMs) has opened an unprecedented avenue for the semantic understanding of video data. However, the MLLMs’ success in the domain of long-form videos (those spanning 1–2 hours) is obstructed by their finite size of context, making them unable to ingest the rich visual content for comprehensive understanding. This intrinsic limitation forces current methodologies to rely on a costly, brute-force pipeline—partitioning video to short clips, processing each clip exhaustively (e.g., generating captions or summarizing events), and finally integrating the results into the final answer. Recent studies such as Ego-R1 and Videotree reported competitive long video QA accuracy, but their complexity grows linearly with the video’s length, leading to prohibitively high computational cost and latency. This severely restricts the deployment of MLLMs in real-world applications, such as embodied agents requiring low-latency world reactions and high-throughput video-chat services constrained by per-sample processing budgets.",

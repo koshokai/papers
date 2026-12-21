@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "目标检测",
-  "core": "SARVim，一种从零预训练的线性时间 SAR 基础模型，用于处理信息薄的 SAR 图像",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "SAR图像基础模型预训练",
+  "core": "SARVim模型在信息稀疏的SAR图像上进行从头预训练，采用基于散射显著性的掩码和散射感知空间门控机制，将信息稀疏性转化为线性时间复杂度的编码能力",
+  "gain": "在SSDD上mAP达到74.2，优于SARATR-X-v2（iTPN-L）2.4点，尤其在AP75上领先3.5点",
+  "kind": "新方法"
  },
  "about": {
   "en": "Most synthetic aperture radar (SAR) foundation models follow the optical recipe: Transformers, often initialized from ImageNet, pretrained with masked image modeling, plus designs that suppress speckle as interference."
@@ -70,35 +70,43 @@
  },
  "aid": "2611.40319",
  "story": {
-  "task": "目标检测",
-  "what": "SARVim，一种从零预训练的线性时间 SAR 基础模型，用于处理信息薄的 SAR 图像",
-  "claim": "作者认为信息薄 SAR 图像中，背景噪声（杂波）不提供任务信息，而目标散射结构集中了任务证据",
-  "prior": "传统方法使用 Transformers，初始化自 ImageNet，通过掩码图像建模进行预训练，以抑制杂波作为干扰",
-  "gap": "传统方法在处理信息薄 SAR 图像时，由于杂波和背景噪声的存在，需要进行复杂的全局注意力机制，导致计算成本高",
-  "kind": "分析研究",
-  "hook": "从零预训练线性时间 SAR 基础模型",
+  "task": "SAR图像基础模型预训练",
+  "what": "SARVim模型在信息稀疏的SAR图像上进行从头预训练，采用基于散射显著性的掩码和散射感知空间门控机制，将信息稀疏性转化为线性时间复杂度的编码能力",
+  "claim": "作者认为SAR图像因均匀杂波和稀疏目标而信息稀薄，其中杂波可被递归状态总结，散斑不产生区域共享信息，任务信号集中于少数散射结构",
+  "prior": "SAR-JEPA和SUMMIT使用ViT模型且保留全局注意力，SAMBA采用Mamba但初始化自ImageNet",
+  "gap": "传统Transformer模型因全局注意力导致二次计算成本，且忽视了SAR图像中杂波可递归建模、散斑无共享信息、任务信号集中于稀疏结构的本质特性",
+  "kind": "新方法",
+  "hook": "信息稀薄，线性时间，无需ImageNet",
   "how": [
    {
-    "h": "定义信息薄 SAR 图像",
-    "d": "信息薄 SAR 图像具有均匀杂波和稀疏目标，杂波不提供任务信息，目标散射结构集中了任务证据"
+    "h": "构建信息稀薄性模型",
+    "d": "通过分析杂波的局部统计特性与散斑的独立性，提出SAR图像中任务信息高度集中于少数散射结构，杂波可被递归状态有效概括"
    },
    {
-    "h": "预训练方法",
-    "d": "使用物理感知掩码预训练，通过散射敏感性掩码并重建散射结构和杂波统计信息，而不是掩码杂波像素"
+    "h": "设计掩码策略",
+    "d": "采用散射显著性引导的掩码，仅保留具有任务相关性的像素，屏蔽大部分散斑背景，使模型聚焦于关键结构"
    },
    {
-    "h": "散射感知空间门",
-    "d": "在每个块中引入散射感知的空间门，强调散射结构"
+    "h": "引入空间门控机制",
+    "d": "在每个Mamba块中加入散射感知空间门控，增强对散射结构的响应，抑制背景杂波的干扰"
    }
   ],
   "proof": [
    {
-    "h": "MillionSAR",
-    "d": "在 MillionSAR 上预训练 SARVim-B，其在四个检测基准上表现最佳，优于其他基础模型"
+    "h": "SSDD",
+    "d": "在SSDD上mAP达到74.2，优于SARATR-X-v2（iTPN-L）2.4点，尤其在AP75上领先3.5点，说明模型在精确定位上显著提升"
+   },
+   {
+    "h": "MSTAR",
+    "d": "在MSTAR上分类准确率达96.9%，优于SARATR-X-v2（iTPN-B）0.6点，且在相同线性探针下超越SARATR-X和SAMBA"
+   },
+   {
+    "h": "RSAR",
+    "d": "在RSAR上mAP领先SARATR-X-v2达6.0点，是四项基准中最大优势，表明其在定向检测中的鲁棒性更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Synthetic aperture radar (SAR) images the ground day and night, through cloud, making it a core sensor for maritime surveillance, disaster assessment, and reconnaissance. Unlike an optical pixel, a SAR pixel records a coherent sum of backscattered waves (Figure 1). A man-made target appears as a few dominant scattering centers, with layover and shadow from the side-looking geometry, whereas homogeneous clutter is covered by speckle, whose standard deviation equals the local mean in single-look intensity. Most pixel-level variation of a SAR image is thus speckle, independent of the scene. Task evidence concentrates on sparse scattering structures and a few clutter statistics; we call such images information-thin.",

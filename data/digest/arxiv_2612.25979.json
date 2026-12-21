@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "视觉-语言-行动模型剪枝",
-  "core": "SeamPrune学习视觉令牌剪枝规则，避免语言模型层的计算",
-  "gain": "在所有11,576个场景中，保持一半和30%的视觉令牌仅损失0.06和0.05点PDMS",
-  "kind": "分析研究"
+  "task": "视觉令牌剪枝",
+  "core": "SeamPrune 在视觉-语言-动作模型中学习一个接口评分器，仅基于14个宽度无关的布局统计量判断视觉令牌重要性，将剪枝决策从语言模型内部转移到视觉-语言接口，实现无语言层前向计算的剪枝",
+  "gain": "在11,576个场景中，保留50%和30%视觉令牌，PDMS损失分别为0.06和0.05，均在零点附近",
+  "kind": "新方法"
  },
  "about": {
   "en": "Driving vision-language-action models spend their inference on thousands of visual tokens."
@@ -70,43 +70,43 @@
  ],
  "aid": "2612.25979",
  "story": {
-  "task": "视觉-语言-行动模型剪枝",
-  "what": "SeamPrune学习视觉令牌剪枝规则，避免语言模型层的计算",
-  "claim": "作者认为SeamPrune学习视觉令牌剪枝规则，避免语言模型层的计算",
-  "prior": "现有剪枝方法依赖注意力机制来决定剪枝哪些视觉令牌",
-  "gap": "固定规则剪枝方法不依赖语言模型层，但无法适应不同规模和架构的模型",
-  "kind": "分析研究",
-  "hook": "学习规则剪枝，避免语言模型层的计算",
+  "task": "视觉令牌剪枝",
+  "what": "SeamPrune 在视觉-语言-动作模型中学习一个接口评分器，仅基于14个宽度无关的布局统计量判断视觉令牌重要性，将剪枝决策从语言模型内部转移到视觉-语言接口，实现无语言层前向计算的剪枝",
+  "claim": "作者认为视觉令牌重要性的判断不应依赖语言模型内部注意力，而应发生在视觉与语言交互的接口处，以避免冗余计算和模型切换带来的成本",
+  "prior": "FastV通过早期解码器层注意力评分进行剪枝；SparseVLM利用文本到视觉注意力投票；TransPrune跟踪中间层表示变化",
+  "gap": "前人方法需读取语言模型内部注意力，导致前向延迟高且无法跨模型迁移；固定规则无法适应不同视觉编码器，缺乏通用性和效率",
+  "kind": "新方法",
+  "hook": "剪枝不读注意力，只看接口",
   "how": [
    {
-    "h": "统计",
-    "d": "14个宽度无关的统计量，包括11个单帧布局"
+    "h": "提取布局统计",
+    "d": "从单帧布局中提取14个宽度无关的视觉令牌统计量，包括11个单帧布局相关特征"
    },
    {
-    "h": "训练",
-    "d": "一次训练，通过蒸馏固定层12的注意力行"
+    "h": "学习接口评分",
+    "d": "使用一个18,561参数MLP学习这些统计量的加权组合，作为视觉令牌重要性的评分函数，训练时基于层12注意力行蒸馏得到"
    },
    {
-    "h": "测试",
-    "d": "测试时无需语言模型层运行"
+    "h": "执行剪枝决策",
+    "d": "根据评分对视觉令牌进行排序，保留指定比例（如50%或30%）的高分令牌，原始视觉令牌行直接传入解码器，不经过语言模型前向"
    }
   ],
   "proof": [
    {
     "h": "NAVSIM",
-    "d": "在所有11,576个场景中，保持一半和30%的视觉令牌仅损失0.06和0.05点PDMS，与注意力读取的SOTA统计结果相同，且随机和均匀剪枝分别损失5.08和4.21点"
-   },
-   {
-    "h": "InternVL",
-    "d": "在8B到2B的规模和AutoVLA-3B/Qwen2.5-VL的架构中，14个权重在不同规模下保持稳定"
+    "d": "在11,576个场景中，保留50%和30%视觉令牌，PDMS损失分别为0.06和0.05，均在零点附近，与注意力读取方法统计上无差异，而随机剪枝损失达5.08和4.21点"
    },
    {
     "h": "CARLA",
-    "d": "在单帧布局中，11个维度的变体在闭环中提高了39分，驾驶评分不变"
+    "d": "在单帧布局下，三个统计量退化后使用11维变体，在闭环驾驶中路线完成度提升39点，驾驶评分保持不变"
+   },
+   {
+    "h": "第一人称游戏",
+    "d": "在无游戏数据情况下，该剪枝方法在三个游戏中实现88.1%的最高触发率，远超FastV的39.3%，且实时驾驶中响应更及时、击杀率始终优于无剪枝基线"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models have become a dominant design for end-to-end driving: surround-view images are encoded into visual tokens, concatenated with a text prompt, and fed to a language model that emits a trajectory or an action distribution. The visual side dominates the bill. A single ReCogDrive-8B forward pass on NAVSIM consumes 2,304 visual tokens against a few dozen text tokens, so prefill compute and KV-cache memory are set almost entirely by how many visual tokens survive. Pruning them is the cheapest available lever.",

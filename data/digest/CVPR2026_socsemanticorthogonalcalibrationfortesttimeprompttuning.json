@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型不确定性校准",
-  "core": "SoC方法，通过Huber损失增强类原型分离，同时保持语义相关性",
-  "gain": "与原始TPT方法相比，ECE平均差异范围从2.3到9.5，支持理论发现",
-  "kind": "分析研究"
+  "task": "测试时提示微调中的校准",
+  "core": "SoC通过Huber损失正则化，在保持语义邻近性的同时实现类原型的平滑分离，将原本因全正交约束导致的剧烈梯度增长平滑化",
+  "gain": "在ViT-L/14上，SoC相比原始TPT方法将ECE平均降低9.5，相比O-TPT降低2.3，表明其显著提升了校准性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "Nevertheless, as we theoretically show in this work, the inherent gradients from fully orthogonal constraints will strongly push semantically related classes away, ultimately making the model overconfident."
@@ -75,35 +75,35 @@
  },
  "aid": "2601.08617",
  "story": {
-  "task": "视觉语言模型不确定性校准",
-  "what": "SoC方法，通过Huber损失增强类原型分离，同时保持语义相关性",
-  "claim": "作者认为，全正交约束会推远相关类别，导致模型过自信",
-  "prior": "前人通常使用全正交约束来增强类原型的分离",
-  "gap": "全正交约束会推远相关类别，导致模型过自信",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "测试时提示微调中的校准",
+  "what": "SoC通过Huber损失正则化，在保持语义邻近性的同时实现类原型的平滑分离，将原本因全正交约束导致的剧烈梯度增长平滑化",
+  "claim": "作者认为全正交约束会强行将语义相关类推远，导致模型过度自信，而平滑的原型分离能保留语义一致性并抑制过自信",
+  "prior": "前人采用全正交约束（O-TPT）来增强文本提示嵌入的可分离性，以提升模型的校准能力",
+  "gap": "全正交约束在推远语义相关类的同时加剧了模型的过自信，破坏了语义结构的连续性，因此无法有效提升校准性能",
+  "kind": "新方法",
+  "hook": "正交推远语义类，反而更自信",
   "how": [
    {
-    "h": "初始化",
-    "d": "初始化类原型向量，使用ViT-L/14作为骨干网络"
+    "h": "定义正则项",
+    "d": "基于Huber损失构建正则化项，对提示向量与类原型之间的残差进行平滑惩罚，当残差较小时使用二次项，较大时转为线性项，避免梯度剧烈增长"
    },
    {
-    "h": "正则化",
-    "d": "在梯度下降过程中加入SoC正则化，使用Huber损失"
-   },
-   {
-    "h": "预测",
-    "d": "在测试阶段使用优化后的提示向量进行预测"
+    "h": "集成目标函数",
+    "d": "将Huber正则项加入TPT的总目标函数中，与熵最小化目标并行优化，形成联合学习过程"
    }
   ],
   "proof": [
    {
     "h": "ViT-L/14",
-    "d": "与原始TPT方法相比，ECE平均差异范围从2.3到9.5，支持理论发现"
+    "d": "在ViT-L/14上，SoC相比原始TPT方法将ECE平均降低9.5，相比O-TPT降低2.3，表明其显著提升了校准性能"
+   },
+   {
+    "h": "ECE差异",
+    "d": "SoC在多个任务中均实现比O-TPT更低的ECE，说明其有效抑制了模型的过自信，验证了理论分析"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Pre-trained vision-language models (VLMs), built on millions of image-text pairs, have shown strong potential for capturing broad visual semantics and enabling generalization across a wide range of downstream vision tasks. Yet, when deployed in real-world environments, these models inevitably confront the challenge of out-of-distribution data, for instance, in the form of tasks involving novel, unseen categories or domain shifts. This mismatch often undermines model generalization and scalability, particularly in scenarios where labeled data on the new task is scarce.",

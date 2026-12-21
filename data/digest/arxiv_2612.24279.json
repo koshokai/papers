@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶决策规划",
-  "core": "新的驾驶决策规划方法，通过模型平均和编码代理选择来解决多模态驾驶决策问题",
-  "gain": "模型平均提高了0.016，代理选择进一步提高了0.006，最终测试规划得分为0.8292",
-  "kind": "分析研究"
+  "task": "多模态驾驶计划提取",
+  "core": "在多模态轨迹分布中，对同一模式内的64个VLA模型样本进行平均，当模式间分歧显著时，由编码代理根据工具调用选择最优模式，从而提升执行计划质量",
+  "gain": "在测试规划中，引入代理选择使NPS从0.7845提升至0.8292，进一步扩展弱VQA训练后达到0.8312",
+  "kind": "新方法"
  },
  "about": {
   "en": "Autonomous driving is multimodal, and modern end-to-end planners, including vision-language-action (VLA) models that write plans as text, output trajectory distributions; yet a vehicle executes one plan, so the core problem is extracting the best one."
@@ -66,35 +66,39 @@
  },
  "aid": "2612.24279",
  "story": {
-  "task": "驾驶决策规划",
-  "what": "新的驾驶决策规划方法，通过模型平均和编码代理选择来解决多模态驾驶决策问题",
-  "claim": "作者认为编码代理能够更准确地选择最佳驾驶决策",
-  "prior": "传统方法通过点积平均来处理多模态决策问题，但无法区分不同决策",
-  "gap": "点积平均方法在不同决策之间无法做出选择，导致决策质量不高",
-  "kind": "分析研究",
-  "hook": "编码代理能更准确地选择最佳驾驶决策",
+  "task": "多模态驾驶计划提取",
+  "what": "在多模态轨迹分布中，对同一模式内的64个VLA模型样本进行平均，当模式间分歧显著时，由编码代理根据工具调用选择最优模式，从而提升执行计划质量",
+  "claim": "作者认为，模式内平均能抵消模型间无关误差，而模式间分歧导致的平均失效应由具备环境感知能力的代理进行安全决策，而非简单取均值",
+  "prior": "前人使用点wise平均（最小贝叶斯风险）或简单模型集成，通过样本平均降低误差，但当不同动作（如左转与右转）分离时，平均结果会陷入不安全的中间状态",
+  "gap": "传统平均方法在动作不兼容场景下产生危险中间轨迹，无法保证执行安全性；代理虽能判断场景，但其生成计划不如VLA自然，因此需在VLA生成与代理决策间建立分工",
+  "kind": "新方法",
+  "hook": "代理选模式，VLA写计划",
   "how": [
    {
-    "h": "模型平均",
-    "d": "平均来自五个不同VLA模型的64个样本，消除模型间的误差"
+    "h": "模式内平均",
+    "d": "从五个多样化的VLA模型中各采样64个轨迹样本，在同一动作模式内对样本进行点wise平均，以抵消模型间的随机误差"
    },
    {
-    "h": "代理选择",
-    "d": "当平均值远离所有样本时，编码代理通过工具调用来选择一个决策"
+    "h": "模式间选择",
+    "d": "计算每个样本与全局均值的分歧度，当分歧超过阈值时，将该场景发送给编码代理，代理通过工具调用分析视觉线索，选择最安全的单一动作模式"
    }
   ],
   "proof": [
    {
-    "h": "测试规划",
-    "d": "模型平均提高了0.016，代理选择进一步提高了0.006，最终测试规划得分为0.8292"
+    "h": "test planning",
+    "d": "在测试规划中，引入代理选择使NPS从0.7845提升至0.8292，进一步扩展弱VQA训练后达到0.8312，证明模式间决策显著提升安全性与性能"
    },
    {
-    "h": "推理",
-    "d": "扩展弱问题类型提高了0.121，进一步扩展到WOD-E2E初始化后得分为0.8373"
+    "h": "divergent clips",
+    "d": "在120个均值远离所有样本的场景中，传统平均得分0.599，而最佳模式均值达0.763，说明代理选择能有效避免危险中间轨迹"
+   },
+   {
+    "h": "sample diversity",
+    "d": "64个样本的平均优于单样本或一个模型的128样本，说明多样性采样对误差抵消有显著作用，且样本数量增加边际收益递减"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Driving is multimodal: in the same scene, the ego vehicle may reasonably yield or go, keep its lane or change it. Modern end-to-end planners, including autoregressive VLA models, output such multimodal trajectory distributions, yet the vehicle executes only one, so extracting the best executable trajectory is the core problem. We approach it progressively, from sample averaging and model ensembles to agent-guided mode selection. Our planners build on Alpamayo (NVIDIA et al., 2025) and write plans as text following DriveMA (Zheng et al., 2026a). Greedy decoding returns a suboptimal conservative mode, whereas minimum-Bayes-risk decoding (pointwise averaging under squared error) and diverse ensembles (Krogh and Vedelsby, 1995; Lakshminarayanan et al., 2017) cancel uncorrelated errors.",

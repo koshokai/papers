@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶建议生成",
-  "core": "将结构化驾驶证据、风险预测和适用交通规则整合到验证过程中，以过滤候选建议",
-  "gain": "验证过程在零样本迁移任务中表现最佳，准确率为63.1%，比自由描述的53.6%高，且误报率为10.2%",
-  "kind": "数据集"
+  "task": "卡车驾驶建议生成",
+  "core": "该框架整合场景理解、风险预测和交通规则检索，生成符合规则的驾驶建议，并通过一致性检查过滤无效输出，最终蒸馏出适用于车载部署的轻量模型",
+  "gain": "学生模型在跨省测试中94.6%的驾驶段通过一致性检查，远高于未调优的8B教师模型的20.2%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-language models (VLMs) can generate context-aware driving advisories, but their outputs may conflict with road conditions or traffic rules, and they typically address a hazard only once it is visible."
@@ -78,43 +78,47 @@
  },
  "aid": "2611.28079",
  "story": {
-  "task": "驾驶建议生成",
-  "what": "将结构化驾驶证据、风险预测和适用交通规则整合到验证过程中，以过滤候选建议",
-  "claim": "作者认为通过验证可以生成符合交通规则的训练数据",
-  "prior": "前人通常通过查询大型语言模型并在每个决策步骤上进行推理来考虑交通规则",
-  "gap": "前人的做法在验证候选建议时存在不足，导致生成的建议可能不符合交通规则",
-  "kind": "数据集",
-  "hook": "通过验证生成符合交通规则的驾驶建议",
+  "task": "卡车驾驶建议生成",
+  "what": "该框架整合场景理解、风险预测和交通规则检索，生成符合规则的驾驶建议，并通过一致性检查过滤无效输出，最终蒸馏出适用于车载部署的轻量模型",
+  "claim": "作者认为驾驶建议的有效性不应仅依赖当前可见场景，而应基于对即将出现风险的预测和不同辖区的交通规则进行前置判断",
+  "prior": "DriveReg 在每个决策步骤查询大语言模型，仅基于当前场景推理，无法支持车载模型的实时性与规则一致性要求",
+  "gap": "前人方法缺乏对跨辖区交通规则的考虑，且未在风险出现前进行预测，导致建议与实际路况或法规冲突，难以满足长途卡车驾驶需求",
+  "kind": "新方法",
+  "hook": "提前预警+规则合规",
   "how": [
    {
-    "h": "数据生成",
-    "d": "将视频转换为QA数据集，包括问题和答案"
+    "h": "场景解析",
+    "d": "从原始视频中提取车道线、周围交通、车辆位置等结构化信息，构建包含多维驾驶证据的输入表示"
    },
    {
     "h": "风险预测",
-    "d": "使用预测模型生成潜在危险"
+    "d": "基于历史轨迹和动态变化，预测未来10至30秒内可能出现的危险，如路面积水、车辆突然停靠等"
    },
    {
     "h": "规则检索",
-    "d": "检索适用的交通规则"
+    "d": "根据车辆所在省份和道路类型，检索适用的交通规则，如车道使用限制、超车规定等，形成规则约束"
    },
    {
-    "h": "一致性检查",
-    "d": "在每个记录中进行一致性检查"
+    "h": "一致性验证",
+    "d": "将生成的建议与结构化证据和规则进行比对，若存在冲突则剔除，确保输出符合实际路况和法规"
    }
   ],
   "proof": [
    {
-    "h": "零样本迁移",
-    "d": "验证过程在零样本迁移任务中表现最佳，准确率为63.1%，比自由描述的53.6%高，且误报率为10.2%，比自由描述的14.1%低"
+    "h": "四省驾驶数据集",
+    "d": "学生模型在跨省测试中94.6%的驾驶段通过一致性检查，远高于未调优的8B教师模型的20.2%，说明规则约束显著提升了输出可靠性"
    },
    {
-    "h": "分类",
-    "d": "分类后的建议召回率为63.1%，比自由描述的53.6%高，误报率为10.2%，比自由描述的14.1%低"
+    "h": "风险提前预警",
+    "d": "学生模型在26.2%的案例中于风险出现前10到30秒发出预警，表明其具备风险预测能力，优于仅响应可见场景的方法"
+   },
+   {
+    "h": "规则合规性",
+    "d": "97.7%的生成建议符合各省份交通规则，证明框架能有效融合规则信息，避免违规建议"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Long-haul truck drivers often operate for extended periods under changing traffic, weather, and lighting conditions. Given the longer stopping distances and higher centers of gravity of heavy-duty trucks compared with passenger vehicles, timely and reliable safety advisories are essential. An intelligent co-driver system could support drivers with concise warnings about hazards such as a rapidly closing gap, a slippery road, or a vehicle stopped on the shoulder. Such a system must also anticipate hazards before they are fully visible and follow jurisdiction-specific traffic regulations.",

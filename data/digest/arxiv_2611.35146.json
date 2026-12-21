@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D交通标注",
-  "core": "HESTIA通过相机图像和激光雷达数据，自动标注城市密集交通中的3D框",
-  "gain": "伪标签mAP达到0.337，优于VESPA的0.110",
-  "kind": "分析研究"
+  "task": "3D交通场景标注",
+  "core": "HESTIA利用相机图像决定物体存在与类别，通过LiDAR定位生成3D边界框，结合掩码和时序融合实现时空一致的标注",
+  "gain": "在nuScenes训练集上，HESTIA伪标签达到0.337的八类mAP，优于VESPA的0.110",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present HESTIA, an annotation pipeline that decides in camera images which objects exist and lets LiDAR place them."
@@ -66,43 +66,47 @@
  ],
  "aid": "2611.35146",
  "story": {
-  "task": "3D交通标注",
-  "what": "HESTIA通过相机图像和激光雷达数据，自动标注城市密集交通中的3D框",
-  "claim": "作者认为自动标注密集交通中的3D框是可能的且高效",
-  "prior": "前人通常使用手动标注或基于公共检测器的自动标注方法",
-  "gap": "前人方法耗时且无法处理未知车辆类别，而密集交通中的对象重叠进一步增加了难度",
-  "kind": "分析研究",
-  "hook": "自动标注密集城市交通中的3D框",
+  "task": "3D交通场景标注",
+  "what": "HESTIA利用相机图像决定物体存在与类别，通过LiDAR定位生成3D边界框，结合掩码和时序融合实现时空一致的标注",
+  "claim": "作者认为交通场景中物体的存在与类别应由视觉信息先决判断，而非依赖LiDAR直接检测或人工标注",
+  "prior": "VESPA使用2D基础模型生成掩码并直接升维至LiDAR，所有框采用固定大小先验，无类别学习与时序优化",
+  "gap": "前人方法在密集南亚交通中缺乏对本地车辆类别的识别能力，且未对时序连续性和姿态进行有效建模，导致标注不准确",
+  "kind": "新方法",
+  "hook": "相机先判断，LiDAR后定位",
   "how": [
    {
     "h": "图像阶段",
-    "d": "相机图像决定哪些物体存在及类别，激光雷达则确定它们的位置"
+    "d": "使用两个2D检测器，其中第二个为YOLO11x在南亚道路数据集上微调，识别出包括三轮车和自动三轮车在内的本地车辆类别"
    },
    {
-    "h": "掩膜提升",
-    "d": "使用语言模型提升掩膜中的物体类别"
+    "h": "掩码升维",
+    "d": "将相机图像阶段生成的掩码通过升维模块映射到LiDAR点云中，形成初步的3D点簇"
    },
    {
-    "h": "时空融合",
-    "d": "将时空信息融合以提高3D框的准确性"
+    "h": "框精修",
+    "d": "基于Waymo Open Labels训练的框精修模块对初始3D点簇进行优化，调整边界框尺寸与位置，提升精度"
    },
    {
-    "h": "角度调整",
-    "d": "使用角度调整模型确定3D框的方向"
+    "h": "时序融合",
+    "d": "对连续帧的3D框进行时序对齐与融合，平滑轨迹，增强跟踪稳定性，提升AMOTA指标"
    }
   ],
   "proof": [
    {
     "h": "nuScenes train",
-    "d": "伪标签mAP达到0.337，优于VESPA的0.110"
+    "d": "在nuScenes训练集上，HESTIA伪标签达到0.337的八类mAP，优于VESPA的0.110，说明其在复杂交通场景下更准确"
    },
    {
     "h": "nuScenes val",
-    "d": "时空融合后AMOTA从0.340提升到0.365"
+    "d": "在nuScenes验证集上，时序融合使AMOTA从0.340提升至0.365，证明其在轨迹连续性上显著优于基线"
+   },
+   {
+    "h": "CenterPoint",
+    "d": "基于HESTIA伪标签训练的CenterPoint 3D检测器达到0.664的类无关mAP，高于VESPA标签下的0.530，验证标注质量更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Training a 3D detector needs boxes with a class, a heading and a track identity per object and keyframe. Labeling them by hand is slow, and dense traffic slows it further because objects overlap in the image. Offboard labelers cut this cost, but they still train on human labels from the target domain. A newer family of labelers removes that need and uses no human label at all. These labelers lift the output of 2D foundation models into LiDAR and fit boxes there.",

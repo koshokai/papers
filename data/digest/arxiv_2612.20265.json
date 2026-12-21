@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "病理分类",
-  "core": "两阶段训练框架，用于医疗MRI病理分类，提升模型在全词汇设置下的准确性和鲁棒性",
-  "gain": "在Rank-DDx提示下，FV-GRPO模型达到50.40%的前三召回率，证明了模型在全词汇设置下的优势",
-  "kind": "分析研究"
+  "core": "两阶段训练框架，先进行参数高效监督微调，再用组相对策略优化提升泛化能力，使模型在完整病理词典中准确识别病变",
+  "gain": "FV-GRPO在knee和brain上top-1准确率分别达到39.27%和40.01%",
+  "kind": "新方法"
  },
  "about": {
   "en": "On a fastMRI+ derived knee and brain MRI benchmark, we show that an MCQ-trained VLM achieves 96% accuracy in the standard MCQ setting, but performance drops to 57% when answer choices are shuffled and falls below 7% when the model must identify the pathology from the full curated vocabulary, revealing limited generalization beyond the MCQ setting."
@@ -67,34 +67,42 @@
  "aid": "2612.20265",
  "story": {
   "task": "病理分类",
-  "what": "两阶段训练框架，用于医疗MRI病理分类，提升模型在全词汇设置下的准确性和鲁棒性",
-  "claim": "作者认为，现有的基于多选题的训练方法限制了模型的泛化能力",
-  "prior": "前人通常使用多选题（MCQs）进行训练和评估，忽略了模型在全词汇设置下的泛化能力",
-  "gap": "前人的方法仅在多选题设置下表现良好，但在需要从完整词汇中识别病理时，准确率急剧下降",
-  "kind": "分析研究",
-  "hook": "两阶段训练框架提升全词汇病理识别模型的泛化能力",
+  "what": "两阶段训练框架，先进行参数高效监督微调，再用组相对策略优化提升泛化能力，使模型在完整病理词典中准确识别病变",
+  "claim": "作者认为模型在闭合选项设置下容易产生捷径学习，真正需要的是基于影像证据的多模态推理能力，而非依赖选项位置或语言先验",
+  "prior": "前人使用多选题（MCQ）设置训练和评估，如在fastMRI+基准上通过MCQ-SFT进行训练，模型在标准设置下准确率高但面对选项打乱或全词典选择时表现急剧下降",
+  "gap": "MCQ训练导致模型依赖选项位置和干扰项逻辑，无法在无选项提示下从完整病理词典中进行真实临床决策，泛化能力严重受限",
+  "kind": "新方法",
+  "hook": "泛化能力卡在40%，源于探索不足",
   "how": [
    {
-    "h": "参数高效微调",
-    "d": "对全病理词汇进行参数高效微调，以提升模型的泛化能力"
+    "h": "参数高效监督微调",
+    "d": "在完整病理词典中对模型进行监督微调，使模型学习从MRI图像中识别26种膝关节或44种脑部病理实体，建立基础识别能力"
    },
    {
-    "h": "相对群体策略优化",
-    "d": "使用Group Relative Policy Optimization (GRPO)进一步优化模型的泛化能力"
+    "h": "组相对策略优化",
+    "d": "引入GRPO算法，通过策略更新增强模型在无选项提示下的探索能力，提升在完整词典中选择正确病理实体的准确率"
    },
    {
-    "h": "排名-DDx",
-    "d": "引入Rank-DDx方法，通过秩级信用分配生成排名前三的差异，显著提高前三召回率，同时保持第一召回率"
+    "h": "Rank-DDx扩展",
+    "d": "基于秩-wise信用分配生成前3名候选病理实体的排名，提升top-3召回率，同时保持top-1准确率不变"
    }
   ],
   "proof": [
    {
-    "h": "Rank-DDx",
-    "d": "在Rank-DDx提示下，FV-GRPO模型达到50.40%的前三召回率，证明了模型在全词汇设置下的优势"
+    "h": "fastMRI+",
+    "d": "FV-GRPO在knee和brain上top-1准确率分别达到39.27%和40.01%，相比第一阶段提升9.8个百分点，表明策略优化显著增强泛化能力"
+   },
+   {
+    "h": "fastMRI+",
+    "d": "FV-GRPO在Rank-DDx提示下top-3召回率达到50.40%，显著优于MCQ训练模型，说明其在开放词汇下具备更强的推理与检索能力"
+   },
+   {
+    "h": "fastMRI+",
+    "d": "MCQ训练模型在无选项提示下top-1准确率仅20.78%至37.25%，FV-SFT和FV-GRPO均低于图像独立输出基线，说明MCQ设置诱导了捷径学习"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have emerged as powerful tools for multimodal reasoning across clinical imaging domains (Li et al., 2023; Lau et al., 2018; Liu et al., 2021), and have been developed most extensively for chest X-ray and CT (Sellergren et al., 2025). MRI is harder to adopt, as the intensities are in arbitrary units, with no standard quantitative scale, and there are multiple different imaging contrasts with which the same anatomy can be imaged. In recent spatially grounded MRI benchmarks (Moukheiber et al., 2026), diagnostic classification commonly relies on closed-world multiple-choice questions (MCQs), alongside binary yes/no verification. While such closed-world benchmarks offer straightforward automated evaluation, they risk inducing shortcut learning, in which models can exploit option positions, distractor heuristics, and language priors rather than performing multimodal reasoning grounded in the imaging evidence (Geirhos et al., 2020; Zheng et al., 2024; Pezeshkpour and Hruschka, 2024). Beyond the MCQ setup, several works have considered report generation, including AutoRG-Brain (Lei et al., 2024) and OmniMRI (He et al., 2025), which produce free text. However, this needs its own evaluation machinery.",

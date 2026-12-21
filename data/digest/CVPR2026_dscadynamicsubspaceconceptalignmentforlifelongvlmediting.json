@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型编辑",
-  "core": "DSCA方法，将视觉语言模型的表示空间分解为多个语义子空间，使编辑操作仅限于这些子空间",
-  "gain": "与最强基线DualEdit相比，DSCA提高了98.50分，保持了96.85%的可靠性",
-  "kind": "分析研究"
+  "task": "VLM持续编辑",
+  "core": "DSCA将视觉语言表示空间分解为一组正交语义子空间，仅在这些子空间内进行编辑，实现概念的结构性隔离",
+  "gain": "平均得分从97.84提升至98.50，优于DualEdit，说明编辑后任务表现更优，且保持98.20%的局部性",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Dynamic Subspace Concept Alignment (DSCA) which by design mitigates this limitation by decomposing the representation space into a set of orthogonal semantic subspaces and proposing edits only in those transformed spaces."
@@ -83,35 +83,47 @@
  },
  "aid": "2604.07965",
  "story": {
-  "task": "视觉语言模型编辑",
-  "what": "DSCA方法，将视觉语言模型的表示空间分解为多个语义子空间，使编辑操作仅限于这些子空间",
-  "claim": "作者认为，通过结构化分离知识，可以避免视觉语言模型编辑时的概念干扰",
-  "prior": "现有方法通过优化控制编辑，未解决概念间交叉干扰的问题",
-  "gap": "现有方法在共享表示空间中操作，导致编辑操作影响非相关概念",
-  "kind": "分析研究",
-  "hook": "结构化分离概念，避免编辑干扰",
+  "task": "VLM持续编辑",
+  "what": "DSCA将视觉语言表示空间分解为一组正交语义子空间，仅在这些子空间内进行编辑，实现概念的结构性隔离",
+  "claim": "作者认为知识干扰的根本原因在于现有方法在共享表示空间中通过优化控制编辑，而非从结构上分离概念",
+  "prior": "LiveEdit和DualEdit使用路由逻辑激活专家模块，PAM和ConDU通过学习新任务参数后合并回原模型，但所有方法均修改模型参数，导致共享表示空间被扰动",
+  "gap": "前人方法因在共享表示空间中修改参数，导致新旧概念耦合干扰；DSCA通过结构化子空间隔离，避免了编辑对非相关概念的扰动",
+  "kind": "新方法",
+  "hook": "结构隔离，而非参数修改",
   "how": [
    {
-    "h": "子空间划分",
-    "d": "通过增量聚类和主成分分析（PCA）获得语义子空间"
+    "h": "空间分解",
+    "d": "基于联合视觉-语言表示进行增量聚类和主成分分析（PCA），将融合表示空间动态划分为一组正交的语义子空间"
    },
    {
-    "h": "编辑限制",
-    "d": "仅在子空间内执行编辑操作，通过多目标损失函数保持任务相关性、编辑局部性和跨模态对齐"
+    "h": "子空间编辑",
+    "d": "所有编辑操作仅在对应概念的子空间内执行，通过轻量级动态结构对齐模块完成，不修改原始模型参数"
    },
    {
-    "h": "冻结基础模型",
-    "d": "在基础模型冻结的情况下，DSCA实现了98%的单编辑成功率，1000次编辑后保持95%以上，降低了3-5%的幻觉现象"
+    "h": "多目标损失",
+    "d": "引入多目标损失函数，同时优化任务保真度、编辑局部性与跨模态对齐，确保编辑后概念稳定且一致"
+   },
+   {
+    "h": "路由机制",
+    "d": "结合稀疏两阶段路由，根据输入内容选择对应子空间，实现编辑的精准触发与任务匹配"
    }
   ],
   "proof": [
    {
     "h": "E-VQA",
-    "d": "与最强基线DualEdit相比，DSCA提高了98.50分，保持了96.85%的可靠性"
+    "d": "平均得分从97.84提升至98.50，优于DualEdit，说明编辑后任务表现更优，且保持98.20%的局部性，证明编辑精准不干扰无关概念"
+   },
+   {
+    "h": "VLKEB",
+    "d": "在VLKEB上得分优于所有基线，且保持96.85%的可靠性，表明在复杂指令场景下仍具备稳定性能"
+   },
+   {
+    "h": "BWT",
+    "d": "达到-9.37的后向迁移得分，远高于标准微调（-39.51）和PAM（-19.45），说明知识保留能力显著增强，遗忘程度最小"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision–language models (LVLMs) are increasingly deployed as long-lived systems that interact with users over months or years. In such settings, we cannot treat their knowledge as static; facts change, user-specific preferences evolve and model errors must be corrected without retraining from scratch. Humans learn new concepts in a modular fashion; learning about the “Tesla Cybertruck” does not alter one’s concept of a “Road”. This localized knowledge updating contrasts sharply with current VLMs, whose knowledge resides in a high-dimensional representation manifold where edits tend to cause coupled interference across concepts (Fig. 1). Consequently, attempts to teach VLMs new concepts often trigger global perturbations. Full fine-tuning drastically alters the manifold’s geometry, destroying the carefully learned relational structure between existing concepts and leading to catastrophic forgetting. Lighter-weight methods attempt to isolate edits from interfering with unrelated concepts in two main ways. Methods like LiveEdit and DualEdit use routing logic to activate small and selective “expert” modules for specific inputs. Others, such as PAM and ConDU, learn parameters for a new task and then carefully merge them back into the base model’s weights. However, both strategies still apply updates to the model parameters. Any alteration to model weights, even to a small subset, inevitably perturbs the shared representation space of the VLM. Thus, an edit intended for one concept can unintentionally shift the position of nearby representations, subtly distorting the model’s understanding of unrelated but similar concepts.",

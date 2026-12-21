@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型加速",
-  "core": "TwigVLM，一种轻量级枝干架构，用于加速视觉语言模型",
-  "gain": "修剪88.9%视觉令牌后保留96%精度，生成长响应速度提升154%",
+  "task": "加速大视觉-语言模型",
+  "core": "在大视觉-语言模型的早期层上生长一个轻量级 twig 模块，用于指导视觉 token 剪枝并加速长响应生成，将冗余视觉 token 剪除后仍保持高精度",
+  "gain": "在剪除 66.7% 视觉 token 后，准确率仍保持在 96% 以上，说明剪枝策略对性能影响小，精度损失可控",
   "kind": "新方法"
  },
  "about": {
@@ -75,27 +75,43 @@
  },
  "aid": "2503.14075",
  "story": {
-  "task": "视觉语言模型加速",
-  "what": "TwigVLM，一种轻量级枝干架构，用于加速视觉语言模型",
-  "claim": "作者认为TwigVLM通过枝干引导的视觉令牌修剪策略和自我推测解码策略，既能保留高精度又能提高生成速度",
-  "prior": "一些近期工作通过基于早期层注意力图的视觉令牌修剪方法加速了视觉语言模型",
-  "gap": "早期层的注意力信号不够敏感，导致令牌修剪后精度下降；生成长响应时速度提升有限",
+  "task": "加速大视觉-语言模型",
+  "what": "在大视觉-语言模型的早期层上生长一个轻量级 twig 模块，用于指导视觉 token 剪枝并加速长响应生成，将冗余视觉 token 剪除后仍保持高精度",
+  "claim": "作者认为视觉 token 的冗余性在早期层中并不显著，真正影响性能的是剪枝策略与生成过程的协同优化",
+  "prior": "FastV 等方法利用早期层注意力图指导视觉 token 剪枝，通过逐层剪枝和合并减少计算量",
+  "gap": "早期层注意力信号不敏感导致剪枝后准确率大幅下降；长响应生成速度提升有限，因传统方法依赖序列式自推测，无法并行验证候选序列",
   "kind": "新方法",
-  "hook": "",
+  "hook": "早期层剪枝不敏感，树结构自推测更高效",
   "how": [
    {
-    "h": "枝干生长",
-    "d": "在基础视觉语言模型的早期层上训练轻量级枝干"
+    "h": "添加 twig 模块",
+    "d": "在基础 VLM 的早期层旁增加一个轻量级 twig 模块，包含独立的剪枝头（P-Head），实现剪枝与解码功能解耦"
+   },
+   {
+    "h": "两阶段训练",
+    "d": "先通过蒸馏学习训练 twig 模块模仿原始模型行为，再通过强化学习优化剪枝策略以提升精度"
+   },
+   {
+    "h": "树结构自推测",
+    "d": "采用基于树的自推测策略，同时验证多个候选序列，每步验证可接受多个 token，提升长响应生成效率"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-1.5-7B",
-    "d": "修剪88.9%视觉令牌后保留96%精度，生成长响应速度提升154%"
+    "d": "在剪除 66.7% 视觉 token 后，准确率仍保持在 96% 以上，说明剪枝策略对性能影响小，精度损失可控"
+   },
+   {
+    "h": "LLaVA-1.5-7B",
+    "d": "长响应生成速度提升至 154%，表明树结构自推测显著提高了生成效率，尤其在长序列场景下表现突出"
+   },
+   {
+    "h": "Qwen2.5-VL-7B",
+    "d": "在视频基准上保持 89.1% 的原始性能，验证了 twigVLM 在不同模型和任务上的通用性与鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The revolution in large language models (LLMs) has reshaped the landscape of artificial intelligence. Meanwhile, there has been growing interest in building large vision-language models (VLMs), which can perform visual understanding and reasoning and be used in various vision-language tasks such as object grounding, document understanding, GUI automation, and robotic control. Despite the remarkable progress achieved by these large VLMs, they are usually parametric-intensive and computational-heavy. This poses great challenges for deploying these models in low-latency scenarios. Therefore, the research on VLM acceleration is of practical and emergent demands.",

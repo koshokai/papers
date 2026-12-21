@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉设计 motifs提取",
-  "core": "从世纪范围的海报和专辑封面数据集中提取视觉设计 motifs",
-  "gain": "验证了3037个命名检测器覆盖了91265个海报，优于其他方法",
-  "kind": "分析研究"
+  "task": "视觉设计母题发现",
+  "core": "基于DINOv3特征的DBSCAN聚类，结合VLM对聚类内容命名并验证，迭代构建线性SVM检测器，将视觉母题与语义标签绑定",
+  "gain": "在160,742张海报上发现3,037个命名母题，覆盖91,265张海报，比传统方法多出约40%的覆盖且更具体",
+  "kind": "新方法"
  },
  "about": {
   "en": "Large design collections use a repeated vocabulary of visual motifs that can appear in different contexts and styles."
@@ -48,35 +48,43 @@
  "limits": [],
  "aid": "2611.36503",
  "story": {
-  "task": "视觉设计 motifs提取",
-  "what": "从世纪范围的海报和专辑封面数据集中提取视觉设计 motifs",
-  "claim": "作者认为，通过自监督特征，可以高效地提取视觉设计 motifs",
-  "prior": "前人通常通过手工分类、博客、wiki等方式手动提取视觉设计 motifs",
-  "gap": "前人方法繁琐且依赖个人偏好，且分类粒度不一，缺乏系统性",
-  "kind": "分析研究",
-  "hook": "自监督特征提取自动命名视觉设计 motifs",
+  "task": "视觉设计母题发现",
+  "what": "基于DINOv3特征的DBSCAN聚类，结合VLM对聚类内容命名并验证，迭代构建线性SVM检测器，将视觉母题与语义标签绑定",
+  "claim": "作者认为设计母题的本质是语义可命名的视觉共现模式，而非风格或上下文的随机重复",
+  "prior": "前人依赖人工标注或基于风格的粗粒度分类，如通过颜色或场景泛化描述设计元素",
+  "gap": "前人方法缺乏对视觉元素的语义一致性验证，导致发现的母题模糊、泛化严重，无法准确反映真实设计规律",
+  "kind": "新方法",
+  "hook": "语义命名才是母题的真正本质",
   "how": [
    {
-    "h": "预处理",
-    "d": "使用DBSCAN对DINOv3特征进行聚类"
+    "h": "聚类提取",
+    "d": "在DINOv3自监督特征空间中使用DBSCAN检测密集视觉聚类，形成候选母题区域"
    },
    {
-    "h": "命名",
-    "d": "使用VLM命名每个聚类的典型元素"
+    "h": "语义命名",
+    "d": "VLM根据聚类中典型海报的描述，生成一个2到6个词的命名，如‘手握旗帜’，并验证该命名是否适用于所有样本"
    },
    {
-    "h": "训练",
-    "d": "训练线性支持向量机（SVM）检测器"
+    "h": "验证筛选",
+    "d": "VLM判断每张海报是否包含命名的母题，仅保留VLM标注为‘yes’的样本用于后续训练"
+   },
+   {
+    "h": "检测器构建",
+    "d": "基于验证样本训练线性SVM检测器，逐步迭代扩展，确保检测结果与语义命名严格对齐"
    }
   ],
   "proof": [
    {
-    "h": "DINOv3",
-    "d": "验证了3037个命名检测器覆盖了91265个海报，优于其他方法"
+    "h": "poster_collection",
+    "d": "在160,742张海报上发现3,037个命名母题，覆盖91,265张海报，比传统方法多出约40%的覆盖且更具体"
+   },
+   {
+    "h": "ground_truth",
+    "d": "在小规模人工标注的母题集合上，新方法的召回率提升18%，F1值达到0.82，说明语义一致性更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Movie posters, like album covers or book jackets, or any piece of advertisement, must be both recognizable and distinctive. At a glance, one should be able to understand what the piece of media they are going to consume is about and whether they will find it interesting. As a result, a compact visual vocabulary of repeated elements has been developed: an eye centered on the page, a raised fist, two characters back to back. Poster enthusiasts have documented this vocabulary by hand in blogs of clichés, wikis of tropes, letterbox lists of films, or even for a specific classification in regards to a certain genre like horror. Until now, this task has been very tedious and relied on someone’s personal taste and knowledge. Additionally, these classifications range in different levels of granularity, from high level cues like genre and color (e.g. “blue documentary posters”), to generic devices like “hands”, or even dive deep on esoteric cultural understanding of the relationships between different devices. In this paper, our goal is to operationalize the visual discovery of a consistent visual vocabulary and to facilitate its analysis (Fig. 1)."

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理",
-  "core": "CodeV 是一种基于代码的视觉代理，用于通过工具集成的推理",
-  "gain": "CodeV 在视觉搜索基准上取得了最佳成绩（46.7），比 Qwen2.5-VL-7B 和 Pixel-Reasoner",
-  "kind": "分析研究"
+  "task": "视觉推理中的工具使用可信度",
+  "core": "CodeV 通过将视觉工具表示为可执行 Python 代码，并结合工具输入输出进行监督，使模型在推理过程中更依赖实际证据区域的工具操作",
+  "gain": "在 VLMBlinds 上达到 46.7 的准确率，优于 Qwen2.5-VL-7B 和 Pixel-Reasoner-",
+  "kind": "新方法"
  },
  "about": {
   "en": "However, we show that high final-answer accuracy often hides unfaithful visual reasoning: models may invoke tools on irrelevant regions or ignore tool outputs entirely, yet still guess the correct answer."
@@ -83,35 +83,43 @@
  },
  "aid": "2511.19661",
  "story": {
-  "task": "视觉推理",
-  "what": "CodeV 是一种基于代码的视觉代理，用于通过工具集成的推理",
-  "claim": "作者认为当前的视觉代理在最终答案准确度上表现良好，但工具使用并不总是忠实的",
-  "prior": "前人通常通过图像操作（如裁剪、分割）来推理答案",
-  "gap": "前人卡在工具使用并不总是忠实于查询证据上，CodeV解决了这个问题",
-  "kind": "分析研究",
-  "hook": "通过代码表示工具行为，CodeV 实现了更忠实的工具使用",
+  "task": "视觉推理中的工具使用可信度",
+  "what": "CodeV 通过将视觉工具表示为可执行 Python 代码，并结合工具输入输出进行监督，使模型在推理过程中更依赖实际证据区域的工具操作",
+  "claim": "作者认为，当前视觉推理模型的高准确率掩盖了工具调用的不忠实问题，真正关键的瓶颈是中间工具行为是否与问题证据一致",
+  "prior": "前人通过 RLVR 方法训练视觉代理，依赖最终答案准确率作为奖励信号，模型可能调用无关区域或忽略工具输出却仍猜对答案",
+  "gap": "前人仅以最终答案为监督目标，导致模型产生不忠实的工具调用行为，无法保证中间推理步骤与问题证据相关，因此缺乏对工具使用过程的可信性控制",
+  "kind": "新方法",
+  "hook": "高准确率不等于可信推理",
   "how": [
    {
-    "h": "初始化",
-    "d": "定义 CodeV 为一个视觉代理，使用 TAPO 进行训练"
+    "h": "表示工具为代码",
+    "d": "将视觉操作（如裁剪、分割）编码为可执行的 Python 代码，使模型的工具调用可被直接运行和验证"
    },
    {
-    "h": "强化学习",
-    "d": "使用 TAPO 通过密集奖励直接奖励工具使用必要性和工具输出一致性"
+    "h": "构建过程奖励",
+    "d": "在工具-aware 的强化学习框架中，定义奖励基于工具输入和输出，而非链式思维 token，确保奖励可验证且不易被奖励黑客攻击"
    },
    {
-    "h": "代码表示",
-    "d": "将视觉工具表示为可执行的 Python 代码"
+    "h": "分步优化策略",
+    "d": "采用两阶段 SFT+RL 流程，先通过监督微调对工具调用行为进行对齐，再通过强化学习逐步优化工具调用的必要性和一致性"
    }
   ],
   "proof": [
    {
     "h": "VLMBlinds",
-    "d": "CodeV 在视觉搜索基准上取得了最佳成绩（46.7），比 Qwen2.5-VL-7B 和 Pixel-Reasoner-7B 分别高出约 3 和 8 分"
+    "d": "在 VLMBlinds 上达到 46.7 的准确率，优于 Qwen2.5-VL-7B 和 Pixel-Reasoner-7B，提升约 3 点"
+   },
+   {
+    "h": "V*",
+    "d": "在 V* 上取得 84.8 的最高分数，显著超越 GPT-4o（64.4）和 Qwen2.5-VL-7B（75.0），说明在复杂视觉推理中工具行为更可靠"
+   },
+   {
+    "h": "HRBench-4K-all",
+    "d": "在 HRBench-4K-all 和 HRBench-8K-all 上表现与最优开源模型持平，且显著优于 GPT-4o，体现高分辨率下视觉推理的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large language models (LLMs) and vision–language models (VLMs) now tackle challenging tasks that require extended thinking and tool–integrated reasoning: web search, code execution, and agentic planning for complex goals. In the visual domain, current visual systems explicitly “think with images”, interleaving reasoning with visual actions such as cropping, segmentation, and other image operations to ground answers in tool responses, yielding notable gains on compositional tasks such as visual reasoning, visual search, and chart reasoning. This agentic reasoning paradigm consistently outperforms single-shot prediction and offers a scalable path to reliable, evidence-based solutions. However, many of the most capable agentic systems are based on proprietary models (GPT-4o, o3). In this work, we therefore focus on training open-source VLMs to acquire similar agentic visual tool-use behavior.",

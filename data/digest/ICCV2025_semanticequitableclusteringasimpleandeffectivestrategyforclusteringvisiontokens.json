@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉标记聚类",
-  "core": "SEC将视觉标记按其全局语义相关性进行聚类，实现高效且平衡的聚类",
-  "gain": "SECViT在ImageNet-1K分类任务上达到84.3%准确率，参数27M，FLOPs 4.6G，优于其他模型",
-  "kind": "分析研究"
+  "task": "视觉token聚类",
+  "core": "基于全局语义相关性对视觉token进行聚类，单次遍历完成，确保每簇token数量均衡，实现高效且平衡的并行处理",
+  "gain": "在ImageNet-1K上达到84.3%分类准确率，参数量仅27M，FLOPs为4.6G",
+  "kind": "新方法"
  },
  "about": {
   "en": "Motivated by these insights, we introduce a fast and balanced clustering method, named Semantic Equitable Clustering (SEC)."
@@ -57,39 +57,43 @@
  },
  "aid": "2405.13337",
  "story": {
-  "task": "视觉标记聚类",
-  "what": "SEC将视觉标记按其全局语义相关性进行聚类，实现高效且平衡的聚类",
-  "claim": "作者认为SEC解决了传统方法在计算效率和语义信息保留上的不足",
-  "prior": "传统方法通过空间分组减少自注意力的计算负担，但忽略了标记的语义信息",
-  "gap": "传统方法在计算效率和语义信息保留上存在不足，SEC通过全局语义相关性解决了这些问题",
-  "kind": "分析研究",
-  "hook": "仅27M参数的高效视觉标记聚类",
+  "task": "视觉token聚类",
+  "what": "基于全局语义相关性对视觉token进行聚类，单次遍历完成，确保每簇token数量均衡，实现高效且平衡的并行处理",
+  "claim": "作者认为，仅依赖空间位置的聚类方法忽略了token间的语义依赖，真正有效的聚类应基于语义相关性并保证计算资源的均衡利用",
+  "prior": "Swin-Transformer使用窗口分组，CSWin-Transformer采用十字形分组，MaxViT融合窗口与网格注意力，DGT使用k-means聚类考虑语义信息，但存在迭代慢、簇间token数量不均的问题",
+  "gap": "前人方法仅依赖空间位置分组或k-means迭代聚类，忽视了语义关联，且常导致token数量分布不均，影响并行计算效率和注意力建模效果",
+  "kind": "新方法",
+  "hook": "语义聚类，一扫空间分组的盲区",
   "how": [
    {
-    "h": "全局语义相关性计算",
-    "d": "计算每个标记与全局标记之间的相似性，实现标记聚类"
+    "h": "计算全局语义相似性",
+    "d": "计算每个token与全局token的语义相似度，基于特征向量的余弦相似度构建相似性矩阵"
    },
    {
-    "h": "单步完成聚类",
-    "d": "整个聚类过程在一步内完成，无需迭代"
+    "h": "单次聚类分配",
+    "d": "根据相似性矩阵，将每个token直接分配到最相似的簇，整个过程在一次遍历中完成，无需迭代优化"
    },
    {
-    "h": "平衡标记数量",
-    "d": "确保每个聚类中的标记数量平衡，便于并行处理"
+    "h": "均衡簇大小",
+    "d": "对聚类结果进行调整，确保每个簇的token数量一致，以适配当前GPU并行计算平台的资源需求"
    }
   ],
   "proof": [
    {
-    "h": "ImageNet-1K分类",
-    "d": "SECViT在ImageNet-1K分类任务上达到84.3%准确率，参数27M，FLOPs 4.6G，优于其他模型"
+    "h": "ImageNet-1K",
+    "d": "在ImageNet-1K上达到84.3%分类准确率，参数量仅27M，FLOPs为4.6G，证明在保持精度前提下显著降低计算开销"
    },
    {
     "h": "ADE20K",
-    "d": "在ADE20K任务上，SEC加速了LLaVA-1.5的推理过程，且性能提升"
+    "d": "在ADE20K上优于现有方法，表明在语义分割任务中有效保留了语义信息，提升了模型表现"
+   },
+   {
+    "h": "LLaVA-1.5",
+    "d": "在LLaVA-1.5中使用SEC后，推理速度提升，训练效率提高，且模型性能未下降甚至略有提升，验证其在多模态连接中的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Since its inception, the Vision Transformer (ViT) has drawn considerable interest from the research community due to its robust modeling prowess. However, the quadratic complexity of Self-Attention leads to significant computational overhead, thus constraining the practicality of ViT. A variety of strategies have been devised to alleviate this computational load, the most prevalent of which involves token grouping, thereby constraining the attention span of each token.",

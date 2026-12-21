@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "Phase-OTDR事件分类",
-  "core": "将Phi-OTDR样本转换为短时傅里叶变换（STFT）dB-幅度谱图镶嵌，颜色映射并调整大小为RGB图像，通过对比学习语言-图像预训练（CLIP）图像编码器处理",
-  "gain": "96.81 +/- 0.42% 准确率和96.79 +/- 0.42% 的宏平均F1分数，120个样本/类",
-  "kind": "分析研究"
+  "core": "将原始Phase-OTDR信号转换为STFT幅值光谱拼图图像，输入CLIP图像编码器，通过仅优化Tip-Adapter-F缓存键实现少样本适应，构建了轻量级事件分类器",
+  "gain": "在128个样本/类的设置下，达到96.81%±0.42%的准确率和96.79%±0.42%的宏F1分数",
+  "kind": "新方法"
  },
  "about": {
   "en": "Phase-sensitive optical time-domain reflectometry ( Phi -OTDR) enables distributed vibration sensing, but reliable event classification has traditionally relied on fully supervised models that require extensive annotated data."
@@ -86,38 +86,42 @@
  "aid": "2611.20841",
  "story": {
   "task": "Phase-OTDR事件分类",
-  "what": "将Phi-OTDR样本转换为短时傅里叶变换（STFT）dB-幅度谱图镶嵌，颜色映射并调整大小为RGB图像，通过对比学习语言-图像预训练（CLIP）图像编码器处理",
-  "claim": "作者认为CLIP视觉特征可以提供一种稳健且可转移的特征空间，用于信号衍生的图像，当通过小标签缓存引导时",
-  "prior": "前人通常使用全监督学习方法，需要大量的标注数据来分类Phi-OTDR事件",
-  "gap": "前人依赖于全监督学习，需要大量的标注数据，而Phi-OTDR事件分类在实际部署中往往只有少量标注样本",
-  "kind": "分析研究",
-  "hook": "CLIP视觉特征转化为标签高效的Phi-OTDR事件分类器",
+  "what": "将原始Phase-OTDR信号转换为STFT幅值光谱拼图图像，输入CLIP图像编码器，通过仅优化Tip-Adapter-F缓存键实现少样本适应，构建了轻量级事件分类器",
+  "claim": "作者认为Phase-OTDR信号的视觉表征在预训练CLIP特征空间中具有可迁移结构，少量标注样本即可引导出稳定可靠的分类能力",
+  "prior": "早期方法使用手工设计的时间-频率域特征结合传统分类器进行事件识别",
+  "gap": "传统监督学习依赖大量标注数据，难以适应实际场景中事件类型变化或标注样本稀少的问题，而预训练视觉模型的特征空间可提供更鲁棒的迁移能力",
+  "kind": "新方法",
+  "hook": "CLIP特征可迁移，少样本即可分类",
   "how": [
    {
-    "h": "转换",
-    "d": "将Phi-OTDR样本转换为STFT dB-幅度谱图镶嵌"
+    "h": "信号转图像",
+    "d": "将一维多位置Phase-OTDR原始信号通过短时傅里叶变换生成幅值光谱，再进行颜色映射并调整为RGB图像"
    },
    {
-    "h": "映射",
-    "d": "颜色映射并调整大小为RGB图像"
+    "h": "编码输入",
+    "d": "将光谱图像送入预训练的CLIP图像编码器，提取视觉特征表示"
    },
    {
-    "h": "编码",
-    "d": "通过CLIP图像编码器处理"
+    "h": "缓存优化",
+    "d": "仅微调Tip-Adapter-F的缓存键（cache keys），不更新CLIP主干编码器或提示词，实现少样本适应"
    }
   ],
   "proof": [
    {
-    "h": "验证集",
-    "d": "96.81 +/- 0.42% 准确率和96.79 +/- 0.42% 的宏平均F1分数，120个样本/类"
+    "h": "Cao Dataset",
+    "d": "在128个样本/类的设置下，达到96.81%±0.42%的准确率和96.79%±0.42%的宏F1分数，16个样本/类时准确率达90.17%±0.81%"
    },
    {
-    "h": "测试集",
-    "d": "16个样本/类的标签效率，90.17 +/- 0.81% 准确率"
+    "h": "Cao Dataset",
+    "d": "Tip-Adapter-F比训练-free的Tip-Adapter提升10.40个百分点，且在所有实验中均显著优于后者（p<0.001）"
+   },
+   {
+    "h": "Cao Dataset",
+    "d": "性能在不同Vision Transformer编码器间稳定，对提示词表述不敏感，说明特征空间具有强可迁移性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Distributed fiber-optic sensing based on Phi -OTDR has emerged as a crucial technology for long-range perimeter monitoring, infrastructure surveillance, pipeline security, and vibration event recognition. A Phi -OTDR interrogator captures variations in Rayleigh backscattering along the fiber, generating high-dimensional spatio-temporal signals whose patterns are strictly dictated by the physical disturbances acting upon the sensing cable. Although deep learning has significantly improved event recognition accuracy, most existing models rely on conventional supervised learning, which requires extensive annotated datasets. This reliance severely restricts their adaptability in real-world deployments, where variations in soil conditions, deployment geometries, cable coupling, or novel event types often emerge with only a minimal number of labeled examples available.",

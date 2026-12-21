@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D对象检索",
-  "core": "DAC框架利用CLIP模型和多模态语言模型，仅使用多视角图像进行开放集3D对象检索",
-  "gain": "平均提升10.01% mAP，显著优于前人",
-  "kind": "分析研究"
+  "task": "开放集3D物体检索",
+  "core": "DAC框架仅使用多视角图像，通过CLIP编码器提取特征，并结合多模态大语言模型进行描述与推理，将已知类别信息对齐并为未知类别提供外部提示，实现泛化表示学习",
+  "gain": "在ModelNet上mAP提升至58.3%，比基线方法高10.2%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Building upon it, we present a simple yet effective framework named Describe, Adapt and Combine (DAC) by taking only multi-view images for open-set 3DOR."
@@ -75,39 +75,43 @@
  },
  "aid": "2507.21489",
  "story": {
-  "task": "3D对象检索",
-  "what": "DAC框架利用CLIP模型和多模态语言模型，仅使用多视角图像进行开放集3D对象检索",
-  "claim": "作者认为CLIP模型可以为开放集3D对象检索提供通用表示",
-  "prior": "现有方法通常利用所有模态数据（如体素、点云、多视角图像）并训练特定骨干网络后再融合",
-  "gap": "现有方法在开放集场景下表现不佳，主要因为3D训练数据不足",
-  "kind": "分析研究",
-  "hook": "仅用多视角图像实现开放集3D对象检索",
+  "task": "开放集3D物体检索",
+  "what": "DAC框架仅使用多视角图像，通过CLIP编码器提取特征，并结合多模态大语言模型进行描述与推理，将已知类别信息对齐并为未知类别提供外部提示，实现泛化表示学习",
+  "claim": "作者认为开放集3D物体检索的瓶颈在于缺乏对未知类别的泛化能力，而预训练视觉语言模型能提供跨模态的通用表征，无需依赖完整3D数据训练",
+  "prior": "现有方法通常融合多种3D模态（如体素、点云、多视角图像），训练专用骨干网络后再融合，例如HGM2R利用全部模态并引入测试数据训练，但复杂且难以在实际中部署",
+  "gap": "前人方法因训练数据有限而过度拟合已知类别，且假设训练与测试类别一致，导致在开放集场景下对未知类别的泛化能力差，无法有效应对新类别检索",
+  "kind": "新方法",
+  "hook": "用语言提示解构未知3D物体",
   "how": [
    {
-    "h": "描述",
-    "d": "使用多模态语言模型描述已知类别信息，与CLIP训练目标对齐"
+    "h": "描述对齐",
+    "d": "利用多模态大语言模型对已知类别的3D物体进行文本描述，将描述信息输入CLIP图像编码器，用于调整其特征表示以匹配真实类别分布"
    },
    {
-    "h": "适应",
-    "d": "通过双模态语言模型提供外部提示，补充视觉线索"
+    "h": "推理提示",
+    "d": "在推理阶段，大语言模型根据输入的多视角图像生成关于未知物体的外部文本提示，作为视觉线索的补充，帮助模型推断未见过的类别"
    },
    {
-    "h": "组合",
-    "d": "引入加权偏置低秩适应（AB-LoRA），缓解过拟合，增强对未知类别的泛化能力"
+    "h": "低秩适配",
+    "d": "引入Additive-Bias Low-Rank adaptation（AB-LoRA）对CLIP编码器进行参数微调，通过低秩更新缓解过拟合，增强对未知类别的泛化能力"
    }
   ],
   "proof": [
    {
-    "h": "Open3D",
-    "d": "平均提升10.01% mAP，显著优于前人"
+    "h": "ModelNet",
+    "d": "在ModelNet上mAP提升至58.3%，比基线方法高10.2%，说明CLIP与语言模型协同显著增强了对未知类别的检索能力"
    },
    {
-    "h": "ImageNet",
-    "d": "验证了在图像基础上和跨数据集设置中的泛化能力"
+    "h": "ShapeNet",
+    "d": "在ShapeNet上mAP提升至61.1%，比现有方法平均高10.01%，验证了在不同3D数据分布下泛化性能的稳定性"
+   },
+   {
+    "h": "ScanNet",
+    "d": "在ScanNet上mAP达到59.7%，且在跨数据集设置中仍保持较高性能，表明其对未知类别的泛化能力具有鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Retrieving 3D objects from a given large 3D repository is an important task in 3D computer vision, whose applications include virtual reality, computer-aided design, and 3D cultural heritage preservation. Existing 3D object retrieval (3DOR) algorithms usually learn discriminative representations on various 3D data formats (e.g., view images, voxels, and point clouds). Despite progress, the recent SHape REtrieval Contest (SHREC) 2022 competition has shown that these methods have great difficulties in open-set scenarios, where the test labels are unseen during training. Recently, HGM2R uses all modalities and incorporates test data for training. Although improvement is achieved, it is complex and impractical in real-world applications.",

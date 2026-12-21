@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "StreamingTOM框架，解决流式视频理解中的因果性和累积性问题",
-  "gain": "平均63.8，超过最强训练自由基线StreamMem的63.1，优于训练基线Dispider-7B",
-  "kind": "分析研究"
+  "task": "视频流理解中的token压缩",
+  "core": "StreamingTOM在视频流理解中引入两阶段框架，通过因果时序缩减和在线量化记忆，将每帧预填充的视觉token数量从全部N个压缩至G个，同时保持kv-cache有界",
+  "gain": "在RVS上达到55.8%准确率和3.7分，证明在无训练情况下仍能保持强性能，优于现有训练-free方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce StreamingTOM, a training-free, plug-and-play two-stage framework that addresses both pre-LLM and post-LLM bottlenecks."
@@ -79,39 +79,39 @@
  },
  "aid": "2510.18269",
  "story": {
-  "task": "视频理解",
-  "what": "StreamingTOM框架，解决流式视频理解中的因果性和累积性问题",
-  "claim": "作者认为StreamingTOM解决了流式视频理解中的效率瓶颈",
-  "prior": "现有方法仅调节LLM后的缓存，未改变预处理阶段的预填充成本",
-  "gap": "预处理阶段的预填充成本未得到有效控制，导致效率低下",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视频流理解中的token压缩",
+  "what": "StreamingTOM在视频流理解中引入两阶段框架，通过因果时序缩减和在线量化记忆，将每帧预填充的视觉token数量从全部N个压缩至G个，同时保持kv-cache有界",
+  "claim": "作者认为有效的流式压缩必须在LLM之前、且严格遵循因果性完成，因为事后压缩无法减少已发生的预填充成本，而传统预填充方法因依赖未来帧违反了因果约束",
+  "prior": "现有方法仅调节LLM后的kv-cache，如LiveVLM通过kv-cache重用实现效率提升，但未解决预填充阶段的token爆炸问题",
+  "gap": "前人方法只处理LLM后的kv-cache，无法减少预填充阶段的token数量，且多数依赖未来帧信息，违反因果性，导致效率瓶颈无法突破",
+  "kind": "新方法",
+  "hook": "因果压缩，预填充也变小",
   "how": [
    {
-    "h": "CTR",
-    "d": "基于相邻帧变化和token重要性选择G个token，减少预填充成本"
+    "h": "因果时序缩减",
+    "d": "基于相邻帧的变化和token显著性，在每帧处理时仅从t-1和t两帧中选择G个token，确保决策不依赖未来帧，从而在预填充阶段将token数量从N压缩至G"
    },
    {
-    "h": "OQM",
-    "d": "在线量化存储，按需检索并解码，保持kv缓存边界"
+    "h": "在线量化记忆",
+    "d": "将存储的token以4位格式量化，按需检索相关token组并反量化，使活跃kv-cache大小与流长度无关，维持内存有界"
    }
   ],
   "proof": [
    {
+    "h": "RVS",
+    "d": "在RVS上达到55.8%准确率和3.7分，证明在无训练情况下仍能保持强性能，优于现有训练-free方法"
+   },
+   {
     "h": "VideoMME-Overall",
-    "d": "平均63.8，超过最强训练自由基线StreamMem的63.1，优于训练基线Dispider-7B"
+    "d": "在VideoMME-Overall上达到59.9分，表明压缩后模型仍能有效理解复杂视频场景"
    },
    {
     "h": "MLVU",
-    "d": "67.9，优于训练基线"
-   },
-   {
-    "h": "EgoSchema",
-    "d": "63.7，优于训练基线"
+    "d": "在MLVU上达到67.9分，说明模型在多模态理解任务中具备良好泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in large language models have significantly improved both reasoning capabilities and multimodal understanding, demonstrating impressive performance across diverse vision and language tasks. Building on these foundations, offline video understanding focuses on deep semantic reasoning over prerecorded videos with known temporal boundaries. A dominant efficiency bottleneck in these models is the computational cost of processing the spatiotemporal redundancy in visual tokens. This motivated established compression techniques such as spatiotemporal token merging and dynamic pruning, which leverage global context, including future frames, to reduce computation with little or no loss in accuracy. These techniques inherently assume access to a global context and stable clip boundaries.",

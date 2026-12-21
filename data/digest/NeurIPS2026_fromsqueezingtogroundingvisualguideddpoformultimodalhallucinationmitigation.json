@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "Multimodal Hallucina",
-  "core": "VGDPO方法，缓解DPO训练中的挤压效应，减少多模态幻觉",
-  "gain": "在6k数据集上，VGDPO提供最一致的幻觉减少和响应信息平衡，选择响应更短且更准确",
-  "kind": "分析研究"
+  "task": "多模态幻觉抑制",
+  "core": "VGDPO通过结合token级视觉依赖与短语级幻觉定位，为每个被拒响应定义幻觉比率，并根据该比率放松对高风险被拒响应的负更新",
+  "gain": "在6k数据设置下，VGDPO在保持响应信息量的同时，显著降低了幻觉率，尤其在Qwen模型上表现更稳定",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Visual Guided Direct Preference Optimization (VGDPO), which relaxes negative updates on rejected responses according to multimodal squeezing risk."
@@ -83,35 +83,43 @@
  },
  "aid": "2612.24442",
  "story": {
-  "task": "Multimodal Hallucina",
-  "what": "VGDPO方法，缓解DPO训练中的挤压效应，减少多模态幻觉",
-  "claim": "作者认为VGDPO解决了DPO训练中的挤压效应问题，通过视觉依赖和幻觉定位来估计风险并放松高风险拒绝更新",
-  "prior": "现有方法通过约束拒绝更新或正则化选择响应的隐式奖励来缓解挤压效应",
-  "gap": "前人方法未能明确将控制信号与视觉证据联系起来，导致选择响应可能受到语言先验的影响",
-  "kind": "分析研究",
-  "hook": "通过视觉依赖和幻觉定位缓解DPO中的挤压效应",
+  "task": "多模态幻觉抑制",
+  "what": "VGDPO通过结合token级视觉依赖与短语级幻觉定位，为每个被拒响应定义幻觉比率，并根据该比率放松对高风险被拒响应的负更新",
+  "claim": "作者认为多模态DPO中的幻觉问题源于偏好数据与当前策略的不匹配导致概率质量向语言先验集中，而非视觉证据驱动",
+  "prior": "现有方法通过限制被拒响应的更新使用视觉可用信息或生成置信度，或通过锚点项正则化被选响应的隐式奖励",
+  "gap": "前人方法未将控制信号明确建立在视觉证据之上，导致负更新可能削弱图像引导的响应，加剧幻觉",
+  "kind": "新方法",
+  "hook": "幻觉风险来自视觉证据缺失",
   "how": [
    {
-    "h": "视觉依赖",
-    "d": "结合token级视觉依赖和phrase级幻觉定位，定义每个拒绝响应的幻觉比值"
+    "h": "估计幻觉风险",
+    "d": "结合token级视觉依赖与短语级幻觉定位，为每个被拒响应计算幻觉比率，该比率反映内容同时依赖视觉证据且可能与被选响应冲突的程度"
    },
    {
-    "h": "风险估计",
-    "d": "通过结合视觉依赖和幻觉定位，聚焦于既依赖于视觉证据又可能错误的语句"
+    "h": "放松负更新",
+    "d": "根据幻觉比率动态调整被拒响应的负更新强度，高比率响应的负更新被显著削弱，低比率响应则保持标准DPO的更新强度"
    },
    {
-    "h": "放松更新",
-    "d": "根据多模态挤压风险放松拒绝更新，高比值导致更强的放松，低比值保持目标接近标准DPO"
+    "h": "增强正分支监督",
+    "d": "将相关重加权原则应用于视觉对比学习目标，为被选响应提供额外的基于原始图像的监督，强化视觉一致性"
    }
   ],
   "proof": [
    {
     "h": "6k数据集",
-    "d": "在6k数据集上，VGDPO提供最一致的幻觉减少和响应信息平衡，选择响应更短且更准确"
+    "d": "在6k数据设置下，VGDPO在保持响应信息量的同时，显著降低了幻觉率，尤其在Qwen模型上表现更稳定"
+   },
+   {
+    "h": "LLaVA-1.5-7B基准",
+    "d": "在LLaVA-1.5-7B上，VGDPO使被选响应的对数概率下降更平缓，且被拒响应的幻觉比例显著降低"
+   },
+   {
+    "h": "模糊与噪声测试",
+    "d": "在加入模糊和噪声的实验中，VGDPO在多个幻觉指标上表现优于其他方法，说明其对视觉证据的依赖更鲁棒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Direct Preference Optimization (DPO) Rafailov et al. (2023) has become a standard preference optimization method for aligning large language models without training an explicit reward model. By increasing the implicit reward gap between chosen and rejected responses, DPO provides a simple way to learn from preference pairs. It has also been widely adopted for Multimodal Large Language Models (MLLMs), where faithful responses are treated as chosen responses and hallucinated or weakly grounded responses are treated as rejected responses Zhao et al. (2023); Xiao et al. (2025); Yang et al. (2025); Liu et al. (2026b); Liu et al. (2026a). These multimodal DPO methods reduce content unsupported by the image and preserve accurate responses that follow instructions.",

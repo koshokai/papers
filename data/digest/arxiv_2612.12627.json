@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "病理组织分割",
-  "core": "TopoPath-Zero提出了一种无监督的多视觉语言推理框架，用于无标签的病理组织分割",
-  "gain": "TopoPath-Zero提高了mIoU从50.24%到58.21%，增加了7.97个百分点",
-  "kind": "分析研究"
+  "core": "TopoPath-Zero整合多个冻结的视觉语言模型预测，通过拓扑约束和染色信息修正，将零样本下的分割结果从碎片化、混淆的形态转变为结构合理、边界清晰的组织掩码",
+  "gain": "mIoU从50.24%提升至58.21%，提升7.97个百分点，且分割区域更连贯，边界更清晰",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose TopoPath-Zero, a training-free multi-VLM reasoning framework for label-free histopathology tissue segmentation."
@@ -88,34 +88,42 @@
  "aid": "2612.12627",
  "story": {
   "task": "病理组织分割",
-  "what": "TopoPath-Zero提出了一种无监督的多视觉语言推理框架，用于无标签的病理组织分割",
-  "claim": "作者认为TopoPath-Zero解决了无标签病理组织分割中的形态学和染色变化问题",
-  "prior": "现有方法依赖于像素级标注，且在形态学和染色变化上表现不佳",
-  "gap": "前人方法在形态学和染色变化上表现不佳，导致分割结果不准确，边界模糊，组织结构不完整",
-  "kind": "分析研究",
-  "hook": "无标签病理组织分割的无监督框架",
+  "what": "TopoPath-Zero整合多个冻结的视觉语言模型预测，通过拓扑约束和染色信息修正，将零样本下的分割结果从碎片化、混淆的形态转变为结构合理、边界清晰的组织掩码",
+  "claim": "作者认为，病理图像中组织结构的连贯性并非来自模型内部学习，而是可以通过外部染色信息与多模型互补推理来重建",
+  "prior": "现有零样本方法依赖已见类掩码进行训练或监督，如CONCH、CPLIP和SAM，其空间先验来自标注掩码，导致在形态和染色变化下出现碎片化和误分类",
+  "gap": "前人方法因依赖目标标注或模型间不一致的语义预测，无法在无标注情况下保持组织结构的拓扑合理性，TopoPath-Zero通过多模型仲裁与染色引导修复解决了结构失真问题",
+  "kind": "新方法",
+  "hook": "零标注下靠染色拓扑修复结构",
   "how": [
    {
-    "h": "仲裁",
-    "d": "固定类别的路由来整合病理VLM的互补预测，减少模型特定的语义偏差"
+    "h": "多模型仲裁",
+    "d": "采用固定类感知路由机制，融合六个冻结病理VLM的零样本预测，通过类别感知的投票机制消除单个模型的语义偏差，保留互补预测"
    },
    {
-    "h": "染色-拓扑精炼",
-    "d": "结合H&E染色线索、图像适应的类别原型和多尺度超像素来保守地纠正局部不一致区域"
+    "h": "染色拓扑修正",
+    "d": "引入H&E染色线索与图像自适应类原型，结合多尺度超像素，保守地修正局部不一致区域，增强组织结构的连贯性"
    },
    {
-    "h": "源感知双DINO救援",
-    "d": "利用源依赖的转换规则和病理合理性门来恢复遗漏的基质区域，然后进行类别的拓扑清理"
+    "h": "双DINO救援",
+    "d": "利用冻结的DINO特征空间，通过源依赖转换规则和病理合理性门控，恢复被遗漏的肿瘤相关基质区域，并进行类感知拓扑清理"
    }
   ],
   "proof": [
    {
     "h": "LUAD-HistoSeg",
-    "d": "TopoPath-Zero提高了mIoU从50.24%到58.21%，增加了7.97个百分点"
+    "d": "mIoU从50.24%提升至58.21%，提升7.97个百分点，且分割区域更连贯，边界更清晰，说明拓扑约束有效改善了碎片化问题"
+   },
+   {
+    "h": "GCSS-WSSS",
+    "d": "mIoU从33.94%提升至35.01%，提升1.07个百分点，组织间混淆减少，肿瘤相关基质区域更完整，验证了染色引导修复的有效性"
+   },
+   {
+    "h": "表4",
+    "d": "染色拓扑修正对LUAD-HistoSeg mIoU影响微小（56.99%→56.96%），但显著提升GCSS-WSSS至34.12%，说明结构修复对不同数据集的适应性更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Histopathological tissue segmentation delineates tumor epithelium, necrosis, lymphoid tissue, and tumor-associated stroma for quantitative analysis of the tumor microenvironment. However, obtaining dense masks requires pathologists to trace irregular tissue boundaries under substantial variations in morphology, staining, and scanner response. Although pathology foundation models and self-supervised pretraining have improved representation transferability, reliable dense prediction without target annotations remains challenging. Existing label-efficient paradigms reduce but do not eliminate supervision. As summarized in Fig. 1, semi-supervised methods retain a subset of dense masks, weakly supervised methods rely on coarse annotations, and conventional zero-shot segmentation learns dense localization from seen-class masks before transfer. In contrast, our setting permits no target annotations, task-specific training, or test-time optimization.",

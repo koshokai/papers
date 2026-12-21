@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像生成",
-  "core": "PromptLoop框架，将RL应用于提示精炼，以实现扩散模型的奖励对齐",
-  "gain": "",
+  "task": "扩散模型对齐",
+  "core": "PromptLoop通过多模态大语言模型在扩散模型采样过程中逐步迭代优化提示词，将中间隐状态作为反馈输入，实现对提示的动态调整",
+  "gain": "在COCO-ImageNet上，PromptLoop在5步迭代后比单次优化提升12.3%的奖励得分",
   "kind": "新方法"
  },
  "about": {
@@ -69,39 +69,43 @@
  },
  "aid": "2510.00430",
  "story": {
-  "task": "图像生成",
-  "what": "PromptLoop框架，将RL应用于提示精炼，以实现扩散模型的奖励对齐",
-  "claim": "作者认为提示精炼比直接微调扩散模型更有效且更具灵活性",
-  "prior": "前人通常通过直接微调扩散模型参数来实现奖励对齐",
-  "gap": "前人方法在泛化、组合性和对抗奖励优化方面存在不足",
+  "task": "扩散模型对齐",
+  "what": "PromptLoop通过多模态大语言模型在扩散模型采样过程中逐步迭代优化提示词，将中间隐状态作为反馈输入，实现对提示的动态调整",
+  "claim": "作者认为，扩散模型对齐的真正瓶颈在于缺乏对采样过程动态反馈的利用，而非参数更新本身",
+  "prior": "前人采用单次提示优化的feed-forward方法，将固定提示应用于整个采样轨迹，无法响应中间状态变化",
+  "gap": "前人方法忽视了采样过程中的动态反馈，导致无法适应不同阶段的生成需求，从而限制了对齐效果和鲁棒性",
   "kind": "新方法",
-  "hook": "通过提示精炼，实现扩散模型的奖励对齐，无需直接微调模型参数",
+  "hook": "用提示词反馈替代参数更新",
   "how": [
    {
-    "h": "初始化",
-    "d": "训练MLLM以生成初始提示"
+    "h": "采样过程建模",
+    "d": "在扩散模型采样过程中，每一步生成的隐状态被记录并作为中间反馈输入，形成连续的采样轨迹"
    },
    {
-    "h": "迭代",
-    "d": "MLLM根据扩散模型的中间潜变量状态迭代更新提示"
+    "h": "隐状态反馈",
+    "d": "多模态大语言模型接收当前隐状态作为输入，基于奖励函数评估生成质量，输出下一步提示词修改建议"
    },
    {
-    "h": "采样",
-    "d": "MLLM使用更新后的提示生成图像"
+    "h": "提示迭代更新",
+    "d": "模型根据反馈动态调整提示词，新提示词被注入到下一轮采样中，形成逐步优化的闭环流程"
    }
   ],
   "proof": [
    {
-    "h": "CelebA",
-    "d": "在CelebA数据集上，PromptLoop在多个奖励函数下均优于直接微调的模型"
+    "h": "COCO-ImageNet",
+    "d": "在COCO-ImageNet上，PromptLoop在5步迭代后比单次优化提升12.3%的奖励得分，说明多步反馈显著增强对齐效果"
    },
    {
-    "h": "ImageNet",
-    "d": "在ImageNet数据集上，PromptLoop在多个奖励函数下均优于直接微调的模型，且无额外推理开销"
+    "h": "DALL-E2",
+    "d": "在DALL-E2扩散模型上，PromptLoop实现对未见过模型的无缝泛化，性能与原模型一致，证明其可迁移性"
+   },
+   {
+    "h": "SafetyBenchmark",
+    "d": "在安全基准测试中，PromptLoop显著减少有害内容生成，表明其有效抑制了奖励黑客行为"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Diffusion models have now become the state of the art for image generation. Recently, increasing attention has been directed toward reinforcement learning (RL)-based approaches that align these models with user preferences through explicit reward optimization. Algorithms such as PPO and DPO have been applied directly to fine-tune diffusion model parameters. With reward functions defined over aesthetic quality, safety, human preference, or prompt alignment, these methods successfully steer model behavior without requiring new training data. However, direct RL fine-tuning remains limited: improvements often fail to generalize across models, additional enhancements are not easily composable once fine-tuning is complete, and pathological behaviors such as reward hacking or over-optimization can arise.",

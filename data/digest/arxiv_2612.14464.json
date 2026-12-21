@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理加速",
-  "core": "REFILL 方法将视觉编码前的像素修剪与第一轮答案生成分离，之后完成保留池的上层KV缓存",
-  "gain": "第一轮答案速度提升1.39-1.43倍，六任务平均精度保持在1.2点以内",
-  "kind": "分析研究"
+  "task": "多轮视觉语言模型缓存补全",
+  "core": "REFILL 在视觉编码前构建问题无关的视觉池，先用问题相关子集生成首答，再从隐藏状态补全保留token的上层KV缓存，使后续问题可独立选择不同子集",
+  "gain": "在InternVL3和InternVL3.5上，REFILL将首答GPU时间缩短1.39–1.43倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose REFILL, a training-free method that separates first-answer computation from reusable visual key-value (KV) cache preparation."
@@ -86,39 +86,43 @@
  },
  "aid": "2612.14464",
  "story": {
-  "task": "视觉语言模型推理加速",
-  "what": "REFILL 方法将视觉编码前的像素修剪与第一轮答案生成分离，之后完成保留池的上层KV缓存",
-  "claim": "作者认为REFILL 可以显著加快视觉语言模型的第一轮答案生成",
-  "prior": "现有方法大多关注单轮推理，且视觉令牌修剪方法通常只考虑单个问题",
-  "gap": "在多轮交互中，用户可能对同一图像提出多个问题，现有方法无法有效重用视觉缓存",
-  "kind": "分析研究",
-  "hook": "多轮交互中，重用视觉缓存导致信息丢失，REFILL解决此问题",
+  "task": "多轮视觉语言模型缓存补全",
+  "what": "REFILL 在视觉编码前构建问题无关的视觉池，先用问题相关子集生成首答，再从隐藏状态补全保留token的上层KV缓存，使后续问题可独立选择不同子集",
+  "claim": "作者认为多轮对话中视觉缓存的复用不应以牺牲后续信息获取为代价，真正关键的瓶颈是首答阶段的视觉前缀计算与缓存准备的耦合",
+  "prior": "现有方法要么冻结复用首问剪枝的缓存（Frozen Reuse），导致后续问题无法访问关键视觉信息；要么每次重新前填充（re-prefilling），带来重复计算开销",
+  "gap": "前人方法在首问剪枝后无法保证后续问题能访问所需视觉信息，或因重复前填充导致效率低下，REFILL通过分离首答计算与缓存补全解决了信息丢失与重复计算的矛盾",
+  "kind": "新方法",
+  "hook": "首答快，后续不丢信息",
   "how": [
    {
-    "h": "像素修剪",
-    "d": "在视觉编码前应用分辨率校正的像素修剪"
+    "h": "构建视觉池",
+    "d": "在视觉编码前，基于分辨率校正的像素剪枝构建一个问题无关的视觉token池P，确保所有视觉信息被保留以供后续使用"
    },
    {
-    "h": "选择关键令牌",
-    "d": "在语言模型的中间层选择与问题相关的关键令牌"
+    "h": "生成首答",
+    "d": "在语言模型第L层之前，从视觉池中选择与问题相关的token子集，用于生成首问答案，此时仅计算该子集的前缀路径"
    },
    {
-    "h": "缓存完成",
-    "d": "从存储的隐藏状态中完成保留池的上层缓存"
+    "h": "补全缓存",
+    "d": "利用已存储的中间层隐藏状态，从第L层到顶层完成保留token的上层KV缓存，形成可被后续问题独立访问的可变缓存结构"
    }
   ],
   "proof": [
    {
     "h": "InternVL3",
-    "d": "第一轮答案速度提升1.39-1.43倍，六任务平均精度保持在1.2点以内"
+    "d": "在InternVL3和InternVL3.5上，REFILL将首答GPU时间缩短1.39–1.43倍，六任务平均准确率仅下降1.2点以内"
    },
    {
     "h": "Qwen2.5-VL",
-    "d": "第一轮答案速度提升1.16-1.17倍，六任务平均精度保持在1.2点以内"
+    "d": "在Qwen2.5-VL上，REFILL首答延迟降低16–18ms，六任务平均后期准确率与Compute-All-First和SparseVILA相比仅略低"
+   },
+   {
+    "h": "文档对话",
+    "d": "在五组模型-任务对中，REFILL在累积历史对话中显著提升后期准确率，提升幅度为3.4–22.1点，远超冻结复用策略"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "High-resolution vision-language models (VLMs) perform well on questions about fine visual detail in documents, charts, and complex infographics. As the input resolution grows, however, the vision encoder produces thousands of visual tokens, making up roughly 90% or more of the input prompt, and accounting for an estimated 61–84% of the first-turn latency (Fig. 1(a)). The prefill cost therefore increases substantially, and the time to first token (TTFT) grows roughly linearly with the number of visual tokens (Fig. 1(b)). Many visual-token pruning and merging methods have been proposed to reduce this cost, but most consider a single question and answer.",

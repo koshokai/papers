@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言驾驶规划",
-  "core": "在推理阶段从冻结的视觉语言模型规划器中采样候选轨迹，并使用轻量级监督验证器进行排名的方法",
-  "gain": "SaV在验证集上将ADE和FDE分别降低约15%，相对贪婪解码",
-  "kind": "分析研究"
+  "core": "Sample-and-Verify 方法在冻结的视觉语言模型输出分布中采样多个轨迹候选，并通过轻量级验证器基于运动学、候选集一致性及似然性进行质量评估，最终选择最优轨迹",
+  "gain": "在验证集上，SaV将ADE和FDE分别降低约15%，在val-456上Alpamayo-1.5的RFS从7.74提升至7",
+  "kind": "新方法"
  },
  "about": {
   "en": "Motivated by these findings, we propose Sample-and-Verify (SaV), which keeps the VLM planner frozen and samples multiple candidate trajectories."
@@ -59,42 +59,42 @@
  "aid": "2611.33621",
  "story": {
   "task": "视觉语言驾驶规划",
-  "what": "在推理阶段从冻结的视觉语言模型规划器中采样候选轨迹，并使用轻量级监督验证器进行排名的方法",
-  "claim": "作者认为规划选择中的错误比轨迹生成本身更常见",
-  "prior": "通常通过贪婪解码选择最可能的轨迹，而忽略了模型输出分布中可能存在的更好轨迹",
-  "gap": "贪婪解码可能遗漏模型输出分布中更好的轨迹，导致规划错误",
-  "kind": "分析研究",
-  "hook": "贪婪解码可能遗漏模型输出分布中的更好轨迹",
+  "what": "Sample-and-Verify 方法在冻结的视觉语言模型输出分布中采样多个轨迹候选，并通过轻量级验证器基于运动学、候选集一致性及似然性进行质量评估，最终选择最优轨迹",
+  "claim": "作者认为规划性能下降并非源于模型生成能力不足，而是推理时的贪心解码机制未能发现模型内部存在的更优轨迹",
+  "prior": "前人采用贪心解码直接选择每一步最可能的轨迹，如在WOD-E2E和NAVSIM中使用单一路径输出作为最终计划",
+  "gap": "贪心解码会系统性忽略模型输出分布中更优的轨迹，尤其在多时间点或多种行为并存时，导致实际行驶路径偏离真实最优解",
+  "kind": "新方法",
+  "hook": "贪心解码隐藏了好计划",
   "how": [
    {
-    "h": "冻结规划器",
-    "d": "保持VLM规划器在推理阶段冻结，不进行解码"
+    "h": "采样候选",
+    "d": "从冻结的视觉语言模型中生成多个未来轨迹候选，覆盖不同起始时间与行为模式，形成完整轨迹集合"
    },
    {
-    "h": "采样候选轨迹",
-    "d": "从冻结的规划器中采样多个候选轨迹"
+    "h": "特征提取",
+    "d": "提取每个候选轨迹的运动学特征、与其它候选的一致性程度以及模型对轨迹的似然概率，作为质量输入"
    },
    {
-    "h": "轻量级验证器",
-    "d": "训练轻量级验证器从真实未来状态估计候选轨迹的质量"
+    "h": "轻量验证",
+    "d": "训练一个轻量级监督验证器，基于真实未来轨迹学习候选间的相对质量，输出最终选择的轨迹"
    }
   ],
   "proof": [
    {
     "h": "WOD-E2E",
-    "d": "SaV在验证集上将ADE和FDE分别降低约15%，相对贪婪解码"
-   },
-   {
-    "h": "WOD-E2E",
-    "d": "SaV将RFS从7.74提高到7.81，同时降低ADE@3s和ADE@5s"
+    "d": "在验证集上，SaV将ADE和FDE分别降低约15%，在val-456上Alpamayo-1.5的RFS从7.74提升至7.81，说明轨迹选择显著改善了位移精度"
    },
    {
     "h": "NAVSIM",
-    "d": "SaV在4s内将ADE@4s降低10-24%"
+    "d": "在NAVSIM上，SaV将ADE@4s降低10-24%，表明在复杂场景下轨迹选择有效提升了短期位移准确性"
+   },
+   {
+    "h": "官方测试集",
+    "d": "在官方测试集上，SaV保持了验证集上的性能提升，且在9个场景集群中均有改善，说明其效果具有泛化性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) are increasingly used as end-to-end driving planners, mapping visual observations and ego states to future trajectories, often together with intermediate reasoning. In several recent approaches, trajectory planning is formulated autoregressively by representing future motion as sequences of textual coordinates or discrete action tokens. Research has largely focused on improving what these models learn through stronger visual reasoning and grounding, better action representations, additional driving supervision, or reinforcement-learning post-training.",
