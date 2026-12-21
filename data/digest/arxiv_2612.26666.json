@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "脑、乳腺和腹部CT的病变分割",
-  "core": "LesionLink模型，用于从患者描述中准确分割出指定的病变",
-  "gain": "LesionLink在57%的提示中准确分割指定的病变，而VoxTell仅在5%的提示中",
+  "task": "病变分割",
+  "core": "LesionLink 根据文本提示寻找特定病变，使用工具筛选候选区域，由视觉语言模型规划搜索并判断最优匹配，最终将文本描述与最符合的候选病变对齐",
+  "gain": "在脑MRI中，当指定病变非最大时，LesionLink分割准确率达57%，而VoxTell仅达5%",
   "kind": "分析研究"
  },
  "about": {
@@ -70,35 +70,47 @@
  },
  "aid": "2612.26666",
  "story": {
-  "task": "脑、乳腺和腹部CT的病变分割",
-  "what": "LesionLink模型，用于从患者描述中准确分割出指定的病变",
-  "claim": "作者认为文本提示的模型往往无法准确识别指定的病变",
-  "prior": "传统方法依赖于全局Dice分数，忽略了特定病变的分割",
-  "gap": "文本提示的模型常将分割结果集中在最大的病变上，而忽略了指定的病变",
+  "task": "病变分割",
+  "what": "LesionLink 根据文本提示寻找特定病变，使用工具筛选候选区域，由视觉语言模型规划搜索并判断最优匹配，最终将文本描述与最符合的候选病变对齐",
+  "claim": "作者认为，当前文本可提示的分割模型存在系统性偏差，倾向于分割最大病变而非被明确指出的特定病变，这种偏差在全局Dice指标下被掩盖",
+  "prior": "前人如VoxTell、SAT、BiomedParse和SegVol通常按类别分割，往往将指定类型中的其他病变也分割出来，且难以准确遵循文本中提到的大小或位置描述",
+  "gap": "当指定的病变并非最大病变时，现有模型难以准确识别，且传统评估指标（如全局Dice）因最大病变占据主要体积而掩盖了这一偏差",
   "kind": "分析研究",
-  "hook": "从描述中准确分割指定的病变",
+  "hook": "文本提示下，模型常错分最大病变",
   "how": [
    {
     "h": "定义基准",
-    "d": "创建包含4389名患者脑部MRI、乳腺MRI和腹部CT的基准数据集，每个提示明确指定一个病变"
+    "d": "构建包含4389名患者脑MRI、乳腺MRI和腹部CT的基准数据集，每个提示明确指定一个病变，掩码按是否落在指定病变上进行评分"
    },
    {
-    "h": "引入LesionLink",
-    "d": "LesionLink通过视觉-语言模型计划并选择最佳候选病变，以匹配患者描述"
+    "h": "候选搜索",
+    "d": "工具自动检测图像中的候选病变区域，形成一组可能的病变位置供后续判断"
    },
    {
-    "h": "实验验证",
-    "d": "在脑部、乳腺和腹部CT中，LesionLink分别在57%、86%和24%的提示中准确分割指定的病变，而VoxTell分别在5%、8%和12%的提示中"
+    "h": "规划判断",
+    "d": "轻量级视觉语言模型根据文本提示规划搜索路径，并评估每个候选区域与文本描述的匹配程度"
+   },
+   {
+    "h": "匹配对齐",
+    "d": "将文本描述与最匹配的候选病变进行绑定，输出最终的分割掩码"
    }
   ],
   "proof": [
    {
-    "h": "脑部CT",
-    "d": "LesionLink在57%的提示中准确分割指定的病变，而VoxTell仅在5%的提示中"
+    "h": "BrainMRI",
+    "d": "在脑MRI中，当指定病变非最大时，LesionLink分割准确率达57%，而VoxTell仅达5%，说明其能有效识别非最大病变"
+   },
+   {
+    "h": "BreastMRI",
+    "d": "在乳腺MRI中，LesionLink准确率达86%，VoxTell仅为8%，表明其在复杂病变场景下更可靠地匹配指定病变"
+   },
+   {
+    "h": "AbdominalCT",
+    "d": "在腹部CT中，LesionLink准确率达24%，远高于VoxTell的12%，证明其在多病变场景中具备更强的指定识别能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Follow-up decisions often concern a single lesion among several, e.g., whether a treated metastasis grows. Criteria such as RECIST 1.1 (Eisenhauer et al., 2009) measure its diameter; its volume, however, is more reproducible (Bauknecht et al., 2010) and shows progression earlier (Ocaña-Tienda et al., 2024). A volume needs a segmentation, which is slow to draw by hand, but the radiologist already describes the lesion while dictating, for example by its size or location (Lee et al., 2026). Text-promptable segmentation models such as VoxTell (Rokuss et al., 2026a), SAT (Zhao et al., 2025c), BiomedParse (Zhao et al., 2025a) and SegVol (Du et al., 2024) could turn this sentence into a mask without leaving the dictation.",

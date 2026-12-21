@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "机器人抓取",
-  "core": "新的强化学习与强化学习蒸馏结合的方法，用于提高机器人抓取任务的成功率",
-  "gain": "1B学生政策在任务成功率上超越4B教师，达到98.3%和98.6%",
-  "kind": "分析研究"
+  "task": "机器人操作控制",
+  "core": "ReOPD通过动态调整教师指导与环境反馈的优先级，将学生策略的优化方向与环境成功信号对齐，使学生政策在初期快速学习并最终超越教师",
+  "gain": "ReOPD-OFT和ReOPD-Flow平均成功率分别达到98.3%和98.6%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Reinforced On-Policy Distillation (ReOPD), which dynamically shifts priority from teacher guidance to environmental feedback and retains secondary credits only when they favor the same policy update direction as the leading signal."
@@ -71,39 +71,47 @@
  },
  "aid": "2612.26675",
  "story": {
-  "task": "机器人抓取",
-  "what": "新的强化学习与强化学习蒸馏结合的方法，用于提高机器人抓取任务的成功率",
-  "claim": "作者认为，通过结合强化学习和强化学习蒸馏，可以快速且有效地训练视觉语言动作模型",
-  "prior": "前人通常通过离散动作预测或连续动作流匹配来训练视觉语言动作模型，但缺乏有效的中间动作反馈机制",
-  "gap": "前人的方法在处理中间动作时缺乏有效的反馈机制，导致学习过程缓慢，且难以优化任务的成功率",
-  "kind": "分析研究",
-  "hook": "动态优先级调整加速了学生策略的早期学习，超越了教师",
+  "task": "机器人操作控制",
+  "what": "ReOPD通过动态调整教师指导与环境反馈的优先级，将学生策略的优化方向与环境成功信号对齐，使学生政策在初期快速学习并最终超越教师",
+  "claim": "作者认为，仅依赖教师反馈无法直接优化任务完成度，真正的学习瓶颈在于如何协调教师指导与环境成功信号之间的冲突",
+  "prior": "前人使用On-policy distillation（OPD）提供密集的教师指导，但缺乏对环境反馈的直接优化，导致无法有效解决中间动作与最终任务成功之间的矛盾",
+  "gap": "OPD仅依赖教师评分，无法解决教师偏好与实际任务成功之间的冲突，且缺乏对环境反馈的显式利用，限制了学生策略的持续改进和超越能力",
+  "kind": "新方法",
+  "hook": "学生策略最终超越教师",
   "how": [
    {
     "h": "动态优先级调整",
-    "d": "从教师指导转向环境反馈，仅保留有利于当前策略更新方向的次级奖励"
+    "d": "根据学生动作与环境结果的匹配程度，动态决定教师指导和环境反馈的权重，初期以教师指导为主，后期逐步增强环境反馈的主导作用"
    },
    {
-    "h": "支持并行离散和连续动作生成",
-    "d": "实例化为ReOPD-OFT和ReOPD-Flow"
+    "h": "信号一致性校验",
+    "d": "仅当教师反馈与环境反馈指向相同策略更新方向时，才保留教师的信用，避免因冲突导致策略偏离真实任务目标"
    },
    {
-    "h": "引入人类修正轨迹",
-    "d": "结合人类修正轨迹和自主滚动轨迹，提高真实世界机器人学习效率"
+    "h": "双模式支持",
+    "d": "方法兼容离散动作预测（OFT）和连续动作流匹配（Flow）两种架构，适用于不同机器人系统的控制需求"
+   },
+   {
+    "h": "人类修正融合",
+    "d": "HIL-ReOPD引入人类校正的轨迹段，与自主轨迹并行训练，提升真实场景下的任务成功率和泛化能力"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "1B学生政策在任务成功率上超越4B教师，达到98.3%和98.6%"
+    "d": "ReOPD-OFT和ReOPD-Flow平均成功率分别达到98.3%和98.6%，比7B VLA-OPD基线提升4.9和5.2个百分点，证明了在短时任务中学生策略的高效性"
    },
    {
     "h": "RoboTwin 2.0",
-    "d": "1B学生政策在平均成功率上达到86.9%，超过7B简单VL-RL基线18.1个百分点"
+    "d": "ReOPD-Flow在该基准上达到86.9%的成功率，优于7B SimpleVLA-RL基线18.1个百分点，且学生策略超越对应4B教师，说明环境反馈有效驱动了性能跃升"
+   },
+   {
+    "h": "HIL-ReOPD",
+    "d": "在真实机器人任务中，其在域内和泛化任务上的成功率分别达到75.8%和71.7%，优于所有基线，证明融合人类修正提升了实际部署能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have recently demonstrated remarkable capabilities across diverse robotic manipulation tasks. By adapting pretrained vision-language backbones for action prediction, they bring broad perceptual and semantic knowledge to robot control. Translating these capabilities into practical deployment, however, requires both reliable task execution and efficient inference. Policies trained through offline supervised fine-tuning (SFT) can accumulate errors when their actions lead to states outside the demonstration distribution. Meanwhile, large backbones incur substantial computational cost and inference latency, limiting their use in real-time robotic control. These limitations motivate a post-training approach that improves task performance through interaction while transferring the capabilities of a large model to a compact policy.",

@@ -71,51 +71,55 @@
   "cap_zh": "LatentParse 在关于相机的问题上帮助最大。在11 MMSI-Bench的11种问题类型上，Qwen3.8-27B的表现不错。每个标签都给出了LatentParse的准确性和其相对于仅凭照片的提升。在四种相机类型上，标记为橙色，准确率从31.4%提升到50.6%，在有配对的照片答案的334个问题上。"
  },
  "gist": {
-  "task": "空间推理",
-  "core": "LatentParse将预训练视觉编码器的潜在特征解析为显式的空间证据，供视觉语言模型使用",
-  "gain": "平均提升5.8个百分点，显著高于对照组（ p=0.0001）",
-  "kind": "分析研究"
+  "task": "多视图空间推理",
+  "core": "LatentParse将CLIP、DINOv3和VGGT的潜特征通过分析师VLM解析为明确的空间证据，生成文本报告后与图像一起输入VLM进行推理",
+  "gain": "在MMSI-Bench上，LatentParse使Qwen3.8-27B的准确率从34.4%提升至39.5%",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2611.31021",
  "story": {
-  "task": "空间推理",
-  "what": "LatentParse将预训练视觉编码器的潜在特征解析为显式的空间证据，供视觉语言模型使用",
-  "claim": "作者认为潜在特征在解析后成为空间推理的有效工具",
-  "prior": "当前视觉语言模型无法可靠提取跨视图对应和场景几何信息",
-  "gap": "潜在特征在直接提供给模型时，无法被视觉语言模型充分利用",
-  "kind": "分析研究",
-  "hook": "潜在特征解析后成为空间推理的有效工具",
+  "task": "多视图空间推理",
+  "what": "LatentParse将CLIP、DINOv3和VGGT的潜特征通过分析师VLM解析为明确的空间证据，生成文本报告后与图像一起输入VLM进行推理",
+  "claim": "作者认为视觉语言模型在多视图空间推理中无法有效利用预训练编码器的潜特征，因为这些特征需要被解析为可理解的关系证据才能发挥作用",
+  "prior": "前人通过训练项目器或融合模块（如Spatial-MLLM、VG-LLM、VLM-3R）将潜特征接入VLM，或使用固定解码输出（如深度图、3D框）进行推理",
+  "gap": "训练方法成本高且无法用于闭源模型，固定解码输出丢失了跨视图对应和区域相似性，而潜特征中的空间关系信息未被显式提取和利用",
+  "kind": "新方法",
+  "hook": "潜特征需解析才可用",
   "how": [
    {
-    "h": "解析工具",
-    "d": "使用预定义工具定位物体、跟踪视图中的物体并测量视图间运动"
+    "h": "提取潜特征",
+    "d": "从CLIP、DINOv3和VGGT中提取每张图像的每个patch的潜特征F(k)，形成多编码器的特征集合"
    },
    {
-    "h": "报告生成",
-    "d": "将结果提炼成简洁的文本报告"
+    "h": "执行空间工具分析",
+    "d": "使用预定义的工具在潜空间中完成物体定位、跨视图追踪和运动估计，依赖于编码器内部的不变基比较和跨编码器一致性评分"
    },
    {
-    "h": "模型问答",
-    "d": "将报告与图像一起提供给模型，以回答问题"
+    "h": "生成文本报告",
+    "d": "分析师VLM基于工具结果生成简洁的文本报告，包含物体位置、运动关系等空间推理内容"
+   },
+   {
+    "h": "联合推理回答",
+    "d": "原始VLM在包含原始图像和文本报告的新上下文中回答问题，无需额外训练"
    }
   ],
   "proof": [
    {
     "h": "MMSI-Bench",
-    "d": "平均提升5.8个百分点，显著高于对照组（ p=0.0001）"
-   },
-   {
-    "h": "MV-RoboBench",
-    "d": "提升0.2个百分点，显著高于对照组（ p=0.001）"
+    "d": "在MMSI-Bench上，LatentParse使Qwen3.8-27B的准确率从34.4%提升至39.5%，在涉及相机相关的问题上提升达19.2个百分点"
    },
    {
     "h": "SPAR-Bench",
-    "d": "提升5.8个百分点，显著高于对照组（ p=0.0001）"
+    "d": "在SPAR-Bench上，LatentParse使Qwen3.8-27B提升0.2个百分点，但同时降低GPT-6 Luna和Claude Haiku的性能"
+   },
+   {
+    "h": "特征匹配实验",
+    "d": "当使用不匹配的潜特征时，性能下降1.1个百分点，远低于仅使用图像的基线，表明特征一致性对推理至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have advanced rapidly in recognizing and describing visual content, yet they still struggle to reason about the 3D layout of a scene and the motion of the camera. Answering these questions requires inferring 3D relations such as the relative position, distance, and orientation between objects and viewpoints. These relations are often underdetermined by a single image and must be recovered from cross-view correspondence and scene geometry, neither of which current VLMs explicitly model.",

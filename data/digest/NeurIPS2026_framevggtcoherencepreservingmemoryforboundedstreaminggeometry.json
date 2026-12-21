@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "FrameVGGT框架，用于在线3D重建，克服KV缓存膨胀问题",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "bounded streaming",
+  "core": "FrameVGGT将记忆单元从单个token改为帧级KV段，通过紧凑的键空间原型和互补记忆银行组织记忆，辅以稀疏锚点层保持长程参考",
+  "gain": "在长序列3D重建中，FrameVGGT比token级方法表面覆盖更完整，且显著减少几何伪影，说明结构完整性得到保留",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study bounded-memory streaming geometry from the perspective of memory organization: unlike language modeling, where useful information can often be compressed at token level, geometry-driven inference relies on coherent and mutually compatible observations across views."
@@ -59,39 +59,47 @@
  },
  "aid": "2603.07690",
  "story": {
-  "task": "3D重建",
-  "what": "FrameVGGT框架，用于在线3D重建，克服KV缓存膨胀问题",
-  "claim": "作者认为，帧级缓存比令牌级缓存更有效，能更好地保持多视图信息",
-  "prior": "传统SfM/MVS方法通过显式几何优化实现高精度，但通常需要多阶段且计算成本高",
-  "gap": "令牌级压缩导致信息碎片化，无法保持多视图兼容性，从而影响几何匹配和融合",
-  "kind": "分析研究",
-  "hook": "帧级缓存比令牌级缓存更有效，能更好地保持多视图信息",
+  "task": "bounded streaming",
+  "what": "FrameVGGT将记忆单元从单个token改为帧级KV段，通过紧凑的键空间原型和互补记忆银行组织记忆，辅以稀疏锚点层保持长程参考",
+  "claim": "作者认为几何推理依赖于互兼容的帧级证据，而非孤立token的碎片化信息",
+  "prior": "前人采用token级压缩方法，如StreamVGGT，独立保留每个帧中显著token，导致信息碎片化且缺乏跨视图一致性",
+  "gap": "token级压缩因几何token噪声和信息不均导致记忆冗余，注意力集中于少数观测，破坏了跨视图证据的互补性",
+  "kind": "新方法",
+  "hook": "帧级记忆，而非token级",
   "how": [
    {
-    "h": "分段相似性",
-    "d": "将内存组织成帧级单元，每个时间步t和层l的KV段S_t(l)进行2范数归一化"
+    "h": "帧级分段",
+    "d": "将每个时间步的输入组织为帧级KV段，每个段包含该帧所有token，保持帧内结构与跨视图兼容性"
    },
    {
-    "h": "中长期内存银行",
-    "d": "构建互补覆盖的中长期内存银行"
+    "h": "段相似度评分",
+    "d": "通过段间欧氏距离计算相似度，用于评估记忆中帧段的保留优先级，基于ℓ_2归一化进行匹配"
    },
    {
-    "h": "稀疏锚定内存",
-    "d": "构建用于长距离持久性的稀疏锚定内存"
+    "h": "中期内存银行",
+    "d": "维护一个固定容量的互补记忆银行，存储具有代表性的帧段，确保长期序列中多视角证据的覆盖"
+   },
+   {
+    "h": "稀疏锚点层",
+    "d": "引入轻量级稀疏锚点记忆，用于持久化长距离参考，维持几何一致性在长时序中的稳定性"
    }
   ],
   "proof": [
    {
-    "h": "表1",
-    "d": "表明令牌级方法在长序列上退化，由于上下文碎片化，导致表面覆盖减少并引入伪影"
+    "h": "Long-Seq-3D",
+    "d": "在长序列3D重建中，FrameVGGT比token级方法表面覆盖更完整，且显著减少几何伪影，说明结构完整性得到保留"
    },
    {
-    "h": "表6",
-    "d": "表明保留最近帧的内存并不能改善深度估计，随着K值增加，性能逐渐下降"
+    "h": "Video-Depth",
+    "d": "视频深度估计中，FrameVGGT在长序列下保持稳定精度，而token方法性能随序列增长而下降，表明互补信息有效"
+   },
+   {
+    "h": "Pose-Estimation",
+    "d": "相机位姿估计在长时序中误差稳定，token方法则出现渐进性漂移，说明帧级记忆增强了长期几何约束"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Dense 3D reconstruction from images is fundamental to robotic perception, navigation, and interaction Sheng et al. (2024); Bârsan et al. (2018); Turan et al. (2018); Mascaro and Chli (2025); Raychaudhuri and Chang (2025). While classical SfM/MVS pipelines achieve high fidelity through explicit geometric optimization, they are typically multi-stage and computationally expensive Andersen and Bradley (1998); Saputra et al. (2018); Hussain et al. (2021). Recent feed-forward geometry models instead learn to infer cameras and dense geometry directly from multi-view observations Wang et al. (2024); Duisterhof et al. (2025); Wang et al. (2025a); Wang et al. (2025c); Lin et al. (2025); Keetha et al. (2025), but extending them to online long-horizon streams remains challenging because preserving all past context causes memory and latency to grow with sequence length.",

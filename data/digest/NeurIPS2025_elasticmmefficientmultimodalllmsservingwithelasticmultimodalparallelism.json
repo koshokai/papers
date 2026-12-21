@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像问答",
-  "core": "ElasticMM 将 MLLM 请求分为独立的模态组，并通过模态感知负载均衡器动态分配和缩放资源",
-  "gain": "TTFT 降低 4.2 倍，证明了 ElasticMM 的优越性能",
-  "kind": "分析研究"
+  "task": "MLLM服务效率优化",
+  "core": "ElasticMM将请求按模态分组，通过模态感知负载均衡动态分配资源，并通过弹性分区调度调整各推理阶段的并行度，实现了对异构工作负载的自适应服务",
+  "gain": "在Qwen2.5-VL上TTFT降低至原系统4.2倍，LLaMA3.2-Vision上降低3.5倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this, we introduce Elastic Multimodal Parallelism (EMP), a new serving paradigm that elastically adapts to resource heterogeneity across request types and inference stages."
@@ -91,39 +91,47 @@
  },
  "aid": "2507.10069",
  "story": {
-  "task": "图像问答",
-  "what": "ElasticMM 将 MLLM 请求分为独立的模态组，并通过模态感知负载均衡器动态分配和缩放资源",
-  "claim": "作者认为 MLLM 的复杂推理管道和异构工作负载导致了显著的推理开销",
-  "prior": "当前的紧耦合服务架构无法区分混合请求类型或适应不同的推理阶段",
-  "gap": "前人无法区分混合请求类型，无法适应不同的推理阶段，导致 TTFT 增加和资源利用率低下",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "MLLM服务效率优化",
+  "what": "ElasticMM将请求按模态分组，通过模态感知负载均衡动态分配资源，并通过弹性分区调度调整各推理阶段的并行度，实现了对异构工作负载的自适应服务",
+  "claim": "作者认为推理系统中不同模态请求的计算特性差异是导致性能瓶颈的核心，而非整体架构的复杂性",
+  "prior": "前人采用紧耦合架构，将文本和多模态请求统一在相同实例中处理，无法区分请求类型或调整各阶段并行度",
+  "gap": "现有系统因无法区分模态类型和推理阶段，导致资源浪费和TTFT上升，尤其在混合负载下表现不佳",
+  "kind": "新方法",
+  "hook": "模态分离才是关键",
   "how": [
    {
-    "h": "分模态组",
-    "d": "将请求分为独立的模态组，如文本仅模态和多模态模态"
-   },
-   {
-    "h": "动态资源分配",
-    "d": "通过模态感知负载均衡器动态分配和缩放资源"
+    "h": "模态感知负载均衡",
+    "d": "根据请求的模态类型（如文本或图像）将请求分配到对应实例，动态调整资源分配以应对突发的多模态请求流量"
    },
    {
     "h": "弹性分区调度",
-    "d": "通过弹性分区调度控制并调整并行性，以最大化推理性能"
+    "d": "将推理流程拆分为编码、prefill、decode等阶段，独立调度各阶段并根据负载弹性调整并行度，实现阶段级资源自适应"
+   },
+   {
+    "h": "统一前缀缓存",
+    "d": "对多模态输入的前缀特征进行统一缓存，避免重复计算和数据传输，减少冗余开销"
+   },
+   {
+    "h": "非阻塞编码",
+    "d": "在编码阶段引入非阻塞机制，使编码过程不阻塞后续语言模型推理，提升整体管道效率"
    }
   ],
   "proof": [
    {
     "h": "ShareGPT-4o",
-    "d": "TTFT 降低 4.2 倍，证明了 ElasticMM 的优越性能"
+    "d": "在Qwen2.5-VL上TTFT降低至原系统4.2倍，LLaMA3.2-Vision上降低3.5倍，证明模态分离显著提升响应速度"
    },
    {
     "h": "VisualWebInstruct",
-    "d": "TTFT 降低 3.5 倍，证明了 ElasticMM 的优越性能"
+    "d": "TTFT下降明显，且在高负载下仍保持低延迟，说明系统在复杂工作负载下具备稳定性能"
+   },
+   {
+    "h": "vLLM基准",
+    "d": "ElasticMM在吞吐量上达到3.2–4.5倍提升，同时满足SLO，验证了其在实际服务场景中的高效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Language Models (LLMs) have had a profound impact on real-world applications due to their exceptional performance. Their gradual expansion into the multimodal domain has led to the emergence of Multimodal Large Language Models (MLLMs), which can process inputs such as images, videos, and audio. By employing feature extractors and projection modules to map multimodal inputs into the LLM feature space, MLLMs excel at tasks like visual question answering (VQA), image captioning, and multimodal interaction. Consequently, MLLMs are increasingly deployed in online services, where they are highly sensitive to service-level objectives (SLOs).",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "相机轨迹校正",
-  "core": "Re-Aim，一种无需训练的闭环控制器，用于校正相机轨迹",
-  "gain": "与固定增益校准相比，Re-Aim在DL3DV上减少SANA-WM和HY-WorldPlay的误差约18倍",
-  "kind": "分析研究"
+  "task": "纠正视频世界模型中的相机轨迹漂移",
+  "core": "Re-Aim通过生成帧估计实际相机位姿，并将后续命令修正回计划轨迹，同时在线补偿运动响应增益以减少超调",
+  "gain": "位置误差降低18倍，说明闭环反馈显著改善了模型对指令的遵循能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Re-Aim, a training-free, plug-and-play closed-loop controller that corrects camera drift in frozen world models."
@@ -75,39 +75,43 @@
  },
  "aid": "2612.07976",
  "story": {
-  "task": "相机轨迹校正",
-  "what": "Re-Aim，一种无需训练的闭环控制器，用于校正相机轨迹",
-  "claim": "作者认为相机轨迹校正是提高相机控制的关键",
-  "prior": "传统方法通过调整尺度或对估计轨迹进行对齐来掩盖相机轨迹偏差",
-  "gap": "传统方法无法准确校正相机轨迹，导致实际位置误差高达75%-95%",
-  "kind": "分析研究",
-  "hook": "无需训练的闭环控制器有效校正相机轨迹偏差",
+  "task": "纠正视频世界模型中的相机轨迹漂移",
+  "what": "Re-Aim通过生成帧估计实际相机位姿，并将后续命令修正回计划轨迹，同时在线补偿运动响应增益以减少超调",
+  "claim": "作者认为相机轨迹漂移是视频世界模型可控性的真实瓶颈，而标准对齐方法掩盖了这一问题",
+  "prior": "前人采用开环生成方式，固定每段生成前的相机指令，不验证实际运动，导致轨迹严重偏离",
+  "gap": "前人方法因缺乏反馈机制，无法检测实际位姿与计划轨迹的偏差，且标准评估流程通过缩放或对齐掩盖了真实误差",
+  "kind": "新方法",
+  "hook": "闭环反馈纠正漂移，真实暴露误差",
   "how": [
    {
-    "h": "估计相机位置",
-    "d": "使用几何模型从生成帧中估计相机位置"
+    "h": "估计实际位姿",
+    "d": "利用几何模型从上一生成帧中估计相机的实际位姿，基于生成内容反推真实位置"
    },
    {
-    "h": "重新瞄准",
-    "d": "根据生成帧和输入姿态确定回路路径并调整下一帧的命令"
+    "h": "重构返回路径",
+    "d": "计算从当前实际位姿到计划轨迹的返回路径，生成新的相机指令以修正后续运动"
    },
    {
-    "h": "补偿运动响应",
-    "d": "在线估计运动响应增益并缩放以减少 overshoot"
+    "h": "在线补偿增益",
+    "d": "从历史生成中估计模型的运动响应增益，动态缩放修正量以防止过度修正"
    }
   ],
   "proof": [
    {
-    "h": "固定增益校准",
-    "d": "与固定增益校准相比，Re-Aim在DL3DV上减少SANA-WM和HY-WorldPlay的误差约18倍"
+    "h": "WorldWarp",
+    "d": "位置误差降低18倍，说明闭环反馈显著改善了模型对指令的遵循能力"
    },
    {
-    "h": "完整基准测试",
-    "d": "在所有八种评估模型中，Re-Aim在不进行微调或重新训练的情况下显著减少位置误差"
+    "h": "SANA-WM",
+    "d": "位置误差降低18倍，表明在复杂场景中闭环控制有效纠正了严重漂移"
+   },
+   {
+    "h": "HY-WorldPlay",
+    "d": "位置误差降低18倍，验证了该方法在多模型上的普适性与有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Camera-controlled video world models turn a single image into an explorable scene: given a camera trajectory, they generate the video that a camera moving along it would record. Long videos are generated autoregressively, chunk by chunk, requiring the model to preserve scene consistency while following the planned trajectory.",

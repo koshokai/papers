@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉基础模型特征刷新",
-  "core": "ALIVE方法通过事件更新冻结视觉基础模型的特征",
-  "gain": "与静态特征相比，ALIVE在DSEC检测中提高了24.6 mAP，且随着锚帧的增加，性能提升更明显",
+  "task": "视觉基础模型特征更新",
+  "core": "ALIVE利用事件流增量更新冻结的DINOv3特征，将旧帧特征通过事件传输并校正为最新状态，实现无需重编码的动态刷新",
+  "gain": "在锚帧200ms旧时，检测mAP提升30.9，分割mIoU提升11.6，深度AbsRel降低15.9%",
   "kind": "新方法"
  },
  "about": {
@@ -62,35 +62,47 @@
  "limits": [],
  "aid": "2611.24579",
  "story": {
-  "task": "视觉基础模型特征刷新",
-  "what": "ALIVE方法通过事件更新冻结视觉基础模型的特征",
-  "claim": "作者认为事件可以实时更新视觉基础模型的特征",
-  "prior": "前人通常使用事件引导的特征传播来更新特征，但需要任务标签",
-  "gap": "前人方法需要任务标签，且更新后的特征在新帧上表现不佳",
+  "task": "视觉基础模型特征更新",
+  "what": "ALIVE利用事件流增量更新冻结的DINOv3特征，将旧帧特征通过事件传输并校正为最新状态，实现无需重编码的动态刷新",
+  "claim": "作者认为视觉基础模型的特征在帧间变化时的陈旧问题，本质上是缺乏对场景动态变化的实时感知能力，而非模型本身能力不足",
+  "prior": "前人使用事件引导的特征传播或图像重建方法，需依赖任务标签训练，或仅通过光流扭曲特征，无法有效反映真实场景变化",
+  "gap": "传统方法要么依赖任务监督训练，要么仅迁移静态内容，无法处理由运动未解释的场景变化，且重编码图像导致计算开销高，无法满足实时性需求",
   "kind": "新方法",
-  "hook": "事件更新视觉基础模型特征，无需任务标签",
+  "hook": "事件驱动特征动态更新",
   "how": [
    {
-    "h": "初始化",
-    "d": "初始化特征状态U_t和记忆h_t，U_t与F_0形式相同，h_t在相同token网格上初始化为U_0=F_0和h_0=0"
+    "h": "初始化特征状态",
+    "d": "以锚帧I_0经DINOv3编码得到的多层特征F_0作为初始特征状态U_0，初始化记忆h_0为0，形成与原始特征结构一致的初始状态"
    },
    {
-    "h": "更新",
-    "d": "每次事件包后更新特征状态U_t和记忆h_t，U_t和h_t在token网格上更新"
+    "h": "事件分包处理",
+    "d": "将事件相机记录的亮度变化按时间区间划分为事件包E_(t-,t]，每个包对应一个更新周期，用于驱动特征更新过程"
    },
    {
-    "h": "预测",
-    "d": "基于anchor特征和事件包预测当前帧的特征hatF_t"
+    "h": "递归特征更新",
+    "d": "通过轻量级更新器U_θ在每个事件包后递归更新特征状态U_t和记忆h_t，将事件信息转化为对多层特征的动态修正"
+   },
+   {
+    "h": "时刻匹配对齐",
+    "d": "采用无参数的时刻匹配方法，使更新后的特征输出与最新帧的特征F_t对齐，确保特征分布与真实场景一致"
    }
   ],
   "proof": [
    {
-    "h": "DSEC检测",
-    "d": "与静态特征相比，ALIVE在DSEC检测中提高了24.6 mAP，且随着锚帧的增加，性能提升更明显"
+    "h": "DSEC",
+    "d": "在锚帧200ms旧时，检测mAP提升30.9，分割mIoU提升11.6，深度AbsRel降低15.9%，显著优于现有事件方法"
+   },
+   {
+    "h": "DSEC",
+    "d": "在检测任务中，ALIVE在AP75指标上提升34.2，表明其在精细定位上优于传统方法，对小目标和边缘区域更敏感"
+   },
+   {
+    "h": "DDD17",
+    "d": "分割mIoU提升9.1，深度AbsRel降低11.0%，说明方法在复杂场景中对动态变化的感知能力更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual foundation models (VFMs) provide general-purpose features that a single frozen backbone can share across many tasks through lightweight heads. However, these features are computed from a single image and describe the scene only at the moment it was captured. Between frames, they stay fixed while the scene keeps changing, and every prediction derived from them grows stale. This staleness limits applications that must respond quickly, such as autonomous driving and robotics.",

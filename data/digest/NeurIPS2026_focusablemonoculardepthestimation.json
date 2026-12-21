@@ -83,43 +83,51 @@
   "cap_zh": "FDE 的示意图。给定一张图像和一个用户指定的目标，FDE 优先考虑前景和边界深度质量，同时保留全局场景几何结构。与标准单目深度估计（DE）相比，FDE 要求模型在指定目标区域给出更清晰的目标边界和更低的深度误差。"
  },
  "gist": {
-  "task": "单目深度估计",
-  "core": "FocusDepth提出了一种针对特定目标的深度估计框架，能够在全图像相对深度图中对指定目标区域进行深度预测的细化",
-  "gain": "在包含5个室内和目标为中心RGB-D数据集的基准上，FocusDepth在指定目标区域的深度精度上表现更好",
-  "kind": "数据集"
+  "task": "Focusable Monocular ",
+  "core": "FocusDepth通过目标提示（框或类别名）指定特定目标，利用MSSA融合SAM3的语义特征与Depth Anything的几何表示，实现对目标前景和边界区域的深度精度提升，同时保持全局场景几何一致性",
+  "gain": "在box提示下，FocusDepth(DA3)将DA3-ft在目标边界和前景的AbsRel分别从0.073降至0.049",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2605.11756",
  "story": {
-  "task": "单目深度估计",
-  "what": "FocusDepth提出了一种针对特定目标的深度估计框架，能够在全图像相对深度图中对指定目标区域进行深度预测的细化",
-  "claim": "作者认为FocusDepth能够针对特定目标进行深度估计，提高目标区域的深度准确性",
-  "prior": "前人通常使用图像级的目标进行深度估计，忽略了目标区域的深度准确性",
-  "gap": "前人的方法无法针对特定目标进行深度细化，导致目标区域的深度估计不够准确",
-  "kind": "数据集",
-  "hook": "针对特定目标的深度细化",
+  "task": "Focusable Monocular ",
+  "what": "FocusDepth通过目标提示（框或类别名）指定特定目标，利用MSSA融合SAM3的语义特征与Depth Anything的几何表示，实现对目标前景和边界区域的深度精度提升，同时保持全局场景几何一致性",
+  "claim": "作者认为，当前深度估计方法因采用图像整体评估，忽略了用户对特定目标区域的感知需求，导致目标前景与边界深度精度被系统性低估",
+  "prior": "前人使用统一图像级目标函数训练和评估深度模型，如DA3-ft、DA2等，其误差在全图上平均化，无法区分对特定目标的深度准确性要求",
+  "gap": "传统方法在评估时忽略目标感知任务中对特定目标前景和边界的深度精度需求，导致目标区域深度误差高，尤其在边界和前景区域表现不佳",
+  "kind": "新方法",
+  "hook": "目标提示提升边界精度，全局不失真",
   "how": [
    {
-    "h": "几何表示",
-    "d": "整合了Depth Anything的几何表示与Segment Anything Model 3的特征，通过多尺度空间对齐融合（MSSA）保持标记级的空间对应关系"
+    "h": "输入处理",
+    "d": "接收输入图像和目标提示（框或类别名），将提示信息输入到Segment Anything Model 3（SAM3）中，生成对应目标的语义掩码和特征图"
    },
    {
-    "h": "条件融合",
-    "d": "在每个深度特征尺度上独立参数化路由和门控融合，以实现条件融合"
+    "h": "多尺度对齐融合",
+    "d": "通过Multi-Scale Spatial-Aligned Fusion（MSSA）将SAM3的语义特征与Depth Anything的几何特征在空间位置上对齐"
    },
    {
-    "h": "目标提示",
-    "d": "通过目标提示（如框或类别名称）指定需要细化的特定目标区域"
+    "h": "分层加权融合",
+    "d": "在不同深度特征尺度上，采用独立参数化的路由和门控机制，对提示信息进行条件化融合，控制对目标区域的深度修正强度"
+   },
+   {
+    "h": "输出生成",
+    "d": "结合融合后的特征，输出目标区域深度图和对应的前景掩码，保证目标区域深度精度提升的同时，全局几何结构保持一致"
    }
   ],
   "proof": [
    {
+    "h": "RLBench",
+    "d": "在box提示下，FocusDepth(DA3)将DA3-ft在目标边界和前景的AbsRel分别从0.073降至0.049、从0.095降至0.056，表明目标区域深度精度显著提升"
+   },
+   {
     "h": "FDE-Bench",
-    "d": "在包含5个室内和目标为中心RGB-D数据集的基准上，FocusDepth在指定目标区域的深度精度上表现更好，特别是在目标的边界和前景区域"
+    "d": "在972个目标类别上，FocusDepth在目标前景和边界区域的深度误差显著降低，且全局相对深度精度保持稳定，证明其目标条件化设计有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular depth estimation aims to recover dense scene geometry from a single RGB image and serves as a fundamental visual capability in many vision systems, including robotics, embodied AI, and augmented reality. The field has been extensively studied under supervised and self-supervised learning paradigms, with later work improving robustness through cross-dataset training, stronger architectures, and generative priors. More recently, depth foundation models such as Depth Anything, UniDepth, and Metric3D have substantially advanced cross-domain generalization by leveraging large-scale and diverse training data. Despite this progress, monocular depth estimation remains predominantly image-centric: models are typically trained and evaluated by aggregating errors over all pixels in the image. This uniform, image-wide treatment contrasts with task-driven spatial perception: humans selectively attend to goal-relevant foreground objects while retaining only contextual awareness of the background. This mismatch is also relevant to target-centric perception, with robot manipulation as one motivating example, where depth near the target surface and discontinuities may be important but are not evaluated as downstream task performance here. As a result, strong full-image depth performance does not necessarily imply reliable target-local geometry under region-aware evaluation. Prior task-aware depth estimation has similarly observed that foreground objects can be underweighted by uniform image-wide objectives in downstream 3D perception.",

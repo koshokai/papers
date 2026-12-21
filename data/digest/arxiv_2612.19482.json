@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "脑MRI理解",
-  "core": "MR-World学习证据动态，用于下游解释和主动扫描",
-  "gain": "三对比度Dice平均值为0.892，优于RFNet的0.856",
+  "task": "多任务MRI理解",
+  "core": "MR-World学习不同扫描序列下诊断证据的动态变化，通过想象中间状态预测未观测对比度的更新效果，将观察到的信念用于分割、分类和报告任务",
+  "gain": "在三对比度下达到0.915的平均Dice，优于其他分割器，说明信念表示增强了局部边界感知能力",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,47 @@
  },
  "aid": "2612.19482",
  "story": {
-  "task": "脑MRI理解",
-  "what": "MR-World学习证据动态，用于下游解释和主动扫描",
-  "claim": "作者认为MR-World能有效学习和利用不同对比度的MRI图像，预测未观察到的对比度带来的信息更新",
-  "prior": "现有方法如缺失模态模型能从不完整的MRI输入中改进分割，但它们的任务预测不能直接说明未观察到的对比度如何更新当前表示",
-  "gap": "现有方法无法直接说明未观察到的对比度如何更新MRI图像的当前表示",
+  "task": "多任务MRI理解",
+  "what": "MR-World学习不同扫描序列下诊断证据的动态变化，通过想象中间状态预测未观测对比度的更新效果，将观察到的信念用于分割、分类和报告任务",
+  "claim": "作者认为诊断证据的价值依赖于当前观测和任务需求，而非静态的图像特征，真正的瓶颈是模型无法预测新增对比度如何更新内部信念",
+  "prior": "现有方法如缺失模态模型能从不完整输入中进行分割，但其任务预测不明确说明新增对比度如何更新当前表示",
+  "gap": "前人方法无法建模诊断证据随扫描路径变化的动态过程，导致无法预测新增对比度对任务性能的潜在增益",
   "kind": "新方法",
-  "hook": "学习证据动态，提升MRI理解",
+  "hook": "信念动态预测比图像预测更懂任务需求",
   "how": [
    {
-    "h": "注册",
-    "d": "将MRI图像注册到同一解剖结构上"
-   },
-   {
     "h": "共享子集监督",
-    "d": "共享相同观察目标的子集路径"
+    "d": "当不同扫描路径达到相同对比度子集时，共享一个观测目标，使模型在不同路径间学习一致的诊断证据表示"
    },
    {
     "h": "链式动作条件预测",
-    "d": "通过想象的中间状态学习证据更新"
+    "d": "通过想象中间状态，模型学习在未观测对比度下如何逐步更新信念，从而预测新增扫描的证据变化"
+   },
+   {
+    "h": "任务适配器",
+    "d": "根据任务类型（分割、分类、报告）解码信念状态，输出对应任务的预测结果，实现多任务统一推理"
+   },
+   {
+    "h": "任务价值评估",
+    "d": "为每个预测的证据更新分配任务价值，指导模型选择对当前任务最有益的后续扫描路径"
    }
   ],
   "proof": [
    {
     "h": "BraTS-GLI",
-    "d": "三对比度Dice平均值为0.892，优于RFNet的0.856"
+    "d": "在三对比度下达到0.915的平均Dice，优于其他分割器，说明信念表示增强了局部边界感知能力"
    },
    {
     "h": "BraTS-MEN",
-    "d": "外部BraTS-MEN数据集上的平均Dice为0.681，优于其他管道"
+    "d": "在两/三对比度下分别达到0.665/0.697和平均0.681，是所有方法中表现最佳，证明其在真实场景中具备更强的适应性"
+   },
+   {
+    "h": "MR-RATE",
+    "d": "在固定路径分类中，信念条件化分割使macro-F1从0.1610提升至0.1655，且一步动态减少加权BCE后悔17.6%，说明预测更新有效降低决策风险"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Brain MRI combines complementary contrasts for tumor delineation, disease recognition and radiology reporting. T1, T2, FLAIR and post-contrast T1 (T1ce) provide different views of the same anatomy, and clinical interpretation integrates evidence across them. Each additional contrast consumes scanner time, and patient tolerance and workflow constraints can limit the examination. This leads to two connected clinical needs: improving downstream predictions from a partial protocol, and identifying which additional contrast would provide useful evidence for the current task. Both depend on the learned representation, which determines how effectively the model uses the acquired images and how reliably it estimates the benefit of another acquisition. Therefore, learning the relationships between partial observations offers a common route to stronger MRI interpretation and task-aware acquisition.",

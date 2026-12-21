@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉定位",
-  "core": "VGent架构，分离推理和预测，提高多目标定位性能",
-  "gain": "VGent在多目标场景下实现显著性能提升，F1得分提高+20.58%",
-  "kind": "分析研究"
+  "core": "VGent通过模块化编码器-解码器架构，利用冻结的MLLM提供推理能力，解码器以检测器提出的高质量边界框为查询，通过交叉注意力选择目标框，将推理与定位解耦",
+  "gain": "F1提升+20.2%，在无掩码参考条件下仍保持高精度，说明在复杂场景下定位与推理解耦有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "In contrast, we propose VGent, a modular encoder–decoder architecture that explicitly disentangles high-level reasoning and low-level bounding box prediction."
@@ -75,38 +75,42 @@
  "aid": "2512.11099",
  "story": {
   "task": "视觉定位",
-  "what": "VGent架构，分离推理和预测，提高多目标定位性能",
-  "claim": "作者认为，分离推理和预测可以提高多目标定位的性能",
-  "prior": "使用MLLM进行自动回归解码或重新对准MLLM以学习新对象标记",
-  "gap": "前人方法要么速度慢，要么容易产生幻觉，要么破坏了MLLM的预训练推理能力",
-  "kind": "分析研究",
-  "hook": "分离推理和预测，实现高效多目标定位",
+  "what": "VGent通过模块化编码器-解码器架构，利用冻结的MLLM提供推理能力，解码器以检测器提出的高质量边界框为查询，通过交叉注意力选择目标框，将推理与定位解耦",
+  "claim": "作者认为视觉定位中的真正瓶颈是推理与定位过程的耦合，而非模型规模或训练数据量",
+  "prior": "前人采用基于MLLM的原生token方法，逐token生成坐标，或引入新token进行监督微调，导致推理缓慢且易产生幻觉或破坏LLM的推理能力",
+  "gap": "原生token方法推理慢、易幻觉，新token方法需大量新数据微调，破坏LLM的预训练推理能力，且未有效分离推理与定位过程",
+  "kind": "新方法",
+  "hook": "推理与定位解耦，快且准",
   "how": [
    {
     "h": "编码器",
-    "d": "使用冻结的MLLM作为编码器，提供强大的推理能力"
+    "d": "采用冻结的MLLM作为编码器，接收自然语言描述，提取高阶语义表示，保留其原始推理能力，不参与定位决策"
    },
    {
     "h": "解码器",
-    "d": "解码器使用检测器生成的高质量边界框作为查询，并通过跨注意力机制选择目标框"
+    "d": "接收检测器输出的高质量边界框作为查询，通过交叉注意力机制在编码器隐藏状态中检索与语言描述匹配的目标框"
    },
    {
-    "h": "检测器",
-    "d": "引入全局目标识别以识别所有目标，提高选择增强提议的能力"
+    "h": "模块增强",
+    "d": "引入QuadThinker通过强化学习提升编码器的多目标推理能力；使用mask-aware label缓解检测-分割模糊性；加入全局目标识别提升对所有目标的识别与选择能力"
    }
   ],
   "proof": [
    {
-    "h": "Multi-ref",
-    "d": "VGent在多目标场景下实现显著性能提升，F1得分提高+20.58%"
+    "h": "w/o <mask-ref>",
+    "d": "F1提升+20.2%，在无掩码参考条件下仍保持高精度，说明在复杂场景下定位与推理解耦有效"
    },
    {
-    "h": "cIoU",
-    "d": "VGent在cIoU指标上提高+5.8%，保持恒定的快推理延迟"
+    "h": "w/ <mask-ref>",
+    "d": "F1提升+21.65%，在带掩码参考条件下表现更优，表明解耦设计对参考信息的利用更稳健"
+   },
+   {
+    "h": "RAS_13B",
+    "d": "F1提升+20.58%，在多目标场景下显著超越现有强基线，验证了解耦架构在实际任务中的优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual grounding is a fundamental multimodal fine-grained capability, which aims to localize the referred target(s) in an image given a natural language description. It enables human–AI interaction in real-world applications and serves as a crucial component for enhancing multimodal reasoning systems.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "3D metric问答",
-  "core": "ARMA模型，解决3D-LLMs在尺度变换下的问题",
-  "gain": "",
+  "task": "3D大模型是否测量",
+  "core": "通过统一缩放输入场景测试3D大模型是否真正测量尺寸，发现多数模型答案不变，而正确掩码和几何可读性是测量的关键条件",
+  "gain": "在ScanNet上测试，ARMA模型在缩放下的答案斜率达0.80，显著高于其他模型，说明其答案随场景尺度变化而变化",
   "kind": "数据集"
  },
  "about": {
@@ -54,35 +54,43 @@
  ],
  "aid": "2612.26381",
  "story": {
-  "task": "3D metric问答",
-  "what": "ARMA模型，解决3D-LLMs在尺度变换下的问题",
-  "claim": "作者认为3D-LLMs在尺度变换下会保持答案不变，除非模型能够测量尺度",
-  "prior": "现有模型在尺度变换下答案几乎不变，且预测的掩码通常只覆盖部分对象",
-  "gap": "现有模型在尺度变换下答案不变，但实际需要测量尺度来得到正确答案",
+  "task": "3D大模型是否测量",
+  "what": "通过统一缩放输入场景测试3D大模型是否真正测量尺寸，发现多数模型答案不变，而正确掩码和几何可读性是测量的关键条件",
+  "claim": "作者认为3D大模型是否真正测量，不取决于训练数据，而取决于其能否读取并利用自身预测掩码中的几何信息",
+  "prior": "前人使用Ground3D-LMM、LEO、Chat-Scene、LL3DA、LLaVA-3D等模型回答3D尺寸问题，这些模型在场景缩放后答案几乎不变，表明其依赖记忆而非测量",
+  "gap": "现有模型在缩放测试中答案不变，说明其未真正利用点云中的几何关系；训练数据中掩码错误导致模型误判物体边界，阻碍了对真实尺寸的感知",
   "kind": "数据集",
-  "hook": "3D-LLMs在尺度变换下保持答案不变，除非模型能够测量尺度",
+  "hook": "几何可读才是测量的钥匙",
   "how": [
    {
-    "h": "数据修复",
-    "d": "使用Caliper修复掩码，使其覆盖90% / 91%的ScanNet / ScanNet++实例"
+    "h": "修复掩码",
+    "d": "用LLM代理Caliper识别并修正ScanNet和ScanNet++中掩码的错误部分，使90%和91%的实例获得正确掩码，提升掩码完整性"
    },
    {
-    "h": "边界紧缩",
-    "d": "使用SAM 2.0紧缩掩码边界"
+    "h": "边界精修",
+    "d": "使用SAM 2对修复后的掩码进行边界细化，确保掩码与物体真实轮廓更一致，增强几何可读性"
    },
    {
-    "h": "读取掩码",
-    "d": "Mask Readout模块读取预测掩码中的尺寸和距离信息，使其与场景尺度相等"
+    "h": "引入Mask Readout",
+    "d": "在模型内部将预测掩码内的点云信息转化为可读的几何特征，通过读取掩码内点的尺寸信息，使答案与场景缩放保持一致"
    }
   ],
   "proof": [
    {
-    "h": "Caliper-3D Dataset",
-    "d": "验证了Caliper修复掩码的有效性，使模型在尺度变换下保持正确答案"
+    "h": "ScanNet",
+    "d": "在ScanNet上测试，ARMA模型在缩放下的答案斜率达0.80，显著高于其他模型，说明其答案随场景尺度变化而变化，具备测量能力"
+   },
+   {
+    "h": "ScanNet++",
+    "d": "在修复后的ScanNet++上，ARMA比Ground3D-LMM准确率提升15个百分点，证明正确掩码和几何可读性对测量能力的必要性"
+   },
+   {
+    "h": "ReVSI",
+    "d": "独立标注的ReVSI基准上，ARMA比基线模型提升5.6个百分点，验证了模型在真实场景中具备测量能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A question such as “how long is the couch?” has one correct answer, fixed by the geometry of the scene. 3D large language models (3D-LLMs) now take point clouds as input, ground the referred object, and answer such questions in meters, and spatial benchmarks score these answers directly. Their accuracy, however, does not reveal how the answer was obtained: a model that has learned from text that couches are about two meters long can answer correctly without using the point cloud. Whether 3D-LLMs measure or recall is the question we investigate in this paper.",

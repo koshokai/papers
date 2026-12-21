@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "室内导航",
-  "core": "仅使用单目RGB相机的飞行器导航系统",
-  "gain": "在72.0%的飞行中达到目标，优于使用原始RGB图像的策略（28.3%）和使用近似距离的碰撞避免滤波器（61.0%）",
-  "kind": "分析研究"
+  "task": "微 aerial 无人机室内导航",
+  "core": "将单目RGB图像通过Depth Anything V2估计出metric depth，提取五组距离读数，再由PPO策略提出速度，短记忆、运动原语规划器和控制屏障滤波器基于共享的距离误差模型协同调整动作",
+  "gain": "在复杂室内 clutter 中，该方法成功到达目标的比例为72.0%，优于基于raw RGB的28.3%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Micro aerial vehicles (MAVs) are well suited to indoor inspection because they are small and agile."
@@ -53,35 +53,43 @@
  "limits": [],
  "aid": "2612.09237",
  "story": {
-  "task": "室内导航",
-  "what": "仅使用单目RGB相机的飞行器导航系统",
-  "claim": "作者认为单目RGB相机足以实现室内导航",
-  "prior": "传统方法依赖于立体视觉、深度相机或激光雷达",
-  "gap": "单目RGB相机无法直接提供精确的深度信息，且难以处理室内复杂环境中的障碍物",
-  "kind": "分析研究",
-  "hook": "仅单目RGB相机实现室内导航",
+  "task": "微 aerial 无人机室内导航",
+  "what": "将单目RGB图像通过Depth Anything V2估计出metric depth，提取五组距离读数，再由PPO策略提出速度，短记忆、运动原语规划器和控制屏障滤波器基于共享的距离误差模型协同调整动作",
+  "claim": "作者认为，将相机距离读数视为精确值或使用未经校准的相对深度，都会在复杂室内场景中导致严重误判，真正关键的是对距离测量误差的建模与动态信任机制",
+  "prior": "前人使用原始RGB图像训练策略，或直接将相机距离当作精确值进行避障，如基于raw RGB的策略或仅依赖保持区域的滤波器",
+  "gap": "前人方法因忽略距离测量的不确定性，在真实室内 clutter 中出现频繁碰撞或路径规划失败，本文通过共享距离误差模型统一信任机制，解决了深度估计与避障决策之间的不一致问题",
+  "kind": "新方法",
+  "hook": "距离不精确，但信任可以建模",
   "how": [
    {
-    "h": "图像处理",
-    "d": "将RGB图像转换为五组距离读数"
+    "h": "图像到深度",
+    "d": "输入RGB图像通过Depth Anything V2模型生成metric depth图，为后续距离提取提供可靠几何信息"
    },
    {
-    "h": "策略生成",
-    "d": "学习策略生成飞行速度"
+    "h": "距离提取",
+    "d": "从深度图中提取五个关键方向的距离读数，作为环境感知的简化表示，降低计算复杂度并保留关键空间信息"
    },
    {
-    "h": "安全控制",
-    "d": "使用共享深度误差模型，短记忆，运动模式评分器和控制屏障滤波器保持飞行器避开障碍物"
+    "h": "速度决策",
+    "d": "PPO策略基于当前状态和距离读数输出推荐速度，作为初步运动指令"
+   },
+   {
+    "h": "安全校正",
+    "d": "短记忆、运动原语规划器和控制屏障滤波器共享一个距离误差模型，动态评估每个距离读数的可信度，并据此调整运动命令以避免碰撞"
    }
   ],
   "proof": [
    {
-    "h": "仿真",
-    "d": "在72.0%的飞行中达到目标，优于使用原始RGB图像的策略（28.3%）和使用近似距离的碰撞避免滤波器（61.0%）"
+    "h": "cluttered flights",
+    "d": "在复杂室内 clutter 中，该方法成功到达目标的比例为72.0%，优于基于raw RGB的28.3%，且比将距离视为精确值的方案（52.7%）更优，说明误差建模提升了鲁棒性"
+   },
+   {
+    "h": "collision-free arrivals",
+    "d": "完全无碰撞到达目标的比例达到64.7%，远高于基于raw RGB的17.0%，表明安全机制有效抑制了碰撞风险"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Autonomous navigation in GPS-denied indoor spaces is a core capability for search-and-rescue, inspection, and service robotics. Micro aerial vehicles are attractive for these tasks because of their agility and small footprint, but their size, weight, and power (SWaP) budgets discourage heavy sensors. They can enter rooms that are unsafe or unreachable for people, and they must fly to a commanded position without a prior map of the obstacles."

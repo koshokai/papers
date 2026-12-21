@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型幻觉检测",
-  "core": "基于梯度的工具LVLMs-Saliency，量化输出token的接地强度",
-  "gain": "在POPE数据集上，alpha=0.6，beta=0.0的SGRS方法使F1分数从85.4%提高到86.9%",
-  "kind": "新方法"
+  "task": "检测幻觉",
+  "core": "LVLMs-Saliency通过融合注意力权重与梯度信号，量化每个输出token的定位强度；SGRS动态过滤候选token，LocoRE增强当前token对历史输出的注意力",
+  "gain": "LLaVA-1.5模型上POPE F1从85.4%提升至86.9%，说明增强上下文记忆有效提升事实一致性",
+  "kind": "分析研究"
  },
  "about": {
   "en": "To bridge this gap, we introduce LVLMs-Saliency, an gradient-aware diagnostic tool that quantifies the grounding strength of each output token by fusing attention weights with their gradients."
@@ -66,39 +66,43 @@
  },
  "aid": "2601.20279",
  "story": {
-  "task": "视觉语言模型幻觉检测",
-  "what": "基于梯度的工具LVLMs-Saliency，量化输出token的接地强度",
-  "claim": "作者认为幻觉源于前文输出token对当前预测token的低注意力",
-  "prior": "前人主要通过梯度信息和注意力图来检测幻觉，但未明确解释两者之间的关系",
-  "gap": "前人方法仅依赖前向传播注意力，忽略了梯度信息揭示的token影响传播机制",
-  "kind": "新方法",
-  "hook": "梯度揭示的token影响传播机制揭示幻觉根源",
+  "task": "检测幻觉",
+  "what": "LVLMs-Saliency通过融合注意力权重与梯度信号，量化每个输出token的定位强度；SGRS动态过滤候选token，LocoRE增强当前token对历史输出的注意力",
+  "claim": "作者认为幻觉的发生源于前序输出token对后续预测的低相关性，即上下文记忆失效，而非注意力汇聚过强",
+  "prior": "前人依赖前向注意力图分析幻觉，如OPERA、DOPRA、PAI等方法指出注意力sink与幻觉相关，但未揭示token间动态依赖关系",
+  "gap": "前人仅通过前向注意力判断幻觉，忽略了梯度信号反映的输入-输出传播路径，无法捕捉上下文记忆退化的动态过程",
+  "kind": "分析研究",
+  "hook": "幻觉始于注意力下降",
   "how": [
    {
-    "h": "融合注意力权重与梯度",
-    "d": "通过融合注意力权重与梯度，量化输出token的接地强度"
+    "h": "计算梯度加权",
+    "d": "利用梯度信息与注意力权重融合，为每个输出token计算其对后续预测的接地强度，反映token间动态影响"
    },
    {
-    "h": "动态过滤候选token",
-    "d": "通过SGRS动态过滤候选token，拒绝saliency低于上下文适应阈值的token"
+    "h": "候选筛选",
+    "d": "在解码阶段，对top-K候选token计算其salience，低于上下文自适应阈值的候选被动态拒绝，防止不连贯token进入序列"
    },
    {
-    "h": "局部连贯强化",
-    "d": "通过LocoRE模块增强当前token到最近输出的注意力，对抗LVLMs-Saliency识别的遗忘行为"
+    "h": "注意力增强",
+    "d": "在当前token与最近w_s个历史输出之间建立强注意力连接，主动对抗模型‘遗忘’历史上下文的行为"
    }
   ],
   "proof": [
    {
     "h": "POPE",
-    "d": "在POPE数据集上，alpha=0.6，beta=0.0的SGRS方法使F1分数从85.4%提高到86.9%"
+    "d": "LLaVA-1.5模型上POPE F1从85.4%提升至86.9%，说明增强上下文记忆有效提升事实一致性"
    },
    {
     "h": "CHAIR",
-    "d": "在CHAIR数据集上，alpha=0.6，beta=0.0的SGRS方法使幻觉率降低22.8%"
+    "d": "LLaVA-1.5模型幻觉率下降28.3%，Qwen2-VL下降22.8%，表明方法显著降低错误生成"
+   },
+   {
+    "h": "MME",
+    "d": "LocoRE模块在多任务场景下提升整体推理准确性，验证了局部上下文强化的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision Language Models (LVLMs) have made significant strides in cross-modal tasks. However, hallucinations remain a key challenge, particularly in visual question answering and image captioning. Current mitigation strategies such as incorporating external knowledge, retraining with additional data Li et al. (2023a); Liu et al. (2023); Park et al. (2024) or training-free methods Neo and Chen (2024); Li et al. (2025a); Li et al. (2025b); Zhang et al. (2025a); Wu et al. (2025a); Liu et al. (2024c); Gong et al. (2024); Zhou et al. (2024); Shang et al. (2024); Min et al. (2024); Liu et al. (2024b); Fang et al. (2025); Wu et al. (2025b). Although the above methods have made great progress, their interpretability is insufficient, especially without a clear explanation of the causes of hallucinations in the autoregressive generative model.",

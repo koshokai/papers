@@ -70,43 +70,51 @@
   "cap_zh": "SemoDepth 架构。(a) 管道。一个 ResNet-34 图像编码器和基于 PCA-GM 的雷达图结构提取器（GSE）产生图像金字塔 c_0, …, c_4 和一个雷达特征图。该图在每个级别上的投影（1×1）形成雷达金字塔 r_0, …, r_4。MVSP 通过分辨率进行融合。FiLM 在最细两级（Tier 1）上调节。每个投影的窗口 RMS 服务于中间级别（Tier 2）。在四个方向上的图像 RMS 服务于两级最粗的级别（Tier 3）。(b) 雷达调节选择（RMS）。雷达为步长 Delta_t 和读出 C_t（浅蓝色箭头）添加调节。输入投影 B_t 仅由图像计算（深蓝色箭头），状态矩阵 A 从不看到雷达。状态更新块应用零阶保持（ZOH）离散化和递归。所有雷达投影都从零开始，因此块开始时是纯 Mamba。"
  },
  "gist": {
-  "task": "深度估计",
-  "core": "SemoDepth 将雷达信号直接注入 Mamba 深度模型的扫描选择机制中",
-  "gain": "在 80 米范围内，SemoDepth 减少了 34.0% 的 MAE，优于其他方法",
-  "kind": "分析研究"
+  "task": "雷达-相机深度估计",
+  "core": "RMS将雷达信号注入Mamba的选态扫描机制中，通过学习扰动调节步长Δ和读出向量C，使雷达仅在提升精度处生效，图像主干始终不接触雷达特征",
+  "gain": "在50米内MAE降低34.0%，70米和80米分别降低29.9%，且在所有公开方法中单帧延迟最低，为26.8ms",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2605.11840",
  "story": {
-  "task": "深度估计",
-  "what": "SemoDepth 将雷达信号直接注入 Mamba 深度模型的扫描选择机制中",
-  "claim": "作者认为选择是雷达进入深度模型的最佳位置",
-  "prior": "现有方法将雷达和图像特征在深度模型的特征级别上合并",
-  "gap": "前人方法将雷达和图像特征合并到深度模型的特征级别，未能充分利用雷达的稀疏但精确信号",
-  "kind": "分析研究",
-  "hook": "选择而非融合，雷达信号能更有效地提升深度估计精度",
+  "task": "雷达-相机深度估计",
+  "what": "RMS将雷达信号注入Mamba的选态扫描机制中，通过学习扰动调节步长Δ和读出向量C，使雷达仅在提升精度处生效，图像主干始终不接触雷达特征",
+  "claim": "作者认为深度估计中真正的关键不是融合模态，而是让雷达在选择阶段动态影响信息流，而非在特征层进行拼接或加权",
+  "prior": "前人通过拼接、置信门控、稀疏监督或图结构提取等方式在特征层融合雷达与图像信息，均在骨干网络的序列操作之外进行融合",
+  "gap": "前人方法在特征层融合导致信息丢失和冗余，且雷达信号稀疏、带噪声，无法有效表达其选择性贡献；本文通过选态机制实现雷达的动态介入，避免了模态冲突与信息浪费",
+  "kind": "新方法",
+  "hook": "雷达不融合，只选关键点",
   "how": [
    {
-    "h": "初始化",
-    "d": "雷达信号初始化为零，添加到步长 Δ 和读取矩阵 C 中"
+    "h": "雷达注入选择",
+    "d": "在Mamba的选态扫描中，雷达信号以初始化为零的学得扰动形式，注入步长Δ和读出向量C，不参与输入投影B或状态矩阵A的计算"
    },
    {
-    "h": "扫描选择",
-    "d": "雷达信号仅在扫描选择阶段影响模型，不进入图像流"
+    "h": "初始化为图像Mamba",
+    "d": "模型初始阶段等同于预训练的图像Mamba，雷达仅在实际提升精度的区域才开始发挥作用，实现渐进式模态介入"
    },
    {
-    "h": "线性耦合",
-    "d": "雷达信号与图像流线性耦合，不直接混合"
+    "h": "多视图扫描金字塔",
+    "d": "在不同尺度上构建多视图扫描金字塔，使雷达的融合范围与探测能力匹配，增强远距离和复杂场景下的深度估计能力"
    }
   ],
   "proof": [
    {
     "h": "nuScenes",
-    "d": "在 80 米范围内，SemoDepth 减少了 34.0% 的 MAE，优于其他方法"
+    "d": "在50米内MAE降低34.0%，70米和80米分别降低29.9%，且在所有公开方法中单帧延迟最低，为26.8ms，验证了选择机制的高效性"
+   },
+   {
+    "h": "spurious雷达注入实验",
+    "d": "当注入两倍虚假雷达返回时，SemoDepth的MAE@80仅上升1.4%，而Mamba基线方法上升33.6%，说明选择机制对噪声更鲁棒"
+   },
+   {
+    "h": "特征混合前缀实验",
+    "d": "在扫描前加入特征混合模块未提升准确率，表明选态机制可替代外部融合，无需额外特征拼接"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Dense metric depth is foundational for autonomous driving Geiger et al. (2013); Caesar et al. (2020) and mobile robotics. It supports obstacle avoidance and localisation Adolfsson et al. (2022) as well as 3D object detection and perception in bird’s eye view Lin et al. (2024); Chu et al. (2025). Monocular cameras are cheap, but they recover depth only up to scale Yang et al. (2024) and degrade in rain, fog, and low light. Light detection and ranging (LiDAR) resolves scale, yet its power and cost confine it to premium vehicles. Automotive millimetre wave radar with frequency modulated continuous waves (FMCW) at 77 to 81 GHz bridges this gap. It is inexpensive, robust to weather, directly metric, and already common in modern vehicles Bilik et al. (2019); Han et al. (2023); Caesar et al. (2020). The signal is very limited, though. A nuScenes radar sweep holds only 40 to 100 returns in the field of view (FoV) of the front camera, three orders of magnitude fewer than LiDAR. The returns also carry angular and height ambiguity, which emerging 4D radar datasets Palffy et al. (2022); Li et al. (2024a) resolve only in part.",

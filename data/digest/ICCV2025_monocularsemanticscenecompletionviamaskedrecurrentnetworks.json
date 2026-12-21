@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单目语义场景完成",
-  "core": "MonoMRN框架，将MSSC分解为粗粒度语义场景完成和Masked Recurrent Network迭代精进",
-  "gain": "mIoU提升1.60%，SC提升8.99%",
+  "task": "单目语义场景补全",
+  "core": "MonoMRN 框架，将补全任务分为粗略估计和掩码递归网络两个阶段，通过掩码更新机制聚焦已占区域，并利用稀疏 GRU 降低计算开销",
+  "gain": "在 NYUv2 数据集上，SC 指标提升 8.99%，SSC 提升 1.60%",
   "kind": "新方法"
  },
  "about": {
@@ -103,35 +103,47 @@
  },
  "aid": "2507.17661",
  "story": {
-  "task": "单目语义场景完成",
-  "what": "MonoMRN框架，将MSSC分解为粗粒度语义场景完成和Masked Recurrent Network迭代精进",
-  "claim": "作者认为Masked Recurrent Network能显著提升模型对复杂场景的鲁棒性",
-  "prior": "现有方法采用单阶段框架，同时完成3D分割和完成任务",
-  "gap": "现有方法受限于不准确的深度估计，导致性能不佳",
+  "task": "单目语义场景补全",
+  "what": "MonoMRN 框架，将补全任务分为粗略估计和掩码递归网络两个阶段，通过掩码更新机制聚焦已占区域，并利用稀疏 GRU 降低计算开销",
+  "claim": "作者认为语义与几何的耦合关系在复杂场景中导致任务不稳定，真正关键的瓶颈是深度估计噪声对几何结构的干扰，而非模型结构本身",
+  "prior": "现有方法采用单阶段框架，同时完成可见区域分割与遮挡区域生成，依赖不准确的深度估计，易受噪声影响",
+  "gap": "单阶段方法因深度估计误差导致几何与语义不一致，尤其在复杂场景中性能下降；通过分阶段设计可分离几何恢复与语义一致性问题，缓解噪声干扰",
   "kind": "新方法",
-  "hook": "",
+  "hook": "分阶段补全，掩码聚焦真实区域",
   "how": [
    {
-    "h": "粗粒度语义场景完成",
-    "d": "使用MS-GRU模块进行初始估计"
+    "h": "粗略估计阶段",
+    "d": "先对输入单目图像进行初步的语义分割和占位区域预测，生成初始的掩码和占用概率分布"
    },
    {
-    "h": "Masked Recurrent Net",
-    "d": "采用MS-GRU模块进行迭代精进，使用DAP机制和Mask更新模块"
+    "h": "掩码递归网络",
+    "d": "使用 MS-GRU 模块在迭代中更新掩码，仅关注已占区域，通过动态掩码聚焦有效区域，提升特征更新的针对性"
+   },
+   {
+    "h": "距离注意力投影",
+    "d": "根据像素到观测表面的距离分配不同注意力权重，减少因投影误差导致的错误语义分配"
+   },
+   {
+    "h": "掩码更新模块",
+    "d": "在每一轮迭代中根据当前预测结果动态更新掩码，使后续迭代更聚焦于真实存在的结构区域"
    }
   ],
   "proof": [
    {
     "h": "NYUv2",
-    "d": "mIoU提升1.60%，SC提升8.99%"
+    "d": "在 NYUv2 数据集上，SC 指标提升 8.99%，SSC 提升 1.60%，表明分阶段设计显著改善了遮挡区域的语义一致性"
    },
    {
     "h": "SemanticKITTI",
-    "d": "SC提升3.35%，SSC提升1.07%"
+    "d": "在 SemanticKITTI 上，SC 提升 3.35%，SSC 提升 1.07%，MS-GRU 递归迭代带来额外 1.69% mIoU 改善，验证了动态掩码的有效性"
+   },
+   {
+    "h": "Tab.4",
+    "d": "在所有方法对比中，MonoMRN 取得最优性能，说明其在复杂场景下对遮挡区域的特征分配更精准，减少了误判"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Semantic scene completion is an essential task in 3D scene understanding, which aims to jointly infer the holistic semantics and geometry of the 3D scene from partial observation. The task is motivated by the fact that the occupancy patterns and semantic labels of the scene are mutually reinforcing. Researchers gradually discover the important applications of semantic scene completion in indoor scene analysis, robotics, virtual reality, and many downstream tasks in autonomous driving.",

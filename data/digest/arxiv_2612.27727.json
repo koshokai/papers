@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "动态城市场景的四维重建",
-  "core": "RigiTree 方法利用仅有的移动相机环的图像来重建动态城市场景，将其表示为显式的四维高斯",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "4D动态场景重建",
+  "core": "RigiTree利用移动相机 rig 的共享体轨迹，仅从图像中估计相机位姿，将动态城市场景重建为显式4D高斯表示",
+  "gain": "在真实Argoverse2数据上，RigiTree在未训练的相机视角下渲染帧的PSNR高于基于3D边界框的方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present RigiTree, a method for reconstructing dynamic urban scenes as explicit 4D Gaussians using only images from a calibrated moving camera rig."
@@ -75,35 +75,39 @@
  },
  "aid": "2612.27727",
  "story": {
-  "task": "动态城市场景的四维重建",
-  "what": "RigiTree 方法利用仅有的移动相机环的图像来重建动态城市场景，将其表示为显式的四维高斯",
-  "claim": "作者认为相机环的几何结构为仅凭图像的四维重建提供了强大的约束",
-  "prior": "前人通常依赖外部提供的相机姿态、激光雷达测量或物体注释来简化任务",
-  "gap": "前人卡在无法同时处理相机运动、场景几何和物体运动，且无法处理相机环中不同方向的相机视图重叠有限的问题",
-  "kind": "分析研究",
-  "hook": "仅凭图像的相机环四维重建",
+  "task": "4D动态场景重建",
+  "what": "RigiTree利用移动相机 rig 的共享体轨迹，仅从图像中估计相机位姿，将动态城市场景重建为显式4D高斯表示",
+  "claim": "作者认为相机 rig 的共享运动轨迹为图像-only 4D 重建提供了关键约束，能有效分离相机运动与物体运动",
+  "prior": "现有方法依赖外部提供的相机位姿、LiDAR数据或物体边界框标注，单目方法假设每帧为独立视角，多视角方法因视场重叠不足难以跟踪动态物体",
+  "gap": "前人方法在无外部标注情况下难以准确估计相机位姿并跟踪动态物体，忽略了相机 rig 的整体运动结构带来的几何约束",
+  "kind": "新方法",
+  "hook": "相机运动轨迹是重建关键约束",
   "how": [
    {
-    "h": "姿态估计",
-    "d": "使用共享的体轨迹约束来估计相机姿态"
+    "h": "共享体轨迹建模",
+    "d": "所有相机共享一个统一的体轨迹，通过图像中的特征匹配和几何一致性推导出该轨迹，作为所有相机位姿的先验约束"
    },
    {
     "h": "跨相机关联",
-    "d": "保持物体在不同相机视图中的一个跟踪轨迹"
+    "d": "对动态物体的轨迹在不同相机视角下进行跨视图关联，保持同一物体在多个视角下的连续性，形成统一的运动片段"
    },
    {
-    "h": "场景流测试",
-    "d": "检测沿驾驶方向移动的车辆"
+    "h": "场景流检测",
+    "d": "通过自车-motion 补偿的场景流测试判断物体是静态还是动态，动态片段被标记并用于构建4D高斯表示"
    }
   ],
   "proof": [
    {
     "h": "ReplayDrive",
-    "d": "在 ReplayDrive 上，RigiTree 的姿态估计误差比单相机估计减少了一个数量级"
+    "d": "在ReplayDrive上，RigiTree相比单相机方法将姿态估计误差降低一个数量级，且在训练路径外仍保持优于已有方法的性能"
+   },
+   {
+    "h": "Argoverse2",
+    "d": "在真实Argoverse2数据上，RigiTree在未训练的相机视角下渲染帧的PSNR高于基于3D边界框的方法，表明其动态物体重建更准确"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing dynamic scenes as explicit 4D representations, re-renderable at new viewpoints and times, has advanced rapidly with Gaussian splatting. This requires disentangling camera motion, scene geometry, and object motion. We study the task in its camera-only form: given video from a moving camera rig, cameras with known relative poses mounted on one body, reconstruct the static background and the moving actors as explicit 4D Gaussians, with camera poses estimated from the images.",

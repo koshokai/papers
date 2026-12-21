@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "简单且架构无关的方法，将预训练的前馈模型转换为循环的潜在优化器",
-  "gain": "在23个数据集上，LoopMap在平均精度上优于所有基线，精度差距随困难视图图和长序列增大",
-  "kind": "分析研究"
+  "task": "3D结构重建",
+  "core": "将预训练的feedforward模型在测试时循环迭代，每次注入图像编码作为锚点，利用模型自身权重修正估计，使深度逐步增加",
+  "gain": "在TDX基准上，LoopMap在所有阈值下均取得最佳相机精度，尤其在1025–2048帧长序列中",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose a simple, architecture-agnostic recipe that loops a pretrained feedforward model, adding depth at test time by reusing its weights and letting the model correct its own estimate, with the image encodings re-injected at every iteration as an anchor."
@@ -103,39 +103,43 @@
  },
  "aid": "2612.10865",
  "story": {
-  "task": "3D重建",
-  "what": "简单且架构无关的方法，将预训练的前馈模型转换为循环的潜在优化器",
-  "claim": "作者认为前馈模型在处理复杂重建问题时会退化，而循环优化器能够解决这一问题",
-  "prior": "前馈模型在单次迭代中预测所有相机姿态和场景几何，而优化模型则通过迭代优化来提高精度",
-  "gap": "前馈模型在处理大视图图时精度下降，而优化模型能够通过迭代逐步提高精度",
-  "kind": "分析研究",
-  "hook": "通过循环优化，前馈模型也能处理复杂视图图和长序列的重建任务",
+  "task": "3D结构重建",
+  "what": "将预训练的feedforward模型在测试时循环迭代，每次注入图像编码作为锚点，利用模型自身权重修正估计，使深度逐步增加",
+  "claim": "作者认为feedforward模型因固定计算深度导致全局姿态估计能力随视图图半径增长而退化，本质是局部传播限制了全局信息融合",
+  "prior": "前人使用经典SfM流程或feedforward模型直接预测相机位姿和几何，其中feedforward模型在单次前向传播中完成重建，无法迭代优化",
+  "gap": "前人方法因缺乏迭代优化机制，导致在复杂视图图结构中深度需求线性增长，无法适应长序列或稀疏匹配场景，造成精度下降",
+  "kind": "新方法",
+  "hook": "单次前传变循环，精度随难度提升",
   "how": [
    {
     "h": "初始化",
-    "d": "使用预训练模型进行初始预测"
+    "d": "使用预训练的feedforward模型初始化相机位姿和几何估计，图像编码作为初始锚点输入"
    },
    {
-    "h": "迭代",
-    "d": "在测试时重复使用模型权重，重新注入图像编码作为锚点"
+    "h": "循环迭代",
+    "d": "在测试阶段反复运行模型，每次将上一轮输出的位姿和几何作为输入，重新注入图像编码作为锚点，模型基于新输入进行自修正"
    },
    {
-    "h": "调整",
-    "d": "每轮迭代重新注入图像编码作为锚点"
+    "h": "动态调整",
+    "d": "模型根据输入视图图结构的复杂度自动调整迭代次数，长序列或高半径视图图则增加迭代，简单场景则减少迭代以保持效率"
    }
   ],
   "proof": [
    {
     "h": "TDX",
-    "d": "在23个数据集上，LoopMap在平均精度上优于所有基线，精度差距随困难视图图和长序列增大"
+    "d": "在TDX基准上，LoopMap在所有阈值下均取得最佳相机精度，尤其在1025–2048帧长序列中，AUC@1比COLMAP高8.1，AUC@5高17.7"
    },
    {
     "h": "SLAM",
-    "d": "在SLAM任务中，LoopMap优于所有基线，且在1,025-2,048帧上仍优于COLMAP"
+    "d": "在SLAM任务中，未进行任何SLAM特定训练，LoopMap在全部九个基准中排名前二，平均排名1.56，优于Xtream（3.56）和AMB3R-SLAM（3.67）"
+   },
+   {
+    "h": "长序列重建",
+    "d": "在长序列重建中，LoopMap在视图图半径增长时精度提升明显，边际优势随难度增加而扩大，表明其对复杂结构具有更强适应性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "3D reconstruction is a fundamental computer vision task with many downstream applications, such as localization, view synthesis, navigation, interaction, and other embodied tasks. It estimates camera poses and scene geometry from a collection of ordered or unordered images. Improving reconstruction matters both as an end task and as a route towards more broadly useful spatial intelligence.",

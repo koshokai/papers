@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动画角色动作恢复",
-  "core": "通过在预测阶段引入体态排名损失，来恢复动画角色的体态差异",
-  "gain": "预测结果与真实结果相比，恢复的跳跃高度差异提高了51%，而未影响轮廓IoU",
+  "task": "恢复卡通角色的体态特异性运动",
+  "core": "通过解码真实与预测潜变量，发现潜变量在预测阶段已丢失体态差异，新增体态排名损失训练模型对角色从僵硬到弹性的排序能力，使体态差异恢复率从27%提升至51%",
+  "gain": "解码预测潜变量的跳跃高度差异恢复率为27%，远低于真实潜变量的100%，说明差异在解码前已严重丢失",
   "kind": "分析研究"
  },
  "about": {
@@ -79,35 +79,47 @@
  },
  "aid": "2612.08822",
  "story": {
-  "task": "动画角色动作恢复",
-  "what": "通过在预测阶段引入体态排名损失，来恢复动画角色的体态差异",
-  "claim": "作者认为预测阶段是恢复动画角色体态差异的关键环节",
-  "prior": "前人通常通过预测未来帧来恢复动画角色的动作，但未明确指出预测阶段如何处理体态差异",
-  "gap": "预测阶段的模型未能有效恢复动画角色的体态差异，导致预测结果与真实情况存在较大差距",
+  "task": "恢复卡通角色的体态特异性运动",
+  "what": "通过解码真实与预测潜变量，发现潜变量在预测阶段已丢失体态差异，新增体态排名损失训练模型对角色从僵硬到弹性的排序能力，使体态差异恢复率从27%提升至51%",
+  "claim": "作者认为体态特异性运动差异在预测阶段即被削弱，而非仅在解码阶段丢失",
+  "prior": "前人通过帧质量或可玩性评估模型性能，或探查潜变量中的物理量，但未追踪体态差异在模型各阶段的保留情况",
+  "gap": "现有方法无法判断体态差异在编码、预测或解码阶段何时丢失，且未验证差异是否在解码帧中得以保留",
   "kind": "分析研究",
-  "hook": "预测阶段的体态排名损失提高了动画角色的跳跃高度差异",
+  "hook": "体态差异在预测阶段就丢失",
   "how": [
    {
-    "h": "编码",
-    "d": "将帧映射到潜在状态"
+    "h": "编码帧",
+    "d": "帧编码器使用三个步进卷积和线性层，将输入帧映射到128维潜空间"
    },
    {
-    "h": "预测",
-    "d": "使用小卷积和时序网络处理上下文片段，然后平均化"
+    "h": "编码体态",
+    "d": "体态编码器处理多个历史动作片段，通过小卷积与时序网络提取帧及其差分特征，并对片段进行平均，得到角色体态编码"
    },
    {
-    "h": "解码",
-    "d": "将潜在状态转换为帧"
+    "h": "预测潜变量",
+    "d": "预测器基于动作输入和体态编码生成未来潜变量，但未保留体态差异，导致潜变量中体态差异提前衰减"
+   },
+   {
+    "h": "解码帧",
+    "d": "解码器仅在训练时接触真实潜变量，对预测潜变量进行解码，用于评估最终帧中体态差异的恢复程度"
    }
   ],
   "proof": [
    {
     "h": "ToonTwins",
-    "d": "预测结果与真实结果相比，恢复的跳跃高度差异提高了51%，而未影响轮廓IoU"
+    "d": "解码预测潜变量的跳跃高度差异恢复率为27%，远低于真实潜变量的100%，说明差异在解码前已严重丢失"
+   },
+   {
+    "h": "ToonTwins",
+    "d": "加入体态排名损失后，跳跃高度差异恢复率提升至51%，表明模型开始学习并保留体态特异性"
+   },
+   {
+    "h": "DeformingThings4D",
+    "d": "解码真实潜变量的体态差异恢复率为74.8%，而预测潜变量仅为19.3%，说明体态差异在预测阶段即被显著削弱"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video world models predict future frames from observed video and action inputs. They learn a latent representation of a scene and use it to predict how the scene changes. A good prediction, however, does not guarantee that the model keeps the properties of the objects it observes. This matters for animated characters, which appear in the game and animation video that world models predict. In animation, a character shows its body dynamics, such as weight and stiffness, through the way it moves, which animators call squash and stretch. For example, a soft body flattens on landing, while a stiff body keeps its shape. This response belongs to the body and not to the action, so two characters that look identical, which we call twins, can still move differently. The same jump command, for instance, lifts the bouncy twin higher than the stiff one (Fig. 1a). So a world model should keep these body-specific differences when it predicts future motion. Recent world models are judged by frame quality, agent scores or playability, and recent probing work examines which hidden physical quantities can be read from their latent states. However, the cited studies do not examine where a difference between look-alike bodies is lost along the encoder, the predictor and the decoder. They also do not test whether the difference survives in the decoded frames. In the latent world model we train on ToonTwins, the decoded predictions recover only 27% of the true jump-height difference between twins.",

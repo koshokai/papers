@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶行为评估",
-  "core": "COCA数据集，用于从视频中直接评估驾驶行为的质量",
-  "gain": "",
-  "kind": "数据集"
+  "task": "驾驶行为评估",
+  "core": "COCA数据集通过反事实干预生成多样驾驶场景，RELACS模型基于视觉观测直接预测驾驶质量，无需依赖特权信息或未来预测",
+  "gain": "在NAVSIM数据集上，RELACS在Drivable Area Compliance（DAC）指标上达到1.0",
+  "kind": "新方法"
  },
  "about": {
   "en": "Assessing the quality of driving behavior is a key capability for autonomous driving."
@@ -70,39 +70,47 @@
  },
  "aid": "2612.10382",
  "story": {
-  "task": "自动驾驶行为评估",
-  "what": "COCA数据集，用于从视频中直接评估驾驶行为的质量",
-  "claim": "作者认为，直接从视频中评估驾驶行为的质量是可行且有效的",
-  "prior": "前人通常依赖于模拟环境中的特权信息来设计奖励函数，而这些奖励函数在现实世界中不可用或噪声较大",
-  "gap": "前人方法在处理现实世界中的驾驶行为时存在不确定性与实际驾驶行为混淆的问题",
-  "kind": "数据集",
-  "hook": "直接从视频中评估驾驶行为的质量",
+  "task": "驾驶行为评估",
+  "what": "COCA数据集通过反事实干预生成多样驾驶场景，RELACS模型基于视觉观测直接预测驾驶质量，无需依赖特权信息或未来预测",
+  "claim": "作者认为驾驶行为的不确定性源于场景固有复杂性而非驾驶错误，真正危险的行为应与预测不确定性解耦",
+  "prior": "前人通过视频预测的不确定性来评估驾驶质量，假设专家行为更可预测，风险行为更不确定",
+  "gap": "视频预测模型将多模态未来或罕见场景的固有不确定性误判为驾驶错误，导致安全行为被错误标记为不良",
+  "kind": "新方法",
+  "hook": "不确定性≠驾驶错误",
   "how": [
    {
-    "h": "数据集构建",
-    "d": "构建了COCA数据集，包含可控干预的反事实驾驶场景"
+    "h": "构建反事实场景",
+    "d": "在CARLA中通过干预控制驾驶环境，生成包含专家操作与违规行为的反事实驾驶场景，覆盖广泛行为类型"
    },
    {
-    "h": "模型训练",
-    "d": "使用COCA训练了RELACS模型，该模型直接从视频中预测奖励信号"
+    "h": "设计状态价值函数",
+    "d": "提出基于前瞻状态价值的奖励建模方式，将驾驶质量与未来状态的可预测性解耦，避免混淆固有不确定性与驾驶错误"
    },
    {
-    "h": "数据筛选",
-    "d": "RELACS模型用于筛选高质量数据集，提高下游政策学习的效率"
+    "h": "训练奖励预测模型",
+    "d": "在COCA数据集上训练RELACS模型，使其从视觉输入中直接输出驾驶行为评分，不依赖未来轨迹或特权信息"
+   },
+   {
+    "h": "部署数据筛选机制",
+    "d": "将RELACS作为自动化工具，对原始数据集进行过滤，保留高分行为以提升下游策略训练的数据质量"
    }
   ],
   "proof": [
    {
-    "h": "NAVSIM DAC",
-    "d": "RELACS模型在低数据量下表现优于其他方法，仅使用一半数据即可达到峰值性能"
+    "h": "NAVSIM",
+    "d": "在NAVSIM数据集上，RELACS在Drivable Area Compliance（DAC）指标上达到1.0，优于基线模型，说明其能准确识别合规驾驶行为"
    },
    {
-    "h": "视频编码",
-    "d": "视频编码器在低数据量下表现优于基于图像的方法"
+    "h": "低数据场景",
+    "d": "在10%至50%数据量下，使用RELACS过滤的数据训练的策略优于InternVL和随机筛选，证明其在数据稀缺时提升训练效率"
+   },
+   {
+    "h": "视频编码器对比",
+    "d": "视频编码器在表2(b)中表现优于图像编码器，说明视觉时序信息对驾驶质量评估更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Autonomous driving requires a reliable understanding of whether a sequence of actions reflects good or bad driving, a notion commonly captured as a reward function. Such a signal plays a central role not only in providing feedback for policy learning but also in data-centric pipelines: selecting high-quality demonstrations for training, identifying valuable corner cases for testing, and filtering or ranking generated rollouts from physical simulations or world models. As driving datasets grow dramatically in scale and diversity, a scalable and generalizable measure of driving quality becomes essential.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分解",
-  "core": "ReasonX框架，利用MLLM进行相对内在比较，以GRPO奖励方式微调无监督图像分解模型",
-  "gain": "在IIW数据集上，ReasonX变体显著优于基线模型（9-25% WHDR改进），达到SOTA结果",
-  "kind": "分析研究"
+  "task": "内在图像分解",
+  "core": "ReasonX 利用多模态大语言模型作为感知裁判，通过点对点的内在属性比较，将这些相对比较作为GRPO奖励，对无标签真实世界图像上的基础分解模型进行微调，使其输出更符合人类感知逻辑",
+  "gain": "在IIW数据集上，ReasonX变体比基线模型在反照率估计的WHDR误差降低9-25%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose ReasonX, a novel framework that leverages a multimodal large language model (MLLM) as a perceptual judge providing relative intrinsic comparisons, and uses these comparisons as GRPO rewards for fine-tuning intrinsic decomposition models on unlabeled, in-the-wild images."
@@ -74,39 +74,43 @@
  },
  "aid": "2512.04222",
  "story": {
-  "task": "图像分解",
-  "what": "ReasonX框架，利用MLLM进行相对内在比较，以GRPO奖励方式微调无监督图像分解模型",
-  "claim": "作者认为MLLM的相对内在比较能有效提升图像分解模型的泛化能力",
-  "prior": "前人通常使用配对的合成数据集进行监督学习，但难以泛化到多样化的现实场景",
-  "gap": "前人方法依赖于配对的合成数据集，无法泛化到现实世界中的图像",
-  "kind": "分析研究",
-  "hook": "利用MLLM的相对内在比较进行无监督图像分解微调",
+  "task": "内在图像分解",
+  "what": "ReasonX 利用多模态大语言模型作为感知裁判，通过点对点的内在属性比较，将这些相对比较作为GRPO奖励，对无标签真实世界图像上的基础分解模型进行微调，使其输出更符合人类感知逻辑",
+  "claim": "作者认为，内在图像分解模型的泛化能力瓶颈并非来自模型结构，而是缺乏对物理世界中相对关系的感知一致性约束",
+  "prior": "前人依赖合成数据中的绝对标签进行监督，如使用Diffusion和Transformer模型在IIW、ETH3D等数据集上训练，依赖精确的地面真值进行像素级监督",
+  "gap": "合成数据在场景多样性上受限，且难以覆盖真实世界复杂光照和材质变化，导致模型在真实场景中泛化差；现有方法缺乏对内在属性间相对关系的显式建模与反馈",
+  "kind": "新方法",
+  "hook": "用语言模型判断相对关系，提升真实世界泛化",
   "how": [
    {
-    "h": "预训练模型",
-    "d": "训练一个预训练的内在模型，从RGB图像预测多个物理模态"
+    "h": "构建感知裁判",
+    "d": "训练多模态大语言模型（MLLM）对图像中不同点对的内在属性（如反照率、深度）进行相对比较，例如判断A点比B点更亮或更远"
    },
    {
-    "h": "MLLM裁判",
-    "d": "训练一个MLLM裁判，通过点对比较评估这些预测"
+    "h": "生成相对奖励",
+    "d": "将MLLM的点对比较结果转化为结构化奖励信号，用于指导GRPO优化过程，奖励模型输出在相对关系上与人类感知一致的预测"
    },
    {
-    "h": "GRPO奖励",
-    "d": "通过GRPO奖励机制，使裁判的相对评估与内在模型的输出分析关系一致"
+    "h": "微调基础模型",
+    "d": "在无标签真实图像上，通过GRPO算法迭代优化基础内在图像分解模型，使其预测结果在相对关系上与MLLM的判断保持一致"
    }
   ],
   "proof": [
    {
-    "h": "IIW albedo",
-    "d": "在IIW数据集上，ReasonX变体显著优于基线模型（9-25% WHDR改进），达到SOTA结果"
+    "h": "IIW",
+    "d": "在IIW数据集上，ReasonX变体比基线模型在反照率估计的WHDR误差降低9-25%，表明其在过曝和复杂光照下的鲁棒性显著提升"
    },
    {
-    "h": "ETH3D深度",
-    "d": "在ETH3D上，ReasonX变体深度精度提高46%，达到SOTA"
+    "h": "ETH3D",
+    "d": "在ETH3D数据集上，深度估计准确率提升达46%，说明模型在真实场景中对深度关系的感知能力得到增强"
+   },
+   {
+    "h": "OmniGen2",
+    "d": "与零样本方法相比，ReasonX在多个指标上达到最优，证明其在无需真实标签的情况下实现了更强的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recovering intrinsic scene properties such as albedo, surface normals, depth, and illumination from a single RGB image is a fundamental inverse problem in computer vision. Remarkable progress has been made on this task with the adoption of diffusion models and vision transformers as backbone architectures. Recent methods have demonstrated impressive capabilities in intrinsic scene understanding, achieving high-quality decompositions on complex indoor scenes, and enabling a variety of downstream applications such as relighting and material editing. These advances have been driven not only by sophisticated model architectures, but also by the development of large-scale training frameworks that leverage multiple heterogeneous datasets.",

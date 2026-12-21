@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操作场景预测",
-  "core": "RoboWorld4D，一种4D世界模型，能够在单个前馈过程中预测任意查询位置的精确3D场景运动",
-  "gain": "在LIBERO基准上成功率为96.1%，比Diffusion Transformer基线快20倍",
-  "kind": "分析研究"
+  "task": "场景预测",
+  "core": "RoboWorld4D在单次前馈中预测任意空间时间查询点的度量3D场景运动，通过分离场景编码与轨迹解码，聚焦于相互作用体的计算",
+  "gain": "在LIBERO上达到96.1%的成功率，显著优于扩散Transformer基线，证明了物理一致预测对动作决策的有效性",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce RoboWorld4D, a 4D world model that predicts metric 3D scene motion at arbitrary query locations in a single feed-forward pass."
@@ -75,35 +75,47 @@
  },
  "aid": "2612.23210",
  "story": {
-  "task": "机器人操作场景预测",
-  "what": "RoboWorld4D，一种4D世界模型，能够在单个前馈过程中预测任意查询位置的精确3D场景运动",
-  "claim": "作者认为，预测物理世界中物体和表面的运动是机器人操作的关键",
-  "prior": "现有模型要么计算整个观察场景的密集点，要么仅跟踪选定的关键点，如机器人抓手",
-  "gap": "前人做法无法捕捉物理世界中物体的内在共动性，且缺乏对交互场景中物体运动的建模",
-  "kind": "分析研究",
-  "hook": "实时预测物理场景并指导操作",
+  "task": "场景预测",
+  "what": "RoboWorld4D在单次前馈中预测任意空间时间查询点的度量3D场景运动，通过分离场景编码与轨迹解码，聚焦于相互作用体的计算",
+  "claim": "作者认为物理世界中相互作用的物体必须共享刚体运动，独立预测坐标会破坏表面刚性，导致不真实的形变",
+  "prior": "点基方法要么在静态背景上计算密集流场，要么仅跟踪机器人抓手等孤立点，无法建模交互场景的连贯运动；生成式视频模型计算开销大且缺乏3D度量精度",
+  "gap": "前人独立预测点坐标忽略了物体间刚体运动的耦合，导致预测结果出现表面拉伸、漂移等物理不一致现象，无法实现真实物理交互的建模",
+  "kind": "新方法",
+  "hook": "无掩码建模刚体运动，预测更真实",
   "how": [
    {
-    "h": "编码",
-    "d": "将视觉历史、执行动作和指令一次性编码"
+    "h": "场景编码",
+    "d": "输入两视角图像和机器人状态，联合编码视觉历史、执行动作与指令，构建统一的4D场景表示"
    },
    {
-    "h": "解码",
-    "d": "在任意时空查询位置解码精确3D轨迹"
+    "h": "轨迹解码",
+    "d": "在单次前馈中对任意查询位置输出3D轨迹，解码过程基于物理约束进行优化，避免全局密集计算"
+   },
+   {
+    "h": "RMC耦合",
+    "d": "估计点对之间的运动亲和性，通过可微注册将各点预测拉向共享的刚体运动，确保同一物体上点的运动一致性"
+   },
+   {
+    "h": "闭环策略",
+    "d": "将物理一致的3D轨迹作为显式目标流，引导闭合环动作策略，实现从预测到控制的直接映射"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在LIBERO基准上成功率为96.1%，比Diffusion Transformer基线快20倍"
+    "d": "在LIBERO上达到96.1%的成功率，显著优于扩散Transformer基线，证明了物理一致预测对动作决策的有效性"
    },
    {
     "h": "ManiSkill3",
-    "d": "在ManiSkill3基准上成功率为87.2%，比Diffusion Transformer基线快20倍"
+    "d": "在ManiSkill3上达到87.2%的成功率，验证了模型在复杂操作任务中的鲁棒性与泛化能力"
+   },
+   {
+    "h": "Franka实机",
+    "d": "在Franka臂上以10Hz实时运行，成功率达到基线的两倍以上，说明其在真实物理交互中具备高效性与准确性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robotic manipulation benefits significantly from predictive foresight: anticipating how a physical scene evolves under candidate actions provides structured geometric guidance that connects visual perception to action policies. In robotic manipulation, predicting how objects and surfaces will move in 3D space provides an explicit geometric guide for physical interactions.",

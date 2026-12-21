@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉令牌修剪",
-  "core": "MIGPruner框架，通过适应性视觉令牌修剪减少冗余，通过语义涌现增强修剪",
-  "gain": "保留32个视觉令牌后，平均性能保持96.1%，相比未修剪模型提高2.5个百分点",
-  "kind": "分析研究"
+  "task": "视觉令牌剪枝",
+  "core": "MIGPruner 在图像编码前根据边际信息增益动态划分视觉令牌为显著与非显著池，并根据残差增益停止机制自适应确定样本级令牌预算与池分配；在语言模型内部利用语义涌现增益结合跨层注意力增长与绝对注意力相关性",
+  "gain": "在32个令牌下保留96.1%的原始性能，优于基线方法1.1个百分点，说明在低令牌数下仍保持高语义保真度",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we propose MIGPruner, a training-free progressive visual token pruning framework guided by marginal information gain."
@@ -62,35 +62,47 @@
  },
  "aid": "2612.20431",
  "story": {
-  "task": "视觉令牌修剪",
-  "what": "MIGPruner框架，通过适应性视觉令牌修剪减少冗余，通过语义涌现增强修剪",
-  "claim": "作者认为MIGPruner解决了视觉冗余和语义涌现的双重问题",
-  "prior": "前人通常通过静态预算修剪视觉令牌，或在LLM内部进行任务感知修剪",
-  "gap": "静态预算无法适应视觉复杂度变化，而早期修剪可能丢弃任务相关的证据；内部修剪依赖于浅层注意力，当跨模态语义不足时效果不稳定",
-  "kind": "分析研究",
-  "hook": "适应性视觉令牌修剪，减少冗余并增强语义涌现",
+  "task": "视觉令牌剪枝",
+  "what": "MIGPruner 在图像编码前根据边际信息增益动态划分视觉令牌为显著与非显著池，并根据残差增益停止机制自适应确定样本级令牌预算与池分配；在语言模型内部利用语义涌现增益结合跨层注意力增长与绝对注意力相关性",
+  "claim": "作者认为视觉令牌的冗余性在不同图像和令牌组间是异构的，且任务相关的语义涌现需在充分的跨模态交互后才能被识别",
+  "prior": "前人通常在LLM前使用固定预算剪枝，或在浅层进行剪枝以节省计算，但这些方法无法适应视觉复杂度变化，且易因过早剪枝丢失关键证据或受位置偏置干扰",
+  "gap": "静态预算剪枝无法应对不同输入的视觉复杂度差异，早期剪枝可能误删任务相关证据，而浅层剪枝受跨模态语义不足和位置偏置影响，导致剪枝不可靠",
+  "kind": "新方法",
+  "hook": "动态预算，语义涌现驱动剪枝",
   "how": [
    {
-    "h": "VMIG",
-    "d": "将令牌分为关键和非关键池，通过联合考虑关键性和边际信息增益来评分，使用剩余增益停止来适应性地确定样本级令牌预算和池分配"
+    "h": "VMIG分区",
+    "d": "基于视觉令牌的边际信息增益，将令牌划分为显著池与非显著池，通过联合考虑显著性与相对于已选集合的边际信息增益，对候选令牌进行评分"
    },
    {
-    "h": "SEG",
-    "d": "结合跨层注意力增加和语义涌现层的绝对注意力相关性，实现任务感知修剪，减少位置偏见"
+    "h": "残差增益停止",
+    "d": "利用残差增益停止机制自适应决定每个样本的令牌预算和池分配，避免简单固定预算导致的过度或不足剪枝"
+   },
+   {
+    "h": "SEG剪枝",
+    "d": "在语义涌现层结合跨层注意力增长与绝对注意力相关性，评估令牌任务相关性，缓解位置偏置对注意力得分的影响"
+   },
+   {
+    "h": "深层再收缩",
+    "d": "将SEG阶段得到的保留令牌进一步在更深层进行收缩，无需额外重要性估计，实现更精细的语义保留"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-1.5-7B",
-    "d": "保留32个视觉令牌后，平均性能保持96.1%，相比未修剪模型提高2.5个百分点"
+    "h": "MME",
+    "d": "在32个令牌下保留96.1%的原始性能，优于基线方法1.1个百分点，说明在低令牌数下仍保持高语义保真度"
    },
    {
     "h": "TextVQA",
-    "d": "在32个令牌下，性能保留95.2%，相比未修剪模型提高2.5个百分点"
+    "d": "在160个令牌下性能保留95.2%，在高分辨率输入上表现显著提升，验证了对复杂输入的适应能力"
+   },
+   {
+    "h": "LLaVA-1.5-7B",
+    "d": "仅保留32个令牌时仍保持96.1%原始性能，且相比基线在压缩设置下平均性能最优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) have achieved strong performance across visual question answering and document understanding by jointly processing textual instructions with hundreds or thousands of visual tokens. Although dense visual sequences preserve fine-grained evidence, they substantially increase prefill latency, attention computation, and KV-cache memory. Visual token pruning has therefore emerged as a practical solution for efficient MLLM inference.",

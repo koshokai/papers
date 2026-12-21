@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D场景理解",
-  "core": "URGT，将单张高分辨率图像分割成多个区域，通过联合处理这些区域来预测高分辨率深度和表面法线",
-  "gain": "AbsRel从0.0582降低到0.0291，RMSE从2.17降低到1.31",
-  "kind": "分析研究"
+  "task": "单图高分辨率几何估计",
+  "core": "URGT将单张高分辨率图像划分为多个补丁，引入预训练模型的粗略深度和法线先验，通过统一的多补丁Transformer架构联合预测精细的深度与法线图",
+  "gain": "AbsRel从0.0582降至0.0291，RMSE从2.17降至1.31，平均角误差从23.36度降到18.27度",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this challenge, we propose the Ultra Resolution Geometry Transformer (URGT), which adapts the Visual Geometry Grounded Transformer (VGGT) into a unified multi-patch transformer for monocular high-resolution depth–normal estimation."
@@ -79,35 +79,43 @@
  },
  "aid": "2603.03026",
  "story": {
-  "task": "3D场景理解",
-  "what": "URGT，将单张高分辨率图像分割成多个区域，通过联合处理这些区域来预测高分辨率深度和表面法线",
-  "claim": "作者认为高分辨率的深度和表面法线预测是可能的且有效的",
-  "prior": "现有方法通常只能处理低分辨率图像，且难以同时保持局部细节和全局一致性",
-  "gap": "现有方法难以在单张高分辨率图像上同时预测精细的局部细节和全局一致性，导致预测结果粗糙",
-  "kind": "分析研究",
-  "hook": "从单张高分辨率图像中预测高分辨率深度和表面法线",
+  "task": "单图高分辨率几何估计",
+  "what": "URGT将单张高分辨率图像划分为多个补丁，引入预训练模型的粗略深度和法线先验，通过统一的多补丁Transformer架构联合预测精细的深度与法线图",
+  "claim": "作者认为真正的几何一致性瓶颈在于补丁间的协同缺失，而非分辨率本身，联合预测的关键在于跨补丁的全局信息传播",
+  "prior": "前人使用PatchRefiner等方法进行补丁迭代优化，各补丁独立处理导致边界不一致；现有高分辨率方法多仅预测深度，难以实现深度与法线的联合估计",
+  "gap": "前人方法因补丁间缺乏协同导致边界不连贯，且难以同时完成深度与法线的联合高分辨率预测，限制了全局几何一致性",
+  "kind": "新方法",
+  "hook": "跨补丁注意力让单图几何更连贯",
   "how": [
    {
-    "h": "分割",
-    "d": "将图像分割成多个小区域"
+    "h": "图像分块",
+    "d": "将单张高分辨率图像划分为多个补丁，每个补丁作为独立处理单元，输入包含粗略的深度和法线先验"
    },
    {
-    "h": "预训练",
-    "d": "使用预训练模型提供粗略的深度和法线信息"
+    "h": "跨补丁注意力",
+    "d": "在统一的Transformer 骨干网络中引入跨补丁注意力机制，使不同补丁之间能够共享信息，实现长距离几何推理和一致性约束"
    },
    {
-    "h": "联合处理",
-    "d": "在单次前向传播中同时处理所有区域，预测精细的几何输出"
+    "h": "GridMix采样",
+    "d": "训练过程中随机概率性采样网格配置，增强补丁间的一致性与模型的泛化能力"
    }
   ],
   "proof": [
    {
     "h": "UnrealStereo4K",
-    "d": "AbsRel从0.0582降低到0.0291，RMSE从2.17降低到1.31，降低mean angular error从23.36deg到18.27deg"
+    "d": "AbsRel从0.0582降至0.0291，RMSE从2.17降至1.31，平均角误差从23.36度降到18.27度，表明深度与法线联合估计精度显著提升"
+   },
+   {
+    "h": "Booster",
+    "d": "在Booster数据集上达到0.0248的AbsRel，优于现有方法，说明模型在零样本和跨域场景下具备强泛化能力"
+   },
+   {
+    "h": "Consistency Error",
+    "d": "一致性误差降至0.0415，边界更平滑，深度边缘更清晰，证明跨补丁信息传播有效改善了几何连续性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "High-resolution prediction of depth maps and surface normals is crucial for modern 3D scene understanding, yet remains fundamentally challenging. Depth maps capture the global spatial layout of a scene, while surface normals encode fine-grained surface orientations; together, these complementary cues support a wide range of downstream tasks such as 3D reconstruction and scene segmentation. However, producing high-resolution geometry requires simultaneously preserving sharp object boundaries and thin structures while maintaining globally consistent depth and normal fields across the image. In practice, most recent joint depth–normal estimation models operate at relatively low input resolutions due to memory and computational constraints, which limits their ability to recover fine-scale details and leads to noticeable degradation when applied to high-resolution imagery.",

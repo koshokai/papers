@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉Transformer特征空间任务诱",
-  "core": "新的度量方法，用于评估视觉Transformer特征空间中的任务相关性",
-  "gain": "在224分辨率下，SPN的预测结果比ToMe方法的得分低25-35%",
-  "kind": "分析研究"
+  "task": "任务诱导的黎曼度量",
+  "core": "基于任务解码器雅可比矩阵的拉回黎曼度量，通过低秩近似和谱网络学习任务敏感方向，并将其蒸馏为轻量级的置信头",
+  "gain": "在DINOv2 CLS上，置信头达到Spearman ρ=0.998，接近由雅可比导出的目标值",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that whether a low-rank approximation of this metric can be learned depends on the model-decoder pair, and we characterize this with a matrix-free diagnostic kappa_cap(r) computable with a low number of Jacobian-vector products."
@@ -71,39 +71,47 @@
  },
  "aid": "2609.27988",
  "story": {
-  "task": "视觉Transformer特征空间任务诱",
-  "what": "新的度量方法，用于评估视觉Transformer特征空间中的任务相关性",
-  "claim": "作者认为学习任务敏感的方向比学习更好的特征更重要",
-  "prior": "传统方法依赖于欧几里得距离来评估特征相似性，而忽略了下游任务集中在特征空间中的低维子流形",
-  "gap": "传统方法使用欧几里得距离忽略了特征空间中不同方向的重要性差异，而任务敏感的方向在不同特征之间可能有显著差异",
-  "kind": "分析研究",
-  "hook": "学习任务敏感的方向比学习更好的特征更重要",
+  "task": "任务诱导的黎曼度量",
+  "what": "基于任务解码器雅可比矩阵的拉回黎曼度量，通过低秩近似和谱网络学习任务敏感方向，并将其蒸馏为轻量级的置信头",
+  "claim": "作者认为下游任务的敏感性并非均匀分布于特征空间，而是集中在少数特定方向上，这些方向才是决定相似性的关键",
+  "prior": "前人普遍使用欧氏距离衡量ViT特征相似性，假设所有方向同等重要，忽略了任务对特定方向的敏感性",
+  "gap": "欧氏距离无法捕捉任务敏感方向的非均匀性，且直接计算拉回度量需要存储海量标量，导致计算不可行",
+  "kind": "新方法",
+  "hook": "任务敏感方向比特征本身更重要",
   "how": [
    {
-    "h": "初始化",
-    "d": "定义了kappa_cap(r)作为衡量任务敏感度的因子"
+    "h": "诊断结构",
+    "d": "引入单个标量诊断κ_cap(r)，衡量任务解码器前r个奇异方向所捕获的敏感性比例，可矩阵-free计算"
    },
    {
-    "h": "训练SPN",
-    "d": "使用随机幂迭代找到任务敏感的方向，训练SPN进行预测"
+    "h": "谱网络训练",
+    "d": "在雅可比转置矩阵J^TJ上使用随机幂迭代寻找主导方向，训练谱拉回网络SPN预测低秩度量因子"
    },
    {
-    "h": "蒸馏",
-    "d": "将SPN的预测结果蒸馏成一个310K参数的头"
+    "h": "蒸馏头生成",
+    "d": "将SPN输出的每token信号蒸馏为约31万参数的置信头，仅依赖特征输入，无需存储雅可比矩阵"
+   },
+   {
+    "h": "VAE重构",
+    "d": "当原始谱结构过于丰富无法用低秩近似时，对解码器添加VAE瓶颈，重构潜在空间使度量方法可应用"
    }
   ],
   "proof": [
    {
-    "h": "SILog",
-    "d": "在224分辨率下，SPN的预测结果比ToMe方法的得分低25-35%"
+    "h": "DINOv2 CLS",
+    "d": "在DINOv2 CLS上，置信头达到Spearman ρ=0.998，接近由雅可比导出的目标值，说明其能精准建模任务敏感性"
    },
    {
-    "h": "SILog",
-    "d": "在高分辨率下，SPN的预测结果比ToMe方法的得分低25-35%"
+    "h": "DPT深度剪枝",
+    "d": "几何token剪枝在激进剪枝比下比ToMe提升25%相对性能，证明任务敏感方向可被有效识别并利用"
+   },
+   {
+    "h": "SILog(×100)",
+    "d": "在多个剪枝比下，重要性头均优于ToMe，相对降低25–35%，验证了方向敏感性建模的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision Transformer (1, 2) feature representations are commonly compared using Euclidean distance or cosine similarity. This is convenient, but it assumes that all directions in feature space are equally relevant. Downstream decoders rarely behave this way. A change in a ViT feature may strongly affect a depth map, a class embedding, or a camera-pose estimate in some directions, while changes of similar Euclidean size in other directions may have almost no effect. Thus, the similarity that matters for a task is not simply “are these features close?”, but rather “do these features induce similar task outputs?”",

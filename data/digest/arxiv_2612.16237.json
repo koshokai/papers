@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文档光学字符识别",
-  "core": "WordPin模型将文档OCR生成的文本转录回原始图像中的位置",
-  "gain": "99%的单词准确率，比直接提示VLM快320倍",
-  "kind": "分析研究"
+  "task": "文档词位置恢复",
+  "core": "WordPin 基于文本查询定位，将每个词作为查询在页面上定位自身框，通过局部上下文、页面邻接传播和邻接引导分配三步打破重复词的定位冲突",
+  "gain": "在五个文档领域上达到98.2%的词准确率，重复词准确率与单次词仅差0.5个百分点，说明重复词定位能力接近非重复词",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present WordPin, a single VLM-agnostic model that grounds a whole page in one forward pass and breaks these ties by exploiting each word’s surrounding context at three widening scopes."
@@ -77,35 +77,43 @@
  },
  "aid": "2612.16237",
  "story": {
-  "task": "文档光学字符识别",
-  "what": "WordPin模型将文档OCR生成的文本转录回原始图像中的位置",
-  "claim": "作者认为WordPin模型能够准确地恢复文档中每个单词的位置",
-  "prior": "前人通常通过VLM-OCR系统生成阅读有序的文本转录，但未保留单词的位置",
-  "gap": "由于文档中存在重复单词和相同的单词具有相同的文本和笔画，因此在文本查询定位中存在重复问题",
-  "kind": "分析研究",
-  "hook": "单模型即可恢复文档中每个单词的位置",
+  "task": "文档词位置恢复",
+  "what": "WordPin 基于文本查询定位，将每个词作为查询在页面上定位自身框，通过局部上下文、页面邻接传播和邻接引导分配三步打破重复词的定位冲突",
+  "claim": "作者认为重复词因文本和字形相同导致定位难以区分，真正的关键在于利用词的周围上下文信息来区分其位置",
+  "prior": "前人通过直接提示VLM生成词框，或依赖布局模型预测顺序，但这些方法在重复词上表现差，且效率低",
+  "gap": "重复词因文本和字形一致导致定位得分高度重叠，传统方法无法有效区分，因此缺乏对上下文依赖的建模来解决重复词的定位冲突",
+  "kind": "新方法",
+  "hook": "重复词靠上下文破局",
   "how": [
    {
     "h": "局部上下文",
-    "d": "每个查询吸收其转录邻近词的信息"
+    "d": "每个词查询其在文本序列中的邻近词，通过局部上下文吸收相邻词信息，增强词自身与周围内容的关联性"
    },
    {
-    "h": "阅读顺序传播",
-    "d": "通过学习的阅读顺序图传播相邻词之间的位置"
+    "h": "邻接传播",
+    "d": "沿学习到的阅读顺序图，通过页面邻接走（PAW）在邻近词间传播置信度，使相邻词的定位相互支持，形成连贯布局"
    },
    {
-    "h": "邻域指导分配",
-    "d": "通过偏好一对一的分配，使连续词落在相邻框中"
+    "h": "邻接引导分配",
+    "d": "在最终分配中，采用训练-free的邻接引导分配（AGA），优先选择连续词落在相邻框的一对一匹配，避免重复词混淆"
    }
   ],
   "proof": [
    {
-    "h": "Gemini-3.1-Pro",
-    "d": "99%的单词准确率，比直接提示VLM快320倍"
+    "h": "五域基准",
+    "d": "在五个文档领域上达到98.2%的词准确率，重复词准确率与单次词仅差0.5个百分点，说明重复词定位能力接近非重复词"
+   },
+   {
+    "h": "LayoutReader对比",
+    "d": "LayoutReader在相同任务上准确率仅为89.1%和84.6%，明显低于WordPin的99%，说明上下文建模对定位提升关键"
+   },
+   {
+    "h": "强VLM提示对比",
+    "d": "Gemini-3.1-Pro和GPT-5.6-Sol在单个词上准确率分别仅为83.3%和54.5%，而WordPin达到99%，说明上下文辅助显著提升定位能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "VLM-based OCR systems (VLM-OCR) have become the leading approach to reading documents. Such a system transcribes a page image into a complete, reading-ordered transcript robust to varied fonts, degradation, and complex layouts. Because it treats OCR as text generation, the transcript records what the page contains but not where each word lies. Yet many applications require those locations, whether to verify an amount against the pixels of a receipt, redact a name in a contract, or highlight the evidence behind a retrieved answer. Recovering them means placing every word back on the page from the image and transcript alone (Figure 1).",

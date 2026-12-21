@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "视觉语言模型对象标注",
-  "core": "历史头，一种注意力机制，用于阅读先前生成的边界框，避免重复标注",
-  "gain": "非终止输出从25%降低到2%，F1分数提高",
+  "task": "避免重复物体的视觉语言建模",
+  "core": "历史注意力头读取已生成的边界框，降低定位头对已覆盖图像区域的注意力，从而避免重复生成相同物体",
+  "gain": "非终止输出从25%降至2%，说明历史头有效抑制了重复生成",
   "kind": "分析研究"
  },
  "about": {
@@ -62,35 +62,43 @@
  },
  "aid": "2612.25911",
  "story": {
-  "task": "视觉语言模型对象标注",
-  "what": "历史头，一种注意力机制，用于阅读先前生成的边界框，避免重复标注",
-  "claim": "作者认为历史头通过阅读先前生成的边界框，避免重复标注对象",
-  "prior": "VLMs 通过写边界框来标注对象，但没有明确的步骤来去除重复",
-  "gap": "VLMs 有时会重复标注同一个对象，历史头通过阅读先前生成的边界框来避免这种情况",
+  "task": "避免重复物体的视觉语言建模",
+  "what": "历史注意力头读取已生成的边界框，降低定位头对已覆盖图像区域的注意力，从而避免重复生成相同物体",
+  "claim": "作者认为模型避免重复物体的关键机制并非来自图像输入，而是依赖自身输出中的已生成边界框信息",
+  "prior": "前人通过非极大值抑制或集合预测显式处理重复物体，但未发现模型内部如何记录已生成物体的位置",
+  "gap": "前人方法缺乏对模型内部如何避免重复物体的机制解释，且未识别出模型自身输出在去重中的作用",
   "kind": "分析研究",
-  "hook": "历史头避免重复标注",
+  "hook": "生成框即记忆，去重靠自己",
   "how": [
    {
-    "h": "初始化",
-    "d": "模型启动时，历史头不参与阅读任何边界框"
+    "h": "读取生成框",
+    "d": "在每次生成新边界框前，历史注意力头读取所有已生成的边界框文本内容，提取其指向的图像区域"
    },
    {
-    "h": "生成边界框",
-    "d": "模型生成边界框时，历史头阅读所有先前生成的边界框"
+    "h": "抑制定位注意力",
+    "d": "历史注意力头将这些区域的注意力权重传递给定位头，降低其对已覆盖区域的响应强度"
    },
    {
-    "h": "抑制注意力",
-    "d": "历史头降低边界框指向区域的注意力"
+    "h": "形成记忆机制",
+    "d": "生成的边界框同时作为输出和模型内部记忆，记录已访问的图像区域，实现动态去重"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-2B",
-    "d": "非终止输出从25%降低到2%，F1分数提高"
+    "d": "非终止输出从25%降至2%，说明历史头有效抑制了重复生成"
+   },
+   {
+    "h": "InternVL3.5-2B",
+    "d": "非终止输出从8%降至1%，验证了历史头在去重中的关键作用"
+   },
+   {
+    "h": "F1指标",
+    "d": "两个模型的F1分数提升，表明去重机制提高了整体定位准确率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent vision-language models (VLMs) perform visual grounding by writing a bounding box for every object of a given category, one box at a time, as part of the language model’s output. Yet VLMs make more errors when an image contains several objects. They may write a box for the same object twice, and they sometimes fail to stop and keep writing the same box. Conventional object detectors handle duplicates explicitly, through non-maximum suppression or set prediction. VLMs have no such explicit step, and what keeps them from writing duplicate boxes is unknown.",

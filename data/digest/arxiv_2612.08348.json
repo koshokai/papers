@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "人类动作生成",
-  "core": "RoomActor，一种从单张照片和指令生成符合场景的动作的模型",
-  "gain": "在HM3D数据集上，模型在零样本设置下达到75%的成功率，耗时0.12秒/动作",
-  "kind": "分析研究"
+  "task": "从单张照片和句子生成符合指令的人体运动",
+  "core": "RoomActor 利用验证过的视频生成片段作为训练数据，从单张照片和句子中生成符合指令的人体运动，将场景建模为高度图和目标区域",
+  "gain": "在HM3D数据集上实现75%零样本成功率，推理速度为0.12秒每动作，且在目标区域引导下",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present RoomActor, a motion model that generates instruction-following human motion in a room from a single photograph without motion-capture training."
@@ -75,39 +75,47 @@
  },
  "aid": "2612.08348",
  "story": {
-  "task": "人类动作生成",
-  "what": "RoomActor，一种从单张照片和指令生成符合场景的动作的模型",
-  "claim": "作者认为视频生成器的输出可以作为训练场景感知动作模型的替代方案",
-  "prior": "使用运动捕捉数据训练场景感知动作模型",
-  "gap": "前人方法在新场景下的泛化能力较差",
-  "kind": "分析研究",
-  "hook": "从单张照片生成符合指令的场景动作",
+  "task": "从单张照片和句子生成符合指令的人体运动",
+  "what": "RoomActor 利用验证过的视频生成片段作为训练数据，从单张照片和句子中生成符合指令的人体运动，将场景建模为高度图和目标区域",
+  "claim": "作者认为，视频生成的运动在经过几何验证后可替代运动捕捉数据，成为训练场景感知运动模型的有效监督信号",
+  "prior": "前人依赖运动捕捉数据训练，需在测试时进行房间扫描，且泛化能力差；视频生成器虽能处理多样场景，但输出缺乏明确的度量3D几何且常不遵循指令",
+  "gap": "运动捕捉数据获取困难、成本高且环境泛化差，而视频生成器虽具备场景适应性，但其输出缺乏几何一致性与指令遵循性，无法直接用于训练",
+  "kind": "新方法",
+  "hook": "用视频生成替代运动捕捉，泛化更强",
   "how": [
    {
-    "h": "重建",
-    "d": "将视频片段在三维空间中重建，并验证其是否符合指令"
+    "h": "构建反事实数据",
+    "d": "对同一照片输入多个指令，生成对应视频片段，通过重建和验证判断是否达成目标，仅保留成功完成指令的片段用于训练"
    },
    {
-    "h": "选择",
-    "d": "保留能够完成指令的视频片段"
+    "h": "重建度量3D几何",
+    "d": "利用点云和DINOv2特征，将每个视频片段在统一的度量坐标系下重建，确保场景与人体姿态的几何一致性"
    },
    {
-    "h": "训练",
-    "d": "使用验证过的片段训练场景感知动作模型"
+    "h": "建模场景与目标",
+    "d": "将房间表示为高度图，目标区域作为运动约束，输入模型中作为场景条件，指导人体运动的物理合理性"
+   },
+   {
+    "h": "训练运动模型",
+    "d": "基于验证后的视频片段训练场景感知运动模型，输出人体关节在度量3D空间中的姿态序列，实现指令遵循与环境交互"
    }
   ],
   "proof": [
    {
     "h": "HM3D",
-    "d": "在HM3D数据集上，模型在零样本设置下达到75%的成功率，耗时0.12秒/动作"
+    "d": "在HM3D数据集上实现75%零样本成功率，推理速度为0.12秒每动作，且在目标区域引导下，碰撞和穿入减少24.9%和20.5%"
    },
    {
     "h": "ScanNet",
-    "d": "在ScanNet测试场景上，模型与基于运动捕捉的数据集的方法相比表现相当，最高成功率74%"
+    "d": "在官方HUMANISE测试场景中，成功率与两个基于扫描数据的运动捕捉方法相当（74% vs 70%和75%），在未见房间中，其成功率维持在40%至61%，而传统方法降至最多13%"
+   },
+   {
+    "h": "pipeline",
+    "d": "在管道设置中，引入目标区域显著降低穿入、碰撞、脚滑和FID，但多指令输入虽提升ScanNet oracle SR 2.5至4.2点，却使未见房间SR下降2.8点"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Scene-aware human motion generation aims to synthesize human actions that follow text instructions while respecting the surrounding environment. For example, “sit on the chair” may require approaching the intended chair, avoiding obstacles, and assuming a physically plausible seated pose. This capability is particularly relevant to augmented reality (AR), where virtual humans can interact with a user’s real-world environment rather than a predefined virtual scene. Such interactions require physically grounded motion responsive to user instructions."

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频世界模型",
-  "core": "WorldCache 提出了一种感知约束的动力学缓存框架，用于加速基于扩散变换器的视频世界模型",
-  "gain": "在2B参数规模下，WorldCache实现了2.3倍的加速，同时保持了99.4%的基准质量",
-  "kind": "分析研究"
+  "task": "视频世界模型推理加速",
+  "core": "WorldCache通过感知约束的动态缓存机制，在扩散变换器推理中根据运动和显著性自适应决定是否复用中间特征，从而实现高效且运动一致的特征复用",
+  "gain": "在2B参数模型上实现2.3倍推理加速，整体质量保留达99.4%，显著优于DiCache和FasterCache",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose WorldCache, a Perception-Constrained Dynamical Caching framework that improves both when and how to reuse features."
@@ -99,35 +99,43 @@
  },
  "aid": "2603.22286",
  "story": {
-  "task": "视频世界模型",
-  "what": "WorldCache 提出了一种感知约束的动力学缓存框架，用于加速基于扩散变换器的视频世界模型",
-  "claim": "作者认为，WorldCache 解决了现有缓存方法在动态场景中的问题，通过感知约束和动态逼近，实现了更一致的特征重用",
-  "prior": "现有方法通常假设缓存特征为静态快照，当全局漂移较小的情况下重用缓存特征",
-  "gap": "当场景存在显著运动和显著交互时，现有方法会导致鬼影、模糊和运动不一致",
-  "kind": "分析研究",
-  "hook": "感知约束下的动态缓存加速视频世界模型",
+  "task": "视频世界模型推理加速",
+  "what": "WorldCache通过感知约束的动态缓存机制，在扩散变换器推理中根据运动和显著性自适应决定是否复用中间特征，从而实现高效且运动一致的特征复用",
+  "claim": "作者认为，现有缓存方法将特征复用视为静态快照，忽略了动态场景中显著物体的运动变化，导致感知失真和轨迹不一致",
+  "prior": "前人方法如DiCache和FasterCache依赖零阶保持假设，即在全局漂移较小时直接复用缓存特征，未考虑运动变化和显著性差异",
+  "gap": "零阶保持假设在动态场景中失效，导致背景静态掩盖前景变化，且所有空间位置被等权重处理，忽视了关键实体（如人物、手部）的感知误差主导作用",
+  "kind": "新方法",
+  "hook": "动态感知，而非静态复用",
   "how": [
    {
-    "h": "阈值适应",
-    "d": "引入运动适应的阈值，根据场景的运动强度调整阈值"
+    "h": "运动感知阈值",
+    "d": "引入运动自适应阈值，根据局部运动强度动态调整复用条件，当运动显著时降低复用概率，避免鬼影和模糊"
    },
    {
-    "h": "权重估计",
-    "d": "引入基于注意力权重的漂移估计，以更准确地评估漂移"
+    "h": "显著性加权漂移估计",
+    "d": "对每个像素位置计算感知显著性，结合动态漂移估计，优先检测高显著性区域的误差，提升关键物体的生成一致性"
    },
    {
-    "h": "融合与变形",
-    "d": "使用融合和变形技术进行最优逼近，以减少漂移带来的影响"
+    "h": "最优插值融合",
+    "d": "采用混合与形变操作对缓存特征与当前输入进行最优逼近，通过空间重映射补偿运动失配，增强视觉连贯性"
+   },
+   {
+    "h": "相位感知调度",
+    "d": "在扩散去噪的各阶段动态调整缓存策略，根据去噪阶段特性进行阈值和融合权重的时序调度，提升整体稳定性"
    }
   ],
   "proof": [
    {
     "h": "Cosmos-Predict2.5-2B",
-    "d": "在2B参数规模下，WorldCache实现了2.3倍的加速，同时保持了99.4%的基准质量"
+    "d": "在2B参数模型上实现2.3倍推理加速，整体质量保留达99.4%，显著优于DiCache和FasterCache，证明动态复用有效抑制了运动失真"
+   },
+   {
+    "h": "PAI-Bench",
+    "d": "在多领域和质量维度上保持与基线相近的性能，验证了方法在复杂动态场景下的稳定性和感知一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "World models predict future visual states that are physically consistent and useful for downstream decision-making, enabling agents to plan and act within simulated environments. Large-scale Diffusion Transformers (DiTs) have become the dominant backbone for such models, because spatio-temporal attention over latent tokens captures the long-range dependencies central to world consistency (e.g., object permanence and causal motion). However, this expressiveness comes at a steep computational cost: world-model rollouts require many frames, and each frame is produced by sequentially invoking deep transformer blocks across dozens of denoising steps. The resulting latency is the primary obstacle to interactive world simulation and closed-loop deployment.",

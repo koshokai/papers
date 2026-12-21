@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像描述和视觉问答",
-  "core": "VEAttack 针对大型视觉语言模型视觉编码器的灰盒攻击方法",
-  "gain": "平均CIDEr得分降低94.5%，ε=4/255",
-  "kind": "分析研究"
+  "task": "视觉编码器攻击",
+  "core": "VEAttack 仅针对视觉编码器进行攻击，通过扰动图像块token而非分类token，最小化干净与扰动视觉特征之间的余弦相似度，将任务依赖和标签依赖降至最低",
+  "gain": "在COCO数据集上，图像描述任务的平均CIDEr分数下降94.5%，表明攻击严重破坏了视觉-语言对齐能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "To achieve practical attacking, this paper aims at efficient and transferable untargeted attacks under limited perturbation sizes."
@@ -66,39 +66,43 @@
  },
  "aid": "2505.17440",
  "story": {
-  "task": "图像描述和视觉问答",
-  "what": "VEAttack 针对大型视觉语言模型视觉编码器的灰盒攻击方法",
-  "claim": "作者认为视觉编码器是攻击大型视觉语言模型的关键部分",
-  "prior": "白盒攻击针对特定任务优化扰动，黑盒攻击使用代理视觉编码器进行大规模扰动",
-  "gap": "视觉编码器的扰动可以导致下游任务的性能大幅下降",
-  "kind": "分析研究",
-  "hook": "仅攻击视觉编码器的高效攻击",
+  "task": "视觉编码器攻击",
+  "what": "VEAttack 仅针对视觉编码器进行攻击，通过扰动图像块token而非分类token，最小化干净与扰动视觉特征之间的余弦相似度，将任务依赖和标签依赖降至最低",
+  "claim": "作者认为视觉编码器的特征对下游任务的输出具有决定性影响，且其内部特征对扰动的敏感性足以支撑跨任务的泛化攻击，无需依赖下游任务标签或模型梯度",
+  "prior": "白盒攻击需特定任务标签和梯度，成本随任务数量线性增长；黑盒攻击依赖代理模型，需要大扰动和复杂转移策略",
+  "gap": "白盒攻击因任务特定性无法跨任务迁移，黑盒攻击扰动过大且转移效率低，现有方法无法在小扰动下实现高效且通用的攻击",
+  "kind": "新方法",
+  "hook": "攻击编码器，不碰语言模型",
   "how": [
    {
-    "h": "扰动像素",
-    "d": "扰动视觉特征，而不访问后续模型、任务或标签"
+    "h": "定位攻击目标",
+    "d": "将攻击目标从分类token转向图像块token，聚焦视觉编码器内部的视觉特征表示，避免与下游语言模型耦合"
    },
    {
-    "h": "计算效率",
-    "d": "显著减少计算开销"
+    "h": "构建损失函数",
+    "d": "设计损失函数最小化干净与扰动视觉特征之间的余弦相似度，不依赖下游任务标签或模型输出"
    },
    {
-    "h": "任务无关",
-    "d": "消除任务和标签依赖"
+    "h": "执行扰动优化",
+    "d": "在灰盒设置下，仅通过视觉编码器的前向传播和梯度信息，迭代优化图像块token的扰动，保持扰动幅度在epsilon=4/255以内"
    }
   ],
   "proof": [
    {
-    "h": "图像描述",
-    "d": "平均CIDEr得分降低94.5%，ε=4/255"
+    "h": "COCO",
+    "d": "在COCO数据集上，图像描述任务的平均CIDEr分数下降94.5%，表明攻击严重破坏了视觉-语言对齐能力"
    },
    {
-    "h": "视觉问答",
-    "d": "平均准确率降低75.7%，ε=4/255"
+    "h": "TextVQA",
+    "d": "在TextVQA数据集上，视觉问答任务的准确率下降75.7%，验证了攻击在不同下游任务中的有效性"
+   },
+   {
+    "h": "FARE",
+    "d": "攻击基于CLIP的FARE模型，性能下降58.5%，说明视觉编码器的脆弱性在具体架构中具有可迁移性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (LVLMs) have revolutionized multimodal AI by unifying pre-trained vision encoders with large language models (LLMs), enabling seamless integration of visual and textual understanding for tasks including visual question answering, image captioning, etc. However, their reliance on vision inputs inherits adversarial vulnerabilities well studied in computer vision, where imperceptible perturbations can mislead model predictions. As LVLMs increasingly deploy in real-world systems, their robustness against such attacks becomes critical, especially since adversarial perturbations to vision inputs can propagate through cross-modal alignment, causing catastrophic failures in downstream text generation.",

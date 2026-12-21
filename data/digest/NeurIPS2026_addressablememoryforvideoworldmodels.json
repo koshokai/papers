@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉持久性",
-  "core": "WorldTrace框架，保持压缩记忆的同时保持可访问性",
-  "gain": "平均DINOv2召回相似性提高32.6%，在相同缓存预算下超过滑动窗口",
-  "kind": "分析研究"
+  "task": "视频世界模型中的视觉持久性",
+  "core": "WorldTrace提出了一种无需训练的内存框架，为压缩后的记忆分配独特的虚拟位置，使模型能在长时程下可靠地访问和检索历史内容",
+  "gain": "在LoopBench上，WorldTrace平均DINOv2召回相似度比滑动窗口方法提升32.6%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study visual persistence in interactive video world models."
@@ -67,35 +67,39 @@
  },
  "aid": "2608.07408",
  "story": {
-  "task": "视觉持久性",
-  "what": "WorldTrace框架，保持压缩记忆的同时保持可访问性",
-  "claim": "作者认为，视觉持久性是视频世界模型的关键瓶颈",
-  "prior": "模型依赖于RoPE旋转位置嵌入来查询超出训练范围的相对距离，导致注意力检索失效",
-  "gap": "前人方法无法可靠地检索存储在KV缓存中的内容，因为RoPE旋转位置嵌入的偏移量可能超出训练范围",
-  "kind": "分析研究",
-  "hook": "保持压缩记忆的同时保持可访问性",
+  "task": "视频世界模型中的视觉持久性",
+  "what": "WorldTrace提出了一种无需训练的内存框架，为压缩后的记忆分配独特的虚拟位置，使模型能在长时程下可靠地访问和检索历史内容",
+  "claim": "作者认为视觉持久性的瓶颈不在于是否存储过去内容，而在于记忆是否仍可被地址化访问，且压缩过程会因位置相位不匹配导致检索失效",
+  "prior": "前人通过简单压缩KV缓存来节省空间，使用滑动窗口或固定长度缓存，但未解决超出训练范围后位置编码失效的问题",
+  "gap": "当生成时长超过训练范围，RoPE位置编码的查询超出训练区间，模型难以通过注意力机制检索历史内容；直接压缩会因不同相位的键平均导致信息丢失和检索错误",
+  "kind": "新方法",
+  "hook": "记忆可访问，才是持久的关键",
   "how": [
    {
-    "h": "初始化",
-    "d": "为每个摘要槽分配一个独特的、在分布的位置"
+    "h": "分配虚拟位置",
+    "d": "为每个摘要槽位分配一个在训练分布内的虚拟位置，确保即使生成超出训练范围，模型仍能通过位置索引访问记忆"
    },
    {
-    "h": "注意力决策",
-    "d": "使用模型自身的注意力机制决定保留哪些观察并合并哪些冗余观察"
-   },
-   {
-    "h": "压缩",
-    "d": "压缩记忆时保持每个观察的唯一性"
+    "h": "保留与合并",
+    "d": "利用模型自身注意力判断哪些观测需原样保留，哪些冗余观测合并为压缩摘要，所有操作在固定地址空间内完成"
    }
   ],
   "proof": [
    {
     "h": "LoopBench",
-    "d": "平均DINOv2召回相似性提高32.6%，在相同缓存预算下超过滑动窗口"
+    "d": "在LoopBench上，WorldTrace平均DINOv2召回相似度比滑动窗口方法提升32.6%，在多数场景下显著优于其他方法，证明其在长路径返回时能准确重建场景"
+   },
+   {
+    "h": "ABA long",
+    "d": "在ABA long场景中，WorldTrace从0.632提升至0.750，表明合并冗余观测释放了空间用于保留关键视觉信息，提升了重建质量"
+   },
+   {
+    "h": "ABCBA",
+    "d": "在ABCBA场景中，WorldTrace从0.709提升至0.807，说明其在多回访路径中有效维持了视觉一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Memory is what makes a generated world persistent. A world model should not only predict what comes next, but also preserve what has already been seen. World models aim to simulate worlds we can explore, and recent autoregressive video world models pursue this vision by generating video scenes chunk-by-chunk, with each chunk attending over a Key-Value (KV) cache of prior context. These models promise interactive applications such as next-generation game engines and closed-loop robot simulators, in which users can move freely through a visual world and revisit prior locations. Such revisits demand visual persistence, meaning that when an agent returns, the generated results should be consistent with the scene’s original appearance, not a plausible-looking alternative.",

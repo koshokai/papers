@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "3D资产重建与生成",
-  "core": "PanoWorld 2.0框架实现了从单个家庭的稀疏观察中重建和生成多个结构化且可渲染的3D资产",
-  "gain": "在0.50 IoU阈值下，PanoWorld-Inverse在房间区域、建筑元素和场景内容上分别实现了87.47%",
-  "kind": "分析研究"
+  "task": "whole-house",
+  "core": "PanoWorld 2.0 PanoWorld-Inverse 从稀疏全景图中联合重建可渲染的3D高斯场景和多层级空间结构，将局部对象与整体建筑结构关联起来",
+  "gain": "在500个未见家中，输入视图PSNR达到30.37 dB，F1分数分别达到87.47%、53.69%和23.56%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present PanoWorld 2.0, a unified framework that closes the loop between whole-house reconstruction and generation."
@@ -75,35 +75,47 @@
  },
  "aid": "2612.26339",
  "story": {
-  "task": "3D资产重建与生成",
-  "what": "PanoWorld 2.0框架实现了从单个家庭的稀疏观察中重建和生成多个结构化且可渲染的3D资产",
-  "claim": "作者认为PanoWorld 2.0解决了从单个家庭的有限观察中生成多个结构化3D资产的问题",
-  "prior": "现有方法如3D Gaussian Splatting、AnySplat、RoomFormer、PolyRoom、SceneScript等分别专注于高保真新视角合成、场景结构恢复和室内场景生成",
-  "gap": "现有方法通常关注单个场景的恢复或生成，而PanoWorld 2.0则实现了从单个家庭的有限观察中生成多个结构化3D资产",
-  "kind": "分析研究",
-  "hook": "从单个家庭的有限观察中生成多个结构化3D资产",
+  "task": "whole-house",
+  "what": "PanoWorld 2.0 PanoWorld-Inverse 从稀疏全景图中联合重建可渲染的3D高斯场景和多层级空间结构，将局部对象与整体建筑结构关联起来",
+  "claim": "作者认为真正的瓶颈在于缺乏房间级空间结构的显式建模，而这种结构是支撑全局推理与编辑的基础",
+  "prior": "前人使用3D Gaussian Splatting实现高质量渲染，RoomFormer和PolyRoom恢复显式室内结构，PanoWorld通过全局几何代理与动态高斯记忆实现全景生成",
+  "gap": "稀疏观测导致部分区域未覆盖，多房间间遮挡造成特征关联模糊，传统方法缺乏对房间结构的显式建模以支持全局空间推理",
+  "kind": "新方法",
+  "hook": "房间结构驱动全局重建",
   "how": [
    {
-    "h": "房间为中心",
-    "d": "将空间推理组织在房间级别，使局部对象链接到整体建筑结构"
+    "h": "房间结构建模",
+    "d": "以房间为基本单元组织空间推理，将局部物体与整体建筑结构建立关联，通过房间边界定义空间拓扑关系"
    },
    {
-    "h": "多尺度特征聚合",
-    "d": "为了应对场景内容的显著尺度变化，引入多尺度特征聚合，以支持结构化重建"
+    "h": "高斯中心预测",
+    "d": "预测每个房间的高斯中心，作为重建与语义特征的锚点，嵌入多尺度体素金字塔中实现空间一致性"
    },
    {
-    "h": "全局几何代理",
-    "d": "PanoWorld-Inverse通过共享场景表示、实体特定查询和房间级关系注意力，实现对全局几何代理的预测"
+    "h": "实体查询检索",
+    "d": "针对不同实体类型发起查询，从多尺度体素金字塔中检索上下文证据，增强局部细节的准确性"
+   },
+   {
+    "h": "房间关系注意力",
+    "d": "利用预测的几何结构引导房间查询与建筑元素、场景内容查询之间的信息交互，提升跨区域语义一致性"
    }
   ],
   "proof": [
    {
-    "h": "IoU 0.50",
-    "d": "在0.50 IoU阈值下，PanoWorld-Inverse在房间区域、建筑元素和场景内容上分别实现了87.47%、53.69%和23.56%的F1分数"
+    "h": "3118-home benchmark",
+    "d": "在500个未见家中，输入视图PSNR达到30.37 dB，F1分数分别达到87.47%、53.69%和23.56%，优于最强基线14.16、18.98和2.98个百分点"
+   },
+   {
+    "h": "room regions",
+    "d": "在IoU=0.50时，F1分数达87.47%，表明房间区域结构重建精度高，结构边界清晰可辨"
+   },
+   {
+    "h": "building elements",
+    "d": "F1分数为53.69%，说明建筑构件如门、墙等在复杂遮挡下仍能被准确恢复，结构完整性提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing and synthesizing realistic, diverse 3D environments are central goals of 3D vision and generative modeling. Recent advances have substantially improved the recovery of real scenes from limited observations and the synthesis of new environments under spatial constraints. Yet an important question remains: how can observations of a single real scene give rise to multiple complete 3D assets? This question is particularly relevant to homes, where an asset must capture not only a renderable appearance but also room boundaries, architectural geometry, and the spatial arrangement of objects to support novel-view synthesis, structured editing, and subsequent generation. Rather than treating reconstruction or generation as an endpoint, we seek to connect the two so that an observed home can become the starting point for a diverse collection of digital homes.",

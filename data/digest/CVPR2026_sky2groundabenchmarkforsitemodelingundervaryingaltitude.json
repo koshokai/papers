@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "场景重建",
-  "core": "Sky2Ground数据集，包含地面、空中和卫星视角的合成/真实图像，以及相机参数和密集深度图/表面法向量",
-  "gain": "SkyNet在绝对性能上比现有方法高出23%",
+  "task": "多视角场景定位",
+  "core": "Sky2Ground数据集包含地面、航空和卫星视角的合成与真实图像，附带相机参数和密集深度图与法向量，支持多视角场景建模",
+  "gain": "在Sky2Ground数据集上，SkyNet在绝对性能上比DUSt3R和MASt3R提升23%",
   "kind": "基准评测"
  },
  "about": {
@@ -66,35 +66,39 @@
  },
  "aid": "2603.13740",
  "story": {
-  "task": "场景重建",
-  "what": "Sky2Ground数据集，包含地面、空中和卫星视角的合成/真实图像，以及相机参数和密集深度图/表面法向量",
-  "claim": "作者认为卫星图像引入了过多噪声，导致模型性能下降",
-  "prior": "现有方法主要依赖于地面/空中视角的图像，忽略了卫星视角",
-  "gap": "卫星图像导致的分布偏移使得模型性能下降，现有方法难以解决",
+  "task": "多视角场景定位",
+  "what": "Sky2Ground数据集包含地面、航空和卫星视角的合成与真实图像，附带相机参数和密集深度图与法向量，支持多视角场景建模",
+  "claim": "作者认为卫星图像引入的分布偏移是现有模型性能下降的根本原因，而非模型结构或训练方式不足",
+  "prior": "前人使用DUSt3R和MASt3R等单向Transformer模型进行多视角定位，依赖地面和航空图像进行微调",
+  "gap": "卫星图像与地面/航空图像分布差异大，直接微调导致性能下降，现有方法未考虑卫星图像带来的分布偏移问题",
   "kind": "基准评测",
-  "hook": "卫星图像导致的分布偏移问题，现有方法难以解决",
+  "hook": "卫星图像才是真正的性能杀手",
   "how": [
    {
-    "h": "数据流",
-    "d": "合成/真实图像，相机参数，密集深度图/表面法向量"
+    "h": "分离卫星流",
+    "d": "设计一个独立的卫星图像处理分支，专门提取卫星视角的特征，避免与其他视角图像直接交互"
    },
    {
-    "h": "数据流",
-    "d": "卫星图像引入噪声"
+    "h": "掩码注意力机制",
+    "d": "引入Masked-Satellite-Attention机制，阻止地面和航空图像特征与卫星图像特征发生跨视角交互，防止噪声干扰"
    },
    {
-    "h": "数据流",
-    "d": "使用交叉视图扩展的VGGT模型，引入了基于课程学习的策略"
+    "h": "渐进式采样",
+    "d": "在训练中按相机距离远近逐步采样，先训练远距离相机，再扩展到近距离，缓解分布不均衡问题"
    }
   ],
   "proof": [
    {
-    "h": "Sky2Earth",
-    "d": "SkyNet在绝对性能上比现有方法高出23%"
+    "h": "Sky2Ground",
+    "d": "在Sky2Ground数据集上，SkyNet在绝对性能上比DUSt3R和MASt3R提升23%，RRA和RTA指标均显著优于基线方法"
+   },
+   {
+    "h": "Pair-wise View Networks",
+    "d": "Dust3R在卫星图像上表现最优，但加入卫星图像后性能提升有限，说明现有模型对卫星图像鲁棒性差"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "One of the fundamental tasks in computer vision has been to jointly localize multi-view images and construct reliable 3D models of a scene. This has found many commercial applications, such as geo-registering ground-images, outdoor-scene reconstruction, urban-view synthesis, and complex navigation. Classical pipelines like COLMAP have leveraged hand-designed features and matching heuristics, which makes them computationally-intensive in practice. Recently, neural nets have achieved great success in inferring geometry parameters like camera poses/depth maps, thereby enabling faster predictions. This progress has been largely facilitated by pre-training on ground-aerial datasets. However, modeling large-scale scenes across multiple altitudes and viewpoints remains underexplored, notably within the domain of satellite imagery.",

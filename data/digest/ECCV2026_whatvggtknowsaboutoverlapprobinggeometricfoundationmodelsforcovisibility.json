@@ -75,47 +75,47 @@
   "cap_zh": "共视任务。我们研究共视预测：给定一个场景的多张RGB视图，目标是确定哪些图像对共享重叠可见区域。我们的方法在冻结的VGGT基础模型上探查几何一致性，提取层次视图嵌入并通过轻量级的混合专家头部结合它们。不修改主干网络，该模型通过将变换器层的信息聚合来为每一对生成共视概率，从而能够高效地构建场景级可见性图。"
  },
  "gist": {
-  "task": "3D重建中的共可见性",
-  "core": "VGGT通过其内部表示的层次结构，隐式地编码了共可见性，而无需直接监督",
-  "gain": "在Gibson验证集上，Co-VGGT的IoU*/AUC分别为0.85/0.78，显著优于强学习基线",
+  "task": "共可见性判断",
+  "core": "VGGT在无显式监督下，其内部层表示展现出层级结构，早期层构建3D场景感知，晚期层专门用于判断共可见性，L17层作为负向锚点持续路由非共可见图像对",
+  "gain": "在Co-VisiON基准上，Co-VGGT在成对预测中达到0.85/0.78 IoU/AUC",
   "kind": "分析研究"
  },
  "gv": 1,
  "aid": "2607.09503",
  "story": {
-  "task": "3D重建中的共可见性",
-  "what": "VGGT通过其内部表示的层次结构，隐式地编码了共可见性，而无需直接监督",
-  "claim": "作者认为VGGT通过其内部表示的层次结构，隐式地编码了共可见性",
-  "prior": "前人通常通过直接监督的方法来解决共可见性问题",
-  "gap": "前人卡在共可见性问题上，无法在没有直接监督的情况下准确地识别共可见性",
+  "task": "共可见性判断",
+  "what": "VGGT在无显式监督下，其内部层表示展现出层级结构，早期层构建3D场景感知，晚期层专门用于判断共可见性，L17层作为负向锚点持续路由非共可见图像对",
+  "claim": "作者认为共可见性推理并非依赖显式训练，而是由几何基础模型在层级结构中自然涌现，晚期层具备独立的推理能力",
+  "prior": "前人通过显式监督训练的模型如Covis和DUSt3R，依赖图像配准与几何约束进行共可见性判断，但性能在重叠少的场景中显著下降",
+  "gap": "传统方法在空间重叠极小的场景中因特征对齐失败和全局推理退化而表现不佳，缺乏对共可见性本质的深层几何理解",
   "kind": "分析研究",
-  "hook": "VGGT通过隐式编码共可见性",
+  "hook": "晚期层天生会判别共可见性",
   "how": [
    {
-    "h": "冻结VGGT",
-    "d": "将VGGT的权重冻结，仅训练轻量级的层间混合专家头"
+    "h": "冻结VGGT骨干",
+    "d": "将VGGT作为几何感知基础模型，固定其所有层参数，不参与训练，保留其原始的3D场景理解能力"
    },
    {
-    "h": "训练轻量级头",
-    "d": "训练一个轻量级的二分类器，用于预测图像对是否共可见"
+    "h": "构建轻量专家头",
+    "d": "训练一个仅含约7.5M参数的层间混合专家（MoE）头，每个VGGT层被视作一个独立专家，根据输入图像对动态加权输出"
    },
    {
-    "h": "使用RGB输入",
-    "d": "使用RGB输入进行训练"
+    "h": "层间加权决策",
+    "d": "对每对输入图像，模型通过注意力机制计算各层专家的响应强度，最终融合为共可见性判断结果，实现自适应推理"
    }
   ],
   "proof": [
    {
-    "h": "Gibson验证集",
-    "d": "在Gibson验证集上，Co-VGGT的IoU*/AUC分别为0.85/0.78，显著优于强学习基线"
+    "h": "Co-VisiON",
+    "d": "在Co-VisiON基准上，Co-VGGT在成对预测中达到0.85/0.78 IoU/AUC，优于Covis（0.56/0.54）和DUSt3R（0.54/0.54）"
    },
    {
-    "h": "HM3D验证集",
-    "d": "在HM3D验证集上，Co-VGGT的IoU*/AUC分别为0.84/0.78，显著优于强学习基线"
+    "h": "Gibson val",
+    "d": "在Gibson验证集上，Co-VGGT的预测ECE=0.030，表明输出高度校准，可直接作为可见性图的边权重，无需后处理修正"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robotic perception and 3D reconstruction systems typically operate on sparse, imperfect image sets rather than isolated, perfect views. A fundamental challenge in these pipelines—whether for mapping, localization, or scene reconstruction—is determining co-visibility, the subset of surfaces jointly observed by multiple cameras. High co-visibility yields abundant geometric constraints and stable optimization. Conversely, when spatial overlap is limited or absent, matching becomes ambiguous and pose estimation drifts. In these scenarios, reconstruction pipelines often fail silently, generating plausible but geometrically inconsistent structures. Operating in this sparse-view regime is not an edge case but rather a standard condition for embodied agents navigating complex, occluded environments.",

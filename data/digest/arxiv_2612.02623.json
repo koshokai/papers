@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "地理定位",
-  "core": "新的对比损失函数ProbInfoNCE来解决跨视图地理定位中的视点差异和外观变化问题",
-  "gain": "ProbInfoNCE在VIGOR跨区域查询上提高了13.6%的R@1，相对InfoNCE提高了13.6%",
-  "kind": "数据集"
+  "task": "跨视图地理定位",
+  "core": "ProbInfoNCE通过学习样本依赖的温度尺度，替代固定温度的InfoNCE，增强对查询图像中视点、外观等噪声因素的鲁棒性，从而提升匹配准确性",
+  "gain": "R@1提升5.1%，说明ProbInfoNCE在处理视角与环境变化时更稳定，尤其在跨区域场景中表现更优",
+  "kind": "新方法"
  },
  "about": {
   "en": "All percentage gains in this paper are computed as ratios to their stated baselines."
@@ -83,35 +83,43 @@
  ],
  "aid": "2612.02623",
  "story": {
-  "task": "地理定位",
-  "what": "新的对比损失函数ProbInfoNCE来解决跨视图地理定位中的视点差异和外观变化问题",
-  "claim": "作者认为地理定位模型应同时保留位置信息并减少对其他因素的敏感性",
-  "prior": "现有方法主要关注视点差异，而忽视了天气和光照变化导致的外观变化",
-  "gap": "现有方法无法处理天气和光照变化导致的外观差异，导致定位精度低",
-  "kind": "数据集",
-  "hook": "通过概率视角，解决了视点差异和外观变化导致的地理定位难题",
+  "task": "跨视图地理定位",
+  "what": "ProbInfoNCE通过学习样本依赖的温度尺度，替代固定温度的InfoNCE，增强对查询图像中视点、外观等噪声因素的鲁棒性，从而提升匹配准确性",
+  "claim": "作者认为地理定位的核心挑战并非视角差异，而是环境变化导致的外观扰动，模型应关注保留位置信息而非对所有因素敏感",
+  "prior": "前人主要采用InfoNCE损失函数，通过共享温度对齐查询与参考图像的嵌入，忽略环境变化带来的外观差异",
+  "gap": "现有方法假设查询与参考图像在理想天气和光照下拍摄，未考虑天气和光照变化引起的外观扰动，导致在真实场景中匹配性能下降",
+  "kind": "新方法",
+  "hook": "环境扰动才是关键瓶颈",
   "how": [
    {
-    "h": "定义",
-    "d": "引入了InfoNCE损失函数，用于对比学习"
+    "h": "建模图像形成过程",
+    "d": "将图像表示为x=Φ(z,v,a,ξ)，其中z为位置保持内容，v为视点，a为外观，ξ为残余噪声，明确区分位置信息与环境扰动"
    },
    {
-    "h": "学习温度",
-    "d": "ProbInfoNCE学习了与样本依赖性相关的温度，而InfoNCE使用相同的初始化"
+    "h": "设计样本自适应温度",
+    "d": "在InfoNCE基础上引入学习到的样本依赖温度，根据正负样本对的不确定性动态调整对比损失的强度，提升对噪声的鲁棒性"
    },
    {
-    "h": "增强数据",
-    "d": "引入了天气和光照变化的增强数据"
+    "h": "引入外观增强",
+    "d": "在训练中对查询图像施加天气和光照变化的模拟，增强模型对环境扰动的适应能力，提升泛化性能"
    }
   ],
   "proof": [
    {
     "h": "VIGOR",
-    "d": "ProbInfoNCE在VIGOR跨区域查询上提高了13.6%的R@1，相对InfoNCE提高了13.6%"
+    "d": "R@1提升5.1%，说明ProbInfoNCE在处理视角与环境变化时更稳定，尤其在跨区域场景中表现更优"
+   },
+   {
+    "h": "CVACT→CVUSA",
+    "d": "R@1提升13.6%，表明模型在跨大陆场景下对环境变化的鲁棒性显著增强，验证了自适应温度的有效性"
+   },
+   {
+    "h": "VIGOR（带外观增强）",
+    "d": "R@1进一步提升3.0%，说明外观扰动模拟有效增强了模型对真实世界变化的适应能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Cross-view geo-localization (CVGL) estimates the location of street-view images, usually panoramas, by matching them against a reference database of geo-tagged satellite imagery. CVGL is usually optimized by contrastive objectives such as InfoNCE (van den Oord et al., 2018; Deuser et al., 2023), which bring matching latent embeddings closer while pushing unmatched pairs apart. Unlike same-view geo-localization, CVGL introduces a drastic geometric mismatch: a positive query-reference pair corresponds to the same place but is observed from radically different viewpoints, such as ground and aerial views. Beyond this viewpoint difference, a significant practical challenge arises from environmental domain shifts, yet most recent CVGL methods assume both views are captured under ideal, clear-weather conditions. However, real-world ground query images are frequently subject to appearance variations due to weather and daylight. Consequently, the CVGL model must robustly match the distorted ground query to the reference satellite imagery despite these variations, which remains a primary hurdle for reliable real-world localization.",

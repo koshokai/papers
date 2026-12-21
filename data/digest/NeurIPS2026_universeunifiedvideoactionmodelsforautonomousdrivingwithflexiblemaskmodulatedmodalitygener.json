@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶视频动作预测",
-  "core": "UNIVERSE 是一个统一的视频-动作模型，用于自动驾驶，通过未来视频预测提供密集的场景动态监督",
-  "gain": "PDMS 91.0，优于传统端到端规划器和世界模型基线，零样本迁移表现良好",
+  "task": "视频动作规划",
+  "core": "UNIVERSE模型基于单个掩码调制扩散变换器，共享视频与动作参数，通过模态解耦可见性掩码阻断未来视频与轨迹token之间的互注意力，实现未来视频生成可选",
+  "gain": "PDMS达到91.0，优于Two-DiT的89.6，且在零样本迁移至nuScenes和Bench2Drive时表现稳定",
   "kind": "新方法"
  },
  "about": {
@@ -83,31 +83,43 @@
  },
  "aid": "2607.05133",
  "story": {
-  "task": "自动驾驶视频动作预测",
-  "what": "UNIVERSE 是一个统一的视频-动作模型，用于自动驾驶，通过未来视频预测提供密集的场景动态监督",
-  "claim": "作者认为共享的视频-动作参数使模型能够直接学习场景的演化和车辆应如何行动",
-  "prior": "现有设计要么分离视频和动作参数，要么在联合去噪期间耦合未来标记的依赖",
-  "gap": "前人无法在部署时不使用昂贵的未来视频生成保留密集的视频监督",
+  "task": "视频动作规划",
+  "what": "UNIVERSE模型基于单个掩码调制扩散变换器，共享视频与动作参数，通过模态解耦可见性掩码阻断未来视频与轨迹token之间的互注意力，实现未来视频生成可选",
+  "claim": "作者认为，未来视频监督的密度对动作泛化至关重要，但其在部署时的生成开销不应成为瓶颈，真正的关键在于共享参数与模态解耦的结构设计",
+  "prior": "现有方法要么分离视频与动作参数，要么在联合去噪中耦合未来token依赖，导致训练与推理效率低且难以部署",
+  "gap": "前人方法在部署时仍需生成未来视频，造成计算开销大；且参数分离或耦合依赖导致视频与动作监督无法协同，限制了泛化能力",
   "kind": "新方法",
-  "hook": "共享参数使未来视频生成可选，提高零样本迁移性能",
+  "hook": "共享参数，解耦模态，部署无视频",
   "how": [
    {
-    "h": "历史共享",
-    "d": "共享历史上下文，遮挡未来视频和轨迹标记之间的互注意力"
+    "h": "共享参数",
+    "d": "视频与动作预测共享同一组Diffusion Transformer参数，使未来场景预测直接塑造轨迹去噪过程，实现监督信号的连续传递"
    },
    {
-    "h": "遮挡可见性",
-    "d": "引入模态解耦可见性掩码，使未来视频生成可选"
+    "h": "掩码调制",
+    "d": "引入模态解耦可见性掩码，在训练中共享历史上下文，但在推理时阻断未来视频token与轨迹token之间的互注意力，实现解耦"
+   },
+   {
+    "h": "部署灵活",
+    "d": "测试阶段移除未来视频token，保留轨迹分支训练时的注意力依赖，支持仅轨迹推理，相比耦合推理速度提升4.3倍"
    }
   ],
   "proof": [
    {
     "h": "NAVSIM",
-    "d": "PDMS 91.0，优于传统端到端规划器和世界模型基线，零样本迁移表现良好"
+    "d": "PDMS达到91.0，优于Two-DiT的89.6，且在零样本迁移至nuScenes和Bench2Drive时表现稳定，验证了泛化能力"
+   },
+   {
+    "h": "NAVSIM",
+    "d": "平均L2误差降至0.83米，碰撞率降至0.03%，相比PWM和DriveVLA-W0分别降低3.16米和0.6米，证明规划更安全准确"
+   },
+   {
+    "h": "no-video",
+    "d": "移除视频输入后模型仍能保持轨迹预测性能，说明动作规划不依赖未来视频监督，验证了参数共享的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Generalization to unseen conditions is a central challenge in visual learning and autonomous driving, where a planner trained on one dataset must safely transfer to unseen cities, traffic patterns, sensor distributions, and simulation environments. Standard end-to-end planners directly map historical observations to future ego trajectories, which is efficient but can overfit dataset-specific driving priors such as common trajectory patterns, road layouts, or benchmark-specific behaviors. World Action Models (WAMs) offer a promising alternative by coupling future prediction with action generation. Compared with sparse trajectory supervision, future world modeling provides dense signals about scene geometry, object motion, traffic-agent interactions, and temporal causality, helping the model learn both how the world evolves and how the ego vehicle should act. Recent driving world models and embodied video-action models further show that future visual prediction can improve planning, simulation, transferability, and zero-shot policy generalization.",

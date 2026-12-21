@@ -66,43 +66,55 @@
   "cap_zh": "基于视频扩散主干的前馈3D重建。(a) 从稀疏、未对齐的图像中，我们的模型在一次前向传播中预测深度、相机和度量尺度。(b, c) 在相同的后训练数据和监督下（ScanNet++ v2），视频生成主干在大小上比DINO更快地改进。V-JEPA 2.1提供了一个1B参数的非生成视频基线。(d) 14B模型在每个评估周期上都优于DINOv3-7B。"
  },
  "gist": {
-  "task": "3D 恢复",
-  "core": "GenMap 是一种新的多视图 3D 恢复模型，它结合了预训练的视频扩散变换器和直接几何解码，能够在单个前向传递中预测场景几何、相机姿态、内参和度量尺度",
-  "gain": "在 MapAnything 的基准测试中，14B 模型在两个和四个视图重建中比 MapAnything (Apache)",
+  "task": "3D场景几何重建",
+  "core": "GenMap结合预训练视频扩散变换器与直接几何解码，从稀疏无标定图像中联合预测场景几何、相机位姿、内参和尺度",
+  "gain": "在两视图和四视图重建中，点云平均误差比MapAnything（Apache）降低33%和30%，证明几何精度显著提升",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.22925",
  "story": {
-  "task": "3D 恢复",
-  "what": "GenMap 是一种新的多视图 3D 恢复模型，它结合了预训练的视频扩散变换器和直接几何解码，能够在单个前向传递中预测场景几何、相机姿态、内参和度量尺度",
-  "claim": "作者认为视频生成预训练为扩展多视图 3D 恢复提供了实用的基础",
-  "prior": "前人通常使用图像编码器通过自蒸馏预训练（例如 DINO）来构建多视图 3D 恢复模型",
-  "gap": "前人的做法在增加模型容量和训练数据时，几何精度提升有限。视频生成提供了一种可扩展的自我监督方法来学习观察之间的关系，但将这些先验转移到多视图几何预测需要有效的架构",
+  "task": "3D场景几何重建",
+  "what": "GenMap结合预训练视频扩散变换器与直接几何解码，从稀疏无标定图像中联合预测场景几何、相机位姿、内参和尺度",
+  "claim": "作者认为视频生成模型所学的视图间变化关系比图像自监督编码器更能支持多视角几何推理",
+  "prior": "前人使用DINO自蒸馏预训练的图像编码器作为基础，如MapAnything模型在0.3B到6.7B参数范围内进行扩展",
+  "gap": "图像编码器在视图间关系建模上存在局限，无法充分捕捉动态变化中的几何一致性，限制了重建精度的进一步提升",
   "kind": "新方法",
-  "hook": "视频生成预训练为扩展多视图 3D 恢复提供了实用的基础",
+  "hook": "视频生成先验带来几何飞跃",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用预训练的视频扩散变换器作为基础"
+    "h": "输入处理",
+    "d": "接收N≥2个无标定的RGB图像，不需任何内参或姿态信息，直接输入模型进行处理"
    },
    {
-    "h": "解码",
-    "d": "直接解码几何信息，无需额外的 3D 注释"
+    "h": "视频扩散特征提取",
+    "d": "利用预训练的视频扩散变换器提取图像序列中的全局语义与运动关系特征，作为几何推理的先验知识"
    },
    {
-    "h": "单步",
-    "d": "在单个前向传递中预测所有目标"
+    "h": "几何解码头",
+    "d": "通过直接回归模块预测每个视角的深度图、相机内参、相对于第一视角的位姿以及全局尺度，实现端到端输出"
+   },
+   {
+    "h": "单次前向推理",
+    "d": "整个推理过程为单次前向传播，无需去噪迭代或优化，保证了推理效率和实时性"
    }
   ],
   "proof": [
    {
-    "h": "点图精度",
-    "d": "在 MapAnything 的基准测试中，14B 模型在两个和四个视图重建中比 MapAnything (Apache) 减少了 33% 和 30% 的点图相对误差"
+    "h": "ETH3D",
+    "d": "在两视图和四视图重建中，点云平均误差比MapAnything（Apache）降低33%和30%，证明几何精度显著提升"
+   },
+   {
+    "h": "ScanNet++ v2",
+    "d": "在所有评估指标上均优于VGGT-Ω、Depth Anything 3和MapAnything，说明模型泛化能力更强"
+   },
+   {
+    "h": "TartanAirV2-WB",
+    "d": "在相同训练数据下，仅用约16倍更少的训练图像就达到最优点云精度，体现高效学习能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in feed-forward 3D reconstruction have made it possible to robustly recover scene geometry and cameras from a handful of unposed images in a single forward pass. Scaling these systems offers a promising path to achieve better accuracy, as demonstrated by VGGT- Omega through increased model capacity and training data. Most of these models, however, start from the same pretrained backbone: an image encoder trained with self-distillation, typically DINO. As reconstruction models grow, this raises a central question: which pretrained backbone translates additional capacity into the greatest gains in geometric accuracy?",

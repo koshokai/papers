@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度感知",
-  "core": "深度补全模型MDM，利用视觉上下文精炼深度图",
-  "gain": "在室内基准上，LingBot-Depth相对最佳对手PromptDA在极端条件下RMSE降低超过40%",
-  "kind": "分析研究"
+  "task": "空间感知",
+  "core": "MDM模型通过视觉上下文对深度图进行修复，利用掩码深度建模技术将缺失的深度值转化为几何一致的预测",
+  "gain": "在iBims数据集上，MDM相比PromptDA将RMSE降低超过40%，在极端遮蔽场景下表现更稳定",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we argue that the inaccuracies from depth sensors can be viewed as “masked” signals that inherently reflect underlying geometric ambiguities."
@@ -75,39 +75,43 @@
  },
  "aid": "2601.17895",
  "story": {
-  "task": "深度感知",
-  "what": "深度补全模型MDM，利用视觉上下文精炼深度图",
-  "claim": "作者认为深度传感器的误差可以视为自然的掩码，反映了深度成像系统固有的外观模糊",
-  "prior": "传统方法通常依赖于立体匹配算法来处理视图中的外观模糊",
-  "gap": "传统方法在低纹理表面、镜面反射和复杂光照条件下表现不佳，导致数据损坏和缺失值",
-  "kind": "分析研究",
-  "hook": "利用深度传感器的误差作为掩码，精炼深度图",
+  "task": "空间感知",
+  "what": "MDM模型通过视觉上下文对深度图进行修复，利用掩码深度建模技术将缺失的深度值转化为几何一致的预测",
+  "claim": "作者认为深度传感器的不准确值本质上是反映几何歧义的自然掩码信号，而非噪声",
+  "prior": "前人将深度传感器的缺失值视为噪声，直接丢弃或通过立体匹配算法补全，如DepthAnythingV2",
+  "gap": "传统方法将传感器误差当噪声处理，忽略了其背后存在的几何不确定性，导致在低纹理、镜面反射等场景下鲁棒性差",
+  "kind": "新方法",
+  "hook": "缺失的深度是几何歧义的信号",
   "how": [
    {
-    "h": "掩码深度建模",
-    "d": "采用Vision Transformer架构，使用ConvStack解码器进行深度预测"
+    "h": "编码输入",
+    "d": "将RGB-D输入送入ViT-Large编码器，将图像分割为patch tokens，提取视觉特征"
    },
    {
-    "h": "数据清理",
-    "d": "引入自动数据清理管道，提高训练效率"
+    "h": "掩码建模",
+    "d": "随机掩码部分深度值，在训练中学习从可见像素预测被掩码区域的深度，建立深度感知的上下文关联"
    },
    {
-    "h": "模型预训练",
-    "d": "预训练模型在多个下游任务中优于顶级RGB-D相机"
+    "h": "解码重建",
+    "d": "使用ConvStack解码器从patch tokens重建完整深度图，该结构更适合生成连续、密集的几何结构"
    }
   ],
   "proof": [
    {
     "h": "iBims",
-    "d": "在室内基准上，LingBot-Depth相对最佳对手PromptDA在极端条件下RMSE降低超过40%"
+    "d": "在iBims数据集上，MDM相比PromptDA将RMSE降低超过40%，在极端遮蔽场景下表现更稳定"
    },
    {
     "h": "NYUv2",
-    "d": "在NYUv2上，LingBot-Depth在所有难度级别上均优于所有竞争对手"
+    "d": "在NYUv2上，MDM在所有难度级别均优于基线方法，显示出对结构不完整和测量噪声的强鲁棒性"
+   },
+   {
+    "h": "DIODE-Indoor",
+    "d": "在DIODE-Indoor上，MDM在高噪声和缺失值场景下仍保持深度精度，证明其对真实世界挑战的适应能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Precise perception of the 3D world is fundamental to any intelligent agent operating in the physical environment—from biological organisms to autonomous vehicles and generalist robots. It provides the essential context for localization (“where am I?”) and scene understanding (“what is around me?”). Without robust 3D perception, real-world actions cannot be reliably planned, executed, or verified. Consequently, the pursuit of accurate 3D sensing has become a central pillar of research on physical-grounded artificial intelligence. The optimal approach to achieving this goal remains a subject of debate, with current methods generally falling into three paradigms: (1) classic multi-view visual geometry and recent learning-based adventures, (2) data-driven monocular depth estimation, and (3) active sensor-based depth measurement (e.g., LiDAR, ToF, Structured Light). While the trade-offs of each paradigm have been extensively discussed, the requirements for effective perception came down to three critical criteria: (1) absolute metric scale, (2) pixel-aligned dense geometry, and (3) real-time acquisition without computationally expensive post-processing.",

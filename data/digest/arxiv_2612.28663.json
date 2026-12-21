@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视觉基础模型知识蒸馏",
-  "core": "在超低功耗MCU上进行视觉基础模型知识蒸馏的方法",
-  "gain": "在PencilNet门检测数据集上，知识蒸馏方法平均提升学生模型精度11.64个百分点，与真实标签微调结果相当",
-  "kind": "分析研究"
+  "task": "门框检测",
+  "core": "在超低功耗MCU上，用DINOv3作为教师模型生成伪标签，训练一个轻量CNN学生模型，使学生在无监督条件下实现准确门框定位",
+  "gain": "在PencilNet数据集上，学生模型准确率从46.21%提升至57.85%，平均提升11.64个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose on-device knowledge distillation, where a 23.77 M-param DINOv3 vision transformer (ViT) teacher, running at 1.07 Hz, generates pseudo-labels to fine-tune a 98 k-param convolutional neural network student, running at 140.6 Hz, both on the same ultra-low-power GWT GAP9 MCU."
@@ -39,35 +39,39 @@
  },
  "aid": "2612.28663",
  "story": {
-  "task": "视觉基础模型知识蒸馏",
-  "what": "在超低功耗MCU上进行视觉基础模型知识蒸馏的方法",
-  "claim": "作者认为知识蒸馏能显著提升小模型在不同环境下的泛化能力",
-  "prior": "传统方法依赖于在场外进行模型微调，且需要监督信号",
-  "gap": "现有方法无法在超低功耗MCU上同时运行大模型和小模型进行微调",
-  "kind": "分析研究",
-  "hook": "在超低功耗MCU上同时运行大模型和小模型进行知识蒸馏",
+  "task": "门框检测",
+  "what": "在超低功耗MCU上，用DINOv3作为教师模型生成伪标签，训练一个轻量CNN学生模型，使学生在无监督条件下实现准确门框定位",
+  "claim": "作者认为领域偏移导致小模型泛化能力差，而无需任务特定损失的自监督知识蒸馏能有效缓解这一问题",
+  "prior": "Carlotti等人使用基于里程计的状态一致性损失在无人机上进行门框姿态估计，但模型在离线环境中进行微调",
+  "gap": "前人方法要么依赖地面真实标签，要么需要为每个任务定制自监督损失，且缺乏在MCU上运行大型视觉基础模型作为教师的实践，因模型过大、量化失准及MCU训练支持不足而无法实现",
+  "kind": "新方法",
+  "hook": "无需真实标签，用大模型蒸馏提升小模型泛化",
   "how": [
    {
-    "h": "量化",
-    "d": "将DINOv3模型量化为INT8，保持97%的FP32精度相似度"
+    "h": "教师推理",
+    "d": "DINOv3 ViT-S/16在GWT GAP9 MCU上以1.07 Hz运行，输出门框中心热图、偏移量、边界框及姿态信息，生成用于学生训练的伪标签"
    },
    {
-    "h": "扩展工具",
-    "d": "扩展GAP9 MCU的部署工具，支持学生模型的训练"
+    "h": "量化与部署",
+    "d": "将DINOv3量化为INT8并采用每token缩放策略，保持与FP32的97%余弦相似度，同时扩展GAP9的部署工具链以支持学生模型的本地训练"
    },
    {
-    "h": "数据流",
-    "d": "教师模型生成伪标签，用于学生模型的微调"
+    "h": "学生训练",
+    "d": "使用PULP-Frontnet作为学生模型，在教师生成的伪标签上进行端到端微调，仅训练特征投影层和卷积解码器，保持主干网络冻结"
    }
   ],
   "proof": [
    {
     "h": "PencilNet",
-    "d": "在PencilNet门检测数据集上，知识蒸馏方法平均提升学生模型精度11.64个百分点，与真实标签微调结果相当"
+    "d": "在PencilNet数据集上，学生模型准确率从46.21%提升至57.85%，平均提升11.64个百分点，与真实标签微调（58.14%）相当，且在AP和MAE上表现更优"
+   },
+   {
+    "h": "PencilNet",
+    "d": "学生模型在模拟精度保留方面优于真实标签微调，模拟准确率从69.64%下降0.95个百分点，而真实微调下降4.20个百分点，说明蒸馏更贴近真实场景"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Palm-sized robots carry microcontroller units (MCUs) with a few,MB of memory and sub- 100,mW power budgets, so they can only run small models. These models generalize poorly: their accuracy drops when the deployment environment differs from the training one (domain shift). MCU frameworks support on-device backpropagation, but fine-tuning in the field still requires a supervision signal, e.g., ground truth labels. Providing user labels to autonomous robots is difficult, costly, and often infeasible. Additional sensors can provide labels, as in, where a depth sensor supervises monocular depth estimation but increases power consumption by 55%. Self-supervised losses need no labels, but must be designed ad hoc for each task, e.g., ego-motion consistency for pose estimation or entropy minimization for classification. Closest to our work, Carlotti et al. adapt gate pose estimation on a nano-drone using odometry-based state consistency loss, but fine-tune the model off-device.",

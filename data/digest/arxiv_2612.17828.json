@@ -90,43 +90,47 @@
   "cap_zh": "本文通过两项互补贡献，将VGGT转化为一个实用的稀疏视点3DGS初始化器：一个尺度感知的近平面，它恢复了VGGT标准框架下的3DGS近平面裁剪的尺度等变性；以及将GGPT整合为我们的跨视点细化阶段。它们共同使得Tanks & Temples（T&T）、MVImgNet和LLFF基准上的几何形状更清晰、相机姿态更准确，比InstantSplat更优。"
  },
  "gist": {
-  "task": "3D Novel View Synthe",
-  "core": "新的方法，通过适应VGGT和改进3DGS来解决稀疏视图下的3DGS初始化问题",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "Pose-Free",
+  "core": "两步适配流程，通过引入尺度自适应近平面和改进的GGPT匹配机制，将VGGT的预测结果用于3DGS初始化，实现无SfM的稀疏视图场景重建",
+  "gain": "在3、6、12视图下，渲染质量与InstantSplat相当或更优，说明初始化方案有效提升了视觉保真度",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.17828",
  "story": {
-  "task": "3D Novel View Synthe",
-  "what": "新的方法，通过适应VGGT和改进3DGS来解决稀疏视图下的3DGS初始化问题",
-  "claim": "作者认为VGGT可以用于稀疏视图下的3DGS初始化，而无需依赖SfM",
-  "prior": "传统方法依赖于结构从运动（SfM）来估计相机姿态，而SfM在稀疏视图下表现不佳",
-  "gap": "VGGT的预测不具有尺度不变性，且3DGS的近平面裁剪固定值与VGGT的非几何预测不兼容",
-  "kind": "分析研究",
-  "hook": "通过适应VGGT，3DGS可以在稀疏视图下初始化",
+  "task": "Pose-Free",
+  "what": "两步适配流程，通过引入尺度自适应近平面和改进的GGPT匹配机制，将VGGT的预测结果用于3DGS初始化，实现无SfM的稀疏视图场景重建",
+  "claim": "作者认为3DGS渲染质量的瓶颈在于初始化阶段的尺度不一致和多视图不一致性，而非几何预测本身",
+  "prior": "前人使用MASt3R作为初始化先验，通过InstantSplat实现无SfM的稀疏视图重建",
+  "gap": "VGGT直接用于3DGS时因尺度不匹配和多视图不一致导致渲染质量下降，其非度量预测与3DGS固定近平面裁剪机制不兼容，且缺乏对多视图一致性校准",
+  "kind": "新方法",
+  "hook": "VGGT+尺度自适应=高质量渲染",
   "how": [
    {
-    "h": "VGGT预测相机姿态和密集几何",
-    "d": "VGGT在单次前向传播中同时预测每个视图的相机参数和密集几何结构"
+    "h": "scale-aware rasterizer",
+    "d": "引入尺度自适应近平面，根据场景尺度动态调整近平面距离，恢复3DGS近平面裁剪与VGGT非度量预测之间的尺度等变性"
    },
    {
-    "h": "GGPT细化输出",
-    "d": "GGPT通过密集匹配、稀疏束调整和3D点变换来细化VGGT的输出，生成多视图一致的点云和共享相机内参"
-   },
-   {
-    "h": "适应3DGS近平面裁剪",
-    "d": "通过适应3DGS的近平面裁剪，使其适应场景尺度，以保持近平面裁剪的尺度不变性"
+    "h": "GGPT recalibration",
+    "d": "调整GGPT的DLT接受阈值，并加入原始VGGT预测作为被丢弃像素的后备，提升多视图一致性，同时保持3DGS对密集覆盖的需求"
    }
   ],
   "proof": [
    {
-    "h": "T&T",
-    "d": "在T&T数据集上，我们的VGGT基线与InstantSplat相比表现相当或更好，训练时间在数十秒内"
+    "h": "Tanks & Temples",
+    "d": "在3、6、12视图下，渲染质量与InstantSplat相当或更优，说明初始化方案有效提升了视觉保真度"
+   },
+   {
+    "h": "MVImgNet",
+    "d": "在所有视图数量下均优于InstantSplat，表明方法在复杂场景中具备更强的鲁棒性"
+   },
+   {
+    "h": "LLFF",
+    "d": "在3、6、12视图上均实现更高质量渲染，验证了方法在真实世界场景中的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Novel view synthesis (NVS) from a small number of images is a longstanding problem in computer vision, with applications in AR/VR, robotics, and content creation. Neural scene representations such as NeRF [Mildenhall et al.(2021)Mildenhall, Srinivasan, Tancik, Barron, Ramamoorthi, and Ng] and 3D Gaussian Splatting (3DGS) [Kerbl et al.(2023)Kerbl, Kopanas, Leimkühler, and Drettakis] achieve high fidelity, but most high-quality pipelines rely on accurate camera poses obtained via Structure-from-Motion (SfM). SfM becomes unreliable in the sparse-view regime due to limited feature correspondences, allowing small pose inaccuracies to propagate through the reconstruction process and degrade both geometry and rendering quality. This failure mode is most severe under extreme sparsity (e.g., 2–3 input views).",

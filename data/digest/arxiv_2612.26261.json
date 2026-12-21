@@ -8,9 +8,9 @@
  "at": "2026-12-17",
  "gist": {
   "task": "图像地理定位",
-  "core": "GeoVerdict 将图像地理定位视为动态证据论，通过提取图像区域中的观察来支持或反驳候选地点，并在冲突时对它们进行排序",
-  "gain": "在 400 张无地标图像上验证，GeoVerdict 的性能显著提高，从 0.5% 提升到 5.8%",
-  "kind": "分析研究"
+  "core": "GeoVerdict将图像地理定位视为动态证据论证过程，从图像区域提取的观测作为支持或反驳候选位置的论据，并在冲突时进行排名，候选位置仅在通过所有反论据的裁决后才成为最终结论",
+  "gain": "在400张无地标图像上，GeoVerdict将开源基线的1公里精度从0.5%提升至5.8%，达到3.2倍于最强专用基线",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose GeoVerdict, a training-free framework that instead treats geolocalization as dynamic evidential argumentation: observations extracted from magnified image regions serve as arguments that support or refute candidate locations and are ranked against one another when they clash."
@@ -62,38 +62,42 @@
  "aid": "2612.26261",
  "story": {
   "task": "图像地理定位",
-  "what": "GeoVerdict 将图像地理定位视为动态证据论，通过提取图像区域中的观察来支持或反驳候选地点，并在冲突时对它们进行排序",
-  "claim": "作者认为图像地理定位可以通过动态证据论来解决，而不是依赖于单一的推理过程",
-  "prior": "前人通常通过压缩证据为嵌入和 logits 来处理图像地理定位问题，这些嵌入和 logits 无法被检查和反驳",
-  "gap": "前人方法无法记录每个观察支持或反驳哪个候选地点，导致候选地点无法并行比较，且早期假设在证据转向后仍能继续影响推理",
-  "kind": "分析研究",
-  "hook": "GeoVerdict 将图像地理定位视为动态证据论",
+  "what": "GeoVerdict将图像地理定位视为动态证据论证过程，从图像区域提取的观测作为支持或反驳候选位置的论据，并在冲突时进行排名，候选位置仅在通过所有反论据的裁决后才成为最终结论",
+  "claim": "作者认为地理定位的真正瓶颈是缺乏对证据之间冲突的显式记录与动态评估，而非模型的推理能力",
+  "prior": "现有方法通过检索和分类将证据压缩为嵌入或对数，无法被检查或争议；生成式VLM和工具使用代理系统虽输出观测，但未明确表达哪些观测支持或反驳候选位置",
+  "gap": "前人方法无法记录证据间的冲突关系，导致早期错误假设持续主导推理过程，且无法在新证据出现时及时修正决策",
+  "kind": "新方法",
+  "hook": "无地标定位靠证据辩论",
   "how": [
    {
-    "h": "提取观察",
-    "d": "从图像的放大区域中提取观察"
+    "h": "提取观测",
+    "d": "从图像局部区域放大后提取视觉内容，生成支持或反驳候选位置的观测陈述"
    },
    {
-    "h": "排序观察",
-    "d": "将观察按冲突程度排序"
+    "h": "构建论证",
+    "d": "将每个观测作为论据，与候选位置关联，形成支持或反驳关系，记录在认知状态图中"
    },
    {
-    "h": "确定候选地点",
-    "d": "根据记录的观察和判断确定候选地点"
+    "h": "动态裁决",
+    "d": "当观测之间出现冲突时，系统根据论据强度和关系进行排名，对候选位置进行逐项验证，只有通过全部反论据的候选才被保留"
+   },
+   {
+    "h": "分发代理",
+    "d": "认知状态图中未解决的争议问题被定向路由至具备相应能力的VLM代理，由其负责生成新观测或判断"
    }
   ],
   "proof": [
    {
     "h": "GeoVerdict-Bench",
-    "d": "在 400 张无地标图像上验证，GeoVerdict 的性能显著提高，从 0.5% 提升到 5.8%，比最强的专门图像地理定位基线高出 11.5 倍"
+    "d": "在400张无地标图像上，GeoVerdict将开源基线的1公里精度从0.5%提升至5.8%，达到3.2倍于最强专用基线，且使用更强私有基线时达到9.8%"
    },
    {
     "h": "GeoVerdict-Bench",
-    "d": "在 78.5% 的图像上，GeoVerdict 减少了地心距离误差，比直接提示相同基线的性能更好"
+    "d": "在78.5%的图像上，其地理误差比直接提示相同基线模型减少了"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Where a photograph was taken is often the fact on which everything else depends: fact-checkers debunk a viral war photograph by showing that it was taken at a different place or time (Hays and Efros 2008; Talreja et al. 2026). Such verification rests on image geolocalization, the task of inferring the capture location of an image from its visual content alone. Modern vision-language models (VLMs) locate famous landmarks reliably (Qian et al. 2025); the hard cases that matter in practice are ordinary streets with no landmark, where the answer must be pieced together from small, scattered, and partly conflicting clues.",

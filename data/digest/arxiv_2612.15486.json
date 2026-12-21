@@ -75,43 +75,47 @@
   "cap_zh": "动机。通过D4RT，对低分辨率重建（b）进行上采样，并直接在高分辨率（c）进行解码，结果几乎相同：两者都丢失了细几何细节（红色方框）并且无法恢复薄结构的深度（蓝色方框）。相比之下，Crossbow通过相同的冻结解码器恢复了细节和薄结构（d）。"
  },
  "gist": {
-  "task": "3D and 4D重建",
-  "core": "CROSSBOW，一种轻量级适配器，用于改进冻结预训练重建模型的表示",
-  "gain": "Crossbow-L在所有方法中最低平均AbsRel，Crossbow-S在训练20.8M参数时改善了D4RT的对齐平均",
-  "kind": "分析研究"
+  "task": "高分辨率重建",
+  "core": "CROSSBOW将2D基础模型的高分辨率特征注入冻结重建模型的中间编码块，使冻结解码器能读出清晰的高分辨率几何结构",
+  "gain": "Crossbow-L在对齐下平均AbsRel最低，Crossbow-S仅训练20.8M参数即优于基线",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.15486",
  "story": {
-  "task": "3D and 4D重建",
-  "what": "CROSSBOW，一种轻量级适配器，用于改进冻结预训练重建模型的表示",
-  "claim": "作者认为重建质量受限于编码器的表示质量，而不是解码器",
-  "prior": "传统方法依赖结构从运动、视觉SLAM或场景优化方法，如动态神经辐射场和4D高斯填充",
-  "gap": "现有解码器无法从未捕捉的编码器中恢复细粒度细节，即使查询密度很高",
-  "kind": "分析研究",
-  "hook": "无需高分辨率监督，冻结模型也能恢复高分辨率几何细节",
+  "task": "高分辨率重建",
+  "what": "CROSSBOW将2D基础模型的高分辨率特征注入冻结重建模型的中间编码块，使冻结解码器能读出清晰的高分辨率几何结构",
+  "claim": "作者认为重建精度的根本瓶颈在于编码器的表示能力，而非解码器的分辨率",
+  "prior": "前人使用D4RT、VGGT等模型进行视频重建，依赖高分辨率输入和密集监督，但因编码器需下采样导致细部丢失",
+  "gap": "前人因编码器下采样导致细部信息丢失，且高分辨率监督数据稀缺昂贵，CROSSBOW通过特征注入实现细部恢复而不依赖额外监督",
+  "kind": "新方法",
+  "hook": "瓶颈在编码器，不是解码器",
   "how": [
    {
-    "h": "冻结基础模型",
-    "d": "将2D特征注入冻结的预训练重建模型的编码器中"
+    "h": "特征注入",
+    "d": "从冻结的2D基础模型提取高分辨率特征图，将其作为附加输入注入到编码器的中间层中"
    },
    {
-    "h": "解码器读取",
-    "d": "解码器无需重新训练即可读取高分辨率几何结构"
+    "h": "空间对齐",
+    "d": "通过跨层注意力机制对齐2D特征与3D/4D编码器的时空token，确保特征在空间位置上匹配"
    },
    {
-    "h": "多帧推理",
-    "d": "通过多帧推理，解码器无需高分辨率数据即可分离相似表面"
+    "h": "表示增强",
+    "d": "在编码器中间块中融合注入特征，增强对细小结构和边界细节的表征能力，而不改变原始模型结构"
    }
   ],
   "proof": [
    {
     "h": "D4RT",
-    "d": "Crossbow-L在所有方法中最低平均AbsRel，Crossbow-S在训练20.8M参数时改善了D4RT的对齐平均值"
+    "d": "Crossbow-L在对齐下平均AbsRel最低，Crossbow-S仅训练20.8M参数即优于基线，说明细部恢复有效且高效"
+   },
+   {
+    "h": "D4RT",
+    "d": "重建结果中细小结构如细线、手指、树枝清晰可辨，表面分离和边界定义明显优于原始模型"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing 3D and 4D scene geometry alongside camera motion from images and videos is a fundamental problem in computer vision and graphics, with applications in autonomous navigation, robotics, and spatial computing. Traditional approaches rely on structure-from-motion, visual SLAM, or per-scene optimization methods such as dynamic neural radiance fields and 4D Gaussian splatting. While these methods can produce high-quality reconstructions, they require dense view coverage and expensive optimization for every scene, often failing under sparse views, fast motion, or complex non-rigid deformation. Feed-forward 3D and 4D reconstruction models have recently emerged as a powerful alternative. Despite their architectural differences, they share a common structure, in which an encoder maps the input frames to a latent scene representation and a decoder reads the geometry out of it. These models predict depth, point maps, and camera poses in a single forward pass even from few-shot views, achieving strong results across a wide range of reconstruction tasks.",

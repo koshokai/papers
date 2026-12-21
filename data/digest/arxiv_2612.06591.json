@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "Robust3R是一种用于从不可靠多模态序列中重建场景的递归前馈模型",
-  "gain": "在7Scenes基准上，Robust3R在深度和相机先验联合损坏的情况下，保持了6%的Chamfer距离",
+  "task": "Feed-Forward 3D",
+  "core": "Robust3R 从不完整的多模态序列中重建3D场景，当RGB缺失时用深度图作为主要观测源，同时将几何先验作为解码器中的辅助引导",
+  "gain": "在深度和相机先验强联合污染下，Robust3R的Chamfer距离仅增加6%",
   "kind": "新方法"
  },
  "about": {
@@ -91,43 +91,47 @@
  },
  "aid": "2612.06591",
  "story": {
-  "task": "3D重建",
-  "what": "Robust3R是一种用于从不可靠多模态序列中重建场景的递归前馈模型",
-  "claim": "作者认为Robust3R能够有效整合几何先验信息，即使在深度和相机先验信息不可靠的情况下也能保持性能",
-  "prior": "前人通常通过迭代优化和对应估计来重建场景几何和相机运动",
-  "gap": "前人依赖于RGB作为主要的场景证据，即使深度测量、相机校准或姿态估计可用时",
+  "task": "Feed-Forward 3D",
+  "what": "Robust3R 从不完整的多模态序列中重建3D场景，当RGB缺失时用深度图作为主要观测源，同时将几何先验作为解码器中的辅助引导",
+  "claim": "作者认为，几何先验的可靠性不应决定其是否被使用，而应被动态地、条件性地融入重建过程以提升鲁棒性",
+  "prior": "Pow3R 在RGB和深度信息联合使用时表现最佳，但对深度或姿态错误高度敏感；MapAnything 支持多模态输入但存在全局注意力的二次复杂度问题；G-CUT3R 通过模态特定编码器引入几何引导，但仍依赖初始解码器状态",
+  "gap": "前人方法要么过度依赖可靠先验，要么在模态缺失或噪声干扰下性能急剧下降，缺乏对几何先验错误的自适应处理机制",
   "kind": "新方法",
-  "hook": "递归状态固定大小支持无场景优化的长序列重建",
+  "hook": "用深度替代RGB，几何先验动态反馈",
   "how": [
    {
-    "h": "深度编码",
-    "d": "当RGB不可用时，深度图被编码为观测数据"
+    "h": "接收输入",
+    "d": "模型接收每帧的RGB图像、深度图、相机内参和外参，通过二值变量a_im标记各模态是否可用，支持任意帧的模态缺失"
    },
    {
-    "h": "因果处理",
-    "d": "帧按因果顺序处理，优先使用RGB作为观测数据"
+    "h": "选择观测源",
+    "d": "当RGB存在时作为主要观测输入；当RGB缺失时，切换至深度图通过专用深度编码器作为观测源进行处理"
    },
    {
-    "h": "反馈机制",
-    "d": "证据到先验的反馈机制条件化几何先验特征，基于不断变化的观测和持久的场景状态"
+    "h": "交互反馈机制",
+    "d": "在解码器中，将几何先验特征与当前观测和持续演化的场景状态结合，通过交错证据到先验的反馈机制动态调整先验权重"
+   },
+   {
+    "h": "因果重建",
+    "d": "利用固定大小的循环状态实现因果推理，每帧仅依赖之前帧的信息，无需全局优化或场景对齐即可完成长序列重建"
    }
   ],
   "proof": [
    {
-    "h": "7Scenes",
-    "d": "在7Scenes基准上，Robust3R在深度和相机先验联合损坏的情况下，保持了6%的Chamfer距离，优于MapAnything和Pow3R"
+    "h": "NeuralRGBD",
+    "d": "在深度和相机先验强联合污染下，Robust3R的Chamfer距离仅增加6%，而Pow3R和MapAnything分别增加326%和815%"
    },
    {
     "h": "ScanNet",
-    "d": "在ScanNet基准上，Robust3R在持续的RGB丢弃情况下，实现了90%的Chamfer距离降低，优于其他方法"
+    "d": "在持续RGB缺失场景中，Robust3R的Chamfer距离比Pow3R和MapAnything低达90%"
    },
    {
-    "h": "nRGBD",
-    "d": "在nRGBD子集上，Robust3R在深度丢弃情况下，输入深度估计误差减少了67%"
+    "h": "7Scenes",
+    "d": "在无深度引导下，使用干净的相机先验可将Sim(3)-aligned ATE从0.0710降至0.0307m，说明几何先验对相机姿态有有效指导作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recovering scene geometry and camera motion from images is a fundamental computer vision problem. Classical Structure-from-Motion (SfM) and Multi-View Stereo (MVS) pipelines rely on correspondence estimation and iterative optimization (Schonberger and Frahm 2016; Yao et al. 2018). Feed-forward methods instead predict geometry directly from data (Fan, Su, and Guibas 2017; Wu et al. 2016; Wang et al. 2024b). DUSt3R (Wang et al. 2024b) and MASt3R (Leroy, Cabon, and Revaud 2024) operate on image pairs, VGGT (Wang et al. 2025a) reasons jointly over multiple views, and CUT3R (Wang et al. 2025b) enables causal reconstruction through a persistent scene state.",

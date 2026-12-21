@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉几何变换加速",
-  "core": "Co-Me方法，通过预测token的置信度来选择性地合并低置信度的token，以减少计算量同时保持空间覆盖",
-  "gain": "在DTU（32帧）任务中，Co-Me实现了7.72×加速，同时保持了几乎相同的准确性，略有失真度降低",
+  "task": "视觉几何变换器加速",
+  "core": "Co-Me 通过轻量级置信度预测模块对token按不确定性排序，选择性合并低置信度区域，减少计算量同时保持空间覆盖",
+  "gain": "在DTU（32帧）上实现7.71×加速，准确率基本不变，仅轻微下降完整性，说明合并未破坏几何结构理解",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,43 @@
  },
  "aid": "2511.14751",
  "story": {
-  "task": "视觉几何变换加速",
-  "what": "Co-Me方法，通过预测token的置信度来选择性地合并低置信度的token，以减少计算量同时保持空间覆盖",
-  "claim": "作者认为，置信度信号可靠地指示了Transformer强调的区域，使得加速方法在不降低性能的情况下实现显著加速",
-  "prior": "前人通常通过相似性合并或修剪token来加速ViT，但这些方法在密集的几何任务中往往会导致信息丢失",
-  "gap": "前人的做法在密集的几何任务中卡在了丢弃token会丢失必要的上下文线索，从而影响3D重建的准确性",
+  "task": "视觉几何变换器加速",
+  "what": "Co-Me 通过轻量级置信度预测模块对token按不确定性排序，选择性合并低置信度区域，减少计算量同时保持空间覆盖",
+  "claim": "作者认为视觉几何任务中关键的几何结构信息集中在高置信度区域，而非均匀分布的特征，因此应基于置信度而非相似性进行合并",
+  "prior": "ToMe 根据特征相似性合并token，FastVGGT结合特征范数和余弦相似度在全局注意力中指导合并",
+  "gap": "基于相似性的合并方法在密集几何任务中易丢失上下文线索；现有方法缺乏对关键区域的显式识别，导致加速后性能下降",
   "kind": "新方法",
-  "hook": "置信度引导的token合并显著加速视觉几何变换",
+  "hook": "用置信度而非相似性合并token",
   "how": [
    {
-    "h": "预测置信度",
-    "d": "通过自监督置信度蒸馏模块从中间编码器特征中估计每个patch的置信度排名"
+    "h": "置信度预测",
+    "d": "从原始ViT模型中间层特征中自监督蒸馏出轻量级置信度预测模块，输出每个patch的置信度分数"
    },
    {
     "h": "生成合并掩码",
-    "d": "在推理过程中使用预测的patch置信度分数生成合并掩码，并使用掩码指导token合并和分割"
+    "d": "根据置信度分数生成合并掩码，在推理阶段用于指导token的合并与拆分操作"
    },
    {
-    "h": "优化合并",
-    "d": "采用几种高效的实现来最小化token合并的开销"
+    "h": "高效实现",
+    "d": "采用优化的实现方式降低合并操作的计算开销，确保整体推理效率"
    }
   ],
   "proof": [
    {
     "h": "DTU",
-    "d": "在DTU（32帧）任务中，Co-Me实现了7.72×加速，同时保持了几乎相同的准确性，略有失真度降低"
+    "d": "在DTU（32帧）上实现7.71×加速，准确率基本不变，仅轻微下降完整性，说明合并未破坏几何结构理解"
    },
    {
     "h": "RE10K",
-    "d": "在RE10K（128帧）任务中，Co-Me实现了16.2×加速，同时保持了几乎相同的准确性，略有失真度降低"
+    "d": "在RE10K（128帧）上实现16.2×加速，AUC t_10和AUC r_10下降极小，证明方法在长序列下仍保持高精度"
+   },
+   {
+    "h": "单帧场景",
+    "d": "在单帧输入下实现1.13×加速，优于ToMeSD和FastVGGT，说明其在稀疏输入中也有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reasoning about 3D structure from visual input serves as a fundamental capability for intelligent systems, such as autonomous navigation, robotic manipulation, and augmented reality. Recent breakthroughs in visual geometry models, exemplified by VGGT, pi3, MapAnything, and DepthAnything 3, have shown remarkable progress in scene reconstruction and understanding tasks. However, these advances come at a significant computational cost: Vision Transformers (ViTs) incur quadratic complexity with respect to the input sequence length. This severely limits real-time deployment in resource-constrained environments. To empower embodied intelligence with fast and accurate 3D reconstruction, there is a critical need for acceleration methods that preserve geometric understanding while reducing computational cost.",

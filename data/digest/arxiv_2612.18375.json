@@ -58,43 +58,51 @@
   "cap_zh": "一个后端服务于三项任务。我们的方法通过对齐边缘图来精炼由3DFM预测的相机和深度。同一个求解器服务于三种设置，如图所示，是在TerraSky3D的一个场景上，输入和相机用不同的颜色编码。在线从单目视频流重建。从无序的未对齐的图像集合中离线重建。所示的点云是此重建。对已排除的单独查询图像进行视觉重新定位，与已知相机的映像对比。"
  },
  "gist": {
-  "task": "3D重建",
-  "core": "新的方法，通过边缘对齐来优化3D基础模型的相机姿态，而无需关键点匹配或跟踪",
-  "gain": "从默认设置开始，我们的方法在所有基准上匹配或超过，运行速度大约是COLMAP+LoMa的16倍，并且在NVS中",
-  "kind": "分析研究"
+  "task": "相机姿态优化",
+  "core": "EPO方法通过边缘对齐，在粗到细的调度下联合优化3DFM的相机参数和深度图，将图像边缘与子像素残差对齐，从而提升姿态精度",
+  "gain": "AUC@1从47.5提升至86.4（87.4含特征阶段），显著超越COLMAP+LoMa",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.18375",
  "story": {
-  "task": "3D重建",
-  "what": "新的方法，通过边缘对齐来优化3D基础模型的相机姿态，而无需关键点匹配或跟踪",
-  "claim": "作者认为边缘对齐可以显著提升3D重建的精度",
-  "prior": "传统的SfM方法依赖关键点匹配和束调整，而3DFM则通过单次前向传播完成重建",
-  "gap": "3DFM的相机姿态精度低于经典SfM，且边缘对齐存在模糊性、离散性和条件性问题",
-  "kind": "分析研究",
-  "hook": "无需关键点匹配，边缘对齐可提升3D重建精度",
+  "task": "相机姿态优化",
+  "what": "EPO方法通过边缘对齐，在粗到细的调度下联合优化3DFM的相机参数和深度图，将图像边缘与子像素残差对齐，从而提升姿态精度",
+  "claim": "作者认为边缘对齐的精度瓶颈源于对应关系模糊、离散化和条件依赖，而非缺乏特征匹配",
+  "prior": "前人采用基于特征点匹配的Bundle Adjustment（如GGPT）或结构化流程（如COLMAP+LoMa）进行姿态优化，依赖关键点检测与轨迹构建",
+  "gap": "边缘对齐因对应模糊、像素网格离散化和条件敏感性而精度不足，导致其在AUC@1上远低于特征法SfM",
+  "kind": "新方法",
+  "hook": "边缘对齐可逼近特征法精度",
   "how": [
    {
-    "h": "粗略对齐",
-    "d": "将每个边缘拉到另一个视图的最近边缘，初步对齐视图"
+    "h": "粗阶段对齐",
+    "d": "将重投影边缘拉向另一视图的最近边缘，初步对齐视图；再限制为相同梯度方向的边缘，降低对应模糊性"
    },
    {
-    "h": "细粒度对齐",
-    "d": "将图像分辨率加倍，测量每个残差到最近边缘的切线"
+    "h": "细阶段细化",
+    "d": "将图像分辨率加倍，残差测量基于最近边缘的切线方向，缓解像素网格离散化带来的误差"
    },
    {
-    "h": "特征空间细化",
-    "d": "可选地在特征空间中进一步细化结果"
+    "h": "可选特征阶段",
+    "d": "在特征空间中进一步优化结果，提升最终姿态精度"
    }
   ],
   "proof": [
    {
     "h": "ETH3D",
-    "d": "从默认设置开始，我们的方法在所有基准上匹配或超过，运行速度大约是COLMAP+LoMa的16倍，并且在NVS中，从我们的姿态生成的渲染与所有基准匹配或超过"
+    "d": "AUC@1从47.5提升至86.4（87.4含特征阶段），显著超越COLMAP+LoMa，说明边缘对齐在精度上可逼近特征法"
+   },
+   {
+    "h": "DTU",
+    "d": "在平均AUC@1上达到80以上，表明方法对不同场景具有泛化能力"
+   },
+   {
+    "h": "ScanNet++",
+    "d": "在AbsRel和delta_1.05指标上优于GGPT，证明深度图精度提升有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Offline and online reconstruction and visual relocalization are fundamental tasks of 3D vision. All three recover poses and geometry, and their precision sets the quality of downstream tasks such as Multi-View Stereo (MVS) and Novel View Synthesis (NVS). Classical pipelines, Structure-from-Motion (SfM), Simultaneous Localization and Mapping (SLAM), and structure-based localization, remain the reference for precision, but depend on feature matching and track building, which are slow and struggle where features are scarce or repetitive and across wide baselines. 3DFMs replace these steps with a single forward pass and now serve all three tasks, producing cameras and depth in seconds. Yet their poses lack the precision of classical pipelines, while staying close enough for a local optimization to converge. Refining them can thus restore classical precision while keeping the speed and robustness of the 3DFM, taking the best of both worlds.",

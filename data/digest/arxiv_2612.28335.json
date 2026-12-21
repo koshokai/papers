@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "物理交互世界模型",
-  "core": "控制感知标记化方法，优化标记化以适应物理动态",
-  "gain": "在机器人手臂场景中，cat比基础SD-VAE提高1.30 dB，减少臂姿态误差从4.1到3.4",
+  "task": "视频物理交互世界模型中的控制感知分块",
+  "core": "Control-Aware Tokenization（CAT）在训练前对标准图像VAE进行三阶段微调，通过动作条件化潜变量预测损失和SIGReg正则化，使潜空间更适应物理动态；随后冻结编码器",
+  "gain": "在机器人臂场景中，CAT使移动像素PSNR提升1.61 dB，臂姿态误差从4.1降至3.4，说明动作响应更准确",
   "kind": "新方法"
  },
  "about": {
@@ -99,35 +99,43 @@
  },
  "aid": "2612.28335",
  "story": {
-  "task": "物理交互世界模型",
-  "what": "控制感知标记化方法，优化标记化以适应物理动态",
-  "claim": "作者认为标记化应动态适应，以提高物理交互预测",
-  "prior": "使用静态图像编码器进行标记化，不考虑控制输入的影响",
-  "gap": "静态标记化难以预测受控输入下的未来状态",
+  "task": "视频物理交互世界模型中的控制感知分块",
+  "what": "Control-Aware Tokenization（CAT）在训练前对标准图像VAE进行三阶段微调，通过动作条件化潜变量预测损失和SIGReg正则化，使潜空间更适应物理动态；随后冻结编码器",
+  "claim": "作者认为，静态外观压缩优化的潜空间无法自然支持控制输入下的未来状态预测，真正需要的是与物理动态一致的潜变量运动方向",
+  "prior": "前人使用预训练的静态图像自编码器（如SD-VAE），在训练世界模型时保持冻结，仅依赖帧级像素重建，忽略动作对潜空间演化的影响",
+  "gap": "静态潜空间在控制输入下难以预测未来状态，导致世界模型在物理交互场景中出现轨迹失真；前人未考虑动作驱动的潜变量运动方向，因而无法有效建模动态行为",
   "kind": "新方法",
-  "hook": "动态感知标记化提升物理交互预测",
+  "hook": "动作驱动潜变量运动",
   "how": [
    {
-    "h": "预训练",
-    "d": "联合优化图像编码器的像素重建和动作条件下的潜在预测损失，通过输入和目标帧传播预测梯度，同时应用SIGReg边际正则化"
+    "h": "动作条件化微调",
+    "d": "联合优化像素重建与动作条件潜变量预测损失，通过输入帧和目标帧的梯度反向传播，使编码器将动作驱动的运动映射到平滑可预测的潜空间方向"
    },
    {
-    "h": "冻结编码器",
-    "d": "冻结编码器，仅重新拟合解码器进行单帧重建，恢复视觉清晰度，而不改变世界模型看到的潜在空间"
+    "h": "潜空间白化",
+    "d": "对每个适应后的潜空间进行通道级ZCA白化，消除冗余方向，使潜变量分布更接近物理运动的自然结构"
    },
    {
-    "h": "白化",
-    "d": "通过通道级ZCA白化每个适应的潜在空间"
+    "h": "解码器重训练",
+    "d": "冻结编码器，仅对解码器进行单帧重建训练，恢复静态图像细节，不改变世界模型所见的潜空间结构"
    }
   ],
   "proof": [
    {
-    "h": "PSNR",
-    "d": "在机器人手臂场景中，cat比基础SD-VAE提高1.30 dB，减少臂姿态误差从4.1到3.4"
+    "h": "robot arm",
+    "d": "在机器人臂场景中，CAT使移动像素PSNR提升1.61 dB，臂姿态误差从4.1降至3.4，说明动作响应更准确"
+   },
+   {
+    "h": "cloth move",
+    "d": "在布料移动场景中，CAT使移动像素PSNR提升0.31 dB，姿态误差从7.3降至7.0，表明动态预测更稳定"
+   },
+   {
+    "h": "push rope",
+    "d": "在绳索推动场景中，CAT使移动像素PSNR提升0.20 dB，说明控制下的物理演化更符合真实运动"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Action-conditioned video world models forecast how a physical scene evolves under a sequence of control commands. To keep generative modeling tractable at high resolution, modern pipelines almost universally adopt a two-stage design: an image or video autoencoder (the tokenizer) compresses every RGB frame into a compact latent grid, and a generative dynamics model such as a Diffusion Transformer (DiT) predicts future latents conditioned on past latents and actions. In practice, the tokenizer is taken off the shelf, chosen for its static reconstruction quality, and left frozen throughout world-model training.",

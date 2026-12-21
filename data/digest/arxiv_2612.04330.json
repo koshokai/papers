@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操作",
-  "core": "StageCraft框架，通过迭代重建和预执行复现来验证候选动作的几何假设",
-  "gain": "StageCraft使用Depth Anything 3估计深度，成功率为45.65%",
-  "kind": "分析研究"
+  "task": "场景重建与动作规划",
+  "core": "StageCraft 在执行前通过RGB视图和深度估计重建3D场景，将隐含的几何假设显式化，并在虚拟环境中反复演练动作序列，再验证后才发送到真实机器人",
+  "gain": "在46个基准实例中成功完成21个（45.65%），平均终端得分为54.02/100，显著优于基础模型的直接动作策略",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present StageCraft, a training-free agentic framework that makes these assumptions inspectable by rehearsing motions before robot execution."
@@ -61,39 +61,47 @@
  },
  "aid": "2612.04330",
  "story": {
-  "task": "机器人操作",
-  "what": "StageCraft框架，通过迭代重建和预执行复现来验证候选动作的几何假设",
-  "claim": "作者认为通过复现可以检查候选动作的几何假设，验证当前场景的可行性",
-  "prior": "传统方法依赖于直接从观察到行动的映射，缺乏对候选动作几何假设的检查",
-  "gap": "传统方法缺乏对候选动作几何假设的检查，导致在执行失败时难以确定问题所在",
-  "kind": "分析研究",
-  "hook": "通过复现验证候选动作的几何假设，提高机器人操作的成功率",
+  "task": "场景重建与动作规划",
+  "what": "StageCraft 在执行前通过RGB视图和深度估计重建3D场景，将隐含的几何假设显式化，并在虚拟环境中反复演练动作序列，再验证后才发送到真实机器人",
+  "claim": "作者认为，机器人动作的可行性依赖于对场景几何结构的显式建模，而非依赖隐含在动作序列中的空间假设",
+  "prior": "前人使用基于视觉语言的策略直接生成动作序列，如Agent-as-Policy，但未显式建模场景几何，也缺乏对动作可行性与场景变化的预演机制",
+  "gap": "前人方法中动作的几何假设是隐式的，无法在执行前验证动作是否可行或场景是否匹配，导致失败后难以定位是场景建模错误、动作不可行还是计划错误",
+  "kind": "新方法",
+  "hook": "动作前先重建场景",
   "how": [
    {
+    "h": "观察输入",
+    "d": "从校准的RGB图像、深度估计、物体掩码和机器人状态中提取当前环境的视觉与感知信息"
+   },
+   {
     "h": "重建场景",
-    "d": "迭代重建3D场景，使用RGB视图、估计深度、物体掩码、相机校准和机器人状态"
+    "d": "基于观察信息迭代重建一个与任务相关的具象化3D场景，使用OpenUSD/PhysX作为可重置的物理沙盒环境"
    },
    {
-    "h": "复现动作",
-    "d": "在可重置的沙盒中复现候选动作，检查几何对齐或需要重建"
+    "h": "演练动作",
+    "d": "在虚拟环境中对候选的14自由度双臂动作进行反复演练，检查动作是否在当前场景中可行并满足任务约束"
    },
    {
-    "h": "验证执行",
-    "d": "在执行前验证动作和场景，检查速度限制"
+    "h": "验证转移",
+    "d": "在执行前对动作轨迹进行速度限制检查和视觉一致性审查，仅当所有条件满足时才将轨迹发送到真实机器人"
    }
   ],
   "proof": [
    {
-    "h": "深度估计",
-    "d": "StageCraft使用Depth Anything 3估计深度，成功率为45.65%"
+    "h": "21/46基准实例",
+    "d": "在46个基准实例中成功完成21个（45.65%），平均终端得分为54.02/100，显著优于基础模型的直接动作策略"
    },
    {
-    "h": "复现验证",
-    "d": "复现验证提高了基础模型的宏成功率，特别是精度和长期任务"
+    "h": "Precision和Long-Horizon",
+    "d": "在精度和长时程任务中相对提升明显，说明显式几何建模有效缓解了直接图像条件策略在复杂场景下的表现短板"
+   },
+   {
+    "h": "WorldScape-R2SI对比",
+    "d": "在精度和泛化能力上优于WorldScape-R2SI，表明显式3D场景建模比学习式回放能提供更稳定的接触判断"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Physical AI brings foundation models into environments where actions change the physical world. In robot manipulation, vision-language-action (VLA) policies map observations directly to actions, with large-scale demonstrations supporting increasingly general behaviors (Brohan et al., 2023; Octo Model Team et al., 2024; Kim et al., 2024; Liu et al., 2024; Black et al., 2024; Intelligence et al., 2025; Open X-Embodiment Collaboration et al., 2023; Bharadhwaj et al., 2023). The field is also moving toward world-action models (WAMs), which model how actions affect the world, and agentic systems that reason over tasks, use tools, and compose skills. Despite their different formulations, these approaches share a requirement: successful physical action depends on understanding three-dimensional scenes, recognizing object affordances, selecting feasible motions, and anticipating their effects. This requirement becomes especially important when the scene or task differs from those represented in training data.",

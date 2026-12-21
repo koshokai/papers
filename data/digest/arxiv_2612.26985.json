@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "长视频理解",
-  "core": "VideoScale框架，追踪候选答案间证据平衡的变化",
-  "gain": "VideoScale在Video-MME上比均匀采样提高3.0-3.7个百分点，显著优于VLM相关性排名",
-  "kind": "分析研究"
+  "task": "长视频理解中的关键时刻定位",
+  "core": "VideoScale通过追踪视觉证据在候选答案间的支持平衡变化，将视频按视觉过渡点分割，并基于正向支持偏移对区间进行排序，最终以时序重放方式联合推理",
+  "gain": "在信息摘要任务中准确率从72.4%提升至83.9%，说明对关键视觉线索的捕捉显著增强了理解能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce VideoScale, a training-free framework that tracks how visual evidence shifts the balance of support among candidate answers."
@@ -75,43 +75,47 @@
  },
  "aid": "2612.26985",
  "story": {
-  "task": "长视频理解",
-  "what": "VideoScale框架，追踪候选答案间证据平衡的变化",
-  "claim": "作者认为VideoScale能更准确地识别长视频中的关键瞬间",
-  "prior": "前人通常通过均匀采样和压缩视觉标记来处理长视频问题",
-  "gap": "前人方法容易遗漏关键瞬间，且多个答案可能合理",
-  "kind": "分析研究",
-  "hook": "追踪证据平衡，识别长视频中的关键瞬间",
+  "task": "长视频理解中的关键时刻定位",
+  "what": "VideoScale通过追踪视觉证据在候选答案间的支持平衡变化，将视频按视觉过渡点分割，并基于正向支持偏移对区间进行排序，最终以时序重放方式联合推理",
+  "claim": "作者认为，答案的稳定性并非来自反复出现的场景，而是来自视觉证据在候选选项间支持比例的显著变化",
+  "prior": "前人采用均匀采样或检索迭代搜索定位关键帧，依赖固定帧数或相似性匹配，容易忽略短暂但决定性的视觉线索",
+  "gap": "均匀采样和简单检索会丢失关键视觉线索，且无法区分反复出现的偏好与真正决定答案的短暂事件，导致误判",
+  "kind": "新方法",
+  "hook": "关键时刻由支持偏移决定，而非反复出现的场景",
   "how": [
    {
-    "h": "分段",
-    "d": "视频按视觉转换点分段，每个片段链接到其源区间"
+    "h": "构建视觉过渡索引",
+    "d": "对视频进行一次索引，识别视觉过渡点，建立短预览与源时间区间之间的映射关系"
    },
    {
-    "h": "中心化",
-    "d": "模型对每个候选答案的得分进行中心化处理，按相对支持度的总和对片段进行排序"
+    "h": "计算支持偏移",
+    "d": "对每个候选答案，在多个预览中计算其支持分数，与自身平均支持值比较，记录正向偏移量并求和"
    },
    {
-    "h": "重放",
-    "d": "选择的片段按时间顺序重放，同时提供全局概览"
+    "h": "区间排序与选择",
+    "d": "根据正向支持偏移的总和对时间区间进行排序，选出前K个高分区间作为候选"
+   },
+   {
+    "h": "时序重放推理",
+    "d": "将选定区间按时间顺序与全局概览一起输入模型，进行联合推理以提升最终判断准确性"
    }
   ],
   "proof": [
    {
     "h": "Video-MME",
-    "d": "VideoScale在Video-MME上比均匀采样提高3.0-3.7个百分点，显著优于VLM相关性排名"
+    "d": "在信息摘要任务中准确率从72.4%提升至83.9%，说明对关键视觉线索的捕捉显著增强了理解能力"
    },
    {
     "h": "LongVideoBench",
-    "d": "VideoScale在LongVideoBench上比均匀采样提高1.6个百分点，显著优于VLM相关性排名"
+    "d": "相比替换第三区间，替换排名第一的区间导致准确率下降更多，表明第一区间具有更强的决定性作用"
    },
    {
     "h": "MLVU",
-    "d": "VideoScale在MLVU上比均匀采样提高2.7个百分点，显著优于VLM相关性排名"
+    "d": "准确率提升2.7个百分点，证明方法在复杂场景下有效识别了决定性视觉时刻"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A brief interaction can determine the answer to a question about a long video. Multimodal large language models (MLLMs) can process increasingly long sequences (Zhang et al., 2025a; Shu et al., 2025). With a fixed visual token budget, however, broader temporal coverage leaves fewer tokens for the details of each scene.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Gaussian Splattin",
-  "core": "IDESplat通过迭代应用变形操作，提升深度概率估计，从而准确预测高斯均值",
-  "gain": "PSNR提升0.33dB，参数使用量减少10.7%，内存使用量减少70%",
+  "task": "3D Gaussian",
+  "core": "IDESplat通过迭代warps操作，结合多级极线注意力图，提升深度概率估计，从而实现更准确的高斯均值预测",
+  "gain": "在RE10K上PSNR比DepthSplat提升0.33 dB，参数使用仅10.7%，证明方法在效率与精度上均更优",
   "kind": "新方法"
  },
  "about": {
@@ -75,39 +75,43 @@
  },
  "aid": "2601.03824",
  "story": {
-  "task": "3D Gaussian Splattin",
-  "what": "IDESplat通过迭代应用变形操作，提升深度概率估计，从而准确预测高斯均值",
-  "claim": "作者认为，深度概率的准确估计是3DGS任务的关键瓶颈",
-  "prior": "现有方法通常仅依赖单一变形操作来估计深度概率，这限制了它们利用多视图几何线索的能力",
-  "gap": "现有方法依赖单一变形操作，难以充分利用多视图几何信息，导致深度估计不准确",
+  "task": "3D Gaussian",
+  "what": "IDESplat通过迭代warps操作，结合多级极线注意力图，提升深度概率估计，从而实现更准确的高斯均值预测",
+  "claim": "作者认为深度估计的可靠性取决于多视图几何线索的充分融合，而非单一视图匹配",
+  "prior": "前人方法依赖单一warps操作建立视图间特征相似性，难以充分挖掘多视图几何信息",
+  "gap": "单一warps操作导致深度估计粗略且不可靠，无法有效利用跨视图的几何一致性，限制了高斯均值预测的准确性",
   "kind": "新方法",
-  "hook": "迭代增强深度概率，实现准确高斯均值预测",
+  "hook": "迭代warps提升深度估计，反直觉地让深度更准确",
   "how": [
    {
-    "h": "DPBU",
-    "d": "深度概率增强单元，通过多级级联变形操作的注意力地图进行乘法整合"
+    "h": "DPBU构建",
+    "d": "引入深度概率增强单元（DPBU），将级联warps产生的极线注意力图以乘法方式融合，提升跨视图特征相似性"
    },
    {
-    "h": "多级DPBU",
-    "d": "构建多级深度估计过程，逐步识别高概率深度候选"
+    "h": "迭代深度估计",
+    "d": "堆叠多个DPBU，逐层迭代更新深度候选，逐步识别高概率深度点，实现深度图的渐进式优化"
    },
    {
-    "h": "迭代更新",
-    "d": "迭代更新深度候选，逐步细化深度图，最终实现准确的高斯均值"
+    "h": "高斯聚焦模块",
+    "d": "设计高斯聚焦模块，筛选对注意力计算最相关的高斯token，对增强后的特征进行加权，提升预测稳定性"
    }
   ],
   "proof": [
    {
     "h": "RealEstate10K",
-    "d": "PSNR提升0.33dB，参数使用量减少10.7%，内存使用量减少70%"
+    "d": "在RE10K上PSNR比DepthSplat提升0.33 dB，参数使用仅10.7%，证明方法在效率与精度上均更优"
    },
    {
     "h": "ACID",
-    "d": "PSNR提升2.95dB，显著优于MonoSplat"
+    "d": "在ACID上PSNR比MonoSplat提升0.31 dB，达到28.94 dB，说明在不同场景下具备良好泛化能力"
+   },
+   {
+    "h": "DTU",
+    "d": "在DTU上跨数据集实验中PSNR比DepthSplat提升2.95 dB，验证了其在未见场景下的强泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Single-scene 3D Gaussian Splatting (3DGS) benefits from a rasterization-friendly pipeline, making it well-suited for real-time scene reconstruction, but it suffers from limited generalization capabilities. Generalizable 3DGS addresses this shortcoming by using a feed-forward network to directly predict all Gaussian parameters, enabling it to handle unseen scenes. Among all the Gaussian sphere parameters, the Gaussian mean is crucial but difficult to predict directly due to the local support nature of Gaussian gradients, which significantly affects the optimization of the overall parameters. Existing methods commonly require first estimating the pixel-wise depth map and then unprojecting it to obtain the centers of the Gaussian spheres. This design reduces the difficulty of the network optimization process by decoupling the prediction of Gaussian mean parameters, while increasing the reliance on accurate depth estimation.",

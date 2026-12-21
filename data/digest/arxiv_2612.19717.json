@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "交互式机器人世界模型物理优化",
-  "core": "KeyTree将每个剪辑的回放组织成一个物理感知的前缀树，共享前缀一次，仅在物理结果分歧处分支",
-  "gain": "更新速度提升7.4×-7.9×，内存使用减少33.5-37.7GiB",
+  "task": "机器人世界模型的RL后训练",
+  "core": "KeyTree将每段视频的模拟轨迹组织成一个物理感知的前缀树，以关键时刻为根，仅在物理结果分叉处分支，共享前缀缓存，从而大幅减少重复计算",
+  "gain": "在G=16时，更新速度提升7.4×（1B参数）和7.9×（0.5B参数），说明关键时刻结构显著提升效率",
   "kind": "新方法"
  },
  "about": {
@@ -83,35 +83,47 @@
  },
  "aid": "2612.19717",
  "story": {
-  "task": "交互式机器人世界模型物理优化",
-  "what": "KeyTree将每个剪辑的回放组织成一个物理感知的前缀树，共享前缀一次，仅在物理结果分歧处分支",
-  "claim": "作者认为KeyTree显著加速了交互式机器人世界模型的RL后训练过程",
-  "prior": "当前模型在关键时刻（如抓取物体）表现不佳，RL后训练方法主要针对所有帧进行物理优化",
-  "gap": "关键时刻的物理优化成本高且不必要，KeyTree通过物理感知前缀树优化共享帧",
+  "task": "机器人世界模型的RL后训练",
+  "what": "KeyTree将每段视频的模拟轨迹组织成一个物理感知的前缀树，以关键时刻为根，仅在物理结果分叉处分支，共享前缀缓存，从而大幅减少重复计算",
+  "claim": "作者认为物理关键时刻稀疏，传统方法对所有帧平等加权导致训练信号浪费，真正需要优化的是关键时刻的物理一致性",
+  "prior": "前人使用vanilla GRPO对整个视频序列进行RL后训练，所有帧均参与计算，未区分物理关键与非关键时刻",
+  "gap": "前人方法在物理关键时刻之外浪费大量计算资源，因为大多数帧无物理变化，导致训练效率低且信号稀疏，KeyTree通过前缀树结构聚焦关键物理事件解决了这一问题",
   "kind": "新方法",
-  "hook": "物理感知前缀树显著加速交互式机器人世界模型的RL后训练",
+  "hook": "关键时刻才值得训练，其余都是浪费",
   "how": [
    {
-    "h": "组织树",
-    "d": "根节点位于关键时刻，分支点在物理结果分歧处"
+    "h": "构建前缀树",
+    "d": "以关键时刻（如夹爪闭合）为根，生成共享前缀，仅在物理结果分叉处（如物体被提起或留下）分支，形成树结构"
    },
    {
-    "h": "共享前缀",
-    "d": "共享前缀一次，减少重复计算"
+    "h": "共享缓存",
+    "d": "所有分支共享同一关键前缀的key-value缓存，避免重复生成，仅在分支点重新计算后续帧"
    },
    {
-    "h": "噪声预测",
-    "d": "预测奖励敏感区域，减少噪声"
+    "h": "动态分支决策",
+    "d": "每段轨迹在关键点后决定是否分支，通过投机分支探针判断物理差异，仅保留物理结果不同的分支"
+   },
+   {
+    "h": "注入噪声",
+    "d": "在预测奖励敏感区域注入噪声，由噪声头预测该区域，增强对物理关键帧的敏感性"
    }
   ],
   "proof": [
    {
     "h": "MiniWorld",
-    "d": "更新速度提升7.4×-7.9×，内存使用减少33.5-37.7GiB"
+    "d": "在G=16时，更新速度提升7.4×（1B参数）和7.9×（0.5B参数），说明关键时刻结构显著提升效率"
+   },
+   {
+    "h": "DROID",
+    "d": "训练速度提升9.0×，更新速度提升6×，与vanilla GRPO相比，速度提升显著，且关键帧占比达75%"
+   },
+   {
+    "h": "全剪辑测试",
+    "d": "随着组大小G增加，训练速度从3.2×提升至9.0×，最大可达33.6×，内存使用从43–46 GiB降至33.5–37.7 GiB"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Interactive robot world models are video models that respond to actions and simulate manipulation (Yang et al., 2024; NVIDIA, 2025; Guo et al., 2025; Jiang et al., 2026). Given the camera history and a sequence of robot actions, an autoregressive video diffusion model predicts the next frames block by block over a cache of the frames generated so far (Chen et al., 2024; Yin et al., 2025; Huang et al., 2025). Such a model lets a manipulation policy be evaluated and even trained without a robot (Jiang et al., 2026; Li et al., 2025a) (Fig. 1): the policy then learns physics only from what the model renders, right or wrong.",

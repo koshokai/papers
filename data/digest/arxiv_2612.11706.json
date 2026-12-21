@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频生成",
-  "core": "PALA框架通过重新分配推理计算，优先考虑物理合理性，然后在后期阶段进行美学精炼",
-  "gain": "在Wan2.2和Cosmos3-Nano上，PALA_24*比Best-of-16高出2.3分以上",
-  "kind": "分析研究"
+  "task": "视频生成中的推理时间奖励对齐",
+  "core": "PALA在去噪过程早期用物理奖励筛选轨迹，后期仅对最优轨迹进行视觉质量优化，避免重复解码和重建",
+  "gain": "在Physics-IQ上比Best-of-16高出2.3个点，推理速度提升2.4倍，证明物理对齐更高效且质量更优",
+  "kind": "新方法"
  },
  "about": {
   "en": "This document supplements our paper “Physics First, Aesthetics Later: Efficient Inference-Time Reward Alignment for Video Generation”."
@@ -61,39 +61,43 @@
  },
  "aid": "2612.11706",
  "story": {
-  "task": "视频生成",
-  "what": "PALA框架通过重新分配推理计算，优先考虑物理合理性，然后在后期阶段进行美学精炼",
-  "claim": "作者认为，推理时间的对齐可以同时提高物理合理性与视觉质量",
-  "prior": "传统上，视频生成器在推理预算有限的情况下，需要完全生成每个候选者",
-  "gap": "前人在推理预算有限的情况下，无法同时保证物理合理性与美学质量，因为需要反复重建和区分视频",
-  "kind": "分析研究",
-  "hook": "推理时间对齐节省了计算资源，同时提高了物理合理性与美学质量",
+  "task": "视频生成中的推理时间奖励对齐",
+  "what": "PALA在去噪过程早期用物理奖励筛选轨迹，后期仅对最优轨迹进行视觉质量优化，避免重复解码和重建",
+  "claim": "作者认为物理结构和运动在去噪初期就已形成，而视觉细节的稳定性依赖于后期精细调整，因此应优先在早期阶段评估物理合理性",
+  "prior": "前人采用Best-of-N策略，需完全生成所有候选视频并反复解码以评估奖励，导致计算开销大且效率低",
+  "gap": "传统方法在推理阶段需完整生成每个候选视频，既浪费计算资源又无法有效区分物理上不可行的轨迹，PALA通过早期剪枝和延迟美学优化解决了这一问题",
+  "kind": "新方法",
+  "hook": "物理先，美学后",
   "how": [
    {
-    "h": "分阶段计算",
-    "d": "物理合理性优先于美学精炼，推理预算分配给早期阶段"
+    "h": "早期物理筛选",
+    "d": "基于学习到的物理奖励代理函数，在去噪早期阶段对多个独立轨迹进行快速评估和剪枝，仅保留物理上合理的候选路径"
    },
    {
-    "h": "奖励缝合",
-    "d": "直接在噪声潜变量上缝合奖励，避免中间视频解码，保持生成器参数固定"
+    "h": "延迟美学优化",
+    "d": "仅对经过物理筛选的最优轨迹在后期去噪阶段应用美学梯度，避免干扰结构和运动的形成"
    },
    {
-    "h": "剪枝",
-    "d": "剪枝避免完成不合理的候选者，扩大初始候选池"
+    "h": "奖励拼接",
+    "d": "直接在噪声潜变量上计算物理和美学奖励，无需解码中间视频帧，且保持生成器参数固定，降低计算开销"
    }
   ],
   "proof": [
    {
-    "h": "Physics-IQ",
-    "d": "在Wan2.2和Cosmos3-Nano上，PALA_24*比Best-of-16高出2.3分以上，同时推理速度提高约2.4倍"
+    "h": "Wan2.2",
+    "d": "在Physics-IQ上比Best-of-16高出2.3个点，推理速度提升2.4倍，证明物理对齐更高效且质量更优"
+   },
+   {
+    "h": "Cosmos3-Nano",
+    "d": "在VideoPhy-1/2上速度提升≥2.40倍，且在Morpheus动态评分上超过2.2倍，说明物理与动态一致性显著提升"
    },
    {
     "h": "VideoPhy-1/2",
-    "d": "在Cosmos3-Nano上，PALA_24*比Best-of-16高出2.4倍，推理速度提高约2.4倍"
+    "d": "PALA_24在所有基准上均取得最大平均增益，优于其纯物理版本及其他方法，表明美学质量也得到显著提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video generators can produce detailed, visually compelling scenes while violating basic physics constraints. E.g., objects may change shape during contact, liquids may fail to accumulate, and object motion trajectories may become inconsistent across frames. Such incorrect object motions and interactions can hardly be rectified by refining texture and visual details. Inference-time alignment offers a way to improve both physical plausibility and visual quality while keeping the generator fixed, but evaluating and guiding video trajectories is expensive. Under a limited inference budget, one must decide when to evaluate which reward and how to allocate compute across candidate trajectories.",

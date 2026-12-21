@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人导航",
-  "core": "在单板上运行的深度感知方法，用于机器人导航",
-  "gain": "蒸馏后的模型在真实视频中的AbsRel值为0.269，优于量化模型的0.354-0.530",
-  "kind": "分析研究"
+  "task": "机器人导航中的深度估计",
+  "core": "无注意力的ResNet-34 U-Net学生模型，通过知识蒸馏从Depth Anything V2-Large中学习，其int8输出与浮点版本高度一致，且在Raspberry Pi 5上以27.1 FPS运行",
+  "gain": "在模拟庭院场景中，AbsRel误差为0.269，优于其他模型（0.354–0.530），说明其在真实场景下深度估计更准确",
+  "kind": "新方法"
  },
  "about": {
   "en": "A small ground robot can carry one camera and a few watts of compute, but the depth foundation models that could turn that camera into a range sensor are vision transformers sized for GPUs."
@@ -61,35 +61,47 @@
  },
  "aid": "2611.32718",
  "story": {
-  "task": "机器人导航",
-  "what": "在单板上运行的深度感知方法，用于机器人导航",
-  "claim": "作者认为深度感知无需量化，通过蒸馏可以实现接近原模型的性能",
-  "prior": "深度感知模型通常使用视觉变换器，这些模型需要大量的计算资源",
-  "gap": "深度感知模型在小计算资源设备上的表现不佳，量化方法无法有效处理小样本量的注意力机制",
-  "kind": "分析研究",
-  "hook": "无需量化，蒸馏可实现接近原模型的深度感知性能",
+  "task": "机器人导航中的深度估计",
+  "what": "无注意力的ResNet-34 U-Net学生模型，通过知识蒸馏从Depth Anything V2-Large中学习，其int8输出与浮点版本高度一致，且在Raspberry Pi 5上以27.1 FPS运行",
+  "claim": "作者认为，注意力机制在低精度硬件上因softmax权重无法表示而产生结构性失真，真正可行的路径是用无注意力的卷积网络替代深度模型",
+  "prior": "前人尝试对Depth Anything V2进行整数量化以适配边缘设备，如Hailo-8L，但发现其在449个token下91%的softmax权重低于一个int8步长，导致场景信息丢失",
+  "gap": "整数量化在少量token下无法保留注意力分布，导致深度估计失真；因此需要一种不依赖注意力的替代方案来保持精度与效率",
+  "kind": "新方法",
+  "hook": "无注意力，精度不降",
   "how": [
    {
-    "h": "蒸馏",
-    "d": "将深度感知模型的权重和激活量化为8位，然后通过蒸馏训练一个纯卷积的学生模型"
+    "h": "导出教师模型",
+    "d": "导出Depth Anything V2-Large模型，将其在224×392分辨率下以14像素补丁网格（16×28）和类token构成449个token，校准于领域图像"
    },
    {
-    "h": "蒸馏",
-    "d": "蒸馏后的模型在芯片上的性能与原模型接近，且在真实视频中的表现优于量化模型"
+    "h": "构建无注意力学生",
+    "d": "设计一个纯卷积的ResNet-34 U-Net学生网络，通过知识蒸馏从教师模型中学习，保留输出精度与结构特征"
+   },
+   {
+    "h": "整数量化部署",
+    "d": "将学生模型量化为int8，在Hailo-8L上运行，所有层包括注意力操作均以整数运算执行，确保硬件兼容性"
+   },
+   {
+    "h": "在真实场景验证",
+    "d": "在真实机器人驾驶中使用该模型进行深度估计，其输出与浮点版本在Pearson相关性上达到0.99993，且在模拟场景中表现最优"
    }
   ],
   "proof": [
    {
-    "h": "AbsRel",
-    "d": "蒸馏后的模型在真实视频中的AbsRel值为0.269，优于量化模型的0.354-0.530"
+    "h": "模拟庭院",
+    "d": "在模拟庭院场景中，AbsRel误差为0.269，优于其他模型（0.354–0.530），说明其在真实场景下深度估计更准确"
    },
    {
-    "h": "Speed",
-    "d": "蒸馏后的模型在芯片上的帧率为27.1 FPS，优于量化模型的21.6 FPS"
+    "h": "真实驾驶数据",
+    "d": "在1000个立体验证点上，其性能与厂商Depth Anything V2-Small无显著差异，且运行速度更快（27.1 vs 21.6 FPS）"
+   },
+   {
+    "h": "真实视频相关性",
+    "d": "在真实视频上与浮点模型的Pearson相关性达0.99993，表明int8输出与浮点输出几乎完全一致，精度损失可忽略"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A rover that drives through a yard of chairs, cones, crates and people must know where things are. Range sensors answer that at a cost in money, power, mass and blind spots: a planar LiDAR misses a table top and a low curb, and a stereo camera adds a baseline, power and cost (ours carries one only as a reference, Figure 2). A single RGB camera sees all of these, costs little and emits nothing, but gives no distance directly.",

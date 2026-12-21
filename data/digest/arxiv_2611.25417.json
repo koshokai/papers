@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单视图RGB-D深度完成",
-  "core": "MIR-Depth提出一种新的方法，通过3D全局体积和局部像素体积来预测透明物体的可见表面深度",
-  "gain": "在TransCG数据集上，MIR-Depth的MAE/RMSE/REL分别为6.833/10.504/0.01397",
-  "kind": "分析研究"
+  "task": "透明物体单视图深度补全",
+  "core": "MIR-Depth构建坐标感知多范围假设，结合全局逆深度体积与局部像素级深度轴过滤体积，通过多尺度ConvGRU迭代优化逆深度，最终用学习到的像素级空间门控修正残差",
+  "gain": "MAE/RMSE降至6.833/10.504mm，REL为0.01397，优于ReMake的0.01660",
+  "kind": "新方法"
  },
  "about": {
   "en": "Recovering accurate visible-surface depth from a single RGB-D image and an object mask is essential for robotic grasping and manipulation of transparent objects."
@@ -87,35 +87,43 @@
  },
  "aid": "2611.25417",
  "story": {
-  "task": "单视图RGB-D深度完成",
-  "what": "MIR-Depth提出一种新的方法，通过3D全局体积和局部像素体积来预测透明物体的可见表面深度",
-  "claim": "作者认为MIR-Depth解决了单视图预测中无法同时处理大折射偏移和精细表面细节的问题",
-  "prior": "传统方法通常使用单视图网络预测深度，或结合单目深度估计和物体掩码进行预测",
-  "gap": "单视图网络在处理大折射偏移时容易遗漏，而全局搜索区间又会降低局部分辨率",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "透明物体单视图深度补全",
+  "what": "MIR-Depth构建坐标感知多范围假设，结合全局逆深度体积与局部像素级深度轴过滤体积，通过多尺度ConvGRU迭代优化逆深度，最终用学习到的像素级空间门控修正残差",
+  "claim": "作者认为透明物体表面深度的可靠锚点不存在于原始传感器读数，真实几何应由多范围候选体积联合建模而非依赖单个深度值",
+  "prior": "ReMake结合相对深度先验与物体掩码，将原始深度作为几何锚点，但其在强折射区域仍存在毫米级至厘米级残差",
+  "gap": "原始深度读数在透明区域可能对应背景深度，不可靠；单视图方法在大折射偏移与局部细节之间存在采样预算的固有矛盾，传统方法无法同时覆盖大范围偏移与高分辨率细节",
+  "kind": "新方法",
+  "hook": "不信任原始深度，用多范围建模补全真实表面",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用冻结的深度模型作为相对深度先验，结合RGB、原始深度和物体掩码进行初始化"
+    "h": "构建多范围假设",
+    "d": "建立3D聚合的全局逆深度体积以捕捉大折射偏移，同时为每个像素构建沿深度轴过滤的局部体积，使候选深度范围覆盖从背景到真实表面的完整区间"
    },
    {
-    "h": "构建全局和局部候选体积",
-    "d": "构建3D全局体积和深度轴过滤的像素级局部体积，用于捕捉大折射偏移和精细表面细节"
+    "h": "选择性递归优化",
+    "d": "引入边界外查找掩码和有效性掩码的softmax融合，利用多尺度ConvGRU从全局和局部候选中迭代更新逆深度，避免无效或错误深度的干扰"
    },
    {
-    "h": "迭代更新深度",
-    "d": "通过有效范围查找融合来迭代更新单视图逆深度，引入出界查找掩码和有效性掩码软化融合"
+    "h": "空间门控修正",
+    "d": "学习每个像素的独立空间门控权重，将递归残差与初始预测融合，保留初始几何结构，不将原始深度读数作为硬约束"
    }
   ],
   "proof": [
    {
     "h": "TransCG",
-    "d": "在TransCG数据集上，MIR-Depth的MAE/RMSE/REL分别为6.833/10.504/0.01397"
+    "d": "MAE/RMSE降至6.833/10.504mm，REL为0.01397，优于ReMake的0.01660，说明多范围假设有效缓解了折射导致的深度偏差"
+   },
+   {
+    "h": "TODD",
+    "d": "在强反射与折射场景下，MIR-Depth的delta_1.05=94.41%、delta_1.10=98.76%，表明其对大范围偏移的搜索覆盖能力显著优于现有方法"
+   },
+   {
+    "h": "ClearPose",
+    "d": "在真实机器人抓取任务中，MIR-Depth生成的表面几何能支持6自由度抓取姿态规划，验证了其在实际操作中的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Transparent objects are common in household and laboratory settings, yet recovering their surface geometry remains challenging for robotic manipulation (Fig. MIR-Depth: Multi-Range Refinement for Single-View RGB-D Depth Completion of Transparent Objects). Accurate visible-surface depth supports grasp planning, but reflection and refraction cause missing or erroneous nonzero RGB-D measurements that may correspond to background surfaces. Opaque-scene depth completion often uses observed depths as geometric anchors, whereas transparent-region readings may lie behind the surface a gripper must contact. An object mask localizes the target but cannot establish the reliability of nonzero readings, so single-view completion must fill missing depth and correct corrupted measurements without treating them as reliable surface constraints.",

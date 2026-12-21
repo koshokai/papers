@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像和文本理解与生成",
-  "core": "CoRe联合学习图像和文本的上下文表示，从头开始训练",
-  "gain": "在CC12M上训练，与对比基线相比，CoRe在全局理解上表现相同，在COCO-30K FID上达到10.10",
+  "task": "联合理解与生成",
+  "core": "CoRe 学习了一个共享的上下文表示空间，图像和文本模态在该空间中同时进行理解与生成，通过连续流从高斯噪声生成内容",
+  "gain": "FID达到10.10，与仅使用对比学习的基线相当，表明生成质量在无预训练组件情况下仍可达到高水平",
   "kind": "新方法"
  },
  "about": {
@@ -67,39 +67,43 @@
  ],
  "aid": "2611.31397",
  "story": {
-  "task": "图像和文本理解与生成",
-  "what": "CoRe联合学习图像和文本的上下文表示，从头开始训练",
-  "claim": "作者认为，一个上下文表示可以同时支持理解和生成",
-  "prior": "前人通常将理解与生成分开处理，没有联合学习上下文表示",
-  "gap": "前人的方法无法同时支持理解和生成，导致生成时信息丢失",
+  "task": "联合理解与生成",
+  "what": "CoRe 学习了一个共享的上下文表示空间，图像和文本模态在该空间中同时进行理解与生成，通过连续流从高斯噪声生成内容",
+  "claim": "作者认为理解与生成并非独立过程，而是共享同一表示空间中的相互塑造过程，理解组织语义结构，生成则保留更多细节信息",
+  "prior": "前人通常将图像生成基于预训练的VAE潜空间，文本生成依赖固定词嵌入或独立的解码器，理解与生成分别建模，互不关联",
+  "gap": "前人做法中理解与生成分离，导致表示空间缺乏语义一致性，生成过程无法有效利用理解信息，且无法在推理阶段动态读取和引导生成过程",
   "kind": "新方法",
-  "hook": "一个上下文表示同时支持理解和生成",
+  "hook": "一个表示，同时支撑理解与生成",
   "how": [
    {
-    "h": "初始化",
-    "d": "训练383M参数的视觉和文本塔，从头开始，使用公共摘要和替代文本数据"
+    "h": "联合表示学习",
+    "d": "视觉与文本编码器分别提取图像和文本特征，投影到256维后通过注意力池化得到全局读出g_m，用于理解模态，同时作为生成的条件输入"
    },
    {
-    "h": "学习表示",
-    "d": "视觉塔使用12层ViT，文本塔使用12层宽度为512的Transformer，学习嵌入表"
+    "h": "生成流程设计",
+    "d": "图像和文本均从高斯噪声出发，通过连续去噪流程在共享的上下文表示空间中生成，生成过程直接在理解所构建的表示空间中运行"
    },
    {
-    "h": "条件生成",
-    "d": "上下文表示通过查询注意力池化，生成时使用条件化输出"
+    "h": "双向条件机制",
+    "d": "图像生成以文本表示为条件，文本生成以图像表示为条件，两者共享同一表示空间，实现理解与生成的相互约束和信息传递"
    }
   ],
   "proof": [
    {
-    "h": "CC12M",
-    "d": "在CC12M上训练，与对比基线相比，CoRe在全局理解上表现相同，在COCO-30K FID上达到10.10，与更大规模的生成器相当"
+    "h": "COCO-30K",
+    "d": "FID达到10.10，与仅使用对比学习的基线相当，表明生成质量在无预训练组件情况下仍可达到高水平"
    },
    {
-    "h": "对比实验",
-    "d": "在相同数据和架构下，联合学习比单独理解生成的表示在两个方向上表现更好（文本到图像和图像到文本），并且在受关注的分割、单目深度和冻结语言模型VQA中表现更好"
+    "h": "monocular depth",
+    "d": "在单目深度预测任务中超越对比学习基线，说明生成过程引入了更强的语义信息，被冻结语言模型读取后能更准确地恢复结构"
+   },
+   {
+    "h": "frozen-LLM-VQA",
+    "d": "在冻结语言模型的视觉问答任务中表现优于基线，表明理解与生成共享的表示空间能更完整地编码场景语义"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Feynman’s remark describes a demanding test for a learned representation. Generating an image of one red hat requires knowing what a hat is, what red is, and what “one” means, and rendering all three coherently, while describing that image requires recovering the same facts in language. Generation is not the opposite of understanding but one of its most exacting uses. This suggests a representation-level question: can the same contextual representation support both understanding an observation and generating it?",

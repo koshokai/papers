@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "立体匹配",
-  "core": "LiteMatch提出了一种轻量级的立体匹配框架，能够在不依赖大型骨干网络或深度先验的情况下实现高精度",
-  "gain": "LiteMatch在ETH3D上实现最低EPE（0.42%），比MonSter（0.44%）小40倍",
-  "kind": "分析研究"
+  "task": "zero-shot stereo",
+  "core": "LiteMatch通过双分支编码器提取特征，并引入成本体积一致性损失，稳定成本体积分布，从而在无需3D卷积的情况下实现轻量级零样本立体匹配",
+  "gain": "在Bad1.0上EPE为0.42%，优于FoundationStereo（0.51%）和MonSter（0.44%）",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present LiteMatch, a lightweight stereo matching framework that achieves strong zero-shot generalization through cost volume stabilization-without expensive 3D convolutions."
@@ -103,39 +103,43 @@
  },
  "aid": "2606.31636",
  "story": {
-  "task": "立体匹配",
-  "what": "LiteMatch提出了一种轻量级的立体匹配框架，能够在不依赖大型骨干网络或深度先验的情况下实现高精度",
-  "claim": "作者认为轻量级架构能够跨领域泛化而不会牺牲精度",
-  "prior": "前人通常通过构建4D成本体积并使用3D卷积神经网络进行正则化来实现立体匹配",
-  "gap": "前人的方法在跨领域泛化上经常失败，限制了实际部署",
-  "kind": "分析研究",
-  "hook": "轻量级架构跨领域泛化不牺牲精度",
+  "task": "zero-shot stereo",
+  "what": "LiteMatch通过双分支编码器提取特征，并引入成本体积一致性损失，稳定成本体积分布，从而在无需3D卷积的情况下实现轻量级零样本立体匹配",
+  "claim": "作者认为立体匹配中的关键瓶颈是成本体积的分布不稳定，而非计算复杂度或几何先验的缺失",
+  "prior": "PSMNet和GA-Net使用3D卷积处理4D成本体积；RAFT-Stereo用迭代细化替代体积处理但缺乏几何先验；IGEV-Stereo和Selective-IGEV采用轻量3D成本体积初始化迭代模块，仍依赖3D卷积",
+  "gap": "前人方法要么依赖昂贵的3D卷积，要么因缺乏几何先验导致在低纹理区域收敛慢，LiteMatch通过成本分布稳定化和频率感知表示解决了这一矛盾",
+  "kind": "新方法",
+  "hook": "零样本泛化无需3D卷积",
   "how": [
    {
-    "h": "CVCE",
-    "d": "使用跨视图对应编码器捕捉全局跨视图交互"
+    "h": "双分支编码",
+    "d": "采用跨视图对应编码器（CVCE）捕获全局视图间交互，结合高频编码器（HFE）利用FFT频率线索增强结构细节，提升模糊区域的匹配精度"
    },
    {
-    "h": "HFE",
-    "d": "使用傅里叶变换频率线索增强细结构细节"
+    "h": "成本体积稳定",
+    "d": "引入成本体积一致性损失（CVC-Loss），对softmax归一化后的成本分布施加 voxel-wise 二元交叉熵，鼓励成本分布尖锐且单峰，提升初始预测的判别性"
    },
    {
-    "h": "CVC-Loss",
-    "d": "引入成本体积一致性损失，通过监督分布来稳定成本体积"
+    "h": "轻量细化",
+    "d": "设计非迭代的轻量级细化模块，在低迭代次数下生成清晰的全分辨率视差图，避免重复递归优化，提升推理速度"
    }
   ],
   "proof": [
    {
     "h": "ETH3D",
-    "d": "LiteMatch在ETH3D上实现最低EPE（0.42%），比MonSter（0.44%）小40倍，且在没有单目先验的情况下整体D1值最好（1.92%）"
+    "d": "在Bad1.0上EPE为0.42%，优于FoundationStereo（0.51%）和MonSter（0.44%），参数量仅为后者的1/80，证明轻量化架构具备强零样本泛化能力"
    },
    {
     "h": "Scene Flow",
-    "d": "LiteMatch在Scene Flow上实现最低EPE（0.39），比MonSter（0.51%）小39倍"
+    "d": "EPE为0.39，D1达到1.92%，在无单目深度先验条件下表现最优，说明方法在结构模糊区域具有更强鲁棒性"
+   },
+   {
+    "h": "Middlebury",
+    "d": "在多个场景下均取得领先EPE和D1，表明其在不同纹理条件下具备良好的零样本泛化性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Stereo depth estimation is a cornerstone of 3D perception, with critical applications in autonomous driving, robotics, and augmented reality (AR). The task demands pixel-accurate disparity maps, particularly at object boundaries, while simultaneously meeting the strict real-time constraints of embedded systems.",

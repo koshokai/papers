@@ -83,43 +83,51 @@
   "cap_zh": "自回归视频推演质量。我们使用一个动作条件的机器人世界模型，从单一观察状态生成多视角图像预测。真值（蓝色）与基线（红色）以及我们的后训练模型PersistWorld（绿色）进行比较。基线在几秒钟内累积误差并破坏了碗（青色）的结构，而我们的方法保持了结构完整性和空间一致性，建立了新的推演一致性新标准。"
  },
  "gist": {
-  "task": "机器人动作模拟",
-  "core": "通过强化学习优化机器人世界模型的方法，使其能够生成长时间的连续视频帧",
-  "gain": "在DROID数据集上，我们的方法在所有指标上均优于最强基线（如LPIPS减少14%，SSIM提高9.1%）",
-  "kind": "分析研究"
+  "task": "机器人世界模型长步长预测",
+  "core": "通过强化学习在自回归生成过程中训练世界模型，使其在自身预测输出上迭代优化，将短时预测能力转化为稳定长序列生成能力",
+  "gain": "LPIPS在外部相机上降低14%，腕部相机SSIM提升9.1%，在所有指标上优于WPE",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2603.25685",
  "story": {
-  "task": "机器人动作模拟",
-  "what": "通过强化学习优化机器人世界模型的方法，使其能够生成长时间的连续视频帧",
-  "claim": "作者认为当前的机器人世界模型在长时间预测时会失效，需要新的训练策略",
-  "prior": "传统物理引擎模拟复杂任务困难，现有模型优化短期预测",
-  "gap": "现有模型在长时间预测时会累积误差，导致视频质量快速下降",
-  "kind": "分析研究",
-  "hook": "通过强化学习优化自回归滚动，提升机器人世界模型的视频质量",
+  "task": "机器人世界模型长步长预测",
+  "what": "通过强化学习在自回归生成过程中训练世界模型，使其在自身预测输出上迭代优化，将短时预测能力转化为稳定长序列生成能力",
+  "claim": "作者认为世界模型在训练时依赖真实历史帧，而部署时需基于自身生成的不完美输出，这种训练与部署的分布不匹配是导致长序列崩溃的根本原因",
+  "prior": "前人使用基于真实历史帧的监督训练方式，如WPE、IRASim和Ctrl-World，模型在自回归生成中因错误累积导致视觉质量迅速下降",
+  "gap": "传统方法因训练与部署场景分布不一致，出现暴露偏差，导致预测错误在多步生成中不断放大，最终使场景结构和物体形态失真",
+  "kind": "新方法",
+  "hook": "训练用自己生成的视频，而非真实历史",
   "how": [
    {
-    "h": "RL训练",
-    "d": "使用对比扩散学习目标优化模型，使其在自己的自回归滚动中训练"
+    "h": "自回归训练",
+    "d": "模型在自身生成的自回归轨迹上进行训练，而非依赖真实历史帧，使训练过程与实际部署环境一致"
    },
    {
-    "h": "多候选生成",
-    "d": "生成并比较多个候选的变量长度未来，强化高质量预测"
+    "h": "多候选对比",
+    "d": "从同一状态生成多个不同长度的未来视频候选，通过比较选择视觉保真度更高的预测结果"
    },
    {
-    "h": "视觉质量奖励",
-    "d": "结合不同视角的互补感知指标，按剪辑级别聚合训练信号"
+    "h": "多视角融合奖励",
+    "d": "结合三个视角的互补感知指标（如LPIPS、SSIM），在视频片段层面加权聚合，形成稳定且低方差的训练信号"
    }
   ],
   "proof": [
    {
     "h": "DROID",
-    "d": "在DROID数据集上，我们的方法在所有指标上均优于最强基线（如LPIPS减少14%，SSIM提高9.1%），在配对比较中获胜98%，在盲人研究中获得80%的偏好率"
+    "d": "LPIPS在外部相机上降低14%，腕部相机SSIM提升9.1%，在所有指标上优于WPE、IRASim和Ctrl-World基线"
+   },
+   {
+    "h": "DROID",
+    "d": "在PSNR上，相比Ctrl-World提升1.40dB，相比WPE和IRASim分别提升4.09dB和3.06dB，误差显著收敛"
+   },
+   {
+    "h": "DROID",
+    "d": "在盲测中获得80%的人类偏好率，说明生成视频在真实感知层面更自然、更可信"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Action-conditioned video diffusion world models (WM) represent a transformative frontier for robot learning, offering the potential to simulate complex, human-centric tasks that are notoriously difficult to model with traditional physics-based engines. Recent work has demonstrated that finetuning pre-trained video diffusion backbones with action conditioning on large-scale robotics datasets can yield world models that generate impressively faithful clips that are consistent with the robot’s actions. By synthesizing high-fidelity visual rollouts conditioned on robot actions, these models can serve as scalable virtual environments for benchmarking and improving Vision-Language-Action (VLA) policies.",

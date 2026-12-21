@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "多模态强化学习",
-  "core": "TOSS方法通过在测试时间点上进行有监督学习，使大型语言模型能够持续改进",
-  "gain": "平均准确率从56.36%提升到60.37%，比基模型提升4.01%，比最强基线TTRL提升17.66%",
+  "task": "测试时持续自我提升",
+  "core": "TOSS方法在无标签任务流上通过两个教师模型的差异生成监督信号，将模型在测试阶段的性能持续提升",
+  "gain": "平均准确率从56.36%提升至60.37%，优于基线TTRL，说明在无标签流中有效利用了任务间知识差异",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,43 @@
  },
  "aid": "2612.25962",
  "story": {
-  "task": "多模态强化学习",
-  "what": "TOSS方法通过在测试时间点上进行有监督学习，使大型语言模型能够持续改进",
-  "claim": "作者认为通过有监督学习，大型语言模型可以在无标注数据流中自我改进",
-  "prior": "现有方法主要依赖于有标注数据流，且RL方法在每个步骤上都需要标签",
-  "gap": "现有方法无法有效生成无标注数据流中的准确监督信息",
+  "task": "测试时持续自我提升",
+  "what": "TOSS方法在无标签任务流上通过两个教师模型的差异生成监督信号，将模型在测试阶段的性能持续提升",
+  "claim": "作者认为真正的瓶颈在于无标签持续任务流中缺乏动态、自生成的准确监督，而这种监督应来自预训练知识与任务特定知识的协同演化",
+  "prior": "现有强化学习方法在持续学习中依赖标注数据，而测试时训练方法多聚焦于单任务后训练，缺乏对无标签连续任务流的有效处理",
+  "gap": "前人方法要么依赖标注数据，要么仅在单任务后训练，无法在无标签的持续任务流中自动生成准确监督，导致模型难以动态适应变化环境",
   "kind": "新方法",
-  "hook": "无标注数据流中的自我改进",
+  "hook": "无标签流中自生成监督",
   "how": [
    {
-    "h": "过滤",
-    "d": "将有把握的 rollout 过滤出来，形成意见面板，通过留一法机制赋予其特权信息"
+    "h": "过滤置信轨迹",
+    "d": "从模型在任务t上的置信度输出中筛选出高置信度的推理轨迹，形成一组意见面板，作为后续监督的候选来源"
    },
    {
-    "h": "教师机制",
-    "d": "使用两个教师模型，一个冻结的基模型和一个跟踪的教师模型，后者随任务流变化"
+    "h": "构建双教师机制",
+    "d": "设置一个冻结教师为预训练基模型，另一个跟踪教师随任务流动态更新，两者知识差异被用于生成任务特定的监督信号"
    },
    {
-    "h": "学生训练",
-    "d": "学生模型朝冻结分布加上两个教师之间差异的有界版本学习"
+    "h": "构造目标分布",
+    "d": "学生模型被训练以逼近冻结教师的分布，同时学习一个有界版本的两个教师之间的差异分布，从而融合通用知识与任务特定知识"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-8B",
-    "d": "平均准确率从56.36%提升到60.37%，比基模型提升4.01%，比最强基线TTRL提升17.66%"
+    "d": "平均准确率从56.36%提升至60.37%，优于基线TTRL，说明在无标签流中有效利用了任务间知识差异"
    },
    {
     "h": "Qwen2.5-VL-3B",
-    "d": "平均准确率从33.33%提升到50.99%，是四个模型中最大的提升"
+    "d": "平均准确率从33.33%提升至50.99%，在多个任务上实现显著提升，表明方法对低初始性能模型具有强适应性"
+   },
+   {
+    "h": "Super-CLEVR",
+    "d": "准确率从40.97%提升至46.47%，在复杂视觉推理任务中验证了方法在动态任务流中的稳定性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in large AI models, from reasoning models like OpenAI-o1 and DeepSeek-R1 to advanced multi-modal models such as GPT-6 and Claude-5, have pushed machine intelligence to an unprecedented level and sparked widespread interest in AI models that continually adapt to the real world. Large Language Models (LLMs) and Multi-modal LLMs (MLLMs) have accumulated a vast amount of knowledge during large-scale pre-training and post-training, while the knowledge is generally frozen once training ends. However, the real world is dynamic: multi-modal information in the form of interleaved text, images, and video arrives as a continuous stream, while the underlying tasks and data distributions keep evolving. Since new knowledge is created every day, a frozen AI model struggles to keep pace. To this end, continual learning (CL) emerges as one of the most effective learning paradigms, allowing a model to continuously acquire new knowledge in a dynamically changing environment while preserving previously acquired knowledge. In particular, recent works have shown that reinforcement learning (RL) is more capable for CL than supervised fine-tuning (SFT), since on-policy learning biases the optimization towards low-drift regions of the distribution, thereby making it more resilient to catastrophic forgetting.",

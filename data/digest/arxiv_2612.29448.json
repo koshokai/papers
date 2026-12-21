@@ -8,8 +8,8 @@
  "at": "2026-12-18",
  "gist": {
   "task": "视频流模型奖励对齐",
-  "core": "RankGPO 直接学习样本之间的相对排名",
-  "gain": "训练计算减少20倍，性能优于DanceGRPO",
+  "core": "RankGPO通过组内样本排序学习，将奖励对齐转化为基于流匹配误差的列表式排名优化，使模型在不引入噪声的情况下提升对齐性能",
+  "gain": "训练算力降低20倍，且在域内奖励指标上显著优于DanceGRPO，视觉质量从2.916提升至3.424",
   "kind": "新方法"
  },
  "about": {
@@ -60,34 +60,38 @@
  "aid": "2612.29448",
  "story": {
   "task": "视频流模型奖励对齐",
-  "what": "RankGPO 直接学习样本之间的相对排名",
-  "claim": "作者认为新的奖励对齐方法能有效解决视频流模型与奖励信号之间的冲突",
-  "prior": "前人通过ODE转换将确定性ODE转化为等效的SDE，以实现所需的噪声",
-  "gap": "前人的方法导致采样效率低下且收敛缓慢",
+  "what": "RankGPO通过组内样本排序学习，将奖励对齐转化为基于流匹配误差的列表式排名优化，使模型在不引入噪声的情况下提升对齐性能",
+  "claim": "作者认为，奖励对齐的根本瓶颈并非探索多样性，而是奖励信号的相对校准与模型流匹配动态的稳定性之间的冲突",
+  "prior": "前人通过ODE-to-SDE转换将确定性流匹配模型转化为随机微分方程，注入噪声以满足策略梯度方法的探索需求，但导致采样效率低且收敛缓慢",
+  "gap": "ODE-to-SDE转换破坏了流匹配模型的确定性与高效性，引入额外噪声和计算开销，且训练过程不稳定；RankGPO通过组内排名机制避免了这一冲突，保留了高效确定性采样",
   "kind": "新方法",
-  "hook": "直接学习样本排名，提高视频流模型对奖励信号的对齐",
+  "hook": "无需噪声，高效对齐",
   "how": [
    {
-    "h": "样本抽样",
-    "d": "从提示中抽取一组候选视频"
+    "h": "构建候选组",
+    "d": "对同一提示生成一组候选视频，将奖励分数转换为相对优势，形成组内偏好分布"
    },
    {
-    "h": "奖励转换",
-    "d": "将奖励评分转换为相对优势"
+    "h": "定义排名目标",
+    "d": "以流匹配误差作为目标，构建ListNet风格的交叉熵损失，使模型预测的排名与奖励诱导的排名一致"
    },
    {
-    "h": "模型训练",
-    "d": "训练策略以匹配转换后的目标排名"
+    "h": "优化流匹配误差",
+    "d": "在不改变原始确定性ODE采样器的前提下，通过组内排名损失微调模型参数，最小化预测误差与真实排名的差异"
    }
   ],
   "proof": [
    {
     "h": "HPS+CLIP",
-    "d": "训练计算减少20倍，性能优于DanceGRPO"
+    "d": "训练算力降低20倍，且在域内奖励指标上显著优于DanceGRPO，视觉质量从2.916提升至3.424"
+   },
+   {
+    "h": "VQ+MQ+TA",
+    "d": "训练算力降低4倍，运动质量从0.838提升至1.433，优于SDE-based GRPO方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Flow matching has emerged as the dominant paradigm for video generation, offering compelling advantages over traditional diffusion-based approaches. Rather than reversing a stochastic noising process, flow matching models learn a deterministic velocity field that transports noise to data along straight probability paths, enabling high-quality video synthesis with fewer sampling steps and a simpler, more stable training objective. This efficiency, combined with strong empirical performance, has driven rapid adoption across state-of-the-art video generators. Yet generated videos still suffer from poor visual quality, unnatural motion, and weak prompt adherence, making alignment with human preferences and quality objectives a central open problem.",

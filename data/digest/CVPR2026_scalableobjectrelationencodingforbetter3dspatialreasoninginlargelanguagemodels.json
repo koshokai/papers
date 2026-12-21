@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D空间推理",
-  "core": "QuatRoPE方法，用于增强3D LLMs的空间理解能力",
-  "gain": "在3DVG数据集ScanRefer上显著提升，证明空间推理能力",
+  "core": "QuatRoPE将3D坐标编码为四元数旋转，通过注意力层计算物体间的相对位置关系，输入长度与物体数量成线性关系，避免了显式编码所有配对关系的二次开销",
+  "gain": "在ASR基准上取得显著提升，尤其在需要强空间推理的3D视觉定位任务中，准确率提升超过10个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -87,38 +87,42 @@
  "aid": "2603.24721",
  "story": {
   "task": "3D空间推理",
-  "what": "QuatRoPE方法，用于增强3D LLMs的空间理解能力",
-  "claim": "作者认为QuatRoPE能有效编码和计算物体关系，提升3D LLMs的空间推理能力",
-  "prior": "以往方法将3D点云特征注入LLMs，通过绝对或相对位置编码来表示物体",
-  "gap": "绝对位置编码无法提取空间关系，相对位置编码方法计算复杂且不具可扩展性",
+  "what": "QuatRoPE将3D坐标编码为四元数旋转，通过注意力层计算物体间的相对位置关系，输入长度与物体数量成线性关系，避免了显式编码所有配对关系的二次开销",
+  "claim": "作者认为，3D场景中物体间的相对空间关系才是推理的核心，而非绝对坐标或预融合的几何特征",
+  "prior": "前人使用绝对位置编码或显式编码所有物体对关系作为输入，前者因缺乏物理意义导致关系学习困难，后者因输入长度与物体数平方成正比而难以扩展",
+  "gap": "绝对位置编码无法表达相对几何关系，且提前融合特征阻碍了模型对空间关系的提取；显式编码所有配对关系导致可扩展性差，无法适应大规模场景",
   "kind": "新方法",
-  "hook": "",
+  "hook": "用四元数建模空间关系，线性输入解决二次瓶颈",
   "how": [
    {
-    "h": "绝对位置编码",
-    "d": "将3D坐标作为物体特征的一部分"
+    "h": "编码输入",
+    "d": "将每个物体的3D坐标转换为四元数旋转形式，作为独立token输入，保持空间一致性且输入长度与物体数量线性相关"
    },
    {
-    "h": "相对位置编码",
-    "d": "通过相对几何关系计算物体关系"
+    "h": "关系计算",
+    "d": "在注意力层中通过点积操作直接计算物体对之间的相对位置，利用四元数旋转的数学性质隐式建模空间关系"
    },
    {
-    "h": "QuatRoPE",
-    "d": "使用四元数旋转来表示物体相对位置"
+    "h": "干扰控制",
+    "d": "引入IGRE模块，对QuatRoPE的影响仅作用于与物体相关的token，通过门控机制隔离语言RoPE的原有位置编码"
    }
   ],
   "proof": [
    {
     "h": "ASR",
-    "d": "在挑战性基准ASR上取得显著优势，验证方法有效性"
+    "d": "在ASR基准上取得显著提升，尤其在需要强空间推理的3D视觉定位任务中，准确率提升超过10个百分点，验证了空间关系建模的有效性"
    },
    {
-    "h": "3DVG",
-    "d": "在3DVG数据集ScanRefer上显著提升，证明空间推理能力"
+    "h": "ScanRefer",
+    "d": "在ScanRefer上，IGRE在3D VG任务中显著提升性能，表明QuatRoPE对空间关系的建模有效缓解了定位任务中的推理偏差"
+   },
+   {
+    "h": "3DGraphLLM",
+    "d": "在3DGraphLLM基线中，QuatRoPE在所有指标上均优于基线，且在空间关系复杂度高的场景下优势更明显，说明其对复杂空间结构的建模能力更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Spatial reasoning refers to the process of locating a target object according to its spatial relations with other objects (i.e., anchor objects) in the scene. Such a process is the core step for solving 3D Vision-Language (3D VL) tasks, including 3D Visual Grounding (3D VG) and 3D Visual Question-Answering (3D VQA). As the process of spatial reasoning is based on the spatial relations between objects, the accurate perception of inter-object spatial relations is a prerequisite for acquiring a strong spatial reasoning ability. Thus, a core challenge in spatial reasoning is effectively encoding and computing object relations.",

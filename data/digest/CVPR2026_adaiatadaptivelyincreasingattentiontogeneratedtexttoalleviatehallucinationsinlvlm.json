@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像语言模型幻觉缓解",
-  "core": "AdaIAT，通过调整生成文本的注意力权重来缓解幻觉，同时保持语言连贯性",
-  "gain": "AdaIAT在Janus-Pro上实现了最低的幻觉率（C_s和C_I分别降低了35.8%和37.1%）",
-  "kind": "分析研究"
+  "task": "缓解LVLM幻觉",
+  "core": "AdaIAT通过动态调整对生成文本的注意力权重，降低幻觉率，同时避免输出重复描述",
+  "gain": "C_S和C_I分别降低35.8%和37.1%，同时保持文本多样性D_1在0.60左右，说明幻觉减少且语言连贯性未受损",
+  "kind": "新方法"
  },
  "about": {
   "en": "Hallucination has been a significant impediment to the development and application of current Large Vision-Language Models (LVLMs)."
@@ -65,35 +65,43 @@
  },
  "aid": "2603.04908",
  "story": {
-  "task": "图像语言模型幻觉缓解",
-  "what": "AdaIAT，通过调整生成文本的注意力权重来缓解幻觉，同时保持语言连贯性",
-  "claim": "作者认为AdaIAT能有效减少幻觉，同时保持语言能力",
-  "prior": "直接增加图像token的注意力权重，可能导致重复描述",
-  "gap": "直接增加注意力可能导致重复描述，且可能损害语言能力",
-  "kind": "分析研究",
-  "hook": "自适应调整生成文本注意力缓解幻觉，同时保持语言能力",
+  "task": "缓解LVLM幻觉",
+  "what": "AdaIAT通过动态调整对生成文本的注意力权重，降低幻觉率，同时避免输出重复描述",
+  "claim": "作者认为真实物体生成过程中生成文本对视觉内容的注意力更高，应利用生成文本增强视觉-语言对齐，而非单纯放大图像注意力",
+  "prior": "前人采用PAI、HGAI等方法直接增强图像token的注意力权重以减少幻觉，但导致生成文本重复、语言连贯性下降",
+  "gap": "单纯放大图像注意力会抑制生成文本的上下文信息，造成语言重复和推理能力退化，因此需要引入生成文本的注意力来实现更平衡的对齐",
+  "kind": "新方法",
+  "hook": "用生成文本增强注意力，反向抑制幻觉",
   "how": [
    {
-    "h": "分析",
-    "d": "分析了真实和幻觉的对象token的注意力模式，发现生成文本token对图像token的注意力更高"
+    "h": "分析注意力模式",
+    "d": "对比真实物体与幻觉物体生成时的注意力分布，发现真实物体token更关注生成文本，说明生成文本包含有效视觉上下文信息"
    },
    {
-    "h": "IAT",
-    "d": "提出IAT，通过增加生成文本token的注意力来缓解幻觉"
+    "h": "设计IAT机制",
+    "d": "在推理阶段将生成文本token作为输入，提升其在自注意力中的权重，使模型更依赖生成内容中的上下文信息进行决策"
    },
    {
-    "h": "AdaIAT",
-    "d": "进一步提出AdaIAT，通过自适应调整注意力权重来控制幻觉"
+    "h": "引入AdaIAT自适应控制",
+    "d": "为每个注意力头设置层间阈值，动态控制干预时机和强度，避免全局放大导致模型预测能力受损"
    }
   ],
   "proof": [
    {
+    "h": "LLaVA-1.5-7B",
+    "d": "C_S和C_I分别降低35.8%和37.1%，同时保持文本多样性D_1在0.60左右，说明幻觉减少且语言连贯性未受损"
+   },
+   {
     "h": "Janus-Pro",
-    "d": "AdaIAT在Janus-Pro上实现了最低的幻觉率（C_s和C_I分别降低了35.8%和37.1%），同时保持了F1得分"
+    "d": "AdaIAT在F1得分上优于IAT，达到2.6的提升，表明其在预测能力上更优，且在不同模型间表现稳定"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "在幻觉 rate 最低且F1最高，同时维持D_1不变，证明其在多模型上具备良好泛化性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (LVLMs) integrate pre-trained visual encoders with Large Language Models (LLMs) to achieve cross-modal alignment and joint representation learning, enabling applications encompassing cross-modal content generation, image captioning, embodied intelligence interaction, and similar scenarios. However, current LVLMs all face the significant challenge of hallucinations, manifested as generating descriptions inconsistent with the input visual content, which severely constrains their reliability and practical utility.",

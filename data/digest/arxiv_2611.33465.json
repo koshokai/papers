@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "手语虚拟人手部追踪",
-  "core": "OrdiHand-GS，解决手部追踪和渲染中的两个主要问题",
-  "gain": "在365个标注的帧上，融合的追踪方法将手部顺序准确率从32.9%提高到77.3%，并提高了44.4个百分点的平衡准确率",
-  "kind": "分析研究"
+  "task": "手部跟踪与渲染优化",
+  "core": "OrdiHand-GS通过引入视频深度相对关系和手部大小投票，为手部前后关系提供有序约束，并通过源条件残差头对UV高斯位置进行局部精修，从而提升手部跟踪与渲染的准确性",
+  "gain": "在365个标注帧中，腕部前后顺序准确率从32.9%提升至77.3%，平衡准确率提升至76.9%，误差纠正184个",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose OrdiHand-GS to address these errors separately."
@@ -83,35 +83,35 @@
  },
  "aid": "2611.33465",
  "story": {
-  "task": "手语虚拟人手部追踪",
-  "what": "OrdiHand-GS，解决手部追踪和渲染中的两个主要问题",
-  "claim": "作者认为，手部追踪中的深度顺序问题和渲染中的手部外观模糊是导致手语虚拟人表现不佳的主要原因",
-  "prior": "传统的手部追踪方法容易出现深度顺序的不确定性，而手部渲染则依赖于几何修正后的手部外观",
-  "gap": "传统的手部追踪方法在深度顺序上存在不确定性，导致手部顺序判断错误；手部渲染方法在几何修正后仍存在模糊问题",
-  "kind": "分析研究",
-  "hook": "解决手部深度顺序和外观模糊问题，提高手语虚拟人表现",
+  "task": "手部跟踪与渲染优化",
+  "what": "OrdiHand-GS通过引入视频深度相对关系和手部大小投票，为手部前后关系提供有序约束，并通过源条件残差头对UV高斯位置进行局部精修，从而提升手部跟踪与渲染的准确性",
+  "claim": "作者认为手部前后关系的模糊性源于单目重建中无法区分镜像深度，而视觉线索中的深度顺序信息可作为关键判据打破这一对称性",
+  "prior": "前人使用标准的表达性人体模型（EHM）进行手部跟踪，仅依赖2D关键点匹配，缺乏对前后关系的显式建模，导致在手部交叉场景下出现深度歧义",
+  "gap": "传统方法在手部交叉时无法分辨前后关系，导致跟踪结果错误传递至渲染阶段，造成视觉上明显的交互错误，且缺乏对渲染残差的局部优化",
+  "kind": "新方法",
+  "hook": "深度线索打破手部对称歧义",
   "how": [
    {
-    "h": "深度引导",
-    "d": "使用视频深度估计器提供相对深度信息，通过手部大小投票确定手部前后顺序"
+    "h": "添加深度顺序约束",
+    "d": "利用视频深度估计器获取相对深度，并结合手部可见面积投票，通过置信度加权和回避机制确定前后关系，作为表达性人体模型跟踪的附加约束条件"
    },
    {
-    "h": "残差头部",
-    "d": "基于源条件的残差头部调整手部关联的UV高斯分布的位置"
+    "h": "引入残差头精修",
+    "d": "在固定avatar骨架和渲染器的前提下，设计一个源条件的残差头，对与手部关联的UV高斯局部位置进行微调，以修正渲染中的外观模糊问题"
    }
   ],
   "proof": [
    {
-    "h": "GUAVA",
-    "d": "在365个标注的帧上，融合的追踪方法将手部顺序准确率从32.9%提高到77.3%，并提高了44.4个百分点的平衡准确率"
+    "h": "How2Sign",
+    "d": "在365个标注帧中，腕部前后顺序准确率从32.9%提升至77.3%，平衡准确率提升至76.9%，误差纠正184个，新增22个错误，说明深度线索显著改善了跟踪判断"
    },
    {
-    "h": "PSNR",
-    "d": "在所有365个标注的帧上，融合的方法将LPIPS降低0.0127，显著优于原框架"
+    "h": "C3系统对比",
+    "d": "完整系统（C3）相比原始流程（C0）在LPIPS上降低0.0127，且跟踪阶段单独优化（C1）在LPIPS、SSIM和PSNR上均优于原始流程，说明跟踪阶段改进是主要贡献"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Digital signers present sign language through an animated virtual human. Gaussian-splatting avatars make such signers drivable by tracked body, face and hand parameters and, most recently, reconstructable from a single source image. For a digital signer the hands are the message: handshape, placement and the relative position of the two hands carry lexical and grammatical content, so errors at the hands are salient to signing viewers. The pipeline has two stages that can each fail at the hands. The expressive human model (EHM) tracker decides where the hands are and which one is nearer; the avatar decides how they look.",

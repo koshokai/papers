@@ -79,47 +79,51 @@
   "cap_zh": "VLA预训练策略的比较。(a) 世界模型：它预测未来的视觉帧，导致背景重建冗余。(b) 潜在动作：它使用视觉编码器E学习帧之间的过渡，但缺乏时间上的连续推理。(c) CoWVLA：我们的方法首先使用视频编码器E将每个视频片段分解为运动和结构潜在表示，然后训练VLM来推断潜在运动并根据指令和初始帧预测片段的终端帧。"
  },
  "gist": {
-  "task": "视觉动作预测",
-  "core": "Chain of World（CoW）范式，结合世界模型的时序推理和解耦的潜在运动表示",
-  "gain": "在两个基准上，CoWVLA分别达到0.956/0.760，优于UniVLA，表现出更高的绝对性能和更强的跨域稳定性",
+  "task": "视觉语言动作预测",
+  "core": "CoWVLA通过结构与运动解耦的潜在表示，将视频片段分解为结构和运动潜变量，并构建连续的潜在运动链以预测终端关键帧",
+  "gain": "在LIBERO上达到0.956的成功率，优于FlowVLA（0.881）和UniVLA",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2603.03195",
  "story": {
-  "task": "视觉动作预测",
-  "what": "Chain of World（CoW）范式，结合世界模型的时序推理和解耦的潜在运动表示",
-  "claim": "作者认为世界模型能更好地捕捉动态变化",
-  "prior": "现有方法通常通过预测未来帧来建模环境动态，但往往只关注两帧之间的变化",
-  "gap": "现有方法缺乏时序推理和世界知识，而世界模型则通过未来帧预测学习通用执行任务知识和世界常识",
+  "task": "视觉语言动作预测",
+  "what": "CoWVLA通过结构与运动解耦的潜在表示，将视频片段分解为结构和运动潜变量，并构建连续的潜在运动链以预测终端关键帧",
+  "claim": "作者认为真正的动态建模应是连续且可预测的，而非仅关注帧间变化或静态背景重复",
+  "prior": "WorldVLA、UniVLA和FlowVLA通过预测未来帧建模环境动态，但需重建冗余背景；现有潜行动作方法仅捕捉帧间变化，缺乏连续动态建模能力",
+  "gap": "前人方法要么重建冗余背景导致训练低效，要么仅建模帧间差值，无法实现连续、可预测的动态推理，忽略了世界模型中蕴含的时序因果知识",
   "kind": "新方法",
-  "hook": "结合世界模型的时序推理和潜在动作，实现高效视觉-运动学习",
+  "hook": "连续动态链，胜过帧间差",
   "how": [
    {
-    "h": "提取潜在运动",
-    "d": "使用预训练的视频变分自编码器（VAE）提取潜在运动，将视频片段分解为结构和运动的潜在表示"
+    "h": "提取结构运动潜变量",
+    "d": "使用预训练视频VAE对视频段进行分解，显式分离出结构（静态背景）和运动（动态变化）两个潜变量"
    },
    {
-    "h": "训练时序推理",
-    "d": "在预训练阶段，VLA从指令和初始帧学习，推断出连续的潜在运动链并预测片段的终端帧"
+    "h": "构建连续潜在运动链",
+    "d": "在预训练阶段，VLA根据指令和初始帧推断连续的潜在运动链，并预测该段的终端帧"
    },
    {
-    "h": "联合预测",
-    "d": "在联合微调阶段，将潜在动态与离散动作预测联合建模，同时考虑稀疏的关键帧和动作序列，使用统一的自回归解码器"
+    "h": "联合建模动作与关键帧",
+    "d": "在协同微调阶段，将潜在动态与稀疏关键帧及动作序列联合建模，通过统一自回归解码器进行端到端优化"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在两个基准上，CoWVLA分别达到0.956/0.760，优于UniVLA，表现出更高的绝对性能和更强的跨域稳定性"
+    "d": "在LIBERO上达到0.956的成功率，优于FlowVLA（0.881）和UniVLA，说明其在复杂任务中具备更强的动态理解能力"
    },
    {
     "h": "SimplerEnv",
-    "d": "与“无潜在动作”（w/o LA）相比，“villa-X”风格的模型表现更好，因为它能够建模更丰富的多帧信息"
+    "d": "在SimplerEnv上达到0.760的成功率，优于FlowVLA（0.740），表现出更好的跨场景稳定性"
+   },
+   {
+    "h": "PSNR/SSIM",
+    "d": "微调后重建质量提升，PSNR和SSIM均提高，表明结构运动解耦有效增强了视觉重建能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embodied intelligence aims to build agents that can perceive, understand, and act in the physical world. Vision-Language-Action (VLA) models represent a significant step toward this goal, unifying multimodal perception and motor control into end-to-end transformers. While effective at mapping visual observations and language instructions directly to actions for many tasks, standard VLAs lack the future prediction capabilities that humans possess, which has spurred interest in enriching them with predictive world models.",

@@ -71,47 +71,51 @@
   "cap_zh": "本文提出的框架。分别通过光流和轮子里程计估计相机姿态和度量尺度，并将其用于融合基础模型提供的度量深度和相对深度。"
  },
  "gist": {
-  "task": "深度估计",
-  "core": "PTC-Depth 利用轮子里程表和光流估计连续帧的相机姿态和稀疏深度，然后通过递归贝叶斯更新融合相对深度预测，实现时间一致的相对深度估计",
-  "gain": "在MS2和自定义数据集上，方法在所有出界数据集中都具有最高的总体精度，展示了对未知环境的强大泛化能力",
-  "kind": "分析研究"
+  "task": "单目深度估计",
+  "core": "PTC-Depth 利用光流与轮式里程计估计相机位姿和稀疏深度，通过递归贝叶斯更新融合基础模型的相对深度，得到具有时间一致性的度量深度",
+  "gain": "在KITTI数据集上，delta_1准确率比MADPose高约三倍，说明时间一致性显著提升",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2604.01791",
  "story": {
-  "task": "深度估计",
-  "what": "PTC-Depth 利用轮子里程表和光流估计连续帧的相机姿态和稀疏深度，然后通过递归贝叶斯更新融合相对深度预测，实现时间一致的相对深度估计",
-  "claim": "作者认为时间一致的深度估计是当前MDE的瓶颈",
-  "prior": "前人通常使用光流估计相机姿态和稀疏深度，但缺乏绝对距离信息，限制了其在自动驾驶和机器人系统中的应用",
-  "gap": "前人方法缺乏时间一致性，特别是在深度范围突然变化时，导致深度估计失败",
-  "kind": "分析研究",
-  "hook": "时间一致的深度估计",
+  "task": "单目深度估计",
+  "what": "PTC-Depth 利用光流与轮式里程计估计相机位姿和稀疏深度，通过递归贝叶斯更新融合基础模型的相对深度，得到具有时间一致性的度量深度",
+  "claim": "作者认为，单目深度估计中时间一致性的问题本质上源于缺乏绝对尺度信息，而轮式里程计提供的位姿信息可有效恢复尺度并维持连续性",
+  "prior": "前人采用单图像相对深度扩展到视频序列，或引入稀疏深度补偿方法，但依赖额外传感器或绝对深度图像，难以与仅输出相对深度的基础模型兼容",
+  "gap": "现有方法因缺乏绝对距离信息，难以在动态场景中保持时间一致性；且依赖额外传感器或预训练的度量先验，限制了其在真实机器人系统中的应用",
+  "kind": "新方法",
+  "hook": "用轮式里程计恢复尺度，无需额外传感器",
   "how": [
    {
-    "h": "帧间光流估计",
-    "d": "使用轮子里程表估计连续帧之间的光流，从光流中恢复相机姿态和相对深度"
+    "h": "估计光流与位姿",
+    "d": "通过计算连续帧间的光流，结合轮式里程计数据，恢复相机的位姿和运动信息"
    },
    {
-    "h": "稀疏深度估计",
-    "d": "从估计的姿态和光流信息中推导出稀疏深度图"
+    "h": "生成稀疏深度",
+    "d": "利用恢复的相机位姿和光流信息，通过三角测量法生成稀疏的度量深度图"
    },
    {
-    "h": "贝叶斯更新",
-    "d": "将稀疏深度与基础模型预测的相对深度通过递归贝叶斯更新融合，得到时间一致的深度图"
+    "h": "递归融合深度",
+    "d": "将稀疏深度与基础模型预测的相对深度通过递归贝叶斯更新融合，得到具有时间一致性的度量深度"
    }
   ],
   "proof": [
    {
-    "h": "MS2",
-    "d": "在MS2和自定义数据集上，方法在所有出界数据集中都具有最高的总体精度，展示了对未知环境的强大泛化能力"
+    "h": "KITTI",
+    "d": "在KITTI数据集上，delta_1准确率比MADPose高约三倍，说明时间一致性显著提升"
    },
    {
-    "h": "delta_1",
-    "d": "在自定义移动机器人数据集上，方法的delta_1精度大约是MADPose的三倍"
+    "h": "MS2",
+    "d": "在MS2和自建数据集上，整体准确率最高，尤其在热成像和密林等极端场景中表现优异，验证了泛化能力"
+   },
+   {
+    "h": "自建数据集",
+    "d": "在近距（0–20m）所有出域数据集上均达到最高精度，得益于三角测量几何条件良好；远距（20–80m）时三角测量失效，但融合模块有效降低了TAE"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Deep learning–based depth estimation, which relies solely on a monocular camera, has recently been applied to a diverse range of tasks, including surgical scene understanding, 3D scene reconstruction for autonomous vehicles, and robotic perception. To enable its broader applicability, recent research has focused on improving the accuracy and robustness of depth estimation techniques. With the emergence of foundation models for depth estimation trained on large-scale datasets, the performance of monocular depth prediction has steadily advanced. Several of these models leverage synthetic data generation to construct large-scale training datasets, and employ zero-shot generalization to achieve strong performance across diverse environments. Nevertheless, maintaining temporal consistency across consecutive frames remains a major challenge for real-world applications.",

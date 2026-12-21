@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉一致性生成",
-  "core": "KVSmooth通过注意力熵引导的自适应平滑方法，解决了多模态语言模型在长文本生成过程中出现的视觉不一致问题",
-  "gain": "椅子减少从41.8降至18.2，相对减少约56%",
-  "kind": "分析研究"
+  "task": "缓解多模态大语言模型中的幻觉",
+  "core": "KVSmooth 通过在 KV-Cache 上进行注意力熵引导的自适应平滑，将生成过程中视觉与语言的漂移问题转化为可动态控制的平滑强度，从而提升输出与视觉输入的一致性",
+  "gain": "在 LLaVA-1.5 上，CHAIR_S 从 41.8 降至 18.2，降幅达 56%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose KVSmooth, a training-free, plug-and-play method that mitigates hallucination by performing attention–entropy–guided adaptive smoothing on hidden states."
@@ -58,35 +58,43 @@
  "limits": [],
  "aid": "2602.04268",
  "story": {
-  "task": "视觉一致性生成",
-  "what": "KVSmooth通过注意力熵引导的自适应平滑方法，解决了多模态语言模型在长文本生成过程中出现的视觉不一致问题",
-  "claim": "作者认为，平滑注意力熵可以有效减少多模态语言模型的视觉不一致",
-  "prior": "现有模型在解码过程中常出现语义漂移，导致生成内容与视觉输入不一致",
-  "gap": "前人方法在减少视觉不一致的同时，往往需要牺牲文本描述的准确性",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "缓解多模态大语言模型中的幻觉",
+  "what": "KVSmooth 通过在 KV-Cache 上进行注意力熵引导的自适应平滑，将生成过程中视觉与语言的漂移问题转化为可动态控制的平滑强度，从而提升输出与视觉输入的一致性",
+  "claim": "作者认为视觉接地的衰减是生成过程中幻觉的根本原因，而非语言先验的过度依赖",
+  "prior": "前人采用对比解码或重训练方法，通过外部监督或模型微调来纠正生成内容，但这些方法计算开销大、难以部署",
+  "gap": "现有方法在减少幻觉的同时往往牺牲描述准确性，而模型在推理中缺乏对视觉证据动态衰减的实时感知，导致生成过程持续漂移",
+  "kind": "新方法",
+  "hook": "熵引导平滑，动态防幻",
   "how": [
    {
-    "h": "EMA平滑",
-    "d": "对键值对应用指数移动平均，动态量化每个标记的注意力分布熵，根据熵调整平滑强度"
+    "h": "计算注意力熵",
+    "d": "利用每 token 的注意力分布熵量化其 sink degree，即视觉证据在解码过程中的衰减程度，熵越高表示该 token 越容易产生幻觉"
    },
    {
-    "h": "熵引导系数调整",
-    "d": "根据注意力熵动态调整平滑系数，对熵较高的标记应用更强的平滑"
+    "h": "EMA 平滑 KV-Cache",
+    "d": "对 KV-Cache 中的 key 和 value 应用指数移动平均，以保留早期视觉信息，抑制后期生成中因语义漂移导致的偏差"
+   },
+   {
+    "h": "熵引导系数自适应调整",
+    "d": "根据每个 token 的注意力熵动态调整平滑强度，高熵 token 接受更强平滑，低熵 token 保持原状，实现精准干预"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-1.5",
-    "d": "椅子减少从41.8降至18.2，相对减少约56%"
+    "h": "CHAIR_S",
+    "d": "在 LLaVA-1.5 上，CHAIR_S 从 41.8 降至 18.2，降幅达 56%，表明显著降低视觉不一致物体的生成"
+   },
+   {
+    "h": "F_1",
+    "d": "在所有模型上 F_1 值均达到最高或第二高，说明在抑制幻觉的同时保持了描述的准确性与完整性"
    },
    {
     "h": "MiniGPT-4",
-    "d": "我们的方法在所有模型中均实现最低的椅子值，验证其稳健性和有效性"
+    "d": "在 MiniGPT-4 上也取得最低的 CHAIR_S 值，验证了方法在不同架构下的鲁棒性与有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-modal Large Language Models (MLLMs) have achieved remarkable success across various vision–language tasks, including image captioning, visual question answering, and multi-modal dialogue. Typically, these models adopt an encoder–alignment–decoder framework: a vision encoder extracts visual representations, a lightweight alignment module (e.g., Q-Former or an MLP) maps them into the linguistic space, and a pretrained LLM — further trained with the alignment module — performs reasoning and generation. This architecture effectively integrates visual and textual representations, enabling coherent and contextually grounded text generation while preserving the LLM’s inherent reasoning ability and maintaining computational efficiency. Despite these advances, MLLMs often over-rely on linguistic priors, resulting in multi-modal hallucination, the generation of content misaligned with the visual input. Although numerous strategies have been explored to mitigate this issue, hallucination remains a major challenge to achieving trustworthy multi-modal reasoning.",

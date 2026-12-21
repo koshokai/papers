@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "DIG框架，根据不同查询类型调整帧选择策略",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "长视频理解中的帧选择",
+  "core": "DIG根据查询类型动态调整帧选择策略，对全局查询采用均匀采样，对局部查询激活专用管道提取相关帧",
+  "gain": "在输入帧数从8到256的范围内，DIG在所有设置下均优于均匀采样和Q-Frame、AKS等基线，性能提升显著",
+  "kind": "新方法"
  },
  "about": {
   "en": "Building on this insight, we propose DIG, a training-free frame selection framework that adapts its strategy based on the query type."
@@ -86,39 +86,47 @@
  },
  "aid": "2512.04000",
  "story": {
-  "task": "视频理解",
-  "what": "DIG框架，根据不同查询类型调整帧选择策略",
-  "claim": "作者认为复杂查询机制并非必要，可根据查询类型调整帧选择",
-  "prior": "传统方法是均匀采样，可能遗漏关键帧",
-  "gap": "局部查询需要更精确的帧选择，均匀采样无法满足需求",
-  "kind": "分析研究",
-  "hook": "根据不同查询类型调整帧选择，避免冗余",
+  "task": "长视频理解中的帧选择",
+  "what": "DIG根据查询类型动态调整帧选择策略，对全局查询采用均匀采样，对局部查询激活专用管道提取相关帧",
+  "claim": "作者认为并非所有查询类型都需要复杂的查询感知帧选择机制，全局查询可有效依赖均匀采样",
+  "prior": "前人通常使用统一的均匀采样或引入复杂查询感知的帧选择机制，如Q-Frame和AKS，通过搜索提取与查询相关的帧",
+  "gap": "均匀采样虽高效但对局部查询不敏感，而复杂搜索机制虽精准却计算开销大，前人未区分查询类型导致方法冗余",
+  "kind": "新方法",
+  "hook": "全局用均匀，局部用搜索",
   "how": [
    {
-    "h": "分类",
-    "d": "根据查询类型（全局或局部）分类"
+    "h": "查询分类",
+    "d": "判断查询属于全局类型（需整体理解）还是局部类型（关注特定时间片段），决定后续帧选择策略"
    },
    {
-    "h": "局部采样",
-    "d": "使用内容适应性帧选择方法提取关键帧"
+    "h": "全局采样",
+    "d": "对全局查询，直接在整段视频上进行均匀间隔采样，输入模型的帧数固定且无额外计算开销"
    },
    {
-    "h": "奖励评估",
-    "d": "通过奖励评分评估关键帧的相关性"
+    "h": "内容感知选择",
+    "d": "对局部查询，先用内容自适应方法提取候选帧，这些帧被视作潜在的查询相关时刻"
    },
    {
-    "h": "精细构造",
-    "d": "通过奖励指导精细构造视频，最终均匀采样"
+    "h": "奖励评估与精炼",
+    "d": "通过大语言模型对候选帧进行相关性评分，筛选出高相关帧，构建精炼后的视频序列以供后续处理"
    }
   ],
   "proof": [
    {
     "h": "Qwen2.5-VL-32B",
-    "d": "在不同帧数下，DIG均优于均匀采样和基线方法"
+    "d": "在输入帧数从8到256的范围内，DIG在所有设置下均优于均匀采样和Q-Frame、AKS等基线，性能提升显著"
+   },
+   {
+    "h": "Qwen2.5-VL-7B",
+    "d": "DIG在低帧数和高帧数下均表现稳定，且在模型规模较小的情况下仍保持性能优势，说明其策略具有鲁棒性"
+   },
+   {
+    "h": "局部查询任务",
+    "d": "在局部查询场景下，DIG通过内容感知选择和奖励评估显著提升了关键时刻的捕捉能力，模型推理更准确"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In recent years, there has been a rapid advancement in large multimodal models (LMMs) for open-world visual understanding. A natural and increasingly important direction within this field is the extension of these models to handle video data, thereby enabling them to perform complex video understanding tasks. The common approach involves representing videos as sequences of individual frames, where visual features are extracted from each frame and concatenated to form a video representation that is subsequently processed by the large language model (LLM). However, due to the limited context length of the LLM and the sheer volume of video tokens, it is impractical to input all frames directly. As a result, only a sampled subset of frames is typically used as input. The predominant method is uniform sampling which selects frames at fixed intervals. While this maximizes temporal coverage, it is query-agnostic, often selecting redundant frames while omitting crucial, query-relevant moments that are essential for accurate reasoning.",

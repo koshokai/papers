@@ -99,47 +99,51 @@
   "cap_zh": "HME 生成受运动控制的视频分为三个阶段：1）光流估计和空间重采样，2）通过 Householder 反射器构造时空相关噪声（详见第 3.1 节），3）扩散模型微调和推理。在推理阶段，我们的方法能够在给定文本提示、初始帧和参考视频作为运动信号的情况下生成受运动和相机控制的视频。"
  },
  "gist": {
-  "task": "视频生成",
-  "core": "Householder Motion Embedding (HME)，通过Householder反射对噪声进行空间变换，保持噪声的独立同分布特性",
-  "gain": "从14.748 dB提高到15.162 dB，表明HME在图像质量上有显著提升",
+  "task": "运动可控视频生成",
+  "core": "Householder Motion Embedding 通过每位置的正交变换将运动信号嵌入噪声，保持帧内空间高斯结构，同时引入跨帧相关性以提升时间一致性",
+  "gain": "在gamma=0.5时，Optical Flow EPE从5.644降至4.486",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2611.07294",
  "story": {
-  "task": "视频生成",
-  "what": "Householder Motion Embedding (HME)，通过Householder反射对噪声进行空间变换，保持噪声的独立同分布特性",
-  "claim": "作者认为HME通过通道空间的Householder变换提供了一种精确控制运动的噪声方法",
-  "prior": "现有方法通常通过修改噪声直接引入运动控制，但噪声的i.i.d.特性被破坏，需要额外的分布校正",
-  "gap": "标准噪声变换破坏了噪声的独立同分布特性，导致生成质量下降",
+  "task": "运动可控视频生成",
+  "what": "Householder Motion Embedding 通过每位置的正交变换将运动信号嵌入噪声，保持帧内空间高斯结构，同时引入跨帧相关性以提升时间一致性",
+  "claim": "作者认为噪声的空间高斯结构是扩散模型训练分布的核心，破坏该结构会显著降低生成质量，因此必须在运动嵌入中严格保留",
+  "prior": "HIWYN、InfRes、GWTF 通过光学流参数化的可微变形场对噪声进行空间重采样，但重采样会破坏噪声的独立同分布结构",
+  "gap": "前人方法因空间重采样导致噪声空间相关性与方差改变，偏离训练分布，从而影响生成质量；HME通过正交变换避免了这一问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "正交变换保高斯，运动控制更高效",
   "how": [
    {
-    "h": "反射",
-    "d": "通过Householder反射对每个位置的通道向量进行正交变换，形成一个整体的正交变换"
+    "h": "构建正交变换",
+    "d": "使用Householder反射器对每个位置的通道向量进行正交变换，由单个非零向量定义，通过内积和向量更新实现，保持噪声的高斯结构"
    },
    {
-    "h": "参数化",
-    "d": "参数化为Householder反射的乘积"
+    "h": "嵌入运动信号",
+    "d": "将用户提供的运动信号编码为一组Householder反射器参数，通过乘积形式作用于每个位置的通道向量，实现运动信息的通道空间传递"
    },
    {
-    "h": "优化",
-    "d": "优化以保持噪声的独立同分布特性"
+    "h": "保持帧内独立性",
+    "d": "变换操作在通道空间内完成，不涉及空间重采样，因此不引入邻域插值导致的空间相关性，维持噪声的i.i.d.高斯特性"
    }
   ],
   "proof": [
    {
-    "h": "PSNR",
-    "d": "从14.748 dB提高到15.162 dB，表明HME在图像质量上有显著提升"
+    "h": "Video-100K",
+    "d": "在gamma=0.5时，Optical Flow EPE从5.644降至4.486，CoTracker mIoU从0.464升至0.548"
    },
    {
-    "h": "CoTracker mIoU",
-    "d": "从0.464提高到0.548，表明HME在场景分割上有显著提升"
+    "h": "Table 4",
+    "d": "在所有指标上匹配或超越GWTF，Flow EPE从5.857降至4.707，证明HME在运动控制精度上优于现有最优方法"
+   },
+   {
+    "h": "Table 3",
+    "d": "在七项指标中均取得最优表现，尤其在Motion Smoothness达到0.995，表明时间一致性与主体-背景分离能力更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Diffusion based models have recently achieved remarkable success in video generation, demonstrating strong visual fidelity and semantic coherence across temporal dimension. However, generating temporally consistent videos under explicit motion controls (modeling complex camera motion or scene dynamics) remains a fundamental challenge. Existing approaches often suffer from temporal drift, geometric inconsistency, or limited controllability when motion deviates from patterns observed during training.",

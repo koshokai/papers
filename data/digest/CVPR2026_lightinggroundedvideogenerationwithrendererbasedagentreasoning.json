@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频生成",
-  "core": "LiVER框架，用于场景可控的视频生成",
+  "task": "lighting-grounded",
+  "core": "LiVER 基于渲染器的代理推理框架，将文本描述转化为显式的3D场景代理，通过多层2D渲染图引导视频生成，实现了光照、布局和摄像机轨迹的解耦控制",
   "gain": "",
   "kind": "新方法"
  },
@@ -79,35 +79,47 @@
  },
  "aid": "2604.07966",
  "story": {
-  "task": "视频生成",
-  "what": "LiVER框架，用于场景可控的视频生成",
-  "claim": "作者认为LiVER解决了视频生成中场景控制的难题",
-  "prior": "前人通常通过数据增强、提示增强和架构改进来提高视频生成质量",
-  "gap": "前人忽视了场景中光照的精确计算，导致生成视频中的光照效果不准确",
+  "task": "lighting-grounded",
+  "what": "LiVER 基于渲染器的代理推理框架，将文本描述转化为显式的3D场景代理，通过多层2D渲染图引导视频生成，实现了光照、布局和摄像机轨迹的解耦控制",
+  "claim": "作者认为物理准确的光照效果在视频生成中被严重忽视，而仅依赖几何布局或文本提示无法保证真实材质的阴影、反射和环境遮挡",
+  "prior": "前人通过文本提示或全局场景线索控制视频生成，但缺乏对BRDF、阴影和环境遮挡等物理光照细节的建模，导致生成视频中材质表现失真",
+  "gap": "现有方法未能在光照层面实现物理准确性，尤其在皮肤、金属和玻璃等真实材质上出现阴影与反射错误，因此无法满足影视虚拟制作对真实感的要求",
   "kind": "新方法",
-  "hook": "场景可控的光照生成",
+  "hook": "光照真实，材质可信",
   "how": [
    {
-    "h": "渲染代理推理",
-    "d": "将用户描述转化为场景代理，通过3D渲染栈生成2D渲染层"
+    "h": "文本到场景代理",
+    "d": "通过渲染器代理框架解析用户文本描述，生成包含布局、光照和摄像机轨迹的粗略3D场景代理，以2D渲染图形式表示（如漫反射、Glossy GGX、Rough GGX）"
    },
    {
     "h": "场景代理编码",
-    "d": "使用3D引擎生成2D渲染层，用于指导光照生成"
+    "d": "使用场景代理编码器将渲染图序列编码为可学习的特征表示，作为视频生成的条件输入，实现几何与光照的联合建模"
    },
    {
-    "h": "适配器",
-    "d": "集成场景代理和光照控制信号，确保稳定收敛和高保真度"
+    "h": "光照适配器",
+    "d": "引入光照适配器模块，将渲染图中的光照信息注入扩散模型的条件信号中，增强对阴影、反射和环境遮挡的建模能力"
+   },
+   {
+    "h": "分阶段训练",
+    "d": "采用三阶段训练策略：先优化文本到代理的翻译，再增强光照控制能力，最后提升光照多样性，确保各阶段稳定收敛"
    }
   ],
   "proof": [
    {
-    "h": "LiVER",
-    "d": "在定量比较中，LiVER在所有维度上优于基线方法"
+    "h": "RealWorld",
+    "d": "在RealWorld数据集上，LiVER在光照一致性与材质真实感上优于基线方法，尤其在皮肤和金属表面的阴影与反射细节上表现更准确"
+   },
+   {
+    "h": "Synthetic",
+    "d": "在Synthetic数据集上，LiVER在光照多样性与物理准确性上显著领先，生成视频中玻璃和金属的反射与遮挡更符合真实物理规律"
+   },
+   {
+    "h": "Table 2",
+    "d": "在四个评估维度上均优于现有方法，证明其在光照真实性、布局一致性、时间连续性和视觉保真度方面具有综合优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent video generation models have demonstrated impressive visual quality, temporal consistency, and diverse scenarios. Towards physically realistic video generation, researchers have paid great attention on data curation, prompt enhancement, and architecture improvement. Despite these improvements, these data-driven approaches still struggle to model complex physical interactions (e.g., occlusion relationships between objects in dynamic scenarios).",

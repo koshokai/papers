@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人故障适应",
-  "core": "What-If Weights 方法准备机器人在部署前适应物理故障，而无需在机器人上进行微调",
-  "gain": "三个dials将成功从2.7%提高到60.0-80.0%，而在线微调则保持在3.3-56.7%",
+  "task": "世界模型故障适应",
+  "core": "What-If Weights 在模拟器中预训练模型对故障的权重差异，将其保存为可复用的what-if包；在机器人上通过调节少量dial参数动态调整原模型权重",
+  "gain": "在五种设置中，三组dial使成功率达到60.0%至80.0%，而在线微调仅维持在3.3%至56.7%之间",
   "kind": "新方法"
  },
  "about": {
@@ -71,39 +71,47 @@
  },
  "aid": "2612.08607",
  "story": {
-  "task": "机器人故障适应",
-  "what": "What-If Weights 方法准备机器人在部署前适应物理故障，而无需在机器人上进行微调",
-  "claim": "作者认为，通过预训练和在线调整少量参数，可以有效适应物理故障",
-  "prior": "现有方法要么需要重新学习故障后的参数，要么必须在训练时就包含故障适应机制",
-  "gap": "现有方法要么需要重新学习故障后的参数，要么必须在训练时就包含故障适应机制，无法适应已训练的模型",
+  "task": "世界模型故障适应",
+  "what": "What-If Weights 在模拟器中预训练模型对故障的权重差异，将其保存为可复用的what-if包；在机器人上通过调节少量dial参数动态调整原模型权重",
+  "claim": "作者认为物理参数变化导致的预测偏差本质上是可被少数方向上的线性偏移所描述，而非需要整体重训练",
+  "prior": "现有方法要么在机器人上进行在线微调，需反复梯度更新，速度慢；要么在训练时就引入物理参数条件，无法用于已训练的模型",
+  "gap": "前人方法要么依赖大量在线数据重训练，效率低，要么需在训练阶段固定物理参数，无法适配已部署的冻结模型，无法应对部署后出现的物理故障",
   "kind": "新方法",
-  "hook": "无需重新训练已训练模型，只需调整少量参数",
+  "hook": "少数dial解决百万参数模型的适应瓶颈",
   "how": [
    {
-    "h": "预训练",
-    "d": "在模拟器中训练故障包，记录与原模型的权重差异作为what-if包"
+    "h": "模拟预训练",
+    "d": "在基础物理故障的模拟器中，对冻结的世界模型进行副本训练，记录其权重变化，生成对应故障的what-if包"
    },
    {
-    "h": "在线调整",
-    "d": "在机器人上，根据预测和观察结果调整dials"
+    "h": "包存储",
+    "d": "将每个故障对应的权重差保存为what-if包，离线生成，可重复使用，不依赖实时数据"
    },
    {
-    "h": "估计dials",
-    "d": "仅在规划器评分的坐标上估计dials"
+    "h": "机器人适应",
+    "d": "在机器人执行中，根据预测与实际结果的偏差，仅在关键坐标上估计每个what-if包的dial值，用于动态调整模型输出"
+   },
+   {
+    "h": "dial更新",
+    "d": "每步根据预测与观测的差距，重新估计dial值，仅在规划器评分的少数坐标上进行，避免全局参数更新"
    }
   ],
   "proof": [
    {
     "h": "Counterfactual World",
-    "d": "三个dials将成功从2.7%提高到60.0-80.0%，而在线微调则保持在3.3-56.7%"
+    "d": "在五种设置中，三组dial使成功率达到60.0%至80.0%，而在线微调仅维持在3.3%至56.7%之间，说明few dials显著提升性能"
    },
    {
-    "h": "应用到其他模型",
-    "d": "两个dials比其他在线适应方法提高了22.4分"
+    "h": "First Benchmark",
+    "d": "在重球和手臂任务中，What-If Weights表现优于直接训练方法，成功率达63.2%和89.5%，说明故障适应更有效"
+   },
+   {
+    "h": "Second Benchmark",
+    "d": "在他人发布的模型上，仅用两个dial就优于所有已发表的在线适应方法，性能提升达22.4点，证明其泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A world model predicts how the world responds to a command, so a robot can compare commands in imagination before executing one. Recent models, e.g., joint-embedding predictive architectures (JEPAs), predict features and plan by searching over commands. Once trained, such a model is frozen at the physics of its training data. However, the physics of a deployed robot can change at any time. This mismatch can lead to catastrophic planning failures. For instance, consider a robot hand whose wrist motor suddenly responds more strongly than when the data were recorded. The model still predicts the old response and now errs in the same direction on every transition, so the planner overshoots on every attempt and fails for the whole run. We call this a proportional fault, because the extra push grows with the command; a constant fault adds the same push to every command. On the Counterfactual World Models benchmark, a lasting proportional fault leaves the benchmark’s trained predictor (the base model) with as low as only 2.7% planning success (Sec. 5.2).",

@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D属性估计",
-  "core": "QVGGT框架，用于压缩VGGT模型，使其适用于资源受限的平台",
-  "gain": "89.39 (AUC@30)，显著优于FP16基准",
-  "kind": "分析研究"
+  "core": "QVGGT通过选择性混合精度量化压缩VGGT模型，对敏感度高的Transformer块保留高精度，其余块降为4位，同时过滤高方差相机与注册token并用PCA补偿，最终实现近无损量化",
+  "gain": "在7-Scenes上QVGGT达到与FP16基线几乎无差的精度，AUC@30为89.39，表明量化后几何预测保持高保真",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this limitation, we introduce QVGGT, a tailored quantization framework designed to compress VGGT."
@@ -75,38 +75,42 @@
  "aid": "2605.31124",
  "story": {
   "task": "3D属性估计",
-  "what": "QVGGT框架，用于压缩VGGT模型，使其适用于资源受限的平台",
-  "claim": "作者认为QVGGT解决了VGGT在资源受限平台上的部署问题",
-  "prior": "VGGT使用Transformer块直接预测相机参数、深度图和点云",
-  "gap": "VGGT参数过多，导致在资源受限平台上部署困难",
-  "kind": "分析研究",
-  "hook": "在资源受限平台上实现高精度3D感知",
+  "what": "QVGGT通过选择性混合精度量化压缩VGGT模型，对敏感度高的Transformer块保留高精度，其余块降为4位，同时过滤高方差相机与注册token并用PCA补偿，最终实现近无损量化",
+  "claim": "作者认为3D重建Transformer中不同模块对量化误差的敏感度存在显著差异，且相机token的高方差会放大量化误差，因此必须基于任务和结构特性进行差异化处理",
+  "prior": "前人使用通用量化方法对大型Transformer模型进行压缩，如对所有层统一采用低比特量化，或仅通过模型剪枝和知识蒸馏降低复杂度",
+  "gap": "通用量化方法无法识别不同模块的敏感度差异，导致关键几何预测头精度下降；相机token的高方差引发量化误差放大，传统方法未对此进行针对性补偿",
+  "kind": "新方法",
+  "hook": "量化不均匀，关键块高精度",
   "how": [
    {
-    "h": "量化分析",
-    "d": "分析Transformer块的量化敏感性"
+    "h": "选择性混合精度",
+    "d": "分析各Transformer块对量化误差的敏感度，为敏感度高的模块分配FP16精度，其余模块量化至W4，以保留关键几何预测能力"
    },
    {
-    "h": "混合精度量化",
-    "d": "采用混合精度策略，优先量化敏感性高的块"
+    "h": "相机token平滑",
+    "d": "对高方差的相机token进行过滤，移除异常激活，在校准阶段引入基于PCA的全局补偿token，恢复其几何信息"
    },
    {
-    "h": "滤除相机信息",
-    "d": "滤除高方差的相机和注册令牌，使用PCA补偿全局令牌"
+    "h": "任务感知尺度搜索",
+    "d": "在多头监督和跨头几何一致性约束下，搜索最优量化尺度，确保相机位姿、深度图和点云图之间的几何一致性"
    }
   ],
   "proof": [
    {
-    "h": "CO3Dv2",
-    "d": "89.39 (AUC@30)，显著优于FP16基准"
+    "h": "7-Scenes",
+    "d": "在7-Scenes上QVGGT达到与FP16基线几乎无差的精度，AUC@30为89.39，表明量化后几何预测保持高保真"
    },
    {
     "h": "NRGBD",
-    "d": "0.029 (准确率均值)，显著优于FP16基准"
+    "d": "在NRGBD上平均准确率达到0.029，优于通用量化方法，说明任务感知搜索机制有效提升了重建精度"
+   },
+   {
+    "h": "CO3Dv2",
+    "d": "在CO3Dv2上AUC@30达到89.39，证明多头监督与几何一致性约束能维持各3D预测头的协同准确性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Estimating the 3D attributes of a scene from visual inputs is a cornerstone of computer vision, with broad applications in robotics, augmented reality, and digital content creation. Traditional 3D reconstruction methods such as Structure-from-Motion (SfM) and Multi-View Stereo (MVS) rely on explicit geometric constraints such as Bundle Adjustment (BA), which, while accurate, involve iterative optimization and high computational cost. Recent advances in learning-based approaches, such as DUSt3R and MASt3R, have demonstrated that feed-forward neural networks can directly predict 3D attributes, significantly simplifying the reconstruction pipeline. Building on this line of progress, the Visual Geometry Grounded Transformer (VGGT) has emerged as a breakthrough model, capable of predicting all key 3D attributes in a single forward pass.",

@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频到3D重建",
-  "core": "VG3R将预训练的视频生成模型转化为一个直接从视频重建3D场景的模型",
-  "gain": "在Sintel上，VG3R的AbsRel减少14.2%至32.7%，TAE减少13.4%",
+  "core": "VG3R将预训练的视频生成模型转化为端到端的3D重建模型，通过剪辑级位移预测和多层相机头模块，直接预测每帧的深度与相机参数",
+  "gain": "ATE比最佳基线降低55.1%，重建准确率和完整性误差均最小，说明深度与几何恢复更精确",
   "kind": "新方法"
  },
  "about": {
@@ -67,30 +67,38 @@
  "aid": "2611.28520",
  "story": {
   "task": "视频到3D重建",
-  "what": "VG3R将预训练的视频生成模型转化为一个直接从视频重建3D场景的模型",
-  "claim": "作者认为视频生成模型可以用于直接3D重建，而不需要迭代去噪",
-  "prior": "前人通常通过迭代去噪来恢复视频中的相机姿态和对齐",
-  "gap": "前人方法需要迭代去噪来恢复相机姿态和对齐，而VG3R直接从视频中恢复场景和相机姿态",
+  "what": "VG3R将预训练的视频生成模型转化为端到端的3D重建模型，通过剪辑级位移预测和多层相机头模块，直接预测每帧的深度与相机参数",
+  "claim": "作者认为视频生成模型已隐式学习场景的深度与运动信息，但其输出形式需调整才能适配3D重建任务",
+  "prior": "前人方法要么预测深度但不带相机参数，要么通过多轮去噪迭代重建，导致速度慢且流程复杂",
+  "gap": "现有方法在重建中要么缺少相机姿态估计，要么依赖迭代去噪，无法实现高效、直接的端到端3D重建",
   "kind": "新方法",
-  "hook": "直接从视频生成中恢复3D场景和相机姿态",
+  "hook": "生成模型直接重建3D，无需迭代去噪",
   "how": [
    {
-    "h": "clip-level shift pre",
-    "d": "纠正解码逆深度中的偏移量"
+    "h": "ClipShift",
+    "d": "修正因解码逆深度中未知位移导致的深度失真，通过预测剪辑级位移补偿，使深度恢复到真实尺度"
    },
    {
-    "h": "multi-layer camera h",
-    "d": "通过块间特征组合预测每帧相机参数"
+    "h": "LayerTap",
+    "d": "从Transformer各层特征中提取信息，融合跨层语义，预测每帧的相机参数，实现稳定且准确的运动建模"
    }
   ],
   "proof": [
    {
-    "h": "Wan2.1",
-    "d": "在Sintel上，VG3R的AbsRel减少14.2%至32.7%，TAE减少13.4%"
+    "h": "ScanNet",
+    "d": "ATE比最佳基线降低55.1%，重建准确率和完整性误差均最小，说明深度与几何恢复更精确"
+   },
+   {
+    "h": "TUM-dynamics",
+    "d": "ATE降低56.3%，重建一致性显著提升，表明对动态场景的建模能力更强"
+   },
+   {
+    "h": "7-Scenes",
+    "d": "重建误差从0.047降至0.018，减少61.7%，证明在复杂场景中几何恢复更可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Diffusion models generate realistic images and videos, learning rich visual representations in the process. Beyond generation, image diffusion models have been adapted for depth and normal estimation, showing strong generalization to unseen scenes. Recent methods also achieve this through deterministic feed-forward prediction. Gabeur et al. turn an image generator into a generalist perception model by casting vision tasks as RGB image generation, matching or outperforming specialist models in segmentation, metric depth, and normal estimation. They suggest that image generation pretraining could play a role similar to language-model pretraining in enabling general-purpose perception. Video generation models go further: they generate videos that remain coherent as camera and objects move, which suggests that they implicitly learn the 3D structure of scenes. They have likewise been adapted to video depth estimation, and GenCeption turns Wan2.1 into a single-step model that matches or exceeds Depth Anything 3, SAM 3 and VGGT- Omega on their own tasks with less training data. Many works also use the 3D prior of video generation models, from objects to scenes: they generate multi-view videos of objects, synthesize novel views of scenes and create world-consistent videos and explorable 3D scenes.",

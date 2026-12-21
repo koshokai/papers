@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "预测链式思考长度",
-  "core": "Fuel Gauge 提出了一种方法来预测大型多模态模型的链式思考长度",
-  "gain": "在 GPQA-Diamond 上，Fuel Gauge 的预测误差小于直接基线的 50%",
+  "task": "CoT长度预测",
+  "core": "Fuel Gauge提取模型内部的隐含信号，预测推理链长度，将原本不可知的CoT长度变为可提前估计的值",
+  "gain": "在GPQA-Diamond基准上，CoT长度预测误差低于基线的一半，达到13.37倍的内存分配频率降低",
   "kind": "新方法"
  },
  "about": {
@@ -57,39 +57,47 @@
  "limits": [],
  "aid": "2603.10335",
  "story": {
-  "task": "预测链式思考长度",
-  "what": "Fuel Gauge 提出了一种方法来预测大型多模态模型的链式思考长度",
-  "claim": "作者认为Fuel Gauge 可以预测大型多模态模型的链式思考长度",
-  "prior": "大型多模态模型通常依赖于链式思考过程，该过程在运行时是长且不可预测的",
-  "gap": "链式思考过程的长度不可预测，导致计算资源的低效率利用和响应质量的不足",
+  "task": "CoT长度预测",
+  "what": "Fuel Gauge提取模型内部的隐含信号，预测推理链长度，将原本不可知的CoT长度变为可提前估计的值",
+  "claim": "作者认为CoT长度本质上是可预测的，其背后存在一个代表推理资源的隐含参数，即‘燃料’",
+  "prior": "前人依赖直接运行模型生成CoT并事后统计长度，无法在推理前预知长度，导致资源浪费和内存碎片",
+  "gap": "前人无法在推理前预知CoT长度，造成内存频繁分配和资源浪费，Fuel Gauge通过隐含信号实现了提前预测，解决了这一不确定性问题",
   "kind": "新方法",
-  "hook": "预测链式思考长度，提高大型多模态模型的计算效率和响应质量",
+  "hook": "CoT长度可提前预测",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用预训练模型提取隐藏信号，预测链式思考长度"
+    "h": "建模隐含信号",
+    "d": "观察到CoT生成过程符合伯努利过程，假设存在一个隐含的‘燃料’参数，代表模型可投入的推理资源，该参数与CoT长度强相关"
    },
    {
-    "h": "特征提取",
-    "d": "通过特征提取方法，从大型多模态模型中提取隐藏的燃料信号"
+    "h": "提取预测信号",
+    "d": "从模型的中间表示中提取与推理资源相关的隐藏状态，作为预测CoT长度的输入特征"
    },
    {
-    "h": "预测模型",
-    "d": "构建预测模型，基于提取的燃料信号预测链式思考长度"
+    "h": "训练预测模型",
+    "d": "基于历史数据训练一个回归模型，将提取的隐含信号映射为CoT长度的预测值，实现端到端的长度估计"
+   },
+   {
+    "h": "部署预测结果",
+    "d": "在推理前使用预测值指导KV缓存分配和CoT长度调节，避免动态分配带来的碎片化和性能波动"
    }
   ],
   "proof": [
    {
     "h": "GPQA-Diamond",
-    "d": "在 GPQA-Diamond 上，Fuel Gauge 的预测误差小于直接基线的 50%，这导致内存分配频率减少 13.37 倍"
+    "d": "在GPQA-Diamond基准上，CoT长度预测误差低于基线的一半，达到13.37倍的内存分配频率降低"
    },
    {
     "h": "MathVision-m",
-    "d": "在 MathVision-m 上，Fuel Gauge 减少了内存分配频率，提高了 9.8 倍"
+    "d": "在MathVision-m基准上，内存分配频率降低9.8倍，验证了预测对资源效率的显著提升"
+   },
+   {
+    "h": "Qwen3-8B",
+    "d": "在Qwen3-8B模型上，预测误差比直接基线低，说明方法在不同模型和任务中具有稳定性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reasoning Large Multimodality Models (LMM) achieve the state-of-art performance across multiple tasks on multiple modalities. The remarkable performance of reasoning LMMs originates from their inherent reasoning capability through Chain-of-Thought (CoT): when given an input prompt, the reasoning LMMs automatically divide the problem into a sequence of smaller steps and then conquer each sub-problem incrementally. This enables complex thinking behaviors such as backtracking where the model actively reviews its own reasoning, identifies and corrects potential mistakes. As a result, CoT empowers the LMMs with “human-like” reasoning capability, allowing them to perform multi-step reasoning and planning.",

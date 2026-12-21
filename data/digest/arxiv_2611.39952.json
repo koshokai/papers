@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉任务",
-  "core": "能适应预训练视觉基础模型的架构，如DINO，以减少计算成本",
-  "gain": "单焦点时，aViT保留了教师模型70%~90%的性能，16焦点时超过90%",
+  "task": "边缘设备视觉推理",
+  "core": "Active Vision Transformers 通过眼动式分块采样和持久记忆模块，将预训练的视觉Transformer转化为计算高效的主动视觉模型，以仅需少量FLOPs即可捕捉场景关键特征",
+  "gain": "在单次注视下，aViT以约教师模型十分之一的FLOPs保持70%至90%的性能，16次注视后超过90%",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,43 @@
  "limits": [],
  "aid": "2611.39952",
  "story": {
-  "task": "视觉任务",
-  "what": "能适应预训练视觉基础模型的架构，如DINO，以减少计算成本",
-  "claim": "作者认为通过聚焦注意力可以显著减少计算成本",
-  "prior": "传统方法依赖于全图像的注意力机制，导致计算和能耗高",
-  "gap": "前人方法在嵌入式设备上计算效率低，且能耗高",
+  "task": "边缘设备视觉推理",
+  "what": "Active Vision Transformers 通过眼动式分块采样和持久记忆模块，将预训练的视觉Transformer转化为计算高效的主动视觉模型，以仅需少量FLOPs即可捕捉场景关键特征",
+  "claim": "作者认为视觉任务真正需要的不是全图信息，而是动态变化和复杂区域的局部细节，因此应基于任务需求选择性采样",
+  "prior": "前人使用全图注意力机制（如ViT）或线性注意力（如FlashAttention）降低计算成本，但仍然处理所有像素，未考虑场景内容的动态重要性",
+  "gap": "前人方法在边缘设备上仍需处理全图信息，导致计算量大、能耗高；本文通过眼动式采样和记忆累积，只关注关键区域，解决了冗余计算问题",
   "kind": "新方法",
-  "hook": "聚焦机制显著降低计算成本",
+  "hook": "只看重点，不看全图",
   "how": [
    {
-    "h": "聚焦",
-    "d": "通过聚焦机制减少每个token的比较次数，降低计算复杂度"
+    "h": "眼动采样",
+    "d": "根据策略动态选择图像中的局部区域（fixation）进行采样，模拟生物视觉中对复杂或变化区域的聚焦行为"
    },
    {
-    "h": "记忆",
-    "d": "引入持久性记忆模块，累积场景特征，跨帧更新"
+    "h": "记忆累积",
+    "d": "将每次采样的特征写入持久记忆模块（canvas），在连续帧间累积，形成对场景的全局理解，实现跨帧信息融合"
    },
    {
-    "h": "动态聚焦",
-    "d": "动态聚焦机制，根据任务需求调整聚焦点"
+    "h": "动态分块",
+    "d": "根据计算预算动态调整采样密度，当资源充足时增加细节采样，资源受限时减少采样区域，保持模型适应性"
    }
   ],
   "proof": [
    {
     "h": "MOSE",
-    "d": "单焦点时，aViT保留了教师模型70%~90%的性能，16焦点时超过90%"
+    "d": "在单次注视下，aViT以约教师模型十分之一的FLOPs保持70%至90%的性能，16次注视后超过90%，优于PE-Spatial教师模型"
    },
    {
     "h": "DAVIS",
-    "d": "未缩放的编码器在2倍放大时，性能提升6.0 J&F"
+    "d": "在2倍缩放下，未使用缩放训练的编码器比基线模型在DAVIS上领先6.0 J&F，说明其对尺度变化具有更强泛化能力"
+   },
+   {
+    "h": "ADE20K",
+    "d": "在ADE20K上，该模型在2倍缩放下mIoU领先7.0，证明其在复杂场景下的细节感知能力更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Power and latency are critical for robots and wearable devices. Embedded hardware has therefore favoured convolutional neural networks, in which each kernel reads only a small neighbourhood, such that computation and data movement stay cheap. Vision Transformers (ViT) have shown that aggregating information across the whole image plane with attention gives higher accuracy than convolutions on most downstream tasks.",

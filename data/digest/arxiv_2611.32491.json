@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D场景合成",
-  "core": "X-3DComposer，一种能独立预测3D场景中所有物体布局的单步前馈模型",
-  "gain": "在IndoorMix测试集上，X-3DComposer的布局误差比五种场景生成方法的原生布局误差降低52%",
+  "task": "3D场景布局",
+  "core": "X-3DComposer接收多张场景图像和任意来源的3D资产，预测所有物体的旋转、平移和轴向缩放，将布局预测与资产生成解耦，实现单次前向传播完成布局推断",
+  "gain": "在IndoorMix数据集上，X-3DComposer的布局比MIDI、SceneGen等生成方法的原生布局更准确",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,43 @@
  },
  "aid": "2611.32491",
  "story": {
-  "task": "3D场景合成",
-  "what": "X-3DComposer，一种能独立预测3D场景中所有物体布局的单步前馈模型",
-  "claim": "作者认为3D场景布局可以独立于物体资产生成进行预测",
-  "prior": "现有方法要么将布局与资产生成一起处理，要么依赖于迭代采样、密集对应或场景优化",
-  "gap": "前人方法将布局与资产生成结合处理，导致布局精度低",
+  "task": "3D场景布局",
+  "what": "X-3DComposer接收多张场景图像和任意来源的3D资产，预测所有物体的旋转、平移和轴向缩放，将布局预测与资产生成解耦，实现单次前向传播完成布局推断",
+  "claim": "",
+  "prior": "场景生成方法将布局作为生成的副产品，无法复用其他来源的资产；CAD姿态估计器逐个处理物体，依赖真实尺寸CAD模型和深度信息；独立布局模型依赖迭代采样或稠密对应，通常仅支持单张图像",
+  "gap": "前人方法要么将布局与生成耦合，要么逐个处理物体，无法统一处理任意来源资产并实现全局联合布局，缺乏对多视图几何的直接利用",
   "kind": "新方法",
-  "hook": "独立预测3D场景布局，无需迭代优化",
+  "hook": "把物体当视图，布局即相机预测",
   "how": [
    {
-    "h": "多视图几何预测",
-    "d": "使用预训练的多视图几何模型预测所有视图的相机位置，将布局问题转化为相机预测"
+    "h": "输入处理",
+    "d": "输入多张场景图像、物体掩码和来自任意来源的3D资产，对每个资产生成渲染图，作为额外视图加入输入"
    },
    {
-    "h": "物体视图处理",
-    "d": "将物体视为视图，使用资产渲染作为额外视图，将布局问题转化为相机预测问题"
+    "h": "多视图建模",
+    "d": "将物体渲染图与场景图像一起输入多视图几何模型VGGT-Ω，联合预测所有物体对应的相机位姿和内参"
    },
    {
-    "h": "闭合形式求解",
-    "d": "通过闭形式求解，根据资产渲染预测的相机位置，计算出每个物体的旋转、平移和轴向缩放"
+    "h": "姿态推导",
+    "d": "根据模型预测的相机位姿，通过闭式解算直接得到每个物体的旋转、平移和各轴缩放，无需迭代优化"
    }
   ],
   "proof": [
    {
     "h": "IndoorMix",
-    "d": "在IndoorMix测试集上，X-3DComposer的布局误差比五种场景生成方法的原生布局误差降低52%"
+    "d": "在IndoorMix数据集上，X-3DComposer的布局比MIDI、SceneGen等生成方法的原生布局更准确，场景级Chamfer距离降低52%"
    },
    {
     "h": "3D-FUTURE",
-    "d": "在3D-FUTURE测试集上，X-3DComposer的布局误差比五种场景生成方法的原生布局误差降低28%"
+    "d": "在3D-FUTURE数据集上，布局误差减少28%，表明其在真实场景中具有更强的泛化能力"
+   },
+   {
+    "h": "MV-SAM3D",
+    "d": "在MV-SAM3D上，CD-S指标从6.38降至1.61，显著优于原生布局，验证了多视图建模的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Composing an editable 3D scene of separate objects from one or more images is needed in content creation, embodied AI, and robot manipulation. Such a scene consists of a 3D asset for each object and the pose and scale of each asset. Assets are increasingly easy to obtain. 3D generators produce high-quality meshes from images, and CAD retrieval can provide exact or similar CAD models. This paper studies the other half of the problem, scene layout: given the assets, estimate the pose and scale of each one so that the composed scene matches the images.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "球面点模式注册",
-  "core": "线性时间复杂度的球面点模式对齐算法，用于处理球面模式之间的旋转估计",
-  "gain": "实验结果表明，该方法在真实世界任务中比现有方法快10倍，准确率高10倍",
+  "task": "spherical point",
+  "core": "将球面模式表示为单位球面上的离散3D点集，将其注册问题转化为3D单位向量的Wahba问题，通过SPMC、FRS及SPMC+FRS三种算法实现线性时间复杂度下的旋转估计",
+  "gain": "在包含噪声和异常点的模拟数据上，SPMC+FRS的中位旋转角误差小于1°",
   "kind": "新方法"
  },
  "about": {
@@ -99,35 +99,47 @@
  },
  "aid": "2508.02339",
  "story": {
-  "task": "球面点模式注册",
-  "what": "线性时间复杂度的球面点模式对齐算法，用于处理球面模式之间的旋转估计",
-  "claim": "作者认为，球面点模式对齐算法能高效解决旋转估计问题，即使在存在噪声和异常值的情况下",
-  "prior": "前人通常通过球谐变换将球面模式转换到频域，然后使用球面相关性来评估旋转",
-  "gap": "前人方法在存在噪声和异常值时表现不佳，且计算复杂度较高",
+  "task": "spherical point",
+  "what": "将球面模式表示为单位球面上的离散3D点集，将其注册问题转化为3D单位向量的Wahba问题，通过SPMC、FRS及SPMC+FRS三种算法实现线性时间复杂度下的旋转估计",
+  "claim": "作者认为在无对应关系且存在噪声和异常点的情况下，球面点集对齐的本质是3D单位向量的几何对齐，而非依赖频域相关性计算",
+  "prior": "前人通常将球面模式通过球谐函数变换到频域，利用球面交叉相关性在旋转空间中搜索最优旋转，该方法计算复杂度超过O(n³)，且对异常点敏感",
+  "gap": "传统方法依赖频域相关性，计算量大且在高异常点污染下鲁棒性差；本文将问题转化为3D单位向量对齐，避免了频域计算，实现了线性复杂度和更强的抗干扰能力",
   "kind": "新方法",
-  "hook": "线性时间复杂度的球面点模式对齐算法",
+  "hook": "无对应也能准确定位旋转",
   "how": [
    {
-    "h": "转换为点集",
-    "d": "将球面模式表示为单位球上的离散3D点集"
+    "h": "表示为点集",
+    "d": "将球面模式直接建模为单位球面上的离散3D点集，不进行频域变换，保留原始几何结构"
    },
    {
-    "h": "转换为3D向量",
-    "d": "将球面模式转换为3D单位向量，将旋转问题转化为3D向量的对齐问题"
+    "h": "建模为Wahba问题",
+    "d": "将点集对齐问题形式化为Wahba问题，即寻找最优旋转矩阵R使点集B在旋转后与点集A对齐，适用于无显式对应的情况"
    },
    {
-    "h": "使用点集对齐",
-    "d": "利用点集对齐框架，将球面模式对齐问题转化为3D向量的Wahba问题"
+    "h": "SPMC算法",
+    "d": "基于点集间的相关性直接计算匹配得分，通过优化目标函数估计旋转，适用于点数相等且分布均匀的场景"
+   },
+   {
+    "h": "FRS算法",
+    "d": "采用快速旋转搜索策略，在旋转空间中高效筛选候选旋转，避免全空间遍历，显著降低计算开销"
    }
   ],
   "proof": [
    {
-    "h": "Robust Vector Alignm",
-    "d": "实验结果表明，该方法在真实世界任务中比现有方法快10倍，准确率高10倍"
+    "h": "Robust Vector Alignment",
+    "d": "在包含噪声和异常点的模拟数据上，SPMC+FRS的中位旋转角误差小于1°，而FPFH+QUASAR在部分场景中误差超过100°，说明其在异常点下更鲁棒"
+   },
+   {
+    "h": "A1B1",
+    "d": "在A1B1数据集上，FPFH+QUASAR的中位角误差为0.11°，而SPMC+FRS保持在1°以内，表明其在低异常点下仍保持高精度"
+   },
+   {
+    "h": "A2B1",
+    "d": "在A2B1数据集中，FRS单独使用表现不佳，而SPMC+FRS在所有旋转组合中均实现高质量对齐，验证了混合方法的稳定性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The classical Wahba Problem seeks to determine the rotation between two coordinate frames based on vector observations in each frame. Alongside the Wahba problem, the closely related Orthogonal Procrustes Problem is foundational to rotation search. Rotation search is a fundamental task in various applications, including attitude estimation, point cloud registration, image stitching, 3D reconstruction, and robotics, among others. For closed-form cases where true one-to-one correspondences are provided, the problem is considered solved with elegant solutions such as those in. However, in real-world, non-closed-form scenarios, the problem remains challenging and far from resolved.",

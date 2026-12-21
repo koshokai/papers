@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "实时渲染与决策",
-  "core": "CSVR实时渲染每个视角，基于共享模拟，支持相机返回后的决策",
-  "gain": "CSVR在四个步骤中得分8.563，超过Self Forcing 0.400（95% CI [0.203,0.600]）",
-  "kind": "分析研究"
+  "task": "视频模拟与实时渲染",
+  "core": "CSVR将代码世界模拟与视频渲染结合，通过共享状态模拟动作效果，并用LTX-2.5渲染器生成带阴影的粗粒度RGB视频",
+  "gain": "四步任务中CSVR得分8.563，优于Self Forcing方法0.400（95%置信区间[0.203",
+  "kind": "新方法"
  },
  "about": {
   "en": "An action outside the camera view can determine what a player should do next."
@@ -61,43 +61,47 @@
  },
  "aid": "2612.25010",
  "story": {
-  "task": "实时渲染与决策",
-  "what": "CSVR实时渲染每个视角，基于共享模拟，支持相机返回后的决策",
-  "claim": "作者认为CSVR解决了实时渲染与决策的瓶颈",
-  "prior": "传统方法依赖静态渲染或离线训练，无法实时更新相机视角下的物体状态",
-  "gap": "现有方法无法实时更新相机视角下的物体状态，导致决策延迟",
-  "kind": "分析研究",
-  "hook": "实时渲染与决策的突破",
+  "task": "视频模拟与实时渲染",
+  "what": "CSVR将代码世界模拟与视频渲染结合，通过共享状态模拟动作效果，并用LTX-2.5渲染器生成带阴影的粗粒度RGB视频",
+  "claim": "作者认为，玩家的下一步行动依赖于先前动作的视觉后果，而非当前视野内的直接信息",
+  "prior": "前人使用独立视频模型进行动作预测，或依赖静态目标姿态作为指导，缺乏对动作因果链的建模",
+  "gap": "前人方法无法感知动作间的因果依赖，且在视角变化后无法正确响应实际结果，导致决策失效",
+  "kind": "新方法",
+  "hook": "动作后果决定下一步",
   "how": [
    {
-    "h": "编码",
-    "d": "使用编码模型C_eta根据初始状态o_0和描述d初始化共享状态s_t"
+    "h": "共享状态更新",
+    "d": "多个玩家控制视角，联合动作驱动共享世界状态s_t，状态包含物体身份、姿态和物理变量"
    },
    {
-    "h": "渲染",
-    "d": "Rasterizer R根据共享状态s_t和相机姿态kappa_tv生成指导c_tv"
+    "h": "渲染投影",
+    "d": "每个视角通过相机位姿和细节设置将世界状态投影为指导视频c_tv，使用验证过的程序进行实时控制"
    },
    {
-    "h": "更新",
-    "d": "更新指导c_tv以反映共享状态s_t的变化"
+    "h": "因果渲染",
+    "d": "LTX-2.5渲染器在去噪过程中优先处理新输入的指导信号，结合历史状态进行状态优先的因果推理"
+   },
+   {
+    "h": "流式输出",
+    "d": "渲染结果实时流式传输至浏览器，用户可基于可见结果进行下一步操作，支持动态响应"
    }
   ],
   "proof": [
    {
     "h": "WorldModelBench",
-    "d": "CSVR在四个步骤中得分8.563，超过Self Forcing 0.400（95% CI [0.203,0.600]）"
+    "d": "四步任务中CSVR得分8.563，优于Self Forcing方法0.400（95%置信区间[0.203,0.600]），说明其在复杂动作链建模上更优"
    },
    {
-    "h": "WMLE任务",
-    "d": "CSVR的下界超过所有流式基线的上界"
+    "h": "WorldDraft",
+    "d": "在40/48个场景中，模拟指导比独立渲染更准确恢复动作时间，真实时间排名首位，说明因果信息提升对齐精度"
    },
    {
-    "h": "RGB与白布渲染对比",
-    "d": "RGB比白布渲染减少CSVR误差0.26像素，比结构代理减少0.42像素"
+    "h": "三组对比",
+    "d": "RGB视频比白网格减少0.26像素误差，比结构代理减少0.42像素，且在命令激活后误差减少从0.08升至0.53，说明颜色与阴影增强边界感知"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A teammate lowers a bridge while a player looks away. When the player turns back, the position of the deck determines whether it is safe to cross. Robots face a similar problem when a gripper hides a contact. In both settings, the next action depends on seeing the effect of an earlier one.",

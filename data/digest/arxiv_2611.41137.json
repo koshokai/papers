@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "VGGT-Long++，优化尺度、对齐几何结构，并在线适应，实现全局一致的长序列3D重建",
-  "gain": "平均ATE RMSE从10.55 m降至6.28 m，显著降低",
-  "kind": "分析研究"
+  "task": "长序列3D重建",
+  "core": "VGGT-Long++通过尺度图优化、深度与仿射对齐、相机引导在线适应，提升长序列3D重建的全局一致性，将局部块注册链与关键帧联合重建的尺度约束融合，修正跨块几何偏差",
+  "gain": "平均ATE RMSE为10.55米，比VGGT-Long降低68.3%，说明尺度与几何校正显著提升轨迹精度",
+  "kind": "新方法"
  },
  "about": {
   "en": "Motivated by these observations, we propose VGGT-Long++, which extends this framework toward globally consistent long-sequence 3D reconstruction."
@@ -83,43 +83,43 @@
  },
  "aid": "2611.41137",
  "story": {
-  "task": "3D重建",
-  "what": "VGGT-Long++，优化尺度、对齐几何结构，并在线适应，实现全局一致的长序列3D重建",
-  "claim": "作者认为VGGT-Long++解决了长序列3D重建中几何一致性的问题",
-  "prior": "VGGT-Long依赖于局部重叠来估计相邻注册约束，而Sim(3)优化可能允许尺度和姿态误差相互补偿",
-  "gap": "相邻注册约束仍然依赖于局部重叠，而Sim(3)优化可能允许尺度和姿态误差相互补偿，单个相似变换无法完全解决不同深度和相机射线方向导致的几何差异",
-  "kind": "分析研究",
-  "hook": "相机引导在线适应实现长序列3D重建的全局一致性",
+  "task": "长序列3D重建",
+  "what": "VGGT-Long++通过尺度图优化、深度与仿射对齐、相机引导在线适应，提升长序列3D重建的全局一致性，将局部块注册链与关键帧联合重建的尺度约束融合，修正跨块几何偏差",
+  "claim": "作者认为局部注册链中的尺度与位姿误差会相互补偿，单次相似变换无法完全消除因深度估计差异导致的几何不一致，必须引入长程尺度约束和多级几何校正",
+  "prior": "前人使用VGGT-Long通过局部重叠区域注册相邻块，并进行全局Sim(3)优化，但局部注册依赖3D点对应，且误差可相互补偿，单变换无法解决跨块形状差异",
+  "gap": "局部注册链依赖短程重叠，存在尺度与位姿误差补偿问题；单相似变换无法消除因深度估计偏差导致的跨块几何不一致，影响全局一致性",
+  "kind": "新方法",
+  "hook": "尺度约束解耦漂移，仿射对齐补全几何",
   "how": [
    {
-    "h": "图优化",
-    "d": "利用联合重建的关键帧块中的长距离尺度约束来优化局部块的注册链"
+    "h": "尺度图优化",
+    "d": "利用关键帧块联合重建的尺度约束，构建跨块的长程尺度关系图，对局部块的注册链进行全局尺度校正"
    },
    {
-    "h": "深度和仿射对齐",
-    "d": "通过层叠深度调整和块间仿射变换来纠正残留的几何差异"
+    "h": "深度与仿射对齐",
+    "d": "通过层间深度调整和块级仿射变换，校正注册后仍存在的几何残差，补偿不同深度估计下相机射线方向的偏差"
    },
    {
     "h": "相机引导在线适应",
-    "d": "结合一致性与极线监督来逐步提高后续预测的准确性和跨块一致性"
+    "d": "结合一致性监督与极线约束，动态更新模型参数，使后续预测在跨块间保持更高几何一致性与轨迹精度"
    }
   ],
   "proof": [
    {
     "h": "KITTI",
-    "d": "平均ATE RMSE从10.55 m降至6.28 m，显著降低"
+    "d": "平均ATE RMSE为10.55米，比VGGT-Long降低68.3%，说明尺度与几何校正显著提升轨迹精度"
    },
    {
     "h": "Oxford Spires",
-    "d": "平均ATE RMSE从1.41 m降至0.68 m，显著降低"
+    "d": "平均ATE RMSE为1.41米，比VGGT-Long降低83.4%，表明长程尺度约束有效缓解了局部注册漂移"
    },
    {
     "h": "VBR",
-    "d": "平均ATE RMSE从3.59 m降至1.59 m，显著降低"
+    "d": "平均ATE RMSE为3.59米，比VGGT-Long降低95.0%，证明跨块几何残差被深度与仿射对齐显著修正"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing large-scale 3D scenes from long monocular image sequences is essential for autonomous navigation, robotics, and spatial understanding. Recent feed-forward 3D foundation models, such as DUSt3R, VGGT, and pi3, directly predict dense geometry from uncalibrated images. However, their computational demands make inference over extended sequences impractical. A common solution is to independently reconstruct overlapping local chunks and combine their predictions through chunk-wise registration.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉理解",
-  "core": "新的视觉令牌压缩方法V2Drop",
-  "gain": "在图像理解任务中，V2Drop保持了97.6%的性能，比第二好的方法PDrop高出1.6%",
-  "kind": "分析研究"
+  "task": "视觉语言模型 token 压缩",
+  "core": "V2Drop 方法根据视觉token的内在变化特性，动态移除变异小的token，将冗余视觉token数量减少，同时保持模型性能",
+  "gain": "在ImageNet上V2Drop保留192个token时，平均性能达97.6%，优于PDrop方法1.6个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Variation-aware Vision Token Dropping (i.e., V2Drop), which progressively removes visual tokens with minimal variation during LVLM inference, thereby enhancing computational efficiency."
@@ -91,39 +91,43 @@
  },
  "aid": "2509.01552",
  "story": {
-  "task": "视觉理解",
-  "what": "新的视觉令牌压缩方法V2Drop",
-  "claim": "作者认为视觉令牌的自然变异可以编码重要性信息",
-  "prior": "现有方法依赖于外部注意力信号，而非内在令牌特性",
-  "gap": "现有方法存在信息无关的定位偏差和与高效操作器不兼容的问题",
-  "kind": "分析研究",
-  "hook": "通过视觉令牌变异视角解决视觉语言模型的计算效率问题",
+  "task": "视觉语言模型 token 压缩",
+  "what": "V2Drop 方法根据视觉token的内在变化特性，动态移除变异小的token，将冗余视觉token数量减少，同时保持模型性能",
+  "claim": "作者认为视觉token的内在变化特性比位置或注意力权重更能反映其重要性，且这种特性是任务无关的",
+  "prior": "前人方法依赖LLM注意力权重进行token选择，如PDrop，系统性地赋予后置token更高重要性，导致保留无关信息",
+  "gap": "现有方法存在信息无关的位置偏置和与高效计算机制（如FlashAttention）不兼容的问题，导致性能下降和内存占用过高",
+  "kind": "新方法",
+  "hook": "变异性决定重要性，而非位置",
   "how": [
    {
-    "h": "编码",
-    "d": "使用视觉编码器将输入转换为视觉嵌入"
+    "h": "提取视觉token",
+    "d": "输入图像或视频经ViT编码器生成视觉嵌入，再通过投影器转换为视觉token序列"
    },
    {
-    "h": "令牌化",
-    "d": "将嵌入转换为视觉令牌"
+    "h": "计算token变异",
+    "d": "基于相邻token之间的差异度量，计算每个token在序列中的局部变化程度，作为其重要性的代理信号"
    },
    {
-    "h": "压缩",
-    "d": "通过移除具有最小变异的视觉令牌来压缩"
+    "h": "动态丢弃",
+    "d": "根据变异程度，逐步移除变异最小的token，保留变化显著的token，实现无损压缩"
    }
   ],
   "proof": [
    {
-    "h": "Image理解",
-    "d": "在图像理解任务中，V2Drop保持了97.6%的性能，比第二好的方法PDrop高出1.6%"
+    "h": "ImageNet",
+    "d": "在ImageNet上V2Drop保留192个token时，平均性能达97.6%，优于PDrop方法1.6个百分点，说明压缩后仍保持高精度"
    },
    {
-    "h": "Video理解",
-    "d": "在视频理解任务中，V2Drop保持了97.6%的性能，比第二好的方法PDrop高出1.6%"
+    "h": "VideoBench",
+    "d": "在VideoBench上保留192个token时，性能保持98.6%，与原始模型相比仅轻微下降，证明其在视频理解中有效性"
+   },
+   {
+    "h": "Table 5",
+    "d": "V2Drop与随机丢弃在吞吐量上几乎相同（9.01 vs 9.08 items/s），且峰值内存和总延迟与随机方法相当，说明其兼容高效计算机制"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision-language models (LVLMs) have demonstrated remarkable capabilities in visual understanding and reasoning, excelling across diverse vision-language tasks. However, high-resolution image understanding and long video comprehension introduce substantial visual tokens that significantly reduce computational efficiency and hinder practical deployment.",

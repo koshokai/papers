@@ -74,43 +74,51 @@
   "cap_zh": "现有VLMs和我们模型在现实世界驾驶场景下的视觉定位性能对比。(a) 通用VLMs（Qwen/LLaVA）和现有VG模型通常在运动模糊、含糊语言和多智能体交通情境下无法稳健地定位目标。(b) 相比之下，我们的空间感知世界模型首先将场景和指令转化为当前潜在状态（z_0），然后通过滚动出未来一系列潜在状态（z_k→z_N）来推理，获得一种向前看的视角，从而实现更可靠和空间上连贯的定位。"
  },
  "gist": {
-  "task": "自然语言指令下的目标定位",
-  "core": "ThinkDeeper提出了一种基于世界模型的框架，用于解决自然语言指令下的目标定位问题",
-  "gain": "在Talk2Car和DrivePilot上，ThinkDeeper相比SOTA基准提高了7.9%和2.7%的IoU_0.",
+  "task": "视觉指令定位",
+  "core": "ThinkDeeper通过构建空间感知世界模型，将当前场景转化为指令感知的潜在状态，并模拟未来一系列潜在状态，为解歧提供前瞻线索；再通过超图引导解码器分层融合多模态输入，捕捉高阶空间依赖关系",
+  "gain": "在DrivePilot上IoU_0.5提升2.7%，优于UNINEXT和CAVG",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2512.03454",
  "story": {
-  "task": "自然语言指令下的目标定位",
-  "what": "ThinkDeeper提出了一种基于世界模型的框架，用于解决自然语言指令下的目标定位问题",
-  "claim": "作者认为，自然语言指令下的目标定位需要对未来的空间状态进行推理",
-  "prior": "现有视觉定位方法在处理模糊、依赖上下文的指令时存在困难，因为它们缺乏对三维空间关系和预期场景演变的推理能力",
-  "gap": "现有方法在处理模糊指令时缺乏推理未来空间状态的能力，导致定位错误",
+  "task": "视觉指令定位",
+  "what": "ThinkDeeper通过构建空间感知世界模型，将当前场景转化为指令感知的潜在状态，并模拟未来一系列潜在状态，为解歧提供前瞻线索；再通过超图引导解码器分层融合多模态输入，捕捉高阶空间依赖关系",
+  "claim": "作者认为，视觉指令理解的关键瓶颈在于缺乏对场景未来演化状态的推理，而非单纯依赖当前帧的视觉信息",
+  "prior": "现有方法如UNINEXT、CAVG直接基于当前帧进行定位，忽略指令语义与未来场景的动态关联，难以处理上下文依赖和语义模糊",
+  "gap": "传统方法无法对复杂、依赖上下文的自然语言指令进行有效解歧，尤其在长文本、多车交互等场景中表现脆弱，因缺乏对场景演化的预测能力",
   "kind": "新方法",
-  "hook": "基于世界模型的自然语言指令下的目标定位",
+  "hook": "先想未来，再做定位",
   "how": [
    {
-    "h": "SA-WM",
-    "d": "将当前场景提炼成一个命令感知的潜在状态，并生成未来序列的潜在状态，提供向前看的线索来解决歧义"
+    "h": "构建潜在状态",
+    "d": "将当前图像和指令编码为指令感知的潜在状态，通过世界模型学习未来场景的演化路径，生成一系列未来潜在状态序列"
    },
    {
-    "h": "多源数据集",
-    "d": "DrivePilot包含多源数据集，通过检索增强生成（RAG）和链式思考（CoT）提示的LLM管道生成语义注释"
+    "h": "模拟未来演化",
+    "d": "基于当前状态，通过世界模型前向推演，生成未来若干时间步的潜在状态，模拟车辆在指令执行过程中的空间变化"
+   },
+   {
+    "h": "超图融合解码",
+    "d": "利用超图结构建模多模态输入间的高阶空间关系，将当前与未来潜在状态分层融合，增强对复杂空间依赖的建模能力"
    }
   ],
   "proof": [
    {
     "h": "DrivePilot",
-    "d": "在Talk2Car和DrivePilot上，ThinkDeeper相比SOTA基准提高了7.9%和2.7%的IoU_0.5，展示了其在复杂场景中的优越性能"
+    "d": "在DrivePilot上IoU_0.5提升2.7%，优于UNINEXT和CAVG，说明在真实驾驶场景中对复杂指令的解歧能力更强"
    },
    {
-    "h": "Corner-case",
-    "d": "在Corner-case上，ThinkDeeper比UNINEXT提高了7.2%，展示了其在处理复杂场景中的稳健性"
+    "h": "MoCAD",
+    "d": "错误率降低至少3.8%，表明世界模型设计在跨场景泛化中具有显著优势"
+   },
+   {
+    "h": "Long-text",
+    "d": "在长文本指令上IoU_0.5达到74.08，比VLTVG高5.28，证明其在处理语义模糊和多车交互场景中具备更强鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In recent years, the pursuit of fully autonomous vehicles (AVs) has captivated both industry and academia. Despite remarkable technological advances, widespread public acceptance remains elusive, primarily due to concerns over the reliability of human-machine interaction and apprehensions about losing control. These challenges are magnified in complex scenes where vehicles must make split-second decisions, highlighting the need for enhanced communication between humans and machines. Visual grounding (VG) in AVs, where vehicles interpret and act on natural language commands, emerges as a pivotal innovation, empowering passengers with a direct and intuitive mode of interaction that significantly enriches the driving experience. VG in autonomous driving (AD) requires a deep understanding of both the immediate and forthcoming environment. For instance, when a passenger says “merge behind the white SUV after the crosswalk”, the AV must jointly reason about spatial relationships and textual intent: the distance to two similar SUVs at different depths, the approach of a cyclist entering the blind spot, and the state of a traffic signal that reduced to a few pixels in its field of view. This grounding challenge is further complicated by the inherent variability and ambiguity of natural language commands, which are often highly dependent on the driving context.",

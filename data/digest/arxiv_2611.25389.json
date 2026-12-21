@@ -36,39 +36,51 @@
  "concl": [],
  "limits": [],
  "gist": {
-  "task": "全景图生成",
-  "core": "从文本描述和四相机环形阵列拍摄的视角中生成全景图",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "全景生成",
+  "core": "从文本描述和0到4个视角图像生成完整的全景图，通过两阶段训练实现对未观测区域的补充与优化",
+  "gain": "在CFG设置下，FID从24.33降至16.57，表明未观测区域生成更接近真实分布，一致性显著提升",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2611.25389",
  "story": {
-  "task": "全景图生成",
-  "what": "从文本描述和四相机环形阵列拍摄的视角中生成全景图",
-  "claim": "作者认为全景图生成可以统一处理多种输入方式",
-  "prior": "现有方法仅处理文本描述或单张照片，未考虑多视角输入",
-  "gap": "前人方法无法处理未观察到的区域，导致全景图生成不完整",
-  "kind": "分析研究",
-  "hook": "统一处理文本和多视角输入的全景图生成",
+  "task": "全景生成",
+  "what": "从文本描述和0到4个视角图像生成完整的全景图，通过两阶段训练实现对未观测区域的补充与优化",
+  "claim": "作者认为，未观测区域的生成关键不在于图像补全，而在于模型对视觉语言偏好的一致性建模",
+  "prior": "现有方法仅处理文本输入或单张图像输入，无法统一处理多视角条件下的全景生成",
+  "gap": "前人方法无法同时支持文本与多视角输入，且对未观测区域的生成缺乏基于偏好学习的动态优化机制",
+  "kind": "新方法",
+  "hook": "未观测区域靠偏好学习，不是补全",
   "how": [
    {
-    "h": "阶段1",
-    "d": "将每个视角附加到文本序列中，训练过程中视角数量变化，共享权重"
+    "h": "阶段一：监督微调",
+    "d": "将每个视角图像及其相机槽位ID拼接到文本token序列中，输入视图数量可变，模型权重统一适配所有输入配置"
    },
    {
-    "h": "阶段2",
-    "d": "使用强化学习改进未观察到区域，通过比较候选图像来奖励模型的选择"
+    "h": "阶段二：强化学习优化",
+    "d": "在未观测区域引入UR-GRPO，通过配对比较裁剪区域中视觉语言模型偏好来奖励生成结果，提升未覆盖部分的合理性"
+   },
+   {
+    "h": "方向编码增强",
+    "d": "在位置编码中加入每个视角的相机方向信息，使用户可自主决定视角在输出中的空间布局"
    }
   ],
   "proof": [
    {
     "h": "Laval Indoor",
-    "d": "在Laval Indoor数据集上，我们的模型在未观察区域的FID、CLIP-FID和KID上表现最佳"
+    "d": "在CFG设置下，FID从24.33降至16.57，表明未观测区域生成更接近真实分布，一致性显著提升"
+   },
+   {
+    "h": "SUN360 indoor",
+    "d": "在多视角输入下，第二阶段训练使所有视图数量的生成质量均有提升，尤其在边缘区域表现更优"
+   },
+   {
+    "h": "Qwen & InternVL",
+    "d": "中立表述选项使模型间偏好一致度提升13.5~13.6点，说明提示设计对偏好建模有直接作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "One way to generate a multi-shot video is to generate several views of each character and a panorama of the scene, to compose from these and a text prompt one image for the start of each shot, and to give these images to a video generation model, which produces the video with a cut at each of them. Because the panorama shows the room in every direction, each shot can take its background from whichever direction its camera faces, including reverse angles, so the room stays consistent across camera angles and shots (supplementary Fig. 7 shows an example); the character views do the same for the character. Such consistency is hard to obtain when shots are generated on their own. This paper addresses generating the panorama.",

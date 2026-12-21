@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "LiDAR-camera校准",
-  "core": "UniCalib通过统一深度表示，将相机图像和稀疏LiDAR点云转换为密集深度图，然后估计深度流场来匹配2D-3D对应关系",
-  "gain": "平均平移误差0.55cm，旋转误差0.044deg，验证了UniCalib的高精度和泛化能力",
+  "task": "LiDAR-camera 校准",
+  "core": "UniCalib 将相机图像和稀疏LiDAR点云转换为统一的稠密深度图，通过估计概率性深度流场实现无目标的外参校准",
+  "gain": "在KITTI数据集上达到0.55cm的平均平移误差和0.044度的旋转误差，优于现有方法",
   "kind": "新方法"
  },
  "about": {
@@ -103,39 +103,47 @@
  },
  "aid": "2504.01416",
  "story": {
-  "task": "LiDAR-camera校准",
-  "what": "UniCalib通过统一深度表示，将相机图像和稀疏LiDAR点云转换为密集深度图，然后估计深度流场来匹配2D-3D对应关系",
-  "claim": "作者认为，通过概率深度流估计，可以克服跨模态挑战，实现在线无目标校准",
-  "prior": "传统方法依赖于特定的物理目标，如棋盘格，无法处理现实世界中的挑战，如遮挡和动态物体",
-  "gap": "传统方法依赖于特定的场景结构，无法在复杂或无结构环境中保持鲁棒性",
+  "task": "LiDAR-camera 校准",
+  "what": "UniCalib 将相机图像和稀疏LiDAR点云转换为统一的稠密深度图，通过估计概率性深度流场实现无目标的外参校准",
+  "claim": "作者认为模态差异导致的对应关系不确定性才是校准失败的根本原因，而非缺乏结构化目标",
+  "prior": "前人通过边缘、车道线或运动轨迹等结构特征进行匹配，依赖特定场景结构，鲁棒性差",
+  "gap": "传统方法因模态差异大且对应关系不可靠，尤其在遮挡和动态物体场景下失效，无法有效建模不确定性",
   "kind": "新方法",
-  "hook": "概率深度流估计实现在线无目标LiDAR-camera校准",
+  "hook": "用深度流建模不确定性，反直觉地解决模态差异问题",
   "how": [
    {
-    "h": "转换深度图",
-    "d": "将相机图像和稀疏LiDAR点云转换为密集深度图，使用MoGe和稀疏LiDAR投影作为补充输入"
+    "h": "生成深度图",
+    "d": "相机图像经MoGe估计稠密深度图，LiDAR点云投影后补全为稠密深度图，实现模态统一"
    },
    {
-    "h": "估计深度流场",
-    "d": "估计深度流场分布，建模相机和LiDAR数据之间的2D-3D对应关系"
+    "h": "建模概率流",
+    "d": "网络学习深度流场的概率分布，建模2D-3D对应关系中的不确定性"
    },
    {
-    "h": "估计外参",
-    "d": "使用PnP求解器估计外参"
+    "h": "引入可靠性图",
+    "d": "通过可靠性图动态抑制不可靠区域的监督信号，增强模型对噪声的鲁棒性"
+   },
+   {
+    "h": "优化损失函数",
+    "d": "采用感知加权稀疏流损失（PWSF），在不同区域赋予不同权重，提升对真实场景的适应能力"
    }
   ],
   "proof": [
    {
-    "h": "KITTI Raw",
-    "d": "平均平移误差0.55cm，旋转误差0.044deg，验证了UniCalib的高精度和泛化能力"
+    "h": "KITTI",
+    "d": "在KITTI数据集上达到0.55cm的平均平移误差和0.044度的旋转误差，优于现有方法"
    },
    {
-    "h": "旋转误差",
-    "d": "实验结果表明，UniCalib在旋转误差上表现优异，证明了其鲁棒性"
+    "h": "KITTI Odometry",
+    "d": "在不同初始偏差下均保持稳定性能，说明方法具有良好的泛化能力"
+   },
+   {
+    "h": "KITTI-360",
+    "d": "在复杂场景中表现稳定，尤其在遮挡和动态物体场景下仍能保持高精度校准"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The fusion of camera and Light Detection And Ranging (LiDAR) data is essential for computer vision applications such as autonomous driving and 3D object detection, owing to their complementary strengths in capturing texture and geometry. This requires precise extrinsic calibration to ensure accurate spatial alignment between the sensors. Traditional offline calibration methods rely on handcrafted targets, such as checkerboards. However, in real-world scenarios, mechanical vibrations and operational disturbances cause gradual deviation in the extrinsics, necessitating frequent recalibration. This dependence on specific physical targets is cumbersome and impractical in dynamic environments, making the development of online targetless calibration methods crucial for real-world applications.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单帧3D光谱测量",
-  "core": "PG-MCPM 结合深度网络和多载波相位匹配的方法，从单帧图像中恢复深度",
-  "gain": "在有参考深度的照明像素上，86.7%的像素误差在1mm以内（0.3%的工作距离）",
+  "task": "单帧3D轮廓测量",
+  "core": "PG-MCPM方法通过多频多向调制编码和预训练Depth Anything V2网络，从单张图像中预测粗深度图和四个载波的包裹相位，再结合射线级相位匹配与邻域一致性测试，实现毫米级精度的深度重建",
+  "gain": "86.7%的像素在1mm内，MAE从9.3mm降至2.5mm，说明相位匹配显著提升了深度精度，且优于仅使用粗深度的方案",
   "kind": "新方法"
  },
  "about": {
@@ -78,39 +78,47 @@
  "limits": [],
  "aid": "2611.41609",
  "story": {
-  "task": "单帧3D光谱测量",
-  "what": "PG-MCPM 结合深度网络和多载波相位匹配的方法，从单帧图像中恢复深度",
-  "claim": "作者认为深度网络和多载波相位匹配的结合显著提高了单帧3D光谱测量的精度",
-  "prior": "传统方法使用多频、多方向的相位编码，深度网络直接从单帧图像中预测深度",
-  "gap": "深度网络依赖于物体形状和上下文，而多载波相位匹配能够保持测量物理",
+  "task": "单帧3D轮廓测量",
+  "what": "PG-MCPM方法通过多频多向调制编码和预训练Depth Anything V2网络，从单张图像中预测粗深度图和四个载波的包裹相位，再结合射线级相位匹配与邻域一致性测试，实现毫米级精度的深度重建",
+  "claim": "作者认为深度测量的瓶颈并非粗深度估计的误差，而是包裹相位的周期性歧义，真正的关键在于利用几何关系将相位信息与深度约束融合",
+  "prior": "前人使用单张图像直接回归深度，或输出包裹相位但依赖额外信息解算相位序，缺乏对多载波几何约束的系统性融合",
+  "gap": "传统方法因无法确定相位序而导致深度模糊，且粗深度估计误差大，本工作通过多载波相位与射线匹配的几何融合，解决了相位歧义与深度精度的矛盾",
   "kind": "新方法",
-  "hook": "单帧3D光谱测量精度提升至毫米级",
+  "hook": "相位歧义不是问题，几何匹配才是关键",
   "how": [
    {
-    "h": "编码",
-    "d": "使用四载波（两个方向和两个周期）的相位编码"
+    "h": "编码投影",
+    "d": "在投影仪坐标系中，生成沿x和y轴的两个周期（10.67和16像素）的正弦载波，形成四个叠加的调制图案，作为单帧输入"
    },
    {
-    "h": "预测",
-    "d": "深度网络预测粗略的深度图和每个载波的包络相位"
+    "h": "深度与相位预测",
+    "d": "使用细调的Depth Anything V2网络预测每个像素的粗深度和四个载波的包裹相位"
    },
    {
-    "h": "匹配",
-    "d": "通过校准的相机-投影仪几何关系，逐条光线匹配深度"
+    "h": "射线级相位匹配",
+    "d": "根据相机-投影仪几何关系，对每个像素的射线路径进行反向搜索，找到最符合所有四个相位的深度值，实现深度与相位的联合约束"
+   },
+   {
+    "h": "邻域一致性测试",
+    "d": "通过邻域像素的深度一致性判断可信像素，生成可信掩码，对不一致像素进行二次匹配以提升鲁棒性"
    }
   ],
   "proof": [
    {
-    "h": "验证",
-    "d": "在有参考深度的照明像素上，86.7%的像素误差在1mm以内（0.3%的工作距离），MAE从9.3mm降至2.5mm（2.7%的工作距离）"
+    "h": "两个未见物体",
+    "d": "86.7%的像素在1mm内，MAE从9.3mm降至2.5mm，说明相位匹配显著提升了深度精度，且优于仅使用粗深度的方案"
    },
    {
-    "h": "验证",
-    "d": "在两个未见物理对象上，95.8%的像素在1mm以内，91.2%的像素在1mm以内（中位误差0.03mm），尽管7.4%的像素超过5mm"
+    "h": "新视角训练物体",
+    "d": "95.8%的像素在1mm内，表明方法具有良好的泛化能力，对新视角和新姿态仍保持高精度"
+   },
+   {
+    "h": "U-Net对比实验",
+    "d": "从头训练的U-Net在部分物体上表现更优，但预训练模型在三个物体上MAE低3到5倍，说明预训练深度网络与相位匹配的结合更稳定可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Fringe projection profilometry reconstructs depth from the deformation of a projected pattern. Conventional multi-shot methods project several phase-shifted patterns per frame; single-shot methods use one image, which suits moving objects and simple hardware but removes the redundancy that makes phase shifting accurate. Networks that regress depth directly from one fringe image reach centimetre-level accuracy or better on their training distribution, but tend to rely on object shape and context rather than on the fringe measurement. Networks that output the wrapped phase keep the measurement physics, but a single wrapped phase is periodic, so the fringe order is unknown and must come from additional information. This paper treats the two outputs as complementary and combines them geometrically. The depth prediction is accurate to about 10 mm but coarse; the wrapped phases are precise to a fraction of a fringe but ambiguous. Their combination gives depth within a millimetre on most pixels, provided that the ambiguity period (66 mm in depth at 0.35 m, against 15 mm for the two 16-pixel carriers alone) exceeds the error of the coarse depth: the coarse depth then selects the fringe order, and the phases place the depth within it."

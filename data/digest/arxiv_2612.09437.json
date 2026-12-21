@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "手部动作和声音的重定向",
-  "core": "新的方法，利用手部动作和声音的双重参考来重定向人类手部技能到机器人手部",
-  "gain": "在2700个物体上训练模型，5次点击将音调误差从9.1dB减少到6.4dB",
+  "task": "手部动作与声音的迁移",
+  "core": "双参考 retargeting 方法，将人类手部动作与伴随声音同时用于机器人手部动作生成，声音用于校正接触点错误",
+  "gain": "在630次点击和轻敲演示中，仅靠动作重映射的机器人仅在13%的案例中正确触碰物体，加入声音参考后达到91%的正确触碰",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,43 @@
  },
  "aid": "2612.09437",
  "story": {
-  "task": "手部动作和声音的重定向",
-  "what": "新的方法，利用手部动作和声音的双重参考来重定向人类手部技能到机器人手部",
-  "claim": "作者认为声音提供了手部接触信息，而不仅仅是手部动作",
-  "prior": "前人通常通过几何方式定义目标形状，或者通过物理模拟追踪手部和物体的运动",
-  "gap": "前人的方法无法解决手部接触问题，因为声音提供了接触信息，而手部动作无法提供",
+  "task": "手部动作与声音的迁移",
+  "what": "双参考 retargeting 方法，将人类手部动作与伴随声音同时用于机器人手部动作生成，声音用于校正接触点错误",
+  "claim": "作者认为，手部技能的真正关键在于接触信息，而接触信息在视觉和几何运动中难以获取，必须通过声音来感知",
+  "prior": "前人采用基于几何的运动重映射或基于物理模拟的运动跟踪，仅复制手部姿态或物体运动，但无法保证正确的接触位置与时间",
+  "gap": "仅靠手部动作重映射无法实现正确接触，因为机器人手与人类手在尺寸、结构和速度上差异大，导致接触错误；声音能提供接触信息，弥补视觉和几何方法的缺失",
   "kind": "新方法",
-  "hook": "利用声音信息重定向手部动作到机器人手部",
+  "hook": "声音纠正接触，动作不骗人",
   "how": [
    {
-    "h": "录制",
-    "d": "录制手部动作和声音，使用立体相机和录音设备"
+    "h": "记录人类手部动作与声音",
+    "d": "使用立体相机记录人类手部动作，同时用麦克风在0.5至0.9米距离处录制声音，视频与音频通过时间戳对齐，确保同步"
    },
    {
-    "h": "训练模型",
-    "d": "训练基于手部动作和声音的模型，用于预测机器人手部的接触信息"
+    "h": "构建声学世界模型",
+    "d": "从人类演示中学习一个声学世界模型，输入为手部独立的接触描述和物体声音特征，输出为接触产生的声音，模型可迁移到机器人手和新物体上"
    },
    {
-    "h": "规划",
-    "d": "使用梯度规划和MPPI精炼，以匹配录制的声音"
+    "h": "设计两阶段规划器",
+    "d": "首先通过梯度法规划手部动作，使其运动与人类一致且声音预测匹配；再用MPPI进行优化，进一步修正接触时间和位置"
    }
   ],
   "proof": [
    {
-    "h": "模拟测试",
-    "d": "在2700个物体上训练模型，5次点击将音调误差从9.1dB减少到6.4dB"
+    "h": "Simulation",
+    "d": "在630次点击和轻敲演示中，仅靠动作重映射的机器人仅在13%的案例中正确触碰物体，加入声音参考后达到91%的正确触碰，且声音与演示一致"
    },
    {
-    "h": "硬件实验",
-    "d": "在48次敲击实验中，仅通过手部动作，机器人成功敲击的次数为2次，而使用模型精炼后，成功敲击次数为48次"
+    "h": "Hardware",
+    "d": "在48次指甲点击实验中，仅靠动作重映射仅产生2次点击，梯度规划产生40次，MPPI优化后实现全部48次点击，其中47次接触位置正确"
+   },
+   {
+    "h": "ObjectFolder2.0",
+    "d": "在297个未见过的模拟物体上，五次点击后声音误差从9.1dB降至6.4dB，表明模型具备良好泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Manipulation research mostly asks a robot to move things: to pick, place, turn or assemble objects. Success is judged by where the objects end up. Some hand skills have a different goal. In ASMR performances a person taps, knocks and scratches everyday objects, and the objects stay where they are: what the hand produces is a sound. The outcome is decided by where the hand touches, with which part, how fast and how hard, and by how it moves on the surface. We study how a robot hand can learn such skills from human demonstrations, which extends manipulation from moving objects to making sound.",

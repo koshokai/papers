@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像推理",
-  "core": "新的方法，将自由形式的文本推理与连续的视觉标记相结合，以提高感知推理能力",
-  "gain": "监督预热时，DINOv2 监督场景语义，深度监督由 Depth Anything V2 提供",
-  "kind": "分析研究"
+  "task": "多模态推理",
+  "core": "CoMT将自由形式文本推理与场景级和物体级连续视觉令牌交替融合，使模型在保持文本推理分析能力的同时增强对视觉细节的感知",
+  "gain": "在感知导向的基准上，CoMT比CoVT-4B平均提升4.8个点，说明其在物体边界和深度等视觉细节上的推理能力显著增强",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Chain-of-Multimodal-Thought (CoMT), which interleaves free-form text with continuous visual thoughts to improve perceptual reasoning while preserving the analytical strengths of textual CoT."
@@ -41,39 +41,47 @@
  "limits": [],
  "aid": "2612.04778",
  "story": {
-  "task": "图像推理",
-  "what": "新的方法，将自由形式的文本推理与连续的视觉标记相结合，以提高感知推理能力",
-  "claim": "作者认为，通过结合视觉和文本推理，可以同时提高感知推理和分析推理能力",
-  "prior": "前人通常通过文字描述推理过程，但视觉细节难以精确描述",
-  "gap": "前人方法无法有效处理图像中的深度和物体边界等视觉细节",
-  "kind": "分析研究",
-  "hook": "通过结合视觉和文本推理，提高图像感知推理能力",
+  "task": "多模态推理",
+  "what": "CoMT将自由形式文本推理与场景级和物体级连续视觉令牌交替融合，使模型在保持文本推理分析能力的同时增强对视觉细节的感知",
+  "claim": "作者认为，视觉细节的精确表达不应依赖纯文本描述，而应通过连续视觉令牌在推理链中与文本并行编码",
+  "prior": "前人使用纯文本链式思维（Textual CoT）进行推理，或使用离散视觉特征辅助，但难以同时精确表达视觉细节与逻辑分析",
+  "gap": "纯文本推理无法精确描述物体边界和深度等视觉细节，而纯视觉编码又会削弱逻辑推理能力，因此缺乏一种能兼顾感知与分析的协同推理机制",
+  "kind": "新方法",
+  "hook": "视觉与文本推理交替，感知不牺牲分析",
   "how": [
    {
-    "h": "视觉总结",
-    "d": "模型开始时生成场景级别的视觉总结"
+    "h": "视觉初始化",
+    "d": "模型以图像场景的视觉摘要为起点，生成初始的场景级视觉令牌，用于建立对整体结构的感知基础"
    },
    {
-    "h": "对象级视觉标记",
-    "d": "在文本中提及物体时，生成物体级别的视觉标记"
+    "h": "物体级视觉编码",
+    "d": "在文本推理中提及特定物体时，模型生成对应物体的视觉潜变量，实现对物体边界和深度等细节的连续编码"
    },
    {
-    "h": "监督预热",
-    "d": "使用三个冻结的视觉专家知识蒸馏到这些标记中"
+    "h": "监督暖启动",
+    "d": "利用冻结的DINOv2、Depth Anything V2和SAM 3三个视觉专家模型，分别监督场景语义、深度和实例级物体定位，对视觉潜变量进行对齐训练"
+   },
+   {
+    "h": "注意力阻断",
+    "d": "在部分训练样本中随机阻断文本令牌对图像块的直接注意力，迫使模型依赖视觉潜变量进行推理，从而增强其对视觉信息的使用"
    }
   ],
   "proof": [
    {
-    "h": "DINOv2",
-    "d": "监督预热时，DINOv2 监督场景语义，深度监督由 Depth Anything V2 提供，实例级定位由 SAM 3 提供"
+    "h": "Perception-Bench",
+    "d": "在感知导向的基准上，CoMT比CoVT-4B平均提升4.8个点，说明其在物体边界和深度等视觉细节上的推理能力显著增强"
    },
    {
-    "h": "自然图像问题",
-    "d": "序列级奖励包括深度和对象定位项，仅在正确回答自然图像问题时计算"
+    "h": "Reasoning-Bench",
+    "d": "在推理导向的基准上，CoMT与Vero相比平均提升2.0个点，表明其在保持文本逻辑推理能力的同时，提升了感知与推理的协同性"
+   },
+   {
+    "h": "Qwen3-VL-4B-Instruct",
+    "d": "在感知基准上提升4.5个点，在推理基准上提升5.1个点，证明CoMT在多模态推理中实现了感知与分析的平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reasoning about an image often requires a vision-language model (VLM) to combine what it sees with what it knows. Textual chain-of-thought (CoT) gives the model a way to work through a calculation or apply a rule over several steps. Yet some visual details, such as an object’s boundary or its depth relative to a nearby surface, are difficult to describe precisely in words. How can a VLM retain these perceptual details within its chain of thought while preserving the analytical strengths of textual CoT?"

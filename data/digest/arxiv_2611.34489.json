@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "穿戴者识别",
-  "core": "将穿戴者识别扩展到非人类对象，如机器人、车辆、动物和无人机",
-  "gain": "在FindEgo-1M上实现了87.1%和77.7%的准确率，分别在可见和不可见设置下，优于先前的方法",
-  "kind": "分析研究"
+  "task": "相机穿戴者识别与分割",
+  "core": "EgoRay-ZS 利用已有的 VGGT-Ω 3D 模型进行零样本推理，通过几何关系对候选穿戴者进行角偏移和距离评分，实现无需训练的穿戴者识别与分割",
+  "gain": "EgoRay-ZS 在原始标签上达到 78.0% 识别准确率，优于数据集训练的 PEN 方法的 52.9%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce FindEgo-1M, comprising 1.16M real and simulated ego–exo pairs across 12 wearer types, 17 domains, and 111 test settings."
@@ -79,35 +79,43 @@
  },
  "aid": "2611.34489",
  "story": {
-  "task": "穿戴者识别",
-  "what": "将穿戴者识别扩展到非人类对象，如机器人、车辆、动物和无人机",
-  "claim": "作者认为，穿戴者识别可以扩展到非人类对象",
-  "prior": "前人通常通过外观或运动匹配来关联穿戴者和外部视角",
-  "gap": "前人的方法无法处理非人类对象，且缺乏对穿戴者识别、无给定候选者分割、无给定候选者缺失预测和互相关联摄像头定位的探索",
-  "kind": "分析研究",
-  "hook": "零样本方法扩展了穿戴者识别到非人类对象",
+  "task": "相机穿戴者识别与分割",
+  "what": "EgoRay-ZS 利用已有的 VGGT-Ω 3D 模型进行零样本推理，通过几何关系对候选穿戴者进行角偏移和距离评分，实现无需训练的穿戴者识别与分割",
+  "claim": "作者认为相机视角之间的几何投影关系——即极点——始终位于穿戴者身上，这一几何约束比外观或运动匹配更稳定且可泛化",
+  "prior": "现有方法依赖外观或运动匹配来关联第一人称与第三人称图像，如 PEN 方法通过候选掩码匹配进行穿戴者识别",
+  "gap": "前人方法受限于外观相似性或像素占比，难以处理机器人、动物、无人机等穿戴者形态差异大、像素占比低的问题，且缺乏对缺失穿戴者和相互相机定位的建模",
+  "kind": "新方法",
+  "hook": "极点在穿戴者身上，几何决定身份",
   "how": [
    {
-    "h": "图像处理",
-    "d": "通过VGGT-Ω预测两个摄像头的相对姿态和exo图像的深度"
+    "h": "投影建模",
+    "d": "将第三人称图像与第一人称图像输入 VGGT-Ω 模型，预测两相机间的相对姿态和外景深度信息"
    },
    {
-    "h": "特征提取",
-    "d": "根据相对姿态和距离对候选者进行评分，选择得分最低的候选者作为穿戴者"
+    "h": "几何读出",
+    "d": "基于投影结果，计算每个候选穿戴者方向与相机方向的角偏移 theta_i 及其到相机的距离，形成综合评分"
    },
    {
-    "h": "模型训练",
-    "d": "通过零样本训练将VGGT-Ω转换为无任务训练的解决方案"
+    "h": "穿戴者选择",
+    "d": "选择评分最低的候选作为穿戴者，该过程可扩展至无预设掩码的分割任务，并通过极点定位实现相互相机方向的推断"
    }
   ],
   "proof": [
    {
+    "h": "TF2023",
+    "d": "EgoRay-ZS 在原始标签上达到 78.0% 识别准确率，优于数据集训练的 PEN 方法的 52.9%，说明几何约束优于外观匹配"
+   },
+   {
     "h": "FindEgo-1M",
-    "d": "在FindEgo-1M上实现了87.1%和77.7%的准确率，分别在可见和不可见设置下，优于先前的方法"
+    "d": "EgoRay 在已见设置下达到 87.1% 的机会校正准确率，在未见设置下达到 77.7%，表明模型具备强泛化能力"
+   },
+   {
+    "h": "FindEgo-1M",
+    "d": "EgoRay 在匹配查询中比 GPT-6 Astra 分别高出 31.6 和 21.3 个点，且运行速度是其 18 倍，证明其在效率与精度上的优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Given synchronized first-person (ego) and third-person (exo) images, camera wearer identification asks who is ego: which person in the exo view carries the ego camera? This task connects a person’s first-person footage to their presence in an external view, supporting applications such as body-camera analysis in broadcast or surveillance footage. When identifiers, GPS, and camera calibration are unavailable, this association must be inferred visually.",

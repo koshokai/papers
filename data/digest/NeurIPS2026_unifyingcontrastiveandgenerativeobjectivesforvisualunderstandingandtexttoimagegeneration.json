@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉理解和文本到图像生成",
-  "core": "DREAM框架将文本-图像对比学习和文本到图像生成统一到一个单一的端到端模型中",
-  "gain": "DREAM在ImageNet线性探针任务上达到72.7%的准确率，比FLUID高出24.6%，比CLIP高出1.1%",
+  "task": "视觉理解与文本到图像生成统一",
+  "core": "DREAM框架通过Masking Warmup调度，在训练过程中动态调整掩码比例，使低掩码和高掩码并存，让同一编码器同时服务于对比学习和生成任务",
+  "gain": "线性探针准确率提升至72.7%，比CLIP高1.1%，表明联合学习增强了视觉表征的可迁移性",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,47 @@
  },
  "aid": "2603.02667",
  "story": {
-  "task": "视觉理解和文本到图像生成",
-  "what": "DREAM框架将文本-图像对比学习和文本到图像生成统一到一个单一的端到端模型中",
-  "claim": "作者认为文本-图像对比学习和生成学习可以协同工作，而不是相互竞争",
-  "prior": "CLIP和FLUID等模型分别采用对比学习和生成模型来处理视觉理解和生成任务",
-  "gap": "对比学习需要近似完整的可见令牌，而生成模型需要高遮盖率以使解码器学习有用的条件分布",
+  "task": "视觉理解与文本到图像生成统一",
+  "what": "DREAM框架通过Masking Warmup调度，在训练过程中动态调整掩码比例，使低掩码和高掩码并存，让同一编码器同时服务于对比学习和生成任务",
+  "claim": "作者认为对比学习与生成任务的掩码需求本质上是矛盾的，但这种矛盾可以通过动态掩码调度被化解，二者在统一架构下是协同而非竞争的",
+  "prior": "前人采用冻结路径（如Zheng et al. 2025）、外部教师（如Yu et al. 2025）或分阶段训练方式，回避了两个目标之间的掩码冲突",
+  "gap": "传统统一方法因掩码需求矛盾导致联合训练不稳定，无法实现端到端稳定训练；DREAM通过动态掩码调度解决了掩码分布冲突，使两个目标可共存并协同优化",
   "kind": "新方法",
-  "hook": "统一对比学习和生成学习，提升跨域性能",
+  "hook": "掩码动态切换，生成与对齐协同共存",
   "how": [
    {
-    "h": "Warmup",
-    "d": "训练过程中，遮盖分布的中心逐渐向高遮盖率移动"
+    "h": "初始化掩码",
+    "d": "训练初期采用低掩码率，确保对比学习中可见token携带完整语义，维持文本-图像对齐结构"
+   },
+   {
+    "h": "掩码平滑过渡",
+    "d": "引入Masking Warmup机制，逐步提升掩码比例，使高掩码率在训练中逐渐引入，满足生成模型对强腐败的需要"
    },
    {
     "h": "联合训练",
-    "d": "通过Masking Warmup，单个联合训练的编码器同时服务于对比学习和生成任务"
+    "d": "在全训练周期内保持编码器未冻结，同时优化对比损失与扩散重建损失，实现端到端联合训练"
    },
    {
-    "h": "解码策略",
-    "d": "通过对比表示评分未完成的图像，模型能够选择最佳的生成路径"
+    "h": "推理引导",
+    "d": "利用训练中获得的文本-视觉对齐表示，对部分生成图像进行评分，选择最优生成路径，仅需解码12.5%图像即可完成选择"
    }
   ],
   "proof": [
    {
-    "h": "ImageNet线性探针",
-    "d": "DREAM在ImageNet线性探针任务上达到72.7%的准确率，比FLUID高出24.6%，比CLIP高出1.1%"
+    "h": "ImageNet",
+    "d": "线性探针准确率提升至72.7%，比CLIP高1.1%，表明联合学习增强了视觉表征的可迁移性"
    },
    {
-    "h": "ADE20K分割",
-    "d": "DREAM在ADE20K分割任务上达到36.8%的mIoU，比CLIP高出1.9%"
+    "h": "ADE20K",
+    "d": "mIoU达到36.8%，比CLIP高1.9%，说明语义分割性能得到显著提升"
+   },
+   {
+    "h": "NYU Depth",
+    "d": "RMSE降至0.60，比CLIP高6.25%，证明深度估计能力增强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal learning has long been split between models that represent and models that generate. Discriminative vision–language systems such as CLIP Radford et al. (2021) learn semantically rich features through contrastive alignment, while text-to-image (T2I) generative models, including diffusion-based Ramesh et al. (2022); Saharia et al. (2022) and masked autoregressive (MAR) approaches Li et al. (2024); Fan et al. (2024), learn conditional pixel distributions through aggressive corruption and reconstruction. Unifying them inside a single, end-to-end trainable network has proved persistently difficult Chen et al. (2023); Wu et al. (2025b). Existing unified models sidestep rather than resolve this difficulty by freezing one pathway Zheng et al. (2025), relying on external teachers Yu et al. (2025), or decoupling the two objectives across separate training stages.",

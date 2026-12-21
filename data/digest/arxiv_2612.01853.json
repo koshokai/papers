@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动态点深度重建",
-  "core": "使用学习到的单目深度估计动态点的深度",
-  "gain": "行人点的中值重投影误差为0.7-2.2px，与真实值误差为0.31-0.80m",
+  "task": "动态物体深度估计",
+  "core": "论文研究了使用学习到的单目深度估计为动态点提供深度时引入的误差结构，发现共享关键帧平移模型中存在可调的参数家族，能改变深度配置而不破坏图像方向",
+  "gain": "行人点的中位重投影残差为0.7-2.2px，与真实位置偏差0.31-0.80m，说明图像一致性良好但度量误差仍存在",
   "kind": "分析研究"
  },
  "about": {
@@ -61,35 +61,47 @@
  },
  "aid": "2612.01853",
  "story": {
-  "task": "动态点深度重建",
-  "what": "使用学习到的单目深度估计动态点的深度",
-  "claim": "作者认为单目深度估计引入了显著的误差",
-  "prior": "使用固定帧之间的平移假设来重建动态点的深度",
-  "gap": "单目深度估计无法精确重建动态点的深度，导致误差累积",
+  "task": "动态物体深度估计",
+  "what": "论文研究了使用学习到的单目深度估计为动态点提供深度时引入的误差结构，发现共享关键帧平移模型中存在可调的参数家族，能改变深度配置而不破坏图像方向",
+  "claim": "作者认为动态点的深度误差本质上是共享运动约束下的可调参数导致的，而非图像一致性问题",
+  "prior": "前人通常将动态点视为干扰，通过检测后掩蔽或忽略其对位姿估计的影响，或直接使用静态SLAM地图作为深度参考",
+  "gap": "前人未区分图像一致性与度量准确性，忽略了动态点深度误差中由共享运动约束引起的系统性偏差，导致误差传播机制被误判",
   "kind": "分析研究",
-  "hook": "单目深度引入了显著的图像一致性误差",
+  "hook": "共享平移才是误差根源",
   "how": [
    {
-    "h": "图像配准",
-    "d": "使用held-out点进行图像配准"
+    "h": "共享平移建模",
+    "d": "建立两关键帧间共享平移的模型，通过调节终点深度尺度改变度量配置，但保持所有图像方向不变"
    },
    {
-    "h": "3D统计",
-    "d": "使用所有有效的深度重建点进行3D统计分析"
+    "h": "误差分解分析",
+    "d": "对两个度量深度模型进行直接误差分解，发现同一行人不同关键帧上的点具有共享的误差分量"
+   },
+   {
+    "h": "对应关系打乱控制",
+    "d": "通过打乱点对应关系，揭示剩余点特异性误差中存在显著的时间依赖性"
+   },
+   {
+    "h": "短间隔差分处理",
+    "d": "对短时间间隔内的观测进行差分，显著抵消了大部分误差，包括完整的3D位移误差"
    }
   ],
   "proof": [
    {
-    "h": "图像配准",
-    "d": "行人点的中值重投影误差为0.7-2.2px，与真实值误差为0.31-0.80m"
+    "h": "six sequences",
+    "d": "行人点的中位重投影残差为0.7-2.2px，与真实位置偏差0.31-0.80m，说明图像一致性良好但度量误差仍存在"
    },
    {
-    "h": "3D统计",
-    "d": "点在每个关键帧上的误差共享，但剩余点的误差具有时间依赖性"
+    "h": "shared-translation model",
+    "d": "调节深度尺度可改变度量配置，但保持图像方向一致，说明共享平移是误差结构的核心"
+   },
+   {
+    "h": "GT-reference实验",
+    "d": "将深度校准到静态SLAM地图会将度量误差从参考系统转移到行人深度，表明误差传播依赖于度量参考系统"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A robot that shares space with people needs to know where those people are, in meters. Almost everything it then does depends on that number being accurate. Planning a path around someone requires a metric clearance, deciding whether to brake requires comparing a distance against a stopping distance, predicting where a person will be in two seconds requires knowing where they are now and how fast they are actually moving, not how fast they appear to move in the image. A position error of a meter is not a degraded estimate of the same situation, it is a different situation, one in which a safe passing distance becomes a near miss.",

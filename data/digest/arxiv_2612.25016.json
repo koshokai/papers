@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频编辑",
-  "core": "IDEdit提出了一种新的评估方法，用于在视频编辑过程中保持内容、结构和运动的完整性",
-  "gain": "在所有编辑模式下，IDEdit的AUROC最高，达到0.835，比最强的视觉语言模型基线高0.019",
-  "kind": "分析研究"
+  "task": "视频编辑中的身份保持",
+  "core": "IDEdit通过空间掩码和光流构建4D一致性信号，将区域外观保持与时空结构一致性结合，使编辑在大幅外观变化下仍能可靠检测未意图的改变",
+  "gain": "在200K训练对中使用IDEdit过滤后，Kiwi-Edit的编辑准确率从42.4%提升至58.2%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we introduce IDEdit, a task-aware, 4D-informed preservation score that explicitly evaluates regional appearance preservation and spatiotemporal structural consistency."
@@ -78,35 +78,43 @@
  },
  "aid": "2612.25016",
  "story": {
-  "task": "视频编辑",
-  "what": "IDEdit提出了一种新的评估方法，用于在视频编辑过程中保持内容、结构和运动的完整性",
-  "claim": "作者认为现有的评估方法无法准确区分意图编辑和无意编辑",
-  "prior": "现有的评估方法依赖于视觉语言模型和像素级相似性度量，无法捕捉细粒度的源编辑比较",
-  "gap": "现有的方法容易忽略细微的空间和时间扭曲，同时像素级度量会惩罚合法的外观变化",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视频编辑中的身份保持",
+  "what": "IDEdit通过空间掩码和光流构建4D一致性信号，将区域外观保持与时空结构一致性结合，使编辑在大幅外观变化下仍能可靠检测未意图的改变",
+  "claim": "作者认为身份保持的关键不在于整体视觉相似性，而在于对编辑区域外的结构变化和时空不一致性的敏感检测",
+  "prior": "前人依赖视觉语言模型判断语义正确性或使用SSIM、LPIPS等像素相似性指标，但前者忽略细微变形，后者误罚合法的外观变换",
+  "gap": "现有方法无法区分合法的外观变化与结构破坏，导致编辑既不准确又不自然，尤其在局部修改中容易引入背景漂移或姿态错乱",
+  "kind": "新方法",
+  "hook": "检测编辑外变化，而非整体相似性",
   "how": [
    {
-    "h": "区域像素排除",
-    "d": "使用指令引导的视频掩码识别编辑区域，并测量像素排除性以检测编辑目标外的无意变化"
+    "h": "生成编辑掩码",
+    "d": "基于指令生成视频掩码，明确标识出需要修改的区域，作为后续检测的边界"
    },
    {
-    "h": "4D时空一致性",
-    "d": "结合4D时空一致性评估几何和运动一致性"
+    "h": "计算区域像素排他性",
+    "d": "在掩码区域外检测像素变化，若出现非目标区域的显著差异，则判定为未意图的改变"
+   },
+   {
+    "h": "评估时空一致性",
+    "d": "结合单目深度估计和光流，分析编辑前后物体的几何结构和运动轨迹是否保持一致"
    }
   ],
   "proof": [
    {
-    "h": "自动指标",
-    "d": "在所有编辑模式下，IDEdit的AUROC最高，达到0.835，比最强的视觉语言模型基线高0.019"
+    "h": "FiVE-Bench",
+    "d": "在200K训练对中使用IDEdit过滤后，Kiwi-Edit的编辑准确率从42.4%提升至58.2%，说明过滤有效提升了编辑质量"
    },
    {
-    "h": "局部和全局编辑",
-    "d": "IDEdit在局部和全局编辑中都达到了最强的斯皮尔曼相关性，分别为0.40和0.42"
+    "h": "AUROC",
+    "d": "IDEdit在所有编辑场景下达到0.835的AUROC，优于VLM基线的0.816，表明其对失败编辑的检测更可靠"
+   },
+   {
+    "h": "Spearman相关",
+    "d": "在局部和全局编辑上分别达到0.40和0.42的相关性，说明其与人类判断高度一致"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in generative video models have enabled expressive instruction-based video-to-video editing, allowing users to modify object attributes, local scene content, and global visual styles through natural language. Despite rapid progress in visual synthesis and prompt adherence, a fundamental bottleneck remains: weak identity preservation. Unlike unconstrained video generation, faithful video editing requires transforming designated visual attributes while strictly preserving the underlying identity of the subject and scene. When an edit modifies an object’s appearance, material, or style, current editors frequently distort its underlying structure, pose, or temporal trajectory, or introduce unintended changes into background.",

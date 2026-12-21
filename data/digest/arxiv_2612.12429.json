@@ -62,43 +62,51 @@
   "cap_zh": "以接触标记作为统一的世界模型接口。每个标记表示一个活跃或接近的接触对，并按接触类型着色，缩放镜头则展示了接触标记中编码的局部几何结构。利用这一单一接口，ContactWM仅用几个小时在一台GPU上即可从头训练每个数据集的一个策略，涵盖地形、静态场景和可移动物体。"
  },
  "gist": {
-  "task": "humanoid motion trac",
-  "core": "通过接触对齐来表示环境的世界模型ContactWM，用于预测机器人和物体的状态",
-  "gain": "在OmniRetarget平台上攀爬，使用接触对齐的跟踪成功率达到了56.0%",
+  "task": "人形机器人全身体交互",
+  "core": "ContactWM通过构建体表接触对token表示环境，将地形、静态场景和可移动物体统一为接触对输入，实现了对接触前状态的预测与状态推断",
+  "gain": "攀爬任务中接触token跟踪成功率达56.0%，优于足部清空（38.6%）",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.12429",
  "story": {
-  "task": "humanoid motion trac",
-  "what": "通过接触对齐来表示环境的世界模型ContactWM，用于预测机器人和物体的状态",
-  "claim": "作者认为接触对齐是统一的环境模型接口，能提高训练效率",
-  "prior": "现有世界模型仅观察机器人状态，或添加局部地面高度和障碍物，无法处理移动物体",
-  "gap": "现有世界模型无法预测接触前的碰撞，无法从同一接触对齐中预测机器人和物体的状态",
+  "task": "人形机器人全身体交互",
+  "what": "ContactWM通过构建体表接触对token表示环境，将地形、静态场景和可移动物体统一为接触对输入，实现了对接触前状态的预测与状态推断",
+  "claim": "作者认为真实世界交互中不同场景的物理机制本质是局部体表接触，因此统一的接触表示能跨越地形、静态物体和可移动物体的差异",
+  "prior": "前人使用高度图或足部/髋部清空度描述地形，仅关注静态地面，无法处理可移动物体或平台阻挡等动态交互场景",
+  "gap": "现有方法因仅建模静态地形或单一交互类型，无法感知接近但未接触的物体表面，导致在攀爬、搬运等复杂场景中预测失败",
   "kind": "新方法",
-  "hook": "接触对齐统一了地形、静态场景和移动物体的环境模型接口",
+  "hook": "接触即统一接口",
   "how": [
    {
-    "h": "几何查询",
-    "d": "通过不同步几何查询找到最近的机器人链接、物体和场景表面对，将每个对编码为一个接触对，包括接近但尚未接触的表面"
+    "h": "构建接触对",
+    "d": "定义接触对c=(A,B)，A为机器人链接或可移动物体，B为静态场景或可移动物体，共形成L(1+N)+N²个候选对，每个体携带固定半径的采样点y_A,i，位于其碰撞几何边界上"
    },
    {
-    "h": "世界模型",
-    "d": "世界模型可以预测接触前的碰撞，从同一接触对齐中预测机器人和物体的状态，并通过接近的几何传递策略梯度"
+    "h": "几何查询",
+    "d": "在每个想象状态中，通过可微几何查询找到机器人链接、物体与场景中最接近的体表对，计算其距离并编码为接触token，包括未实际接触但接近的表面"
+   },
+   {
+    "h": "接触链建模",
+    "d": "同一身体上的多个接触对构成接触链，使机器人能通过链式传递作用于未直接接触的物体，实现对复杂交互的建模"
    }
   ],
   "proof": [
    {
-    "h": "OmniRetarget平台攀爬",
-    "d": "在OmniRetarget平台上攀爬，使用接触对齐的跟踪成功率达到了56.0%，而使用脚和骨盆高度的跟踪成功率仅为38.6%，使用高度网格的跟踪成功率仅为18.4%"
+    "h": "OmniRetarget",
+    "d": "攀爬任务中接触token跟踪成功率达56.0%，优于足部清空（38.6%）、高度网格（18.4%）和无几何输入（3.5%），说明接触表示对动态交互更鲁棒"
    },
    {
-    "h": "OmniRetarget训练集",
-    "d": "在OmniRetarget训练集上，ContactWM的跟踪成功率达到了80.3%，而PPO的跟踪成功率仅为26.4%"
+    "h": "OmniRetarget",
+    "d": "在完整训练集上，ContactWM成功率达80.3%，显著高于PPO在同等模拟步数下的26.4%，证明其训练效率更高"
+   },
+   {
+    "h": "GRAIL",
+    "d": "在静态场景中接触token表现接近高度图，说明其在静态环境下的有效性，但地形描述在动态场景中仍存在不足"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Learning whole-body interaction skills from human demonstrations offers a scalable path towards general-purpose humanoid control, spanning terrain traversal, sitting, and object manipulation. Recent retargeting pipelines supply thousands of reference motions together with their objects and scenes, and existing trackers follow them with a policy that observes a height map for terrain and seats or an object pose for manipulation, one description per interaction family. Unifying diverse interactions into a single policy remains costly, typically requiring pretrained controllers, multi-stage distillation, or large PPO budgets.",

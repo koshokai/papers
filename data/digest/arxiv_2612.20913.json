@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉幻觉缓解",
-  "core": "InVEST框架，利用模型内部视觉轨迹中的证据来缓解视觉幻觉",
-  "gain": "在随机子集上，MME从88.50/87.33提高到90.50/90.31，F1从87.33提高到90.31",
-  "kind": "分析研究"
+  "task": "缓解视觉幻觉",
+  "core": "InVEST 利用图像-指令对内部视觉证据构建样本特定证据子空间，在生成过程中监控提示校准的证据支持，当支持不足恶化时进行选择性干预，所有更新保持在证据范围内",
+  "gain": "在LLaVA-1.5-7B上MME提升23.90点，从88.50提升至90.50",
+  "kind": "新方法"
  },
  "about": {
   "en": "Building on these insights, we propose InVEST, a training-free framework that steers LVLM generation using internal visual evidence from the current image–instruction pair."
@@ -87,39 +87,39 @@
  },
  "aid": "2612.20913",
  "story": {
-  "task": "视觉幻觉缓解",
-  "what": "InVEST框架，利用模型内部视觉轨迹中的证据来缓解视觉幻觉",
-  "claim": "作者认为视觉证据可以用于缓解视觉幻觉，而不需要外部控制信号",
-  "prior": "现有方法要么重复进行多模态计算，要么依赖于输入样本之外的外部控制信号",
-  "gap": "模型在生成过程中逐渐忽视了与当前图像-指令对相关的视觉证据，导致生成结果与输入图像不一致",
-  "kind": "分析研究",
-  "hook": "利用内部视觉证据缓解视觉幻觉",
+  "task": "缓解视觉幻觉",
+  "what": "InVEST 利用图像-指令对内部视觉证据构建样本特定证据子空间，在生成过程中监控提示校准的证据支持，当支持不足恶化时进行选择性干预，所有更新保持在证据范围内",
+  "claim": "作者认为视觉幻觉的本质是模型在解码过程中逐渐弱化了内部视觉证据的支撑，而非输入缺失或训练不足",
+  "prior": "现有方法通过对比解码、工具增强或修改隐藏状态来缓解幻觉，依赖外部控制信号或重复多模态计算，改变模型原生推理路径",
+  "gap": "前人方法要么需要额外计算，要么依赖外部控制信号，无法针对当前图像-指令对动态调整，而内部视觉证据的动态衰减是幻觉发生的根本机制",
+  "kind": "新方法",
+  "hook": "幻觉源于证据衰减，非输入缺失",
   "how": [
    {
-    "h": "构建证据子空间",
-    "d": "基于当前图像-指令对，构造样本特定的证据子空间"
+    "h": "构建证据",
+    "d": "从图像-指令对的多模态预填充阶段提取内部视觉token状态，构造样本特定的视觉证据子空间，保留与查询相关的视觉语义"
    },
    {
-    "h": "监控证据支持",
-    "d": "在生成过程中监控提示校准的证据支持"
+    "h": "监控支持",
+    "d": "在解码过程中持续评估当前视觉状态对预测的支撑程度，基于提示校准的证据支持强度进行动态监测"
    },
    {
-    "h": "干预生成",
-    "d": "仅在证据支持不足时进行干预"
+    "h": "干预引导",
+    "d": "当证据支持随解码深度下降而恶化时，通过闭式KKT解法进行最小范数更新，仅在支持不足时介入，且更新始终在证据跨度内"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-1.5-7B",
-    "d": "在随机子集上，MME从88.50/87.33提高到90.50/90.31，F1从87.33提高到90.31"
+    "h": "MME",
+    "d": "在LLaVA-1.5-7B上MME提升23.90点，从88.50提升至90.50，说明在保持多模态能力的同时显著增强视觉一致性"
    },
    {
     "h": "CHAIR-512",
-    "d": "在CHAIR-512上，LLaVA-1.5-7B的幻觉减少，从51.80/14.29降低到47.00/12.28"
+    "d": "LLaVA-1.5-7B的CHAIRs从51.80降至47.00，CHAIRi从14.29降至12.28，表明对视觉错误的抑制效果明显"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (LVLMs) excel at visual understanding and reasoning. Yet their responses can contain objects, attributes, or relations that are not supported by the input image, a failure known as visual hallucination. Hallucination is particularly difficult to diagnose because a wrong answer does not necessarily mean that the relevant image content was never encoded. Visual evidence may remain present in intermediate visual-token states while the representation that actually drives generation gradually underuses it. Once this happens, the decoder can follow a linguistically plausible continuation that is weakly tied to the image.",

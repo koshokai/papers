@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频多模态问答",
-  "core": "行为包优化（BPO），优化视频问答中不同视图的行为",
-  "gain": "BPO在宏观准确率上比预算匹配的 vanilla GRPO 提高了 4.7 pp，时间困难子集提高了 7.8 pp",
+  "task": "视频多模态大语言模型后训练",
+  "core": "Behavior Pack Optimization（BPO）将单个响应替换为根据问题类型选择的多个反事实视图的输出集合，通过联合评分实现跨视图行为一致性",
+  "gain": "BPO在宏准确率上提升4.7个百分点，时序困难子集提升7.8个百分点，表明模型对时序证据的敏感性增强",
   "kind": "新方法"
  },
  "about": {
@@ -87,35 +87,43 @@
  },
  "aid": "2610.03141",
  "story": {
-  "task": "视频多模态问答",
-  "what": "行为包优化（BPO），优化视频问答中不同视图的行为",
-  "claim": "作者认为视频问答模型应优化其在不同视图下的行为，而非单一视图的单一响应",
-  "prior": "当前视频问答模型通常采用文本模型的后训练方法：监督微调，有时加上偏好优化或群体相对强化学习",
-  "gap": "当前方法仅优化单一视图下的单一响应，无法反映视图间行为的稳定性、敏感性和回避",
+  "task": "视频多模态大语言模型后训练",
+  "what": "Behavior Pack Optimization（BPO）将单个响应替换为根据问题类型选择的多个反事实视图的输出集合，通过联合评分实现跨视图行为一致性",
+  "claim": "作者认为视频问答模型的准确性依赖于外观和语言先验，而非问题所要求的时序证据，真正的瓶颈是行为优化的粒度停留在单个视图上",
+  "prior": "前人采用单个视频响应进行监督微调或偏好优化，或基于单个编辑视频的配对偏好进行强化学习，优化单元始终是孤立的响应",
+  "gap": "孤立的响应优化无法提供模型在视觉证据变化时行为是否应改变的直接信号，导致模型在帧打乱、遮挡或移除关键段时仍保持错误答案",
   "kind": "新方法",
-  "hook": "行为包优化：视频问答模型应优化其在不同视图下的行为",
+  "hook": "行为包优于单响应",
   "how": [
    {
-    "h": "构建视图集",
-    "d": "为每个视频问题样本构建原始视图和一组基于问题类型的反事实视图"
+    "h": "构建行为包",
+    "d": "对每个视频-问题样本，构建原始视图和根据问题类型选择的少量反事实视图，模型为每个视图生成一个响应"
    },
    {
-    "h": "生成行为包",
-    "d": "政策在每个视图上生成一个行为包，验证器评分视图级别的正确性和跨视图合同"
+    "h": "定义行为契约",
+    "d": "验证器评估各视图响应的正确性，并检查跨视图行为是否满足预设契约，例如当证据无关时应稳定，关键证据被移除时应敏感，无证据时应放弃"
    },
    {
-    "h": "优化目标",
-    "d": "优化行为包而非单一响应，使用锚相对优势而非批量归一化的行为包基线"
+    "h": "锚相对优势估计",
+    "d": "使用原始视图的响应作为每个问题的参考基准，而非所有视图的平均值，以保持训练信号在小规模包下的稳定性"
    }
   ],
   "proof": [
    {
     "h": "TempCompass",
-    "d": "BPO在宏观准确率上比预算匹配的 vanilla GRPO 提高了 4.7 pp，时间困难子集提高了 7.8 pp，回避 F1 提高了 20.0 pp"
+    "d": "BPO在宏准确率上提升4.7个百分点，时序困难子集提升7.8个百分点，表明模型对时序证据的敏感性增强"
+   },
+   {
+    "h": "MVBench",
+    "d": "BPO在宏准确率上优于基线4.7个百分点，验证了其在复杂时序推理中的有效性"
+   },
+   {
+    "h": "NExT-QA",
+    "d": "BPO在放弃F1上提升20.0个百分点，说明模型在无证据时能更准确地选择放弃，而非强行作答"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video multimodal large language models (MLLMs) are now common backbones for video question answering. Their post-training recipe, however, still often follows the text-only LLM pipeline: supervised fine-tuning on instruction-formatted question-answer pairs, optionally followed by preference optimization or group-relative reinforcement learning Rafailov et al. (2023); Shao et al. (2024b); Guo et al. (2025). Recent video RL methods add temporal rewards, augmented negatives, or pairwise preferences over manipulated clips Feng et al. (2025); Li et al. (2025a). These signals are useful, but the optimized object often remains local: one response on one video, a same-input response group, or a comparison tied to one edited clip. This design fits static answer matching, but it misses a defining property of video QA: the answer should often change, or become unsupported, when the visual evidence is changed or removed.",

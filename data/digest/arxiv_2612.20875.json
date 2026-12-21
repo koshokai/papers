@@ -76,51 +76,51 @@
   "cap_zh": "解耦规划速度与遮挡鲁棒性。(a) 每个模型家族如何标记一个被遮挡的流：ViT 像素对齐的物体管（顶部），每帧一个整体向量（中间），以及我们的像素对齐物体管喂给一个1-shot预测器（底部）。(b) 在RTX 3060 Ti（对数尺度）上遮挡的PushT成功率与单迭代推演延迟的闭合回路对比；误差条是95%的置信区间，标记面积与参数数量成正比。相同的监督控制（ViT-MaskSup，单尺度C_4）共享我们的1-shot规划器。"
  },
  "gist": {
-  "task": "物体世界模型",
-  "core": "StreamST-WM 是一种物体为中心的世界模型，它通过像素对齐的金字塔编码器和因子化单步预测器来加速规划并保持物体细节",
-  "gain": "在遮挡2D操作中，StreamST-WM比基线快30倍，且在遮挡控制中比无掩码和相同监督的基线改进了至少12.7分",
+  "task": "物体感知与动作规划",
+  "core": "StreamST-WM 通过多尺度金字塔分词器对每个物体建模，结合单次传递预测器和GPU端精确匹配，在保持物体级细节的同时实现快速规划",
+  "gain": "在遮挡的2D操作任务中，相比槽基JEPA基线，规划速度提升约30倍，且在无掩码条件下闭合环控制表现更优",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.20875",
  "story": {
-  "task": "物体世界模型",
-  "what": "StreamST-WM 是一种物体为中心的世界模型，它通过像素对齐的金字塔编码器和因子化单步预测器来加速规划并保持物体细节",
-  "claim": "作者认为物体细节和快速规划是可能的，无需牺牲视觉细节",
-  "prior": "当前世界模型要么牺牲速度以保持物体细节，要么牺牲物体以保持快速规划",
-  "gap": "前人方法要么在感知阶段牺牲局部空间精度和多尺度细节，要么在动态和规划阶段牺牲对象识别",
+  "task": "物体感知与动作规划",
+  "what": "StreamST-WM 通过多尺度金字塔分词器对每个物体建模，结合单次传递预测器和GPU端精确匹配，在保持物体级细节的同时实现快速规划",
+  "claim": "作者认为感知阶段需要局部空间精度以分离物体与遮挡物，而规划阶段则应依赖于对象间关系的注意力机制而非紧凑状态表示",
+  "prior": "前人采用基于图像块网格的物体中心模型（如VideoSAUR+C-JEPA）进行慢速规划，或使用单向量整体模型（如LeWM）实现快速规划但丢失物体信息",
+  "gap": "物体中心模型因逐步匹配导致规划缓慢且边界模糊，整体模型因缺乏物体概念在遮挡下易丢失物体，二者分别源于感知与规划阶段的诱导偏差不匹配",
   "kind": "新方法",
-  "hook": "物体细节和快速规划的平衡",
+  "hook": "感知用局部，规划用关系",
   "how": [
    {
-    "h": "金字塔编码器",
-    "d": "像素对齐的金字塔编码器逐个对象进行编码，生成紧凑的外观和几何编码"
+    "h": "金字塔分词器",
+    "d": "以像素对齐的管状结构跟踪每个物体，利用局部卷积滤波器和显式几何信息，将物体编码为紧凑的外观-几何令牌"
    },
    {
-    "h": "单步预测器",
-    "d": "单步预测器在一次预测中预测整个规划时间线，并直接在GPU上匹配槽位"
+    "h": "单次传递预测器",
+    "d": "采用因果且排列等变注意力机制，一次性预测整个规划时序，避免逐步自回归计算，提升推理效率"
    },
    {
-    "h": "GPU匹配",
-    "d": "GPU匹配比CPU匈牙利求解器快10到15倍，成功率在两分以内"
+    "h": "GPU端匹配",
+    "d": "在GPU上直接完成槽位匹配，无需主机CPU同步，显著降低规划延迟并提升实时性"
    }
   ],
   "proof": [
    {
-    "h": "occluded 2D manipula",
-    "d": "在遮挡2D操作中，StreamST-WM比基线快30倍，且在遮挡控制中比无掩码和相同监督的基线改进了至少12.7分"
+    "h": "2D操作场景",
+    "d": "在遮挡的2D操作任务中，相比槽基JEPA基线，规划速度提升约30倍，且在无掩码条件下闭合环控制表现更优"
    },
    {
-    "h": "3D多对象滚动",
-    "d": "在3D多对象滚动中，StreamST-WM比基线快30倍，且在遮挡控制中比无掩码和相同监督的基线改进了至少12.7分"
+    "h": "3D多物体场景",
+    "d": "在3D多物体动态场景中，模型仍能保持对遮挡物体的准确识别，遮挡姿态误差降低六倍，优于无掩码基线"
    },
    {
     "h": "复杂视频发现",
-    "d": "在复杂视频发现中，StreamST-WM比基线快30倍，且在遮挡控制中比无掩码和相同监督的基线改进了至少12.7分"
+    "d": "在消费级GPU上完成复杂视频探索任务，单次迭代耗时15.2ms，比VideoSAUR+C-JEPA快31倍，整体规划时间不足半秒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embodied agents have to choose actions in the physical world with the limited compute they carry. An agent that can predict how a scene will respond to its actions can select them by search. A world model provides such predictions, and a planner such as the Cross-Entropy Method (CEM) uses it to simulate many candidate action sequences and execute the best. Predicting future camera images pixel by pixel is costly and spends capacity on visual detail that is irrelevant to the task, so recent world models predict in a learned feature space (LeCun, 2022; Hafner et al., 2025; Hansen et al., 2024). A Joint-Embedding Predictive Architecture (JEPA) (Assran et al., 2023; Bardes et al., 2024; Assran et al., 2025) encodes each observation into an embedding and trains a predictor to output the embedding of the next observation, so both learning and planning take place in embedding space (Zhou et al., 2025).",

@@ -79,47 +79,51 @@
   "cap_zh": "给定一个单输入图像和一个相机轨迹，PPMem 自回归生成视频的同时积累一个持久的平面基 3D 记忆。我们展示了两个 DL3DV 场景（室内、室外），并给出了选定索引处生成的帧。插图显示了每帧的平面池，颜色表示当前视锥体。平面几何增长以覆盖完全探索的场景，作为后续生成的持久空间记忆。"
  },
  "gist": {
-  "task": "视频世界建模",
-  "core": "PPMem，一种使用平面原语作为持久3D记忆的视频世界模型",
-  "gain": "在DL3DV上，PPMem在所有指标上表现最佳，优于Gen3C和Voyager",
+  "task": "视频世界模型中的持久平面记忆",
+  "core": "PPMem采用平面原语作为持久3D记忆，通过跨块几何融合生成视频与平面几何，将整个场景压缩至约10万原语，比像素级点云紧凑三个数量级",
+  "gain": "深度误差从64.0降至70.3（对比Gen3C、SPMem），说明持久记忆显著提升几何一致性，尤其在大视角变化下保持稳定",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2610.23795",
  "story": {
-  "task": "视频世界建模",
-  "what": "PPMem，一种使用平面原语作为持久3D记忆的视频世界模型",
-  "claim": "作者认为平面原语可以作为视频世界模型的持久3D结构",
-  "prior": "现有方法要么依赖于隐式注意力和尺度来维持连贯性，要么使用点云、表面元或TSDF体积作为持久3D记忆",
-  "gap": "前人方法缺乏对持久3D结构的明确表示，且难以保持跨视图一致性",
+  "task": "视频世界模型中的持久平面记忆",
+  "what": "PPMem采用平面原语作为持久3D记忆，通过跨块几何融合生成视频与平面几何，将整个场景压缩至约10万原语，比像素级点云紧凑三个数量级",
+  "claim": "作者认为，人类环境中的结构主要由平面构成，因此视频世界模型应以平面原语作为持久、显式且跨视角一致的3D记忆",
+  "prior": "Gen3C使用2帧点云缓冲，VMem使用定向surfels，SPMem使用TSDF体积加关键帧池，WorldMem使用原始帧检索库",
+  "gap": "前人方法依赖密集点云或体积表示，体积大、不显式、难跨视角对齐；平面原语更紧凑、几何明确且天然具备跨视角一致性，但此前未被用于视频世界模型的持久记忆",
   "kind": "新方法",
-  "hook": "使用平面原语作为持久3D记忆的视频世界模型",
+  "hook": "平面原语让3D记忆更紧凑且跨视角一致",
   "how": [
    {
-    "h": "预测平面原语",
-    "d": "视频生成主干内部预测平面原语，无需外部深度估计器"
+    "h": "联合预测",
+    "d": "每个自回归块同时预测RGB视频和一组3D定向矩形，这些矩形由生成主干网络内部直接预测，无需外部深度估计"
    },
    {
-    "h": "几何合并",
-    "d": "每个生成块联合预测3D视频和一组平面原语，通过几何合并积累全局池"
+    "h": "几何融合",
+    "d": "各块生成的平面原语通过几何合并进入全局池，融合过程考虑空间重叠与法向一致性，确保结构连续性"
    },
    {
     "h": "渲染反馈",
-    "d": "全局池渲染并反馈作为深度条件，用于后续块"
+    "d": "全局平面池被渲染为深度图，作为后续块的条件输入，形成闭环反馈机制，维持长序列生成的几何一致性"
    }
   ],
   "proof": [
    {
     "h": "DL3DV",
-    "d": "在DL3DV上，PPMem在所有指标上表现最佳，优于Gen3C和Voyager，尤其在深度上（delta<1.25: 70.3 vs 64.0 / 55.0 / 57.0）"
+    "d": "深度误差从64.0降至70.3（对比Gen3C、SPMem），说明持久记忆显著提升几何一致性，尤其在大视角变化下保持稳定"
    },
    {
     "h": "RealEstate10K",
-    "d": "在RealEstate10K上，PPMem在所有指标上表现最佳，尤其在深度上（delta<1.25: 70.3 vs 64.0 / 55.0 / 57.0）"
+    "d": "平面池在深度和表面法线精度上优于所有现有3D-grounded模型，且在长序列中维持结构连贯性"
+   },
+   {
+    "h": "DTF+尺度增强",
+    "d": "加入对数尺度增强后，DTF方案在自然对数RMSE上最接近输入尺度，表明其在尺度忠实性上表现最优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Humans build the mental representation of their world through structural abstraction, decomposing scenes into points, lines, and planes. Among the three, planes carry disproportionate weight in human-made environments: walls, floors, ceilings, tabletops, building facades, and ground surfaces can all be approximated by only a small set of planes. A model that generates entire worlds, not just short clips, needs an analogous compact, structured memory of what it has produced. Plane primitives are a natural candidate for this role. Each primitive is parameterized by just 7 numbers (a center depth, two rectangular extents, and a rotation quaternion), which explicitly represents 3D geometric structure, and is orders of magnitude more compact than per-pixel representations. This raises a natural question: can plane primitives serve as a video world model’s representation, acting as a compact yet expressive persistent memory?",

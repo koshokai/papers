@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶场景预测",
-  "core": "BADAS-3-Edge是一个紧凑的因果视频变换器，从一个大型驾驶世界模型中提取了四个输出",
+  "task": "驾驶场景世界模型",
+  "core": "BADAS-3-Edge将BADAS-3.0的四项输出压缩到29M参数，通过知识蒸馏在1GB NPU上实现实时运行，每帧输出8Hz，持续一小时无超帧",
   "gain": "",
-  "kind": "分析研究"
+  "kind": "新方法"
  },
  "about": {
   "en": "We present BADAS-3-Edge, a 29M-parameter causal video transformer that carries all four outputs of the 1.04B-parameter BADAS-3.0 model (collision risk, six candidate trajectories with a selector, ego pose and speed) onto a dashcam with a 1 GB NPU."
@@ -78,39 +78,47 @@
  },
  "aid": "2612.25011",
  "story": {
-  "task": "驾驶场景预测",
-  "what": "BADAS-3-Edge是一个紧凑的因果视频变换器，从一个大型驾驶世界模型中提取了四个输出",
-  "claim": "作者认为紧凑的驾驶世界模型可以预测碰撞风险和未来轨迹",
-  "prior": "前人通常使用大型驾驶世界模型来学习交通场景的演变",
-  "gap": "前人的模型太大，无法在生产用的车载摄像头处理器上运行",
-  "kind": "分析研究",
-  "hook": "紧凑模型也能预测碰撞和轨迹",
+  "task": "驾驶场景世界模型",
+  "what": "BADAS-3-Edge将BADAS-3.0的四项输出压缩到29M参数，通过知识蒸馏在1GB NPU上实现实时运行，每帧输出8Hz，持续一小时无超帧",
+  "claim": "作者认为驾驶场景的先验知识比模型容量更重要，且在小模型中通过缓存机制保留轨迹精度是关键",
+  "prior": "前人使用大模型进行视频场景演化建模，依赖窗口重计算，导致计算开销高，难以部署在廉价车载处理器上",
+  "gap": "大模型计算复杂度高，无法在低功耗车载设备上运行；前人方法依赖全窗口重计算，导致实时性差且资源消耗大",
+  "kind": "新方法",
+  "hook": "小模型靠先验知识跑赢大模型",
   "how": [
    {
     "h": "初始化",
-    "d": "从一个域内驾驶世界模型初始化"
+    "d": "学生模型从领域内驾驶世界模型初始化，继承其对交通场景的先验表示"
    },
    {
-    "h": "蒸馏",
-    "d": "从大型教师模型蒸馏出学生模型"
+    "h": "缓存机制",
+    "d": "风险头保留前8帧的键值缓存，以替代窗口重计算，实现连续帧间状态传递"
    },
    {
-    "h": "缓存",
-    "d": "使用一个关键值缓存和两个相位偏移的权重共享流"
+    "h": "双流结构",
+    "d": "两个相位偏移、权重共享的流并行处理，分别生成轨迹候选和姿态速度输出，降低计算冗余"
+   },
+   {
+    "h": "多阶段选择",
+    "d": "轨迹头生成6个候选路径，通过线性分类器和K-way选择器分别进行筛选，后者结合风险估计提升驾驶谨慎性"
    }
   ],
   "proof": [
    {
-    "h": "碰撞风险",
-    "d": "学生模型的碰撞风险排名与大型模型相差不到百分之一"
+    "h": "real-world crash dataset",
+    "d": "在真实碰撞数据集上，学生模型的碰撞风险排名AP仅比大模型低几百分之一，且选择单一计划后，真实碰撞重建通过率提升一倍"
    },
    {
-    "h": "轨迹选择",
-    "d": "选择一个候选轨迹而不是平均多个候选轨迹，学生模型的重建真实碰撞数翻倍"
+    "h": "in-domain prior study",
+    "d": "控制实验表明，领域内先验知识对小模型性能的影响与深度相当，模型无需额外训练即可保持良好表现"
+   },
+   {
+    "h": "cache training study",
+    "d": "通过缓存训练恢复了窗口训练模型在流式场景下丢失的大部分轨迹精度，证明缓存机制有效保留动态信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Driving world models trained on large collections of dashcam video learn how traffic scenes evolve: where other road users are heading, how the ego vehicle moves, and when a situation turns dangerous. BADAS-3.0 builds on such a model. From two seconds of video from a single dashcam it predicts collision risk, six candidate future trajectories with a selector that picks one, the ego pose over the window and the current speed, all from one backbone.",

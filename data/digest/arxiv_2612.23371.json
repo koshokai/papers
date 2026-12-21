@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "手术步骤预测",
-  "core": "使用V-JEPA 2.1模型的冻结预测器来预测手术步骤",
-  "gain": "未来标记在30秒时比标签先验多7个点，但不显著",
+  "core": "在手术视频中使用冻结的V-JEPA 2.1预测器特征，与编码器特征及流程先验进行对比，用于提前预测即将进行的手术步骤",
+  "gain": "在30秒和2分钟时标，未来预测器特征与对照组特征在宏F1上变化小于1点，且与流程先验相比，差距至少为26和12点",
   "kind": "分析研究"
  },
  "about": {
@@ -63,42 +63,46 @@
  "aid": "2612.23371",
  "story": {
   "task": "手术步骤预测",
-  "what": "使用V-JEPA 2.1模型的冻结预测器来预测手术步骤",
-  "claim": "作者认为冻结预测器能预测手术步骤的未来",
-  "prior": "基于当前步骤的流程先验",
-  "gap": "冻结预测器能提供当前步骤之外的手术步骤未来信息",
+  "what": "在手术视频中使用冻结的V-JEPA 2.1预测器特征，与编码器特征及流程先验进行对比，用于提前预测即将进行的手术步骤",
+  "claim": "作者认为手术流程的长期演化信息主要来自已知的步骤脚本，而非视频模型中冻结的预测器输出所携带的未来信息",
+  "prior": "前人使用基于当前步骤的流程先验（workflow priors）进行步骤预测，例如在Cholec80数据集上通过当前阶段的类频率预测未来阶段",
+  "gap": "现有视频模型的预测器仅能覆盖短时范围，其输出在长时域（几分钟）内无法提供有效信息；且流程脚本本身已包含强先验，导致视频预测器难以超越流程先验",
   "kind": "分析研究",
-  "hook": "冻结预测器能预测手术步骤的未来，但不如基于当前步骤的流程先验",
+  "hook": "视频预测器无法超越流程先验",
   "how": [
    {
-    "h": "冻结预测",
-    "d": "使用V-JEPA 2.1模型的冻结预测器生成未来步骤的标记"
+    "h": "提取编码器特征",
+    "d": "从V-JEPA 2.1模型的编码器中提取视频帧的表示特征，作为基础输入用于预测"
    },
    {
-    "h": "标签先验",
-    "d": "使用已识别或真实当前步骤作为先验"
+    "h": "引入冻结预测器特征",
+    "d": "在编码器基础上，加入冻结V-JEPA 2.1预测器对掩码区域的预测特征，形成扩展特征表示"
    },
    {
-    "h": "控制",
-    "d": "使用与观察位置匹配的标记，预测器输出在观察位置"
+    "h": "构造对照组特征",
+    "d": "构建一个与观测位置匹配的控制组，其预测器输出被替换为当前帧的真实位置特征，以排除位置偏差影响"
+   },
+   {
+    "h": "对比流程先验",
+    "d": "使用已知当前步骤的流程先验模型，基于步骤脚本进行未来步骤预测，作为基准进行比较"
    }
   ],
   "proof": [
    {
-    "h": "GraSP 30s",
-    "d": "未来标记在30秒时比标签先验多7个点，但不显著"
+    "h": "GraSP",
+    "d": "在30秒和2分钟时标，未来预测器特征与对照组特征在宏F1上变化小于1点，且与流程先验相比，差距至少为26和12点，流程先验表现更优"
    },
    {
-    "h": "GraSP 2min",
-    "d": "未来标记在2分钟时比标签先验多12个点，显著"
+    "h": "GraSP",
+    "d": "在5分钟和10分钟时标，视频特征相比流程先验仅增加约7点，且在10分钟时未超越流程先验，说明长期预测中视频信息无显著优势"
    },
    {
-    "h": "GraSP 5min",
-    "d": "未来标记在5分钟时比标签先验多7个点，但不显著"
+    "h": "GraSP",
+    "d": "在所有时标下，冻结预测器特征与流程先验模型相比，均未表现出性能提升，表明其无法提供有效未来信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A medical world model should do more than describe the present state of a patient or a procedure. It should also predict how that state will evolve over time. In the operating room, the most direct test of such a model is anticipation: knowing which surgical step will be under way in a few minutes allows a system to prepare instruments, alert staff and update the schedule. Recognition of the current phase or step from video is already well established in the literature. Anticipation is a much harder and less studied task, especially at horizons of a few minutes.",

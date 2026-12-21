@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D屋顶重建",
-  "core": "OrthoCities构建了一个跨城市的基准，结合厘米级的正射影像和注册的米级LoD2屋顶表面",
-  "gain": "在F1@25cm指标上达到0.705，优于所有高度回归基线",
+  "task": "metric roof",
+  "core": "OrthoCities OrthoDiT模型利用高度监督的上采样器和点扩散生成器，将建筑高度与屋顶细部形态解耦，重建出符合真实高度的点云表面",
+  "gain": "在12个城市中实现高度误差0.66米，F1@25cm达0.705，方向误差3.3°，KID降低一个数量级",
   "kind": "基准评测"
  },
  "about": {
@@ -87,35 +87,43 @@
  },
  "aid": "2612.21146",
  "story": {
-  "task": "3D屋顶重建",
-  "what": "OrthoCities构建了一个跨城市的基准，结合厘米级的正射影像和注册的米级LoD2屋顶表面",
-  "claim": "作者认为城市多样性对零样本3D泛化至关重要",
-  "prior": "现有基准侧重于卫星高度估计，而单图像屋顶生成受限于合成的、尺度标准化的立方体",
-  "gap": "现有方法无法同时处理厘米级的正射影像和米级的屋顶细节，且缺乏跨城市的评估",
+  "task": "metric roof",
+  "what": "OrthoCities OrthoDiT模型利用高度监督的上采样器和点扩散生成器，将建筑高度与屋顶细部形态解耦，重建出符合真实高度的点云表面",
+  "claim": "作者认为屋顶形态的微小变化（分米级）在巨大建筑高度背景下被严重淹没，必须通过解耦高度与局部形变来保留细节",
+  "prior": "前人使用密集高度回归器生成屋顶，但其连续栅格输出会模糊阶跃边缘，将尖锐屋檐平滑成穹顶",
+  "gap": "传统方法因垂直尺度不匹配，无法保留屋顶的精细结构，导致屋檐和坡面细节被平滑丢失，且缺乏跨城市泛化能力",
   "kind": "基准评测",
-  "hook": "城市多样性对3D泛化至关重要",
+  "hook": "解耦高度与形变，保留屋顶锐角",
   "how": [
    {
-    "h": "数据配准",
-    "d": "将厘米级正射影像与米级LoD2屋顶表面配准"
+    "h": "高度监督上采样",
+    "d": "通过卷积网络在建筑真实高度下重建密集特征，确保屋顶整体位于正确海拔位置"
    },
    {
-    "h": "多城市评估",
-    "d": "定义区域分离的分割，制定未见过城市协议，分离高度、表面形状、面朝向和真实度指标"
+    "h": "点扩散生成细部",
+    "d": "Point-DiT模型以屋檐基准为局部参考，生成屋顶细部形态，学习从噪声中恢复真实屋顶结构"
    },
    {
-    "h": "点扩散模型",
-    "d": "提出OrthoDiT，一个高度一致的点扩散模型"
+    "h": "高度一致性损失",
+    "d": "训练中通过损失函数连接上采样器与扩散模型，使生成的屋顶高度与真实高度一致，避免结构偏移"
    }
   ],
   "proof": [
    {
-    "h": "F1@25cm",
-    "d": "在F1@25cm指标上达到0.705，优于所有高度回归基线"
+    "h": "OrthoCities",
+    "d": "在12个城市中实现高度误差0.66米，F1@25cm达0.705，方向误差3.3°，KID降低一个数量级，保留了尖锐屋面结构"
+   },
+   {
+    "h": "unseen-city protocol",
+    "d": "在未见城市上测试，OrthoDiT在高度和方向误差上优于所有回归器基线，证明其跨城市泛化能力"
+   },
+   {
+    "h": "cross-city evaluation",
+    "d": "地理多样性比重复采样更有效提升模型在新城市中的表现，说明城市类型差异是关键泛化因素"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing city-scale 3D buildings at Level of Detail 2 (LoD2), with planar roof facets, sharp ridges, and eaves, is foundational to urban digital twins, solar energy modeling, and microclimate simulation. While existing 3D building corpora pair airborne laser scanning (ALS) with LoD2 meshes, none links this geometry to high-resolution aerial imagery. Consequently, despite the wide availability of overhead imagery, reconstructing metric 3D roofs from a single monocular view remains an open problem.",

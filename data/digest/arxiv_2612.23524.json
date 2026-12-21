@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人抓取位置识别",
-  "core": "通过给机器人提供抓取方向词和抓取前的运动数据，来解决机器人在目标位置变化时的识别问题",
-  "gain": "L+M组合方法在67.8%的测试中成功，比单独使用方向词或运动数据提高了65.6个百分点",
+  "task": "物体位置交换场景下的VLA策略鲁棒性",
+  "core": "通过结合抓取前的运动数据与基于SAM2和深度信息的局部位置输入，使VLA策略在物体位置交换场景下实现67.8%的正确率，显著提升对未知位置目标的响应能力",
+  "gain": "组合方法在位置交换任务中达到67.8%的成功率，单独使用位置输入为12.0%，单独使用运动数据仅为0.4%",
   "kind": "分析研究"
  },
  "about": {
@@ -70,31 +70,39 @@
  },
  "aid": "2612.23524",
  "story": {
-  "task": "机器人抓取位置识别",
-  "what": "通过给机器人提供抓取方向词和抓取前的运动数据，来解决机器人在目标位置变化时的识别问题",
-  "claim": "作者认为通过提供抓取方向词和运动数据，可以有效解决机器人在目标位置变化时的识别问题",
-  "prior": "前人通常通过提供固定的目标位置和抓取动作来训练机器人",
-  "gap": "前人的方法在目标位置变化时无法正确识别目标，导致机器人在抓取时会回到训练时的位置",
+  "task": "物体位置交换场景下的VLA策略鲁棒性",
+  "what": "通过结合抓取前的运动数据与基于SAM2和深度信息的局部位置输入，使VLA策略在物体位置交换场景下实现67.8%的正确率，显著提升对未知位置目标的响应能力",
+  "claim": "作者认为VLA策略的失败根源在于输入中暴露了机器人在桌面的绝对位置，而非物体本身的可识别性",
+  "prior": "SimVLA和VLA-Adapter-Pro依赖固定位置的演示数据，当物体位置交换时，策略直接回退到训练位置，导致成功率归零",
+  "gap": "前人方法因输入包含全局坐标且未覆盖工作空间的其他区域，导致在物体位置变化时出现路径回放和记忆性错误，无法适应新场景",
   "kind": "分析研究",
-  "hook": "方向词和运动数据结合解决目标位置变化识别问题",
+  "hook": "位置信息+运动轨迹，破解记忆捷径",
   "how": [
    {
-    "h": "方向词输入",
-    "d": "提供抓取方向词，由SAM 2和深度学习从任务开始时的标记计算得出"
+    "h": "提取局部位置输入",
+    "d": "利用SAM2检测初始操作标记，并结合随机械臂移动的相机裁剪，生成相对于抓取器的方位词，隐藏全局桌面坐标"
    },
    {
-    "h": "运动数据",
-    "d": "记录18分钟的抓取前运动数据，不包含抓取动作"
+    "h": "注入接触式无抓取运动数据",
+    "d": "由预编程机器人记录18分钟的无抓取接近动作，作为策略训练中的运动先验，覆盖工作空间中不同区域的轨迹"
    }
   ],
   "proof": [
    {
     "h": "SimVLA",
-    "d": "L+M组合方法在67.8%的测试中成功，比单独使用方向词或运动数据提高了65.6个百分点"
+    "d": "组合方法在位置交换任务中达到67.8%的成功率，单独使用位置输入为12.0%，单独使用运动数据仅为0.4%，说明两者协同显著提升鲁棒性"
+   },
+   {
+    "h": "VLA-Adapter-Pro",
+    "d": "在位置交换场景下成功率从0%提升至48.5%，表明位置输入有效缓解了策略对训练位置的依赖"
+   },
+   {
+    "h": "π_0.5",
+    "d": "在位置交换场景下成功率从19.8%提升至83.2%，在域内表现提升至97.0%，说明运动与位置信息联合可显著增强泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) policies map camera images and language instructions directly to robot control, clearing almost every episode of the LIBERO-Object benchmark. Every task has 50 demonstrations. Across all 50, the target item starts at nearly the same table coordinate, so a policy can recall a fixed trajectory from the object’s name without visual search. When object positions swap across 400 test episodes (, left), the released SimVLA and VLA-Adapter-Pro drop from 98.5% and 99.0% in domain to 0.0% and 0.0%, with SimVLA driving straight to the target’s training spot in 90.8% of trials (route replay), and stock fine-tuned pi_0.5 drops from 98.5% to 19.8% (and 0.0% on RoboTwin 2.0, App. D).",

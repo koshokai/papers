@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "MERG3R提出了一种新的3D重建框架，通过分治策略解决大规模图像集合的内存限制问题",
-  "gain": "在7-Scenes数据集上，MERG3R的重建精度优于基线模型，且内存使用量更低",
-  "kind": "分析研究"
+  "task": "大规模3D场景重建",
+  "core": "MERG3R将无序图像分割为几何多样且重叠的子集，独立重建每个子集后，通过高效全局对齐和置信度加权束调整融合，生成全局一致的3D模型",
+  "gain": "在7-Scenes数据集上，MERG3R在保持或超越VGGT、FastVGGT和pi3精度的同时，显著降低内存开销",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce MERG3R, a training-free divide-and-conquer framework that enables geometric foundation models to operate far beyond their native memory limits."
@@ -87,43 +87,47 @@
  },
  "aid": "2603.02351",
  "story": {
-  "task": "3D重建",
-  "what": "MERG3R提出了一种新的3D重建框架，通过分治策略解决大规模图像集合的内存限制问题",
-  "claim": "作者认为MERG3R解决了神经视觉几何模型在大规模图像集合上的内存瓶颈问题",
-  "prior": "传统基于结构从运动和多视图立体的方法需要大量工程工作，且在低纹理或重复区域表现不佳。Transformer模型如VGGT、Pi3等通过全注意力机制实现了高精度重建",
-  "gap": "现有的神经视觉几何模型依赖于全注意力机制，导致模型在处理大规模、无序图像集合时内存受限",
-  "kind": "分析研究",
-  "hook": "MERG3R：超越神经视觉几何模型的内存限制",
+  "task": "大规模3D场景重建",
+  "what": "MERG3R将无序图像分割为几何多样且重叠的子集，独立重建每个子集后，通过高效全局对齐和置信度加权束调整融合，生成全局一致的3D模型",
+  "claim": "作者认为，神经视觉几何模型的可扩展性瓶颈并非来自模型结构本身，而是源于对全输入图像同时编码的内存需求，通过分而治之可突破内存限制而不牺牲精度",
+  "prior": "前人使用如VGGT、Pi3、MapAnything等全注意力模型，需一次性编码全部图像，导致计算和内存随图像数量平方增长",
+  "gap": "全注意力模型因内存消耗随图像数量平方增长而无法处理大规模无序图像集合，且尝试优化规模常以精度下降为代价，MERG3R通过分块重建解决了这一内存瓶颈",
+  "kind": "新方法",
+  "hook": "分而治之，突破内存瓶颈",
   "how": [
    {
-    "h": "重排和分区",
-    "d": "将无序图像重新排列和分区为重叠且几何上多样化的子集"
+    "h": "图像分块",
+    "d": "将无序图像集合划分为多个几何多样且相互重叠的子集，每个子集具备足够的多视角覆盖，且能与其他子集保持重叠以支持后续全局对齐"
    },
    {
     "h": "局部重建",
-    "d": "独立地对每个子集进行局部重建"
+    "d": "每个子集独立使用现有神经几何模型（如VGGT）进行局部3D重建，生成高质量的局部点云和相机参数"
    },
    {
-    "h": "合并",
-    "d": "通过高效的全局对齐和置信加权束调整过程合并局部重建"
+    "h": "特征匹配",
+    "d": "采用轻量级特征匹配模型构建跨子集的多视图对应关系，建立连接所有局部重建的可靠视图对应"
+   },
+   {
+    "h": "全局融合",
+    "d": "通过置信度加权束调整对所有局部点云进行全局优化，确保最终3D模型在几何一致性与精度上达到统一"
    }
   ],
   "proof": [
    {
     "h": "7-Scenes",
-    "d": "在7-Scenes数据集上，MERG3R的重建精度优于基线模型，且内存使用量更低"
+    "d": "在7-Scenes数据集上，MERG3R在保持或超越VGGT、FastVGGT和pi3精度的同时，显著降低内存开销，证明其在精度与效率间取得平衡"
    },
    {
     "h": "NRGBD",
-    "d": "在NRGBD数据集上，MERG3R的重建精度优于基线模型，且内存使用量更低"
+    "d": "在NRGBD数据集上，MERG3R优于MAStR-SfM、CUT3R、TTT3R等基线，尤其在复杂场景中表现更稳定，说明其鲁棒性更强"
    },
    {
-    "h": "定性结论",
-    "d": "在挑战性的户外场景上，MERG3R表现出更强的鲁棒性"
+    "h": "Tanks & Temples",
+    "d": "在Tanks & Temples上，MERG3R在超过1000张图像输入时仍保持与pi3相近的相对位姿精度，且伪排序重建效果略优，表明分块策略不损失全局一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing 3D scenes from a collection of 2D images is a fundamental problem in computer vision, powering a wide range of applications from autonomous navigation to virtual/mixed reality and cultural heritage preservation. Traditional pipelines based on Structure-from-Motion (SfM) and Multi-View Stereo (MVS), while robust and widely adopted, may require extensive engineering and struggle in low-texture or repetitive regions, motivating a shift toward learned, feed-forward 3D reconstruction with neural visual geometry methods. End-to-end, transformer-based models like Dust3R, Mast3R, VGGT, Pi3, and MapAnything have demonstrated remarkable performance, learning to jointly infer camera parameters and dense 3D point clouds with remarkable accuracy directly from images.",

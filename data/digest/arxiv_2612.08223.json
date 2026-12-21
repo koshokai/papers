@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Wireframe Reconst",
-  "core": "WireDiT提出了一种新的方法，用于从稀疏的地面观测数据重建3D建筑的结构框架",
-  "gain": "在私人测试集上，WireDiT实现了最佳整体HSS (0.6542) 和最佳角F1 (0.7907)",
+  "task": "3D wireframe",
+  "core": "WireDiT将稀疏地面观测转化为条件顶点集生成，通过顶点槽去噪直接预测结构化3D线框图",
+  "gain": "在未见房屋上达到HSS=0.654，顶点F1达0.791，优于所有现有方法，说明模型在结构完整性与几何精度上表现更优",
   "kind": "新方法"
  },
  "about": {
@@ -70,35 +70,43 @@
  "limits": [],
  "aid": "2612.08223",
  "story": {
-  "task": "3D Wireframe Reconst",
-  "what": "WireDiT提出了一种新的方法，用于从稀疏的地面观测数据重建3D建筑的结构框架",
-  "claim": "作者认为WireDiT通过结合顶点槽的去噪和基于场景点的条件编码，能够直接从稀疏的地面观测数据重建结构化的3D框架",
-  "prior": "前人通常依赖于无人机或卫星图像来重建屋顶结构，但这些方法成本高且操作复杂",
-  "gap": "前人方法依赖于明确的角落候选或边缘提议，而WireDiT将重建问题形式化为条件顶点集生成",
+  "task": "3D wireframe",
+  "what": "WireDiT将稀疏地面观测转化为条件顶点集生成，通过顶点槽去噪直接预测结构化3D线框图",
+  "claim": "作者认为重建的关键不在于提取边缘或角点候选，而在于从真实3D点锚定的场景语义中生成可验证的顶点集合",
+  "prior": "前人方法依赖显式的角点候选或边缘提议，如EdgeDiff+GREO通过边缘检测生成结构连接",
+  "gap": "现有方法因依赖边缘检测而无法处理不可见屋顶部分，且难以保证顶点的几何准确性与结构完整性",
   "kind": "新方法",
-  "hook": "WireDiT：从地面图像直接重建3D建筑框架",
+  "hook": "不靠边缘检测，直接生成顶点",
   "how": [
    {
-    "h": "预处理",
-    "d": "预处理SfM点云、缩放深度、相机中心和每视图语义，生成标准化语义点云"
+    "h": "场景编码",
+    "d": "将SfM点云、尺度匹配深度、相机位姿和语义分割融合为标准化语义点云，再通过Perceiver风格编码器生成锚定在真实3D点上的场景令牌"
    },
    {
-    "h": "编码",
-    "d": "将标准化语义点云映射到固定场景令牌集"
+    "h": "顶点槽去噪",
+    "d": "使用flow-matching DiT对64个顶点槽进行去噪，预测每个槽的运动速度、有效性及成对边的对数概率"
    },
    {
-    "h": "预测",
-    "d": "预测顶点槽的速度、有效性及边缘对数，将速度整合到预测的框架中"
+    "h": "全局与局部优化",
+    "d": "先进行全局阶段估计屋顶结构，再通过裁剪后的局部阶段利用更密集的局部证据优化相同槽位，最后通过中位数共识稳定随机采样过程"
    }
   ],
   "proof": [
    {
     "h": "HoHo",
-    "d": "在私人测试集上，WireDiT实现了最佳整体HSS (0.6542) 和最佳角F1 (0.7907)，在公共测试集上也表现最佳"
+    "d": "在未见房屋上达到HSS=0.654，顶点F1达0.791，优于所有现有方法，说明模型在结构完整性与几何精度上表现更优"
+   },
+   {
+    "h": "Building3D",
+    "d": "在该数据集上也取得领先性能，验证了方法在不同场景下的泛化能力"
+   },
+   {
+    "h": "EdgeDiff+GREO",
+    "d": "在WED和ACO指标上分别从0.225降至0.216、从0.22降至0.17，表明WireDiT在结构距离和一致性上显著优于边缘中心方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Accurate roof and facade wireframes are useful for tasks such as renovation planning, inspection, and solar-panel placement, which require metric geometry rather than unstructured SfM/COLMAP point clouds. For many older houses, however, architectural blueprints are missing, incomplete, or no longer consistent with the current structure. Existing approaches typically rely on drone or satellite imagery, but drone capture is costly and logistically demanding, while satellite imagery often lacks sufficient resolution. This motivates reconstructing a 3D wireframe directly from a short ground-level image capture, which a user can acquire in a few minutes without aerial equipment.",

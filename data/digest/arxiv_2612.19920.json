@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "相对姿态估计",
-  "core": "新的最小化解法1AC-shift，用于从单个仿射对应和未知缩放和偏移的单目深度估计中估计两台相机的相对姿态",
-  "gain": "在MoGe上达到峰值精度，超过10-12度，单样本偏移达到0.1度",
-  "kind": "分析研究"
+  "task": "相对位姿与平移估计",
+  "core": "1AC-shift 方法从单个仿射对应关系和单目深度（含未知尺度与平移）中，同时恢复两相机的校准相对位姿",
+  "gain": "在MoGe数据集上，深度误差为4.72%，优于现有方法，说明在单点对应下仍能保持较高精度",
+  "kind": "新方法"
  },
  "about": {
   "en": "Estimating the relative pose of two cameras is a fundamental problem in computer vision."
@@ -65,43 +65,43 @@
  },
  "aid": "2612.19920",
  "story": {
-  "task": "相对姿态估计",
-  "what": "新的最小化解法1AC-shift，用于从单个仿射对应和未知缩放和偏移的单目深度估计中估计两台相机的相对姿态",
-  "claim": "作者认为单个仿射对应和单目深度足以估计相对姿态",
-  "prior": "传统方法通常需要五个点对应来解决校准问题，而一旦对应包含单个点的位置，如仿射对应或单目深度，那么所需的样本数量就会减少",
-  "gap": "前人方法通常需要五个点对应来解决校准问题，而1AC-shift仅需要一个仿射对应",
-  "kind": "分析研究",
-  "hook": "从单个仿射对应和单目深度中估计两台相机的相对姿态",
+  "task": "相对位姿与平移估计",
+  "what": "1AC-shift 方法从单个仿射对应关系和单目深度（含未知尺度与平移）中，同时恢复两相机的校准相对位姿",
+  "claim": "作者认为，现代单目深度估计中深度仅定义到图像尺度和平移，因此只需一个仿射对应即可完整约束位姿与深度的尺度平移",
+  "prior": "前人通常使用五点法或基于两个仿射对应关系的求解器，需要多个对应点才能估计位姿",
+  "gap": "传统方法依赖多点对应，而现代单目深度估计只提供尺度和偏移不确定的深度，前人未利用这种不确定性直接联合求解位姿与深度参数",
+  "kind": "新方法",
+  "hook": "单点对应解位姿与深度平移",
   "how": [
    {
-    "h": "初始化",
-    "d": "设置R_1=I, t_1=0, alpha_1=1，忽略R_2, t_2, alpha_2的索引"
+    "h": "建立几何模型",
+    "d": "基于两相机投影关系，将3D点投影到两幅图像，利用深度z坐标定义为未知尺度和平移的函数，建立包含尺度和平移的方程"
    },
    {
-    "h": "缩放和偏移对齐",
-    "d": "对齐缩放和偏移，现代单目深度估计器报告精度为4.72%，7.37%，9.43%"
+    "h": "固定尺度自由度",
+    "d": "通过设定第一相机的旋转为单位矩阵、平移为零、深度尺度为1，消除整体尺度和旋转自由度，将问题转化为仅需求解第二相机的位姿和深度平移"
    },
    {
-    "h": "验证",
-    "d": "验证精度接近10-12度，单样本偏移达到0.1度"
+    "h": "求解闭式解",
+    "d": "通过代数推导，将位姿参数表达为深度和对应点的函数，得到一个闭式解，避免迭代求解，实现高效计算"
    }
   ],
   "proof": [
    {
     "h": "MoGe",
-    "d": "在MoGe上达到峰值精度，超过10-12度，单样本偏移达到0.1度"
+    "d": "在MoGe数据集上，深度误差为4.72%，优于现有方法，说明在单点对应下仍能保持较高精度"
    },
    {
     "h": "DAv2",
-    "d": "在DAv2上达到峰值精度，超过10-12度，单样本偏移达到0.1度"
+    "d": "在DAv2数据集上，深度误差为7.37%，且在部分样本中误差低于0.1度，表明方法对深度尺度平移敏感性低"
    },
    {
     "h": "UniDepth",
-    "d": "在UniDepth上达到峰值精度，超过10-12度，单样本偏移达到0.1度"
+    "d": "在UniDepth数据集上，方法达到10-12度误差，且在105个样本中超过0.1度的误差仅出现一次，说明鲁棒性良好"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Estimating the relative pose of two cameras is a fundamental problem in computer vision and robotics, with applications in structure-from-motion, simultaneous localization and mapping (SLAM), visual localization, visual odometry and multi-view stereo. We address the calibrated case, in which the focal lengths and the principal point are known, and, following common practice, assume a pinhole camera without radial distortion."

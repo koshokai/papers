@@ -66,47 +66,51 @@
   "cap_zh": "Cube-Splat使全景GS-SLAM得到全面综合。顶部：基线仅优化轨迹（绿色）上的前视锥体（红色），导致严重的3D映射盲区。而Cube-Splat利用所有方向的锥体（红色和蓝色）进行密集的全方位重建。中间：因此，基线无法渲染非前视视图，留下大量空洞（黑色区域）。Cube-Splat显著减少了非前视渲染空洞，并产生了高保真的全方位新视图。底部：在四个不同数据集上的定量结果证实了我们在追踪精度（ATE）和渲染质量（PSNR）上的最先进性能。"
  },
  "gist": {
-  "task": "3D SLAM",
-  "core": "Cube-Splat框架，将360°全景图像分解为固定视角的虚拟单孔相机视图，用于SLAM",
-  "gain": "在两个公共基准上，Cube-Splat在跟踪精度和重建保真度上达到SOTA，ATE为0.0769m",
+  "task": "全景GS-SLAM",
+  "core": "Cube-Splat 将每个360°帧分解为四个固定朝向的虚拟针孔视图，共享单一光心，通过立方体贴图实现多视角协同优化与高保真重建",
+  "gain": "在真实世界数据上，ATE降至0.0769m，显著优于现有方法，说明多视图协同优化有效抑制了漂移",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2609.21347",
  "story": {
-  "task": "3D SLAM",
-  "what": "Cube-Splat框架，将360°全景图像分解为固定视角的虚拟单孔相机视图，用于SLAM",
-  "claim": "作者认为，通过优化全景图像中的多视角，可以显著提高SLAM的精度和鲁棒性",
-  "prior": "前人通常使用固定视角的单孔相机模型进行SLAM，忽略了全景图像的特性",
-  "gap": "前人方法无法处理全景图像的特性，导致SLAM在大场景和复杂环境中表现不佳",
+  "task": "全景GS-SLAM",
+  "what": "Cube-Splat 将每个360°帧分解为四个固定朝向的虚拟针孔视图，共享单一光心，通过立方体贴图实现多视角协同优化与高保真重建",
+  "claim": "作者认为全景图像的几何建模本质是多视角一致性问题，而非单纯扩展视野，关键在于建立统一光心下的跨视图梯度传递机制",
+  "prior": "现有GS-SLAM系统基于针孔相机模型，直接接入全景图面临图像形成模型不匹配、几何关系难以建模的问题，如Photo-SLAM、MonoGS和S3PO-GS",
+  "gap": "传统方法无法处理全景图像的非透视成像特性，导致几何不一致和重建空洞；前人未建立跨视图梯度协同机制，难以保证多视角观测的几何一致性",
   "kind": "新方法",
-  "hook": "全景SLAM通过立方体分解和自适应梯度优化实现高精度",
+  "hook": "全景不等于宽视，而是统一光心下的多视协同",
   "how": [
    {
-    "h": "分解",
-    "d": "将360°图像分解为四个固定视角的虚拟单孔相机视图，共享一个光学中心"
+    "h": "立方体贴图分解",
+    "d": "将360°帧分解为四个固定朝向的虚拟针孔视图，共享同一光心，其中前视面作为主状态，其余视面作为刚性相关观测"
    },
    {
-    "h": "优化",
-    "d": "通过自适应梯度优化，将多视角信息整合到一个主状态中"
+    "h": "邻域梯度聚合",
+    "d": "通过伴随映射（adjoint mapping）将各视面的观测梯度聚合至主状态，实现多视图观测对主状态的协同更新，保持跨视图几何一致性"
    },
    {
-    "h": "重建",
-    "d": "使用聚合的立方体视图射线，优化高保真度的密集重建"
+    "h": "映射优化",
+    "d": "利用聚合后的立方体贴图射线对各向异性高斯分布进行密集化和优化，提升重建的细节保真度和渲染质量"
    }
   ],
   "proof": [
    {
     "h": "PALVIO",
-    "d": "在两个公共基准上，Cube-Splat在跟踪精度和重建保真度上达到SOTA，ATE为0.0769m"
+    "d": "在真实世界数据上，ATE降至0.0769m，显著优于现有方法，说明多视图协同优化有效抑制了漂移"
+   },
+   {
+    "h": "OmniBlender",
+    "d": "在室外场景中实现毫米级精度，证明其在复杂动态环境下的稳定性和重建保真度"
    },
    {
     "h": "SynPano",
-    "d": "在合成数据集上，重建精度达到毫米级，ATE为0.1057m"
+    "d": "在合成数据集上，重建质量优于1T-4M扩展版本的MonoGS，ATE从0.7112m降至0.1057m，验证了立方体贴图结构的优越性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Simultaneous Localization and Mapping (SLAM) jointly estimates camera trajectories and a consistent scene map, underpinning applications in autonomous driving and robotics. 3D Gaussian Splatting (3DGS) has recently emerged as an efficient, differentiable representation enabling high-frame-rate rendering, end-to-end optimization, and dense scene modeling, motivating GS-based SLAM systems. However, most existing pipelines are tailored to pinhole cameras: limited field of view (FoV) reduces coverage and exacerbates drift in large or cluttered scenes. Furthermore, current GS-SLAM formulations do not natively exploit 360circ inputs, despite clear benefits for immersive navigation and large-scale mapping.",

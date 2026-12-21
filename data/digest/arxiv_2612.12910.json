@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "头模型相关",
-  "core": "新的方法来估计3D头模型上的密集耳点",
-  "gain": "在55个受试者上，估计方法达到1.65mm（95%受试者-bootstrap区间1.53-1.77mm）",
-  "kind": "分析研究"
+  "task": "估计3D耳廓密集地标点",
+  "core": "联合形状模型先验与多视角深度渲染热图网络的估计器，将205点密集地标点从3D头模上精确推算出来",
+  "gain": "在55个受试者上，估计器达到1.65毫米（95%置信区间1.53–1.77毫米）",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present an estimator for the dense 205-point scheme of Fantini et al. on 3D head meshes."
@@ -67,39 +67,47 @@
  ],
  "aid": "2612.12910",
  "story": {
-  "task": "头模型相关",
-  "what": "新的方法来估计3D头模型上的密集耳点",
-  "claim": "作者认为密集耳点的估计可以显著减少HRTF计算中的误差",
-  "prior": "前人使用手绘的密集耳点标注来测量头模型的耳部特征",
-  "gap": "前人方法的误差主要集中在耳点的轮廓上，而跨轮廓的误差被忽略",
-  "kind": "分析研究",
-  "hook": "减少头模型误差显著改善HRTF计算",
+  "task": "估计3D耳廓密集地标点",
+  "what": "联合形状模型先验与多视角深度渲染热图网络的估计器，将205点密集地标点从3D头模上精确推算出来",
+  "claim": "作者认为耳廓轮廓方向上的误差才是主导因素，且前人标注的重复差异主要集中在轮廓线方向",
+  "prior": "前人使用主动形状模型（ASM）和PointNet++风格网络直接回归地标点，或依赖手工标注的侧视图渲染图像进行标注",
+  "gap": "前人方法缺乏对轮廓方向误差的系统分析，且未建立可验证的密集地标点基准，导致误差来源不明确",
+  "kind": "新方法",
+  "hook": "轮廓误差主导，HRTF影响微小",
   "how": [
    {
-    "h": "形状模型拟合",
-    "d": "使用一个形状模型作为先验，通过耳模型表面进行拟合"
+    "h": "形状模型先验",
+    "d": "在耳廓表面拟合一个密集形状模型作为初始先验，提供平滑的结构先验"
    },
    {
-    "h": "网络精炼",
-    "d": "使用DiffusionNet对耳模型进行精炼，使用热图网络对多视图深度渲染进行精炼"
+    "h": "表面网络优化",
+    "d": "在耳廓网格上部署DiffusionNet，对形状模型进行表面级精细化调整"
    },
    {
-    "h": "融合估计",
-    "d": "将表面线网络和图像线网络的估计结果进行融合"
+    "h": "图像网络优化",
+    "d": "在多视角深度渲染图像上使用热图网络，对地标点进行图像级预测并融合"
+   },
+   {
+    "h": "结果融合",
+    "d": "将表面网络和图像网络的输出进行加权融合，生成最终的密集地标点估计"
    }
   ],
   "proof": [
    {
-    "h": "55个受试者",
-    "d": "在55个受试者上，估计方法达到1.65mm（95%受试者-bootstrap区间1.53-1.77mm）"
+    "h": "HUTUBS",
+    "d": "在55个受试者上，估计器达到1.65毫米（95%置信区间1.53–1.77毫米），优于ASM（3.12毫米）和PointNet++（3.15毫米）等基线方法"
    },
    {
-    "h": "注册验证",
-    "d": "在注册验证中，三个设计元素最多带来0.007mm的误差"
+    "h": "误差分布",
+    "d": "83%的平方误差分布在轮廓方向，与三份已发表耳廓标注的重复差异一致，说明轮廓方向是主要误差来源"
+   },
+   {
+    "h": "HRTF敏感性",
+    "d": "对10个真实扫描数据进行残差重映射后，HRTF变化中位数为1.99 dB，第一陷波移动2.6%，远低于跨受试者差异（5.98 dB和17.0%）"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Individual head-related transfer functions (HRTFs) can be computed from 3D head scans. The pipelines that do so use pinna landmarks in three ways: to measure anthropometric features, to fit parametric pinna models, and to prepare the mesh for a boundary-element simulation, which is aligned on the ear-canal entrances and excited there. For anthropometry, Fantini et al. defined a dense scheme of 205 points on four contours of the pinna and annotated it by hand on lateral depth images rendered from the HUTUBS head meshes.",

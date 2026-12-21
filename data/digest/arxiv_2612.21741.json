@@ -86,47 +86,55 @@
   "cap_zh": "本文动机。(a) 对于现有方法，多视重叠和遮挡区域的性能下降：本文方法在这些区域提高了性能。(b) 摄像机配置中的多视重叠区域可视化。(c) 多视重叠区域的重投影误差图和 (d) 一个无监督方法的定性结果。"
  },
  "gist": {
-  "task": "360度深度估计",
-  "core": "OS-Omni通过最优选择几何视图来解决多视重叠区域的匹配问题",
-  "gain": "在>3、>5和MAE指标上，OS-Omni分别比OmniMVS+高出1.65%、0.82%和1.64%",
-  "kind": "分析研究"
+  "task": "无监督全景立体匹配",
+  "core": "OS-Omni 通过几何特征选择机制，从多鱼眼相机中挑选最优视图，并自适应聚合其特征，将不可靠的对应关系抑制，从而提升多视图重叠区域的匹配精度",
+  "gain": "在>3误差率上比OmniMVS+低1.65%，MAE降低0.82%，说明在多视图重叠区域匹配更准确",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.21741",
  "story": {
-  "task": "360度深度估计",
-  "what": "OS-Omni通过最优选择几何视图来解决多视重叠区域的匹配问题",
-  "claim": "作者认为OS-Omni通过最优选择几何视图解决了多视重叠区域的匹配问题",
-  "prior": "现有方法依赖于密集的地面真值深度图进行监督训练，通常需要昂贵的传感器进行获取",
-  "gap": "多视重叠区域的几何一致性约束在多视重叠区域中相互冲突，导致性能下降",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "无监督全景立体匹配",
+  "what": "OS-Omni 通过几何特征选择机制，从多鱼眼相机中挑选最优视图，并自适应聚合其特征，将不可靠的对应关系抑制，从而提升多视图重叠区域的匹配精度",
+  "claim": "作者认为多视图重叠区域中不同视角的几何一致性冲突是导致匹配错误的根本原因，而非特征提取或匹配策略不足",
+  "prior": "现有方法（Won et al., 2019b; Won et al., 2020）在多视图重叠区域直接聚合所有相机特征，导致视图间几何冲突加剧，匹配结果出现明显错误",
+  "gap": "前人方法在多视图重叠区域中忽视了不同视角的几何可靠性差异，导致不可靠视图引入噪声，造成匹配模糊和错误的光度监督",
+  "kind": "新方法",
+  "hook": "几何选视，而非全量聚合",
   "how": [
    {
-    "h": "视图选择",
-    "d": "通过2D-CNN提取多视图特征，然后通过球面扫掠构建球面特征体积"
+    "h": "提取多视图特征",
+    "d": "从输入的鱼眼图像中使用2D-CNN提取特征，再通过球面扫掠构建球面特征体积"
    },
    {
-    "h": "几何选择",
-    "d": "几何选择最佳目标视图，通过像素级方式选择最佳目标视图，并融合它们来构建多视重叠区域的融合球面特征体积"
+    "h": "几何选择最优视图",
+    "d": "针对每个像素点，GSFF模块基于几何关系逐像素选择最合适的参考相机，以避免几何冲突严重的视图参与匹配"
    },
    {
-    "h": "软权重",
-    "d": "通过软权重适应性地精炼GSFF增强的球面特征体积，以实现更稳健和稳定的匹配"
+    "h": "自适应特征融合",
+    "d": "LVCM模块对GSFF选出的特征进行软加权融合，增强在重叠区域的匹配稳定性与鲁棒性"
+   },
+   {
+    "h": "3D-CNN成本计算",
+    "d": "将融合后的球面特征体积输入3D-CNN进行成本图计算，用于后续匹配决策"
    }
   ],
   "proof": [
    {
     "h": "OmniThings",
-    "d": "在>3、>5和MAE指标上，OS-Omni分别比OmniMVS+高出1.65%、0.82%和1.64%"
+    "d": "在>3误差率上比OmniMVS+低1.65%，MAE降低0.82%，说明在多视图重叠区域匹配更准确"
    },
    {
     "h": "OmniHouse",
-    "d": "在>1指标上，OS-Omni比OmniMVS+高出6.77%"
+    "d": "在>1误差率上比OmniMVS+提升6.77%，表明在复杂重叠场景中显著改善了匹配可靠性"
+   },
+   {
+    "h": "Sunny",
+    "d": "在室外驾驶场景中优于OmniMVS+，说明方法在动态、非结构化环境中也具备更强鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Accurate, low-cost depth estimation in 360-degree environments is crucial for robotic vision and 3D reconstruction, as reliable depth information supports safe navigation and faithful recovery of scene geometry, while sensing hardware costs can limit practical deployment. Deep learning-based depth estimation often relies solely on cameras due to their lower cost and wide accessibility, rather than on other sensors such as LiDAR. Stereo matching, a fundamental approach to depth perception, has been widely used to reconstruct 3D structure from image pairs captured by two cameras. Omnidirectional stereo matching (OSM), which extends this concept to 360-degree environments, has recently attracted considerable attention (Won et al., 2019b; Won et al., 2020; Chen et al., 2023; Jiang et al., 2024; Son et al., 2025; Yang et al., 2026). This task leverages a setup of four fisheye cameras, each providing a wide field of view (FOV) that enables richer spatial information capture than conventional stereo systems. However, existing methods are limited by their reliance on dense ground-truth depth maps for supervised training, which typically require expensive sensors for acquisition.",

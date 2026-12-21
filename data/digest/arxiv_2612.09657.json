@@ -67,47 +67,55 @@
   "cap_zh": "从 rollout 规划到编译再求解。(a) 规划作为 rollout 的搜索会将预测器的误差累积到未来。(b) JEPA-CTS 将规划简化为一次对记录记忆的求解，无需 rollout。"
  },
  "gist": {
-  "task": "控制",
-  "core": "新的控制接口JEPA-CTS，将预训练的隐式世界模型转化为可重用的控制策略",
-  "gain": "成功率从85.3%提高到99.3%，非重叠的威尔逊区间表明显著差异",
+  "task": "零样本控制",
+  "core": "JEPA-CTS将潜空间中的状态等价性和记录的行动转移作为连接性依据，构建一个支持受限的实证马尔可夫决策过程，仅在单步接地时使用冻结预测器",
+  "gain": "成功率达到99.3±1.2，比CEM的85.3±2.5高，说明规划效率和稳定性显著提升",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.09657",
  "story": {
-  "task": "控制",
-  "what": "新的控制接口JEPA-CTS，将预训练的隐式世界模型转化为可重用的控制策略",
-  "claim": "作者认为JEPA-CTS解决了控制任务中的关键瓶颈，通过冻结预测器和仅使用记录的过渡来实现",
-  "prior": "前人通常通过测试时间规划来实现控制，即为每个任务冻结一个预测器，并在每个任务中重新计算",
-  "gap": "前人的方法在每个新任务中都需要重新计算预测器，导致预测误差累积和任务支持范围未知",
+  "task": "零样本控制",
+  "what": "JEPA-CTS将潜空间中的状态等价性和记录的行动转移作为连接性依据，构建一个支持受限的实证马尔可夫决策过程，仅在单步接地时使用冻结预测器",
+  "claim": "作者认为世界模型的可达性应由历史记录的转移路径决定，而非在测试时通过规划推演来验证",
+  "prior": "前人依赖测试时规划，通过反复向前推进预测器生成动作序列，导致误差累积且无法提前判断目标是否可达",
+  "gap": "前人规划方法存在误差累积、无法预判可达性、任务间无复用等问题，JEPA-CTS通过编译一次的实证MDP解决了这些问题",
   "kind": "新方法",
-  "hook": "冻结预测器和记录的过渡，实现控制的可重用性",
+  "hook": "可达性提前验证，规划不再推演",
   "how": [
    {
-    "h": "编译",
-    "d": "将编码状态和记录的过渡编译成一个经验马尔可夫决策过程"
+    "h": "构建抽象状态",
+    "d": "将观测值在校准的潜空间半径内合并为抽象状态，利用潜空间几何结构定义状态等价关系"
    },
    {
-    "h": "求解",
-    "d": "每个新任务通过一次值迭代求解"
+    "h": "建立连接性边",
+    "d": "仅允许记录的带动作标签的转移作为图中的边，形成支持受限的实证马尔可夫决策过程"
+   },
+   {
+    "h": "编译可达性",
+    "d": "在测试前一次性编译可达性集合，该集合在所有任务中复用，无需重复计算"
+   },
+   {
+    "h": "求解新任务",
+    "d": "每个新任务被表示为节点级奖励，通过值迭代求解，无需额外训练或规划"
    }
   ],
   "proof": [
    {
     "h": "TwoRoom",
-    "d": "成功率从85.3%提高到99.3%，非重叠的威尔逊区间表明显著差异"
+    "d": "成功率达到99.3±1.2，比CEM的85.3±2.5高，说明规划效率和稳定性显著提升"
    },
    {
     "h": "I-JEPA/Reacher",
-    "d": "成功率从100.0%提高到10.7%，显著差异"
+    "d": "成功率达100.0%，CEM仅为10.7%，最大提升89.3个百分点，证明其在复杂场景中优势明显"
    },
    {
-    "h": "I-JEPA/Reacher",
-    "d": "成功率从2.5%提高到45.7%，显著差异"
+    "h": "latent-distance trap",
+    "d": "成功从2.5%提升至45.7%，诱饵率从62.3%降至16.7%，表明可达性判断更可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Latent world models in the JEPA family are trained to predict in representation space rather than to reconstruct observations. From reward-free data alone, a frozen encoder and an action-conditioned predictor can therefore forecast how the world evolves under an action. The promise for control is amortization: pretraining is paid once, without rewards, and any downstream goal should then require no further training. In practice, however, only the pretraining is amortized, and the control is still computed at test time by planning. For each new task, a planner encodes the goal and optimizes an action sequence by sampling or by differentiating through the predictor, rolling it out step by step to score each candidate. Such planning carries three structural costs. Nothing computed for one goal carries over to the next, so the full search is repeated for every task. As the predictor is rolled out, its error compounds with depth, keeping the reliable planning horizon short even when the data records a longer path. And because planning never consults what the data can reach, it cannot certify beforehand whether the data supports any path to the goal."

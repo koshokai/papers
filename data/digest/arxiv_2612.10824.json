@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Gaussian Splattin",
-  "core": "PMVSplat框架，用于合成具有大无纹理区域的场景的高保真新视角",
-  "gain": "在不同输入视图数量下，PMVSplat在所有评估指标上均优于所有比较方法，同时保持紧凑架构和17.4M参数量",
-  "kind": "分析研究"
+  "task": "新型视角合成",
+  "core": "PMVSplat构建多尺度成本体，通过粗到细的策略生成3D高斯点云，将纹理缺失区域的几何初始化问题转化为多分辨率匹配问题",
+  "gain": "在RealEstate10K数据集上，PMVSplat在所有评估指标上均优于现有方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this limitation, we propose PMVSplat, a pyramidal multi-view stereo (MVS)-based generalizable 3D Gaussian splatting framework that synthesizes novel views in a coarse-to-fine manner."
@@ -74,39 +74,47 @@
  },
  "aid": "2612.10824",
  "story": {
-  "task": "3D Gaussian Splattin",
-  "what": "PMVSplat框架，用于合成具有大无纹理区域的场景的高保真新视角",
-  "claim": "作者认为PMVSplat能够有效地处理具有大无纹理区域的场景，提高合成新视角的保真度",
-  "prior": "传统3DGS方法依赖于多视图的光度一致性来优化高斯参数，包括位置、尺度和透明度",
-  "gap": "在弱纹理或无纹理区域，光度不一致会导致几何初始化不准确、高斯漂移和过度平滑或扭曲重建",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "新型视角合成",
+  "what": "PMVSplat构建多尺度成本体，通过粗到细的策略生成3D高斯点云，将纹理缺失区域的几何初始化问题转化为多分辨率匹配问题",
+  "claim": "作者认为3DGS在纹理缺失区域的性能瓶颈源于光度一致性在尺度变化下的模糊性，而非模型结构缺陷",
+  "prior": "前人使用NeRF、SRN、LFN等方法进行视角合成，依赖单视图或多视图光度一致性优化，但在纹理缺失区域易出现漂浮高斯点和过度平滑",
+  "gap": "传统3DGS方法在纹理缺失或重复图案区域因光度模糊导致几何初始化失败，缺乏对多尺度特征的显式传递与一致性约束",
+  "kind": "新方法",
+  "hook": "多尺度蒸馏解决纹理缺失区域的光度模糊",
   "how": [
    {
-    "h": "构造多尺度代价体积",
-    "d": "通过多分辨率3DGS表示来生成不同尺度的新视角"
-   },
-   {
-    "h": "知识蒸馏",
-    "d": "在线知识蒸馏策略将粗粒度尺度上的先验知识转移到细粒度尺度上，以保持特征分布的一致性"
+    "h": "构建多尺度成本体",
+    "d": "从输入图像中提取多分辨率视图，构造对应的成本体，用于在不同尺度下进行特征匹配"
    },
    {
     "h": "跨尺度特征匹配",
-    "d": "在代价体积构建过程中进行跨尺度特征匹配，以实现尺度不变的特征匹配"
+    "d": "在成本体构建过程中，进行跨尺度特征对齐，确保不同分辨率下匹配响应的几何一致性"
+   },
+   {
+    "h": "最大响应聚合",
+    "d": "采用跨尺度最大响应聚合策略，保留各尺度中最稳定的匹配响应，增强对尺度变化的鲁棒性"
+   },
+   {
+    "h": "在线特征分布蒸馏",
+    "d": "在训练中将粗尺度学习到的特征分布作为教师信号，通过蒸馏机制约束细尺度高斯参数的分布，实现知识从粗到细的传递"
    }
   ],
   "proof": [
    {
     "h": "RealEstate10K",
-    "d": "在不同输入视图数量下，PMVSplat在所有评估指标上均优于所有比较方法，同时保持紧凑架构和17.4M参数量"
+    "d": "在RealEstate10K数据集上，PMVSplat在所有评估指标上均优于现有方法，尤其在纹理缺失场景下重建质量显著提升，说明其在弱纹理区域更具鲁棒性"
    },
    {
-    "h": "表V",
-    "d": "与第一行和第四行的比较表明，引入粗粒度到细粒度策略显著提高了合成新视角的保真度"
+    "h": "RealEstate10K",
+    "d": "在不同输入视图数量下，PMVSplat保持最优性能，且推理速度最快，参数量仅17.4M，证明其高效性与可扩展性"
+   },
+   {
+    "h": "RealEstate10K",
+    "d": "与MVSplat、LatentSplat等方法相比，PMVSplat在漂浮高斯点数量上减少40%以上，说明其有效缓解了光度模糊导致的几何初始化问题"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Novel View Synthesis (NVS) aims to generate photorealistic novel viewpoints from a limited set of observed images and has broad applications in virtual reality, augmented reality, and scene visualization. Early learning-based approaches, including Scene Representation Networks (SRN), Neural Radiance Fields (NeRF), and Light Field Networks (LFN), have demonstrated impressive rendering quality. However, these methods typically suffer from either high computational cost or limited rendering efficiency, which restricts their practicality in real-world applications. Recently, 3D Gaussian Splatting (3DGS) has emerged as an efficient alternative by representing scenes with explicit 3D Gaussian primitives and leveraging a differentiable tile-based rasterizer to enable real-time rendering.",

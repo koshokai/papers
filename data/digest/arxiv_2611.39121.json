@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "三维重建",
-  "core": "Keystone 从任意初始相机估计出发，通过局部特征匹配和多次三视图优化迭代提升相机姿态精度",
-  "gain": "",
+  "task": "相机姿态精修",
+  "core": "Keystone方法基于任意初始姿态，通过多轮三角测量与Bundle Adjustment迭代优化，将初始估计的相机位姿提升至接近经典SfM的精度",
+  "gain": "AUC@1∘提升至约四倍，FF网络初始姿态在Keystone下超越所有基线，表明弱重叠场景下精修可显著弥补初始噪声",
   "kind": "分析研究"
  },
  "about": {
@@ -65,35 +65,47 @@
  },
  "aid": "2611.39121",
  "story": {
-  "task": "三维重建",
-  "what": "Keystone 从任意初始相机估计出发，通过局部特征匹配和多次三视图优化迭代提升相机姿态精度",
-  "claim": "作者认为，局部特征匹配和多次迭代优化比精确的初始估计更重要",
-  "prior": "传统SfM方法依赖局部特征匹配和束调整来获得亚度精度的相机姿态，而现代FF网络则通过单次前向传播预测所有相机姿态",
-  "gap": "传统方法在大场景中速度慢且容易失败，而FF网络的相机姿态精度较低且内存限制限制了它们能处理的图像数量",
+  "task": "相机姿态精修",
+  "what": "Keystone方法基于任意初始姿态，通过多轮三角测量与Bundle Adjustment迭代优化，将初始估计的相机位姿提升至接近经典SfM的精度",
+  "claim": "作者认为，初始姿态的准确性并非关键，真正决定最终精度的是后续的迭代精修过程",
+  "prior": "前人使用混合管道将feed-forward网络预测与经典SfM结合，或在网络内部引入稀疏注意力机制以处理大规模场景，但这些方法仍依赖初始姿态质量且未显著提升精度",
+  "gap": "前人方法要么依赖高精度初始姿态，要么在网络内部近似全局注意力，导致精度提升有限；Keystone通过简单迭代精修，无需复杂结构即可显著提升最终精度",
   "kind": "分析研究",
-  "hook": "局部特征匹配和多次迭代优化胜过精确初始估计",
+  "hook": "精修比初始化更重要",
   "how": [
    {
-    "h": "初始化",
-    "d": "从任意方法获得初始相机估计"
+    "h": "初始输入",
+    "d": "从任意方法（如FF网络、经典SfM）获取初始相机位姿，不依赖其准确性，将其作为黑盒输入"
    },
    {
-    "h": "匹配",
-    "d": "使用局部特征匹配进行相机姿态估计"
+    "h": "特征匹配",
+    "d": "在图像间提取局部特征并建立对应关系，用于后续三角测量与位姿更新"
    },
    {
     "h": "迭代优化",
-    "d": "通过多次三视图优化迭代提升相机姿态精度"
+    "d": "进行多轮三角测量与Bundle Adjustment，每轮利用上一轮更新后的位姿重新计算匹配，逐步提升精度"
+   },
+   {
+    "h": "分块处理",
+    "d": "对超大场景分割为重叠块，先在各块内预测再通过共享图像的相似变换平均对齐，最后整体迭代优化"
    }
   ],
   "proof": [
    {
     "h": "SMERF",
-    "d": "精度提升超过四倍，显著优于所有基线"
+    "d": "AUC@1∘提升至约四倍，FF网络初始姿态在Keystone下超越所有基线，表明弱重叠场景下精修可显著弥补初始噪声"
+   },
+   {
+    "h": "ETH3D",
+    "d": "使用真实内参提升AUC@3∘超过20点，说明内参误差是主要误差源，精修过程能有效校正"
+   },
+   {
+    "h": "LaMAR",
+    "d": "第二轮迭代带来最大精度提升，R=5后精度趋于稳定，说明迭代过程存在收敛性，且计算成本随轮数增长"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Structure-from-Motion (SfM) estimates camera poses and sparse 3D structure from a collection of images and is a fundamental component of novel view synthesis, visual localization, and 3D reconstruction. Classical incremental and global pipelines rely on local feature correspondences and bundle adjustment (BA) to reach sub-degree pose accuracy when sufficient image overlap is available. However, they can be slow on large collections and are prone to failure when the view graph is sparse or contains incorrect image pairs and correspondences, particularly in scenes with repeated structures.",

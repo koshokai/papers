@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "视频时间同步理解",
-  "core": "区分视频中的屏幕时间与世界时间，解决当前模型无法正确理解时间同步问题",
-  "gain": "在17,724个问题上测试模型，发现九个最近的开源模型在时钟敏感问题上的得分最多为57.9%",
+  "task": "时序错位视频理解",
+  "core": "Dual-Time Representation方法，让模型在回答前先生成事件表，将每个事件在屏幕时间和世界时间上的位置明确标注，从而区分屏幕时间与真实事件顺序",
+  "gain": "在17,724个时序敏感问题上，DTR将准确率从50.7%-57.2%提升至90.9%-92.7%",
   "kind": "分析研究"
  },
  "about": {
@@ -45,35 +45,43 @@
  ],
  "aid": "2612.26095",
  "story": {
-  "task": "视频时间同步理解",
-  "what": "区分视频中的屏幕时间与世界时间，解决当前模型无法正确理解时间同步问题",
-  "claim": "作者认为，视频中的屏幕时间与世界时间是不同的，需要专门的方法来理解",
-  "prior": "前人通常将视频中的屏幕时间视为世界时间，而忽视了世界时间的真实顺序",
-  "gap": "前人模型无法正确回答视频中事件的顺序和时间，尤其是在编辑视频时，如快进、慢放和冷开等情况下",
+  "task": "时序错位视频理解",
+  "what": "Dual-Time Representation方法，让模型在回答前先生成事件表，将每个事件在屏幕时间和世界时间上的位置明确标注，从而区分屏幕时间与真实事件顺序",
+  "claim": "作者认为视频中屏幕时间与世界时间本就分离，当前模型误将屏幕时间当作世界时间，导致对编辑视频中事件顺序的理解出现系统性偏差",
+  "prior": "前人直接基于屏幕事件顺序回答问题，如使用现有视频QA模型对播放顺序进行推理，忽略真实事件发生的时间逻辑",
+  "gap": "前人方法无法识别时序错位现象，模型在慢动作、回放、冷开场等编辑视频中错误依赖屏幕时间，导致无法正确回答依赖真实事件顺序的问题",
   "kind": "分析研究",
-  "hook": "视频中的屏幕时间不是世界时间",
+  "hook": "屏幕时间 ≠ 世界时间",
   "how": [
    {
-    "h": "建立映射",
-    "d": "提出屏幕时间与世界时间之间的映射，用于理解视频中的时间关系"
+    "h": "构建事件表",
+    "d": "模型在推理前生成一个事件表，记录每个事件在屏幕时间与世界时间中的具体位置，确保两个时钟的对应关系被显式建模"
    },
    {
-    "h": "训练模型",
-    "d": "使用Dual-Time Representation (DTR)方法，使模型在推理时写出事件表，将每个事件在屏幕时间和世界时间中的位置记录下来"
+    "h": "训练链式思维",
+    "d": "训练目标是先输出事件表，再给出答案，迫使模型在回答前必须推理并建立屏幕时间与世界时间的映射关系"
    },
    {
-    "h": "构建训练集",
-    "d": "构建TwoclockMix训练集，每段视频与对应的映射一起使用，监督事件表的生成"
+    "h": "配对时钟映射",
+    "d": "训练集TwoclockMix为每段视频配对其屏幕-世界时间映射，监督模型学习如何从视频中推导出正确的时序关系"
    }
   ],
   "proof": [
    {
     "h": "TwoclockBench",
-    "d": "在17,724个问题上测试模型，发现九个最近的开源模型在时钟敏感问题上的得分最多为57.9%，大多数情况下给出的是屏幕时间答案"
+    "d": "在17,724个时序敏感问题上，DTR将准确率从50.7%-57.2%提升至90.9%-92.7%，显著优于仅回答答案的训练方法，说明模型真正掌握了世界时间逻辑"
+   },
+   {
+    "h": "Qwen3-VL-8B",
+    "d": "在三个视频QA基准上，DTR比仅回答答案的方法提升0.3-6.6个百分点，且在时序敏感问题上准确率提升超过50个百分点，证明其对世界时序的推理能力"
+   },
+   {
+    "h": "合成与真实视频",
+    "d": "在真实和合成时序错位视频上，DTR均优于答案-only方法，提升幅度为0.6-3.0和3.1-6.2个百分点，表明其泛化能力不受数据来源影响"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Many videos do not play events in the order they happened: broadcasters replay a goal, creators open with a teaser of a later moment, and incident reviews cut between cameras that recorded simultaneously. Yet many applications need the real chronology of the depicted events, such as event counting in sports analytics, temporal localization in video summarization and retrieval, and cross-camera event ordering in surveillance forensics. Current vision-language models struggle to recover this chronology: they order actions far worse than people and often miss the order of events. As Fig. 1 shows, at least eight of the nine recent open-source models answer according to the order in which events appear on screen, whereas viewers still know what happened in the world and when. This paper shows that screen time is not world time and studies temporally desynchronized video understanding: answering temporal questions about events whose playback order or timing differs from their own.",

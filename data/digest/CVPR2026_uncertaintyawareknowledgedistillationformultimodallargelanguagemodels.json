@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态大规模语言模型知识蒸馏",
-  "core": "适应性平衡数据和教师监督的不确定性感知知识蒸馏框架Beta-KD",
-  "gain": "在VQA基准上，Beta-KD比手动权重和原始无权重基线（CE + KL或CE + KL + FD）表现更好",
+  "task": "多模态视觉问答",
+  "core": "Beta-KD 通过贝叶斯视角建模，将教师指导视为学生激活的吉布斯先验，自适应调节数据与教师监督的权重，实现多通道知识融合",
+  "gain": "Beta-KD在VQA-MS上比手动调权和原始基线提升+1~5%的VQA准确率，说明不确定性权重有效平衡了多目标监督",
   "kind": "新方法"
  },
  "about": {
@@ -58,43 +58,43 @@
  },
  "aid": "2603.21426",
  "story": {
-  "task": "多模态大规模语言模型知识蒸馏",
-  "what": "适应性平衡数据和教师监督的不确定性感知知识蒸馏框架Beta-KD",
-  "claim": "作者认为不确定性感知的平衡机制能有效解决多模态大规模语言模型的知识蒸馏问题",
-  "prior": "早期KD主要关注图像分类任务，使用教师模型的最终层logits指导学生预测",
-  "gap": "多模态大规模语言模型中存在多种监督信号，平衡这些信号具有挑战性",
+  "task": "多模态视觉问答",
+  "what": "Beta-KD 通过贝叶斯视角建模，将教师指导视为学生激活的吉布斯先验，自适应调节数据与教师监督的权重，实现多通道知识融合",
+  "claim": "作者认为教师指导的可靠性应由其不确定性动态决定，而非固定分配，真正的知识转移依赖于对教师输出置信度的建模",
+  "prior": "早期方法使用固定权重或简单组合（如CE+KL）平衡数据与教师监督，如CE+KL+FD在多通道任务中缺乏自适应性",
+  "gap": "前人方法无法根据样本噪声或教师不确定性动态调整监督信号强度，导致监督信号失衡，尤其在多模态任务中各通道梯度不一致",
   "kind": "新方法",
-  "hook": "",
+  "hook": "教师不确定性决定监督权重",
   "how": [
    {
-    "h": "统一贝叶斯视角",
-    "d": "将知识蒸馏视为固定教师模型和参数化学生模型之间的统一贝叶斯问题"
+    "h": "建模教师先验",
+    "d": "将教师模型输出的概率分布视为学生激活的吉布斯先验，通过精度参数beta表征教师指导的可靠性"
    },
    {
-    "h": "教师引导的吉布斯先验",
-    "d": "将教师模型的激活视为学生模型的吉布斯先验"
+    "h": "引入贝叶斯权重",
+    "d": "基于教师输出的不确定性，用beta参数自适应生成权重，使高置信样本更多依赖教师，低置信样本更多依赖数据监督"
    },
    {
-    "h": "不确定性感知权重机制",
-    "d": "提出一种闭形式的不确定性感知权重机制"
+    "h": "融合多目标损失",
+    "d": "支持任意监督目标组合，如交叉熵、KL散度和特征对齐，通过统一框架动态加权，实现多通道协同优化"
    }
   ],
   "proof": [
    {
-    "h": "VQA基准",
-    "d": "在VQA基准上，Beta-KD比手动权重和原始无权重基线（CE + KL或CE + KL + FD）表现更好，平均提升约+1~5%"
+    "h": "VQA-MS",
+    "d": "Beta-KD在VQA-MS上比手动调权和原始基线提升+1~5%的VQA准确率，说明不确定性权重有效平衡了多目标监督"
    },
    {
-    "h": "实例级对比",
-    "d": "实例级Beta-KD比任务级Beta-KD表现更好，平均提升约+2~6%"
+    "h": "VQA-MS",
+    "d": "实例级Beta-KD比任务级提升+2~6%，表明更细粒度的不确定性建模更有利于复杂多模态推理"
    },
    {
-    "h": "Cosine-Probs",
-    "d": "Cosine-Probs在Beta-KD中表现最佳，CE + Cosine-Probs（实例级）达到最高的VQA-Acc（54.9%）和IMG-Acc（67.5%）"
+    "h": "VQA-MS",
+    "d": "Cosine-Probs组合在实例级Beta-KD下达到54.9% VQA-Acc和67.5% IMG-Acc，优于所有KL变体，说明概率空间对齐更鲁棒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in multimodal large language models (MLLMs), such as LLaVA, MiniGPT-4, and Qwen-VL, have demonstrated impressive cross-modal understanding and reasoning capabilities. However, as model scales continue to grow, efficiency and deployability have become major challenges, motivating research toward more compact and efficient MLLMs. Knowledge Distillation (KD) has long served as an effective framework for transferring knowledge from a large, well-trained teacher model to a compact student model, enabling smaller models to achieve comparable performance with substantially reduced computational and memory costs. Early KD studies primarily focused on discriminative tasks such as image classification, where the teacher’s final-layer logits were used to guide the student’s predictions. Later works extended KD to intermediate representations, including feature maps, attention maps, and teacher assistants, aligning multiple layers between the teacher and student.",

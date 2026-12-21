@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "多模态情感分析",
-  "core": "DepthMSA提出了一种框架，支持在不同计算预算下灵活的模态深度，同时在推理时选择最优配置",
-  "gain": "在rho=0.4时，DepthMSA-skip在准确率上优于ADMN（87.23% vs 86.71%）",
+  "core": "DepthMSA通过组合式训练监督所有跨模态深度组合，支持不同模态在不同计算预算下灵活调整编码深度，并在推理时基于FLOPs预算选择最优配置",
+  "gain": "在rho=0.4时，DepthMSA-skip准确率87.23，比ADMN的86.71更高",
   "kind": "新方法"
  },
  "about": {
@@ -71,34 +71,42 @@
  "aid": "2611.27198",
  "story": {
   "task": "多模态情感分析",
-  "what": "DepthMSA提出了一种框架，支持在不同计算预算下灵活的模态深度，同时在推理时选择最优配置",
-  "claim": "作者认为深度计算预算分配对多模态情感分析至关重要",
-  "prior": "前人通常对每个模态进行全深度处理，而DepthMSA发现不同模态需要不同的编码深度",
-  "gap": "前人方法在不同模态深度上的融合存在挑战，DepthMSA通过组合任何时间训练和成本感知深度分配解决了这一问题",
+  "what": "DepthMSA通过组合式训练监督所有跨模态深度组合，支持不同模态在不同计算预算下灵活调整编码深度，并在推理时基于FLOPs预算选择最优配置",
+  "claim": "作者认为模态编码的计算成本与其预测收益之间存在显著不匹配，因此不同模态应被分配不同的编码深度以提升效率",
+  "prior": "前人通常对所有模态执行全深度编码，或通过固定剪枝、模型缩小等方式降低计算量，ADMN则通过训练控制器为每个预算分配层深度，但依赖层数预算且不考虑输入依赖的FLOPs",
+  "gap": "全深度编码浪费计算资源，且独立截断模态编码会导致中间表示难以有效融合；现有方法缺乏对输入依赖FLOPs的动态、灵活的深度分配机制",
   "kind": "新方法",
-  "hook": "灵活计算预算下的多模态深度支持",
+  "hook": "计算成本与预测收益不匹配",
   "how": [
    {
-    "h": "任何时间训练",
-    "d": "监督融合头在所有跨模态深度组合上进行训练，使用单个全深度编码器遍历"
+    "h": "组合式训练",
+    "d": "在单次全深度编码下，监督融合头对所有跨模态深度组合进行联合训练，使不同深度下的表示能被有效融合"
    },
    {
-    "h": "成本感知分配",
-    "d": "在推理时，选择在特定样本计算预算下最低验证校准误差的配置"
+    "h": "预算感知分配",
+    "d": "在推理阶段，基于样本的FLOPs预算和验证校准误差，选择使预测误差最小的模态深度配置，无需为每个预算单独训练"
+   },
+   {
+    "h": "可选跳过机制",
+    "d": "在单独训练的变体中，当某模态的早期退出超出预算时，直接跳过该模态，以进一步降低计算开销"
    }
   ],
   "proof": [
    {
     "h": "CMU-MOSEI",
-    "d": "在rho=0.4时，DepthMSA-skip在准确率上优于ADMN（87.23% vs 86.71%）"
+    "d": "在rho=0.4时，DepthMSA-skip准确率87.23，比ADMN的86.71更高，使用3.2倍更少的GFLOPs（30.3 vs 98.3），且延迟低36%"
+   },
+   {
+    "h": "CMU-MOSEI",
+    "d": "在rho=0.8时，DepthMSA将平均MAE从0.377降至0.360，FLOPs减少16%（46.3 vs 55.2 GFLOPs）"
    },
    {
     "h": "CH-SIMS",
-    "d": "在rho≤0.4时，DepthMSA-skip保持文本编码全深度，跳过音频编码，尽管第一层音频退出超过了这些预算；因此相同的行"
+    "d": "在最紧预算下，移除音频模态虽略微降低部分预算下的准确率，但显著改善了MAE，表明跳过策略在极端计算受限场景下有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal sentiment analysis (MSA) aims to understand human sentiment by integrating linguistic, acoustic, and visual cues. Recent advances increasingly rely on large pretrained encoders, such as RoBERTa, data2vec, HuBERT, and CLIP, to extract rich modality-specific representations before fusion. Despite their different computational costs and predictive roles, these encoders are typically executed to full depth for every input, leading to substantial inference overhead. This raises a fundamental question: how should a limited computational budget be allocated across modalities to best preserve sentiment prediction accuracy?",

@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "热带气旋快速增强预测",
-  "core": "零样本基准来预测热带气旋快速增强",
-  "gain": "PR-AUC 0.344，Brier技能得分0.156",
+  "core": "零样本基准，评估六种通用多模态大语言模型在无任务训练情况下对热带气旋快速增强的预测能力，输入包含历史观测表征和卫星图像",
+  "gain": "所有六种LLM的PR-AUC在0.22至0.34之间，显著高于偶然水平0.11，表明模型具备一定预测能力，但未超越基线",
   "kind": "基准评测"
  },
  "about": {
@@ -88,38 +88,46 @@
  "aid": "2612.08120",
  "story": {
   "task": "热带气旋快速增强预测",
-  "what": "零样本基准来预测热带气旋快速增强",
-  "claim": "作者认为通用多模态LLMs可以预测热带气旋快速增强",
-  "prior": "前人通常使用IBTrACS最佳路径、ERA5环境预测和红外卫星图像来预测快速增强",
-  "gap": "前人认为快速增强难以预测，但通用多模态LLMs在零样本下仍能取得一定预测能力",
+  "what": "零样本基准，评估六种通用多模态大语言模型在无任务训练情况下对热带气旋快速增强的预测能力，输入包含历史观测表征和卫星图像",
+  "claim": "作者认为，快速增强的预测本质上是模式识别而非复杂物理建模，通用大语言模型通过自然语言提示即可捕捉风暴演变规律",
+  "prior": "前人依赖物理模型或传统统计方法，如XGBoost模型基于历史表征数据进行强度预测，但缺乏对非结构化输入的处理能力",
+  "gap": "传统方法依赖特定物理建模，难以泛化；而现有大语言模型虽能处理自然语言提示，但其在真实气象场景中的预测能力是否源于真正理解模式，还是仅靠记忆训练数据，尚不清楚",
   "kind": "基准评测",
-  "hook": "通用LLMs能零样本预测快速增强",
+  "hook": "卫星图像无增益，模型靠记忆而非理解",
   "how": [
    {
-    "h": "历史观测序列",
-    "d": "使用过去六小时的风暴观测数据，每个观测用16个表格特征表示"
+    "h": "构建数据集",
+    "d": "融合IBTrACS最佳路径、ERA5环境变量和GridSat-B1红外卫星图像，形成包含2485个六小时预报案例的多源数据集，覆盖2016–2025年140场风暴"
    },
    {
-    "h": "卫星图像",
-    "d": "加入风暴中心的红外卫星图像，最多到最近八次观测"
+    "h": "设计输入配置",
+    "d": "设置两种输入：仅历史16维表格特征；在表格基础上叠加最近8次风暴中心的红外图像，图像经去名、去时间、去位置处理以防止身份泄露"
    },
    {
-    "h": "风暴身份去除",
-    "d": "移除风暴名称、日期、纬度和经度"
+    "h": "零样本提示",
+    "d": "将历史风暴数据以自然语言形式提示给六种通用多模态LLM，模型无需任务训练直接输出RI预测概率"
+   },
+   {
+    "h": "对比基线",
+    "d": "使用XGBoost模型在相同16维表格特征上训练，作为性能基准进行对比分析"
    }
   ],
   "proof": [
    {
-    "h": "Claude Sonnet 5.5",
-    "d": "PR-AUC 0.344，Brier技能得分0.156"
+    "h": "IBTrACS+ERA5",
+    "d": "所有六种LLM的PR-AUC在0.22至0.34之间，显著高于偶然水平0.11，表明模型具备一定预测能力，但未超越基线"
    },
    {
-    "h": "XGBoost模型",
-    "d": "PR-AUC 0.439，Brier技能得分0.209"
+    "h": "XGBoost基线",
+    "d": "XGBoost在RI进行阶段PR-AUC达0.785，显著优于Sonnet 5.5的0.560，说明传统统计模型在物理规律建模上更有效"
+   },
+   {
+    "h": "卫星图像增强",
+    "d": "加入红外卫星图像后，模型PR-AUC无明显提升，表明图像信息未带来额外预测优势，可能被模型忽略或冗余"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Rapid changes in tropical cyclone (TC) intensity make it harder to forecast storm strength at landfall and the damage it may cause. A storm is said to undergo rapid intensification (RI) when its maximum sustained wind rises by at least 30 kt (about 15 m s-1) in 24 h. Although RI is relatively uncommon, it has significant implications for TC hazards. For example, 83% of Atlantic major hurricanes undergo RI at some point. Intensification rates in the Atlantic increased from 1982 to 2009, and RI shortly before landfall can leave coastal communities with little time to prepare warnings and evacuations. Despite decades of improvement in track forecasting, intensity forecasts improved little until around 2010, and RI remains difficult to predict.",

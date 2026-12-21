@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "立体估计",
-  "core": "TETHER是一种因果插件式精炼器，用于改进冻结的立体估计器",
-  "gain": "所有5个评估立体估计器的平均EPE均有所改善，包括从未用于训练或模型选择的两个立体估计器",
+  "task": "手术立体视觉校正",
+  "core": "TETHER 使用冻结立体估计器的视差和共享运动证据，预测每个像素的混合权重，将修正输出限制在当前估计与运动对齐的记忆之间",
+  "gain": "在所有25个记录×估计器组合中，TETHER 均降低视差EPE，改善Bad3和深度MAE/RMSE",
   "kind": "新方法"
  },
  "about": {
@@ -78,39 +78,39 @@
  },
  "aid": "2612.29012",
  "story": {
-  "task": "立体估计",
-  "what": "TETHER是一种因果插件式精炼器，用于改进冻结的立体估计器",
-  "claim": "作者认为TETHER可以作为一种通用的精炼器，适用于多种冻结的立体估计器",
-  "prior": "现有视频立体方法通过结合时间推理来改进特定的立体估计器",
-  "gap": "前人方法无法保证不同冻结立体估计器之间的几何一致性",
+  "task": "手术立体视觉校正",
+  "what": "TETHER 使用冻结立体估计器的视差和共享运动证据，预测每个像素的混合权重，将修正输出限制在当前估计与运动对齐的记忆之间",
+  "claim": "作者认为真正的稳定性瓶颈在于缺乏跨估计器的通用因果校正，而非时间建模或内部特征利用",
+  "prior": "现有视频立体方法依赖于特定估计器的内部表示，或联合设计的立体与时间模块，或需要未来帧输入",
+  "gap": "前人方法因依赖内部状态或未来帧而难以在不同估计器间迁移，TETHER 通过外部可观察信号实现跨估计器的通用因果校正",
   "kind": "新方法",
-  "hook": "TETHER是一种无需未来帧的实时精炼器",
+  "hook": "一个模型，校正所有估计器",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用共享运动证据和当前估计的对齐记忆来计算像素级混合权重"
+    "h": "输入提取",
+    "d": "从冻结的立体估计器获取当前帧的视差图，同时提取共享运动证据，包括光学流对齐的运动信息"
    },
    {
-    "h": "预测",
-    "d": "将混合权重应用于当前估计和对齐记忆之间的范围"
+    "h": "混合权重预测",
+    "d": "TETHER 基于当前视差和运动证据，预测每个像素的混合权重，该权重用于平衡当前估计与运动对齐的历史记忆"
    },
    {
-    "h": "更新",
-    "d": "共享运动证据对当前估计进行对齐"
+    "h": "输出融合",
+    "d": "将当前估计与运动对齐的记忆按预测权重线性融合，生成最终的修正视差图，输出结果始终在两者之间"
    }
   ],
   "proof": [
    {
-    "h": "开发数据集",
-    "d": "所有5个评估立体估计器的平均EPE均有所改善，包括从未用于训练或模型选择的两个立体估计器"
+    "h": "DRENDS",
+    "d": "在所有25个记录×估计器组合中，TETHER 均降低视差EPE，改善Bad3和深度MAE/RMSE，说明其对不同估计器和场景具有泛化能力"
    },
    {
-    "h": "验证数据集",
-    "d": "在DRENDS上，TETHER在所有25个记录与立体估计器组合中改善了立体估计误差、网格缓存错误和深度指标"
+    "h": "EPE对比",
+    "d": "相比最佳恒定权重混合，TETHER 平均降低EPE 3.69%，且产生更少新坏像素，表明其优于简单时间平均"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reliable online depth is central to robot-assisted minimally invasive surgery, where geometric perception can support navigation, tool–tissue interaction, and scene understanding as the procedure unfolds. Stereo endoscopy can recover this geometry from cameras already available on the surgical platform. Its imagery is nevertheless challenging: weak texture, non-Lambertian tissue, specularities, smoke, deformable anatomy, and tool occlusion can all degrade stereo correspondence. Modern stereo estimators produce increasingly accurate frame-wise disparity, but independent frame processing provides no mechanism requiring successive predictions to remain geometrically coherent.",

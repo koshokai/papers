@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "环境重建",
-  "core": "PanoLess 从反射表面的一侧拍摄的照片中重建周围环境",
-  "gain": "PanoLess在所有场景中均优于所有基线，平均PSNR提高13.69dB，比第二好的方法提高近5dB",
+  "core": "PanoLess 从单侧反射图像中重建环境，利用表面对齐的2D高斯点云和延迟着色技术，恢复每像素法线与反射线索，并融合为神经立方体贴图",
+  "gain": "在新合成基准上，PanoLess平均法线误差为4.95度，比次优方法（MaterialRefGS）低6.69度",
   "kind": "新方法"
  },
  "about": {
@@ -104,38 +104,42 @@
  "aid": "2607.25362",
  "story": {
   "task": "环境重建",
-  "what": "PanoLess 从反射表面的一侧拍摄的照片中重建周围环境",
-  "claim": "作者认为PanoLess能够从不完整的反射观察中准确地重建环境照明",
-  "prior": "前人通常使用全360度覆盖或强监督的方法来处理不完整的视角条件",
-  "gap": "前人方法在不完整视角条件下难以解纠缠几何与照明，PanoLess解决了这一问题",
+  "what": "PanoLess 从单侧反射图像中重建环境，利用表面对齐的2D高斯点云和延迟着色技术，恢复每像素法线与反射线索，并融合为神经立方体贴图",
+  "claim": "作者认为反射表面本质上是环境的宽视角相机，其观测信息可直接用于推断周围光照，无需完整360度视角或强监督",
+  "prior": "现有方法通常需要全360度覆盖或依赖强监督，如MaterialRefGS等反射感知高斯点云方法在不完整视图下表现不稳定",
+  "gap": "前人方法假设完整视角或强监督，难以处理实际中常见的单侧、不完整反射观测，导致几何与光照解耦困难",
   "kind": "新方法",
-  "hook": "从不完整的反射观察中重建环境照明",
+  "hook": "单侧反射即宽视角",
   "how": [
    {
-    "h": "采样",
-    "d": "使用反射表面几何形状采样光线"
+    "h": "表面对齐高斯点云",
+    "d": "将表面对齐的2D高斯点云投射到屏幕空间，生成表面颜色与几何缓冲，用于提取局部法线信息"
    },
    {
-    "h": "渲染",
-    "d": "通过学习的神经立方体评估每个像素的镜面反射"
+    "h": "延迟着色反射计算",
+    "d": "基于学习的神经立方体贴图，对每个像素进行反射路径的显式计算，恢复反射环境的光照信息"
    },
    {
-    "h": "累积",
-    "d": "跟踪环境方向，确定哪些方向由观察支持"
+    "h": "可见性累积",
+    "d": "根据反射表面几何采样的光线路径，生成每像素的可见性图，明确标注哪些环境区域由观测支持"
    }
   ],
   "proof": [
    {
-    "h": "PSNR",
-    "d": "PanoLess在所有场景中均优于所有基线，平均PSNR提高13.69dB，比第二好的方法提高近5dB"
+    "h": "Shiny Partial",
+    "d": "在新合成基准上，PanoLess平均法线误差为4.95度，比次优方法（MaterialRefGS）低6.69度，且90%像素在5度以内，说明法线估计更准确"
    },
    {
-    "h": "LPIPS",
-    "d": "PanoLess在两个场景中达到最低LPIPS，平均LPIPS降低13.69dB"
+    "h": "Mirror",
+    "d": "在镜面场景中提升4.8dB，PSNR和SSIM均优于基线，表明在平面几何下能保持全局法线一致性，解决传统方法失效问题"
+   },
+   {
+    "h": "公开数据集",
+    "d": "在真实反射图像上，PanoLess在LPIPS和L1指标上均优于基线，证明其在真实场景中具有更强的物理一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reflective surfaces such as glass façades, metals, and polished objects offer a unique opportunity to view parts of the environment that the camera itself cannot directly see. Unlike diffuse surfaces, which follow Lambertian assumptions commonly exploited in multi-view reconstruction, specular reflections act as indirect imaging pathways that naturally expand the camera’s field of view without requiring panning or full-panorama capture. However, the appearance of a reflective surface is jointly determined by its geometry and the surrounding illumination, creating an inherent ambiguity: different combinations of surface normals and lighting can reproduce the same observations. In practical scenarios, only one side of a reflective object is typically visible, leading to partial and incomplete reflection cues that encode information about both object shape and the unseen environment. These cues are difficult to interpret reliably, and both classical multi-view stereo and recent neural rendering pipelines struggle to disentangle geometry from illumination under such partial-view conditions.",

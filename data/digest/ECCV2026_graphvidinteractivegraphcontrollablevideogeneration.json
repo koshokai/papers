@@ -70,47 +70,55 @@
   "cap_zh": "GraphVid通过交互图实现可控多对象图像到视频生成。从输入帧开始，GraphVid构建一个表示实体及其交互的场景图。用户可以直接通过与图像的交互来修改这些交互，以指定所需的动力学。编辑后的交互图然后被转换为引导冻结视频扩散主干的条件标记，以生成一个连贯的视频序列。"
  },
  "gist": {
-  "task": "视频生成",
-  "core": "GraphVid提出了一种通过交互场景图实现多对象动态控制的新方法",
-  "gain": "从25.98降低到17.02，改善34.5%",
+  "task": "多对象交互可控视频生成",
+  "core": "GraphVid将用户意图建模为场景中实体的结构化交互图，通过轻量级图到token适配器和LoRA条件化接口，将交互图注入预训练视频扩散模型中，实现了多对象动态的可控生成",
+  "gain": "在结构化交互标注的视频数据集上验证，FID从25.98降至17.02，下降34.5%",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2607.21580",
  "story": {
-  "task": "视频生成",
-  "what": "GraphVid提出了一种通过交互场景图实现多对象动态控制的新方法",
-  "claim": "作者认为，通过结构化的交互图，可以实现灵活且精确的多对象控制",
-  "prior": "前人通常通过轨迹控制来指导视频生成，使用点轨迹、光流、分割掩码或稀疏边界框等信号",
-  "gap": "前人的方法主要将运动视为几何位移，忽略了物体动态的物理原因",
+  "task": "多对象交互可控视频生成",
+  "what": "GraphVid将用户意图建模为场景中实体的结构化交互图，通过轻量级图到token适配器和LoRA条件化接口，将交互图注入预训练视频扩散模型中，实现了多对象动态的可控生成",
+  "claim": "作者认为真正的控制瓶颈在于忽视了物体间语义交互结构，而非单纯的像素运动",
+  "prior": "前人方法如Motion Prompting、Wan-Move、MagicMotion和Motion-I2V依赖轨迹或光流等几何运动信号，将运动视为像素位移，忽略物体间物理交互的语义结构",
+  "gap": "现有方法仅建模物体的几何运动，未捕捉物体间真实的交互关系，导致在复杂场景或遮挡情况下控制模糊、逻辑不一致，难以实现精确的多对象动态控制",
   "kind": "新方法",
-  "hook": "通过结构化交互图实现多对象动态控制",
+  "hook": "交互关系比轨迹更关键",
   "how": [
    {
-    "h": "构建图",
-    "d": "从单张图像构建交互场景图，表示用户意图"
+    "h": "构建交互图",
+    "d": "从输入图像中识别出场景中的物体实体，用户通过交互界面指定实体间的有向交互关系，形成结构化的交互图，每个边携带交互类型和强度信息"
    },
    {
-    "h": "适配器",
-    "d": "使用轻量级图到标记适配器将交互图与预训练视频扩散变换器接口"
+    "h": "图到token适配",
+    "d": "设计轻量级图到token适配器，将交互图中的节点和边信息编码为可嵌入的token序列，作为条件输入注入视频生成模型"
    },
    {
-    "h": "条件化",
-    "d": "通过LoRA条件化模块学习小模块"
+    "h": "边缘感知图推理",
+    "d": "引入Edge-Aware Graph Reasoning模块，基于边属性进行图消息传递，使模型能感知交互关系的动态传播，从而生成符合物理逻辑的多对象运动"
+   },
+   {
+    "h": "LoRA条件化",
+    "d": "在预训练视频扩散模型上使用LoRA微调，仅训练少量参数，保持主干模型的生成能力，同时通过低秩适配实现对交互图的敏感响应"
    }
   ],
   "proof": [
    {
-    "h": "FID",
-    "d": "从25.98降低到17.02，改善34.5%"
+    "h": "GraphVid-Bench",
+    "d": "在结构化交互标注的视频数据集上验证，FID从25.98降至17.02，下降34.5%，FVD从107.89降至99.42，下降7.8%，说明生成视频在分布对齐和视觉真实感上显著提升"
    },
    {
-    "h": "FVD",
-    "d": "从107.89降低到99.42，改善7.8%"
+    "h": "Motion-I2V",
+    "d": "相比Motion-I2V，GraphVid将FID降低39.9%，FVD降低37.6%，PSNR从9.87提升至15.98，SSIM从0.38提升至0.61"
+   },
+   {
+    "h": "WISA",
+    "d": "EPE从4.1降至2.9，降低29.3%，优于WISA，说明生成视频在运动精度上更符合真实轨迹，具备更强的物理一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Image-to-Video (I2V) generation has attracted increasing attention in generative modeling. Given a single image, the goal is to synthesize a temporally coherent video that preserves visual identity while producing realistic motion. This task is inherently challenging since the model must infer plausible temporal dynamics from a single static frame, where motion, interactions, and physical evolution are fundamentally ambiguous. As a result, generating videos that are both temporally consistent and physically plausible remains difficult.",

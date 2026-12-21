@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "开放世界具身 interaction",
-  "core": "Pelican-Sim 2.0 是一个统一的世界模型模拟器，能够预测在导航、自动驾驶、机器人操作和移动操作中的视觉后果",
-  "gain": "SV Score提高5.53-10.53，超越最强基线",
-  "kind": "分析研究"
+  "task": "开放世界具身交互模拟",
+  "core": "Pelican-Sim 2.0 将全局移动与局部操作分解为可组合的视觉动作视频，通过三流扩散变换器建模其耦合效果，实现导航、驾驶、操作等多场景下的统一预测",
+  "gain": "在Core、Policy和Long设置中SV Score均领先",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Pelican-Sim 2.0, a unified world model simulator that predicts the visual consequences of specified actions or instructions across navigation, autonomous driving, robotic manipulation, and mobile manipulation."
@@ -78,43 +78,47 @@
  },
  "aid": "2612.28983",
  "story": {
-  "task": "开放世界具身 interaction",
-  "what": "Pelican-Sim 2.0 是一个统一的世界模型模拟器，能够预测在导航、自动驾驶、机器人操作和移动操作中的视觉后果",
-  "claim": "作者认为，Pelican-Sim 2.0 解决了开放世界环境中控制、学习和场景上下文持久性的难题",
-  "prior": "前人通常通过手动构建场景、创建资产和物理建模来扩展物理仿真器到新环境中",
-  "gap": "前人的做法难以扩展到开放世界环境中的导航、操作和回顾场景等过程，Pelican-Sim 2.0 解决了这些挑战",
-  "kind": "分析研究",
-  "hook": "统一世界模型模拟器支持开放世界具身 interaction",
+  "task": "开放世界具身交互模拟",
+  "what": "Pelican-Sim 2.0 将全局移动与局部操作分解为可组合的视觉动作视频，通过三流扩散变换器建模其耦合效果，实现导航、驾驶、操作等多场景下的统一预测",
+  "claim": "作者认为开放世界中的具身交互本质上是空间与时间上相互耦合的多阶段过程，而非独立任务的简单叠加",
+  "prior": "前人方法多局限于局部操作或单一导航场景，如GE-Sim 2.0仅支持孤立的操作或 navigation，缺乏对跨场景动作耦合的建模能力",
+  "gap": "现有世界模型无法处理移动与操作的相互依赖关系，例如基座位置决定机械臂能否抓取物体，且缺乏对历史场景的长期上下文记忆，导致预测失真",
+  "kind": "新方法",
+  "hook": "动作可组合，记忆有历史",
   "how": [
    {
-    "h": "视频分解",
-    "d": "将全局移动和局部操作分解为可组合的视觉动作视频"
+    "h": "分解动作",
+    "d": "将视觉动作拆分为独立的路径视频和操作视频，分别表示全局移动与局部操作，实现跨任务的可组合控制"
    },
    {
-    "h": "多流扩散Transformer",
-    "d": "使用三流扩散Transformer来建模这些动作的耦合后果"
+    "h": "三流建模",
+    "d": "使用三流扩散变换器（Tri-stream DiT）分别建模路径、操作和其联合视觉后果，捕捉空间与时间上的耦合动态"
    },
    {
-    "h": "三阶段训练",
-    "d": "逐步适应视觉动态、通过跨域多任务学习学习分解控制、通过联合标注的移动操作轨迹来建模耦合效果"
+    "h": "分阶段训练",
+    "d": "采用三阶段训练策略，先适应通用视频动态，再通过多任务监督学习因子化控制，最后联合优化操作与移动的耦合效果"
+   },
+   {
+    "h": "历史记忆",
+    "d": "引入Agentic Keyframe Memory（AKM）模块，从早期视频中检索相关场景与物体，扩展模拟的时序上下文，避免仅依赖最近观测"
    }
   ],
   "proof": [
    {
     "h": "WorldOracle",
-    "d": "SV Score提高5.53-10.53，超越最强基线"
+    "d": "在Core、Policy和Long设置中SV Score均领先，其中在AgiBot G2 Policy上从50.21提升至77.94，表明对物理状态变化的预测更准确"
    },
    {
     "h": "WorldSimProbe",
-    "d": "RMFA提高3.66，超越WEM（Wan2.2）3.02点"
+    "d": "在RoboTwin T2和T3上RMFA指标领先，验证了在复杂移动与操作场景下的行为一致性与可复现性"
    },
    {
-    "h": "TriWorldBench",
-    "d": "87.68的三视一致性排名第一，87.65的任务对齐排名第一"
+    "h": "HTEWorld",
+    "d": "EWMScore达到64.50，优于WEM（Wan2.2）3.02点，且在15/16项指标上领先，说明对多视角一致性与任务对齐的建模更可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Scaling embodied intelligence to open-world environments involves both broad scene diversity and scalable, reproducible experimentation. Real-world interaction offers direct physical realism, yet collecting trajectories and testing policies on hardware is costly, risky, and hard to reproduce. Physics-based simulators provide safe, controllable, and repeatable trials, but extending them to new environments often requires substantial manual scene construction, asset creation, and physics modeling. Built upon video foundation models (NVIDIA et al., 2026b; PAN Team et al., 2026), action-conditioned world models offer a complementary, data-driven alternative. By learning dynamics directly from visual data, they reduce manual engineering while predicting how a scene evolves under different action sequences from the same initial observation. These predicted rollouts help support data generation, model-based planning, and policy evaluation without physical resets.",

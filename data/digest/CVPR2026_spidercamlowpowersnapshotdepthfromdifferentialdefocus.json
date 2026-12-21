@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度从失焦",
-  "core": "SpiderCam是一种基于FPGA的实时深度从失焦相机，能够在52厘米范围内以32.5帧/秒的速度生成480x400像素的稀疏深度图",
-  "gain": "在真实数据上测试，工作范围为0.45-0.97米，精度为0.1米",
+  "task": "snapshot depth from ",
+  "core": "SpiderCam 同时捕获两幅不同焦距图像，通过差分模糊与空间梯度计算，生成稀疏深度图",
+  "gain": "在密集采样深度平面测试中，系统工作范围达到0.45-0.97米，深度误差小于0.1倍真实深度",
   "kind": "新方法"
  },
  "about": {
@@ -82,35 +82,43 @@
  },
  "aid": "2603.17910",
  "story": {
-  "task": "深度从失焦",
-  "what": "SpiderCam是一种基于FPGA的实时深度从失焦相机，能够在52厘米范围内以32.5帧/秒的速度生成480x400像素的稀疏深度图",
-  "claim": "作者认为SpiderCam展示了低功耗深度感知的新方法",
-  "prior": "前人通常使用立体视觉来实现深度感知，但效率较低",
-  "gap": "前人方法在低功耗传感器上遇到挑战，且难以在小型设备上实现深度计算",
+  "task": "snapshot depth from ",
+  "what": "SpiderCam 同时捕获两幅不同焦距图像，通过差分模糊与空间梯度计算，生成稀疏深度图",
+  "claim": "作者认为深度感知的真正瓶颈是系统级功耗，而非算法复杂度，低功耗场景下应关注传感器与图像处理的协同优化",
+  "prior": "前人多采用立体视觉方案，FPGA原型功耗达2-3W，且依赖KITTI、Middlebury等高精度数据集进行评估，忽略真实传感器噪声与系统功耗",
+  "gap": "现有方法未测量真实系统功耗，且在真实场景中忽略传感器噪声、校准误差和小基线影响，导致深度精度高估",
   "kind": "新方法",
-  "hook": "第一款功耗低于1瓦的FPGA深度相机",
+  "hook": "用蜘蛛眼启发，功耗低于1瓦",
   "how": [
    {
-    "h": "图像采集",
-    "d": "使用光束分光器同时捕获两个不同聚焦的图像"
+    "h": "光学设计",
+    "d": "使用分光镜将场景同时投射到两个偏移位置的低功耗传感器上，形成差分模糊信号"
+   },
+   {
+    "h": "差分处理",
+    "d": "提取两幅图像对应像素的亮度差 I_Delta，并计算空间二阶导数 nabla2I，用于深度估计"
    },
    {
     "h": "深度计算",
-    "d": "通过低功耗FPGA上的SystemVerilog实现深度从失焦算法"
+    "d": "通过 I_Delta 与 nabla2I 的比值关系，结合已知焦距差，推导出每个像素的深度值 Z"
    },
    {
-    "h": "数据处理",
-    "d": "对图像进行差分失焦处理，然后计算深度"
+    "h": "后处理",
+    "d": "对输出深度图进行置信度滤波，仅保留测量置信度高于阈值的像素，生成稀疏深度图"
    }
   ],
   "proof": [
    {
-    "h": "KITTI",
-    "d": "在真实数据上测试，工作范围为0.45-0.97米，精度为0.1米"
+    "h": "front-parallel textured",
+    "d": "在密集采样深度平面测试中，系统工作范围达到0.45-0.97米，深度误差小于0.1倍真实深度，证明了在真实场景中具备有效深度感知能力"
+   },
+   {
+    "h": "对比实验",
+    "d": "移除空间变化项后，工作范围下降至0.51-0.82米，说明空间梯度是提升深度精度的关键因素"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Jumping spiders accurately estimate distances using a brain the size of a poppy seed. Their behavior suggests that they use depth from defocus, aided by an eye that captures pairs of differently-defocused images simultaneously across layered retinas. Inspired by their example, depth from differential defocus (DfDD) is a computationally efficient class of depth from defocus (DfD) algorithms that leverages small changes in defocus. While DfDD has been shown to be more efficient than other DfD approaches in terms of floating point operations (FLOPs), it has not previously been demonstrated in a real-world ultra-low-power system.",

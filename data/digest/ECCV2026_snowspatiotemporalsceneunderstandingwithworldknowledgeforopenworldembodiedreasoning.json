@@ -75,47 +75,55 @@
   "cap_zh": "SNOW的高层次管道。该方法将点云聚类，采样代表点，并将其作为点提示用于基于SAM2的分割。生成的STEP令牌形成统一的空间-时间场景图（即4DSG），作为可由VLMs查询的持久4D世界模型。"
  },
  "gist": {
-  "task": "spatio-temporal scen",
-  "core": "SNOW将视觉语言模型的语义先验与点云几何和时间一致性相结合，实现统一的4D场景理解",
-  "gain": "整体准确率为60.1%，显著优于先前方法，特别是Status (+23.5%)",
-  "kind": "分析研究"
+  "task": "4D场景理解",
+  "core": "SNOW融合VLM语义与点云几何，通过STEP编码生成包含语义、几何和时间属性的多模态token，构建4D场景图以支持开放世界具身推理",
+  "gain": "在Status类别上准确率提升23.5%，表明对动态状态（如运动、遮挡）的显式推理能力显著增强",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2512.16461",
  "story": {
-  "task": "spatio-temporal scen",
-  "what": "SNOW将视觉语言模型的语义先验与点云几何和时间一致性相结合，实现统一的4D场景理解",
-  "claim": "作者认为，统一的4D表示能够连接语义抽象与持久的空间和时间基础",
-  "prior": "现有方法要么依赖于图像碎片化的视觉语言模型（VLMs），缺乏空间几何和时间连续性的语义基础；要么依赖于几何感知系统，但语义表达有限且词汇开放性不足",
-  "gap": "前人方法缺乏将语义先验与几何精确性和时间一致性相结合的统一4D表示，导致语义抽象与空间和时间基础的分离",
-  "kind": "分析研究",
-  "hook": "统一4D表示连接语义抽象与空间和时间基础",
+  "task": "4D场景理解",
+  "what": "SNOW融合VLM语义与点云几何，通过STEP编码生成包含语义、几何和时间属性的多模态token，构建4D场景图以支持开放世界具身推理",
+  "claim": "作者认为真正的瓶颈是语义与空间时间结构之间的脱节，而非感知模态本身不足",
+  "prior": "前人使用VLM提供语义但缺乏空间几何定位，或使用几何感知系统但语义表达稀疏，难以实现动态环境中的持续理解",
+  "gap": "现有方法在语义与3D时空结构之间缺乏统一建模，导致开放世界下物体状态推理不准确、时空一致性差",
+  "kind": "新方法",
+  "hook": "语义与几何终于能共舞",
   "how": [
    {
-    "h": "预处理",
-    "d": "同步RGB图像和点云输入，使用HDBSCAN聚类生成对象级提案，引导SAM2分割"
+    "h": "聚类提案",
+    "d": "利用HDBSCAN对连续点云进行聚类，生成物体级候选区域，为后续分割提供空间先验"
    },
    {
-    "h": "编码",
-    "d": "每个分割区域通过STEP编码，产生多模态标记，捕捉局部语义、几何和时间属性"
+    "h": "目标分割",
+    "d": "基于SAM2对聚类区域进行精准分割，结合校准投影将分割结果与点云几何关联，建立局部语义-几何对应"
    },
    {
-    "h": "构建图",
-    "d": "STEP标记累积形成4D场景图（4DSG），对象实体按SLAM后端持久地索引时空"
+    "h": "STEP编码",
+    "d": "为每个分割区域设计Spatio-Temporal Tokenized Patch Encoding，融合局部语义、几何形状和时间信息，生成多模态token"
+   },
+   {
+    "h": "构建4DSG",
+    "d": "将所有STEP token按时间累积，通过SLAM后端进行时空索引，形成可查询的4D场景图，实现持久化时空建模"
    }
   ],
   "proof": [
    {
     "h": "NuScenes-QA",
-    "d": "整体准确率为60.1%，显著优于先前方法，特别是Status (+23.5%)、Count (+4.7%)和Object (+2.9%)"
+    "d": "在Status类别上准确率提升23.5%，表明对动态状态（如运动、遮挡）的显式推理能力显著增强"
    },
    {
     "h": "RoboSpatial-Home",
-    "d": "平均性能为72.29%，显著优于先前方法，特别是Spatial Context (+23.82%)"
+    "d": "在Spatial Context上提升23.82%，在连续点空间建模方面优于所有已有系统，包括显式微调方法"
+   },
+   {
+    "h": "Count和Object",
+    "d": "Count和Object类别分别提升4.7%和2.9%，说明多实体定位和物体身份保持更稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robotic systems operating in unstructured, dynamic environments must reason not only about which objects are present, but also how they are situated in 3D space and how they evolve over time. This requires the integration of open-world semantics with geometrically precise and temporally coherent scene representations. Existing approaches expose a fundamental disconnect: Vision-Language Models (VLMs), relying on tokenized image patches, provide rich semantic priors and general world knowledge, yet their reasoning remains weakly grounded in spatial geometry and temporal continuity. Conversely, geometric perception systems capture structure and motion, but are limited in semantic expressiveness and open-vocabulary flexibility. A unified 4D representation within VLMs is therefore required to connect semantic abstraction with persistent spatial and temporal grounding.",

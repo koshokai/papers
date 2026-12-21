@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像生成",
-  "core": "LLaVA-Reward，一种高效的多模态奖励模型，用于自动评估文本到图像生成",
-  "gain": "在Stable Diffusion v2.1上，LLaVA-Reward比其他文本到图像奖励模型获得更大的性能提升",
+  "task": "文本到图像生成的奖励建模",
+  "core": "LLaVA-Reward利用预训练多模态大语言模型的隐藏状态，直接基于文本-图像对进行偏好建模，将单一文本指令转化为多维度评价",
+  "gain": "在GenEval上对SD v2.1和SDXL的生成结果评估，LLaVA-Reward在‘紫色火车’和‘棕色车辆’等复杂场",
   "kind": "新方法"
  },
  "about": {
@@ -58,43 +58,47 @@
  },
  "aid": "2507.21391",
  "story": {
-  "task": "文本到图像生成",
-  "what": "LLaVA-Reward，一种高效的多模态奖励模型，用于自动评估文本到图像生成",
-  "claim": "作者认为LLaVA-Reward能更高效地评估文本到图像生成的质量",
-  "prior": "现有方法依赖于指令遵循数据进行监督微调，并在分析文本响应时评估生成质量，耗时且难以训练",
-  "gap": "前人方法需要复杂的系统提示来诱导奖励，而LLaVA-Reward直接利用MLLM的隐藏状态进行偏好建模",
+  "task": "文本到图像生成的奖励建模",
+  "what": "LLaVA-Reward利用预训练多模态大语言模型的隐藏状态，直接基于文本-图像对进行偏好建模，将单一文本指令转化为多维度评价",
+  "claim": "作者认为，文本-图像生成的评价核心不在于分析生成文本，而在于捕捉图像与文本之间的深层语义对齐与视觉一致性",
+  "prior": "前人依赖CLIP或BLIP等模型，通过文本-图像相似性或系统提示诱导‘好/坏’标签，仅能评估特定维度如对齐或安全，且易受bag-of-words效应影响",
+  "gap": "传统方法需复杂系统提示和文本响应分析，难以高效建模多视角偏好；且缺乏对视觉-文本深层关联的建模能力，导致评价片面且不鲁棒",
   "kind": "新方法",
-  "hook": "无需复杂提示，直接利用MLLM隐藏状态评估文本到图像生成",
+  "hook": "用视觉隐藏状态替代文本响应，直接评估图像-文本对齐",
   "how": [
    {
-    "h": "输入处理",
-    "d": "直接使用文本-图像对作为输入，利用MLLM的隐藏状态进行偏好建模"
+    "h": "输入对齐",
+    "d": "输入文本-图像对，直接传递至预训练多模态大语言模型，不依赖生成文本或系统提示"
    },
    {
-    "h": "跨模态交互增强",
-    "d": "添加Skip-连接跨注意力模块以增强视觉和文本表示之间的双向交互"
+    "h": "隐藏状态提取",
+    "d": "从MLLM的隐藏状态中提取对应视角的特征表示，用于构建多维度偏好评分"
    },
    {
-    "h": "偏好数据支持",
-    "d": "支持不同类型的偏好数据进行高效微调，包括配对偏好数据和非配对数据"
+    "h": "SkipCA模块引入",
+    "d": "在解码器结构中添加Skip-connection Cross Attention模块，连接早期视觉特征与后期隐藏表示，增强跨层语义交互"
+   },
+   {
+    "h": "多视角适配",
+    "d": "通过LoRA适配器分别训练不同评价维度（如对齐、保真度、安全）的偏好模型，支持配对与非配对数据高效微调"
    }
   ],
   "proof": [
    {
-    "h": "Stable Diffusion v2.",
-    "d": "在Stable Diffusion v2.1上，LLaVA-Reward比其他文本到图像奖励模型获得更大的性能提升"
+    "h": "GenEval",
+    "d": "在GenEval上对SD v2.1和SDXL的生成结果评估，LLaVA-Reward在‘紫色火车’和‘棕色车辆’等复杂场景下实现最优提示对齐，优于CLIPScore等基线方法"
    },
    {
-    "h": "FK steering",
-    "d": "在FK steering下，LLaVA-Reward在“紫色火车”和“棕色自己的”方面与其他奖励模型相比，生成的提示对齐效果最好"
+    "h": "Qwen2.5-VL",
+    "d": "Qwen2.5-VL因更强的视觉编码能力，在安全与保真度评估中比Phi-3.5-vision提升3.1%，说明视觉理解能力直接影响评价质量"
    },
    {
-    "h": "2D GPM损失",
-    "d": "使用2D GPM损失的模型在评估自身时表现更好，如CLIPScore在GenEval上使用Stable Diffusion v2.1时"
+    "h": "GPM损失对比",
+    "d": "2维GPM损失在评价精度上略优于其他损失，提升幅度低于1%，表明损失函数对整体性能影响有限"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reward modeling and preference learning have been crucial components in enhancing the alignment between foundation models and human preferences. By learning from human preference and annotated scores, reward models can guide the training process of foundation models by encouraging generations that better align with human preference, while simultaneously penalizing outputs that deviate from desired behaviors. Recent works have widely explored fine-tuning LLMs as reward models within reinforcement learning from human feedback (RLHF) frameworks or preference optimization.",

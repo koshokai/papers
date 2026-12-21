@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态语言模型量化",
-  "core": "MASQuant框架，解决多模态语言模型量化中的模态平滑不一致和跨模态计算不变性问题",
-  "gain": "均匀平滑导致WER 77.4，MAS平滑后WER 3.8，验证MAS的有效性",
-  "kind": "分析研究"
+  "task": "多模态大语言模型量化",
+  "core": "MASQuant为视觉和文本模态分别学习平滑因子，通过SVD白化将多模态激活差异转化为低秩形式，实现统一量化",
+  "gain": "统一平滑导致WER达77.4，MAS仅3.8，说明模态特定平滑显著缓解了量化错误",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we analyze SmoothQuant as a case study and identify two critical issues: Smoothing Misalignment and Cross-Modal Computational Invariance."
@@ -62,31 +62,39 @@
  },
  "aid": "2603.04800",
  "story": {
-  "task": "多模态语言模型量化",
-  "what": "MASQuant框架，解决多模态语言模型量化中的模态平滑不一致和跨模态计算不变性问题",
-  "claim": "作者认为多模态语言模型量化需要针对不同模态的平滑因子",
-  "prior": "传统方法如通道级平滑仅适用于文本模态，未考虑多模态模型中不同模态的激活差异",
-  "gap": "通道级平滑方法在多模态模型中导致模态间平滑不一致，非主导模态的激活被过度平滑",
-  "kind": "分析研究",
-  "hook": "针对多模态模型的通道级平滑方法需针对不同模态学习平滑因子",
+  "task": "多模态大语言模型量化",
+  "what": "MASQuant为视觉和文本模态分别学习平滑因子，通过SVD白化将多模态激活差异转化为低秩形式，实现统一量化",
+  "claim": "作者认为不同模态激活量级差异导致通道级平滑在多模态模型中出现信号失真，必须为每种模态独立设计平滑策略",
+  "prior": "SmoothQuant在纯文本模型中使用统一通道平滑因子，MBQ和MQuant发现视觉与文本token对量化误差贡献不均，但未解决模态间激活量级差异问题",
+  "gap": "统一通道平滑因子会因视觉模态激活远大于文本模态而主导平滑参数，导致非主导模态信号被过度平滑，引发严重量化误差",
+  "kind": "新方法",
+  "hook": "模态专属平滑，破解激活失配",
   "how": [
    {
-    "h": "MAS",
-    "d": "学习模态特定的平滑因子，防止平滑不一致"
+    "h": "Modality-Aware Smoothing",
+    "d": "为视觉和文本模态分别学习独立的平滑因子，避免单一因子对所有模态的激活分布造成失真"
    },
    {
-    "h": "CMC",
-    "d": "使用奇异值分解白化，将跨模态激活差异转换为低秩形式，实现跨模态统一量化"
+    "h": "Cross-Modal Compensation",
+    "d": "使用SVD白化将多模态激活差异转换为低秩结构，使不同模态的激活差异在量化前被对齐，支持统一权重量化"
    }
   ],
   "proof": [
    {
+    "h": "Qwen2.5-VL/Omni-3B",
+    "d": "有效秩显著降低，验证MAS在多模态模型中提升了激活分布的稳定性"
+   },
+   {
     "h": "LibriSpeech",
-    "d": "均匀平滑导致WER 77.4，MAS平滑后WER 3.8，验证MAS的有效性"
+    "d": "统一平滑导致WER达77.4，MAS仅3.8，说明模态特定平滑显著缓解了量化错误"
+   },
+   {
+    "h": "MMMU",
+    "d": "视觉平滑因子从0.5降至0.1，MMMU从37.8降至30.0，进一步降低导致PPL飙升至33.7，说明过强平滑破坏文本信号"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Post-training quantization (PTQ) has become essential for deploying Large Language Models (LLMs) on resource-constrained devices, and this need is amplified for Multimodal Large Language Models (MLLMs), which demonstrate impressive cross-modal reasoning capabilities. PTQ methods based on computational invariance, particularly channel-wise smoothing, have proven highly effective for text-only LLMs by redistributing activation outliers through channel-level scaling factors. Recent work has also begun recognizing MLLM-specific characteristics—MBQ observes unequal contributions of visual and text tokens to quantization error, while MQuant finds that visual token activations exhibit much higher magnitudes than text tokens. However, the direct application of channel-wise smoothing to MLLMs remains surprisingly underexplored, raising an important question: do these successful channel-wise smoothing PTQ methods transfer seamlessly to the multimodal setting?",

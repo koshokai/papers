@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度完成",
-  "core": "将深度完成问题视为表格回归的方法，无需完成特定训练",
-  "gain": "在500个测量值下，RMSE为0.117m，接近OMNI-DC的0.111m，优于经典回归器（0.168m）",
-  "kind": "分析研究"
+  "task": "深度补全",
+  "core": "将深度补全问题转化为上下文表格回归任务，仅用合成表格训练的通用基础模型，在不更新参数的情况下预测每个像素的深度",
+  "gain": "在NYUv2数据集上，使用500个测量点，RMSE达到0.117m，接近OMNI-DC的0.111m",
+  "kind": "新方法"
  },
  "about": {
   "en": "Depth completion predicts a dense depth map from an image and a few depth measurements, and current zero-shot methods train dedicated networks for it on hundreds of thousands of images."
@@ -79,35 +79,43 @@
  },
  "aid": "2611.38013",
  "story": {
-  "task": "深度完成",
-  "what": "将深度完成问题视为表格回归的方法，无需完成特定训练",
-  "claim": "作者认为深度完成可以被视作表格回归问题，无需深度数据训练",
-  "prior": "传统方法通常需要在大量图像上进行深度完成网络的专门训练",
-  "gap": "现有方法依赖于深度数据进行预测，而TabDepth无需深度数据训练",
-  "kind": "分析研究",
-  "hook": "无需深度数据训练，直接预测深度",
+  "task": "深度补全",
+  "what": "将深度补全问题转化为上下文表格回归任务，仅用合成表格训练的通用基础模型，在不更新参数的情况下预测每个像素的深度",
+  "claim": "作者认为深度补全的本质是基于图像特征的表格回归，无需专门训练即可通过上下文信息准确预测深度",
+  "prior": "前人通过专门训练的零样本网络（如OMNI-DC）学习从稀疏深度测量到稠密深度图的映射，依赖深度数据进行监督训练",
+  "gap": "传统方法需要大量深度数据进行专门训练，导致泛化能力差；本文发现仅用图像特征和位置信息即可完成深度预测，避免了对深度数据的依赖",
+  "kind": "新方法",
+  "hook": "无需训练，仅靠上下文预测深度",
   "how": [
    {
-    "h": "直接",
-    "d": "仅使用像素位置、颜色和自监督DINOv2特征，无需深度数据训练"
+    "h": "建模为表格回归",
+    "d": "将每个像素视为表格的一行，图像特征（如颜色、位置）作为列，稀疏深度测量作为标签，构建一个上下文表格回归问题"
    },
    {
-    "h": "带先验",
-    "d": "使用一个冻结的单目深度网络作为起点，预测修正值"
+    "h": "冻结基础模型",
+    "d": "使用预训练的视觉基础模型（如DINOv2）提取图像特征，所有模型参数冻结，不参与深度补全的训练过程"
+   },
+   {
+    "h": "预测残差或修正",
+    "d": "TabDepth-D仅基于像素位置、颜色和图像特征预测深度；TabDepth-P在基础深度估计上叠加一个修正项，利用冻结的Depth Anything V2输出作为初始值"
    }
   ],
   "proof": [
    {
     "h": "NYUv2",
-    "d": "在500个测量值下，RMSE为0.117m，接近OMNI-DC的0.111m，优于经典回归器（0.168m）"
+    "d": "在NYUv2数据集上，使用500个测量点，RMSE达到0.117m，接近OMNI-DC的0.111m，优于传统回归器的0.168m"
    },
    {
-    "h": "ETH3D",
-    "d": "在固定检查像素上，RMSE减少75%到80%，参考值减少21%"
+    "h": "VOID",
+    "d": "在VOID数据集上，TabDepth-P在所有密度下均优于OMNI-DC，说明其对不同测量密度具有更强适应性"
+   },
+   {
+    "h": "合成场景",
+    "d": "在20个合成模式下，TabDepth在四个未见数据集上均优于OMNI-DC，表明其对场景变化具有良好泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Depth completion predicts a dense depth map from an RGB image and sparse depth measurements, typically from LiDAR or structure-from-motion, and is a core component of autonomous driving, robotics, and 3D reconstruction. Methods trained on a single dataset perform well in-domain but degrade under new sensors, measurement densities, or scene types. Recent zero-shot methods address this by training on large mixtures of datasets and sampling patterns, such as OMNI-DC with 573K training images, or by building on large pretrained monocular depth and diffusion models. In all of them, the mapping from sparse measurements to dense depth is learned from depth data.",

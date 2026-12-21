@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频场景理解",
-  "core": "Think-as-You-See TaYS实现了在观看视频过程中即时推理，而不是等待整个视频完成",
-  "gain": "在视频CoT任务上，TaYS的平均偏差为0.69秒，显著低于Interleaved的1.52秒",
-  "kind": "分析研究"
+  "task": "视频流式推理",
+  "core": "Think-as-You-See 将视频帧逐帧输入，边看边推理，通过时序对齐的推理单元和并行KV缓存，实现推理与视觉输入的动态同步",
+  "gain": "在事件动态分析任务中，TaYS的平均推理延迟为0.69秒，比交错式方法的1.52秒低近60%，说明推理更贴近实时场景",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we propose Think-as-You-See (TaYS), a framework that shifts LVLMs toward a streaming reasoning paradigm, enabling continuous, incremental inference synchronized with the visual stream."
@@ -78,35 +78,43 @@
  },
  "aid": "2603.02872",
  "story": {
-  "task": "视频场景理解",
-  "what": "Think-as-You-See TaYS实现了在观看视频过程中即时推理，而不是等待整个视频完成",
-  "claim": "作者认为传统的批处理推理方式在实时视频理解上存在延迟和不连贯性",
-  "prior": "前人通常采用批处理推理方式，等待整个视频加载完成后再进行推理",
-  "gap": "前人的推理方式在动态场景中容易丢失早期线索，导致推理不连贯和信息不准确",
-  "kind": "分析研究",
-  "hook": "即时推理，实时理解",
+  "task": "视频流式推理",
+  "what": "Think-as-You-See 将视频帧逐帧输入，边看边推理，通过时序对齐的推理单元和并行KV缓存，实现推理与视觉输入的动态同步",
+  "claim": "作者认为视频理解的本质是连续演进的，而非等待全部输入后一次性处理，早期视觉线索的及时响应才是保持上下文一致性的关键",
+  "prior": "前人采用批处理模式，需完整视频输入后才开始推理；部分方法尝试交错式流式推理，但因模型暂停等待生成而无法实现真正并发",
+  "gap": "批处理模式导致推理延迟累积，早期视觉线索被忽略，引发时间漂移和幻觉；交错式流式推理因阻塞机制无法实现流畅、实时的推理演进",
+  "kind": "新方法",
+  "hook": "边看边想，推理随帧流动",
   "how": [
    {
-    "h": "生成CoT",
-    "d": "通过精确的CoT监督，生成逐步推理过程"
+    "h": "时序对齐推理",
+    "d": "每个视频帧触发对应的推理步骤，推理单元与帧时间严格对齐，确保视觉输入与思考过程同步演进"
    },
    {
-    "h": "注意力机制",
-    "d": "使用顺序注意力掩码和位置编码，确保推理顺序"
+    "h": "流式注意力掩码",
+    "d": "通过动态生成的掩码限制推理过程只能访问已到达的帧，强制推理按时间顺序推进，防止越界访问"
    },
    {
-    "h": "并行缓存",
-    "d": "利用并行KV缓存机制，解耦输入编码与推理生成"
+    "h": "并行KV缓存",
+    "d": "输入编码与推理生成解耦，推理阶段使用并行KV缓存，避免因生成等待而中断视觉输入流，实现真正并发"
    }
   ],
   "proof": [
    {
-    "h": "Qwen2.5-VL",
-    "d": "在视频CoT任务上，TaYS的平均偏差为0.69秒，显著低于Interleaved的1.52秒"
+    "h": "Qwen2.5-VL-Event",
+    "d": "在事件动态分析任务中，TaYS的平均推理延迟为0.69秒，比交错式方法的1.52秒低近60%，说明推理更贴近实时场景"
+   },
+   {
+    "h": "Qwen2.5-VL-Causal",
+    "d": "在因果推理任务中，TaYS的归一化胜率高达43.7%，优于批处理（31.4%）和交错式（21.7%），表明其对时序关系的建模更准确"
+   },
+   {
+    "h": "TTFT测试",
+    "d": "在增量热启动设置下，TaYS的解码延迟（TTFT）接近零（≈10^{-6}秒），说明模型响应极快，具备实时推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (LVLMs) have recently achieved remarkable milestones in multimodal reasoning, as demonstrated by state-of-the-art systems such as GPT-4o, Gemini and Qwen-VL. Despite these advancements, a pervasive bottleneck remains: the vast majority of LVLM-based video reasoning systems are anchored to a batch inference paradigm where the model requires the full video to be available offline before processing begins. Under this “wait-and-see” paradigm, both the information density and the computational complexity scale directly with video length, making accurate and coherent interpretation increasingly difficult.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人装配",
-  "core": "Bri4Dge 通过4D点轨迹来编辑世界模型的方法，让机器人能够预测并修正潜在的装配错误",
-  "gain": "平均成功率为47.5%，比基线提高26.7个百分点",
-  "kind": "分析研究"
+  "task": "机器人动作规划",
+  "core": "Bri4Dge模型联合生成未来视频与4D点轨迹，仅从点隐变量解码机器人动作，将几何计划显式化为可编辑的3D轨迹",
+  "gain": "在四个装配任务中，引导式控制将成功率从20.8%提升至47.5%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present a world model that exposes its predicted future as metric 3D point trajectories over time, i.e. 4D points, providing an editable geometric plan."
@@ -83,39 +83,47 @@
  },
  "aid": "2612.19475",
  "story": {
-  "task": "机器人装配",
-  "what": "Bri4Dge 通过4D点轨迹来编辑世界模型的方法，让机器人能够预测并修正潜在的装配错误",
-  "claim": "作者认为，通过编辑几何计划，机器人可以预测并修正潜在的装配错误",
-  "prior": "前人通常通过视频世界模型预测机器人动作的后果，但这些预测难以通过像素直接检查和修正",
-  "gap": "前人的做法难以直接检查和修正预测的后果，需要更复杂的几何接口来编辑和验证预测",
-  "kind": "分析研究",
-  "hook": "通过编辑几何计划，机器人可以预测并修正潜在的装配错误",
+  "task": "机器人动作规划",
+  "what": "Bri4Dge模型联合生成未来视频与4D点轨迹，仅从点隐变量解码机器人动作，将几何计划显式化为可编辑的3D轨迹",
+  "claim": "作者认为视觉真实性的预测无法反映物理交互的成功性，真正的瓶颈是缺乏可测量、可编辑的几何计划",
+  "prior": "前人使用视频世界模型生成视觉预测，通过像素级判断修正动作，如LingBot-VA直接从视频中恢复动作",
+  "gap": "像素预测难以表达物体间精确的几何关系，无法识别如部件错位等具体失败原因，导致修正不精准且不可靠",
+  "kind": "新方法",
+  "hook": "几何计划可编辑，胜过像素修正",
   "how": [
    {
-    "h": "生成视频",
-    "d": "使用预训练的视频扩散变换器生成未来视频"
+    "h": "生成4D点轨迹",
+    "d": "模型基于预训练的视频扩散变换器，同时预测未来视频和场景中观测点的3D轨迹随时间变化，形成4D点序列"
    },
    {
-    "h": "生成点轨迹",
-    "d": "生成3D点轨迹，表示场景点随时间的变化"
+    "h": "解码动作从点隐变量",
+    "d": "机器人动作完全由4D点轨迹的隐变量解码得到，不依赖视频预测结果，建立动作与几何计划的直接联系"
    },
    {
-    "h": "解码动作",
-    "d": "仅从点编码解码机器人动作"
+    "h": "推理代理校验轨迹",
+    "d": "视觉语言代理结合当前观测与预测轨迹，判断是否存在任务失败风险，如部件错位，进而修改关键点位置"
+   },
+   {
+    "h": "再生轨迹与视频",
+    "d": "模型根据编辑后的点轨迹重新生成未来视频和点轨迹，再从新轨迹的隐变量解码出更新的动作指令"
    }
   ],
   "proof": [
    {
     "h": "FurnitureBench",
-    "d": "平均成功率为47.5%，比基线提高26.7个百分点"
+    "d": "在四个装配任务中，引导式控制将成功率从20.8%提升至47.5%，显著优于基线pi_0.5（24.2%）和LingBot-VA（5.0%）"
    },
    {
     "h": "RoboCasa365",
-    "d": "平均成功率为27.4%，比基线提高20.7个百分点"
+    "d": "在复合任务中成功率从7.7%提升至27.4%，且在长任务中提升更明显，说明几何修正对依赖早期步骤的后续动作有关键作用"
+   },
+   {
+    "h": "点重建精度",
+    "d": "在FurnitureBench上达到毫米级重建精度，RoboCasa365平均误差低于4mm，证明点轨迹的几何表达高度准确"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Predicting the consequences of actions allows a robot to reason about its behavior before acting, motivating the use of world models for robotic planning and control. We consider how these predictions can support identifying and correcting impending task failures before execution. In assembly, for example, a small alignment error can cause a part to miss its socket and prevent subsequent steps from succeeding. Inspecting the predicted interaction and revising the plan offers an opportunity to avoid such failures and improve task completion.",

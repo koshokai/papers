@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型投影",
-  "core": "Delta-LLaVA，一种高效的视觉投影方法",
-  "gain": "从62.34提升到62.34，表明对齐设计的有效性",
+  "task": "视觉语言对齐",
+  "core": "Delta-LLaVA 采用低秩Delta投影对多级视觉特征进行紧凑对齐，再通过轻量级Transformer块作为特化层捕捉全局与局部结构，将视觉token数量显著减少",
+  "gain": "在144 tokens下，Delta-LLaVA达到62.34，优于TokenPacker的61.9",
   "kind": "新方法"
  },
  "about": {
@@ -69,35 +69,39 @@
  },
  "aid": "2512.18910",
  "story": {
-  "task": "视觉语言模型投影",
-  "what": "Delta-LLaVA，一种高效的视觉投影方法",
-  "claim": "作者认为，通过先对多级视觉特征进行低秩对齐，再使用轻量级变换器捕捉局部和全局结构，可以显著减少视觉令牌数量",
-  "prior": "传统设计通常采用简单的多层感知器进行直接映射，但这种方法在高分辨率输入上扩展性差，引入了显著冗余",
-  "gap": "传统方法在高分辨率输入上扩展性差，导致视觉处理成为主要瓶颈",
+  "task": "视觉语言对齐",
+  "what": "Delta-LLaVA 采用低秩Delta投影对多级视觉特征进行紧凑对齐，再通过轻量级Transformer块作为特化层捕捉全局与局部结构，将视觉token数量显著减少",
+  "claim": "作者认为视觉对齐的瓶颈并非交互能力，而是冗余的原始token数量，真正的效率提升来自先压缩特征空间再进行精细化交互",
+  "prior": "前人使用简单MLP或线性层直接映射视觉token，保留所有原始视觉token，导致冗余高、计算开销大",
+  "gap": "传统方法在压缩视觉token时牺牲了细节信息，如文本区域、小物体或布局结构，而本文通过先对齐再特化，既保留关键信息又降低token数量",
   "kind": "新方法",
-  "hook": "仅144个令牌实现显著性能提升",
+  "hook": "先对齐再特化，效率翻倍",
   "how": [
    {
-    "h": "对齐",
-    "d": "采用低秩Delta投影将多级视觉特征对齐到紧凑子空间"
+    "h": "低秩对齐",
+    "d": "使用低秩Delta投影将多级视觉特征映射到紧凑子空间，通过秩分解减少冗余，实现高效初始对齐"
    },
    {
-    "h": "专化",
-    "d": "轻量级Transformer块作为专化层，捕捉局部和全局结构"
+    "h": "特化交互",
+    "d": "在对齐后的特征上叠加轻量级Transformer块，捕捉图像中的全局结构与局部细节，实现细粒度语义建模"
    }
   ],
   "proof": [
    {
     "h": "GQA",
-    "d": "从62.34提升到62.34，表明对齐设计的有效性"
+    "d": "在144 tokens下，Delta-LLaVA达到62.34，优于TokenPacker的61.9，说明在中等压缩下保持了高准确率"
    },
    {
-    "h": "SQA",
-    "d": "从68.7提升到68.7，表明对齐设计的有效性"
+    "h": "POPE",
+    "d": "在1 token极端压缩下仍取得最高分，表明模型在极低token下具备强鲁棒性与泛化能力"
+   },
+   {
+    "h": "MME",
+    "d": "在144 tokens下保持1510.7的高分，证明其在多任务场景下仍能维持良好性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large language models have shown strong reasoning and generalization abilities. Recent multimodal models extends these capabilities to the visual domain. As universal interfaces, language models can follow natural language instructions while incorporating visual context. This enables general-purpose assistants that both perceive and reason about the world. Early multimodal systems such as Flamingo Alayrac et al. (2022), and more recent open-source efforts Li et al. (2024b); Team et al. (2024); Touvron et al. (2023), demonstrated that adding vision to pretrained language models greatly broadens the range of tasks they can solve. In most multimodal LLMs, images are converted into patch-based tokens by vision encoders like CLIP Radford et al. (2021). These tokens are projected into the language space and then processed alongside text tokens Liu et al. (2023); Liu et al. (2024a). While effective, this design often produces hundreds of tokens per image. As a result, visual processing becomes a major contributor to inference cost and latency.",

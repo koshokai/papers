@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "立体相机校准参数在线跟踪",
-  "core": "TESO 用于跟踪立体相机对之间的关键矩阵",
-  "gain": "在Y轴上旋转精度为0.12度，显著提高精度，其他轴精度更高",
+  "task": "立体相机本质矩阵在线跟踪",
+  "core": "TESO通过核相关损失函数和自适应随机优化，在线跟踪立体相机对的本质矩阵，将旋转校准漂移精度提升至Y轴0.12度，且无需数据驱动训练",
+  "gain": "Y轴旋转漂移精度达0.12度，X轴和Z轴精度为Y轴的五倍，表明Y轴漂移是主要误差源，验证了对Y轴敏感性的关键作用",
   "kind": "新方法"
  },
  "about": {
@@ -65,39 +65,39 @@
  },
  "aid": "2604.19420",
  "story": {
-  "task": "立体相机校准参数在线跟踪",
-  "what": "TESO 用于跟踪立体相机对之间的关键矩阵",
-  "claim": "作者认为在线优化方法能够有效跟踪关键矩阵，即使在数据变化和信息内容不一致的情况下也能保持稳定",
-  "prior": "前人通常使用离线方法进行校准，依赖于实验室环境下的高精度",
-  "gap": "关键矩阵在时间上会发生缓慢或突然的变化，前人方法无法实时跟踪这些变化",
+  "task": "立体相机本质矩阵在线跟踪",
+  "what": "TESO通过核相关损失函数和自适应随机优化，在线跟踪立体相机对的本质矩阵，将旋转校准漂移精度提升至Y轴0.12度，且无需数据驱动训练",
+  "claim": "作者认为本质矩阵的旋转漂移在Y轴方向最敏感，而前人忽视了这一关键维度的动态变化",
+  "prior": "前人通常采用离线校准方法，依赖大量标注数据训练专用匹配器，或使用固定参数模型进行静态校准",
+  "gap": "前人方法无法实时应对运行中的传感器漂移，且对Y轴旋转漂移缺乏敏感性，导致立体视觉深度一致性严重下降",
   "kind": "新方法",
-  "hook": "在线优化关键矩阵，即使数据变化也能保持高精度",
+  "hook": "Y轴漂移最敏感，却最被忽视",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用初始关键矩阵作为起点"
+    "h": "构建核相关损失",
+    "d": "基于试探匹配对的核相关性设计损失函数，引入不确定性以增强对噪声和误匹配的鲁棒性，避免对单个匹配点过度依赖"
    },
    {
-    "h": "优化",
-    "d": "在线随机优化关键矩阵，使用适应性学习率"
-   },
-   {
-    "h": "更新",
-    "d": "根据新数据更新关键矩阵"
+    "h": "在线随机优化",
+    "d": "在本质矩阵流形上进行自适应随机优化，动态调整学习率，利用小批量数据实现低延迟更新，适应不同场景下的信息变化"
    }
   ],
   "proof": [
    {
     "h": "MAN TruckScenes",
-    "d": "在Y轴上旋转精度为0.12度，显著提高精度，其他轴精度更高"
+    "d": "Y轴旋转漂移精度达0.12度，X轴和Z轴精度为Y轴的五倍，表明Y轴漂移是主要误差源，验证了对Y轴敏感性的关键作用"
    },
    {
     "h": "KITTI",
-    "d": "验证了内参漂移导致的系统性参数误差，优化后旋转精度提高20倍，深度精度提高50倍"
+    "d": "校正参考校准后，Y轴旋转精度提升至0.025度（提升20倍），深度精度提升50倍，说明校准错误是导致系统误差的根本原因"
+   },
+   {
+    "h": "MAN TruckScenes",
+    "d": "深度一致性从2.06提升至0.52，关键点偏移和垂直光流改善明显，但Y轴旋转仍难观测，说明该方向存在固有观测局限"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The integration of heterogeneous sensors is a core architectural principle of modern autonomous systems. Cameras, LiDARs, and radars provide complementary information about the environment, offering different temporal and spatial characteristics. The effectiveness of such multi-sensor fusion – and consequently of all downstream perception tasks – depends critically on accurate geometric registration among sensors, i.e., their relative poses within a common coordinate frame. Even small calibration errors can propagate through the perception pipeline, leading to inconsistent depth estimation, map misalignment, and, ultimately, reduced safety and reliability.",

@@ -46,39 +46,51 @@
   }
  ],
  "gist": {
-  "task": "多模态世界模型修复",
-  "core": "WorldTriage 是一个在推理时对多模态世界模型进行条件信念修复的层",
-  "gain": "在三个独立训练的模型中，冲突风险减少 1.095 nats，未来视频和音频 R@1 分别提高 4.36 和 12.23 ",
-  "kind": "分析研究"
+  "task": "多模态世界模型证据修复",
+  "core": "WorldTriage 在推理阶段对多模态观测进行分类修复，根据证据类型将局部噪声送入时间收缩，将冲突后缀送入最后可信估计器，修复后证据再过滤，无法支持的错误保持原样",
+  "gain": "冲突风险降低1.095 nats，未来视频和音频R@1分别提升4.36和12.23个百分点，表明语义冲突修复有效",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.18338",
  "story": {
-  "task": "多模态世界模型修复",
-  "what": "WorldTriage 是一个在推理时对多模态世界模型进行条件信念修复的层",
-  "claim": "作者认为WorldTriage 能够在测试时修复支持的错误，而保留不支持的错误",
-  "prior": "前人通常通过动态融合或缺失模态的方法来处理不完整的多模态观测",
-  "gap": "前人的方法无法处理模态间冲突、延迟和过时的问题，而 WorldTriage 能够区分是否需要干预以及如何修复",
-  "kind": "分析研究",
-  "hook": "测试时修复支持的错误，保留不支持的错误",
+  "task": "多模态世界模型证据修复",
+  "what": "WorldTriage 在推理阶段对多模态观测进行分类修复，根据证据类型将局部噪声送入时间收缩，将冲突后缀送入最后可信估计器，修复后证据再过滤，无法支持的错误保持原样",
+  "claim": "作者认为，修复必须匹配观测的失败类型，否则会引入错误信息，真正有效的修复是基于证据类型而非盲目修正",
+  "prior": "前人采用动态融合方法降低低质量模态权重，或缺失模态方法恢复或绕过缺失输入，但未解决存在且被污染的观测应如何处理的问题",
+  "gap": "前人方法要么删除污染数据导致信息丢失，要么全生成导致幻觉，保守修正缺乏对失败类型的判断，无法区分噪声与语义冲突，导致修复无效或错误",
+  "kind": "新方法",
+  "hook": "修复必须匹配失败类型",
   "how": [
    {
-    "h": "事件头部",
-    "d": "使用预测先验和创新来路由局部噪声到时间收缩"
+    "h": "事件头判断",
+    "d": "利用预测先验和创新量判断是否为局部噪声，若为噪声则路由至时间收缩模块进行时序压缩"
    },
    {
-    "h": "集合头部",
-    "d": "定位冲突的后缀并路由到信任的最后估计器"
+    "h": "集合头定位",
+    "d": "检测到语义冲突后缀时，定位其位置并路由至最后可信估计器进行修正，确保语义一致性"
+   },
+   {
+    "h": "证据再过滤",
+    "d": "修复后的证据重新过滤，低置信度决策和无效锚点沿身份路径直接传递，不参与后续传播"
    }
   ],
   "proof": [
    {
     "h": "EPIC-KITCHENS-100",
-    "d": "在三个独立训练的模型中，冲突风险减少 1.095 nats，未来视频和音频 R@1 分别提高 4.36 和 12.23 个百分点"
+    "d": "冲突风险降低1.095 nats，未来视频和音频R@1分别提升4.36和12.23个百分点，表明语义冲突修复有效"
+   },
+   {
+    "h": "EPIC-variants",
+    "d": "在后验均值传播模型中，冲突风险提升0.970 nats，所有模型区间为正，说明修复在不同模型结构中均有效"
+   },
+   {
+    "h": "类型交换实验",
+    "d": "更换类型特定估计器导致冲突与联合失败风险转为负值，证明修复匹配失败类型是关键，否则会恶化性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A deployed multimodal world model rarely receives neat, synchronized tuples. Video and audio arrive as irregular events; a sensor can be noisy for one instant, a stream can switch to evidence from the wrong state, and a correct payload can arrive late. Dynamic fusion methods respond by reducing the weight of low-quality modalities (Zhang et al. 2023; Cao et al. 2024). Missing-modality methods instead recover or route around an absent input (Wang, Cui, and Li 2023; Li, Chen, and Han 2025). Both families leave a practical question unresolved: what should happen when an observation is present, corrupted, and still informative?",

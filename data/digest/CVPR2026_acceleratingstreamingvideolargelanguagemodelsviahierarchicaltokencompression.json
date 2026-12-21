@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "STC框架，优化视频理解中的ViT编码和LLM预填充阶段",
-  "gain": "STC-Pruner相比VidCom2提高1.6，展示STC在实时场景中的强大性能",
-  "kind": "分析研究"
+  "task": "视频流大语言模型加速",
+  "core": "Streaming Token Compression（STC）通过STC-Cacher和STC-Pruner两个模块，减少ViT编码冗余计算，并在进入LLM前压缩视觉token序列，将冗余帧特征缓存重用",
+  "gain": "相比VidCom2方法，STC在OVO-Bench上性能提升1.6，说明在视频理解任务中压缩策略有效且不损失关键信息",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose Streaming Token Compression (STC), a plug-and-play hierarchical framework that seamlessly integrates into existing streaming VideoLLMs, optimizing both ViT encoding and LLM pre-filling stages to accelerate processing."
@@ -61,35 +61,39 @@
  },
  "aid": "2512.00891",
  "story": {
-  "task": "视频理解",
-  "what": "STC框架，优化视频理解中的ViT编码和LLM预填充阶段",
-  "claim": "作者认为STC解决了视频理解中的主要瓶颈，显著提高了实时处理性能",
-  "prior": "ViT编码阶段重复计算冗余帧，LLM预填充阶段冗余视觉令牌序列",
-  "gap": "STC解决了冗余计算和冗余令牌序列导致的低效率问题，显著提高了处理速度",
-  "kind": "分析研究",
-  "hook": "STC通过缓存和压缩视觉令牌显著提高实时视频理解性能",
+  "task": "视频流大语言模型加速",
+  "what": "Streaming Token Compression（STC）通过STC-Cacher和STC-Pruner两个模块，减少ViT编码冗余计算，并在进入LLM前压缩视觉token序列，将冗余帧特征缓存重用",
+  "claim": "作者认为视频流理解中的主要瓶颈并非LLM推理，而是ViT编码阶段对连续帧的独立重复处理导致的高计算开销",
+  "prior": "前人采用token压缩或KV缓存压缩方法，在LLM预填充阶段减少token数量或内存占用，但未针对视频流中ViT编码的重复计算问题进行优化",
+  "gap": "现有方法忽略ViT编码阶段因连续帧相似性导致的冗余处理，造成整体延迟过高；STC通过缓存相似帧特征和压缩token序列，直接缓解了编码阶段的计算瓶颈",
+  "kind": "新方法",
+  "hook": "ViT编码才是主瓶颈",
   "how": [
    {
-    "h": "STC-Cacher",
-    "d": "缓存并重用相似帧的特征，减少ViT编码开销"
+    "h": "缓存相似帧",
+    "d": "STC-Cacher对时间上相近的帧提取特征，将重复特征缓存并复用，避免每个帧独立通过ViT编码，降低ViT阶段的重复计算开销"
    },
    {
-    "h": "STC-Pruner",
-    "d": "压缩视觉令牌序列，只保留空间和时间相关性高的令牌"
+    "h": "压缩token序列",
+    "d": "STC-Pruner基于空间和时间相关性，筛选出最显著的视觉token，将原始token序列压缩至25%，减少进入LLM的token数量"
    }
   ],
   "proof": [
    {
     "h": "OVO-Bench",
-    "d": "STC-Pruner相比VidCom2提高1.6，展示STC在实时场景中的强大性能"
+    "d": "相比VidCom2方法，STC在OVO-Bench上性能提升1.6，说明在视频理解任务中压缩策略有效且不损失关键信息"
    },
    {
-    "h": "三个离线长视频理解基准",
-    "d": "STC-Pruner在三个离线长视频理解基准上达到最先进的结果，展示其稳健性能"
+    "h": "StreamingBench",
+    "d": "在StreamingBench上性能提升1.6，验证了STC在真实流式场景下的稳定性和高效性"
+   },
+   {
+    "h": "长视频基准",
+    "d": "STC-Pruner在三个长视频理解基准上达到最优，表明其在不同视频长度和复杂度下均具备鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (VideoLLMs) have demonstrated strong performance across diverse video understanding tasks. Recently, emerging applications such as live sports commentary and augmented reality glasses have created an urgent demand for streaming video understanding (SVU), where models must process incoming video frames continuously and generate responses with minimal latency. However, the computational cost of processing dense visual tokens from multi-frame inputs renders existing VideoLLMs too slow for real-time streaming scenarios, severely limiting their deployment in latency-sensitive applications.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉标记压缩",
-  "core": "EvoComp框架，用于视觉标记压缩，减少标记数量同时保持任务准确性",
-  "gain": "在多个视觉语言基准上，EvoComp在99.3%的准确率下实现了3x标记压缩，并在移动设备上实现了1.6x速度提升",
+  "task": "视觉token压缩",
+  "core": "EvoComp通过语义引导的进化标签策略，选择最信息量大且非冗余的视觉token，将原始token数量减少3倍以上，同时保持任务准确率",
+  "gain": "在VQA-CLS上，EvoComp在3倍压缩下保持99.3%原始准确率，优于基于注意力或相似性的方法",
   "kind": "新方法"
  },
  "about": {
@@ -70,39 +70,43 @@
  },
  "aid": "2604.17087",
  "story": {
-  "task": "视觉标记压缩",
-  "what": "EvoComp框架，用于视觉标记压缩，减少标记数量同时保持任务准确性",
-  "claim": "作者认为视觉标记压缩可以通过进化标注策略实现",
-  "prior": "前人通常通过注意力机制或相似性度量来选择重要标记或去除冗余标记",
-  "gap": "前人方法在冗余标记选择上存在瓶颈，EvoComp通过进化标注策略解决了这一问题",
+  "task": "视觉token压缩",
+  "what": "EvoComp通过语义引导的进化标签策略，选择最信息量大且非冗余的视觉token，将原始token数量减少3倍以上，同时保持任务准确率",
+  "claim": "作者认为视觉token的冗余性本质上是语义层面的，而非位置或相似性决定的，因此应通过模型输出损失直接优化token选择",
+  "prior": "前人依赖注意力分数或相似性度量来筛选token，注意力方法受位置偏置影响且与高效注意力机制不兼容，相似性方法忽略语义重要性",
+  "gap": "传统方法基于注意力或相似性进行token筛选，无法保证语义一致性与任务相关性，且缺乏对模型输出正确性的直接监督",
   "kind": "新方法",
-  "hook": "进化标注策略实现视觉标记压缩",
+  "hook": "用语义进化替代注意力选token",
   "how": [
    {
-    "h": "编码器",
-    "d": "使用轻量级编码器-仅Transformer压缩器，通过联合考虑视觉和文本上下文选择最有信息性和非冗余的视觉标记"
+    "h": "构建视觉token序列",
+    "d": "输入图像经视觉编码器（如CLIP）转换为视觉token序列，每个token代表图像局部区域"
    },
    {
-    "h": "进化标注",
-    "d": "设计进化标注策略，搜索最小化MLLM输出损失的标记子集，同时通过词汇组策略保持语义多样性"
+    "h": "设计进化标签策略",
+    "d": "使用进化算法搜索二值掩码，使保留的token集合最小化MLLM输出损失，并通过词汇组策略确保保留token在语义上具有多样性"
    },
    {
-    "h": "损失函数",
-    "d": "结合GHM损失来缓解类别和难度不平衡，以及余弦相似性正则化来鼓励保留和丢弃标记之间的语义分离"
+    "h": "训练压缩器模型",
+    "d": "采用GHM损失缓解类别与难度不平衡，结合余弦相似度正则化，促使保留token与被丢弃token在语义上分离"
    }
   ],
   "proof": [
    {
-    "h": "Vision-LM",
-    "d": "在多个视觉语言基准上，EvoComp在99.3%的准确率下实现了3x标记压缩，并在移动设备上实现了1.6x速度提升"
+    "h": "VQA-CLS",
+    "d": "在VQA-CLS上，EvoComp在3倍压缩下保持99.3%原始准确率，优于基于注意力或相似性的方法"
    },
    {
-    "h": "FlashAttention",
-    "d": "与基于注意力的方法相比，EvoComp在FlashAttention等高效注意力操作下仍保持性能"
+    "h": "MME",
+    "d": "在MME基准上，EvoComp比DART（l=0）准确率提升明显，表明其在多任务场景下更有效"
+   },
+   {
+    "h": "Mobile-LLM",
+    "d": "在移动设备上，EvoComp实现1.6倍推理速度提升，验证了其在资源受限环境下的高效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) have progressed impressively in vision-language understanding tasks. They demonstrate strong capabilities in high-resolution image interpretation, multi-image reasoning, and even video-based comprehension. However, these advances come with substantial computational burdens, as such tasks introduce a large number of visual tokens, often hundreds or thousands per input. As a result, the inference cost of MLLMs scales dramatically in terms of memory consumption and latency, especially due to the quadratic complexity of transformer-based attention mechanisms. This bottleneck becomes particularly severe in resource-constrained environments such as edge devices or mobile platforms. Therefore, efficient inference for MLLMs remains a critical challenge for real-world deployment.",

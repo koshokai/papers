@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "视频语言模型剪枝",
-  "core": "ASA-Prune框架，联合优化帧采样和令牌分配",
-  "gain": "仅保留10%令牌时，ASA-Prune达到100.6%的平均精度，而原始模型仅消耗14.3%的FLOPs",
+  "task": "视频LLM推理优化",
+  "core": "ASA-Prune根据查询与帧的亲和力动态采样关键帧，并按亲和力分配token预算，将冗余帧和低相关帧过滤掉，从而减少编码和token数量",
+  "gain": "在10% token保留下，准确率达100.6%原模型水平，FLOPs仅占14.3%",
   "kind": "新方法"
  },
  "about": {
@@ -62,31 +62,43 @@
  },
  "aid": "2612.25709",
  "story": {
-  "task": "视频语言模型剪枝",
-  "what": "ASA-Prune框架，联合优化帧采样和令牌分配",
-  "claim": "作者认为ASA-Prune能显著提升视频语言模型的效率",
-  "prior": "现有方法通常采用均匀帧采样和全局令牌修剪",
-  "gap": "现有方法忽视了查询相关性和帧级信息，导致精度-效率折衷",
+  "task": "视频LLM推理优化",
+  "what": "ASA-Prune根据查询与帧的亲和力动态采样关键帧，并按亲和力分配token预算，将冗余帧和低相关帧过滤掉，从而减少编码和token数量",
+  "claim": "作者认为视频查询与帧的相关性应被联合优化，而非独立进行帧采样和token剪枝",
+  "prior": "现有方法采用固定数量均匀采样帧，再对所有帧编码后的token进行全局剪枝，忽略查询相关性和帧间冗余",
+  "gap": "均匀采样导致大量无关帧被编码，浪费计算资源；前人未将帧选择与token分配联合优化，无法实现高效准确的推理",
   "kind": "新方法",
-  "hook": "动态帧采样和令牌分配显著提升视频语言模型效率",
+  "hook": "帧选与剪枝联合优化",
   "how": [
    {
-    "h": "帧采样",
-    "d": "动态选择具有高查询帧相关性的帧，直到累计查询帧相关性达到预设阈值"
+    "h": "QAFS",
+    "d": "根据查询与每个帧的亲和力逐步采样，直到累计亲和力达到预设阈值，过滤掉与查询无关的冗余帧"
    },
    {
-    "h": "令牌分配",
-    "d": "使用动态规划计算帧级别的令牌预算，根据查询帧相关性分配高或低预算"
+    "h": "QTBA",
+    "d": "将token分配建模为动态规划问题，根据帧与查询的亲和力分配预算，高亲和力帧获得更多token，低亲和力帧获得更少"
+   },
+   {
+    "h": "帧内剪枝",
+    "d": "在每个被选中的帧内，依据分配的token预算独立执行token剪枝，保留关键视觉信息"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-OneVision-7B",
-    "d": "仅保留10%令牌时，ASA-Prune达到100.6%的平均精度，而原始模型仅消耗14.3%的FLOPs，显著减少TTFT"
+    "d": "在10% token保留下，准确率达100.6%原模型水平，FLOPs仅占14.3%，TTFT从2192.8ms降至610.7ms，提速3.6倍"
+   },
+   {
+    "h": "EarlyTom",
+    "d": "QAFS将视觉编码延迟从2192.8ms降至353.3ms，比EarlyTom在编码前处理所有帧更高效，显著降低预编码开销"
+   },
+   {
+    "h": "多基准平均分",
+    "d": "在五个基准上平均得分最高，TTFT始终最低，表明其在准确率与效率之间取得最优平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (Video LLMs) extend multimodal reasoning from static images to temporally structured videos, supporting question answering about actions, events, and long-range dependencies. Specifically, a Video LLM samples frames from a video, encodes each frame into visual tokens, and concatenates these tokens to form the visual context for the large language model. However, their practical deployment is hindered by substantial computational inefficiency. For videos containing a large number of frames, the vision encoder encodes every sampled frame into visual tokens, incurring considerable computational cost and latency. Moreover, the visual tokens produced by all encoded frames form a long visual context for the large language model, significantly increasing prefill latency.",

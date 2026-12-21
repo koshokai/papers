@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "三维室内深度重建",
-  "core": "新的深度重建方法，能够在传感器范围外恢复深度信息",
-  "gain": "在640x480分辨率下，Ours达到0.062 AbsRel，比最强对手LingBot-Depth低47.2%",
-  "kind": "分析研究"
+  "task": "深度超范围外推",
+  "core": "基于边界参考几何传输的方法，将传感器截断范围作为坐标原点，利用空间对齐的Transformer传输近场比值和平面至远场，实现远距离深度恢复",
+  "gain": "在5米截断范围下，于640x480分辨率上达到0.062的out-of-range AbsRel",
+  "kind": "新方法"
  },
  "about": {
   "en": "Mobile active depth sensors return no measurements beyond a maximum range of about 5 m."
@@ -66,39 +66,43 @@
  },
  "aid": "2612.00730",
  "story": {
-  "task": "三维室内深度重建",
-  "what": "新的深度重建方法，能够在传感器范围外恢复深度信息",
-  "claim": "作者认为深度重建在传感器范围外的性能优于现有方法",
-  "prior": "现有方法假设深度锚点分布在场景深度范围内，通过插值恢复深度",
-  "gap": "现有方法在传感器范围外的深度估计存在严重偏差，无法准确恢复远处的深度信息",
-  "kind": "分析研究",
-  "hook": "范围受限深度重建超越传感器范围",
+  "task": "深度超范围外推",
+  "what": "基于边界参考几何传输的方法，将传感器截断范围作为坐标原点，利用空间对齐的Transformer传输近场比值和平面至远场，实现远距离深度恢复",
+  "claim": "作者认为深度测量的物理边界z≥R应被显式建模，而非通过近场插值或全局拟合来约束远场深度",
+  "prior": "现有方法如LingBot-Depth、OASIS-DC、PriorDA和KNN依赖近场深度插值或全局结构对齐，假设观测点分布于整个场景深度范围，忽略远场的物理边界约束",
+  "gap": "前人方法因未显式建模z≥R的物理边界，导致远场深度系统性低估，且无法约束深度依赖的单目漂移，从而在远场区域产生严重偏差",
+  "kind": "新方法",
+  "hook": "以边界为原点，深度才真正对齐",
   "how": [
    {
-    "h": "边界参照",
-    "d": "将深度信息限制在传感器范围内的像素上，其余像素视为缺失"
+    "h": "建立边界参考坐标系",
+    "d": "以传感器最大感知范围R为原点，构建边界参考坐标系，其中所有深度值满足z≥R的远场区域由缺失测量直接定义，近场深度z≤R作为参考输入"
    },
    {
-    "h": "几何运输",
-    "d": "使用Transformer将近处的深度比例和平面信息运输到远处"
+    "h": "确定传感器覆盖量分布",
+    "d": "通过统计返回测量的传感器单元比例，确定单目结构中对应于z=R的结构分位数，实现结构与测量的对齐"
    },
    {
-    "h": "全局校准",
-    "d": "通过传感器细胞中测量值的比例来校准全局尺度"
+    "h": "逆深度空间传输",
+    "d": "使用空间对齐的Transformer将近场的深度比值和平面信息以逆深度形式迁移至远场区域，保持几何一致性"
    }
   ],
   "proof": [
    {
-    "h": "AbsRel",
-    "d": "在640x480分辨率下，Ours达到0.062 AbsRel，比最强对手LingBot-Depth低47.2%"
+    "h": "7栋多房间建筑",
+    "d": "在5米截断范围下，于640x480分辨率上达到0.062的out-of-range AbsRel，比最强基线LingBot-Depth（0.118）低47.2%"
    },
    {
-    "h": "AbsRel",
-    "d": "在480x640分辨率下，Ours达到0.062 AbsRel，比OASIS-DC低58.4%"
+    "h": "分位数分布实验",
+    "d": "在不同参考像素比例的10个分位区间中，方法误差稳定，表明其对远场结构的建模与传感器覆盖分布高度一致"
+   },
+   {
+    "h": "基线对比",
+    "d": "LingBot-Depth和OASIS-DC在密集网格下误差下降，但PriorDA和KNN反而恶化，说明边界建模是关键，而非单纯依赖数据密度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Three-dimensional indoor capture is shifting from terrestrial laser scanners to commodity smartphones. Commercial systems such as Niantic Scaniverse, NVIDIA Omniverse NuRec, SpAItial Echo-3, and Metaroom now support mobile scene capture, alongside recent research pipelines for smartphone-based Gaussian splatting and meshing, embodied simulation and digital twins, and automated Scan-to-BIM workflows (ISARC Scan-to-BIM, 2026; Agent2BIM, 2026). Across these applications, downstream layout estimation, physical simulation, and building information modeling require geometry in meters rather than up-to-scale reconstructions; in mechanical and architectural modeling, for instance, removing metric depth evidence drops component recovery from 75–93% to 11–43%.",

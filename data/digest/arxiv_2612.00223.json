@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多视图注意",
-  "core": "新的旋转频率设计，用于更好地编码跨视图的连续位置",
-  "gain": "从26.69 dB提高到26.78 dB，PSNR提高0.09 dB",
-  "kind": "分析研究"
+  "task": "多视角注意力中的旋转频率设计",
+  "core": "结合粗频和细频的旋转频率设计，将连续跨视角位置编码更准确地表达，不改变模型架构",
+  "gain": "PSNR从26.69提升至26.78 dB，SSIM和LPIPS均改善，尤其在薄结构和边缘位置表现更优",
+  "kind": "新方法"
  },
  "about": {
   "en": "We investigate whether frequency choices suited to the patch grid remain appropriate for these continuous positions."
@@ -66,27 +66,43 @@
  },
  "aid": "2612.00223",
  "story": {
-  "task": "多视图注意",
-  "what": "新的旋转频率设计，用于更好地编码跨视图的连续位置",
-  "claim": "作者认为旋转频率的选择取决于注意力使用的位移以及信息在视图间传输的方式",
-  "prior": "标准2D图像网格上的旋转频率",
-  "gap": "在连续位移上，标准旋转频率会导致不同的旋转模式",
-  "kind": "分析研究",
-  "hook": "旋转频率选择取决于连续位移",
+  "task": "多视角注意力中的旋转频率设计",
+  "what": "结合粗频和细频的旋转频率设计，将连续跨视角位置编码更准确地表达，不改变模型架构",
+  "claim": "作者认为跨视角投影产生的连续位置与二维网格上的整数偏移本质不同，频率选择应适应这种连续性而非沿用图像网格的默认设置",
+  "prior": "前人使用标准2D图像旋转位置编码（RoPE）的频率设置，将跨视角投影的连续位置直接映射到网格偏移上，忽略其非整数特性",
+  "gap": "二维网格上的频率选择会掩盖跨视角投影中连续位置的细微差异，导致对真实几何关系的编码不准确，从而影响深度估计和新视图合成",
+  "kind": "新方法",
+  "hook": "连续位置暴露了网格隐藏的差异",
   "how": [
    {
-    "h": "频率设计",
-    "d": "结合粗频率和细频率"
+    "h": "分析偏移特性",
+    "d": "对比二维网格中整数倍像素偏移与跨视角投影中非整数位置之间的差异，指出网格频率无法捕捉连续位置的细微变化"
+   },
+   {
+    "h": "设计复合频率",
+    "d": "引入粗频用于编码大尺度位置关系，细频用于捕捉小尺度连续偏移，使旋转编码在不同尺度上更贴合实际几何投影"
+   },
+   {
+    "h": "验证位置敏感性",
+    "d": "在跨视角投影中，细频旋转对非整数位置的敏感性显著高于网格频率，从而提升对边缘和薄结构的建模能力"
    }
   ],
   "proof": [
    {
     "h": "WorldRoPE",
-    "d": "从26.69 dB提高到26.78 dB，PSNR提高0.09 dB"
+    "d": "PSNR从26.69提升至26.78 dB，SSIM和LPIPS均改善，尤其在薄结构和边缘位置表现更优，说明连续位置编码增强了细节还原能力"
+   },
+   {
+    "h": "RayRoPE",
+    "d": "平均PSNR提升0.13 dB，所有种子下SSIM更高、LPIPS更低，表明细频旋转有效提升了特征对齐精度"
+   },
+   {
+    "h": "URoPE",
+    "d": "PSNR仅提升0.01 dB，变化微小，说明其固定深度设置限制了对细频位置变化的利用，验证了位置精度依赖性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-view attention combines observations from different cameras for tasks such as depth estimation and novel view synthesis. A central challenge is to relate image patches across views: since each image has its own coordinate system, patch coordinates alone do not describe their geometric relationships across cameras. Camera-aware positional encodings introduce camera geometry into attention, allowing interactions between patches to depend on both their visual content and their spatial relationships.",

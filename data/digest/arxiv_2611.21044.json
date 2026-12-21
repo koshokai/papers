@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D人体姿态估计",
-  "core": "Body of Evidence (BoE)，一种多视角3D人体姿态估计方法，同时预测每个相机的关节深度和2D位置",
-  "gain": "在多相机设置下，BoE在AP25和mAP上均达到最高值，比MVGFormer和MV-SSM分别提高1.4和0.6点",
-  "kind": "分析研究"
+  "core": "Body of Evidence预测每相机的2D关节位置和深度，结合已重建的3D几何结构进行深度预测，并通过可学习的深度感知三角化实现单相机下关节重建",
+  "gain": "在CMU Panoptic上AP25达到93.7，优于MVGFormer和MV-SSM",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Body of Evidence (BoE), a multi-view 3D human pose estimator that predicts per-camera joint depths alongside 2D joint locations."
@@ -88,34 +88,42 @@
  "aid": "2611.21044",
  "story": {
   "task": "3D人体姿态估计",
-  "what": "Body of Evidence (BoE)，一种多视角3D人体姿态估计方法，同时预测每个相机的关节深度和2D位置",
-  "claim": "作者认为，单个相机中的关节深度预测具有不确定性，需要通过几何条件深度预测来解决",
-  "prior": "传统方法将任务分解为单目2D姿态估计、跨视图关联和几何三角化，但单目深度预测存在不确定性",
-  "gap": "单个相机中的关节深度预测存在不确定性，导致三角化条件不良，影响重建精度",
-  "kind": "分析研究",
-  "hook": "单相机下，BoE通过几何条件深度预测解决单目深度不确定性问题",
+  "what": "Body of Evidence预测每相机的2D关节位置和深度，结合已重建的3D几何结构进行深度预测，并通过可学习的深度感知三角化实现单相机下关节重建",
+  "claim": "作者认为单相机观测下的深度不确定性本质上是几何约束的缺失，而非数据不足",
+  "prior": "前人如MVGFormer和MV-SSM依赖多视角三角化，要求至少两个视角观测同一关节以确定深度",
+  "gap": "传统三角化在单视角观测下无法确定深度，导致严重遮挡或稀疏相机配置下重建失败；本文通过引入深度先验和可学习三角化解决了这一根本性瓶颈",
+  "kind": "新方法",
+  "hook": "单相机也能重建3D姿态",
   "how": [
    {
-    "h": "深度条件预测",
-    "d": "结合图像特征和先前重建的3D人体几何作为深度线索，减少单目深度不确定性"
+    "h": "几何条件深度预测",
+    "d": "利用已重建的3D人体几何结构作为上下文线索，对单视角观测的关节进行条件深度预测，降低单视图深度的不确定性"
    },
    {
-    "h": "深度三角化",
-    "d": "将预测的深度纳入几何重建中，即使单个相机提供贡献，也能实现重建，同时保留多视图时几何三角化的优点"
+    "h": "深度感知三角化（LDAT）",
+    "d": "将预测的深度作为约束项嵌入可微代数三角化过程，使单相机观测也能参与重建，同时在多视角下保留几何三角化的稳定性"
    },
    {
     "h": "迭代优化",
-    "d": "重建的3D姿态引导后续深度预测，使深度估计和3D几何逐步优化"
+    "d": "3D姿态和深度估计在每轮迭代中相互更新，前一轮的3D姿态指导深度预测，深度预测又优化下一轮的三角化结果，形成闭环"
    }
   ],
   "proof": [
    {
     "h": "CMU Panoptic",
-    "d": "在多相机设置下，BoE在AP25和mAP上均达到最高值，比MVGFormer和MV-SSM分别提高1.4和0.6点"
+    "d": "在CMU Panoptic上AP25达到93.7，优于MVGFormer和MV-SSM，证明在复杂场景下对多视角和单视角观测的鲁棒性"
+   },
+   {
+    "h": "CMU0(3)",
+    "d": "在三相机设置中AP25提升10.6点，显著优于MV-SSM，说明在稀疏相机覆盖下具有更强的泛化能力"
+   },
+   {
+    "h": "CMU2",
+    "d": "AP25从74.6提升至82.0，表明在极端遮挡场景下重建精度显著提高，验证了深度先验的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Estimating 3D human pose from multiple cameras is fundamental to applications such as sports analysis, robotics, surveillance, and industrial monitoring. Traditional approaches decompose the task into monocular 2D pose estimation, cross-view association, and geometric triangulation. However, errors in early stages propagate to subsequent ones, particularly under severe occlusion or sparse camera coverage, where 2D joint detections may be unreliable and triangulation becomes poorly conditioned. End-to-end methods instead learn to predict 3D poses directly from multi-view image features, improving robustness to occlusions but often exhibiting limited generalization to unseen camera configurations.",

@@ -8,9 +8,9 @@
  "at": "2026-12-18",
  "gist": {
   "task": "3D胸CT多标签诊断",
-  "core": "基于固定医学文本先验的局部-全局视觉特征融合框架，用于从有限标注数据中高效诊断3D胸CT",
-  "gain": "在2%标注数据下，Macro-AUC提高0.7206，mAP提高0.3792，验证调优Macro-F1提高0.4217",
-  "kind": "分析研究"
+  "core": "Local-Global Concept MIL框架基于冻结的BiomedCLIP，使用固定医学概念提示查询所有切片的14x14空间补丁，融合局部概念表示与切片级全局先验，实现标签高效诊断",
+  "gain": "在2%标注下Macro-AUC达0.7206，5%时达0.7381，mAP分别达0.3792和0.4041",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Local–Global Concept MIL, a fixed medical text prior-guided local–global visual feature fusion framework built upon a frozen biomedical VLM (BiomedCLIP)."
@@ -61,34 +61,42 @@
  "aid": "2612.28089",
  "story": {
   "task": "3D胸CT多标签诊断",
-  "what": "基于固定医学文本先验的局部-全局视觉特征融合框架，用于从有限标注数据中高效诊断3D胸CT",
-  "claim": "作者认为通过固定概念提示，可以有效融合局部概念表示和全局先验，显著提升多标签诊断性能",
-  "prior": "现有方法要么过度拟合背景解剖结构，要么忽略小病灶",
-  "gap": "现有方法在稀疏标注数据下表现不佳，无法有效识别小病灶",
-  "kind": "分析研究",
-  "hook": "",
+  "what": "Local-Global Concept MIL框架基于冻结的BiomedCLIP，使用固定医学概念提示查询所有切片的14x14空间补丁，融合局部概念表示与切片级全局先验，实现标签高效诊断",
+  "claim": "作者认为在标注稀缺条件下，真正需要的是从医学语义中提取的局部概念信息，而非依赖整体图像特征或随机池化来完成多实例学习",
+  "prior": "前人采用纯视觉MIL方法（如ABMIL、Transformer-based MIL、DSMIL）或VLM适配器（如CLIP-Adapter）对切片进行聚合，但这些方法在标注少时易过拟合或模糊小病灶",
+  "gap": "纯视觉MIL在标签稀疏时因罕见病灶仅出现在少数切片中而过拟合，VLM适配器因池化整个切片[CLS]嵌入而丢失局部病变细节，缺乏对医学语义的显式建模",
+  "kind": "新方法",
+  "hook": "局部语义比全局特征更关键",
   "how": [
    {
-    "h": "概念查询",
-    "d": "使用固定类别的正负概念提示，跨所有体积切片查询14x14空间切片令牌"
+    "h": "采样切片",
+    "d": "从3D CT体积中均匀采样S个轴向切片（CT-RATE为48，COVID-CT和STOIC2021为32），每个切片缩放至224×224后输入冻结的BiomedCLIP视觉编码器"
    },
    {
-    "h": "特征融合",
-    "d": "融合局部概念表示和切片级全局先验"
+    "h": "提取局部概念",
+    "d": "对每个切片的14x14空间补丁进行医学概念提示查询，获取局部概念表示和对比得分，保留小病灶的语义细节"
    },
    {
-    "h": "零初始化残差",
-    "d": "使用零初始化的视觉残差"
+    "h": "融合全局先验",
+    "d": "将切片级全局先验与零初始化的视觉残差结合，形成局部-全局联合表示，增强对多尺度异常的判别能力"
    }
   ],
   "proof": [
    {
     "h": "CT-RATE",
-    "d": "在2%标注数据下，Macro-AUC提高0.7206，mAP提高0.3792，验证调优Macro-F1提高0.4217"
+    "d": "在2%标注下Macro-AUC达0.7206，5%时达0.7381，mAP分别达0.3792和0.4041，显著优于DSMIL和CLIP-Adapter等基线方法"
+   },
+   {
+    "h": "COVID-CT",
+    "d": "在5%标注下AUC达0.7918，mAP达0.6464，排名第一，验证了在疫情数据上的泛化能力"
+   },
+   {
+    "h": "STOIC2021",
+    "d": "在5%和10%标注下分别取得最高AUC（0.6904和0.6972）和最高平衡准确率与特异性，说明方法在真实临床场景中更稳健"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Three-dimensional chest computed tomography (CT) is a cornerstone of thoracic disease screening, triage, and longitudinal follow-up, yet curating large, expert-annotated volumetric cohorts remains prohibitively expensive. In clinical practice, a single chest CT volume frequently exhibits multiple co-occurring abnormalities spanning vastly different spatial scales—from global structural changes such as cardiomegaly and diffuse emphysema to small focal lesions such as pulmonary nodules, localized pleural effusions, or pericardial fluid. Formulating each 3D CT scan as a bag of 2D axial slices under Multiple Instance Learning (MIL) avoids costly slice- or voxel-level labeling, and classical or modern MIL aggregators—such as Attention-Based MIL (ABMIL), Transformer-based MIL, and dual-stream MIL (DSMIL)—achieve strong accuracy when hundreds or thousands of labeled scans are available. Under low annotation budgets (e.g., 11 to 120 labeled patients), however, purely visual MIL heads must learn both instance selection and disease discrimination from scratch. In sparse multi-label cohorts such as CT-RATE (18 thoracic abnormalities), rare findings may appear in only 1–3 training bags at 2% ( 48 patients), causing purely visual aggregators to overfit background anatomy or collapse toward majority classes.",

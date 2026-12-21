@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "世界模型规划",
-  "core": "LRTI 方法利用世界模型预测图像块，每步更新计划，以减少搜索之间的动作执行延迟",
-  "gain": "任务成功率从69%提高到83%，平均使用四个世界模型",
-  "kind": "分析研究"
+  "task": "世界模型规划中的实时反馈",
+  "core": "LRTI在每个动作步之间利用最新图像更新计划，通过一个高斯-牛顿迭代修正预测轨迹，无需重新搜索或训练模型",
+  "gain": "在四个模拟场景中，LRTI使任务成功率从69%提升至83%，在五种世界模型上平均表现，且在有动作噪声和偏移时仍保持稳定",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present latent real-time iteration (LRTI), an execution layer for frozen image world models that predict in action blocks."
@@ -98,39 +98,47 @@
  "limits": [],
  "aid": "2612.19749",
  "story": {
-  "task": "世界模型规划",
-  "what": "LRTI 方法利用世界模型预测图像块，每步更新计划，以减少搜索之间的动作执行延迟",
-  "claim": "作者认为LRTI能显著提高世界模型规划任务的成功率",
-  "prior": "传统方法在搜索之间执行多个动作，或在每个步骤都进行搜索",
-  "gap": "传统方法在搜索之间缺乏视觉反馈，导致后续动作执行时可能不准确",
-  "kind": "分析研究",
-  "hook": "世界模型规划中的即时反馈",
+  "task": "世界模型规划中的实时反馈",
+  "what": "LRTI在每个动作步之间利用最新图像更新计划，通过一个高斯-牛顿迭代修正预测轨迹，无需重新搜索或训练模型",
+  "claim": "作者认为视觉反馈的频率不应受限于搜索间隔，而应在每次动作后立即利用当前图像进行低成本修正",
+  "prior": "前人要么在多个动作后才进行一次搜索以获取反馈，要么每步都进行完整搜索，导致反馈延迟或计算开销过大",
+  "gap": "前人方法在动作执行中缺乏实时视觉反馈，导致噪声或物体移动时计划无法及时修正，LRTI通过每步更新解决了反馈延迟问题",
+  "kind": "新方法",
+  "hook": "每步修正，不等搜索",
   "how": [
    {
-    "h": "图像编码",
-    "d": "将图像映射到潜在表示，预测未来潜在表示"
+    "h": "编码最新图像",
+    "d": "将当前图像输入编码器，生成对应潜变量，并结合历史潜变量和动作序列构建当前时刻的完整历史状态"
    },
    {
-    "h": "模型预测",
-    "d": "根据历史潜在表示和动作预测下一个潜在表示"
+    "h": "重建预测轨迹",
+    "d": "从当前历史状态出发，通过世界模型预测未来动作块的潜变量，生成初始计划路径"
    },
    {
-    "h": "计划更新",
-    "d": "在搜索之间更新计划，使用Gauss-Newton迭代"
+    "h": "高斯-牛顿迭代更新",
+    "d": "对剩余计划执行一次高斯-牛顿迭代，基于当前图像与预测的偏差调整后续动作，实现局部优化"
+   },
+   {
+    "h": "共享动作偏移",
+    "d": "在动作块内共享一个偏移量，使多个动作共享同一修正，降低计算开销并提升稳定性"
    }
   ],
   "proof": [
    {
-    "h": "LeWM任务",
-    "d": "任务成功率从69%提高到83%，平均使用四个世界模型"
+    "h": "LeWM-4场景",
+    "d": "在四个模拟场景中，LRTI使任务成功率从69%提升至83%，在五种世界模型上平均表现，且在有动作噪声和偏移时仍保持稳定"
    },
    {
-    "h": "MPPI任务",
-    "d": "MPPI任务成功率从72.8%提高到84%，显著提高"
+    "h": "自模型+规划器",
+    "d": "使用自身模型时成功率从79%提升至91%，优于每5步才修正一次的方案（87%），说明高频反馈更有效"
+   },
+   {
+    "h": "对比搜索频率",
+    "d": "每25步搜索一次且使用LRTI时成功率达91.0%，略高于每步搜索的90.8%，表明LRTI在稀疏搜索下仍保持优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "World models now support planning from pixels on manipulation and navigation benchmarks. Their searches are expensive, so a planner either executes several actions of its result before it searches again, or searches at every step. In the first case the plan gets no visual feedback in between: when actions are noisy or the object is pushed, the remaining plan is not corrected until the next search (Fig. 1). In the second case each action waits for a full search or comes from an older image. We propose a cheap correction from each new image that needs neither a new search nor a new model.",

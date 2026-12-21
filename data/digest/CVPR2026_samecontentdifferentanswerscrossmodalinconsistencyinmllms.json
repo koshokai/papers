@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "跨模态一致性评估",
-  "core": "引入REST和REST+基准测试，系统评估多模态语言模型的跨模态一致性",
-  "gain": "MMC评估显示存在至少10%的跨模态差异，即使控制了OCR复杂性",
-  "kind": "分析研究"
+  "core": "引入 REST 和 REST+ 两个基准，通过相同语义内容在图像、文本、混合模态下的输入，评估 MLLM 在不同模态间推理的一致性",
+  "gain": "15 个 MLLM 在 REST 上表现出至少 10% 的模态不一致，说明即使 OCR 正确，模态转换仍导致推理差异",
+  "kind": "基准评测"
  },
  "about": {
   "en": "We introduce REST and REST+ (Render-Equivalence Stress Tests), two benchmarks for systematically evaluating cross-modal consistency."
@@ -67,34 +67,42 @@
  "aid": "2512.08923",
  "story": {
   "task": "跨模态一致性评估",
-  "what": "引入REST和REST+基准测试，系统评估多模态语言模型的跨模态一致性",
-  "claim": "作者认为跨模态一致性存在显著差异，即使控制了文本识别（OCR）的复杂性",
-  "prior": "多模态语言模型通常在视觉和文本信息之间无缝整合，但无法在同一嵌入空间中完成相同任务",
-  "gap": "尽管多模态语言模型在视觉和文本信息之间整合，但跨模态推理存在显著差异，尤其是在文本和图像之间",
-  "kind": "分析研究",
-  "hook": "即使OCR正确，跨模态一致性仍存在显著差异，影响模型性能",
+  "what": "引入 REST 和 REST+ 两个基准，通过相同语义内容在图像、文本、混合模态下的输入，评估 MLLM 在不同模态间推理的一致性",
+  "claim": "作者认为模态间推理不一致的根本原因在于文本与图像嵌入在联合空间中存在固有差距，而非模态转换或识别错误",
+  "prior": "前人通过渲染文本为图像或图像为文本来降低 token 开销，如 DeepSeek-OCR 将 10 个文本 token 压缩为一个视觉 token 并保持 97% OCR 准确率",
+  "gap": "前人认为渲染模态转换可缓解不一致问题，但实际发现即使 OCR 正确，视觉特征（如文字颜色、分辨率）和视觉 token 数量仍显著影响推理结果，说明模态差异本身是核心瓶颈",
+  "kind": "基准评测",
+  "hook": "模态间隙决定推理一致性",
   "how": [
    {
-    "h": "OCR验证",
-    "d": "验证模型识别图像中的文本，确保模型能够读取问题"
+    "h": "验证 OCR",
+    "d": "模型先对图像进行文本转录，确保能正确识别图像中的文字内容，排除识别错误对推理结果的干扰"
    },
    {
-    "h": "CoT提示",
-    "d": "对文本、混合模态和图像模态使用链式思维提示，限制输出为1024个token"
+    "h": "CoT 提示",
+    "d": "对文本、混合、图像三种模态输入分别使用链式思维提示，要求模型进行推理并输出完整答案，确保推理过程可追溯"
    },
    {
-    "h": "MMC评估",
-    "d": "使用最大模态覆盖度评估模型能力，限制符号集简化OCR复杂性"
+    "h": "多模态输入",
+    "d": "每个问题提供图像、文本、混合模态三种输入，其中图像与文本语义相同，用于对比不同模态下的推理输出"
    }
   ],
   "proof": [
    {
-    "h": "MMC",
-    "d": "MMC评估显示存在至少10%的跨模态差异，即使控制了OCR复杂性"
+    "h": "REST",
+    "d": "15 个 MLLM 在 REST 上表现出至少 10% 的模态不一致，说明即使 OCR 正确，模态转换仍导致推理差异"
+   },
+   {
+    "h": "SoEBench",
+    "d": "在未见过的 SoEBench 任务上，模型在文本和图像输入下表现不一致，证明推理能力受模态影响，而非仅依赖识别"
+   },
+   {
+    "h": "一致性分数",
+    "d": "模型的跨模态一致性得分与文本-图像嵌入空间的模态间隙呈正相关，表明模态差距是导致不一致的机制性原因"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have achieved remarkable progress across diverse multimodal tasks, demonstrating strong capabilities in visual question answering, document understanding, and complex reasoning. The success of MLLMs suggests they have learned to integrate visual and textual information for multimodal understanding seamlessly, even though these modalities might not explicitly be integrated. In particular, recent work points out the existence of a modality gap in different MLLMs, where text and image embeddings occupy different regions in the joint embedding space. The smaller this gap, the better the downstream task performance.",

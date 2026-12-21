@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频生成",
-  "core": "CanvasMAR 是一种改进的视频生成模型，通过引入“画布”来提高遮罩自回归模型的帧生成质量",
-  "gain": "在 2-4 步时，CanvasMAR 的 FVD 优于非画布模型，支持全局结构的重要性",
-  "kind": "分析研究"
+  "task": "视频掩码自回归预测",
+  "core": "CanvasMAR通过引入canvas机制，在生成过程中提前预测未来帧的期望作为非均匀掩码，使模型在少步采样下生成高保真帧",
+  "gain": "在2–4步采样下，CanvasMAR比非canvas模型质量提升显著，尤其在小步数时优势明显",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose CanvasMAR, a novel autoregressive video prediction model that predicts high-fidelity frames with few sampling steps by introducing a canvas—a blurred, global one-step prediction of the next frame that serves as a non-uniform mask during masked generation."
@@ -69,35 +69,47 @@
  },
  "aid": "2510.13669",
  "story": {
-  "task": "视频生成",
-  "what": "CanvasMAR 是一种改进的视频生成模型，通过引入“画布”来提高遮罩自回归模型的帧生成质量",
-  "claim": "作者认为 Canvas 提供了全局结构，使视频生成更加连贯和高质量",
-  "prior": "视频生成通常依赖于固定的采样顺序，而遮罩自回归模型则采用随机顺序",
-  "gap": "视频生成早期阶段，遮罩自回归模型需要在每个步骤生成小的帧集合以保持质量，随着更多帧的揭示，帧集合的大小才逐渐增加",
-  "kind": "分析研究",
-  "hook": "画布提供全局结构，提高遮罩自回归视频生成质量",
+  "task": "视频掩码自回归预测",
+  "what": "CanvasMAR通过引入canvas机制，在生成过程中提前预测未来帧的期望作为非均匀掩码，使模型在少步采样下生成高保真帧",
+  "claim": "作者认为视频自回归生成中缺乏全局结构是导致早期采样失真和不连贯的核心瓶颈",
+  "prior": "前人采用MaskGIT范式，从全掩码开始随机顺序自回归生成，每步仅生成少量token，集大小随时间逐渐增加",
+  "gap": "早期采样阶段因缺少全局结构导致帧间不连贯和严重失真，尤其在少步生成时表现突出，无法维持生成质量",
+  "kind": "新方法",
+  "hook": "少步生成也能保持高保真",
   "how": [
    {
-    "h": "画布",
-    "d": "预测未来帧的期望值，作为遮罩生成中的非均匀遮罩"
+    "h": "生成时间嵌入",
+    "d": "使用Temporal ViT对当前帧的帧级token进行自回归建模，条件是所有先前帧的观测信息"
    },
    {
-    "h": "采样顺序",
-    "d": "通过运动感知的采样顺序，先合成静止区域，再关注动态区域"
+    "h": "构建canvas",
+    "d": "通过一步预测未来帧的期望值，形成非均匀掩码，作为全局结构提前注入生成过程"
    },
    {
-    "h": "分类引导",
-    "d": "将分类引导与时间条件集成，以提高生成质量"
+    "h": "空间自回归生成",
+    "d": "将时间嵌入作为条件输入，输入到空间掩码自回归模型中，按集生成图像token"
+   },
+   {
+    "h": "运动感知采样顺序",
+    "d": "采用易到难的课程学习策略，先生成静态区域，再关注动态区域，提升稳定性"
    }
   ],
   "proof": [
    {
     "h": "BAIR",
-    "d": "在 2-4 步时，CanvasMAR 的 FVD 优于非画布模型，支持全局结构的重要性"
+    "d": "在2–4步采样下，CanvasMAR比非canvas模型质量提升显著，尤其在小步数时优势明显，说明全局结构对少步生成至关重要"
+   },
+   {
+    "h": "UCF-101",
+    "d": "在2–8步采样中持续优于基线，表明canvas机制有效缓解了早期生成失真问题"
+   },
+   {
+    "h": "Kinetics-600",
+    "d": "在挑战性数据集上达到自回归模型中第二高的FVD，仅次于MAGVIT，证明其生成保真度接近先进扩散模型"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Masked generative models have achieved remarkable success in both image generation and video generation. By representing images as tokens and generating them set by set in a random order,11 1",

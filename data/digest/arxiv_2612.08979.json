@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频互动生成",
-  "core": "TeleServe解决了在线互动世界模型的低延迟响应问题，通过优化吞吐量和响应速度",
-  "gain": "每会话帧率提高1.57倍，p95响应延迟降低1.40倍",
-  "kind": "分析研究"
+  "task": "交互式动作条件世界模型服务",
+  "core": "TeleServe 通过引入松弛预算限制播放前看缓冲、解耦去噪与缓存写入、结合成本感知调度和步长边界重选，实现了低延迟动作响应与连续播放的平衡",
+  "gain": "p95 延迟从 0.62–1.52 秒降至 1.64–1.68 秒，中位数降至 0.44–0.53 秒",
+  "kind": "新方法"
  },
  "about": {
   "en": "Thus, we propose TeleServe, a streaming serving system for interactive action-based world models that targets the Pareto frontier between throughput and action responsiveness while maintaining continuous playback."
@@ -79,31 +79,47 @@
  ],
  "aid": "2612.08979",
  "story": {
-  "task": "视频互动生成",
-  "what": "TeleServe解决了在线互动世界模型的低延迟响应问题，通过优化吞吐量和响应速度",
-  "claim": "作者认为TeleServe解决了在线互动世界模型的低延迟响应问题",
-  "prior": "现有系统如TurboServe和SlackServe主要关注播放连续性，而忽视了新动作的及时响应",
-  "gap": "现有系统在处理新动作时存在延迟，TeleServe通过优化吞吐量和响应速度解决了这一问题",
-  "kind": "分析研究",
-  "hook": "优化吞吐量和响应速度，降低互动世界模型的延迟响应",
+  "task": "交互式动作条件世界模型服务",
+  "what": "TeleServe 通过引入松弛预算限制播放前看缓冲、解耦去噪与缓存写入、结合成本感知调度和步长边界重选，实现了低延迟动作响应与连续播放的平衡",
+  "claim": "作者认为交互式世界模型的服务瓶颈并非播放连续性，而是对新动作响应延迟的忽视，现有系统因过度关注缓冲连续性而造成严重视觉滞后",
+  "prior": "TurboServe 和 SlackServe 通过缓冲生成内容维持播放连续性，优先保障接近耗尽的流，但未考虑新动作的实时可见性，导致用户动作响应延迟长达数十秒",
+  "gap": "前人系统在服务交互式动作模型时，将播放连续性置于优先位置，导致新动作响应延迟严重，出现视觉滞后，无法满足用户即时反馈的需求",
+  "kind": "新方法",
+  "hook": "服务动作响应，而非只保连续",
   "how": [
    {
-    "h": "session-level admiss",
-    "d": "结合会话级准入和放置策略"
+    "h": "松弛预算控制",
+    "d": "为每个会话设置播放前瞻的松弛预算，防止缓冲区积压过久，避免因长时间等待导致新动作延迟可见"
    },
    {
-    "h": "worker-local executi",
-    "d": "本地执行工作流"
+    "h": "去噪与缓存解耦",
+    "d": "将去噪过程与缓存写入分离，使状态维护不再影响当前动作响应的路径，确保新动作能快速生成并显示"
+   },
+   {
+    "h": "成本感知调度",
+    "d": "根据资源成本动态分配任务，优先调度紧急动作请求，提升高优先级动作的响应效率"
+   },
+   {
+    "h": "步长边界重选",
+    "d": "在动作响应的关键步骤上重新选择执行边界，确保动作响应能及时切入去噪流程，减少延迟"
    }
   ],
   "proof": [
    {
     "h": "A2F-Gen",
-    "d": "每会话帧率提高1.57倍，p95响应延迟降低1.40倍"
+    "d": "p95 延迟从 0.62–1.52 秒降至 1.64–1.68 秒，中位数降至 0.44–0.53 秒，表明动作响应显著提速"
+   },
+   {
+    "h": "A2F-Vis",
+    "d": "p95 延迟从 1.37–61.2 秒降至 0.97–1.05 秒，最长轨迹下降低 44.3 倍，证明系统有效缓解了视觉滞后"
+   },
+   {
+    "h": "interaction_pause",
+    "d": "在交互暂停场景中，帧率从 7.54 提升至 11.84（1.57×），说明系统在长暂停恢复时仍能保持高响应能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video generation is moving from offline synthesis toward online interaction. Offline models generate a long clip through a single, computationally expensive process, requiring users to wait for the complete video, but fall short in settings that must respond to inputs as they arrive. Recently, interactive action-based world models have been proposed to build an action-conditioned, controllable visual world, where successive frames remain temporally coherent and evolve in response to user actions, which requires low-latency responses to these actions.",

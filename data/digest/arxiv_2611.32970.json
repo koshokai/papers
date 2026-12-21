@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度估计",
-  "core": "FocusAnchor通过反馈循环结合深度精炼和先验对齐，解决了深度估计中弱焦点线索和纹理不清晰区域的问题",
-  "gain": "FocusAnchor和FocusAnchor-flex在所有五个零样本基准上取得最低AbsRel值",
-  "kind": "分析研究"
+  "task": "零样本度量深度估计",
+  "core": "FocusAnchor 利用冻结的Depth Anything V2生成相对深度先验，通过反馈循环将其与当前深度估计对齐，并结合焦点体积查表进行迭代优化，使弱焦点区域的深度恢复更准确",
+  "gain": "AbsRel降低36%，相比FOSSA ViT-B性能提升显著，说明在真实场景下对弱焦点区域的深度恢复能力更强",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present FocusAnchor, a recurrent model that uses focus-volume lookups to refine metric depth and repeatedly aligns a relative depth prior from a frozen foundation model to the current depth estimate."
@@ -71,39 +71,47 @@
  ],
  "aid": "2611.32970",
  "story": {
-  "task": "深度估计",
-  "what": "FocusAnchor通过反馈循环结合深度精炼和先验对齐，解决了深度估计中弱焦点线索和纹理不清晰区域的问题",
-  "claim": "作者认为FocusAnchor通过先验对齐和深度精炼，能够有效估计深度，尤其在纹理不清晰的区域",
-  "prior": "现有深度从焦点方法通常依赖于焦点图像中的纹理线索来估计深度",
-  "gap": "现有方法在纹理不清晰区域的深度估计效果不佳，且在焦点图像较少时表现不稳定",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "零样本度量深度估计",
+  "what": "FocusAnchor 利用冻结的Depth Anything V2生成相对深度先验，通过反馈循环将其与当前深度估计对齐，并结合焦点体积查表进行迭代优化，使弱焦点区域的深度恢复更准确",
+  "claim": "作者认为深度估计的精度瓶颈在于纹理区域与无纹理表面之间的尺度传递缺失，而非焦点变化的信号强度",
+  "prior": "FOSSA ViT-B 使用合成焦点堆栈训练，依赖强纹理区域的锐度变化推断深度，对无纹理表面和少切片场景鲁棒性差",
+  "gap": "前人方法在无纹理区域和少切片情况下难以保持尺度一致性，且合成数据中人为引入的噪声会制造虚假深度线索，导致泛化能力下降",
+  "kind": "新方法",
+  "hook": "用先验传递尺度，弱纹理处也能测深度",
   "how": [
    {
-    "h": "对齐先验",
-    "d": "通过反馈循环，将基础模型的相对深度预测与当前深度估计对齐"
+    "h": "构建焦点体积",
+    "d": "CNN编码焦点堆栈，为每个像素在各切片中计算锐度得分，形成焦点体积以表征不同切片下的清晰度分布"
    },
    {
-    "h": "深度精炼",
-    "d": "在深度坐标系中对当前深度估计进行反复修正"
+    "h": "初始化相对深度先验",
+    "d": "利用冻结的Depth Anything V2对所有聚焦图像预测相对逆深度，并将其映射到已知的焦点距离范围内"
    },
    {
-    "h": "焦点体积查找",
-    "d": "使用焦点体积查找来指导深度估计"
+    "h": "迭代对齐与更新",
+    "d": "每次迭代将先验深度与当前估计对齐，通过焦点体积查表指导更新，同时修正尺度，实现深度的递归优化"
+   },
+   {
+    "h": "添加切片噪声",
+    "d": "为每个切片独立添加噪声，抑制合成堆栈中因噪声差异产生的虚假锐度线索，防止无纹理区域被错误估计"
    }
   ],
   "proof": [
    {
     "h": "NYU Depth V2",
-    "d": "FocusAnchor和FocusAnchor-flex在所有五个零样本基准上取得最低AbsRel值，分别降低29%和36%"
+    "d": "AbsRel降低36%，相比FOSSA ViT-B性能提升显著，说明在真实场景下对弱焦点区域的深度恢复能力更强"
    },
    {
-    "h": "iBims",
-    "d": "在FOSSA的合成堆栈协议下，FocusAnchor将AbsRel降低50%，增加delta_1.25"
+    "h": "DDFF-12",
+    "d": "AbsRel降低9%，在少切片条件下仍保持较高精度，验证了方法在有限数据下的稳定性"
+   },
+   {
+    "h": "ZEDD",
+    "d": "FocusAnchor比FOSSA ViT-B降低9% AbsRel，FocusAnchor-flex在40%更少切片下仍保持更低AbsRel，证明其在低切片场景下的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Metric depth estimation predicts the distance from a camera to visible surfaces in meters. The metric depths are useful because they enable applications such as augmented reality to correctly scale and position virtual objects, and help robots judge distances for obstacle avoidance and manipulation. Camera focus can provide a metric cue because surfaces appear sharpest when focused at their distance. Capturing the same scene at several known focus distances produces a focal stack, with each image called a focal slice. Depth-from-focus (DFF) models estimate metric depth from sharpness changes across slices and their known focus distances. However, changes in sharpness are not equally informative across the image. Textured regions often provide informative focus cues, while smooth walls and other textureless surfaces can look similar across slices, making their depth difficult to determine.",

@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "深度超分辨率",
-  "core": "DegBins将深度超分辨率任务重新表述为分类-回归混合问题，利用降质驱动的分箱策略来增强残差建模",
-  "gain": "与子最优方法DuCos相比，DegBins在×2 NYU v2数据集上RMSE减少0.08cm，MAE减少0.07cm",
+  "core": "DegBins将深度超分辨率任务从像素级回归重构为混合分类-回归问题，通过降质驱动的分箱策略，将残差深度表示为多个离散深度区间加权组合，实现更灵活的表达",
+  "gain": "相比DuCos，RMSE减少0.08cm，MAE减少0.07cm，说明在基础场景下残差建模更准确",
   "kind": "新方法"
  },
  "about": {
@@ -80,38 +80,42 @@
  "aid": "2605.09628",
  "story": {
   "task": "深度超分辨率",
-  "what": "DegBins将深度超分辨率任务重新表述为分类-回归混合问题，利用降质驱动的分箱策略来增强残差建模",
-  "claim": "作者认为深度超分辨率任务中的复杂关系可以通过分布视角来捕捉",
-  "prior": "传统方法仅通过像素级回归来建模深度残差，忽略了降质关系的复杂性",
-  "gap": "传统方法的残差建模不足以准确捕捉HR和LR之间的复杂关系，尤其是在空间变化的降质情况下",
+  "what": "DegBins将深度超分辨率任务从像素级回归重构为混合分类-回归问题，通过降质驱动的分箱策略，将残差深度表示为多个离散深度区间加权组合，实现更灵活的表达",
+  "claim": "作者认为，深度残差关系在空间上是复杂且变化的，仅用确定性回归无法准确建模，应从概率分布角度建模以适应局部降质特征",
+  "prior": "前人通常将深度超分辨率建模为LR与HR深度之间的加性残差回归，依赖固定线性映射关系",
+  "gap": "传统方法无法捕捉空间上变化的降质特性，导致在严重模糊、噪声或结构复杂区域的残差建模不准确，从而影响深度恢复精度",
   "kind": "新方法",
-  "hook": "降质驱动分箱增强深度超分辨率",
+  "hook": "用概率分布替代确定性回归",
   "how": [
    {
-    "h": "分箱",
-    "d": "将深度残差范围划分为多个深度区间，每个区间用概率分布表示，并计算权重线性组合的中心值作为细化残差"
+    "h": "分箱建模",
+    "d": "将残差深度值离散化为多个深度区间（bins），模型预测每个区间被选中的概率分布，残差深度由各区间中心加权求和得到"
    },
    {
-    "h": "特征编码",
-    "d": "使用预训练的DuCos作为骨干网络，输入彩色图像和LR深度图，输出融合上下文特征和层特定特征"
+    "h": "降质感知建模",
+    "d": "通过预训练的降质模块提取高维降质特征，根据局部降质特性动态调整分箱范围和概率分布参数"
    },
    {
-    "h": "降质表示",
-    "d": "通过预训练的降质块获取高维降质表示"
+    "h": "多阶段细化",
+    "d": "采用粗到细的迭代流程，每阶段对分箱进行更精细划分，并基于前一阶段预测结果更新概率分布，逐步提升恢复精度"
    }
   ],
   "proof": [
    {
-    "h": "NYU v2 ×2",
-    "d": "与子最优方法DuCos相比，DegBins在×2 NYU v2数据集上RMSE减少0.08cm，MAE减少0.07cm"
+    "h": "×2 NYU v2",
+    "d": "相比DuCos，RMSE减少0.08cm，MAE减少0.07cm，说明在基础场景下残差建模更准确"
    },
    {
-    "h": "NYU v2 ×16",
-    "d": "与所有竞争方法相比，DegBins在×16 NYU v2数据集上的RMSE平均提升23.9%，MAE平均提升21.28%"
+    "h": "×16 NYU v2",
+    "d": "相比第二优方法，RMSE降低0.18cm，表明在高降质场景下具有更强鲁棒性"
+   },
+   {
+    "h": "Middlebury",
+    "d": "平均RMSE降低23.9%，MAE降低21.28%，delta_1提升1.05个百分点，证明在复杂场景下泛化能力显著增强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Depth super-resolution (DSR) is a fundamental task in geometric computer vision, with broad applications in 3D reconstruction, augmented reality, and robotics, where precise high-quality depth perception is critical for reliable scene understanding and downstream geometry-aware decision making. With guidance from color images, this task is commonly formulated as residual learning between the target high-resolution (HR) depth and the observed low-resolution (LR) depth. However, the degradation relationship between HR and LR is inherently complex, especially in real-world scenarios where spatially varying blur, noise, sensor imperfections, and misalignment artifacts are prevalent, rendering the naive additive residual formulation insufficient to accurately characterize such a relationship.",

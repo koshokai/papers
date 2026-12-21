@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "新的稀疏注意力机制LMSA，用于减少3D重建中的冗余信息",
-  "gain": "在ETH3D数据集上，LMSA保持了与密集注意力相同的AUC@5值（1.4）",
-  "kind": "分析研究"
+  "task": "3D重建中的稀疏注意力",
+  "core": "LMSA 通过分层统计选择注意力机制，为不同层设计不同策略：扩散层使用重要采样枢纽键，匹配层保持精确计算，从而在低冗余场景下保留关键几何信息",
+  "gain": "移除中间层对应键集导致AUC@5从90.9降至34.8，而高注意力质量键移除仅损失6.0–23.0",
+  "kind": "新方法"
  },
  "about": {
   "en": "VGGT reconstructs cameras and geometry from unposed images in one pass, but its global attention grows quadratically with the number of views."
@@ -82,35 +82,47 @@
  },
  "aid": "2611.23554",
  "story": {
-  "task": "3D重建",
-  "what": "新的稀疏注意力机制LMSA，用于减少3D重建中的冗余信息",
-  "claim": "作者认为LMSA能够有效保留3D重建中的关键信息",
-  "prior": "VGGT使用全局注意力，随着视图数量的增加，其计算成本呈平方增长",
-  "gap": "VGGT的全局注意力在低冗余场景中容易丢失几何精度，因为其依赖于特定查询的交互信息",
-  "kind": "分析研究",
-  "hook": "LMSA在低冗余场景中保持几何精度，同时提高效率",
+  "task": "3D重建中的稀疏注意力",
+  "what": "LMSA 通过分层统计选择注意力机制，为不同层设计不同策略：扩散层使用重要采样枢纽键，匹配层保持精确计算，从而在低冗余场景下保留关键几何信息",
+  "claim": "作者认为跨视图信息的类型差异决定了稀疏化策略，不能仅依据注意力质量进行统一剪枝，必须区分扩散层与匹配层的信息需求",
+  "prior": "AVGGT 采用统一稀疏策略，每查询只保留一个键，对所有视图进行全局注意力压缩；GPA-VGGT 使用训练后加速器，但未区分层间信息特性",
+  "gap": "前人假设跨视图信息冗余，统一稀疏化会损失关键几何结构，尤其在低冗余场景中，匹配层的查询特定交互被错误剪枝，导致姿态重建严重下降",
+  "kind": "新方法",
+  "hook": "分层稀疏，关键不看注意力大小",
   "how": [
    {
-    "h": "稀疏化",
-    "d": "使用概率校正的枢纽来聚合背景信息，而保持查询特定的交互信息"
+    "h": "层统计建模",
+    "d": "计算每个层中每个查询的log-attention质量缺失，用logit方差作为无偏代理，用于评估各层对稀疏化的敏感性"
    },
    {
-    "h": "选择层",
-    "d": "通过统计每个层丢失的信息量来选择稀疏化的层"
+    "h": "扩散层处理",
+    "d": "在扩散层使用共享的、重要采样生成的枢纽键，其log权重使softmax分子分母无偏，保留全局上下文分布"
    },
    {
-    "h": "聚合器",
-    "d": "在低冗余场景中，LMSA的聚合器比AVGGT快20%"
+    "h": "匹配层保留",
+    "d": "在匹配层保持全精度计算，所有测试的激进稀疏化均导致精度下降，证明其依赖查询特定交互"
+   },
+   {
+    "h": "分层选择",
+    "d": "根据层统计选择最优估计器，最终方案在同等计算成本下优于四种平移窗口方法"
    }
   ],
   "proof": [
    {
-    "h": "ETH3D",
-    "d": "在ETH3D数据集上，LMSA保持了与密集注意力相同的AUC@5值（1.4），而AVGGT和SAF3R分别有10.3和4.5的AUC@5值"
+    "h": "ETH3D courtyard",
+    "d": "移除中间层对应键集导致AUC@5从90.9降至34.8，而高注意力质量键移除仅损失6.0–23.0，说明关键性不等于注意力质量"
+   },
+   {
+    "h": "13个未见场景",
+    "d": "LMSA在32视图场景下AUC@5误差仅1.4，优于AVGGT的10.3和SAF3R的4.5，且在100视图下仍保持1.9误差，速度提升2.0倍"
+   },
+   {
+    "h": "π³",
+    "d": "未调参直接应用LMSA在π³上优于AVGGT，但距离密集注意力仍有差距"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Feed-forward reconstruction transformers predict cameras, depth and point maps for a set of unposed images in one forward pass. VGGT alternates attention within each frame with global attention over the tokens of all N views, and the global part grows as N2. A fast-growing family of training-free accelerators therefore thins global attention. Many rely on the premise that cross-view information is redundant, so that most cross-view keys can be dropped, merged or summarised with little effect on geometry. The premise often holds for overlapping video but breaks when views are few and far apart, a setting this paper calls low-redundancy and measures by rho, the mean number of views that see a point. The resulting failure is severe: on ETH3D courtyard ( rho≈7.7), AVGGT, keeping one key per 3×3 patch cell ( sigma=9), lowers the pose AUC@5 of a frozen VGGT-1B from 58.3 to 8.1 and its AUC@30 from 90.9 to 34.8, averaged over five frame subsets.",

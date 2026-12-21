@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言行动模型",
-  "core": "新的方法，通过在视觉语言模型上添加连续动作专家，以实现快速且精确的机器人控制",
-  "gain": "在LIBERO-90任务中，我们的方法与特定于实现的结果相比表现相当",
+  "task": "视觉-语言-动作建模",
+  "core": "知识绝缘技术，在训练过程中阻断动作专家对视觉-语言模型的梯度传播，使VLA模型在保持语义知识的同时实现快速推理和高效控制",
+  "gain": "在LIBERO-90上达到0.55±0.09的得分，优于pi_0（0.49±0.09）和pi_0-FAST（0.45±0",
   "kind": "分析研究"
  },
  "about": {
@@ -70,39 +70,47 @@
  },
  "aid": "2505.23705",
  "story": {
-  "task": "视觉语言行动模型",
-  "what": "新的方法，通过在视觉语言模型上添加连续动作专家，以实现快速且精确的机器人控制",
-  "claim": "作者认为，这种新的方法能够有效保留并增强预训练的视觉语言模型中的语义知识",
-  "prior": "前人通常使用离散标记进行自回归解码，这不适合高频率的连续控制",
-  "gap": "前人的方法在实时控制和知识转移方面存在显著问题，新方法需要解决这些瓶颈",
+  "task": "视觉-语言-动作建模",
+  "what": "知识绝缘技术，在训练过程中阻断动作专家对视觉-语言模型的梯度传播，使VLA模型在保持语义知识的同时实现快速推理和高效控制",
+  "claim": "作者认为，直接将动作专家与预训练视觉-语言模型耦合会破坏语义知识的迁移，真正关键的是在训练中隔离VLM的语义知识与动作输出的控制路径",
+  "prior": "前人采用动作专家或连续输出头模块，通过联合训练使VLA模型输出连续动作，但这些模块通常引入新参数并依赖梯度反传，导致语义知识退化",
+  "gap": "前人方法在训练中让动作专家与视觉-语言模型共享梯度，导致语义知识被污染，训练速度下降，且控制性能与语言理解能力相互冲突，因此缺乏对知识保真性的系统分析",
   "kind": "分析研究",
-  "hook": "知识绝缘的视觉语言行动模型，快速且精确地控制机器人",
+  "hook": "训练快，推理快，知识不丢失",
   "how": [
    {
-    "h": "添加专家",
-    "d": "在预训练的视觉语言模型上添加连续动作专家，用于生成机器人动作"
+    "h": "输入处理",
+    "d": "将图像观测I₁:V、机器人本体状态q和语言指令ℓ作为输入，通过视觉-语言模型编码为高维语义表示"
    },
    {
-    "h": "停止梯度流",
-    "d": "通过停止动作专家的梯度流来提高语言跟随性能"
+    "h": "动作预测",
+    "d": "使用连续扩散或流匹配动作专家预测连续动作a₁:H，但训练时仅在推理阶段使用该模块，不参与梯度反传"
+   },
+   {
+    "h": "梯度绝缘",
+    "d": "在训练过程中停止从动作专家向视觉-语言模型传递梯度，确保VLM仅通过语言-视觉对齐学习语义知识，不被动作模块干扰"
    },
    {
     "h": "联合训练",
-    "d": "联合训练视觉语言模型和动作专家，以增强知识转移"
+    "d": "在保持VLM预训练知识的前提下，与动作专家协同训练，仅在推理时启用动作专家进行实时控制"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-90",
-    "d": "在LIBERO-90任务中，我们的方法与特定于实现的结果相比表现相当"
+    "d": "在LIBERO-90上达到0.55±0.09的得分，优于pi_0（0.49±0.09）和pi_0-FAST（0.45±0.09）"
    },
    {
     "h": "LIBERO-Spatial",
-    "d": "在LIBERO-Spatial任务中，我们的方法达到了新的状态最佳"
+    "d": "在LIBERO-Spatial上取得新SOTA，表明该方法在空间推理和多视角任务中有效保留了语义知识并增强了泛化能力"
+   },
+   {
+    "h": "图4(b)",
+    "d": "对比显示，停止梯度传播后语言遵循能力显著提升，优于pi_0和未使用VLM数据共训练的联合训练方案，证明了知识绝缘对语义迁移的正向作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The success of large language models (LLMs) can be attributed to the availability of large-scale datasets combined with powerful model architectures such as transformers that are trained with a next-token prediction objective on trillions of tokens. LLMs can be prompted to solve all sorts of tasks, from writing poems and code to solving competition-level math problems, and can further be adapted to solve visual reasoning problems when extended with multi-modal encoders to produce vision-language models (VLMs). A natural next step to bring the power of LLMs to the physical world is to further extend them to take physical actions, resulting in vision-language action (VLA) models that can control robots to follow language commands, combining the power of end-to-end robotic learning with the semantic knowledge distilled from web-scale vision-language pretraining. However, adapting LLMs and VLMs to real-world control requires addressing a number of new challenges. Most physical systems (e.g., robots) require continuous and precise commands, such as joint angles or target poses, that must be produced in real time at a high frequency. Autoregressive decoding of discrete tokens is poorly suited to this kind of high-frequency continuous control, both because of the limited resolution of discretized actions and because of the computational cost of autoregressive decoding with large models, a challenge only exacerbated by ever larger models. Furthermore, physical systems typically produce more complex observations than VLMs are trained for, such as multi-view images and proprioceptive states. These differences necessitate modifications to the original VLM architecture to accommodate robotic control."

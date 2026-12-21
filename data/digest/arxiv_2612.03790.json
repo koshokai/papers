@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D重建",
-  "core": "PVGT将像素级细节直接耦合到跨视图注意力中，而无需增加输入分辨率或全局标记数量",
-  "gain": "在ETH3D上，PVGT提高了10.8个百分点的AUC@3∘，降低了0.063的AbsRel",
+  "core": "PVGT将原始分辨率下的像素流直接耦合到跨视图注意力中，每个子块内用一个注意力头作为空间锚定通道，实现像素级细节与跨视图上下文的双向交互",
+  "gain": "平均姿态AUC@3°从46.5提升至51.5，提升10.8点，说明在细粒度视角下对相机姿态对齐能力显著增强",
   "kind": "新方法"
  },
  "about": {
@@ -84,38 +84,42 @@
  "aid": "2612.03790",
  "story": {
   "task": "3D重建",
-  "what": "PVGT将像素级细节直接耦合到跨视图注意力中，而无需增加输入分辨率或全局标记数量",
-  "claim": "作者认为通过结合像素级流和跨视图注意力，可以实现更精细的几何一致性",
-  "prior": "当前的Feed-forward 3D重建模型通常将每个16×16或14×14图像块表示为单个标记，跨视图注意力仅通过单个向量与块交互",
-  "gap": "当前模型无法充分利用输入图像中的像素级线索，导致几何细节不一致",
+  "what": "PVGT将原始分辨率下的像素流直接耦合到跨视图注意力中，每个子块内用一个注意力头作为空间锚定通道，实现像素级细节与跨视图上下文的双向交互",
+  "claim": "作者认为，像素级细节在输入分辨率下本就存在，且其空间位置可直接参与跨视图注意力，无需扩大输入或增加全局token数量",
+  "prior": "前人如VGGT、DUSt3R、MASt3R等使用16×16或14×14图像块作为单一token，跨视图注意力仅通过单向向量交互，丢失了子块内部的局部结构信息",
+  "gap": "现有方法在跨视图注意力中压缩了子块内的细节布局，导致几何一致性差，尤其在边缘和表面区域出现分层伪影，而简单插值或高分辨率分支无法有效解决这一问题",
   "kind": "新方法",
-  "hook": "通过像素级流直接耦合到跨视图注意力，实现更精细的几何一致性",
+  "hook": "像素细节直接参与注意力，不增token",
   "how": [
    {
-    "h": "像素流",
-    "d": "直接将像素级流与跨视图注意力耦合，无需增加输入分辨率或全局标记数量"
+    "h": "原始像素流注入",
+    "d": "在输入阶段保留原始分辨率的像素信息，将其作为上下文特征流，与图像块token并行输入到注意力模块"
    },
    {
-    "h": "注意力头",
-    "d": "将现有注意力头重新设计为空间锚定子块通道，每个子块细胞与一个头进行双向交换"
+    "h": "子块-头映射",
+    "d": "每个子块被划分为多个子单元，每个子单元与一个注意力头绑定，形成空间锚定通道，实现子块内像素特征与注意力机制的双向耦合"
    },
    {
-    "h": "细胞更新",
-    "d": "细胞特征调节查询、键和值，注意力输出更新细胞以包含跨视图上下文"
+    "h": "双向特征更新",
+    "d": "子块单元的特征动态调节查询、键、值，同时跨视图注意力输出反向更新子块特征，实现像素级细节与全局上下文的持续交互"
    }
   ],
   "proof": [
    {
     "h": "ETH3D",
-    "d": "在ETH3D上，PVGT提高了10.8个百分点的AUC@3∘，降低了0.063的AbsRel"
+    "d": "平均姿态AUC@3°从46.5提升至51.5，提升10.8点，说明在细粒度视角下对相机姿态对齐能力显著增强"
    },
    {
-    "h": "TUM-Dyn.",
-    "d": "在TUM-Dyn.上，PVGT在3∘阈值下的精度略有提高"
+    "h": "TUM-RGBD",
+    "d": "平均深度AbsRel从0.063降至0.037，表明几何一致性在复杂场景中明显改善，尤其在边缘区域更准确"
+   },
+   {
+    "h": "DA3",
+    "d": "在DA3模型中迁移后，平均姿态AUC@3°从45.9提升至48.8，验证了该设计对现有架构的通用性与有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Feed-forward 3D reconstruction models such as DUSt3R Wang et al. [2024b], MASt3R Leroy et al., VGGT Wang et al. [2025a], and their successors recover camera poses and dense scene geometry directly from unposed images within a single network Wang et al. [2026c], Lin et al., Wang et al. [2026a]. While these models generalize well across diverse scenes, their fine-grained geometric precision often falls short, even on simple structures. Ideally, a flat indoor wall observed across ten views should reconstruct as a single thin surface. In practice, small errors in camera pose and depth can split the multi-view point cloud into separate offset layers, producing the layered wall artifacts in Fig. 4. Reducing such discrepancies depends on accurate sub-patch localization of edges and surfaces during cross-view reasoning.",

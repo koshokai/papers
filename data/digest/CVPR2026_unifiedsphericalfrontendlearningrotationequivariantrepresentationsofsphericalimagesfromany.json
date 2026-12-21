@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像旋转不变表示学习",
-  "core": "统一球面前端（USF），一种适用于任意镜头的几何感知和旋转不变的视觉管道",
-  "gain": "与平面基线相比，USF在随机旋转测试时性能损失小于1%",
+  "task": "球面图像旋转等变表示学习",
+  "core": "USF将任意相机拍摄的图像通过光线方向映射到单位球面，进行球面重采样、卷积和池化，在空间域中完成操作，避免了球谐变换，实现了无失真、镜头无关的处理",
+  "gain": "在Spherical MNIST上，USF在随机旋转测试下性能下降小于1%，而传统平面模型性能显著下降",
   "kind": "新方法"
  },
  "about": {
@@ -86,39 +86,47 @@
  },
  "aid": "2511.18174",
  "story": {
-  "task": "图像旋转不变表示学习",
-  "what": "统一球面前端（USF），一种适用于任意镜头的几何感知和旋转不变的视觉管道",
-  "claim": "作者认为USF解决了传统方法在宽视场图像上的性能瓶颈",
-  "prior": "传统球面CNN方法需要昂贵的球谐变换，限制了分辨率和效率",
-  "gap": "传统方法在宽视场图像上性能不佳，因为像素空间邻域不反映物理邻接关系，且模型对全局旋转敏感",
+  "task": "球面图像旋转等变表示学习",
+  "what": "USF将任意相机拍摄的图像通过光线方向映射到单位球面，进行球面重采样、卷积和池化，在空间域中完成操作，避免了球谐变换，实现了无失真、镜头无关的处理",
+  "claim": "作者认为球面几何的物理邻接关系在平面图像中被扭曲，导致模型对全局旋转敏感，真正的等变性应基于光线方向而非像素网格",
+  "prior": "前人使用球谐变换进行球面卷积，但该方法计算成本高、分辨率受限，且难以高效处理高分辨率图像",
+  "gap": "传统方法依赖球谐变换导致效率低、分辨率受限，且无法有效建模物理邻接关系，USF通过空间域操作直接实现旋转等变，解决了几何失真与计算效率的矛盾",
   "kind": "新方法",
-  "hook": "零样本泛化到任意未知镜头，性能损失小于1%",
+  "hook": "无失真、无谐变、全旋转等变",
   "how": [
    {
-    "h": "投影",
-    "d": "将任意校准镜头的图像映射到单位球面上，通过光线方向对应关系"
+    "h": "球面投影",
+    "d": "将任意相机图像中的每个像素点映射到单位球面上，依据光线方向建立像素-球面点的对应关系，实现从平面到球面的几何一致转换"
    },
    {
-    "h": "采样",
-    "d": "位置采样和值插值完全解耦，可配置距离和方向加权的表达式"
+    "h": "位置采样",
+    "d": "在球面上独立配置采样点，通过可配置的采样策略选择球面位置，实现对空间分布的灵活控制，与镜头参数解耦"
    },
    {
-    "h": "卷积",
-    "d": "在空间域中进行球面卷积，距离加权卷积核确保旋转不变性"
+    "h": "值插值",
+    "d": "对球面上采样点的特征值进行插值，基于邻近点的特征进行平滑估计，保证球面连续性与空间一致性"
+   },
+   {
+    "h": "距离仅卷积",
+    "d": "设计仅依赖距离的卷积核，通过距离加权而非方向加权实现旋转等变性，模仿平面CNN中的平移等变性，避免球谐变换"
    }
   ],
   "proof": [
    {
     "h": "Spherical MNIST",
-    "d": "与平面基线相比，USF在随机旋转测试时性能损失小于1%"
+    "d": "在Spherical MNIST上，USF在随机旋转测试下性能下降小于1%，而传统平面模型性能显著下降，说明其对旋转具有更强鲁棒性"
    },
    {
     "h": "PANDORA",
-    "d": "在不同视场和任意旋转下，USF保持了良好的鲁棒性"
+    "d": "在PANDORA数据集上，USF在不同镜头畸变和视角变化下保持稳定性能，验证了其对任意镜头的泛化能力"
+   },
+   {
+    "h": "Stanford 2D-3D-S",
+    "d": "在该数据集上，USF在检测与分割任务中优于平面基线，且在无训练时旋转增强的情况下仍保持稳定，证明其旋转等变性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Spherical signals arise naturally in many domains - from astrophysics and global climate modeling to omnidirectional perception in robotics and virtual reality. However, modern computer vision pipelines overwhelmingly rely on planar convolutional neural networks (CNNs), which assume a standard pinhole camera model and operate strictly in the 2D image domain. This design becomes problematic as real-world perception systems increasingly adopt fisheye, panoramic, and other wide field-of-view (FoV) lenses. Directly applying planar CNNs to such distorted imagery often leads to suboptimal performance, as image-space neighborhoods do not reflect true physical adjacency.",

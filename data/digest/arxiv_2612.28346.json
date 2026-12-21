@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "图像问答",
-  "core": "PeekTok通过预编码嵌套标记化方法，解决了高分辨率Transformer在预填充和内存限制上的问题",
-  "gain": "在K=64时，PeekTok比Point-RoPE节省75%的分割标记，提高5倍速度",
-  "kind": "分析研究"
+  "task": "高分辨率Transformer",
+  "core": "PeekTok将视觉搜索与token分配分离，通过轻量粗粒度扫描确定关键区域，用无参数分区器和旋转位置编码将混合尺度方块嵌套打包进静态批次中，实现更高效稀疏表示",
+  "gain": "在K=64下，嵌套叠加方法在边界Dice上达到0.71%，优于不相交四叉树在K=127下的表现，且预算减半",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce PeekTok, a pre-encoder nested tokenizer that separates where to look from how to spend tokens, packing mixed-scale square tiles into static batches."
@@ -77,35 +77,47 @@
  },
  "aid": "2612.28346",
  "story": {
-  "task": "图像问答",
-  "what": "PeekTok通过预编码嵌套标记化方法，解决了高分辨率Transformer在预填充和内存限制上的问题",
-  "claim": "作者认为PeekTok解决了高分辨率Transformer在预填充和内存限制上的问题",
-  "prior": "现有方法要么在密集层运行前就修剪掉太多信息，要么盲目地分割标记，导致信息丢失或模糊",
-  "gap": "前人方法要么在密集层运行前就修剪掉太多信息，要么盲目地分割标记，导致信息丢失或模糊",
-  "kind": "分析研究",
-  "hook": "轻量级粗略扫描结合参数自由的分区规则和选择法则",
+  "task": "高分辨率Transformer",
+  "what": "PeekTok将视觉搜索与token分配分离，通过轻量粗粒度扫描确定关键区域，用无参数分区器和旋转位置编码将混合尺度方块嵌套打包进静态批次中，实现更高效稀疏表示",
+  "claim": "作者认为真正限制高分辨率视觉模型性能的不是计算量，而是对输入中无关区域的冗余处理，应提前分离‘关注位置’与‘token消耗方式’",
+  "prior": "现有方法要么在编码器后端剪枝（如Post-encoder、Intra-ViT），导致先运行密集层、内存溢出且丢失多轮上下文；要么在预编码阶段盲目切分（如预编码快捷方式），模糊小目标、追逐纹理或逐幅扫描",
+  "gap": "前人方法要么剪枝过晚导致内存瓶颈和上下文丢失，要么切分盲目导致细节丢失或效率低下，PeekTok通过预编码阶段的嵌套式token化解决了稀疏性与上下文连续性的矛盾",
+  "kind": "新方法",
+  "hook": "嵌套token化，提前看再分配",
   "how": [
    {
-    "h": "粗略扫描",
-    "d": "轻量级粗略扫描阶段识别细节关键位置"
+    "h": "粗粒度扫描",
+    "d": "先进行一次轻量级粗粒度扫描，评估输入中哪些区域可能包含目标信息，确定需要关注的宏观区域"
    },
    {
-    "h": "分区",
-    "d": "参数自由的分区规则将混合尺度的方形瓷砖打包成静态批次"
+    "h": "嵌套分区",
+    "d": "采用无参数规则，将细粒度小方块逐个叠加到保留的粗粒度父方块上，避免重复计数，形成混合尺度的嵌套结构"
    },
    {
-    "h": "选择法则",
-    "d": "分析对比度与噪声法则选择模式和预算"
+    "h": "静态批次打包",
+    "d": "所有token在进入编码器前被打包进固定大小的静态批次[B,K,d]，实现批处理效率与内存利用率的平衡"
+   },
+   {
+    "h": "操作律控制",
+    "d": "依据分析得出的对比噪声律，动态选择token模式与预算，确保在不同场景下保持最优稀疏性与精度"
    }
   ],
   "proof": [
    {
-    "h": "Oxford-IIIT Pet",
-    "d": "在K=64时，PeekTok比Point-RoPE节省75%的分割标记，提高5倍速度"
+    "h": "2D Oxford-IIIT Pet",
+    "d": "在K=64下，嵌套叠加方法在边界Dice上达到0.71%，优于不相交四叉树在K=127下的表现，且预算减半，说明细粒度嵌套更高效"
+   },
+   {
+    "h": "PDEBench",
+    "d": "在2562分辨率下，嵌套方法在OOD场景中表现优于不相交切分，证明其对复杂场景和边界变化的鲁棒性"
+   },
+   {
+    "h": "ScreenSpot-Pro",
+    "d": "在4K GUI图标识别中，+110-QA方法在K=256时召回率达94.2%，比FPN-Dual提升5倍，说明嵌套token化能有效提升小目标检测能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A 4K street photo often hides its answer on one distant road sign, yet a Vision Transformer (ViT) spends equal compute on empty sky. Scanned forms, long waveforms, and 3D medical scans hit the same wall: uniform patch grids grow quadratically in 2D and cubically in 3D until encoder prefill dominates latency and GPU memory (Wang et al., 2024; Bai et al., 2025). Existing token reducers force an awkward choice (Table 1). Post-encoder, intra-ViT, and in-LLM methods (Bolya et al., 2023; Chen et al., 2024; Yang et al., 2025; Alvar et al., 2025) prune too late: running dense layers first still hits high-resolution memory limits, stalls batch serving, and drops tokens that follow-up turns need. Pre-encoder shortcuts skip dense prefill, but split too blind: thumbnails blur tiny text, pixel entropy (Choudhury et al., 2026) chases water or foliage, and multi-crop search (Wu & Xie, 2024; Li et al., 2025b) runs sequential passes one image at a time.",

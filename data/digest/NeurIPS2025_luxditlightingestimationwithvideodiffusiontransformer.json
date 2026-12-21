@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "场景照明估计",
-  "core": "LuxDiT，一种基于视频扩散Transformer的光照估计方法",
-  "gain": "峰值角度误差降低近50%，验证了其在捕捉准确光方向上的优势，这对于下游应用如物体插入至关重要",
+  "task": "场景光照估计",
+  "core": "LuxDiT 通过细调视频扩散变换器，将单帧图像或视频作为条件输入，生成高动态范围环境光图",
+  "gain": "峰值角误差降低近50%，说明模型在光方向捕捉上显著优于DiffusionLight，对下游场景中的真实阴影生成更有效",
   "kind": "新方法"
  },
  "about": {
@@ -78,35 +78,39 @@
  },
  "aid": "2509.03680",
  "story": {
-  "task": "场景照明估计",
-  "what": "LuxDiT，一种基于视频扩散Transformer的光照估计方法",
-  "claim": "作者认为光照估计困难源于间接视觉线索的依赖、全局上下文的需要以及高动态范围输出的恢复",
-  "prior": "前人通常使用光探针或多曝光全景图来获取HDR环境图，需要专门的设备，且成本高且多样性有限",
-  "gap": "前人方法受限于缺乏高质量的HDR环境图，且需要昂贵的训练数据，导致光照估计困难",
+  "task": "场景光照估计",
+  "what": "LuxDiT 通过细调视频扩散变换器，将单帧图像或视频作为条件输入，生成高动态范围环境光图",
+  "claim": "作者认为光照估计的核心瓶颈在于缺乏对全局非局部上下文的建模能力，而间接视觉线索的建模应依赖于生成模型的隐式先验",
+  "prior": "DiffusionLight 通过在图像中修补虚拟铬球来提取光照先验，但缺乏任务特定微调，无法在单次推理中生成可靠且真实的HDR输出",
+  "gap": "前人方法依赖于昂贵且稀缺的HDR环境图配对数据，且未充分建模间接视觉线索中的全局光照结构，导致光照预测不准确",
   "kind": "新方法",
-  "hook": "从单张图像或视频中估计高动态范围光照",
+  "hook": "用扩散模型直接生成真实光照",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用视频扩散Transformer架构预训练"
+    "h": "输入处理",
+    "d": "将单张图像视为一帧视频，统一输入为视频流，同时将LDR图像作为条件输入送入模型"
    },
    {
-    "h": "条件化",
-    "d": "通过自注意力层同时处理降噪目标（环境光照）和条件标记（LDR输入图像）"
+    "h": "联合注意力",
+    "d": "在自注意力层中同时处理去噪目标（环境光照）和条件令牌（LDR输入），实现输入与光照之间的双向交互"
    },
    {
-    "h": "泛化",
-    "d": "在大型合成数据集上训练，泛化到现实场景"
+    "h": "LoRA微调",
+    "d": "使用真实HDR全景图数据集进行低秩适配微调，增强输入图像与生成光照之间的语义一致性"
    }
   ],
   "proof": [
    {
     "h": "Poly Haven",
-    "d": "峰值角度误差降低近50%，验证了其在捕捉准确光方向上的优势，这对于下游应用如物体插入至关重要"
+    "d": "峰值角误差降低近50%，说明模型在光方向捕捉上显著优于DiffusionLight，对下游场景中的真实阴影生成更有效"
+   },
+   {
+    "h": "Table 6",
+    "d": "LoRA权重越高，Poly Haven上的角误差越低，验证了低秩适配在提升语义对齐方面的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In physically-based rendering, lighting plays a central role in shaping the appearance—how objects cast shadows, reflect, and appear integrated within a scene. From virtual object insertion and augmented reality to synthetic data generation, many downstream tasks rely on estimating scene illumination. Yet inferring lighting from casually captured images or video remains an open challenge.",

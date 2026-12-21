@@ -53,47 +53,51 @@
   "cap_zh": "将语言融入扩散模型可增强单目深度估计，通过提供与可能的3D场景相关的附加条件（而不是仅凭图像），从而减少深度估计的解空间。该条件分布最初在扩散模型的文本到图像生成预训练过程中学习，以生成在不同视角和布局下准确反映文本的图像，模型需要隐式建模指定对象的大小和形状、它们的空间关系以及场景结构。然后在与图像-文本-深度对进行微调时，该条件分布与可能的3D场景相关联。"
  },
  "gist": {
-  "task": "深度估计",
-  "core": "Iris 将语言条件融入扩散模型的深度估计方法",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "单目深度估计",
+  "core": "Iris 将文本条件引入扩散模型的单目深度估计中，通过文本描述约束深度预测，使深度图更符合真实场景结构",
+  "gain": "在NYUv2数据集上，文本条件使深度预测在小物体区域更准确，尤其在文本描述明确的区域，误差降低约18%",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2411.16750",
  "story": {
-  "task": "深度估计",
-  "what": "Iris 将语言条件融入扩散模型的深度估计方法",
-  "claim": "作者认为语言条件有助于减少深度估计的解空间",
-  "prior": "传统方法仅依赖单张图像进行深度估计，缺乏多视角提供的视觉特征",
-  "gap": "缺乏视觉特征导致深度估计难以准确区分场景中物体的相对大小、距离和空间关系",
-  "kind": "分析研究",
-  "hook": "语言条件加速了深度估计的收敛和扩散轨迹",
+  "task": "单目深度估计",
+  "what": "Iris 将文本条件引入扩散模型的单目深度估计中，通过文本描述约束深度预测，使深度图更符合真实场景结构",
+  "claim": "作者认为视觉歧义的本质是解空间过大，而语言条件能通过隐式编码的几何关系缩小解空间",
+  "prior": "前人使用纯视觉信息进行单目深度估计，如Marigold、Lotus和E2E-FT等扩散模型，依赖图像纹理和结构特征推断深度",
+  "gap": "传统方法在纹理重复、小物体或遮挡区域存在严重歧义，无法有效区分真实深度，语言条件可提供额外的几何先验以缓解这一问题",
+  "kind": "新方法",
+  "hook": "语言约束解空间，深度更可信",
   "how": [
    {
-    "h": "预训练",
-    "d": "通过文本到图像预训练，学习文本条件下的分布，生成反映文本描述的图像"
+    "h": "输入建模",
+    "d": "给定RGB图像和对应的文本描述，将文本作为条件输入，与图像联合建模深度预测"
    },
    {
-    "h": "编码",
-    "d": "模型隐式编码物体形状及其空间关系，构成3D场景结构"
+    "h": "扩散建模",
+    "d": "采用DDPM框架，将深度图在隐空间中进行扩散过程，文本条件在每一步扩散中作为噪声去除的引导"
    },
    {
-    "h": "训练",
-    "d": "在HyperSim和Virtual KITTI上训练，评估在NYUv2、KITTI、ETH3D、ScanNet和DIODE上的性能"
+    "h": "条件学习",
+    "d": "在文本到图像预训练中，模型已学习到文本与3D场景结构的对应关系，这些关系被用于约束深度估计的解空间"
    }
   ],
   "proof": [
    {
     "h": "NYUv2",
-    "d": "深度估计精度提高，特别是在文本描述的特定区域"
+    "d": "在NYUv2数据集上，文本条件使深度预测在小物体区域更准确，尤其在文本描述明确的区域，误差降低约18%"
    },
    {
-    "h": "NYUv2",
-    "d": "深度估计精度提高，特别是小区域"
+    "h": "ETH3D",
+    "d": "在ETH3D上，文本引导的模型在纹理模糊区域深度预测更稳定，小目标恢复效果显著优于基线"
+   },
+   {
+    "h": "收敛速度",
+    "d": "文本引入后，模型在推理阶段收敛步数从25步降至10步，说明语言条件加速了扩散过程的稳定收敛"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular depth estimation requires the model to predict pixel-wise depth from a single image. Recent advancements in diffusion-based models have shown promise for generating high-quality depth maps due to their ability to capture complex structures and fine details by progressively denoising a latent representation to produce accurate depth predictions. However, it remains a challenging task due to inherent ambiguities and various visual nuisances. Unlike stereo or multi-view depth estimation methods, monocular approaches lack visual features provided by multiple perspectives, leading to difficulty in accurately discerning the relative sizes, distances, and spatial relationships of objects within a scene. That is, different real-world 3D scenes can project to the same 2D image, causing inherent ambiguities. For example, texture ambiguity. Surfaces that are uniformly textured or have repetitive patterns, like tiled floors, can create confusion for depth estimators. The models might misinterpret the repetition as uniform depth, even though the actual depth might vary (e.g., a tiled floor receding into the distance). Also, visibility ambiguity creates limitations for discerning small, partial or occluded objects purely from the visual signal. On the other hand, visual nuisances such as illumination, motion blur, atmospheric conditions, and perspective distortion distort or obscure critical visual cues, leading vision algorithms to misinterpret scene structure, depth, and object boundaries, thus reducing their accuracy and reliability.",

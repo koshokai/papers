@@ -87,47 +87,55 @@
   "cap_zh": "推理时间对比随机采样任务和MIRAGE工作流：基线生成冗长的可见轨迹，而MIRAGE则通过潜在标记推理并暴露简明的操作。"
  },
  "gist": {
-  "task": "移动操作执行",
-  "core": "MIRAGE 是一种新的移动代理框架，它通过学习连续的隐式推理和生成世界模型来处理屏幕截图和语言目标的移动操作",
-  "gain": "在AndroidWorld数据集上，MIRAGE在4B和8B大小的基准下，分别提高了准确率和执行效率",
+  "task": "移动代理的隐式推理",
+  "core": "MIRAGE将显式文本推理转化为连续隐变量表示，使代理在潜空间中进行内部推理，避免生成长文本思考过程，从而减少输出token并提升执行效率",
+  "gain": "MIRAGE-4B在EM从68.48提升至77.59，动作准确率从75.15提升至91.09",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2606.04627",
  "story": {
-  "task": "移动操作执行",
-  "what": "MIRAGE 是一种新的移动代理框架，它通过学习连续的隐式推理和生成世界模型来处理屏幕截图和语言目标的移动操作",
-  "claim": "作者认为移动代理需要一种新的推理方式，既能保持显式推理的能力，又能减少执行成本",
-  "prior": "前人通常通过长文本或详细的行动记录来处理移动操作中的推理问题",
-  "gap": "前人的方法需要显式地处理推理过程，这导致了较长的文本输出和更高的执行成本",
+  "task": "移动代理的隐式推理",
+  "what": "MIRAGE将显式文本推理转化为连续隐变量表示，使代理在潜空间中进行内部推理，避免生成长文本思考过程，从而减少输出token并提升执行效率",
+  "claim": "作者认为显式文本推理的高开销和弱预测能力是移动代理实际部署的核心瓶颈，真正的效率来自隐式、连续的潜在空间推理与环境演化建模",
+  "prior": "前人如UI-TARS、MAI-UI、OS-ATLAS和SeeClick通过显式生成长文本思考路径来实现导航推理，依赖文本解码进行推理过程",
+  "gap": "显式文本推理导致解码开销大、响应延迟高、监督成本高，且无法有效预测界面变化，限制了实际部署中的效率与准确性",
   "kind": "新方法",
-  "hook": "移动代理通过在模型内部推理来减少输出令牌和执行延迟",
+  "hook": "潜空间推理，不显式思考",
   "how": [
    {
-    "h": "初始化",
-    "d": "初始化时，移动代理从当前屏幕截图和用户指令开始，形成一个内部的隐式推理表示"
+    "h": "观察输入",
+    "d": "代理接收当前截图x_t、用户指令u和交互历史h_t，输入至视觉语言模型进行初始处理"
    },
    {
-    "h": "推理",
-    "d": "在执行动作之前，代理在隐空间中形成一个紧凑的内部表示，包括当前屏幕的可用操作、动作的合理性以及后续界面的变化"
+    "h": "隐式推理生成",
+    "d": "通过APLR并行雅可比式潜空间优化，将显式文本思考压缩为连续潜变量，形成紧凑的内部推理状态"
    },
    {
-    "h": "预测",
-    "d": "代理使用生成的世界模型来预测未来的屏幕截图，从而在执行动作之前预测界面的变化"
+    "h": "世界模型对齐",
+    "d": "引入Q-Former世界模型头，使潜变量推理状态与未来截图特征在潜空间中对齐，实现对界面变化的预测"
+   },
+   {
+    "h": "动作决策输出",
+    "d": "在潜空间中完成推理后，直接输出动作a_t，无需解码中间思考过程，减少token生成"
    }
   ],
   "proof": [
    {
     "h": "AndroidWorld",
-    "d": "在AndroidWorld数据集上，MIRAGE在4B和8B大小的基准下，分别提高了准确率和执行效率，同时减少了平均生成的令牌数量"
+    "d": "MIRAGE-4B在EM从68.48提升至77.59，动作准确率从75.15提升至91.09，平均生成token从115.67降至18.92，证明其在任务性能和效率上优于基线"
    },
    {
-    "h": "Qwen3-VL-Instruct",
-    "d": "在Qwen3-VL-Instruct基准上，MIRAGE-4B提高了准确率和执行效率，而MIRAGE-8B进一步提高了这些指标"
+    "h": "AndroidControl",
+    "d": "MIRAGE在高阶任务中提升EM/动作准确率9.85/6.28点（4B）和11.57/8.17点（8B），且生成token减少超75%，说明其在动作接地能力上显著提升"
+   },
+   {
+    "h": "AndroidWorld",
+    "d": "MIRAGE将AndroidWorld SR从42.9提升至52.6（4B）和47.6至57.8（8B），平均token从103.0/108.0降至31.0/27.0"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "As vision-language models improve, more mobile-agent systems now use them to execute mobile operations directly from screenshots and user instructions. Recent systems such as UI-TARS, MAI-UI, OS-ATLAS, and SeeClick train VLMs to understand GUI screens and produce taps, swipes, text entry, or navigation commands. Yet turning a screen-level VLM into a reliable mobile agent still hinges on navigation reasoning: the model must track task progress, decide which screen to visit next, and anticipate how each action will change the interface. Figure 1 highlights this reasoning bottleneck. Current mobile agents often make this reasoning explicit through long thoughts or verbose action traces, which increases decoding time, context usage, and supervision cost. Their execution accuracy remains limited, suggesting that mobile agents need reasoning that preserves explicit-trace capability while being cheaper to run under realistic deployment constraints, where every extra token slows the interaction and delays feedback during interactive control.",

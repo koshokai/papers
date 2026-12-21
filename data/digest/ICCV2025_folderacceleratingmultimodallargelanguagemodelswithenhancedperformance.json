@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态语言模型",
-  "core": "FOLDER简化了视觉令牌序列，减少了计算和内存需求",
-  "gain": "FOLDER在多个基准上实现性能提升，超过原模型50%以上，同时减少50%的视觉令牌",
-  "kind": "分析研究"
+  "task": "视觉token序列压缩",
+  "core": "FOLDER模块通过选择性减少视觉token序列长度，将原始序列从1152降至576或384，同时保留关键信息",
+  "gain": "在LLaVA1.5上，FOLDER在50%以上token缩减下仍达到与原模型相当的性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this issue, we introduce FOLDER, a simple yet effective plug-and-play module designed to reduce the length of the visual token sequence, mitigating both computational and memory demands during training and inference."
@@ -82,35 +82,39 @@
  },
  "aid": "2501.02430",
  "story": {
-  "task": "多模态语言模型",
-  "what": "FOLDER简化了视觉令牌序列，减少了计算和内存需求",
-  "claim": "作者认为FOLDER显著加速了多模态语言模型的推理阶段",
-  "prior": "现有方法主要集中在训练阶段，如Q-Former、resampler和池化技术",
-  "gap": "现有方法在推理阶段缺乏通用的简化模块，导致性能下降和可扩展性有限",
-  "kind": "分析研究",
-  "hook": "通过简化视觉令牌序列，显著加速多模态语言模型",
+  "task": "视觉token序列压缩",
+  "what": "FOLDER模块通过选择性减少视觉token序列长度，将原始序列从1152降至576或384，同时保留关键信息",
+  "claim": "作者认为视觉token序列中的冗余信息在高层网络中可被有效压缩，而关键语义信息主要集中在最后几层",
+  "prior": "前人采用Q-Former、resampler和池化技术，在训练阶段进行token缩减，但存在性能下降和架构依赖问题；也有插件式方法用于推理阶段，但缺乏对信息保留的系统性分析",
+  "gap": "现有token缩减方法要么性能退化，要么依赖特定架构，未能在通用场景下实现高效且信息保真的压缩",
+  "kind": "新方法",
+  "hook": "高层压缩，信息不丢",
   "how": [
    {
-    "h": "减少令牌数量",
-    "d": "通过分析视觉编码器中的信息丢失，选择性地减少冗余视觉令牌"
+    "h": "确定缩减比例",
+    "d": "通过在ImageNet-1k上对ViT-B 12块模型进行实验，分析不同缩减比例下的信息损失，选择在不显著影响性能的前提下，将token数量减少至原长的50%以下"
    },
    {
-    "h": "选择区块",
-    "d": "专注于最后一层网络，优化信息保留"
+    "h": "定位缩减层级",
+    "d": "聚焦于视觉编码器的最后网络层进行token缩减，因为高层特征更富含语义信息，冗余较低，信息保留率更高"
    },
    {
-    "h": "聚合方法",
-    "d": "使用特定的聚合方法，如平均、最大值等，来减少令牌数量"
+    "h": "选择聚合方式",
+    "d": "采用基于注意力的加权聚合方法，对相邻token进行动态加权融合，确保关键区域的语义不被丢失"
    }
   ],
   "proof": [
    {
+    "h": "LLaVA1.5",
+    "d": "在LLaVA1.5上，FOLDER在50%以上token缩减下仍达到与原模型相当的性能，MME和MMBench上性能提升超过40%"
+   },
+   {
     "h": "ImageNet-1k",
-    "d": "FOLDER在多个基准上实现性能提升，超过原模型50%以上，同时减少50%的视觉令牌"
+    "d": "在ImageNet-1k上，FOLDER在减少至384个token后，视觉分类准确率与原模型接近，证明信息保留有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-modal Large Language Models (MLLMs) have become a powerful framework for multimodal tasks, playing a key role in applications such as image captioning and visual question answering. By learning a joint representation of visual and textual information, state-of-the-art MLLMs like GPT-4V and Claude 3 have demonstrated great capabilities in understanding and even generating multimodal content. However, these models face concrete challenges in terms of computational efficiency, particularly when processing visual inputs.",

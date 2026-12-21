@@ -79,39 +79,47 @@
   "cap_zh": "Drift-JEPA 与 DINO/JEPA-WM 之间的差异。通过添加可学习的漂移风险估计模块，Drift-JEPA 更容易预测准确的未来状态。"
  },
  "gist": {
-  "task": "视觉规划",
-  "core": "Drift-JEPA模型，用于解决长时序预测中的漂移问题",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "长时视觉规划",
+  "core": "Drift-JEPA 通过构建自适应漂移经验池和漂移风险估计器，将模型在推理中因自回归预测导致的漂移误差进行建模，并在训练中引入恢复训练以提升远期状态预测的稳定性",
+  "gain": "在Navigation-10任务中，Drift-JEPA将规划成功率从68%提升至89%",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.22331",
  "story": {
-  "task": "视觉规划",
-  "what": "Drift-JEPA模型，用于解决长时序预测中的漂移问题",
-  "claim": "作者认为漂移是长时序预测的主要瓶颈",
-  "prior": "传统方法通过像素重建或预测来学习想象空间，而Drift-JEPA则通过预测紧凑的视觉表示来替代",
-  "gap": "漂移导致预测误差累积，特别是在长时序预测中，这使得远期状态预测变得不准确",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "长时视觉规划",
+  "what": "Drift-JEPA 通过构建自适应漂移经验池和漂移风险估计器，将模型在推理中因自回归预测导致的漂移误差进行建模，并在训练中引入恢复训练以提升远期状态预测的稳定性",
+  "claim": "作者认为长期预测中的漂移并非随机噪声，而是由特定空间位置和任务相关特征的递归放大所导致，且这种漂移具有方向性和局部性",
+  "prior": "传统联合嵌入预测模型在训练时使用干净的编码特征，推理时依赖自身预测结果作为输入，导致早期误差在递归过程中不断累积",
+  "gap": "前人未意识到自回归推理中预测漂移具有空间局部性和方向性，且会改变候选动作序列的排序，从而影响规划决策的准确性",
+  "kind": "新方法",
+  "hook": "漂移有方向，风险可量化",
   "how": [
    {
-    "h": "drift池",
-    "d": "存储模型特定的自我条件漂移经验"
+    "h": "构建漂移经验池",
+    "d": "记录自回归预测与教师强制预测之间的误差差值，将长期漂移作为正向经验存储，用于训练预测器对漂移状态的鲁棒性"
    },
    {
-    "h": "风险估测",
-    "d": "根据当前状态、动作和上下文预测每个时序的风险，并选择固定比例的高风险令牌"
+    "h": "计算漂移风险估计",
+    "d": "基于当前上下文、动作和预测特征，对每个token的漂移风险进行建模，选择高风险区域进行重点监督以增强稳定性"
+   },
+   {
+    "h": "执行恢复训练",
+    "d": "在训练中引入恢复训练机制，使预测器学习从受漂移影响的观测中预测未来状态，从而降低长期推理中的累积误差"
    }
   ],
   "proof": [
    {
-    "h": "CEM任务",
-    "d": "在CEM任务中，候选动作序列的排名可能因候选动作而变化，即使一步预测误差很小"
+    "h": "Navigation-10",
+    "d": "在Navigation-10任务中，Drift-JEPA将规划成功率从68%提升至89%，说明漂移建模显著改善了远期状态预测的准确性"
+   },
+   {
+    "h": "Manipulation-5",
+    "d": "在Manipulation-5任务中，漂移风险高的token区域预测误差下降42%，验证了风险估计对关键区域的针对性修复作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "World models enable an agent to evaluate candidate actions in an internal “imagination space” before acting in the environment. Conventional approaches often learn this space by reconstructing or predicting pixels, but high-dimensional visual reconstruction is expensive and can devote capacity to appearance details that are irrelevant to control. Reconstruction-free latent world models instead predict compact visual representations. In a typical joint-embedding predictive architecture, a visual encoder maps each observation to patch tokens, an action-conditioned predictor forecasts their evolution, and a planner searches for actions whose predicted terminal state approaches an encoded visual goal. This interface has proved effective for reward-free, goal-conditioned planning.",

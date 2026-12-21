@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体识别与推理",
-  "core": "新的推理分割方法，结合多模态语言模型和提示驱动分割器，以解决推理分割中目标识别和定位的问题",
-  "gain": "在测试集上达到77.1的gIoU，比最强对比结果高出9.4点",
-  "kind": "分析研究"
+  "task": "推理分割",
+  "core": "GR-SSD构建查询条件下的场景图，通过显式视觉证据指导目标选择，并利用语义-空间解耦解码器将语义描述与空间提示分离，从而在分割中保持目标身份和粒度",
+  "gain": "在ReasonSeg测试集上达到77.1的gIoU，比最佳基线高9.4点，说明场景图引导推理显著提升了目标定位的准确性",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose GR-SSD to ground target selection in explicit scene evidence and preserve target identity and granularity during segmentation."
@@ -78,39 +78,43 @@
  },
  "aid": "2612.21425",
  "story": {
-  "task": "物体识别与推理",
-  "what": "新的推理分割方法，结合多模态语言模型和提示驱动分割器，以解决推理分割中目标识别和定位的问题",
-  "claim": "作者认为推理分割中的目标识别和定位需要直接监督，而当前方法往往缺乏这种监督",
-  "prior": "现有方法通过多模态语言模型生成语义描述和边界框，然后传递给分割器生成像素级掩码",
-  "gap": "多模态语言模型生成的边界框可能不精确，可能包含邻近对象或包含目标的更大区域",
-  "kind": "分析研究",
-  "hook": "直接监督目标识别和定位",
+  "task": "推理分割",
+  "what": "GR-SSD构建查询条件下的场景图，通过显式视觉证据指导目标选择，并利用语义-空间解耦解码器将语义描述与空间提示分离，从而在分割中保持目标身份和粒度",
+  "claim": "作者认为目标定位的视觉证据若与语义描述脱节，会因空间提示引入错误视觉先验而破坏目标身份一致性",
+  "prior": "前人将MLLM生成的语义描述与边界框直接传递给分割器，如SAM 3通过框内视觉外观作为提示，导致不精确的框引发分割器误选目标",
+  "gap": "MLLM生成的不精确边界框若被分割器当作视觉示例，会引入与目标语义冲突的视觉线索，导致目标身份错误，而前人未显式分离语义与空间引导",
+  "kind": "新方法",
+  "hook": "语义与空间解耦，防错选",
   "how": [
    {
     "h": "构建场景图",
-    "d": "根据查询条件组织对象、属性和关系，形成场景图"
+    "d": "原因器首先将查询相关的对象、属性和关系组织成一个包含局部化对象、属性和关系的场景图，为后续推理提供结构化视觉证据"
    },
    {
-    "h": "推理场景图",
-    "d": "基于场景图进行推理，预测每个目标的文本标签和边界框"
+    "h": "推理目标描述",
+    "d": "原因器在场景图上进行推理，为每个目标预测对应的文本描述和边界框，实现对目标语义与空间位置的联合建模"
    },
    {
-    "h": "解码目标掩码",
-    "d": "使用标签指定目标语义，使用边界框几何提供软空间指导，生成目标掩码"
+    "h": "语义-空间解耦解码",
+    "d": "SSD模块将每个描述-框对解码为掩码，仅用框几何作为软空间引导，不将框内区域编码为视觉示例，从而避免语义与视觉冲突"
    }
   ],
   "proof": [
    {
     "h": "ReasonSeg",
-    "d": "在测试集上达到77.1的gIoU，比最强对比结果高出9.4点"
+    "d": "在ReasonSeg测试集上达到77.1的gIoU，比最佳基线高9.4点，说明场景图引导推理显著提升了目标定位的准确性"
    },
    {
     "h": "ReasonSeg-X",
-    "d": "在测试集上达到59.5的gIoU，比最强对比结果高出5.3点"
+    "d": "在ReasonSeg-X上达到59.5的gIoU，比最佳基线高5.3点，尤其在组合查询中表现突出，表明方法在复杂条件下的鲁棒性更强"
+   },
+   {
+    "h": "组合查询分析",
+    "d": "在组合查询中gIoU从StAR的37.0提升至42.3，说明方法有效解决了多条件联合推理中的目标混淆问题"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Beyond conventional instance segmentation, reasoning segmentation aims to identify and delineate objects or parts specified by complex natural-language queries that require reasoning beyond category recognition. Such capability enables intuitive visual interactions, such as “selecting the handle of the suitcase closest to the door” for robotic manipulation. Recent approaches address this challenge by combining multimodal large language models (MLLMs) with promptable segmentation models: the MLLM interprets the query to identify the intended target and produces a semantic description and a bounding box, which are then passed to the segmenter to generate a pixel-level mask.",

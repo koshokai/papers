@@ -8,8 +8,8 @@
  "at": "2026-12-18",
  "gist": {
   "task": "视频生成与规划",
-  "core": "DualWM网络同时具备视频生成和规划能力",
-  "gain": "在held-out DROID上，DualWM的计划误差从4.3cm减少到2.6cm，且在闭环环境中更经常到达目标",
+  "core": "DualWM 从单个扩散网络中同时预测未来视频帧和DINOv2特征，在第一去噪步输出用于规划的场景特征，实现规划与生成的统一",
+  "gain": "在DROID数据集上，DualWM将规划动作误差从4.3厘米降至2.6厘米，且在闭环中更频繁达到目标",
   "kind": "新方法"
  },
  "about": {
@@ -79,34 +79,42 @@
  "aid": "2612.29191",
  "story": {
   "task": "视频生成与规划",
-  "what": "DualWM网络同时具备视频生成和规划能力",
-  "claim": "作者认为DualWM网络能够高效地生成视频并进行规划",
-  "prior": "前人通常使用视频扩散世界模型生成视频，或使用特征空间世界模型进行规划",
-  "gap": "前人卡在视频生成和规划不能同时进行，DualWM解决了这一问题",
+  "what": "DualWM 从单个扩散网络中同时预测未来视频帧和DINOv2特征，在第一去噪步输出用于规划的场景特征，实现规划与生成的统一",
+  "claim": "作者认为规划所需的内容布局信息其实可以由视频生成的第一步去噪输出直接提供，无需完整视频生成",
+  "prior": "前人使用专门的特征空间世界模型进行规划，或使用专门的视频扩散模型进行生成，两者需分别训练并独立运行",
+  "gap": "视频扩散模型生成视频需数十步去噪，无法满足规划中对大量候选动作的快速评估需求；特征空间模型无法生成视频，导致系统需训练两个模型或进行模型链式调用",
   "kind": "新方法",
-  "hook": "一个网络同时生成视频并规划",
+  "hook": "一个网络同时做规划和生成",
   "how": [
    {
-    "h": "第一步",
-    "d": "在第一降噪步骤中预测DINO特征"
+    "h": "第一去噪步预测",
+    "d": "在视频扩散模型的第一步去噪中，仅基于历史帧和候选动作预测未来帧的DINOv2特征，该特征反映场景内容与布局而非精确外观"
    },
    {
-    "h": "第二步",
-    "d": "继续预测未来DINO特征"
+    "h": "特征空间规划",
+    "d": "规划器将第一去噪步输出的DINO特征与目标图像的DINO特征直接比较，无需生成完整视频，实现单次网络调用完成规划决策"
    },
    {
-    "h": "第三步",
-    "d": "将预测的DINO特征反馈到生成过程中"
+    "h": "视频生成延续",
+    "d": "在完成特征预测后，模型继续进行后续去噪步骤生成完整视频，利用预测特征作为反馈提升生成质量"
    }
   ],
   "proof": [
    {
-    "h": "DROID",
-    "d": "在held-out DROID上，DualWM的计划误差从4.3cm减少到2.6cm，且在闭环环境中更经常到达目标，定性优于基线"
+    "h": "腕部相机",
+    "d": "DualWM在腕部相机上生成的视频质量显著优于仅训练用于视频生成的Ctrl-World模型，且带反馈时比无反馈更优，说明特征预测有效提升了生成质量"
+   },
+   {
+    "h": "DROID数据集",
+    "d": "在DROID数据集上，DualWM将规划动作误差从4.3厘米降至2.6厘米，且在闭环中更频繁达到目标，表明其规划精度优于现有特征空间模型"
+   },
+   {
+    "h": "闭合环路实验",
+    "d": "在真实机器人上，DualWM比仅使用特征预测的模型更常成功完成任务，说明其结合规划与生成的能力在实际部署中更可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A world model predicts how a scene changes in response to a robot’s actions, and it serves two uses. The first is planning. A planner proposes many candidate action sequences, predicts the outcome of each sequence, and executes the one whose outcome is closest to a goal image. The robot can thus assess an action before executing it, and a new task needs only a new goal image, without a task-specific policy. The second use is generating video, which is needed to evaluate and train policies and to let a person inspect a plan.",

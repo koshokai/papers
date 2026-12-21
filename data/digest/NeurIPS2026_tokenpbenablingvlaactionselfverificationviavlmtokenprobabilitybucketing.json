@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作政策执行",
-  "core": "TokenPB将连续的动作块离散化为桶标记，与VLA检查点联合训练，以在单个检查点内实现测试时间的采样和选择",
-  "gain": "平均增益+2.7分（最高+3.1分），在InternVL3.5上平均增益+3.1分",
-  "kind": "分析研究"
+  "task": "VLA动作自验证",
+  "core": "TokenPB将连续动作片段离散化为桶token，通过联合训练目标在单个VLA模型中实现动作生成与桶序列分布建模，推理时批量采样并利用观察前缀KV缓存重用进行评分",
+  "gain": "平均成功率提升+2.7，最高达+3.1（InternVL3.5），说明测试时采样显著优于单样本推理",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Token Probability Bucketing (TokenPB), a self-verification approach that discretizes continuous action chunks into bucket tokens and co-trains a single VLA checkpoint with a joint objective: a flow-matching loss for action generation and an auxiliary bucket loss L_bucket that teaches the VLM backbone to model observation-conditioned distributions over bucket-token sequences."
@@ -99,43 +99,43 @@
  },
  "aid": "2603.18091",
  "story": {
-  "task": "视觉语言动作政策执行",
-  "what": "TokenPB将连续的动作块离散化为桶标记，与VLA检查点联合训练，以在单个检查点内实现测试时间的采样和选择",
-  "claim": "作者认为，通过联合训练，VLA检查点可以实现高效的测试时间采样和选择",
-  "prior": "前人通常依赖于单独训练的外部验证器，增加了额外的模型和推理开销",
-  "gap": "前人的做法在测试时间采样时效率低下，TokenPB解决了这一问题",
-  "kind": "分析研究",
-  "hook": "在单个检查点内实现测试时间的采样和选择",
+  "task": "VLA动作自验证",
+  "what": "TokenPB将连续动作片段离散化为桶token，通过联合训练目标在单个VLA模型中实现动作生成与桶序列分布建模，推理时批量采样并利用观察前缀KV缓存重用进行评分",
+  "claim": "作者认为动作候选集的可靠性不依赖于外部验证器，而源于VLM对观察条件下的动作桶序列分布的建模能力",
+  "prior": "前人依赖单独训练的外部验证器来评估动作候选，引入额外模型和推理开销",
+  "gap": "外部验证器增加模型复杂度和推理延迟，且难以与主模型协同；TokenPB通过内嵌的桶分布建模实现了高效、自洽的候选评分",
+  "kind": "新方法",
+  "hook": "自验证优于外部验证",
   "how": [
    {
-    "h": "离散化",
-    "d": "将连续的动作块离散化为桶标记"
+    "h": "动作离散化",
+    "d": "将连续动作片段划分为离散的桶token，每个桶对应一个动作模式区间，形成观察条件下的动作桶序列"
    },
    {
     "h": "联合训练",
-    "d": "与VLA检查点联合训练一个包含流匹配损失和辅助桶损失的单个检查点"
+    "d": "在单个VLA检查点中同时优化动作生成的流匹配损失和辅助的桶损失，使VLM主干学习观察条件下的动作桶序列分布"
    },
    {
-    "h": "测试时间评分",
-    "d": "在测试时间采样时，样本M个候选动作，通过教师强制评估得分，选择最佳动作"
+    "h": "批量采样与评分",
+    "d": "推理时生成M个候选动作，每个候选通过教师强制方式在观察前缀下被评分，利用KV缓存复用降低计算开销"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "平均增益+2.7分（最高+3.1分），在InternVL3.5上平均增益+3.1分"
+    "d": "平均成功率提升+2.7，最高达+3.1（InternVL3.5），说明测试时采样显著优于单样本推理"
    },
    {
-    "h": "CALVIN ABC → D",
-    "d": "Qwen2.5-VL平均增益+0.34，pi_0.5平均增益+0.20"
+    "h": "CALVIN ABC→D",
+    "d": "平均动作长度减少+0.34（Qwen2.5-VL）和+0.20（pi_0.5），表明桶评分能有效识别更优动作"
    },
    {
     "h": "RoboTwin2.0",
-    "d": "Easy平均增益+9.2，Hard平均增益+3.5"
+    "d": "Easy任务提升+9.2，Hard任务提升+3.5，验证在不同难度下均有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) policies must translate rich perceptual-language context into continuous, high-dimensional robot actions. In manipulation, the same observation can admit multiple plausible low-level action modes, while small deviations in a single executed action chunk can cause irreversible failures. This motivates test-time inference with sampling-and-selection: generate multiple candidate action chunks and execute the most promising one. In practice, however, sampling is only useful if the policy can efficiently and reliably score candidates without introducing additional models or large inference overhead."

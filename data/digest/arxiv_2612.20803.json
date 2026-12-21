@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型对象幻觉",
-  "core": "几何框架来分析视觉语言模型在开放生成和事实性探针中的幻觉现象",
-  "gain": "验证了在LLaVA-1.5-7B上，U_open和U_fact之间的平均主角度为79-86.5度",
+  "task": "视觉语言模型幻觉抑制",
+  "core": "论文发现开放生成和事实判断两种任务中幻觉的隐藏状态子空间在几何上近乎正交，且这种正交性在不同架构和层间一致存在",
+  "gain": "CHAIRs从59.6%降至11.8%，相对减少80%，说明任务对齐干预显著抑制幻觉",
   "kind": "分析研究"
  },
  "about": {
@@ -95,35 +95,43 @@
  },
  "aid": "2612.20803",
  "story": {
-  "task": "视觉语言模型对象幻觉",
-  "what": "几何框架来分析视觉语言模型在开放生成和事实性探针中的幻觉现象",
-  "claim": "作者认为视觉语言模型的开放生成和事实性探针幻觉方向是近正交的",
-  "prior": "前人通常通过对比式解码、注意力重新分配、表示转向和后处理修正来缓解幻觉问题",
-  "gap": "前人方法在开放生成和事实性探针中的幻觉缓解效果不佳，且幻觉方向之间存在显著差异",
+  "task": "视觉语言模型幻觉抑制",
+  "what": "论文发现开放生成和事实判断两种任务中幻觉的隐藏状态子空间在几何上近乎正交，且这种正交性在不同架构和层间一致存在",
+  "claim": "作者认为开放生成与事实判断任务的幻觉方向在隐藏状态空间中本质分离，而非共享同一失败模式",
+  "prior": "前人采用对比解码、注意力重分配、表征引导等方法，在开放生成或事实判断单一任务中有效，但这些方法在跨任务场景下无法迁移",
+  "gap": "前人方法在不同任务间失效，是因为幻觉方向在隐藏空间中彼此正交，缺乏共享结构，导致单一干预无法同时解决两类任务的幻觉问题",
   "kind": "分析研究",
-  "hook": "视觉语言模型幻觉方向近正交",
+  "hook": "幻觉方向本质正交，任务不可共治",
   "how": [
    {
-    "h": "构造子空间",
-    "d": "构建两个子空间：U_open，由开放生成中幻觉对象的隐藏状态构成，加上对比补全以中心化；U_fact，从事实性探针中提取证据残差子空间，去除无图像先验成分"
+    "h": "构建隐藏子空间",
+    "d": "提取开放生成中幻觉物体token的隐藏状态，构造U_open；从事实判断探针中提取证据残差，构造U_fact，去除无图像先验干扰"
    },
    {
-    "h": "控制变量",
-    "d": "使用重采样估计集、维度匹配随机子空间基线和同任务半分角度控制分离任务结构与估计噪声"
+    "h": "计算主角度",
+    "d": "在三个架构的每一层decoder中计算U_open与U_fact之间的主角度，发现其稳定在79至86.5度，远高于任务内半分割角度"
    },
    {
-    "h": "验证几何性质",
-    "d": "验证在三个架构和所有探针解码层上，U_open和U_fact之间的平均主角度为79-86.5度，与同任务半分角度相比远小（26-65度），几何性质由任务边界决定，而非模型或层"
+    "h": "验证因果分离",
+    "d": "将事实判断方向投射到开放生成中，仅使12.5%的幻觉案例减少，而开放生成方向对9000个POPE决策中最多改变一个"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-1.5-7B",
-    "d": "验证了在LLaVA-1.5-7B上，U_open和U_fact之间的平均主角度为79-86.5度，且在同任务半分角度下远小（26-65度），验证了几何性质"
+    "d": "CHAIRs从59.6%降至11.8%，相对减少80%，说明任务对齐干预显著抑制幻觉"
+   },
+   {
+    "h": "POPE",
+    "d": "在9000个决策中最多仅改变一个，表明开放生成方向对事实判断无显著影响，验证了子空间正交性"
+   },
+   {
+    "h": "ORBIT-CV",
+    "d": "在64-token协议下将幻觉率从22.5%降至7.3%，优于DeCo、Nullu等方法，说明任务对齐有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision-language models (LVLMs) persistently hallucinate: they describe objects absent from the input image. Training-free mitigations span contrastive decoding, attention re-allocation, representation steering, and post-hoc correction; adversarial iterative re-training attacks the same failure from the weight side. Yet one pattern recurs. Logit-level methods such as VCD and DoLa leave open-generation CHAIRs essentially unchanged, steering vectors tuned on POPE-style probes have little effect on CHAIR, and gains under one decoding budget evaporate under another.",

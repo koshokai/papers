@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "文档图像质量评估",
-  "core": "新的方法，让模型在阅读文档图像时直接评估其可读性",
-  "gain": "输出置信度与提示评分的Spearman相关系数为0.77，高于0.45，接近0.73",
+  "task": "文档图像可读性评估",
+  "core": "基于视觉语言模型在转录过程中的内部状态，直接提取输出置信度、注意力和层间信号，将其聚合为单个可读性评分，无需训练质量头或人工标签",
+  "gain": "输出置信度在前128个token上的Spearman相关系数达到0.77，优于提示式评分（0.45）",
   "kind": "分析研究"
  },
  "about": {
@@ -61,35 +61,47 @@
  },
  "aid": "2612.27669",
  "story": {
-  "task": "文档图像质量评估",
-  "what": "新的方法，让模型在阅读文档图像时直接评估其可读性",
-  "claim": "作者认为模型内部信号可以反映文档图像的可读性",
-  "prior": "现有方法要么依赖于手crafted特征，要么依赖于训练好的质量预测器",
-  "gap": "现有方法依赖于外部评分，而新方法则直接利用模型内部信号",
+  "task": "文档图像可读性评估",
+  "what": "基于视觉语言模型在转录过程中的内部状态，直接提取输出置信度、注意力和层间信号，将其聚合为单个可读性评分，无需训练质量头或人工标签",
+  "claim": "作者认为文档的可读性本质上是模型在转录过程中对字符识别的可靠性，而非依赖外部评分或像素特征",
+  "prior": "前人方法要么训练质量回归器，使用手工设计的像素特征或OCR准确率作为标签；要么通过提示模型输出文字评级，但评级粗粒度且与可读性相关性弱",
+  "gap": "现有方法依赖外部标签或人工提示，导致评估结果与真实可读性脱节；模型自身转录过程中的不确定性信号未被用于直接评估可读性",
   "kind": "分析研究",
-  "hook": "模型内部信号直接评估可读性",
+  "hook": "可读性来自模型转录的可靠性",
   "how": [
    {
-    "h": "阅读",
-    "d": "单次全页面转录，使用简单的阅读指令"
+    "h": "转录过程",
+    "d": "对文档图像执行一次完整的文本转录，使用标准阅读指令，不添加任何关于质量的提示"
    },
    {
-    "h": "探查",
-    "d": "分析模型在阅读过程中的内部信号"
+    "h": "提取置信度",
+    "d": "从模型输出的每一步预测中提取每个token的输出置信度，对前128个token的置信度分布进行聚合，得到图像级别的置信评分"
    },
    {
-    "h": "聚合",
-    "d": "将内部信号聚合为一个图像评分"
+    "h": "提取注意力",
+    "d": "分析模型在转录过程中对图像区域的注意力分布，将注意力强度的平均值作为图像可读性的信号之一"
+   },
+   {
+    "h": "提取层信号",
+    "d": "从模型各层的中间激活状态中提取特征，对多层信号进行加权平均，形成综合的可读性评分"
    }
   ],
   "proof": [
    {
     "h": "SmartDocQA",
-    "d": "输出置信度与提示评分的Spearman相关系数为0.77，高于0.45，接近0.73"
+    "d": "输出置信度在前128个token上的Spearman相关系数达到0.77，优于提示式评分（0.45），接近前沿模型评分（0.73）"
+   },
+   {
+    "h": "SmartDocQA",
+    "d": "四个内部信号的等权重平均达到0.86，显著高于单一信号，表明多信号融合更稳定可靠"
+   },
+   {
+    "h": "SmartDocQA",
+    "d": "在六个开源模型中，输出置信度的稳定性最高，范围在0.65到0.81之间，说明其对不同模型和场景鲁棒性强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A document image is only as useful as the text that can be recovered from it. Blur, poor lighting, perspective, and compound degradations routinely push camera-captured documents below the point where their text can no longer be recovered. Document Image Quality Assessment (DIQA) aims to judge whether an image is readable. It predicts a readability score from the captured image, where “quality” means readability rather than aesthetics.",

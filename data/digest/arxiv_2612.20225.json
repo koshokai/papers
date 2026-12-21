@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人控制",
-  "core": "仅删除部分权重的适应方法，用于预训练的机器人世界模型",
-  "gain": "删除1%权重后，适应性能达到96.7%-98.5%，与全微调误差相差小于1.0 cm",
-  "kind": "分析研究"
+  "task": "机器人世界模型适应",
+  "core": "Deletion Tuning 通过学习二值掩码删除 MLP 上投影层的权重，不修改预训练权重，实现仅减法的适应",
+  "gain": "在不同环境和光照下，Deletion Tuning 在 4B 模型中达到 96.7%–98.5% 的 FFT 改进效果",
+  "kind": "新方法"
  },
  "about": {
   "en": "Generalist pretrained robot world models may fail zero-shot when deployed under new camera viewpoints, lighting conditions, or visual settings."
@@ -58,35 +58,43 @@
  ],
  "aid": "2612.20225",
  "story": {
-  "task": "机器人控制",
-  "what": "仅删除部分权重的适应方法，用于预训练的机器人世界模型",
-  "claim": "作者认为预训练的机器人世界模型可能缺乏完成下游任务所需的表示，而非动态被遮蔽",
-  "prior": "现有方法主要依赖于直接调整模型权重的加法更新",
-  "gap": "预训练模型在新环境下的表现不佳，可能是因为动态表示被遮蔽",
-  "kind": "分析研究",
-  "hook": "仅删除部分权重即可适应预训练的机器人世界模型",
+  "task": "机器人世界模型适应",
+  "what": "Deletion Tuning 通过学习二值掩码删除 MLP 上投影层的权重，不修改预训练权重，实现仅减法的适应",
+  "claim": "作者认为世界模型的性能下降并非源于缺乏必要表示，而是由于干扰电路掩盖了可复用的动态信息",
+  "prior": "前人采用 Full Fine-Tuning (FFT) 或 Low-Rank Adaptation (LoRA) 通过加法方式更新模型权重，可能破坏原有物理先验",
+  "gap": "加法适应会扰动潜在动态场，破坏源域性能；而模型本应具备可复用表示，只是被干扰电路掩盖，因此需要一种减法机制来揭示这些表示",
+  "kind": "新方法",
+  "hook": "减法适应优于加法，掩码删除即可实现高性能",
   "how": [
    {
-    "h": "删除掩码学习",
-    "d": "仅学习权重掩码，改变权重的元素值为0或1，不改变预训练权重"
+    "h": "构建预训练模型",
+    "d": "基于 RoboJEPA 家族在 300M 到 4B 参数范围内构建，使用冻结的 V-JEPA 2.1 ViT-G/384 主干网络将 RGB 帧编码为 15×20"
    },
    {
-    "h": "模型规模依赖性",
-    "d": "模型规模越大，删除权重的百分比越少，适应性能越接近全微调"
+    "h": "学习二值掩码",
+    "d": "训练仅学习 MLP 上投影层的元素级二值掩码 {0,1}，用于在推理时选择性地将部分权重设为零，不改变原始预训练权重"
    },
    {
-    "h": "压缩掩码",
-    "d": "在推理时只需要29.1-41.2 MiB的压缩掩码，且与全微调误差相差小于1.0 cm"
+    "h": "执行减法适应",
+    "d": "在新环境中部署时，仅通过掩码删除权重，实现对世界模型的零样本适应，保持原始物理先验不变"
    }
   ],
   "proof": [
    {
-    "h": "LIBERO测试集",
-    "d": "删除1%权重后，适应性能达到96.7%-98.5%，与全微调误差相差小于1.0 cm"
+    "h": "LIBERO",
+    "d": "在不同环境和光照下，Deletion Tuning 在 4B 模型中达到 96.7%–98.5% 的 FFT 改进效果"
+   },
+   {
+    "h": "DROID-100",
+    "d": "4B 模型下，Deletion Tuning 比 FFT 减少 5.5 倍的源域遗忘，比 LoRA（r=16）减少 3.3 倍"
+   },
+   {
+    "h": "4B-LoRA",
+    "d": "在相同种子下，Deletion Tuning 恢复的 FFT 改进率分别达到 97.6%、99.7% 和 92.9%，表明其稳定性优于 LoRA"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Action-conditioned latent world models have so far been a fruitful direction of inquiry in the pursuit of developing robust foundation models for physical intelligence, particularly when pretrained on large robot datasets like DROID, and coupled with generalist visuomotor policies. By forecasting future world states in terms of learned latent representations conditioned both on proprioceptive states and candidate controls, latent world models enable planning within a compact, feature rich latent-dynamics space. This enables the use of sampling-based Model Predictive Control (MPC) to choose actions without the need to contrive a task-specific reward function. Yet, even multi-billion parameter world models degrade sharply when deployed in unseen downstream environments subject to changes in camera viewpoint, workspace geometry, or lighting.",

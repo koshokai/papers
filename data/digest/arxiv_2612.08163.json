@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉理解",
-  "core": "VA-OPD方法，通过对比正向视觉信息和受干扰的视觉信息，调整教师目标以增强视觉依赖",
-  "gain": "VA-OPD-9B在SFT、GRPO和DAPO任务上的平均分数为81.67，V∗准确率为91.62",
+  "task": "细粒度视觉理解",
+  "core": "VA-OPD 引入视觉破坏的负视图，通过对比两个视图的token级对数差距，调整教师目标分布以放大依赖视觉内容的token，同时使用可信度门控保持语法正确性",
+  "gain": "VA-OPD在MMStar上达到81.57的平均得分，优于基线模型和传统蒸馏方法，且在细粒度准确率上表现最优",
   "kind": "新方法"
  },
  "about": {
@@ -65,39 +65,47 @@
  },
  "aid": "2612.08163",
  "story": {
-  "task": "视觉理解",
-  "what": "VA-OPD方法，通过对比正向视觉信息和受干扰的视觉信息，调整教师目标以增强视觉依赖",
-  "claim": "作者认为VA-OPD方法能有效减轻语言先验偏见，提升多模态语言模型的细粒度视觉理解能力",
-  "prior": "传统方法通过强大的语言预训练模型与视觉编码器对齐，但容易引入语言先验偏见",
-  "gap": "模型倾向于依赖文本上下文而非视觉证据，导致视觉理解能力不足",
+  "task": "细粒度视觉理解",
+  "what": "VA-OPD 引入视觉破坏的负视图，通过对比两个视图的token级对数差距，调整教师目标分布以放大依赖视觉内容的token，同时使用可信度门控保持语法正确性",
+  "claim": "作者认为语言先验在视觉理解中会主导生成过程，真正需要的是显式分离视觉证据与语言概率",
+  "prior": "前人使用标准的特权视图进行有监督或无监督蒸馏，依赖语言模型的文本先验作为目标分布，导致模型过度依赖语言上下文",
+  "gap": "传统蒸馏方法因教师模型携带强语言先验，使学生模型忽视视觉证据，产生幻觉和细粒度理解偏差，VA-OPD通过引入视觉破坏视图解决了这一偏倚问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "用视觉破坏视图对抗语言先验",
   "how": [
    {
-    "h": "对比正向视觉信息",
-    "d": "引入正向视觉信息作为教师的观察视角"
+    "h": "构建状态空间",
+    "d": "将多模态生成过程建模为马尔可夫决策过程，状态由查询、视觉输入和历史生成序列构成"
    },
    {
-    "h": "对比受干扰视觉信息",
-    "d": "引入受干扰的视觉信息作为教师的负向观察视角"
+    "h": "设计双视图对比",
+    "d": "引入标准信息视图和视觉破坏负视图，通过测量两个视图间token级对数差距，量化每个token对视觉内容的依赖程度"
    },
    {
     "h": "调整目标分布",
-    "d": "通过测量正向和负向视角之间的token级logit差距，调整教师的目标分布"
+    "d": "根据对数差距放大高度依赖视觉内容的token，重构教师目标分布以强化视觉接地的决策"
+   },
+   {
+    "h": "引入可信度门控",
+    "d": "在生成过程中加入语法合理性检查机制，确保输出保持语言通顺和结构完整"
    }
   ],
   "proof": [
    {
     "h": "MMStar",
-    "d": "VA-OPD-9B在SFT、GRPO和DAPO任务上的平均分数为81.67，V∗准确率为91.62，超越了大型开放模型和封闭模型"
+    "d": "VA-OPD在MMStar上达到81.57的平均得分，优于基线模型和传统蒸馏方法，且在细粒度准确率上表现最优，说明其提升了视觉细节的感知能力"
    },
    {
-    "h": "Vision-OPD",
-    "d": "Vision-OPD在MMStar任务上的平均分数为80.44，VA-OPD在此基础上提高了1.45分至81.97"
+    "h": "SFT",
+    "d": "在SFT任务中，VA-OPD保持了对局部空间关系的准确判断，显著优于GRPO和DAPO，表明其有效缓解了语言先验带来的偏差"
+   },
+   {
+    "h": "V*",
+    "d": "VA-OPD-9B在V*准确率上达到91.62，超越Qwen3.5-397B、Gemini-3.1-Pro等大型模型，证明其在细粒度视觉理解上具备更强能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advancements in Multimodal Large Language Models (MLLMs), such as aligning powerful visual encoders (Radford et al. 2021) with pretrained language models, have led to strong performance across a wide range of vision-language tasks (Alayrac et al. 2022; Li et al. 2023a; Dai et al. 2023; Zhu et al. 2024; Driess et al. 2023; Zheng et al. 2024; Bai et al. 2023; Brohan et al. 2023; Masry et al. 2022; Yue et al. 2024; Liu et al. 2023; Qwen Team 2025). Despite this remarkable progress, MLLMs remain unreliable when evaluated on fine-grained visual understanding. Tasks that require resolving localized spatial relations, reading small text, or grounding answers in specific visual details continue to expose a significant gap between model capabilities and human perception (Wu and Xie 2024; Tong et al. 2024b). This deficiency is deeply rooted in the architecture of current MLLMs, where high-resolution visual signals are often heavily compressed or pooled (Liu et al. 2024a; Laurençon et al. 2024; Chen et al. 2024b), causing subtle visual cues to be easily overshadowed by the robust autoregressive text generation process. A persistent symptom of this deficiency is that models often generate answers based on what is linguistically probable rather than what is visually present, leading to severe object hallucination and language-prior bias (Li et al. 2023b; Rohrbach et al. 2018). For example, when queried about common objects in ambiguous visual contexts, the model might output statistically frequent attributes (e.g., describing a sky as blue) even if the localized image regions present contradictory evidence.",

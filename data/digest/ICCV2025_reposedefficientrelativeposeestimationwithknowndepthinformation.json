@@ -70,35 +70,51 @@
   "cap_zh": "给定两张图像中的点匹配及其对应的深度数据，我们提出根据深度数据的特性使用不同的最小化求解器来进行相对姿态估计。对于局部优化，Sampson误差在深度条件变化时通常更加鲁棒，而重投影误差在深度测量高度可靠时可能获得更好的结果。"
  },
  "gist": {
-  "task": "相对姿态估计",
-  "core": "RePoseD 利用单目深度估计结果估计两相机相对姿态",
-  "gain": "3PTsuv方法在多种深度估计方法和对应点组合中表现出色，优于4PT_suvf方法，且速度更快",
+  "task": "相对位姿估计",
+  "core": "RePoseD框架利用已知单目深度信息，联合估计相对位姿与深度的尺度或平移参数，将点对应关系转化为包含深度不确定性的几何方程求解",
+  "gain": "在PoseLib数据集上，3PTsuv(ours)在多数MDE组合中优于现有方法",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2501.07742",
  "story": {
-  "task": "相对姿态估计",
-  "what": "RePoseD 利用单目深度估计结果估计两相机相对姿态",
-  "claim": "作者认为使用单目深度估计可以显著提升相对姿态估计的准确性",
-  "prior": "传统上，相对姿态估计依赖于2D-2D点对应，通常需要5-8个点对应来估计相对姿态",
-  "gap": "单目深度预测通常包含未知的尺度和偏移参数，现有方法难以有效处理这些不确定性",
+  "task": "相对位姿估计",
+  "what": "RePoseD框架利用已知单目深度信息，联合估计相对位姿与深度的尺度或平移参数，将点对应关系转化为包含深度不确定性的几何方程求解",
+  "claim": "作者认为深度预测中的尺度和偏移参数是影响位姿估计精度的关键因素，而非简单地作为辅助信息使用",
+  "prior": "前人通常仅使用2D-2D点对应关系通过P3P或RANSAC求解相对位姿，忽略深度预测的尺度和偏移不确定性",
+  "gap": "传统方法未建模深度预测的尺度和偏移误差，导致在真实场景中位姿估计精度受限；RePoseD通过联合优化深度参数与位姿，提升了鲁棒性与准确性",
   "kind": "新方法",
-  "hook": "利用单目深度估计显著提升相对姿态估计",
+  "hook": "深度尺度才是关键",
   "how": [
    {
-    "h": "深度预测处理",
-    "d": "将深度预测结果转换为可解的数学问题，考虑不同类型的深度数据"
+    "h": "建模深度不确定性",
+    "d": "将单目深度预测表示为尺度和偏移参数的函数，如affine-invariant depth表达为α_i,β_i和s_1,s_2,u,v的组合，从而引入深度的尺度与平移自由度"
+   },
+   {
+    "h": "构建联合优化方程",
+    "d": "将点对应关系代入深度表达式，推导出包含相对位姿和深度参数的几何约束方程，形成可求解的最小化问题"
+   },
+   {
+    "h": "设计高效求解器",
+    "d": "针对三种相机配置（校准、共享焦距未知、不同焦距未知）分别设计最小化对应点的求解器，如3PTsuv和4PTsuv，联合估计位姿与深度参数"
    }
   ],
   "proof": [
    {
     "h": "PoseLib",
-    "d": "3PTsuv方法在多种深度估计方法和对应点组合中表现出色，优于4PT_suvf方法，且速度更快"
+    "d": "在PoseLib数据集上，3PTsuv(ours)在多数MDE组合中优于现有方法，且在深度质量良好时P3P优于带平移建模的求解器，说明深度参数建模对精度有显著影响"
+   },
+   {
+    "h": "DA v2",
+    "d": "在DA v2数据上，4PTsuvf(ours)与4PTsuvf(M)性能相当但速度提升2倍，证明高效求解器在保持精度的同时显著提升计算效率"
+   },
+   {
+    "h": "Mast3r",
+    "d": "Mast3r在所有MDE中表现最优，且RePoseD求解器在多种匹配配置下均优于传统深度感知方法，说明深度信息的有效利用可提升位姿估计性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Relative pose estimation is a core problem in a wide range of computer vision applications, including Structure-from-Motion (SfM), visual localization, and autonomous robots. Typically, the relative pose of cameras is estimated from 2D-2D image point correspondences that are established using feature matching. Given 2D-2D matches, the relative pose of two cameras can be estimated using the epipolar geometry constraints. For two calibrated cameras, 5 point correspondences are needed to estimate the 5 degrees of freedom of the relative pose (3 for rotation and two for the translation up to an unknown scale). The relative pose of two cameras with unknown shared focal length can be estimated from 6 correspondences. If the full intrinsic calibration is unknown and/or both cameras have different calibrations, the relative pose can be estimated from 7 or 8 correspondences.",

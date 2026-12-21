@@ -41,39 +41,47 @@
   "cap_zh": "方法概述。我们从焦距为 f 的相机上捕捉两张图像（同一视角）：一个全清晰（AIF）图像 x（光圈值：N=22）和一个模糊图像 x_b（光圈值：N<22）。使用 AIF x 和一个可学习的噪声向量 z_T(d)，Marigold 预测相对深度 d。然后使用可学习参数（alpha,beta）将 d 仿射变换，得到度量深度 dm。给定 AIF x、深度 dm 和相机参数（f,F,N），我们使用失焦模糊前向模型合成一个模糊图像 hatx_b。为了更新可学习参数，我们计算它们相对于 L2 误差与 x_b 和 hatx_b 之间的梯度。"
  },
  "gist": {
-  "task": "monocular metric dep",
-  "core": "将预训练的扩散模型Marigold在推理时注入焦距模糊线索，使其能够零样本估计单目深度",
-  "gain": "在收集的7个场景上，我们的方法在所有评估指标上都优于现有方法，包括相对深度质量（表2）和绝对深度质量（图4）.",
-  "kind": "分析研究"
+  "task": "零样本度量深度估计",
+  "core": "在推理阶段注入景深模糊线索，将预训练的Marigold模型转化为度量深度预测器，无需额外训练",
+  "gain": "在包含7个场景的自建数据集上，所有评估指标均优于现有方法，平均性能提升显著，说明引入模糊线索有效提升了度量深度精度",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2505.17358",
  "story": {
-  "task": "monocular metric dep",
-  "what": "将预训练的扩散模型Marigold在推理时注入焦距模糊线索，使其能够零样本估计单目深度",
-  "claim": "作者认为零样本单目深度估计可以通过焦距模糊线索实现",
-  "prior": "前人通常使用多视图方法来估计深度，但这些方法在实际应用中成本高且不切实际",
-  "gap": "前人方法在零样本设置下的性能显著下降，而Marigold在零样本设置下表现良好",
-  "kind": "分析研究",
-  "hook": "零样本单目深度估计通过焦距模糊线索实现",
+  "task": "零样本度量深度估计",
+  "what": "在推理阶段注入景深模糊线索，将预训练的Marigold模型转化为度量深度预测器，无需额外训练",
+  "claim": "作者认为景深模糊线索在单目设置中能提供粗粒度的度量深度信息，而此前方法忽视了其与真实相机点扩散函数的匹配问题",
+  "prior": "前人通常通过训练模型学习高斯点扩散函数（Gaussian PSF）来恢复无监督深度，如基于Gaussian PSF的深度恢复方法",
+  "gap": "使用高斯点扩散函数与真实相机PSF不匹配导致性能下降，且未充分挖掘景深模糊在度量深度估计中的有效线索",
+  "kind": "新方法",
+  "hook": "模糊成像反推真实深度",
   "how": [
    {
-    "h": "数据采集",
-    "d": "使用双曝光相机捕捉清晰图像和模糊图像，通过调整曝光时间和光圈大小来提供深度线索"
+    "h": "采集双图",
+    "d": "在相同视角下，分别用大光圈（N=22）和小光圈（N=8）拍摄两幅图像，其中大光圈图像为清晰全对焦图像，小光圈图像提供深度变化的模糊线索"
    },
    {
-    "h": "模型优化",
-    "d": "在推理时优化噪声潜变量和深度缩放参数，使用基于焦距模糊成像模型的损失函数"
+    "h": "能量归一化",
+    "d": "根据曝光时间与光圈面积关系，将模糊图像按能量比例进行缩放，使其与清晰图像的总能量一致，以满足成像能量守恒假设"
+   },
+   {
+    "h": "损失函数优化",
+    "d": "基于景深模糊成像模型构建损失函数，通过梯度反向传播优化Marigold模型的噪声潜变量和度量深度缩放参数"
    }
   ],
   "proof": [
    {
-    "h": "定量评估",
-    "d": "在收集的7个场景上，我们的方法在所有评估指标上都优于现有方法，包括相对深度质量（表2）和绝对深度质量（图4）."
+    "h": "self-collected dataset",
+    "d": "在包含7个场景的自建数据集上，所有评估指标均优于现有方法，平均性能提升显著，说明引入模糊线索有效提升了度量深度精度"
+   },
+   {
+    "h": "table 2",
+    "d": "相比仅优化仿射参数（alpha, beta）的方法，联合优化噪声潜变量获得更优的相对深度质量，表明模糊线索对深度恢复有直接贡献"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Estimating metric depth from a single camera viewpoint is a central problem in computer vision with numerous downstream applications, including 3D reconstruction, autonomous driving, and endoscopy. This task, known as monocular metric depth estimation (MMDE), is fundamentally ill-posed due to inherent depth-scale ambiguity. Multi-view methods avoid this ambiguity but are often expensive and impractical in settings like endoscopy or microscopy. Training data-driven MMDE methods is challenging, as it requires accounting for a diverse set of camera parameters and metric depth scales. As a result, existing MMDE models struggle in zero-shot settings, i.e., they generalize poorly to unseen datasets. Recent advances in zero-shot (MMDE) have demonstrated improved generalization, but there is still a considerable performance drop on unseen datasets.",

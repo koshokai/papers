@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频对象去除",
-  "core": "H3Remover，一种利用源参照奖励的强化学习框架，用于视频对象去除",
-  "gain": "与原始H3相比，PSNR提高7.151 dB，LPIPS和FVD分别降低60.3%和84.7%",
+  "task": "视频对象移除",
+  "core": "H3Remover 通过源参考奖励机制强化 MiniMax-H3 Base Ref2VA 的视频对象移除能力，无需配对的无目标训练数据",
+  "gain": "PSNR 提升 7.151 dB，LPIPS 和 FVD 分别下降 60.3% 和 84.7%，说明重建质量显著提升",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,47 @@
  },
  "aid": "2611.24633",
  "story": {
-  "task": "视频对象去除",
-  "what": "H3Remover，一种利用源参照奖励的强化学习框架，用于视频对象去除",
-  "claim": "作者认为H3Remover通过约束周围场景，实现了更准确的去除并限制了对周围场景的意外改变",
-  "prior": "前人通常使用合成渲染或控制的现实世界捕捉来构建配对的无目标视频",
-  "gap": "前人方法受限于数据生成成本和覆盖范围，H3Remover通过适应预训练编辑器解决了这一问题",
+  "task": "视频对象移除",
+  "what": "H3Remover 通过源参考奖励机制强化 MiniMax-H3 Base Ref2VA 的视频对象移除能力，无需配对的无目标训练数据",
+  "claim": "作者认为视频对象移除的关键瓶颈在于如何在移除目标的同时精确保留周围场景，而非单纯填充缺失像素",
+  "prior": "前人使用配对的无目标视频进行训练，依赖合成渲染或真实场景拍摄获取数据，成本高且场景覆盖有限",
+  "gap": "配对数据难以获取，真实场景中阴影、反射等关联效应难以控制，导致移除后背景失真，H3Remover 通过奖励机制避免了这些意外变化",
   "kind": "新方法",
-  "hook": "利用预训练编辑器实现视频对象去除，无需配对无目标视频",
+  "hook": "无配对数据也能精准移除目标",
   "how": [
    {
-    "h": "奖励设计",
-    "d": "分离目标变化和周围场景的约束，所有辅助估计器和骨干保持冻结"
+    "h": "目标移除奖励",
+    "d": "通过校准的深度变化奖励，鼓励模型在移除目标时揭示更远内容，避免表面性色彩调整"
    },
    {
-    "h": "奖励类型",
-    "d": "目标-去除奖励鼓励深度变化以揭示更远的内容；背景几何奖励鼓励相对深度顺序的保持；外观奖励限制源衍生保护区域的RGB变化，而允许目标和估计效果的变化"
+    "h": "背景几何奖励",
+    "d": "强化相对深度顺序的保持，防止背景结构发生意外变化，确保空间一致性"
    },
    {
-    "h": "冻结HPSv3",
-    "d": "冻结HPSv3提供感知质量反馈以合成内容"
+    "h": "外观保护奖励",
+    "d": "约束源区域的 RGB 变化，排除目标和估计效果区域，防止背景出现多余阴影或反射"
+   },
+   {
+    "h": "感知质量反馈",
+    "d": "引入冻结的 HPSv3 模型提供合成内容的感知质量反馈，提升整体视觉真实感"
    }
   ],
   "proof": [
    {
-    "h": "PSNR",
-    "d": "与原始H3相比，PSNR提高7.151 dB，LPIPS和FVD分别降低60.3%和84.7%"
+    "h": "VideoSet",
+    "d": "PSNR 提升 7.151 dB，LPIPS 和 FVD 分别下降 60.3% 和 84.7%，说明重建质量显著提升"
    },
    {
-    "h": "FVD",
-    "d": "与最佳基线相比，FVD降低42.0%，证明了H3Remover在所有三个集上的RC指标改进"
+    "h": "EffectErase",
+    "d": "确认移除率从 40/80 提升至 73/80，与 EffectErase 相当，且重建更自然"
+   },
+   {
+    "h": "FullConfig",
+    "d": "PSNR 从 22.390 提升至 27.869 dB，LPIPS 下降 48.8%，整体重建质量全面优化"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video object removal aims to erase unwanted objects and reconstruct the scene behind them while retaining the content that should remain unchanged. Beyond filling masked pixels, this task requires a careful balance between modifying the target and preserving the surrounding scene. Flow-guided propagation and spatiotemporal transformers provide effective tools for video inpainting, while diffusion-based approaches introduce generative priors for recovering missing content. However, the region that needs modification may extend beyond an object’s visible silhouette: shadows, reflections, and other associated effects can remain after the object itself disappears. A useful removal model must therefore learn both what to change and what to preserve.",

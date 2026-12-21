@@ -83,47 +83,51 @@
   "cap_zh": "一个学习并精确的世界模型。(a, 左) 从初始状态 x_1 开始，仅给定动作 a_t，我们的世界模型预测每个下一个状态 hatx_t+1，基于其自身的先前预测，渲染器将其绘制为帧 hato_t+1。上行：Atari 游戏模拟器；下行：在未限制完整回合（最多 108,000 帧的 Seaquest）的同一步骤上，我们的世界模型。(b, 右) 在我们的世界模型内部训练的 PPO 智能体，从其渲染帧中学习，并在真实游戏中零样本玩，学习方式与在模拟器中训练的智能体相同。分数相对于模拟器训练的智能体最终分数进行相对。"
  },
  "gist": {
-  "task": "游戏模拟",
-  "core": "Claws通过学习交互数据，创建了精确的神经游戏模拟器",
-  "gain": "在26个Atari游戏中，Claws在11900万帧上实现了99.999%的精确状态预测",
+  "task": "世界模型克隆",
+  "core": "Claws 从交互数据中学习神经游戏模拟器，通过将预测状态离散化，使每一步状态精确无误，从而实现对 Atari 游戏的完全克隆",
+  "gain": "在 26 个 Atari 游戏中，Claws 实现了 99.999% 的下一状态预测准确率",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.13841",
  "story": {
-  "task": "游戏模拟",
-  "what": "Claws通过学习交互数据，创建了精确的神经游戏模拟器",
-  "claim": "作者认为Claws能够精确模拟游戏，使其权重可以作为真实游戏的替代品",
-  "prior": "传统方法是通过编写代码或使用近似模型来模拟游戏",
-  "gap": "传统方法无法精确模拟游戏，且无法在训练之外使用",
+  "task": "世界模型克隆",
+  "what": "Claws 从交互数据中学习神经游戏模拟器，通过将预测状态离散化，使每一步状态精确无误，从而实现对 Atari 游戏的完全克隆",
+  "claim": "作者认为世界模型的精确性不依赖于写入规则，而取决于状态是否为离散数字值，且错误可被定位到具体交互步骤",
+  "prior": "前人使用连续状态模型进行世界建模，误差随时间累积，导致长序列预测失真，无法支撑持续模拟",
+  "gap": "连续状态模型中误差会累积，无法保证长期精确；Claws 通过离散化状态和每步重置，解决了误差传播问题，实现了长期精确预测",
   "kind": "新方法",
-  "hook": "精确学习的神经游戏模拟器",
+  "hook": "离散状态让学习模型真正精确",
   "how": [
    {
-    "h": "记忆",
-    "d": "将状态和动作存储在权重中，确保每次步骤都重新绑定到离散值"
+    "h": "状态离散化",
+    "d": "在每一步将预测状态强制转换为离散值，确保后续状态不继承前一步的数值残差，使错误仅出现在特定交互中"
    },
    {
-    "h": "再生",
-    "d": "每一步都重新绑定状态到离散值，确保错误只发生在特定的步骤"
+    "h": "记忆与重生成",
+    "d": "状态与输入共同构成记忆，每步动态网络输出后立即重置为离散值，避免长期漂移，保证每步独立性"
    },
    {
-    "h": "过渡覆盖",
-    "d": "训练必须覆盖游戏执行时可能遇到的所有交互，单步监督即可"
+    "h": "交互覆盖训练",
+    "d": "训练数据必须覆盖所有实际运行中可能遇到的交互组合，单步监督即可实现完整覆盖，确保模型掌握所有规则"
    }
   ],
   "proof": [
    {
-    "h": "Claws",
-    "d": "在26个Atari游戏中，Claws在11900万帧上实现了99.999%的精确状态预测，且在17290个完整回合中没有错误状态"
+    "h": "Atari 26 游戏",
+    "d": "在 26 个 Atari 游戏中，Claws 实现了 99.999% 的下一状态预测准确率，93.4% 的完整回合从首帧到末帧无单个状态错误"
    },
    {
-    "h": "Claws",
-    "d": "Claws中的训练数据覆盖了所有可能的交互，使得模型能够精确模拟数千步的回合"
+    "h": "长序列预测",
+    "d": "模型在长达 20,000 帧的连续播放中保持精确，未出现累积误差，说明错误可被定位并由数据驱动修正"
+   },
+   {
+    "h": "新交互错误分布",
+    "d": "首次错误集中出现在训练数据未覆盖的交互组合上，新组合预测失败概率是已覆盖组合的 400 倍，说明模型学习依赖数据覆盖"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "World models today come in two kinds. Learned world models are trained from data and produce convincing futures, but they are approximations: errors accumulate, and after a few hundred steps the rollout is no longer the game. Exact world models do exist, but their exactness is written, not learned: a program is compiled into network weights, or a language model writes the environment’s rules as code. So far, exact has meant written, and learned has meant approximate. We present Cloning Atari Worlds (Claws), world models that are learned and exact.",

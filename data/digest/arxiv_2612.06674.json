@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "PhyMulti3D 从单张图像和稀疏雷达或LiDAR测量中重建密集深度",
-  "gain": "雷达和LiDAR场景的MAE分别为5.42m和3.08m，相比RadarCamDepth和CompletionForme",
+  "task": "3D深度重建",
+  "core": "PhyMulti3D通过显式几何建模，将单张图像与稀疏雷达或LiDAR测量融合，重建出密集且可靠的深度图",
+  "gain": "在View of Delft数据集上，PhyMulti3D在雷达输入下MAE为5.42m",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,47 @@
  ],
  "aid": "2612.06674",
  "story": {
-  "task": "3D重建",
-  "what": "PhyMulti3D 从单张图像和稀疏雷达或LiDAR测量中重建密集深度",
-  "claim": "作者认为物理引导的几何建模能有效解决稀疏测量和噪声问题",
-  "prior": "前人通常使用神经辐射场或3D高斯斑点等方法，通过多视角图像来重建密集深度",
-  "gap": "前人方法依赖于LiDAR提供的密集且准确的测量，而雷达由于稀疏覆盖、粗略角度分辨率和多路径干扰，难以实现密集深度重建",
+  "task": "3D深度重建",
+  "what": "PhyMulti3D通过显式几何建模，将单张图像与稀疏雷达或LiDAR测量融合，重建出密集且可靠的深度图",
+  "claim": "作者认为，深度重建的真正瓶颈是传感器数据的稀疏性与多径干扰，而非依赖训练网络的端到端学习",
+  "prior": "前人使用CompletionFormer等基于卷积-Transformer的网络，通过视觉线索进行稀疏到密集的深度补全，依赖LiDAR的稠密测量",
+  "gap": "传统方法依赖训练网络且依赖LiDAR的高精度数据，而雷达数据稀疏、噪声大、存在多径干扰，导致深度重建失真",
   "kind": "新方法",
-  "hook": "仅单张图像和稀疏雷达测量",
+  "hook": "用物理规则替代训练，重建更可靠深度",
   "how": [
    {
-    "h": "滤波",
-    "d": "过滤稀疏测量，减少噪声影响"
+    "h": "滤除异常点",
+    "d": "对稀疏雷达或LiDAR点云进行多径和鬼影点过滤，剔除与真实表面无关的返回点，保留物理上合理的测量"
    },
    {
-    "h": "分割场景",
-    "d": "将场景分割为语义段，针对不同段使用特定的几何先验"
+    "h": "语义分割",
+    "d": "将场景划分为语义段，基于物体类别对不同区域进行独立建模，提升建模的物理合理性"
    },
    {
-    "h": "局部GP",
-    "d": "使用局部高斯过程进行细化，仅使用同一段内的测量"
+    "h": "类特定几何建模",
+    "d": "为每个语义段拟合类特定的几何先验，如正交平面或常深度模型，约束深度分布符合物理表面特性"
+   },
+   {
+    "h": "局部高斯过程优化",
+    "d": "在语义段内使用分段门控的局部高斯过程，仅利用该段内的测量数据进行迭代优化，提升局部精度"
    }
   ],
   "proof": [
    {
     "h": "View of Delft",
-    "d": "雷达和LiDAR场景的MAE分别为5.42m和3.08m，相比RadarCamDepth和CompletionFormer分别降低7.7%和44.4%"
+    "d": "在View of Delft数据集上，PhyMulti3D在雷达输入下MAE为5.42m，比RadarCamDepth（5.87m）和CompletionFormer（9.75m）"
    },
    {
     "h": "View of Delft",
-    "d": "下游NVS任务中，仅使用单张图像和稀疏雷达测量，PSNR和SSIM分别提高22.8%和11.7%"
+    "d": "在仅1000个LiDAR点输入下，MAE降至3.08m，比RadarCamDepth（6.72m）和CompletionFormer（3.72m）分别降低54.2%和17.3%"
+   },
+   {
+    "h": "GEN3C",
+    "d": "在NVS任务中，使用PhyMulti3D几何条件化GEN3C模型，PSNR和SSIM分别提升22.8%和11.7%，LPIPS、FID和时间LPIPS分别降低32.3%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reliable 3D scene understanding is central to intelligent vehicles, supporting obstacle avoidance, free-space estimation, and sensor fusion, as well as the simulation and data generation enabled by novel-view synthesis (NVS). Neural scene representations such as Neural Radiance Fields and 3D Gaussian Splatting have made such reconstruction practical when sufficient multi-view imagery is available, and video diffusion models now synthesize novel views even from a single input image. In such sparse-view and single-view settings, accurate depth provides valuable geometric initialization or conditioning, particularly for point-based scene representations and geometry-conditioned video diffusion; inaccurate depth instead leads to distorted object shapes, inconsistent occlusions, and artifacts in the synthesized views. Recovering dense and reliable depth, however, remains difficult when only a single camera image and a sparse scan from an onboard range sensor are available.",

@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D重建",
-  "core": "ZipMap是一种高效的前馈模型，能够在单次前馈过程中重建大量图像序列，同时保持高精度",
-  "gain": "在NYU-v2数据集上，ZipMap比所有基线方法表现更好，验证了其在单视图几何先验上的强大性能",
+  "core": "ZipMap将整个图像集合压缩为一个紧凑的隐式场景状态，在单次前向传播中实现线性时间的双向3D重建，同时保持与二次时间方法相当的精度",
+  "gain": "在NYU-v2数据集上，ZipMap显著优于所有基线方法，验证了其在单视图几何先验上的强表现",
   "kind": "新方法"
  },
  "about": {
@@ -84,38 +84,46 @@
  "aid": "2603.04385",
  "story": {
   "task": "3D重建",
-  "what": "ZipMap是一种高效的前馈模型，能够在单次前馈过程中重建大量图像序列，同时保持高精度",
-  "claim": "作者认为ZipMap在重建效率和精度上都优于现有方法",
-  "prior": "前人通常使用全局注意力机制来重建3D空间，但这种方法在处理大量输入图像时效率低下",
-  "gap": "前人方法在处理大量输入图像时效率低下，且重建质量下降",
+  "what": "ZipMap将整个图像集合压缩为一个紧凑的隐式场景状态，在单次前向传播中实现线性时间的双向3D重建，同时保持与二次时间方法相当的精度",
+  "claim": "作者认为3D重建的效率瓶颈并非来自模型结构本身，而是全局注意力机制在长序列输入下的计算膨胀，而状态化表示能同时支持高效推理与可查询的场景感知",
+  "prior": "前人如VGGT、pi3采用全局注意力机制，计算复杂度随输入图像数量平方增长；CUT3R、Point3R、TTT3R通过顺序建模或局部分区降低计算成本，但牺牲了重建质量",
+  "gap": "全局注意力导致长序列重建计算爆炸，顺序方法虽高效却降低精度，因此需要一种在单次前向传播中兼顾效率与精度的可查询状态表示",
   "kind": "新方法",
-  "hook": "单次前馈重建，20倍加速",
+  "hook": "线性时间，双向重建，状态可查询",
   "how": [
    {
-    "h": "初始化",
-    "d": "模型初始化为一个初始隐式场景表示，用于存储所有输入图像的几何信息"
+    "h": "输入处理",
+    "d": "接收N张输入图像I_1到I_N，作为视频或无结构图像集合的原始帧序列"
    },
    {
-    "h": "测试时间训练",
-    "d": "在前馈过程中，模型通过测试时间训练层压缩整个图像集合，形成一个紧凑的隐式场景表示"
+    "h": "状态压缩",
+    "d": "通过测试时训练层将整个图像集合压缩为一个紧凑的隐式场景状态，实现状态化表示"
    },
    {
-    "h": "重建",
-    "d": "模型在单次前馈过程中同时重建所有输入图像的相机姿态、深度图和点云"
+    "h": "双向重建",
+    "d": "在单次前向传播中同时输出相机位姿c_1到c_N、深度图D_1到D_N和点云p_1到p_N，支持双向重建"
+   },
+   {
+    "h": "隐式查询",
+    "d": "模型在推理过程中自动调整权重，形成可查询的隐式场景表示，支持后续实时查询与流式重建"
    }
   ],
   "proof": [
    {
     "h": "NYU-v2",
-    "d": "在NYU-v2数据集上，ZipMap比所有基线方法表现更好，验证了其在单视图几何先验上的强大性能"
+    "d": "在NYU-v2数据集上，ZipMap显著优于所有基线方法，验证了其在单视图几何先验上的强表现"
    },
    {
-    "h": "计算效率",
-    "d": "在单个H100 GPU上，ZipMap在10秒内重建超过700帧，比SOTA方法如VGGT快20倍以上"
+    "h": "VGGT对比",
+    "d": "在与VGGT和pi3的对比中，ZipMap重建精度相当或更优，同时速度提升超过20倍，处理700帧耗时不足10秒"
+   },
+   {
+    "h": "线性基线",
+    "d": "在CUT3R和TTT3R等线性时间方法上，ZipMap在重建质量上明显超越，证明其状态化设计有效提升了精度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A long-standing goal in computer vision is reconstructing real-world 3D spaces from images or videos. In recent years, deep learning approaches have become highly effective, with state-of-the-art feed-forward systems like VGGT achieving impressive results. These systems, however, are markedly inefficient for long sequence input, as they rely on expensive global attention mechanisms to establish geometric consistency. As the number of input images to the system increases, the reconstruction time of global attention scales quadratically, making these methods computationally prohibitive to run at scale. Methods like CUT3R, Point3R, and TTT3R address this through sequential modeling or local partitioning, but these strategies often reduce reconstruction quality.",

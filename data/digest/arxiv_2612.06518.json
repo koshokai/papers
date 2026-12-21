@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言行动模型压缩",
-  "core": "PCP框架，通过物理一致性引导视觉标记压缩，提高模型鲁棒性和实时性",
-  "gain": "在目标5任务中，PCP比FastV提高9.9%",
-  "kind": "分析研究"
+  "task": "视觉-语言-动作模型中的token压缩",
+  "core": "PCP框架通过物理一致性代理，基于动作条件的多阶协方差来评估视觉token重要性，将冗余视觉信息压缩，同时保留与物理交互相关的关键观测",
+  "gain": "目标完成率超过FastV 9.9%，说明在任务执行上更可靠，关键信息保留更充分",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this issue, we propose PCP (Physical Consistency Pruning), a training-free token compression framework guided by physical consistency proxy, defined as the compatibility between visual observations and future physical interactions."
@@ -78,39 +78,43 @@
  },
  "aid": "2612.06518",
  "story": {
-  "task": "视觉语言行动模型压缩",
-  "what": "PCP框架，通过物理一致性引导视觉标记压缩，提高模型鲁棒性和实时性",
-  "claim": "作者认为，物理一致性是选择视觉标记的关键指标，而非直接建模物理动力学",
-  "prior": "现有方法主要依赖视觉注意力、语义相关性和视觉语言对齐来评估标记重要性",
-  "gap": "现有方法忽视了标记选择是否保持与未来物理交互的一致性，导致标记选择容易受到观察噪声的影响",
-  "kind": "分析研究",
-  "hook": "通过物理一致性引导的标记压缩，提高鲁棒性和实时性",
+  "task": "视觉-语言-动作模型中的token压缩",
+  "what": "PCP框架通过物理一致性代理，基于动作条件的多阶协方差来评估视觉token重要性，将冗余视觉信息压缩，同时保留与物理交互相关的关键观测",
+  "claim": "作者认为，视觉显著性无法保证物理交互的可靠性，真正关键的是视觉观测与未来动作之间的兼容性",
+  "prior": "前人依赖视觉显著性或图文对齐来评估token重要性，如FastV通过视觉注意力或语义相关性进行剪枝",
+  "gap": "视觉显著性策略忽略了观测与物理动作之间的兼容性，导致关键交互信息被误删，尤其在噪声或视角变化下易引发执行错误",
+  "kind": "新方法",
+  "hook": "物理一致性比视觉显著性更可靠",
   "how": [
    {
-    "h": "构建先验",
-    "d": "从当前视觉标记、指令和上一动作构建三个对齐的先验"
+    "h": "构建三类先验",
+    "d": "从当前视觉token、指令和上一动作a_t-1中分别构建图像块级先验，形成语义、场景演化和动作方向的对齐基础"
    },
    {
-    "h": "计算一致性",
-    "d": "在线计算历史相关性，重新分配固定标记预算"
+    "h": "计算历史协方差",
+    "d": "测量三类先验的历史共变性，通过多阶协方差捕捉语义与动作之间的动态关联，识别不一致的token"
    },
    {
-    "h": "选择标记",
-    "d": "选择符合语义和动作线索的标记"
+    "h": "预算重分配",
+    "d": "当语义与动作线索出现分歧时，动态调整固定token预算，优先保留与动作方向一致的观测信息"
    }
   ],
   "proof": [
    {
     "h": "target-5",
-    "d": "在目标5任务中，PCP比FastV提高9.9%"
+    "d": "目标完成率超过FastV 9.9%，说明在任务执行上更可靠，关键信息保留更充分"
    },
    {
-    "h": "perturbed",
-    "d": "在扰动任务中，PCP保持83.9%的成功率，而没有第一阶协方差时为82.3%，没有第二阶协方差时为81.6%"
+    "h": "扰动实验",
+    "d": "去除一阶协方差，成功率降至81.6%；去除二阶协方差进一步降至79.5%，表明多阶协方差对鲁棒性至关重要"
+   },
+   {
+    "h": "无动作反馈实验",
+    "d": "扰动成功率从83.9%降至77.3%，再降至75.3%，说明动作反馈对token选择的稳定性有关键作用，且干净场景下成功率仍达94.2%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have recently emerged as powerful foundations for embodied manipulation by enabling robots to ground visual observations and language instructions into physical actions. However, deploying VLAs in real-world environments remains challenging due to their vulnerability to imperfect observations, including viewpoint variations, object appearance changes, and visual disturbances. Unlike conventional vision-language tasks, robotic manipulation requires preserving visual information that directly affects future physical interactions. Consequently, visually salient regions are not necessarily action-critical, while seemingly insignificant observations associated with object interaction and motion evolution may determine the success of downstream execution. Once such evidence is discarded during token compression, the resulting decision errors are difficult to recover and may propagate into unsafe or unreliable execution. Therefore, practical VLA inference requires compression criteria that reduce computation without erasing interaction- and safety-relevant observations.",

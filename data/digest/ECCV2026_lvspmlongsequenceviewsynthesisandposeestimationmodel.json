@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "长序列视图合成与姿态估计",
-  "core": "LVSPM模型，用于从无姿态标注的图像序列中同时估计相机姿态和合成新视图",
-  "gain": "16视图AUC3和AUC5分别为40.0和53.8，优于VGGT的14.0和25.3",
+  "task": "长序列无姿态视图合成",
+  "core": "LVSPM模型联合估计相机位姿并合成新视图，通过LaCT骨干网络和可学习相机令牌，在仅使用RGB图像和姿态监督的情况下完成长序列输入下的端到端推理",
+  "gain": "在16视图下AUC3达到40.0，AUC5达到53.8，远超VGGT的14.0和25.3",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,47 @@
  },
  "aid": "2610.10960",
  "story": {
-  "task": "长序列视图合成与姿态估计",
-  "what": "LVSPM模型，用于从无姿态标注的图像序列中同时估计相机姿态和合成新视图",
-  "claim": "作者认为LVSPM能实现无姿态标注的长序列视图合成",
-  "prior": "传统方法依赖结构从运动（SfM）来估计相机姿态，且需要密集的3D标注",
-  "gap": "现有方法通常需要密集的3D标注，而LVSPM仅需RGB图像和姿态标注",
+  "task": "长序列无姿态视图合成",
+  "what": "LVSPM模型联合估计相机位姿并合成新视图，通过LaCT骨干网络和可学习相机令牌，在仅使用RGB图像和姿态监督的情况下完成长序列输入下的端到端推理",
+  "claim": "作者认为真实场景中无需依赖密集3D几何标注，相机位姿与视图合成可统一建模于一个序列到序列框架中，且无需结构化从运动（SfM）流程提供的姿态信息",
+  "prior": "前人通常依赖结构从运动（SfM）流程获取相机位姿，再基于姿态信息进行视图合成，如DepthSplat等姿态依赖模型",
+  "gap": "现有方法因依赖密集3D标签和SfM流程，面临计算成本高、在真实场景中易失效的问题，而无姿态输入下的长序列视图合成长期缺乏统一且可扩展的解决方案",
   "kind": "新方法",
-  "hook": "无3D标注的长序列视图合成",
+  "hook": "无姿态也能做长序列视图合成",
   "how": [
    {
     "h": "输入表示",
-    "d": "使用无3D偏置的序列到序列预测框架"
+    "d": "将长序列无姿态图像编码为统一序列，每个图像帧作为输入，通过LaCT骨干网络进行特征提取，保留空间上下文信息"
    },
    {
-    "h": "架构",
-    "d": "引入LaCT骨干网络，用于处理长输入序列"
+    "h": "相机令牌学习",
+    "d": "引入可学习的相机令牌，与图像特征并行训练，直接回归相机位姿和内参，实现位姿与视图生成的联合优化"
    },
    {
-    "h": "监督策略",
-    "d": "使用可学习的相机标记进行姿态和内参回归"
+    "h": "序列到序列预测",
+    "d": "将问题建模为序列到序列任务，模型在训练时同时预测下一帧的视图和对应相机位姿，形成闭环优化结构"
+   },
+   {
+    "h": "测试时训练（TTT）",
+    "d": "在推理阶段动态调整模型参数，利用测试时训练机制增强对长序列输入的适应性，提升对大规模场景的泛化能力"
    }
   ],
   "proof": [
    {
     "h": "RealEstate10k",
-    "d": "16视图AUC3和AUC5分别为40.0和53.8，优于VGGT的14.0和25.3"
+    "d": "在16视图下AUC3达到40.0，AUC5达到53.8，远超VGGT的14.0和25.3，说明在低密度输入下仍能获得高精度姿态估计"
    },
    {
     "h": "Co3Dv2",
-    "d": "在所有视图计数上均优于VGGT，胜出10个指标"
+    "d": "在所有评估指标上优于VGGT，证明其在姿态估计任务中无需密集3D监督即可达到SOTA水平"
+   },
+   {
+    "h": "DL3DV",
+    "d": "在大场景下模型质量稳定，而基线方法性能崩溃，表明LVSPM具备良好的场景扩展能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Novel view synthesis (NVS) has been a long-standing challenge and a crucial driving force in 3D vision and graphics research. From per-scene optimization-based pipelines to feed-forward approaches, the community has developed diverse 3D representations and model architectures in recent years in pursuit of increasingly efficient, accurate, and scalable solutions. However, nearly all existing methods assume access to known camera poses, typically estimated through structure-from-motion (SfM) pipelines, which are computationally expensive and often fragile in real-world scenarios.",

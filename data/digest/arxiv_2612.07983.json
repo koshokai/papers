@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单图像场景重建",
-  "core": "ReGIC框架，结合3D对象生成和单目几何估计模型的互补先验，用于完成物体形状和场景几何的精炼",
-  "gain": "ReGIC提高了几何准确性和稳定性，IoU从88.56%提高到97.31%，稳定性从84.48%提高到97.31%",
-  "kind": "分析研究"
+  "task": "单图无模场景重建",
+  "core": "ReGIC结合预训练3D物体生成与单目几何估计的互补先验，通过互惠几何引导和图像层耦合机制，将物体形状与场景几何相互优化，实现物理稳定的重建",
+  "gain": "在80个3D-FRONT场景上，ReGIC达到97.31%源视图IoU和84.48%稳定性，优于所有基线方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce ReGIC, a training-free framework that combines complementary priors from pretrained 3D object generation and monocular geometry estimation models."
@@ -75,35 +75,43 @@
  ],
  "aid": "2612.07983",
  "story": {
-  "task": "单图像场景重建",
-  "what": "ReGIC框架，结合3D对象生成和单目几何估计模型的互补先验，用于完成物体形状和场景几何的精炼",
-  "claim": "作者认为ReGIC解决了几何兼容性问题，通过引导几何精炼和约束物体再生",
-  "prior": "独立生成物体形状和后续对场景进行对齐，但相对几何与支撑表面不兼容，单目估计可能错误地表示部分遮挡物体的相对结构",
-  "gap": "前人方法无法解决几何兼容性问题，且单目估计的场景几何也存在不一致",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "单图无模场景重建",
+  "what": "ReGIC结合预训练3D物体生成与单目几何估计的互补先验，通过互惠几何引导和图像层耦合机制，将物体形状与场景几何相互优化，实现物理稳定的重建",
+  "claim": "作者认为物体与场景的几何兼容性问题源于独立生成时的相对结构失配，真正的关键在于物体与场景之间的相互约束而非单一对齐",
+  "prior": "前人通常独立生成物体形状后与场景对齐，或仅依赖单目几何估计进行姿态与尺度调整，如Pixal3D和I-Scene",
+  "gap": "独立生成的物体形状与场景几何存在相对结构不一致，单次姿态-尺度变换无法修复；可见部分的深度估计不一致会传播错误，导致物理不稳定性",
+  "kind": "新方法",
+  "hook": "物体与场景互导，物理稳定",
   "how": [
    {
-    "h": "RGG",
-    "d": "使用物体相对深度优化冻结场景精炼器的图像特征，精炼后的几何引导物体在场景中再生"
+    "h": "RGG引导",
+    "d": "利用物体相对深度信息优化冻结场景细化器的图像特征，使场景几何在物体形状约束下被修正"
    },
    {
-    "h": "TRIC",
-    "d": "通过表面持久性路由同一视图图像中的对应标记，减少共享表面的不一致，在每个图像上进行一次标量对齐"
+    "h": "TRIC路由",
+    "d": "根据表面持久性在冻结编码器中路由对应token，仅在不变区域交换patch token，再对每张图像进行标量对齐，减少多视角间共享表面的几何差异"
+   },
+   {
+    "h": "自适应框架校正",
+    "d": "基于同态矩的图像校正结合自适应成像框架，使场景裁剪与生成器的物体中心相机对齐，容纳观测到的几何结构在生成体积内"
    }
   ],
   "proof": [
    {
-    "h": "80 3D-FRONT场景",
-    "d": "ReGIC提高了几何准确性和稳定性，IoU从88.56%提高到97.31%，稳定性从84.48%提高到97.31%"
+    "h": "3D-FRONT",
+    "d": "在80个3D-FRONT场景上，ReGIC达到97.31%源视图IoU和84.48%稳定性，优于所有基线方法"
    },
    {
-    "h": "AI生成场景和捕捉场景",
-    "d": "在每个场景集上，ReGIC在七个方法中实现了最高的平均源视图IoU和物理稳定性"
+    "h": "AI生成场景",
+    "d": "在三个AI生成场景中，ReGIC获得最高的平均源视图IoU和物理稳定性，表明其在复杂结构下更可靠"
+   },
+   {
+    "h": "SPIn-NeRF",
+    "d": "在两个捕获的SPIn-NeRF场景中，ReGIC在所有七种方法中表现最优，说明其对真实观测几何的适应能力更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing an amodal 3D scene from a single image requires completing occluded objects and hidden scene surfaces while preserving observed appearance and spatial relationships. For scene editing and physical interaction, completed objects must also fit their reconstructed surroundings. A chair may look correct from the input view yet float above the floor or intersect it in 3D. We target object-decomposed reconstructions with geometrically compatible object meshes and surrounding scene geometry.",

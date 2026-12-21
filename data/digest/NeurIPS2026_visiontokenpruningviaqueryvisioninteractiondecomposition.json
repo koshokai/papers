@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型优化",
-  "core": "新的视觉令牌修剪方法，利用查询-视觉交互矩阵来选择视觉令牌",
-  "gain": "在64个令牌下，QViD比V2Drop提高3.5%，表明查询感知评分在保留少量视觉令牌时尤为重要",
+  "task": "视觉token剪枝",
+  "core": "QViD方法基于查询-视觉交互矩阵的低秩结构，通过奇异值分解提取主导交互模式，对视觉token进行查询感知的筛选",
+  "gain": "在64个token预算下，QViD比V2Drop提升3.7%，在POPE上提升5.7%，在MME上提升83点",
   "kind": "新方法"
  },
  "about": {
@@ -79,35 +79,43 @@
  },
  "aid": "2610.33215",
  "story": {
-  "task": "视觉语言模型优化",
-  "what": "新的视觉令牌修剪方法，利用查询-视觉交互矩阵来选择视觉令牌",
-  "claim": "作者认为通过查询-视觉交互矩阵可以有效识别出对查询最相关的视觉模式",
-  "prior": "前人通常通过注意力模式或令牌动态来指导令牌选择，但没有利用查询-视觉交互的结构",
-  "gap": "前人做法卡在无法充分利用查询-视觉交互的低秩结构上，导致无法有效识别出对查询最相关的视觉模式",
+  "task": "视觉token剪枝",
+  "what": "QViD方法基于查询-视觉交互矩阵的低秩结构，通过奇异值分解提取主导交互模式，对视觉token进行查询感知的筛选",
+  "claim": "作者认为查询与视觉之间的交互本质上具有低秩结构，少数主导模式即可捕获与查询相关的语义",
+  "prior": "前人采用注意力权重或token动态变化的启发式方法进行剪枝，如SparseVLM和V2Drop",
+  "gap": "现有方法未显式利用查询-视觉交互的内在结构，导致无法精准识别与查询直接相关的视觉区域",
   "kind": "新方法",
-  "hook": "",
+  "hook": "交互低秩，剪枝更准",
   "how": [
    {
-    "h": "初始化",
-    "d": "在Transformer层ell处初始化查询-视觉交互矩阵"
+    "h": "构建交互矩阵",
+    "d": "在早期transformer层中，利用查询和视觉token的投影得到查询-视觉交互矩阵，该矩阵由标准query-key投影自然诱导"
    },
    {
-    "h": "评分",
-    "d": "根据交互矩阵的主导低秩子空间评分视觉令牌"
+    "h": "分解低秩结构",
+    "d": "对交互矩阵进行奇异值分解（SVD），提取其主导奇异向量，形成低秩子空间，代表查询相关的视觉模式"
    },
    {
-    "h": "选择",
-    "d": "保留参与主导交互模式的视觉令牌"
+    "h": "计算token得分",
+    "d": "根据每个视觉token在主导子空间中的投影强度，计算其重要性得分，用于后续保留决策"
    }
   ],
   "proof": [
    {
     "h": "TextVQA",
-    "d": "在64个令牌下，QViD比V2Drop提高3.5%，表明查询感知评分在保留少量视觉令牌时尤为重要"
+    "d": "在64个token预算下，QViD比V2Drop提升3.7%，在POPE上提升5.7%，在MME上提升83点，表明查询感知剪枝更有效"
+   },
+   {
+    "h": "POPE",
+    "d": "在11.1%保留率下，QViD将平均性能从62.7%提升至81.7%，说明在极端压缩下查询感知机制优势显著"
+   },
+   {
+    "h": "MME",
+    "d": "在64token下，QViD在MME上比V2Drop提升83点，验证了其在复杂视觉理解任务中的优越性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have demonstrated strong performance across a wide range of multimodal tasks, including visual question answering, optical character recognition, diagram understanding, and video comprehension. In a typical VLM, a vision encoder produces vision tokens from an image, and the language model jointly processes these vision tokens together with the text query to generate a final response. However, this design also creates a major efficiency bottleneck: an image can produce hundreds to thousands of vision tokens, making multimodal inference expensive in both latency and memory. Consequently, reducing the cost of processing vision tokens has become an important focus of recent work on efficient VLM inference.",

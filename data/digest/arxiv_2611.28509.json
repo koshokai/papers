@@ -72,46 +72,50 @@
  },
  "gist": {
   "task": "轨迹选择",
-  "core": "风险感知的轨迹选择框架AlpaSafe，用于推理驱动的视觉语言行动模型",
-  "gain": "在525个固定场景上，AlpaSafe的选定后悔和最高评分一致率低于Alpamayo的默认第一个样本规则和均匀随机选择",
-  "kind": "分析研究"
+  "core": "AlpaSafe 利用冻结 VLA 模型生成候选轨迹时的最后隐藏状态，结合轻量级头部模块，为每个轨迹预测相对得分和碰撞/离路风险 logits，筛选后选择得分最高的轨迹",
+  "gain": "在 525 个场景上，AlpaSafe 的选中后悔值低于 Alpamayo 的默认首采样规则和均匀随机选择",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2611.28509",
  "story": {
   "task": "轨迹选择",
-  "what": "风险感知的轨迹选择框架AlpaSafe，用于推理驱动的视觉语言行动模型",
-  "claim": "作者认为现有的在线轨迹评估方法未能充分考虑执行候选轨迹的风险",
-  "prior": "现有方法通常通过显式想象来解决轨迹选择问题，即条件一个BEV世界模型于每个候选轨迹，预测候选轨迹的未来BEV状态，然后评估这些想象的轨迹",
-  "gap": "部署时，系统必须确定哪个候选轨迹最有可能产生最佳闭环结果，而现有的方法无法在候选轨迹执行前确定这一点",
-  "kind": "分析研究",
-  "hook": "无需VLA训练或推理时滚动",
+  "what": "AlpaSafe 利用冻结 VLA 模型生成候选轨迹时的最后隐藏状态，结合轻量级头部模块，为每个轨迹预测相对得分和碰撞/离路风险 logits，筛选后选择得分最高的轨迹",
+  "claim": "作者认为，VLA 模型在生成候选轨迹过程中已蕴含足够的场景信息，无需额外预测未来状态即可评估轨迹风险",
+  "prior": "现有方法如 WoTE 通过条件化 BEV 世界模型模拟每个候选轨迹的未来状态，依赖专门训练的世界模型并在推理时进行额外预测",
+  "gap": "前人方法需要额外训练世界模型和推理时的模拟预测，增加了计算开销和部署复杂性；而 VLA 生成过程中的隐藏表示可能已包含足够信息用于风险评估",
+  "kind": "新方法",
+  "hook": "无需模拟，用隐藏状态评估风险",
   "how": [
    {
-    "h": "预填充隐藏状态",
-    "d": "冻结的VLA模型在生成候选轨迹的同时计算预填充隐藏状态"
+    "h": "获取候选与隐藏状态",
+    "d": "在冻结 VLA 的前向传播中，同时生成 K 个候选轨迹和对应的 prompt prefill 隐藏状态，提取最后一个隐藏 token 作为上下文表示"
    },
    {
-    "h": "风险评分",
-    "d": "风险感知的头部模块对每个候选轨迹进行相对结果评分和碰撞/偏离风险评分"
+    "h": "融合状态与轨迹",
+    "d": "将最后一个隐藏 token 与每个候选轨迹配对，输入轻量级风险头部模块进行联合推理"
    },
    {
-    "h": "风险过滤",
-    "d": "过滤掉预测碰撞和偏离风险的候选轨迹"
+    "h": "预测风险得分",
+    "d": "头部模块输出每个轨迹的相对得分、碰撞风险和离路风险 logits，用于后续筛选"
    },
    {
-    "h": "选择最高评分轨迹",
-    "d": "选择剩余候选轨迹中最高评分的轨迹"
+    "h": "过滤与选择",
+    "d": "移除在碰撞或离路风险上被其他轨迹占优的候选，保留剩余轨迹中相对得分最高的一个作为最终选择"
    }
   ],
   "proof": [
    {
     "h": "AlpaSim",
-    "d": "在525个固定场景上，AlpaSafe的选定后悔和最高评分一致率低于Alpamayo的默认第一个样本规则和均匀随机选择，碰撞或偏离率从6.41%和6.10%降低到4.93%"
+    "d": "在 525 个场景上，AlpaSafe 的选中后悔值低于 Alpamayo 的默认首采样规则和均匀随机选择，且碰撞或离路事故率从 6.41% 和 6.10% 降至 4.93%"
+   },
+   {
+    "h": "AlpaSim",
+    "d": "在 top-1 一致性上，AlpaSafe 显著优于默认规则和随机选择，表明其选择更接近真实最优轨迹"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reasoning-based vision-language-action (VLA) models are increasingly used as end-to-end planners for autonomous driving. Given a scene and a driving prompt, these models can generate multiple plausible trajectory candidates rather than committing to a single future. This creates a trajectory selection problem, because only one candidate can be executed. Proposal-based driving systems therefore learn trajectory scorers or selectors to rank the generated candidates. Best-of- K metrics such as minADE@ K, however, select the best candidate in hindsight and thus mainly measure whether the generated set contains a good trajectory. At deployment, the system must instead determine which candidate is most likely to produce the best closed-loop outcome before any candidate is executed.",

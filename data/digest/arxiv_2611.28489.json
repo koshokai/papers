@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉感知",
-  "core": "开放框架，将7B扩散生成器转换为一个指令驱动的模型，用于多种视觉任务",
-  "gain": "验证几何学习早于绝对尺度的确定，以及未对齐的$δ_1$在训练过程中保持在0.89-0.93之间",
+  "task": "视觉感知统一生成",
+  "core": "Open Vision Banana 利用 Qwen-Image-2.1 的 7B 扩散生成器，通过共享低秩适配器和公共数据，将指令引导的 RGB 图像生成应用于测距、语义分割、实例分割和指代分割任务",
+  "gain": "中位对齐的 $δ_1$ 始终保持在 0.89 至 0.93，而未对齐的 $δ_1$ 在 0.11 到 0.50 之间波动",
   "kind": "分析研究"
  },
  "about": {
@@ -70,39 +70,43 @@
  },
  "aid": "2611.28489",
  "story": {
-  "task": "视觉感知",
-  "what": "开放框架，将7B扩散生成器转换为一个指令驱动的模型，用于多种视觉任务",
-  "claim": "作者认为，指令驱动的生成器可以实现统一的视觉感知",
-  "prior": "前人通常使用闭合的图像生成器，通过指令来生成视觉输出",
-  "gap": "前人方法在处理几何和绝对尺度时存在特定的局限性",
+  "task": "视觉感知统一生成",
+  "what": "Open Vision Banana 利用 Qwen-Image-2.1 的 7B 扩散生成器，通过共享低秩适配器和公共数据，将指令引导的 RGB 图像生成应用于测距、语义分割、实例分割和指代分割任务",
+  "claim": "作者认为视觉感知的统一性并非源于生成模型本身，而是依赖于编码器、指令与解码器在单位、颜色编码和掩码约定上的对齐",
+  "prior": "Vision Banana 使用封闭生成器 Nano Banana Pro，通过指令微调生成 RGB 图像来实现多任务视觉感知，其结果与专用模型相当",
+  "gap": "前人依赖封闭系统且未公开权重与评估工具，导致可复现性差；当编码器、指令与解码器不一致时，训练损失下降但预测结果失效，暴露了对齐机制的缺失",
   "kind": "分析研究",
-  "hook": "指令驱动的生成器可以实现统一的视觉感知，但存在特定的局限性",
+  "hook": "RGB 只是载体，对齐才是关键",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用单个共享低秩适配器，将RGB编码器、指令和解码器的规格共享并检查"
+    "h": "构建任务合同",
+    "d": "每个任务定义为一个任务合同，包含统一的 RGB 编码器、指令和解码器，训练前需验证三者在单位、颜色编码和掩码约定上的一致性"
    },
    {
-    "h": "训练",
-    "d": "通过42个外部评估的检查点、两个100k更新的运行、六次精确权重空间合并和八次控制的较短运行来研究"
+    "h": "共享低秩适配器",
+    "d": "所有任务共享一个低秩适配器，通过统一指令微调，使生成器在不同视觉任务间实现参数共享与协同学习"
    },
    {
-    "h": "验证",
-    "d": "验证几何学习早于绝对尺度的确定，以及未对齐的$δ_1$在训练过程中保持在0.89-0.93之间，而未对齐的$δ_1$在0.11到0.50之间波动"
+    "h": "公共数据训练",
+    "d": "使用公开数据集进行训练，确保实验可复现，并避免依赖私有数据集带来的偏倚与封闭性问题"
    }
   ],
   "proof": [
    {
     "h": "NYUv2",
-    "d": "验证几何学习早于绝对尺度的确定，以及未对齐的$δ_1$在训练过程中保持在0.89-0.93之间，而未对齐的$δ_1$在0.11到0.50之间波动"
+    "d": "中位对齐的 $δ_1$ 始终保持在 0.89 至 0.93，而未对齐的 $δ_1$ 在 0.11 到 0.50 之间波动，说明几何结构学习早于绝对尺度的稳定"
    },
    {
     "h": "Cityscapes",
-    "d": "验证验证流损失与Cityscapes准确度之间的负相关性，Spearman $ρ\rightarrow-0.9$"
+    "d": "验证流损失下降与 mIoU 出现负相关（Spearman $ρ\\approx-0.9$），表明损失函数无法选择有效模型，说明性能无法通过损失直接优化"
+   },
+   {
+    "h": "scale ensemble",
+    "d": "十种子模型集合使未对齐 $δ_1$ 从 0.348 提升至 0.516，无需重新训练，说明尺度感知具有群体鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Can one image generator, guided only by a task instruction, see depth, classes, instances, and referred objects? Generative pretraining makes this plausible: to synthesize realistic scenes, a generator must model appearance, object structure, and spatial layout. Marigold showed that a diffusion prior transfers to monocular depth, and Vision Banana went much further: it paints segmentation, depth, and normals as RGB images, instruction-tunes an image generator on them, and reports results on par with specialist models while preserving image synthesis. Image generation may thus become a general interface for perception.",

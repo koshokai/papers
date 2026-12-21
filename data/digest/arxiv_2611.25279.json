@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "密集度测地映射",
-  "core": "Accord系统在线重建密集度测地映射",
-  "gain": "平均F分数提高0.12，显著优于其他系统",
-  "kind": "分析研究"
+  "task": "单相机与IMU下的在线稠密度量建图",
+  "core": "Accord基于VIO轨迹提供metric位姿，利用深度基础模型DA3在短关键帧窗口预测密度结构，并通过多视图一致性约束进行尺度校正，最终在因子图中融合生成稠密度量地图",
+  "gain": "F-score在5cm阈值下从0.488提升至0.547，说明深度预测的尺度误差显著减少，重建精度明显提高",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Accord, which constructs an accurate online dense metric map from any camera with an IMU."
@@ -49,39 +49,47 @@
  },
  "aid": "2611.25279",
  "story": {
-  "task": "密集度测地映射",
-  "what": "Accord系统在线重建密集度测地映射",
-  "claim": "作者认为Accord解决了多视图一致性问题，从而实现在线准确的密集度测地映射",
-  "prior": "VIO提供稀疏的几何运动，深度模型预测密集结构但不保证度量尺度",
-  "gap": "VIO的几何运动无法保证度量尺度，深度模型的预测尺度误差累积",
-  "kind": "分析研究",
-  "hook": "单摄像头和IMU即可重建密集度测地映射",
+  "task": "单相机与IMU下的在线稠密度量建图",
+  "what": "Accord基于VIO轨迹提供metric位姿，利用深度基础模型DA3在短关键帧窗口预测密度结构，并通过多视图一致性约束进行尺度校正，最终在因子图中融合生成稠密度量地图",
+  "claim": "作者认为多视图之间的深度一致性才是维持全局度量尺度的关键，而仅依赖单视图预测或后处理对齐无法有效消除尺度偏差",
+  "prior": "前人使用VIO提供metric位姿但地图稀疏，深度模型如DA3直接预测密度结构却缺乏度量尺度，二者结合时仍存在跨关键帧的尺度漂移问题",
+  "gap": "深度预测在关键帧间存在图像依赖的尺度误差，这些误差在传统对齐后被掩盖，导致实际重建中出现厘米级偏差，无法满足精度要求",
+  "kind": "新方法",
+  "hook": "多视图深度一致才是真尺度",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用VIO滤波器进行视觉帧跟踪和融合惯性数据"
+    "h": "VIO定位",
+    "d": "使用VIO滤波器实时估计相机与IMU的metric位姿，为后续深度预测提供可靠的几何参考和初始位姿"
    },
    {
     "h": "深度预测",
-    "d": "DA3模型基于滤波器姿态窗口预测深度"
+    "d": "在每0.5秒一个关键帧的5帧窗口内，基于VIO位姿条件化地调用DA3模型预测每帧的稠密深度，形成局部子图"
    },
    {
     "h": "尺度校正",
-    "d": "通过多视图深度一致性校正尺度误差"
+    "d": "通过共视图像间的双向深度一致性，对每个关键帧的预测深度进行联合优化，以锚定在VIO三角化得到的3D点上，纠正图像间尺度偏差"
+   },
+   {
+    "h": "地图融合",
+    "d": "将所有子图在因子图中进行全局融合，利用几何约束确保整体地图在度量尺度上一致，且所有子图共享相同的全局尺度"
    }
   ],
   "proof": [
    {
-    "h": "Note 9",
-    "d": "平均F分数提高0.12，显著优于其他系统"
+    "h": "EuRoC Rooms",
+    "d": "F-score在5cm阈值下从0.488提升至0.547，说明深度预测的尺度误差显著减少，重建精度明显提高"
    },
    {
-    "h": "EuRoC Rooms",
-    "d": "平均F分数提高0.06，显著优于其他系统"
+    "h": "Hilti-Oxford",
+    "d": "F-score从0.120提升至0.147，表明在复杂场景下Accord有效缓解了尺度漂移问题，重建质量显著改善"
+   },
+   {
+    "h": "Note 9",
+    "d": "在所有配置中获得最高均值F-score，说明其在真实设备上具备稳定且可靠的度量一致性表现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A robot that moves and acts autonomously plans in a dense, metric map of the space its camera moves through. Yet dense metric mapping and localization still rely on depth cameras, LiDAR, or specific custom sensor rigs, even though nearly every handheld device (smartphones included) already carries a camera and an inertial measurement unit (IMU). Two lines of works each recover part of what is needed from these sensors. Visual–inertial odometry (VIO) estimates metric motion in real-time, but its map consists of only a few hundred sparse landmarks. On the other hand, feed-forward geometry models predict dense structure from uncalibrated images in a single forward pass, but not its metric scale and have no sense of gravity direction. SLAM systems built on them align their submaps only up to a similarity or projective transformation, and are evaluated against the reference only after such an alignment.",

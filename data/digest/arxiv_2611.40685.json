@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "IDSet-3D提出了一种新的基准，用于评估从多个视角重建三维场景时，预测的深度是否与输入视角的几何约束一致",
-  "gain": "DA3在验证遮挡的测试中，有33.1%的射线满足隐藏份额或超过隐藏份额，验证了IDSet-3D的正确性",
+  "task": "3D重建证据矛盾检测",
+  "core": "IDSet-3D基准通过输入视图的精确深度图构建集合值参考，将每个查询射线的可见性约束显式表达为被排除的深度集合，从而暴露深度预测与输入证据之间的矛盾",
+  "gain": "六种模型在主测试块中超过10%的预测位于可见性掩码区域的自由空间，且81-92%的此类错误仍通过标准深度阈值δ₁",
   "kind": "基准评测"
  },
  "about": {
@@ -61,31 +61,47 @@
  },
  "aid": "2611.40685",
  "story": {
-  "task": "3D重建",
-  "what": "IDSet-3D提出了一种新的基准，用于评估从多个视角重建三维场景时，预测的深度是否与输入视角的几何约束一致",
-  "claim": "作者认为，预测的深度需要考虑输入视角的几何约束，即使预测的终点未被观察",
-  "prior": "当前的评估方法要么将未观察到的表面与一个完成结果进行比较，要么忽略那些终点未被观察到的射线",
-  "gap": "当前方法无法识别预测中未观察到的表面与输入视角的几何约束之间的矛盾，即使预测的终点未被观察",
+  "task": "3D重建证据矛盾检测",
+  "what": "IDSet-3D基准通过输入视图的精确深度图构建集合值参考，将每个查询射线的可见性约束显式表达为被排除的深度集合，从而暴露深度预测与输入证据之间的矛盾",
+  "claim": "作者认为，即使端点未被观测，预测表面进入输入相机可见空间也构成证据矛盾，这种矛盾不应被深度阈值或可见性掩码所掩盖",
+  "prior": "前人使用标准深度阈值（δ₁）和可见性掩码评估3D重建结果，仅关注与真实场景的一致性，忽略预测是否违反输入视图的几何约束",
+  "gap": "前人方法无法识别预测表面进入输入相机视线空间的矛盾，深度阈值会接受这些错误，可见性掩码则直接丢弃射线，导致证据矛盾被系统性忽略",
   "kind": "基准评测",
-  "hook": "暴露未观察到的终点的预测中的几何约束矛盾",
+  "hook": "未观测端点仍可被证据证伪",
   "how": [
    {
-    "h": "生成参考深度",
-    "d": "根据输入视角的精确深度图生成一个包含每个射线可能深度范围的参考集合"
+    "h": "构建参考集合",
+    "d": "对每个输入视图的精确深度图和姿态进行处理，为每条查询射线生成一个集合值参考，明确指出输入证据所排除的深度范围"
    },
    {
-    "h": "验证预测矛盾",
-    "d": "验证预测是否将一个表面放置在输入视角已看到的空间中，即使预测的终点未被观察"
+    "h": "定义证据判断",
+    "d": "对每条射线，判断预测深度是否落在输入证据排除的集合内，若在则视为违反证据，即使真实端点未被观测"
+   },
+   {
+    "h": "生成反事实场景",
+    "d": "构造与原场景输入深度观测等价但参考深度改变的场景对，验证模型在证据判断上的不变性"
+   },
+   {
+    "h": "评估隐藏端点",
+    "d": "在未观测端点上评估预测，检查其是否仍违反输入视图的几何约束，从而量化证据违规率"
    }
   ],
   "proof": [
    {
-    "h": "DA3",
-    "d": "DA3在验证遮挡的测试中，有33.1%的射线满足隐藏份额或超过隐藏份额，验证了IDSet-3D的正确性"
+    "h": "MatrixCity",
+    "d": "六种模型在主测试块中超过10%的预测位于可见性掩码区域的自由空间，且81-92%的此类错误仍通过标准深度阈值δ₁，说明深度阈值无法过滤证据矛盾"
+   },
+   {
+    "h": "Counterfactual Twins",
+    "d": "在反事实场景中，原场景中δ₁中位数为0.22-0.33，修改后所有模型的δ₁中位数降至0.00，而预测结果不变，说明模型对输入证据的判断具有不变性"
+   },
+   {
+    "h": "Test-2",
+    "d": "四个模型在隐藏端点上的预测违规率超过10%，且这些违规贡献了0.08–0.15的绝对delta_1，超过模型间平均0.061，表明证据矛盾显著影响整体性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A novel-view depth prediction can pass a standard accuracy threshold while placing a surface in space that an input camera has already seen through. If the true endpoint was never observed, a visibility mask can discard the ray altogether. Occlusion makes the target ambiguous; it does not make every prediction defensible. Modern 3D models reconstruct scenes from a handful of images in one forward pass. Their geometry is evaluated against held-out ground-truth depth using AbsRel and delta_1. These scores measure agreement with the realized scene; they do not separately identify contradictions of the input evidence.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视觉语言模型知识蒸馏",
-  "core": "新的蒸馏方法，保留并调整弱对齐样本的对比监督",
-  "gain": "ImageNet-1k零样本准确率提高3.9点，平均增益3.5点，对比监督不足的问题得到改善",
-  "kind": "分析研究"
+  "task": "视觉语言模型蒸馏",
+  "core": "AWD 引入软门控机制，利用教师模型的图像-文本相似度动态调节每个样本在对比学习和知识蒸馏中的权重，弱对齐样本更依赖教师信号，强对齐样本获得更强对比监督",
+  "gain": "在CC12M上，ImageNet-1k零样本准确率提升+3.9点，细粒度平均提升+3.7点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that this intuition does not fully carry over to vision-language distillation."
@@ -63,39 +63,43 @@
  ],
  "aid": "2612.28714",
  "story": {
-  "task": "视觉语言模型知识蒸馏",
-  "what": "新的蒸馏方法，保留并调整弱对齐样本的对比监督",
-  "claim": "作者认为弱对齐样本仍然可以提供有价值的教师信号",
-  "prior": "传统做法是通过数据过滤丢弃弱对齐样本",
-  "gap": "丢弃弱对齐样本会导致对比监督不足，而新的方法通过调整对比监督来利用这些样本",
-  "kind": "分析研究",
-  "hook": "不要丢弃弱对齐样本，它们仍然可以提供有价值的教师信号",
+  "task": "视觉语言模型蒸馏",
+  "what": "AWD 引入软门控机制，利用教师模型的图像-文本相似度动态调节每个样本在对比学习和知识蒸馏中的权重，弱对齐样本更依赖教师信号，强对齐样本获得更强对比监督",
+  "claim": "作者认为弱对齐的图像-文本对在对比学习中可能有害，但在知识蒸馏中仍能提供有效信息，不应被直接丢弃",
+  "prior": "前人采用硬过滤方式，如ACID，通过构建损失驱动的批次选择，但一旦样本被剔除，其所有训练目标均被忽略",
+  "gap": "硬过滤机制无法区分样本在不同训练目标中的作用，导致弱对齐样本虽对对比学习有害，却仍可能为知识蒸馏提供有价值信号",
+  "kind": "新方法",
+  "hook": "弱对齐样本不该丢，该重用",
   "how": [
    {
-    "h": "特征蒸馏",
-    "d": "使用教师模型的图像-文本相似性来调整对比监督，保留强对齐样本的对比监督，弱对齐样本依赖教师信号"
+    "h": "计算教师相似度",
+    "d": "基于教师模型输出的图像-文本相似度，为每个样本计算一个对齐得分，作为后续门控的输入"
    },
    {
-    "h": "关系蒸馏",
-    "d": "通过关系蒸馏保留弱对齐样本的教师信号"
+    "h": "构建软门控",
+    "d": "根据对齐得分动态调整样本在对比学习和知识蒸馏目标中的权重，对齐得分低的样本降低对比损失权重，增强知识蒸馏权重"
    },
    {
-    "h": "表示蒸馏",
-    "d": "通过表示蒸馏保留弱对齐样本的教师信号"
+    "h": "融合训练目标",
+    "d": "在训练中将门控后的对比损失与知识蒸馏损失按加权方式合并，确保弱对齐样本仍参与知识传递"
    }
   ],
   "proof": [
    {
     "h": "CC12M",
-    "d": "ImageNet-1k零样本准确率提高3.9点，平均增益3.5点，对比监督不足的问题得到改善"
+    "d": "在CC12M上，ImageNet-1k零样本准确率提升+3.9点，细粒度平均提升+3.7点，Flickr30k文本到图像检索提升+4.5点，表明弱对齐样本的重加权显著提升性能"
    },
    {
     "h": "DataComp-M",
-    "d": "平均增益1.1点，对比监督不足的问题得到改善"
+    "d": "在DataComp-M上平均提升+1.1点，标准差仅0.12，说明方法在噪声数据上也稳定有效"
+   },
+   {
+    "h": "I-ACID+AWD",
+    "d": "I-ACID与AWD结合，零样本准确率提升从+1.6到+4.1，说明AWD与自适应选择机制互补，增强整体性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Contrastive vision-language models such as CLIP and SigLIP have become central components of modern multimodal systems. However, as their performance scales strongly with model capacity, the most capable models are often too large and computationally expensive for practical deployment. A common strategy is therefore to first train a large vision-language model and subsequently transfer its knowledge to a smaller student through knowledge distillation. This strategy makes it possible to retain much of the representational strength of large-scale models while producing compact models that are substantially cheaper to deploy, serve, and adapt. This makes effective and efficient vision-language distillation increasingly important.",

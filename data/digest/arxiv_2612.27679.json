@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "3D Articulation Pred",
-  "core": "Pantin是一种新的3D编码框架，用于从单个静止形状预测物体的关节结构",
-  "gain": "",
+  "task": "预测3D运动结构",
+  "core": "Pantin 通过两帧姿态的对比学习，在训练中仅看到运动，从单个静态形状中学习连续特征场，从而恢复物体的运动学属性",
+  "gain": "在Artiverse Depth≥2上，Pantin在gIoU指标上超越所有基线方法，准确识别嵌套运动部件的结构",
   "kind": "新方法"
  },
  "about": {
@@ -79,35 +79,47 @@
  },
  "aid": "2612.27679",
  "story": {
-  "task": "3D Articulation Pred",
-  "what": "Pantin是一种新的3D编码框架，用于从单个静止形状预测物体的关节结构",
-  "claim": "作者认为Pantin可以从单个静止形状中恢复物体的关节结构",
-  "prior": "前人通常通过视觉语言模型（VLMs）结合语义知识来解决这个问题",
-  "gap": "前人方法依赖于2D渲染视图中的外部VLM查询，而Pantin直接在3D几何上推理",
+  "task": "预测3D运动结构",
+  "what": "Pantin 通过两帧姿态的对比学习，在训练中仅看到运动，从单个静态形状中学习连续特征场，从而恢复物体的运动学属性",
+  "claim": "作者认为，仅从3D几何信息中，通过特征空间的对比学习即可有效恢复物体的运动结构，无需依赖图像语义或渲染视图",
+  "prior": "前人使用基于槽的表示方法，将每个关节作为独立槽位，限制了可预测的关节数量，且依赖VLM对渲染图像的语义理解",
+  "gap": "传统几何方法因依赖固定槽结构而无法表达复杂运动链，且无法在未见类别上泛化；现有方法依赖2D渲染图像和VLM，缺乏对3D几何的直接推理能力",
   "kind": "新方法",
-  "hook": "从单个静止形状预测3D物体的关节结构",
+  "hook": "几何 alone 即可预测运动结构",
   "how": [
    {
-    "h": "训练目标",
-    "d": "通过对比学习目标训练连续的关节信息预测场"
+    "h": "对比学习训练",
+    "d": "在训练阶段，Pantin通过两帧相同物体的姿势对比，使运动协同的点对特征相似，随关节数量增加，不同部分特征逐渐分离"
    },
    {
-    "h": "特征恢复",
-    "d": "通过特征聚类恢复关节部分，通过预测的扭转场读取关节角度，通过障碍函数估计运动范围"
+    "h": "特征聚类分段",
+    "d": "在测试阶段，对输入形状的特征进行聚类，将聚类结果对应为物体的运动部件，实现对关节位置的初步识别"
    },
    {
-    "h": "实验验证",
-    "d": "在Lightwheel和Artiverse Depth≥2上，Pantin优于所有基线，与Particulate相比在Artiverse Parent上排名第二"
+    "h": "预测扭曲场",
+    "d": "从特征场中预测扭曲场，用于建模各部件的相对运动方向和幅度，从而推断运动模式"
+   },
+   {
+    "h": "障碍函数建模",
+    "d": "引入障碍函数建模运动范围限制，通过可可视化函数明确表达各部件的运动边界"
    }
   ],
   "proof": [
    {
     "h": "Lightwheel",
-    "d": "Pantin比所有基线在gIoU和mIoU上表现更好，比Particulate在gIoU上排名第二"
+    "d": "在Lightwheel数据集上，Pantin在静止姿态下的gIoU和mIoU均优于几何基线，且在完全运动部件任务上表现接近VLM引导模型"
+   },
+   {
+    "h": "Artiverse Depth≥2",
+    "d": "在Artiverse Depth≥2上，Pantin在gIoU指标上超越所有基线方法，准确识别嵌套运动部件的结构"
+   },
+   {
+    "h": "Artiverse Parent",
+    "d": "在Artiverse Parent上，Pantin的MST得分（27.7%）仅次于Particulate（29.5%），表明其在复杂运动链建模上具有较强能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Predicting kinematic properties from a single static pose is a fundamental and critical challenge for robotics and digital twin applications. In a time-dependent setting one can leverage temporal consistency to disambiguate the motion type. In contrast, inferring the degrees of freedom of motion from a single static pose of the object is challenging without further signals. As a result, existing purely geometric approaches largely underperform semantics-based ones, and struggle to generalize beyond the categories seen at training time. Recent advances in articulation prediction incorporate semantic information from image encoders and world knowledge of frontier Vision-Language Models (VLMs) to make the model both more robust on seen categories, and more generalizable to unseen ones. However, these pipelines rely on external VLM queries over 2D rendered views rather than reasoning directly on 3D geometry, making feed-forward geometric representations naturally complementary to semantic priors.",

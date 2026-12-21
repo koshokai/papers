@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "机器人动作生成",
-  "core": "CoLa-WAM学习紧凑的任务感知潜在空间，用于未来预测和动作生成",
-  "gain": "在LIBERO基准上，CoLa-WAM平均成功率为98.8%，优于其他模型",
+  "task": "实时世界动作建模",
+  "core": "CoLa-WAM提取物体中心特征和几何特征，通过语言与状态条件注意力聚合，生成紧凑的、任务感知的潜空间表示，用于联合预测未来潜空间和动作片段",
+  "gain": "在LIBERO基准上达到98.8%的成功率，优于OpenVLA-OFT、Motus、LaWAM等基线模型",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,47 @@
  },
  "aid": "2612.26488",
  "story": {
-  "task": "机器人动作生成",
-  "what": "CoLa-WAM学习紧凑的任务感知潜在空间，用于未来预测和动作生成",
-  "claim": "作者认为CoLa-WAM能够通过紧凑的潜在空间实现实时控制",
-  "prior": "传统WAM依赖于迭代视频生成来合成原始未来帧，导致计算开销大",
-  "gap": "现有方法依赖于密集且未压缩的特征映射，这些映射中包含整个场景的细粒度细节，而这些细节对当前任务并不相关",
+  "task": "实时世界动作建模",
+  "what": "CoLa-WAM提取物体中心特征和几何特征，通过语言与状态条件注意力聚合，生成紧凑的、任务感知的潜空间表示，用于联合预测未来潜空间和动作片段",
+  "claim": "作者认为并非所有视觉信息对任务都同等重要，真正关键的视觉线索应被压缩进紧凑的潜空间以支持实时控制",
+  "prior": "前人采用密集的特征图进行未来帧预测，依赖像素级合成，导致计算开销大；部分工作将预测移至特征空间，但保留了大量无关细节，仍需大量视觉token",
+  "gap": "现有潜空间方法因保留大量任务无关的细粒度信息，导致潜空间过大、处理成本高，无法满足实时控制需求",
   "kind": "新方法",
-  "hook": "紧凑任务感知潜在空间实现实时控制",
+  "hook": "任务感知潜空间，压缩冗余信息",
   "how": [
    {
     "h": "特征提取",
-    "d": "使用DINOv3提取对象为中心的特征，使用Depth Anything 3提取几何特征"
+    "d": "使用DINOv3提取物体中心特征，使用Depth Anything 3提取几何特征，分别捕捉任务相关实体和空间结构"
    },
    {
-    "h": "信息聚合",
-    "d": "使用语言和状态条件的注意力将提取的特征聚合到紧凑的潜在空间"
+    "h": "空间聚合",
+    "d": "引入语言和状态条件注意力机制，对物体与几何特征进行加权融合，突出与当前任务相关的视觉线索"
    },
    {
-    "h": "历史融合",
-    "d": "将历史特征融合到当前潜在空间中，以捕捉观察之间的时序依赖性"
+    "h": "时间融合",
+    "d": "将历史视觉特征与当前潜空间融合，以建模跨时间的场景动态变化，增强时序感知能力"
+   },
+   {
+    "h": "联合预测",
+    "d": "采用Mixture-of-Transformers结构，从紧凑潜空间中同时预测未来潜空间和动作片段，实现端到端推理"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在LIBERO基准上，CoLa-WAM平均成功率为98.8%，优于其他模型"
+    "d": "在LIBERO基准上达到98.8%的成功率，优于OpenVLA-OFT、Motus、LaWAM等基线模型，说明其任务感知能力更强"
    },
    {
     "h": "LIBERO-Plus",
-    "d": "在LIBERO-Plus基准上，CoLa-WAM平均成功率为87.4%，优于强基线"
+    "d": "在LIBERO-Plus上取得87.4%的平均成功率，显著优于ACoT-VLA和pi_0.5 + JEPA等强基线，验证了其在复杂任务中的鲁棒性"
+   },
+   {
+    "h": "延迟测试",
+    "d": "推理延迟降至16.5ms，比JEPA-WAM快4.6倍，比LaWAM快11倍，证明其具备实时闭环控制能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models build on large-scale vision-language pretraining and have shown strong performance in robotic manipulation. Despite this progress, most VLA policies map visual observations and language instructions directly to actions, without explicitly modeling task-aware scene dynamics and temporal structure. World action models (WAMs) address this limitation by jointly predicting future visual observations and actions. However, typical WAMs rely on iterative video generation to synthesize raw future frames, which incurs severe computational overhead and makes real-time closed-loop control difficult.",

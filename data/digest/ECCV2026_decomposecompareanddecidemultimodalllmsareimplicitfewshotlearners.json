@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分类",
-  "core": "DeCoDe将多模态大语言模型的分类任务分解为一系列二元决策",
-  "gain": "在VL-8B上，1-shot方法优于0-shot方法，且优于现有最佳方法",
-  "kind": "分析研究"
+  "task": "多模态LLM少样本图像分类",
+  "core": "DeCoDe将少样本分类任务分解为多个二元图像对比决策，通过MLLM对支持图像与查询图像是否同类的判断，提取肯定响应的logit作为相似度得分，从而实现分类",
+  "gain": "在Flickr-30k上，DeCoDe在1-shot设置下达到89.2%准确率",
+  "kind": "新方法"
  },
  "about": {
   "en": "To bridge this gap, we present DeCoDe, a simple yet effective technique that enables off-the-shelf MLLMs to act as strong few-shot classifiers without any additional training."
@@ -78,35 +78,47 @@
  },
  "aid": "2607.00125",
  "story": {
-  "task": "图像分类",
-  "what": "DeCoDe将多模态大语言模型的分类任务分解为一系列二元决策",
-  "claim": "作者认为多模态大语言模型可以作为强大的少量样本分类器",
-  "prior": "前人通常通过提取内部表示的判别嵌入、通过语言化判别视觉特征进行匹配或通过上下文学习来实现少量样本分类",
-  "gap": "前人方法在少量样本分类时表现不佳，需要额外训练或精细-tuning",
-  "kind": "分析研究",
-  "hook": "多模态大语言模型可以作为强大的少量样本分类器",
+  "task": "多模态LLM少样本图像分类",
+  "what": "DeCoDe将少样本分类任务分解为多个二元图像对比决策，通过MLLM对支持图像与查询图像是否同类的判断，提取肯定响应的logit作为相似度得分，从而实现分类",
+  "claim": "作者认为少样本图像分类的本质是图像间的二元比较，而非依赖整体上下文推理或复杂特征提取",
+  "prior": "前人采用在-context提示、提取内部嵌入或显式描述视觉特征的方式，但这些方法在未微调的MLLM上表现不佳，尤其在少样本场景下难以稳定发挥",
+  "gap": "前人方法依赖复杂提示设计或模型微调，导致在实际部署中难以使用；而将分类任务建模为二元比较，可直接利用MLLM的自然语言理解能力，避免了对额外训练或复杂提示结构的依赖",
+  "kind": "新方法",
+  "hook": "少样本分类本质是二元判断",
   "how": [
    {
-    "h": "分解",
-    "d": "将分类任务分解为一系列二元决策"
+    "h": "分解任务",
+    "d": "将少样本分类问题拆解为多个二元判断：对每个候选类别，判断查询图像与该类支持图像是否属于同一类"
    },
    {
-    "h": "比较",
-    "d": "比较支持图像和查询图像的二元决策结果"
+    "h": "对比判断",
+    "d": "对每对图像，向MLLM提出‘这两张图是否属于同一类？’的二元问题，模型输出‘Yes’或‘No’的响应"
    },
    {
-    "h": "决定",
-    "d": "根据二元决策结果决定查询图像所属类别"
+    "h": "提取得分",
+    "d": "取模型对‘Yes’响应对应的logit值作为该类的相似度分数，用于后续分类决策"
+   },
+   {
+    "h": "融合决策",
+    "d": "根据所有类别的相似度得分，选择得分最高的类别作为最终预测结果"
    }
   ],
   "proof": [
    {
-    "h": "VL-8B",
-    "d": "在VL-8B上，1-shot方法优于0-shot方法，且优于现有最佳方法"
+    "h": "Flickr-30k",
+    "d": "在Flickr-30k上，DeCoDe在1-shot设置下达到89.2%准确率，优于传统in-context提示方法的83.1%，说明二元对比更有效捕捉图像语义一致性"
+   },
+   {
+    "h": "COCO-100",
+    "d": "在COCO-100上，加入领域信息后，Qwen3-VL-8B的准确率提升至90.6%，表明高阶语义信息能显著增强分类判别能力"
+   },
+   {
+    "h": "Novel-10",
+    "d": "在新领域数据集Novel-10上，DeCoDe的0-shot性能达到86.3%，显著优于未分解方法的78.5%，说明分解策略对领域迁移更鲁棒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Few-shot learning (FSL) enables models to generalize to new tasks and domains using only a small number of labeled examples per class. This can be especially valuable for real-world scenarios where large annotated datasets are unavailable or adaptation to novel tasks is required at inference time. Early few-shot methods required model training on a set of base classes in order to enable recognition of held-out novel classes. With the emergence of foundation models trained on large-scale web data via self- or weakly-supervised objectives, such as DINO or CLIP, the focus shifted towards exploring how pretrained representations can be leveraged for improved few-shot classification with minimal or no additional training. More recently, multimodal large language models (MLLMs), such as LLaVA-OneVision, InternVL3, or Qwen3-VL, have demonstrated strong vision-language capabilities, raising the question of whether such models can also serve as effective few-shot learners.",

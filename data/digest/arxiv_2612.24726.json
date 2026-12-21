@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态嵌入",
-  "core": "因果干预引导框架Causal-R1，改进多模态嵌入质量",
-  "gain": "在小规模和中规模组中实现最高综合得分，超过RIME-2B和PILOT-7B",
-  "kind": "分析研究"
+  "task": "多模态嵌入增强",
+  "core": "Causal-R1 引入因果干预机制，通过步骤级注意力掩码指导推理链剪枝，并结合局部重写与全链重编码构建简洁监督，将冗余推理剔除，提升嵌入质量",
+  "gain": "在小规模和中规模组中，Causal-R1 比 RIME-2B 和 PILOT-7B 分别高出 0.3 和 0.5 个点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Causal-R1, a causal-intervention-guided framework that connects CoT refinement with fine-grained credit assignment."
@@ -66,39 +66,47 @@
  },
  "aid": "2612.24726",
  "story": {
-  "task": "多模态嵌入",
-  "what": "因果干预引导框架Causal-R1，改进多模态嵌入质量",
-  "claim": "作者认为推理步骤的语义合理性不足以保证增量判别性",
-  "prior": "早期方法通过图像-文本对齐学习跨模态表示",
-  "gap": "推理步骤的语义合理性不足以保证增量判别性，推理步骤与表示实用性的对齐较弱",
-  "kind": "分析研究",
-  "hook": "通过步骤掩码指导推理步骤修剪和重写，产生简洁监督",
+  "task": "多模态嵌入增强",
+  "what": "Causal-R1 引入因果干预机制，通过步骤级注意力掩码指导推理链剪枝，并结合局部重写与全链重编码构建简洁监督，将冗余推理剔除，提升嵌入质量",
+  "claim": "作者认为推理步骤的语义合理性并不等同于其判别性贡献，真正关键的推理应由其对正样本对齐的改变程度来判断",
+  "prior": "前人如 UME-R1 通过链式思维（CoT）进行生成式嵌入，但在优化中缺乏对推理步骤判别性的评估，导致冗余推理难以剔除",
+  "gap": "前人方法中推理步骤的判别性无法有效区分，且轨迹级监督导致推理选择与表示学习的实用性脱节，无法实现细粒度的优化调整",
+  "kind": "新方法",
+  "hook": "剪枝无效推理，用对齐变化判断价值",
   "how": [
    {
-    "h": "步骤掩码",
-    "d": "测量正向对齐的变化，指导低效推理步骤的修剪"
+    "h": "步骤掩码剪枝",
+    "d": "通过测量每个推理步骤对正样本对齐变化的正向影响，用注意力掩码标记低效步骤，将其从推理链中移除"
    },
    {
-    "h": "局部重写",
-    "d": "构建简洁监督，控制实用损失"
+    "h": "局部重写与重编码",
+    "d": "对保留的推理步骤进行约束性局部重写，并重新编码完整链路，生成控制损失的简洁监督信号"
    },
    {
-    "h": "正向信号追溯",
-    "d": "通过最终嵌入和正向对齐信号追溯，估计令牌级敏感性"
+    "h": "嵌入扰动反向追溯",
+    "d": "扰动最终嵌入并回溯正样本对齐信号，计算各token的敏感度，获得基于依赖关系的归因分数"
+   },
+   {
+    "h": "敏感度重分配",
+    "d": "根据token重要性调整更新强度，保留检索奖励提供的优化方向，同时强化关键token的梯度响应"
    }
   ],
   "proof": [
    {
     "h": "MMEB-V2",
-    "d": "在小规模和中规模组中实现最高综合得分，超过RIME-2B和PILOT-7B"
+    "d": "在小规模和中规模组中，Causal-R1 比 RIME-2B 和 PILOT-7B 分别高出 0.3 和 0.5 个点，表明其在表示质量上更优"
    },
    {
     "h": "MRMR",
-    "d": "性能接近RIME，但实用损失较小"
+    "d": "性能接近 RIME，整体提升 0.2 个点，说明在不同任务下仍保持稳定且可靠的表示能力"
+   },
+   {
+    "h": "表4",
+    "d": "相比 UME-R1 和标准 SFT，Causal-R1 在质量与效率之间取得更好平衡，显著缩短编码时间且提升嵌入质量"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Unified representation learning aims to map heterogeneous inputs, including text and images, into a shared semantic space, providing a general interface for cross-modal retrieval and knowledge access (Radford et al., 2021; Girdhar et al., 2023; Lin et al., 2025). Early approaches, exemplified by CLIP’s dual-encoder architecture and vision–language pretraining frameworks such as BLIP, primarily learn cross-modal representations through image–text alignment (Radford et al., 2021; Li et al., 2022). However, conventional encoding paradigms remain limited in compositional semantic modeling and task adaptation when processing instruction-conditioned composite inputs, visual documents with spatial layouts, and videos with temporal structure (Jiang et al., 2025; Faysse et al., 2024; Meng et al., 2025; Cui et al., 2025).",

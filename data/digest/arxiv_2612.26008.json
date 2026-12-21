@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "图像目标导航",
-  "core": "LARO模型，结合实时控制和前向规划，解决视觉导航中的实时性和预见性问题",
-  "gain": "在K=16时，LA融合和RO选择分别将规划误差降低了10.2%和10.5%",
-  "kind": "分析研究"
+  "task": "图像目标视觉导航",
+  "core": "LARO利用单个潜变量世界模型在前瞻预测和候选评估中切换模式，通过逆动力学解码生成轨迹草案，并在潜空间中对候选路径进行相似性排序",
+  "gain": "在RECON数据集上，LARO的宏平均ATE为1.125，RPE为0.328，优于所有对比方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose LARO (Look-Ahead and Roll-Out), a dual-mode world-action model that uses one latent world model to guide trajectory generation and evaluate candidates in real time."
@@ -75,31 +75,43 @@
  },
  "aid": "2612.26008",
  "story": {
-  "task": "图像目标导航",
-  "what": "LARO模型，结合实时控制和前向规划，解决视觉导航中的实时性和预见性问题",
-  "claim": "作者认为LARO解决了实时控制与视觉预见之间的平衡问题",
-  "prior": "前人通常使用端到端的视觉导航政策或生成式世界模型，前者缺乏动作验证，后者有高延迟",
-  "gap": "前人方法缺乏对动作后果的明确预见，特别是在视角变化大、地形复杂和交岔路口模糊的情况下",
-  "kind": "分析研究",
-  "hook": "LARO在多个真实机器人数据集上实现最低的宏观ATE和RPE",
+  "task": "图像目标视觉导航",
+  "what": "LARO利用单个潜变量世界模型在前瞻预测和候选评估中切换模式，通过逆动力学解码生成轨迹草案，并在潜空间中对候选路径进行相似性排序",
+  "claim": "作者认为导航中的真正瓶颈是缺乏对动作后果的显式预见，而非像素级重建的计算开销",
+  "prior": "GNM、ViNT、NoMaD、NavDP等端到端策略缺乏显式动态建模；NWM、OpenNWM、RAE-NWM、SkipWorld、SWAM等世界模型因生成过程耗时而难以实时运行",
+  "gap": "前人方法要么缺乏动作后果的显式预测，要么依赖高开销的像素级重建，难以在实时性与视觉前瞻之间取得平衡",
+  "kind": "新方法",
+  "hook": "潜空间建模替代像素生成",
   "how": [
    {
-    "h": "Look-Ahead",
-    "d": "预测目标条件下的未来状态，通过逆动力学解码草案，指导扩散采样和融合"
+    "h": "前瞻预测",
+    "d": "基于目标条件预测未来状态，通过逆动力学解码生成轨迹草案，用于指导扩散采样和特征融合"
    },
    {
-    "h": "Roll-Out",
-    "d": "遮盖目标预测所有候选者的视觉结果，然后按与目标图像相似度排序"
+    "h": "回滚评估",
+    "d": "屏蔽目标图像，一次性预测所有候选路径的视觉结果，再根据与目标图像的相似度进行排序"
+   },
+   {
+    "h": "双阶段训练",
+    "d": "第一阶段融合时空特征、导航监督和VGGT蒸馏，编码机器人运动与3D几何信息；第二阶段冻结编码器副本，提供稳定的未来潜变量目标"
    }
   ],
   "proof": [
    {
     "h": "RECON",
-    "d": "在K=16时，LA融合和RO选择分别将规划误差降低了10.2%和10.5%"
+    "d": "在RECON数据集上，LARO的宏平均ATE为1.125，RPE为0.328，优于所有对比方法，说明其在真实机器人导航中具有更优的轨迹精度"
+   },
+   {
+    "h": "SCAND",
+    "d": "在SCAND数据集上，LARO将ATE从1.210降至1.051，RPE从0.483降至0.286，表明其在复杂地形下显著提升了导航稳定性"
+   },
+   {
+    "h": "TartanDrive",
+    "d": "在TartanDrive数据集上，LARO的规划误差在所有候选预算下均低于基线，说明其在动态场景中具备更强的路径选择能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Image-goal visual navigation requires predicting safe, dynamically feasible local trajectories solely from onboard monocular RGB history observations and a target image, without pre-built metric maps or external localization. End-to-end visuomotor policies, such as GNM, ViNT, NoMaD, and NavDP, enable real-time control but lack explicit forward dynamics to anticipate action consequences, particularly under large viewpoint changes, complex terrain, and ambiguous intersections. Navigation world models, including NWM, OpenNWM, RAE-NWM, SkipWorld, and SWAM, introduce visual foresight by predicting future observations or latent representations. However, visual generation and trajectory optimization often incur substantial computational overhead. Balancing real-time responsiveness with visual foresight therefore remains a central challenge in visual navigation.",

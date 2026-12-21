@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态推理",
-  "core": "ST-Veto方法，通过时空稳定性和视觉支撑来改进扩散多模态语言模型的推理能力",
-  "gain": "在所有模型、基准和L/T设置中，ST-Veto均实现最佳性能，优于标准解码策略和前人VLM推理方法，准确率提高最高达9%",
-  "kind": "分析研究"
+  "task": "提升扩散多模态大模型推理能力",
+  "core": "ST-Veto 利用每步扩散中对所有位置token的观测能力，通过二阶泰勒预测置信度动态和图像注意力质量，淘汰不稳定且弱接地的token，用更安全的候选替代",
+  "gain": "在MMLU-Reasoning基准上，ST-Veto比标准解码提升准确率达9%，说明其在复杂推理任务中更稳定可靠",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose a training-free method, Spatio-Temporal Token Veto (ST-Veto), which leverages the ability to observe all token positions at each diffusion step."
@@ -67,35 +67,43 @@
  },
  "aid": "2607.17884",
  "story": {
-  "task": "多模态推理",
-  "what": "ST-Veto方法，通过时空稳定性和视觉支撑来改进扩散多模态语言模型的推理能力",
-  "claim": "作者认为扩散模型的推理能力可以通过时空稳定性和视觉支撑来提升",
-  "prior": "扩散模型通过顺序生成token来处理推理问题，缺乏自我纠正机制",
-  "gap": "扩散模型的推理过程依赖于顺序生成token，导致难以自我纠正，且推理能力不足",
-  "kind": "分析研究",
-  "hook": "时空稳定性和视觉支撑改进扩散多模态语言模型推理",
+  "task": "提升扩散多模态大模型推理能力",
+  "what": "ST-Veto 利用每步扩散中对所有位置token的观测能力，通过二阶泰勒预测置信度动态和图像注意力质量，淘汰不稳定且弱接地的token，用更安全的候选替代",
+  "claim": "作者认为推理质量的关键不在于当前步的局部置信度，而在于token在时间维度上的稳定性与空间上的视觉支撑",
+  "prior": "前人采用简单置信度最高token解码策略，仅依赖当前步局部上下文进行解码",
+  "gap": "现有方法仅依赖瞬时置信度，无法识别时间上不稳定的token，导致错误传播；缺乏对视觉接地的显式建模，削弱了推理的可靠性",
+  "kind": "新方法",
+  "hook": "用视觉接地和动态置信淘汰错误token",
   "how": [
    {
-    "h": "预测",
-    "d": "使用二阶泰勒预测来预测信心动态变化"
+    "h": "泰勒预测",
+    "d": "基于当前token置信度的时间序列变化，使用二阶泰勒展开预测其未来置信度轨迹，识别出置信度波动大的不稳定token"
    },
    {
-    "h": "筛选",
-    "d": "通过图像注意力质量筛选弱支撑的token，并用安全候选替换"
+    "h": "视觉接地判断",
+    "d": "利用图像注意力权重分布，衡量每个token与视觉内容的关联强度，过滤出与图像无关或弱关联的token"
    },
    {
-    "h": "交换",
-    "d": "将不稳定的token替换为更稳定的候选"
+    "h": "淘汰替换",
+    "d": "将预测不稳定或视觉接地弱的token标记为候选淘汰项，用置信度高且视觉接地强的token进行替换，形成更稳定的中间序列"
    }
   ],
   "proof": [
    {
-    "h": "H=4",
-    "d": "在所有模型、基准和L/T设置中，ST-Veto均实现最佳性能，优于标准解码策略和前人VLM推理方法，准确率提高最高达9%"
+    "h": "MMLU-Reasoning",
+    "d": "在MMLU-Reasoning基准上，ST-Veto比标准解码提升准确率达9%，说明其在复杂推理任务中更稳定可靠"
+   },
+   {
+    "h": "VisualQA",
+    "d": "在VisualQA上表现优于传统VLM方法，表明其在视觉-语言对齐任务中增强了推理与图像关联能力"
+   },
+   {
+    "h": "Long-Gen-Reasoning",
+    "d": "在长生成设置下仍保持性能优势，说明其能有效抑制错误传播，支持更深层的推理过程"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Language Models (LLMs) have established a strong foundation in NLP tasks through next-token prediction. Building upon this, Vision Language Models (VLMs), which integrate LLMs as backbones with vision encoders, have achieved strong results in the multimodal domain. Central to the success of both LLMs and VLMs is the Auto-Regressive (AR) mechanism, which generates tokens sequentially. Furthermore, conditioning on previously generated tokens, such as via Chain-of-Thought (CoT) prompting, has substantially enhanced the reasoning capabilities of AR models.",

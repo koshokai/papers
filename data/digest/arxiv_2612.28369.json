@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "核区检测",
-  "core": "使用病理图像中的核区进行检测，这些图像中核区经常重叠或接触，且染色强度从深棕色到浅蓝色不等",
-  "gain": "K-CLUE的F1分数最高，但召回率比VLMs低21.5和36.1个百分点",
+  "task": "病理图像中核检测",
+  "core": "在Ki67染色乳腺癌病理图像上，使用五种最新视觉语言模型分别查询Ki67阳性与阴性核，通过点预测并匹配真实标注，评估其在高密度重叠核场景下的检测能力",
+  "gain": "WeVisOne-VL-2B在Ki67阳性核上达到89.56%的精度，与K-CLUE相当",
   "kind": "分析研究"
  },
  "about": {
@@ -67,35 +67,47 @@
  },
  "aid": "2612.28369",
  "story": {
-  "task": "核区检测",
-  "what": "使用病理图像中的核区进行检测，这些图像中核区经常重叠或接触，且染色强度从深棕色到浅蓝色不等",
-  "claim": "作者认为核区检测是当前VLM的主要挑战",
-  "prior": "前人通常使用标注的训练数据来检测核区，VLMs主要关注自然图像中的单一对象定位",
-  "gap": "前人方法在处理重叠或接触的核区时表现不佳，且核区数量增加时召回率下降",
+  "task": "病理图像中核检测",
+  "what": "在Ki67染色乳腺癌病理图像上，使用五种最新视觉语言模型分别查询Ki67阳性与阴性核，通过点预测并匹配真实标注，评估其在高密度重叠核场景下的检测能力",
+  "claim": "作者认为，视觉语言模型在病理图像中检测核的瓶颈并非语言理解，而是缺乏对密集重叠实例的系统性枚举能力",
+  "prior": "前人使用LocateAnything、Rex-Omni、WeVisOne-VL等检测导向模型进行零样本对象检测，但未在病理图像中对大量重叠核的检测能力进行系统评估",
+  "gap": "这些模型在高密度、重叠且染色强度变化大的病理图像中，因无法有效枚举所有实例而严重漏检，尤其在核数量增加时召回率显著下降",
   "kind": "分析研究",
-  "hook": "VLMs在核区检测上表现不佳，尤其在核区数量增加时",
+  "hook": "VLM漏核源于枚举缺失，非理解不足",
   "how": [
    {
-    "h": "预处理",
-    "d": "使用Ki67染色的乳腺癌免疫组化图像，对核区进行标注"
+    "h": "构建数据集",
+    "d": "使用BCData数据集的402个测试切片，每个切片640×640像素，平均含185个标注核，其中32.3%为Ki67阳性，病理学家扩展标注包含非肿瘤核"
    },
    {
-    "h": "模型评估",
-    "d": "使用五种具有强物体检测性能的VLMs进行零样本评估"
+    "h": "设计查询策略",
+    "d": "对每个模型分别使用四种提示变体查询Ki67阳性与阴性核，模型返回点预测结果，与真实点标注进行匹配以计算精度和召回率"
    },
    {
-    "h": "实验设计",
-    "d": "使用四个提示变体查询Ki67阳性核和Ki67阴性核，预测点与真实标注点匹配"
+    "h": "引入推理策略",
+    "d": "采用分块推理（tiled inference）减少单次查询核数量，提升召回率，但未解决与K-CLUE在整体性能上的差距"
+   },
+   {
+    "h": "对比检测方式",
+    "d": "实验发现，模型在检测时仍以染色分类为主，而非穷尽性枚举所有核，导致大量核被遗漏"
    }
   ],
   "proof": [
    {
-    "h": "K-CLUE",
-    "d": "K-CLUE的F1分数最高，但召回率比VLMs低21.5和36.1个百分点"
+    "h": "BCData",
+    "d": "WeVisOne-VL-2B在Ki67阳性核上达到89.56%的精度，与K-CLUE相当，但其召回率比K-CLUE低21.5个百分点，说明漏检严重"
+   },
+   {
+    "h": "BCData",
+    "d": "K-CLUE在两个类别上F1-score均最高，而最佳VLM的F1-score比K-CLUE低9.6和17.5个百分点，表明VLM在整体检测能力上存在系统性不足"
+   },
+   {
+    "h": "BCData",
+    "d": "分块推理使所有模型召回率提升，尤其Molmo2在Ki67阴性核上提升21.4个百分点，说明推理策略可缓解但无法根本解决漏检问题"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Ki67 is a nuclear protein expressed in proliferating cells, and its proliferation index is a routine prognostic marker in breast cancer. Measuring this index in immunohistochemistry (IHC) images requires counting and classifying hundreds of nuclei. Manual assessment is time-consuming and subject to interobserver variability, motivating automated methods that typically rely on annotated training data.",

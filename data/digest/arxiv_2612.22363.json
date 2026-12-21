@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型推理",
-  "core": "CP-VLA框架，利用视频编码单元（CU）深度作为结构先验，指导视觉标记修剪",
-  "gain": "在50%保留率下，CP-VLA成功率为96.50%，比未修剪的512标记政策高3.80个百分点",
-  "kind": "分析研究"
+  "task": "视觉-语言-动作模型中的视觉令牌剪枝",
+  "core": "CP-VLA 利用 HEVC 编码中的 CU 分割深度作为结构先验，将分割结构对齐到视觉令牌网格，结合深度排序与空间覆盖约束，选择进入 VLA 主干的令牌",
+  "gain": "在 50% 保留率下，成功率达到 96.50%，相比未剪枝的 96.12% 仅下降 0.38 个百分点，表明性能保持稳定",
+  "kind": "新方法"
  },
  "about": {
   "en": "Motivated by this observation, we propose CP-VLA, a training-free visual token pruning framework guided by coding priors."
@@ -78,35 +78,47 @@
  },
  "aid": "2612.22363",
  "story": {
-  "task": "视觉语言动作模型推理",
-  "what": "CP-VLA框架，利用视频编码单元（CU）深度作为结构先验，指导视觉标记修剪",
-  "claim": "作者认为通过编码先验指导视觉标记修剪可以有效减少推理延迟",
-  "prior": "前人通常通过注意力统计或特征相似性来估计标记重要性",
-  "gap": "前人修剪方法通常依赖模型内部计算，如注意力统计或特征相似性，而忽略了视频编码单元（CU）深度作为结构先验的可能性",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视觉-语言-动作模型中的视觉令牌剪枝",
+  "what": "CP-VLA 利用 HEVC 编码中的 CU 分割深度作为结构先验，将分割结构对齐到视觉令牌网格，结合深度排序与空间覆盖约束，选择进入 VLA 主干的令牌",
+  "claim": "作者认为视觉编码中的空间结构划分本身蕴含了信息重要性信号，无需依赖模型内部注意力或特征相似性计算即可指导令牌选择",
+  "prior": "前人通常通过注意力统计或特征相似性来估计令牌重要性，部分方法引入指令相关性或动作动态信息，但均依赖模型内部计算进行令牌选择",
+  "gap": "现有剪枝方法依赖模型内部计算进行重要性评估，增加了推理开销；而视频编码过程已生成的空间结构信息可直接用于令牌选择，未被有效利用",
+  "kind": "新方法",
+  "hook": "编码结构指导剪枝，无需模型计算",
   "how": [
    {
-    "h": "CU深度提取",
-    "d": "从HEVC流中提取CU深度"
+    "h": "提取编码先验",
+    "d": "从 HEVC 流中提取编码单元（CU）的分割深度，深度越大表示局部结构越细，反映视觉内容的空间结构复杂性"
    },
    {
-    "h": "标记网格对齐",
-    "d": "将CU深度与视觉标记网格对齐，获得像素级评分"
+    "h": "对齐令牌网格",
+    "d": "将 CU 分割深度映射到视觉令牌的网格结构上，为每个视觉区域生成基于结构的初步重要性得分"
    },
    {
-    "h": "覆盖率约束选择",
-    "d": "结合深度排序和空间覆盖约束，选择标记"
+    "h": "约束空间覆盖",
+    "d": "结合深度排序与局部空间代表性，确保保留的令牌覆盖关键区域，避免信息丢失"
+   },
+   {
+    "h": "启用降级机制",
+    "d": "在关键帧或编码先验不可用时，切换为全视觉输入以保证任务完整性"
    }
   ],
   "proof": [
    {
     "h": "OpenVLA-OFT",
-    "d": "在50%保留率下，CP-VLA成功率为96.50%，比未修剪的512标记政策高3.80个百分点"
+    "d": "在 50% 保留率下，成功率达到 96.50%，相比未剪枝的 96.12% 仅下降 0.38 个百分点，表明性能保持稳定"
+   },
+   {
+    "h": "LIBERO-1",
+    "d": "在 128 令牌预算下，CP-VLA 任务成功率 92.32%，优于 FastV 的 86.90%，提升 5.42 个百分点，说明结构先验更有效"
+   },
+   {
+    "h": "LIBERO-2",
+    "d": "在 64 令牌预算下，CP-VLA 成功率 87.68%，优于 FastV 的 81.58%，提升 6 个百分点，验证了在极端压缩下的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models extend pretrained vision-language models to robotic manipulation by mapping visual observations and language instructions to executable actions. In closed-loop operation, a policy repeatedly processes new observations to update its actions, making inference efficiency important. Dense visual tokens from one or more camera views increase the input length and computational cost of the VLA backbone. Pruning these tokens can improve inference efficiency, but random selection risks discarding information needed for manipulation. A pruning strategy must therefore reduce computation while retaining informative visual content.",

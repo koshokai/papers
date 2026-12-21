@@ -55,47 +55,55 @@
   }
  ],
  "gist": {
-  "task": "视频世界模型",
-  "core": "Latent Transform Attention (LTA)模型，用于学习和表示视频中的视角变换",
-  "gain": "LTA在五帧上下文下的相对旋转精度最高，达到95%；RTA最高，达到85%；AUC最高，达到90%；FVD最低",
+  "task": "相机可控视频世界模型",
+  "core": "Latent Transform Attention 方法将视图变换表示为正交矩阵，并在注意力机制中作为相对变换使用，通过重建损失学习相机运动的组合结构",
+  "gain": "在无显式组合损失的情况下，LTA 的 Composition Hit@1 与 XFactor+Compose 相当",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.15909",
  "story": {
-  "task": "视频世界模型",
-  "what": "Latent Transform Attention (LTA)模型，用于学习和表示视频中的视角变换",
-  "claim": "作者认为LTA模型通过学习视角变换矩阵，鼓励了视角变换的组合性",
-  "prior": "先前的方法通常通过添加来实现视角变换的组合性，但这种方法不适用于非交换性的视角变换，如相机运动",
-  "gap": "视角变换通常被视为局部有效的，但当多个视角变换组合在一起时，可能无法形成全局一致的整体",
+  "task": "相机可控视频世界模型",
+  "what": "Latent Transform Attention 方法将视图变换表示为正交矩阵，并在注意力机制中作为相对变换使用，通过重建损失学习相机运动的组合结构",
+  "claim": "作者认为相机运动的组合性应自然涌现于模型对视图变换的使用中，而非依赖显式正则化",
+  "prior": "前人通过显式加法或矩阵乘法正则化实现动作的可组合性，但这些方法过于严格，且无法有效捕捉非交换性运动",
+  "gap": "前人方法依赖显式正则化强制组合性，导致模型难以适应多视图场景中的全局一致性问题，且无法表达运动顺序依赖性",
   "kind": "新方法",
-  "hook": "通过矩阵操作鼓励视角变换的组合性，无需显式组合损失",
+  "hook": "组合性从使用中来，而非正则化中生",
   "how": [
    {
-    "h": "编码",
-    "d": "给定参考视角i和目标视角j，编码器生成一个表示视角变化的矩阵z_ij"
+    "h": "编码视图变换",
+    "d": "给定参考视图 i 和目标视图 j，编码器学习一个从 i 到 j 的潜在动作 z_ij，并将其表示为正交矩阵 U_ij"
    },
    {
-    "h": "表示",
-    "d": "将每个视角变换表示为矩阵U_ij，属于矩阵群，矩阵乘法和逆运算保持在群内，单位矩阵保持特征不变"
+    "h": "矩阵注意力变换",
+    "d": "在注意力机制中，将每个视图的潜在动作 U_ij 作为相对变换直接作用于特征，实现视图间的相对位移与旋转"
    },
    {
-    "h": "学习",
-    "d": "通过重建学习矩阵操作与视角变换之间的对应关系"
+    "h": "重建学习组合",
+    "d": "通过无标签视频的重建任务，让模型在训练中自然学习动作的组合行为，组合过程由矩阵乘法隐式实现"
+   },
+   {
+    "h": "动作迁移训练",
+    "d": "将学到的矩阵动作迁移到预训练的视频扩散模型中，用于训练相机可控的视频世界模型"
    }
   ],
   "proof": [
    {
-    "h": "RRA",
-    "d": "LTA在五帧上下文下的相对旋转精度最高，达到95%；RTA最高，达到85%；AUC最高，达到90%；FVD最低，达到10%"
+    "h": "Pose Probing",
+    "d": "在五帧上下文条件下，LTA 在 RRA、RTA 和 AUC 上均达到最高，说明其在视图变换预测上更准确"
    },
    {
-    "h": "FID",
-    "d": "LTA在六十四帧窗口下的生成质量与XFactor+Compose相当，FID最低，达到10%"
+    "h": "Pose Transfer",
+    "d": "在多视图场景下，LTA 实现了更优的相对旋转和位移精度，且 FVD 最低，表明生成的视频更接近真实运动"
+   },
+   {
+    "h": "NVS Reconstruction",
+    "d": "在无显式组合损失的情况下，LTA 的 Composition Hit@1 与 XFactor+Compose 相当，证明其组合性可自然涌现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video world models are usually trained with an action label for every video, such as camera poses or movement commands. Latent action models remove this requirement by learning actions directly from unlabeled video, but what makes a learned representation a good action remains poorly understood. For instance, prior work has identified transferability as one such property: a latent action should have the same effect regardless of the context in which it is applied. However, these methods do not consider compositionality: their latent actions are unstructured vectors that carry no rule for how two actions combine. Without it, the transitions that latent actions produce can be locally sound yet globally unsound: each is valid for its own pair of views, but together they may not correspond to any globally consistent whole.",

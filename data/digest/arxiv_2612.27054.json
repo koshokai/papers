@@ -8,9 +8,9 @@
  "at": "2026-12-17",
  "gist": {
   "task": "视频摘要",
-  "core": "OccSum 构建了一个无需训练的视频摘要框架，结合视觉编码器的语义结构和时间分解",
-  "gain": "在Video-MME上，全读取方法的准确率为68.52%，比Dense的68.44%略高，同时保留了相同的帧数",
-  "kind": "分析研究"
+  "core": "OccSum基于视觉描述符构建语义组，通过时间分解形成连续出现的视觉组单元，再结合成员强度变化补充局部细节，生成可复用的视频记忆",
+  "gain": "在Video-MME上，OccSum在68.52%准确率下将帧数从870.28降至404.84，压缩率达58.67%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce OccSum, a training-free framework that constructs reusable video memory to organize video scenes and extract keyframes for downstream question answering."
@@ -67,38 +67,42 @@
  "aid": "2612.27054",
  "story": {
   "task": "视频摘要",
-  "what": "OccSum 构建了一个无需训练的视频摘要框架，结合视觉编码器的语义结构和时间分解",
-  "claim": "作者认为，通过结合视觉编码器的语义结构和时间分解，可以创建一个可重用的视频摘要",
-  "prior": "前人通常通过训练模型来选择关键帧，但没有明确提到具体做法",
-  "gap": "前人的做法在长视频处理上成本高昂，且无法重复使用摘要来回答新问题",
-  "kind": "分析研究",
-  "hook": "通过冻结帧描述和时间分解创建可重用的视频摘要",
+  "what": "OccSum基于视觉描述符构建语义组，通过时间分解形成连续出现的视觉组单元，再结合成员强度变化补充局部细节，生成可复用的视频记忆",
+  "claim": "作者认为视频摘要的真正瓶颈是缺乏对时间连续性和语义结构的联合建模，而非单纯依赖问题依赖的帧选择",
+  "prior": "前人通常使用Dense等固定采样方法或问题感知选择器（如BOLT、AdaQ）进行帧选择，依赖问题反馈或长输入处理",
+  "gap": "传统方法要么依赖问题反馈，要么无法复用摘要；前人未将语义分组与时间连续性结合，导致摘要缺乏结构化和可复用性",
+  "kind": "新方法",
+  "hook": "语义分组+时间连续，摘要可复用",
   "how": [
    {
-    "h": "冻结帧描述",
-    "d": "使用冻结帧描述确定语义组"
+    "h": "语义分组",
+    "d": "使用冻结的视觉描述符对视频帧进行全局语义聚类，通过两阶段HDBSCAN划分视觉场景组，不预设聚类数量"
    },
    {
     "h": "时间分解",
-    "d": "将每个语义组分解为连续的出现，并形成出现代表"
+    "d": "将每个语义组在采样时间线上分解为连续出现的时序单元（occurrences），形成时间上连贯的视觉场景片段"
    },
    {
-    "h": "成员引导精炼",
-    "d": "通过成员引导精炼补充出现代表"
+    "h": "代表选择",
+    "d": "为每个occurrence选择代表帧，通过成员强度变化补充局部细节，增强关键帧的语义表达和时间一致性"
    }
   ],
   "proof": [
    {
     "h": "Video-MME",
-    "d": "在Video-MME上，全读取方法的准确率为68.52%，比Dense的68.44%略高，同时保留了相同的帧数"
+    "d": "在Video-MME上，OccSum在68.52%准确率下将帧数从870.28降至404.84，压缩率达58.67%，与Dense基线性能相当"
    },
    {
     "h": "Video-MME",
-    "d": "在Video-MME上，OccSum在9/12组合中优于Uniform，平均增益为0.76点"
+    "d": "在64帧限制下，OccSum在9/12模型-基准组合中优于Uniform，平均提升0.76个百分点，且在8/12组合中超越BOLT、AdaQ、MaxInfo等问题感知选择器"
+   },
+   {
+    "h": "多问题基准",
+    "d": "在两个多问题基准上，同一摘要可服务于不同问题，验证了其可复用性；在四视频效率测试中，视频前缀复用节省35.13%推理时间"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision-language models (VLMs) connect visual encoders with language models through learned interfaces, supporting video descriptions and question answering. Recent Qwen-VL and InternVL models accommodate increasingly long visual inputs. Reported video-input settings range from 64 frames for LLaVA-Video-7B to 2,048 frames for Qwen3-VL. Processing long videos remains costly: even at 1 fps, a twenty-minute video corresponds to 1,200 frames.",

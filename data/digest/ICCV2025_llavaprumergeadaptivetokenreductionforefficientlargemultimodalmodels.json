@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答和推理",
-  "core": "LLaVA-PruMerge 视觉令牌减少策略PruMerge，以减少视觉令牌数量而不降低LMM性能",
-  "gain": "在6个任务上平均使用5.5%的视觉令牌，性能与原始LLaVA-1.5相当，优于BLIP2和InstructBLIP",
+  "task": "视觉token减少",
+  "core": "LLaVA-PruMerge PruMerge通过分析类token与视觉token之间的注意力稀疏性，动态选择关键视觉token并基于相似性聚类合并，将输入视觉token数量减少4倍",
+  "gain": "在VQAv2上使用仅5.5%的视觉token，性能与原LLaVA-1.5相当，优于BLIP2和InstructBLIP",
   "kind": "新方法"
  },
  "about": {
@@ -65,27 +65,43 @@
  },
  "aid": "2403.15388",
  "story": {
-  "task": "视觉问答和推理",
-  "what": "LLaVA-PruMerge 视觉令牌减少策略PruMerge，以减少视觉令牌数量而不降低LMM性能",
-  "claim": "作者认为通过减少视觉令牌数量，可以显著降低LMM的计算成本",
-  "prior": "前人通常通过替换大型语言模型的骨干部分来减少参数数量，或者应用量化方法来减少LMM的参数数量",
-  "gap": "前人在处理复杂视觉输入（如高分辨率图像和视频）时，增加了大量视觉令牌，导致计算成本显著增加",
+  "task": "视觉token减少",
+  "what": "LLaVA-PruMerge PruMerge通过分析类token与视觉token之间的注意力稀疏性，动态选择关键视觉token并基于相似性聚类合并，将输入视觉token数量减少4倍",
+  "claim": "作者认为视觉token中存在显著的空间冗余，且类token与视觉token之间的注意力分布稀疏，表明仅少数token承载关键视觉信息",
+  "prior": "前人主要通过替换小参数语言模型或对LLM进行量化来降低计算成本，但这些方法牺牲了视觉问答和推理性能",
+  "gap": "固定数量的视觉token导致Transformer注意力计算成本呈平方增长，前人未利用视觉编码器内部的注意力稀疏性来识别和去除冗余token",
   "kind": "新方法",
-  "hook": "通过减少视觉令牌，显著降低LMM的计算成本",
+  "hook": "稀疏注意力揭示冗余，剪枝合并不降质",
   "how": [
    {
-    "h": "标记",
-    "d": "利用视觉编码器中的稀疏注意力分数来选择关键视觉令牌"
+    "h": "评估重要性",
+    "d": "利用视觉编码器中类token与视觉token之间的注意力分数分布稀疏性，计算每个视觉token的重要性得分，识别出与关键视觉信息相关的少数token"
+   },
+   {
+    "h": "筛选保留",
+    "d": "根据重要性得分动态筛选出最显著的视觉token作为保留集，其余token被标记为可剪枝"
+   },
+   {
+    "h": "聚类合并",
+    "d": "对保留的视觉token进行相似性聚类，将相似的token合并，通过信息补充增强保留token的表达能力"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-1.5",
-    "d": "在6个任务上平均使用5.5%的视觉令牌，性能与原始LLaVA-1.5相当，优于BLIP2和InstructBLIP"
+    "h": "VQAv2",
+    "d": "在VQAv2上使用仅5.5%的视觉token，性能与原LLaVA-1.5相当，优于BLIP2和InstructBLIP"
+   },
+   {
+    "h": "POPE",
+    "d": "在POPE上性能与原LLaVA-1.5相当，且在部分子任务上表现更优"
+   },
+   {
+    "h": "ScienceQA",
+    "d": "在ScienceQA上性能优于原LLaVA-1.5，表明减少token后推理能力未下降反而提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Language Models (LLMs) have shown strong reasoning abilities. LLMs are usually high-capacity Transformers pretrained with a large-scale text corpus. Large Multimodal Models (LMMs), inherit LLMs for text generation, while also leveraging a visual encoder such as CLIP-ViT to embed image patches into visual tokens as the prefix visual context.",

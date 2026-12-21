@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "远距离控制",
-  "core": "学习远距离目标的中间视觉目标，以指导远距离规划",
-  "gain": "在TwoRoom基准上，TP-WM平均成功率为75.6%，优于最强基线35.7%",
+  "task": "长时域控制",
+  "core": "TP-WM学习从当前观测和目标图像中生成中间视觉子目标及关键帧，将远期规划转化为短期局部规划",
+  "gain": "平均成功率达到70.3%，比最强基线HWM的55.1%高出15.2个百分点，且在所有基准上均表现最优",
   "kind": "新方法"
  },
  "about": {
@@ -58,39 +58,47 @@
  "limits": [],
  "aid": "2612.20149",
  "story": {
-  "task": "远距离控制",
-  "what": "学习远距离目标的中间视觉目标，以指导远距离规划",
-  "claim": "作者认为学习想象中间目标可以实现远距离行为",
-  "prior": "传统方法通常通过长序列动作预测来规划远距离目标，或通过手动指定子目标图像和层次搜索中间状态",
-  "gap": "长序列预测既昂贵又容易出错，而短序列预测可能遗漏实现远距离目标所需的步骤",
+  "task": "长时域控制",
+  "what": "TP-WM学习从当前观测和目标图像中生成中间视觉子目标及关键帧，将远期规划转化为短期局部规划",
+  "claim": "作者认为真正阻碍长时规划的不是计算成本，而是对中间子目标的忽视，而这些子目标可由远期目标引导想象产生",
+  "prior": "前人使用手动指定的子目标图像或分层搜索中间状态，也有人尝试生成固定长度轨迹假设到达时间",
+  "gap": "现有方法要么依赖固定规划长度导致误差累积，要么因缺乏动态子目标更新而忽略关键预备动作",
   "kind": "新方法",
-  "hook": "通过想象中间目标实现远距离规划",
+  "hook": "用想象近目标实现远规划",
   "how": [
    {
-    "h": "想象子目标",
-    "d": "学习一个短序列子目标和关键帧，从当前观察和目标图像中想象未来步骤"
+    "h": "提取编码",
+    "d": "从冻结的编码器和学习投影器中提取当前观测与目标图像的特征表示"
+   },
+   {
+    "h": "生成子目标",
+    "d": "轨迹先验G_phi对当前观测和目标图像进行去噪，生成一个短时域的中间子目标及其关键帧"
+   },
+   {
+    "h": "局部规划",
+    "d": "世界模型F_psi根据历史观测预测候选动作块的未来状态，并优化该动作块以接近子目标"
    },
    {
     "h": "更新子目标",
-    "d": "根据新观察反复更新子目标"
-   },
-   {
-    "h": "执行规划",
-    "d": "通过执行短序列动作来引导执行阶段的规划"
+    "d": "每次执行动作后，基于新观测重新生成子目标，实现动态迭代的远期目标分解"
    }
   ],
   "proof": [
    {
-    "h": "TwoRoom",
-    "d": "在TwoRoom基准上，TP-WM平均成功率为75.6%，优于最强基线35.7%"
+    "h": "PushT",
+    "d": "平均成功率达到70.3%，比最强基线HWM的55.1%高出15.2个百分点，且在所有基准上均表现最优"
    },
    {
-    "h": "PushT",
-    "d": "在PushT基准上，TP-WM平均成功率为70.3%，优于最强基线55.1%"
+    "h": "TwoRoom",
+    "d": "在扩展任务集上实现70.3%平均成功率，显著优于HWM的0%表现，说明模型具备鲁棒的远期规划能力"
+   },
+   {
+    "h": "Manipulation",
+    "d": "在仅四到五次演示下，成功率达到59.5%至75.6%，远超目标条件行为克隆的35.6%至35.7%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A goal image tells a robot what success looks like, but not what it should do next. To move an object to its desired location, a robot may first need to reach, grasp, and lift it. These preparatory actions may make little immediate progress toward the final goal, even though the task cannot succeed without them. World models (WMs) offer a way to reason about such actions by learning their consequences from offline experience, enabling planning toward new goals at test time. However, planning far enough ahead to recognize the value of a grasp requires long action rollouts, which are computationally expensive and accumulate prediction errors. Planning only a few steps ahead is cheaper, but may overlook the preparatory actions needed for success. How can a robot plan toward a distant goal without predicting every action along the way?",

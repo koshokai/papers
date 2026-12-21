@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "隐藏力场的解释",
-  "core": "FieldProbe方法将通过探针视频观察到的物体运动转化为隐藏的力场信息，供世界模型读取",
-  "gain": "在805个新组中，固定定律在耦合±1.5时比学习组合方法高出0.42TDS，超出训练范围（0.32）",
-  "kind": "分析研究"
+  "task": "隐场可读化",
+  "core": "FieldProbe 将探针视频中的运动数据转化为加速度图，通过物理定律组合不同探针的测量结果，生成可被世界模型读取的隐场地图",
+  "gain": "在训练范围外耦合强度 ±1.5 时，固定物理定律方法比学习组合的方法在 TDS 上高出 0.42",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce FieldProbe, which makes such fields readable to a world model."
@@ -60,39 +60,43 @@
  "limits": [],
  "aid": "2612.07343",
  "story": {
-  "task": "隐藏力场的解释",
-  "what": "FieldProbe方法将通过探针视频观察到的物体运动转化为隐藏的力场信息，供世界模型读取",
-  "claim": "作者认为世界模型可以读取并利用隐藏的力场信息",
-  "prior": "前人通常通过物理定律来预测物体的运动，而这些运动通常是由不可见的力场引起的",
-  "gap": "前人的方法无法直接读取隐藏的力场信息，而FieldProbe方法通过探针视频将力场信息转化为可读形式",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "隐场可读化",
+  "what": "FieldProbe 将探针视频中的运动数据转化为加速度图，通过物理定律组合不同探针的测量结果，生成可被世界模型读取的隐场地图",
+  "claim": "作者认为，世界模型对隐场的感知应基于物理定律的显式组合，而非依赖于从预测对象中学习的隐含关联",
+  "prior": "前人通常使用世界模型直接预测物体运动，或通过训练预测器学习运动之间的统计相关性，但未显式建模隐场对物体的物理作用",
+  "gap": "前人方法缺乏对隐场本质的物理约束，导致模型在跨物体、跨场景下难以保持运动一致性，尤其在探针未覆盖的耦合情形下失效",
+  "kind": "新方法",
+  "hook": "物理定律胜过模型学习",
   "how": [
    {
-    "h": "探针视频",
-    "d": "通过探针视频观察物体在力场中的运动轨迹"
+    "h": "读取探针数据",
+    "d": "释放多个探针从静止开始运动，记录其在场中的加速度变化，生成每个探针位置的加速度图"
    },
    {
-    "h": "物理定律",
-    "d": "根据每个物体的耦合性质，使用物理定律计算力场信息"
+    "h": "物理定律组合",
+    "d": "利用已知物体与场的耦合关系（如质量与重力、电荷与电场），将不同探针的加速度图按物理定律组合，得到目标物体的场分布"
    },
    {
-    "h": "预测模型",
-    "d": "将计算得到的力场信息注入预测模型中"
+    "h": "注入场地图",
+    "d": "将由物理定律计算出的场地图作为条件输入，注入世界模型的预测流程中，作为全局一致的物理场约束"
    }
   ],
   "proof": [
    {
-    "h": "TDS评分",
-    "d": "在805个新组中，固定定律在耦合±1.5时比学习组合方法高出0.42TDS，超出训练范围（0.32）；读者在六探针每种探针的情况下，与插值相比高出0.37TDS"
+    "h": "frozen V-JEPA 2.1",
+    "d": "在训练范围外耦合强度 ±1.5 时，固定物理定律方法比学习组合的方法在 TDS 上高出 0.42，表明物理约束优于模型学习"
    },
    {
-    "h": "V-JEPA 2.1数据集",
-    "d": "在开发数据集上，固定定律在非保守场上的预测能力优于学习组合，即使训练数据来自测量而非真实地图"
+    "h": "new fields from training",
+    "d": "六探针每物种下，读者方法比插值方法在新场上的 TDS 提升 0.37，说明物理组合能有效泛化到未见场"
+   },
+   {
+    "h": "true maps response",
+    "d": "预测器对真实场地图的响应 TDS 达到 0.53，说明模型能正确响应真实物理场，而非仅拟合观测数据"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video generators and world models learn to continue what they see, but many motions have causes that cannot be seen. Gravity, electric and magnetic fields, wind and currents act without contact, and a model that sees only the moving objects may lack any explicit constraint that keeps their motions consistent with one cause, across objects and over a whole video. Our aim is to make such causes readable to the model; we call the method FieldProbe. We turn the invisible cause into evidence that a model can read, a probe video in which a few probe objects move through the scene; compose what the probes show by the physical law for each object’s coupling, the strength and sign with which it responds to the field; and inject the result into the model’s prediction as a field map aligned with the scene: one fixed state that holds for the whole video. We call this composition evidence-grounded, because each object’s map is computed by the law from the probes’ measured motion rather than learned from the objects to be predicted. A field can therefore be given to a model in two ways, as true maps or as a probe video that the model reads. The probe video is the main route; true maps, given directly, are its oracle reference, the result of perfect reading (Section B.1). The target is large video generators, where physical consistency over a whole video is hard to obtain; here we build and test each step where it can be measured, in a latent world model on frozen video features and, for scenes with several objects, in two object-centric world models.",

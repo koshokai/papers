@@ -59,46 +59,54 @@
  },
  "gist": {
   "task": "全景语义分割",
-  "core": "OmniSAM首次将SAM2应用于全景语义分割任务",
-  "gain": "在室内全景图像上，OmniSAM-L比Trans4PASS+-S高出13%，mIoU为73.77%",
-  "kind": "分析研究"
+  "core": "OmniSAM将全景图像划分为连续补丁序列，利用SAM2的记忆机制提取跨补丁对应关系，实现跨视角特征连续性；同时对图像编码器进行微调并复用掩码解码器，通过视角原型适应模块动态更新伪标签，提升模型在不同视角间的泛化能力",
+  "gain": "mIoU达到79.06%，较基线提升10.22%，说明在全景域适应中有效缓解了视角失真带来的特征错位问题",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2503.07098",
  "story": {
   "task": "全景语义分割",
-  "what": "OmniSAM首次将SAM2应用于全景语义分割任务",
-  "claim": "作者认为OmniSAM解决了全景图像的显著视场差距带来的变形和缺乏像素级语义理解的问题",
-  "prior": "SAM2仅提供实例级掩码，缺乏全景语义分割所需的语义知识",
-  "gap": "SAM2无法处理全景图像的大视场差距，导致特征对齐困难，且缺乏像素级语义理解",
-  "kind": "分析研究",
-  "hook": "OmniSAM首次解决全景视场差距带来的挑战",
+  "what": "OmniSAM将全景图像划分为连续补丁序列，利用SAM2的记忆机制提取跨补丁对应关系，实现跨视角特征连续性；同时对图像编码器进行微调并复用掩码解码器，通过视角原型适应模块动态更新伪标签，提升模型在不同视角间的泛化能力",
+  "claim": "作者认为全景图像与针孔图像之间因视角差异导致的特征对齐难题，本质上是由于视角失真和语义理解缺失共同造成的，而非单纯依赖模型结构改进",
+  "prior": "前人采用Trans4PASS+等方法进行无监督域适应，通过图像变换和伪标签生成实现跨域迁移，但未有效处理全景图像的视角失真与语义缺失问题",
+  "gap": "传统方法在处理全景图像时，因视角差异导致的几何失真和语义理解不足，使得特征对齐困难，且缺乏对跨视角连续性的建模能力",
+  "kind": "新方法",
+  "hook": "视角失真下，记忆机制建模跨补丁连续性",
   "how": [
    {
-    "h": "分块",
-    "d": "将全景图像分割为序列块，处理为类似视频分割的图像序列"
+    "h": "补丁序列化",
+    "d": "将全景图像划分为重叠的补丁序列，每个补丁作为独立图像帧处理，形成类似视频的输入结构"
    },
    {
-    "h": "跨块对应",
-    "d": "利用SAM2的记忆机制提取跨块对应关系，嵌入跨视场依赖性，提高特征连续性和边界预测一致性"
+    "h": "多尺度编码",
+    "d": "图像编码器依次提取高、中、低分辨率特征，分别记为f_high、f_med、f_low，以捕捉不同尺度的语义信息"
    },
    {
-    "h": "适应模块",
-    "d": "引入基于视场的原型适应模块，动态更新伪标签，促进记忆和骨干特征对齐，提升模型泛化能力"
+    "h": "记忆机制建模",
+    "d": "在低分辨率特征中引入记忆银行的过去特征，通过记忆注意力机制建模跨补丁的依赖关系，增强边界一致性"
+   },
+   {
+    "h": "视角原型适应",
+    "d": "引入基于视角的原型适应模块，结合动态伪标签更新机制，对编码器与记忆特征进行对齐，提升模型在不同视角下的泛化能力"
    }
   ],
   "proof": [
    {
     "h": "SPin8-to-SPan8",
-    "d": "在室内全景图像上，OmniSAM-L比Trans4PASS+-S高出13%，mIoU为73.77%"
+    "d": "mIoU达到79.06%，较基线提升10.22%，说明在全景域适应中有效缓解了视角失真带来的特征错位问题"
    },
    {
     "h": "CS13-to-DP13",
-    "d": "在室外Syn2Real场景中，OmniSAM-B比Trans4PASS+-S高出2.34%"
+    "d": "mIoU提升至62.46%，较基线提升6.58%，表明模型在不同域间具备更强的语义一致性与泛化能力"
+   },
+   {
+    "h": "Indoor Pin2Pan",
+    "d": "OmniSAM-L在mIoU上达到73.77%，优于Trans4PASS+-S，说明其在室内场景中对全景语义的适应性更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The expansive field of view (FoV) of 360circ×180circ brought by the panoramic cameras has led to their growing popularity in diverse applications, such as autonomous driving and virtual reality. Unlike pinhole cameras, which are limited by a confined FoV, panoramic imaging enables a more holistic perception of the environment. Consequently, recent research efforts focus on leveraging this advantage to enhance scene understanding for intelligent systems. Generally, panoramic cameras capture 360circ visual data in a spherical format, which is projected onto a 2D planar representation to facilitate compatibility with conventional imaging pipelines. Unlike pinhole images, this projection process introduces inevitable distortions and object deformations due to the non-uniform distribution of pixels. Moreover, developing effective panoramic segmentation models is challenging due to the scarcity of large-scale, precisely annotated datasets, as panoramic image annotation remains a labor-intensive task. For these reasons, unsupervised Domain Adaptation (UDA) for panoramic semantic segmentation has been proposed to bridge the domain gap between pinhole and the panoramic image domain.",

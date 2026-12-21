@@ -70,47 +70,55 @@
   "cap_zh": "动机示意图。(a) 通常，度量深度估计局限于单一领域，或者依赖于相机参数或传感器来增强泛化能力。(b) 相对深度估计泛化能力更好，但在尺度上存在模糊性。(c) 因此，我们寻求通过将给定图像和易于获取的文本描述的映射进行像素级缩放，将可泛化的相对深度转移到度量深度，这一轻量级可训练架构成功地为各种领域获取了度量深度。(d) 定性示例。"
  },
  "gist": {
-  "task": "Monocular Depth Esti",
-  "core": "TR2M 将相对深度转换为度量深度，适用于多种领域",
-  "gain": "在所有评估指标中表现最佳，甚至在delta_2和delta_3上优于DepthAnything的线性拟合结果",
+  "task": "相对深度到指标深度的转换",
+  "core": "TR2M利用图像和文本描述作为输入，估计两个重缩图，将相对深度图在像素级转换为指标深度图",
+  "gain": "在AbsRel和RMSE_log上优于所有语言/迁移方法，delta_2和delta_3优于DepthAnything线",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2506.13387",
  "story": {
-  "task": "Monocular Depth Esti",
-  "what": "TR2M 将相对深度转换为度量深度，适用于多种领域",
-  "claim": "作者认为，通过语言和图像描述，可以有效解决尺度不确定性问题，将相对深度转换为度量深度",
-  "prior": "前人主要通过语言和图像描述来估计两个因素进行缩放",
-  "gap": "前人卡在尺度不确定性上，限制了下游应用，特别是需要确定尺度的应用，如机器人规划和导航",
+  "task": "相对深度到指标深度的转换",
+  "what": "TR2M利用图像和文本描述作为输入，估计两个重缩图，将相对深度图在像素级转换为指标深度图",
+  "claim": "作者认为尺度不确定性是相对深度方法在实际应用中受限的根本原因，而语言描述能提供与场景尺度一致的先验信息",
+  "prior": "前人使用语言输入估计缩放因子，仅通过线性回归进行重缩放，缺乏对尺度分布的建模和图像-文本联合感知",
+  "gap": "前人方法未充分融合图像与语言信息，无法有效捕捉尺度分布的内在规律，导致重缩放过程缺乏一致性与鲁棒性",
   "kind": "新方法",
-  "hook": "通过语言和图像描述，实现像素级相对深度到度量深度的转换",
+  "hook": "文本+图像联合解尺度",
   "how": [
    {
-    "h": "输入处理",
-    "d": "使用RGB图像和文本描述作为输入"
+    "h": "输入融合",
+    "d": "将RGB图像与文本描述并行编码，通过跨模态注意力模块融合特征，增强对场景尺度的联合感知"
    },
    {
-    "h": "特征融合",
-    "d": "融合两种模态的特征，使用跨模态注意力模块"
+    "h": "重缩放预测",
+    "d": "预测尺度图A和位移图B，用于将预训练的相对深度图D_r在像素级重缩放为指标深度图hatD_m"
    },
    {
-    "h": "伪度量生成",
-    "d": "构建和过滤可信的伪度量，提供更全面的监督"
+    "h": "伪标签构建",
+    "d": "通过线性回归计算伪指标深度Dpseudo_m，若其质量达标则作为监督信号用于训练hatD_m"
+   },
+   {
+    "h": "对比学习增强",
+    "d": "设计双层级尺度导向对比学习，基于深度分布分类，强化模型对与尺度分布一致的内在线索的学习"
    }
   ],
   "proof": [
    {
-    "h": "AbsRel",
-    "d": "在所有评估指标中表现最佳，甚至在delta_2和delta_3上优于DepthAnything的线性拟合结果"
+    "h": "NYUv2",
+    "d": "在AbsRel和RMSE_log上优于所有语言/迁移方法，delta_2和delta_3优于DepthAnything线性拟合结果，说明重缩放更准确"
    },
    {
-    "h": "NYUv2",
-    "d": "通过像素级变换，可以纠正相对深度中的错误区域"
+    "h": "KITTI",
+    "d": "在delta_1和delta_3上表现优于基线方法，表明在复杂场景中深度一致性更强"
+   },
+   {
+    "h": "Zhoukou",
+    "d": "在多个未见域上实现零样本性能提升，证明方法具备良好的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular depth estimation (MDE) plays a crucial role in comprehending the 3D layout of environments depicted in 2D images and finds numerous applications in robotics, autonomous driving, endoscopic surgery and virtual reality technologies. Predicting a dense depth map from a single image is ill-posed without additional sensors because any points along the ray for a pixel with different depth values can yield the same image coordinate.",

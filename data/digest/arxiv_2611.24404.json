@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D表面重建",
-  "core": "RAPID提出了一种几何优先的方法，利用多视角偏振线索恢复密集的表面先验",
-  "gain": "实验在PISR数据集上，RAPID比PhyGaP快约5倍，优化时间从约21分钟减少到4分钟",
-  "kind": "分析研究"
+  "core": "RAPID利用多视角偏振信息恢复密集表面先验，将表面法线融入深度图，并通过稀疏几何锚点固定尺度，实现高效初始化",
+  "gain": "在PISR数据集上，优化时间从PhyGaP的21分钟降至4分钟，速度提升约5倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we propose Pol2DGS, a geometry-first framework that uses multiview polarization cues to recover dense surface priors."
@@ -62,34 +62,46 @@
  "aid": "2611.24404",
  "story": {
   "task": "3D表面重建",
-  "what": "RAPID提出了一种几何优先的方法，利用多视角偏振线索恢复密集的表面先验",
-  "claim": "作者认为RAPID解决了几何初始化的难题，显著加速了2D Gaussian表面重建",
-  "prior": "现有方法依赖于稀疏几何初始化和迭代填充，导致优化开销大且难以平衡渲染质量和几何精度",
-  "gap": "前人方法在反射和弱纹理区域难以准确初始化表面位置，RAPID通过偏振线索和几何锚点解决了这一问题",
-  "kind": "分析研究",
-  "hook": "利用偏振线索加速2D Gaussian表面重建",
+  "what": "RAPID利用多视角偏振信息恢复密集表面先验，将表面法线融入深度图，并通过稀疏几何锚点固定尺度，实现高效初始化",
+  "claim": "作者认为几何初始化阶段的表面位置与法线信息是决定优化效率的关键，而非依赖稀疏点云迭代稠密化",
+  "prior": "前人方法如PhyGaP依赖稀疏几何初始化和迭代稠密化，需反复调整高斯盘的位置、朝向和尺度，导致优化耗时长",
+  "gap": "偏振信息无法直接提供表面位置，仅能给出法线方向，导致相对深度恢复存在尺度不一致问题，进而引发初始化位置误差",
+  "kind": "新方法",
+  "hook": "偏振法线驱动初始化，省去深度传感器",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用多视角偏振测量值确定2D Gaussians的初始位置、方向和尺度"
+    "h": "融合法线深度",
+    "d": "利用多视角偏振测量获取表面法线，结合视角投影约束，将法线转化为深度梯度，通过积分恢复相对深度，再结合稀疏几何锚点确定绝对深度"
    },
    {
-    "h": "融合",
-    "d": "将深度图在多视角间融合"
+    "h": "跨视角融合",
+    "d": "将不同视角下的深度图进行融合，消除视图间尺度不一致，确保各视图中回投影点在统一深度层上对齐"
    },
    {
-    "h": "优化",
-    "d": "采用曲率适应采样和定向高斯初始化支持高效的优化"
+    "h": "曲率自适应采样",
+    "d": "根据表面局部曲率动态调整采样密度，高曲率区域增加采样点，低曲率区域减少，提升初始化精度"
+   },
+   {
+    "h": "定向高斯初始化",
+    "d": "基于法线和深度信息，为每个高斯盘初始化位置、朝向和尺度，避免迭代优化中反复调整，实现几何先验驱动的初始配置"
    }
   ],
   "proof": [
    {
     "h": "PISR",
-    "d": "实验在PISR数据集上，RAPID比PhyGaP快约5倍，优化时间从约21分钟减少到4分钟"
+    "d": "在PISR数据集上，优化时间从PhyGaP的21分钟降至4分钟，速度提升约5倍，且在CD和F-score上在三个场景中优于PhyGaP，说明初始化有效降低了优化负担"
+   },
+   {
+    "h": "Black Loong",
+    "d": "在Black Loong和Red Loong场景中，Pol2DGS在复杂表面结构和细尺度几何细节上优于PhyGaP，表明偏振先验提升了几何准确性"
+   },
+   {
+    "h": "PSNR/SSIM",
+    "d": "在多数场景中，Pol2DGS获得最佳或第二佳PSNR和SSIM分数，证明其在图像重建质量上具有竞争力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recovering accurate 3D surfaces from multiview images and reproducing object appearance from unseen viewpoints are fundamental problems in 3D vision. 2D Gaussian splatting (2DGS) represents local surfaces using oriented disks distributed in 3D space and efficiently synthesizes novel views through rasterization. However, rendering speed after model construction and the time required to build the model are distinct measures of efficiency. Starting from a sparse point cloud still requires repeated adjustment of disk positions, orientations, and scales, along with densification to establish surface coverage. In reflective and weakly textured regions, color variations across views provide limited reliable geometric guidance for these adjustments. Reducing scene optimization time while preserving novel view synthesis quality and mesh reconstruction accuracy therefore remains a challenge in Gaussian surface reconstruction.",

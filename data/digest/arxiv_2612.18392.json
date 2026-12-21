@@ -92,42 +92,54 @@
  },
  "gist": {
   "task": "洪水深度评估",
-  "core": "基于单目深度估计的联合分割和3D重建框架，用于从无人机的2D图像中重建3D场景并分割感兴趣的对象",
-  "gain": "mask mAP@50-95为67.2%，比YOLO集群高出13.3-15.1个百分点，领先于YOLO11l-seg",
-  "kind": "分析研究"
+  "core": "基于单目视觉构建联合分割与深度估计框架，将无人机图像输入转化为四类物体的3D场景，实现对洪水、人类、车辆和房屋的相对高度建模",
+  "gain": "RF-DETR-Seg-Medium在mask mAP@50-95上达到67.2%",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.18392",
  "story": {
   "task": "洪水深度评估",
-  "what": "基于单目深度估计的联合分割和3D重建框架，用于从无人机的2D图像中重建3D场景并分割感兴趣的对象",
-  "claim": "作者认为深度估计可以替代传统的3D深度传感器，实现高效的实时检测",
-  "prior": "前人通常使用LiDAR和RGB-D摄像头提供相对于洪水水平的深度信息，但这些传感器耗电快且计算成本高",
-  "gap": "前人无法在时间紧迫的洪水场景中进行3D对象检测，因为系统无法区分物体的相对高度",
-  "kind": "分析研究",
-  "hook": "基于单目深度估计的实时3D重建框架",
+  "what": "基于单目视觉构建联合分割与深度估计框架，将无人机图像输入转化为四类物体的3D场景，实现对洪水、人类、车辆和房屋的相对高度建模",
+  "claim": "作者认为深度信息缺失的根本问题不在于传感器重量，而在于现有方法未能将2D图像中的语义分割与深度推理统一建模以支持自主路径规划",
+  "prior": "前人依赖LiDAR或RGB-D相机获取深度信息，但这些设备功耗高、计算负担重，难以在时间敏感的救援场景中实时部署；也有人尝试用2D相机进行检测，但缺乏深度感知能力",
+  "gap": "传统方法要么依赖高功耗深度传感器导致续航短，要么仅提供2D检测而无法判断物体相对高度，从而无法支持智能自主决策路径规划",
+  "kind": "新方法",
+  "hook": "单目图像也能推断3D高度",
   "how": [
    {
-    "h": "数据预处理",
-    "d": "使用无人机的2D图像进行深度估计"
+    "h": "图像输入",
+    "d": "接收无人机单目摄像头拍摄的2D图像作为输入，无需额外深度传感器"
    },
    {
-    "h": "模型训练",
-    "d": "采用Roboflow Detection Transformer Segmentation (RF-DETR-Seg-Medium)进行训练"
+    "h": "联合分割",
+    "d": "使用RF-DETR-Seg-Medium模型对图像进行四类物体（洪水、人类、车辆、房屋）的像素级分割，输出每个类别的掩码"
    },
    {
-    "h": "推理",
-    "d": "使用实时推理进行自主搜救决策"
+    "h": "深度估计",
+    "d": "基于单目深度估计方法，结合语义分割结果，推断各物体相对于洪水水位的相对高度，生成每类物体的3D高度统计"
+   },
+   {
+    "h": "实时与离线输出",
+    "d": "YOLO11l-seg用于实时飞行中快速检测，RF-DETR-Seg-Medium用于离线高精度3D地图重建，满足不同场景下的精度与效率需求"
    }
   ],
   "proof": [
    {
-    "h": "RF-DETR-Seg-Medium",
-    "d": "mask mAP@50-95为67.2%，比YOLO集群高出13.3-15.1个百分点，领先于YOLO11l-seg"
+    "h": "FloodScene",
+    "d": "RF-DETR-Seg-Medium在mask mAP@50-95上达到67.2%，优于YOLO集群的52.1–53.9%，说明其在复杂场景下分割精度更优"
+   },
+   {
+    "h": "HumanCount",
+    "d": "人类类别的mAP@50-95达51.3%，是YOLOv8l-seg（25.3%）的两倍，表明该方法能更准确识别淹没区域中的人类目标，提升救援优先级判断能力"
+   },
+   {
+    "h": "RealTimeTest",
+    "d": "YOLO11l-seg在实时推理中表现稳定，支持飞行中快速决策，验证了轻量化模型在实际部署中的可行性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Floods remain unarguably one of the most frequent natural disasters throughout human history. Beyond the debate over natural versus man-made causes, there is no doubt that they are among the most human-caused natural disasters to date. According to the United Nations Office for Disaster Risk Reduction, floods and similar water hazards resulted in roughly 45% of the total disaster-causing annual deaths reported worldwide in the years 2020-2024. Furthermore, a prior study shows that Asian regions accounted for almost 41% of global flood occurrences during the three decades 1976-2005, and almost 76.9% of global flood fatalities between 1951-2020. A particularly vulnerable region among these Asian countries is South Asia, comprising Bangladesh, India, and Pakistan. Due to their geographical location within river basins and the significant number of rivers crisscrossing these countries, they experience floods almost every monsoon season. However, these are also among the most populous countries, with relatively weaker financial support for disaster management infrastructure. As a result, the majority of search-and-rescue efforts after a flood are conducted by people and watercraft, such as small local boats. But flooded or waterlogged regions pose significant challenges for search and rescue (SAR), as traditional ground rescue vehicles cannot access the affected areas. Even with medium- to large-sized watercraft, there may be zones with dense housing where access through them is often infeasible for first responders, who must therefore resort to small boats or rafts, which are extremely inefficient and are often associated with high mortality in similar disasters."

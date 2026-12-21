@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D深度估计",
-  "core": "自然图像立体图，用于测试模型对视差的响应",
-  "gain": "",
+  "task": "3D深度估计在立体图像中的响应测试",
+  "core": "自然图像立体图，通过在静止照片上叠加深度场生成第二视角，测试模型在已知深度差异下的响应变化",
+  "gain": "七种模型在最大位移设置下，中位数位移增益介于0.01到0.16之间，而经典匹配和训练网络的增益接近1",
   "kind": "分析研究"
  },
  "about": {
@@ -66,35 +66,47 @@
  },
  "aid": "2612.08126",
  "story": {
-  "task": "3D深度估计",
-  "what": "自然图像立体图，用于测试模型对视差的响应",
-  "claim": "作者认为模型对视差的响应可以轻易改变",
-  "prior": "传统匹配和训练的立体网络给出的增益接近1，对应于深度的倒数",
-  "gap": "模型在视差变化时深度估计的准确性较差，且对视差的响应难以预测",
+  "task": "3D深度估计在立体图像中的响应测试",
+  "what": "自然图像立体图，通过在静止照片上叠加深度场生成第二视角，测试模型在已知深度差异下的响应变化",
+  "claim": "作者认为模型对图像中显式深度信息的响应依赖于训练时的视角，而非其内在的深度推理能力",
+  "prior": "前人使用普通场景图像训练立体匹配模型，认为模型在真实场景中能准确估计深度，忽略其在表面携带图像深度时的错误响应",
+  "gap": "前人未系统测试模型在已知深度差异下是否仍保持深度一致性，尤其在图像表面显示深度信息时，模型容易误判，导致深度估计失真",
   "kind": "分析研究",
-  "hook": "自然图像立体图测试模型对视差的响应",
+  "hook": "视角决定深度判断",
   "how": [
    {
-    "h": "图像处理",
-    "d": "将照片绘制在平滑表面上，保持第一视角不变，第二视角根据生成的视差移动"
+    "h": "构建立体图",
+    "d": "将一张照片作为隐藏的 Relief，生成一个与内容无关的位移场 d，第一视角为原图，第二视角通过位移场平移得到，位移场为随机平面加高斯扰动"
    },
    {
-    "h": "视差生成",
-    "d": "使用随机平面加上一个高斯凸起，视差范围从A/3到5A/3像素"
+    "h": "生成配对数据",
+    "d": "从100个图像条目中生成合成配对，其中一半为立体图，另一半为图像与位移一致的正常配对，用于训练低秩适配器"
    },
    {
-    "h": "公平性检查",
-    "d": "使用半全局匹配检查视差是否可以恢复"
+    "h": "训练低秩适配器",
+    "d": "在合成配对上训练秩为8的适配器，训练步数为5000，分别在MASt3R、DUSt3R和VGGT上进行，观察模型在立体图刺激下的响应变化"
+   },
+   {
+    "h": "交换视角配对",
+    "d": "交换左右图像配对，使用相同图像集，观察模型在不同视角下对深度差异的响应是否发生显著变化"
    }
   ],
   "proof": [
    {
-    "h": "MASt3R",
-    "d": "在最大视差设置下，自然图像立体图的描述符匹配我们的立体图，中值水平误差低于半个像素"
+    "h": "200测试条目",
+    "d": "七种模型在最大位移设置下，中位数位移增益介于0.01到0.16之间，而经典匹配和训练网络的增益接近1，说明模型在真实位移下响应不足"
+   },
+   {
+    "h": "83真实场景",
+    "d": "未适配模型在83个场景中10个场景出现大误差，适配后MASt3R和DUSt3R的错误数降至零，说明适配显著提升了模型在真实场景中的鲁棒性"
+   },
+   {
+    "h": "ETH3D分割",
+    "d": "在Robust MVD的ETH3D分割上，模型在不同视角下深度误差增加，表明模型响应依赖于训练视角，而非通用深度推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Two photographs of a scene carry two kinds of evidence about its shape. Each picture alone suggests a shape, because roads recede and walls are flat. And points shift between the two pictures by an amount that depends on their distance. Stereo matchers estimate depth by finding corresponding points across views. A single-image depth network estimates depth from one picture. Feed-forward 3D models such as DUSt3R, MASt3R, VGGT and Depth Anything 3 infer geometry directly from two input images. In many ordinary scenes the two kinds of evidence agree, and an accuracy score leaves their contributions hard to distinguish. They disagree when a flat surface carries a picture of depth, and there these models have been reported to err like single-image models. Posters, prints and screens are such surfaces, and a model that follows the picture there contradicts its own second view.",

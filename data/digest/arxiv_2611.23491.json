@@ -59,43 +59,43 @@
   "cap_zh": "GRID 在真实旅行无人机框架上的概述，跟随一个标记在公用设施杆上（黄色）。顶部：显式3D重建（第3.2节）。冻结深度模型Phi预测范围图D_c（在无人机下方平坦地面，范围以半径增长）。标记保持四个深度样本d_i,s，其均值会落在空旷空间。样本沿其观看光线反投影到无人机主体坐标系中，编码并添加到标记中。中间：策略（第3.1节）。底部：隐式对齐（第3.3节），仅在训练期间使用（虚线）。标准VGGT聚合器，未修改且冻结，交替在每个视图内部关注帧并在两个视图之间全局关注24次（线条为示意）。其最后一层特征按视图重新采样，每个标记y_c,i生成一个目标，LLM层z_c,i的隐藏状态在层ell=24与这些目标对齐。"
  },
  "gist": {
-  "task": "航拍车辆导航",
-  "core": "GRID-UAV GRID将单目深度信息提升为带有射线校正的3D位置，同时在训练期间仅将视觉特征与冻结的多视图几何模型对齐",
-  "gain": "GRID在每个分割和子集上都显著优于最先进的方法（相对增益9.5%、17.1%、25.4%），p<0.05",
-  "kind": "分析研究"
+  "task": "UAV视觉语言导航",
+  "core": "GRID-UAV GRID结合显式3D位置提升与隐式几何对齐，将单目深度转化为相机帧下的射线校正3D位置，并在训练阶段仅对视觉特征进行冻结多视角几何模型对齐",
+  "gain": "在3005个测试episode中，GRID在所有子集上均取得最高成功率，相对提升达9.5%（seen）",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2611.23491",
  "story": {
-  "task": "航拍车辆导航",
-  "what": "GRID-UAV GRID将单目深度信息提升为带有射线校正的3D位置，同时在训练期间仅将视觉特征与冻结的多视图几何模型对齐",
-  "claim": "作者认为GRID显著提高了无人机完成任务的成功率",
-  "prior": "前人通常通过给政策提供深度信息来处理3D结构问题，但这种方法在无人机上表现不佳",
-  "gap": "前人方法在处理无人机的特定挑战（如选择自身高度、处理远距离障碍和目标、以及匹配来自两个不同视角的同一物体）时存在缺陷",
-  "kind": "分析研究",
-  "hook": "3D提升和几何对齐显著提高无人机导航成功率",
+  "task": "UAV视觉语言导航",
+  "what": "GRID-UAV GRID结合显式3D位置提升与隐式几何对齐，将单目深度转化为相机帧下的射线校正3D位置，并在训练阶段仅对视觉特征进行冻结多视角几何模型对齐",
+  "claim": "",
+  "prior": "前人通常将估计的深度作为特征输入，或依赖单目深度估计进行3D推理，如AeroVLA",
+  "gap": "直接添加深度特征在长航程中无显著提升，且显式3D建模易导致无法抵达目标，隐式对齐易引发碰撞，二者各自存在关键失败模式",
+  "kind": "新方法",
+  "hook": "显式3D提升解决到达失败，隐式对齐解决完成失败",
   "how": [
    {
-    "h": "3D提升",
-    "d": "将单目深度信息提升为带有射线校正的3D位置"
+    "h": "显式3D提升",
+    "d": "对每个视觉token添加其所在表面的射线校正3D位置，覆盖前向与向下双视角，实现相机帧下的真实空间定位"
    },
    {
-    "h": "几何对齐",
-    "d": "在训练期间仅将视觉特征与冻结的多视图几何模型对齐"
+    "h": "隐式对齐",
+    "d": "训练阶段将视觉特征与冻结的多视角几何模型（VGGT）对齐，仅在训练时执行，推理阶段无额外开销"
    }
   ],
   "proof": [
    {
     "h": "TravelUAV",
-    "d": "GRID在每个分割和子集上都显著优于最先进的方法（相对增益9.5%、17.1%、25.4%），p<0.05"
+    "d": "在3005个测试episode中，GRID在所有子集上均取得最高成功率，相对提升达9.5%（seen）"
    },
    {
-    "h": "TravelUAV",
-    "d": "GRID在所有子集上的成功率为69.5%，比最先进的方法高出9.5%、17.1%、25.4%（相对增益），p<0.05"
+    "h": "AeroVLA",
+    "d": "相比AeroVLA，GRID在所有子集上成功率从41.7%提升至48.2%，p=3×10⁻⁹，显著优于基线"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Unmanned aerial vehicles (UAVs) are increasingly used for delivery and search-and-rescue operations, where an operator would state a goal in natural language, e.g. “fly to your left and find the white truck parked on a residential street,” and let the vehicle do the rest. In aerial vision-language navigation, the UAV must follow such an instruction through a large outdoor environment, flying hundreds of meters without collision and stopping at targets it has never seen before. Because UAVs are battery-powered and payload-limited, heavy sensors such as LiDAR shorten flight time. Thus, at test time we use only forward- and downward-facing RGB cameras and must infer 3D structure from them. VLA models, now used across many robot embodiments and recently on UAVs, are a natural fit, but their 2D image encoders capture what is in an image rather than where it lies in 3D space. This is a problem for a UAV, whose viewpoint changes rapidly in 3D, because a small tree nearby and a large tree far away can occupy the same part of the image.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "全景相机密集地图构建",
-  "core": "CoSphere-SLAM，首个全景相机多代理Gaussian 泼溅 SLAM框架",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "多智能体全景高斯点云SLAM",
+  "core": "CoSphere-SLAM利用球面特征在SO(3)上进行相关匹配，通过全局Sim(3)共识拒绝对称假闭环，并结合方向性全局优化与全景高斯融合，实现多视角全景相机的协同建图",
+  "gain": "在室内多智能体基准上，CoSphere-SLAM的轨迹精度优于所有单智能体和多智能体方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose CoSphere-SLAM, the first multi-agent Gaussian splatting SLAM framework for panoramic cameras, whose spherical loop closure aligns spherical features over SO(3) via fast Fourier correlation across arbitrary orientations and rejects symmetric false closures through global Sim(3) consensus."
@@ -83,35 +83,47 @@
  },
  "aid": "2611.22235",
  "story": {
-  "task": "全景相机密集地图构建",
-  "what": "CoSphere-SLAM，首个全景相机多代理Gaussian 泼溅 SLAM框架",
-  "claim": "作者认为，全景相机多代理SLAM需解决环视旋转、对称房间和尺度漂移等挑战",
-  "prior": "前人通常使用窄孔径相机和RGB-D输入，或使用刚性子地图",
-  "gap": "前人方法无法处理环视旋转、对称房间和尺度漂移问题",
-  "kind": "分析研究",
-  "hook": "首个全景相机多代理SLAM框架",
+  "task": "多智能体全景高斯点云SLAM",
+  "what": "CoSphere-SLAM利用球面特征在SO(3)上进行相关匹配，通过全局Sim(3)共识拒绝对称假闭环，并结合方向性全局优化与全景高斯融合，实现多视角全景相机的协同建图",
+  "claim": "作者认为全景相机在任意姿态下观测的对称房间会产生大量虚假闭环，而这些闭环无法通过传统配对鲁棒核识别，必须通过全局一致性约束来区分真实与虚假匹配",
+  "prior": "现有方法依赖窄视角针孔相机或RGB-D输入，使用刚性子地图，无法处理全景图像在不同朝向下的重叠场景，且在等距矩形畸变、对称房间和尺度漂移上失效",
+  "gap": "前人方法在全景图像中因对称布局导致全旋转搜索产生大量虚假闭环，且无法有效分离光学流平移方向与单目尺度漂移，导致地图融合与位姿估计失准",
+  "kind": "新方法",
+  "hook": "对称房间不产生假闭环，反而被全局共识识别为错误",
   "how": [
    {
-    "h": "跟踪",
-    "d": "全球相机跟踪，使用全局Sim(3)共识拒绝对称虚假闭合"
+    "h": "球面闭环匹配",
+    "d": "在SO(3)空间中对球面上的特征进行快速傅里叶相关匹配，实现任意姿态下的特征对齐，建立跨视角的闭环关系"
    },
    {
-    "h": "优化",
-    "d": "方向全局优化分离光流平移方向和单目尺度漂移"
+    "h": "全局Sim(3)共识",
+    "d": "通过全局Sim(3)优化对所有闭环进行一致性校验，过滤由房间对称性引起的全部错误闭环，保留真实几何对应"
    },
    {
-    "h": "融合",
-    "d": "全球Gaussian融合，按关键帧相似性对齐局部Gaussian并联合优化姿态和地图"
+    "h": "方向性全局优化",
+    "d": "在每个关键帧的Sim(3)位姿图中引入对数尺度正则化，分离光学流平移方向与单目尺度漂移，纠正累积尺度偏差"
+   },
+   {
+    "h": "全景高斯融合",
+    "d": "根据每个关键帧的相似性对局部高斯点进行对齐，并沿视线方向渲染高斯点，实现位姿与地图的联合优化与细化"
    }
   ],
   "proof": [
    {
-    "h": "室内多代理基准",
-    "d": "CoSphere-SLAM在室内多代理基准上达到最先进的轨迹精度和渲染质量"
+    "h": "IndoorMultiAgent",
+    "d": "在室内多智能体基准上，CoSphere-SLAM的轨迹精度优于所有单智能体和多智能体方法，ATE分别达到0.021m和0.028m"
+   },
+   {
+    "h": "CrossSessionPanoramic",
+    "d": "在跨会话全景场景中，方法在多视角下保持稳定映射，有效抑制了因对称房间导致的假闭环，地图结构完整且无明显尺度漂移"
+   },
+   {
+    "h": "ServerAlignmentTime",
+    "d": "服务器端对齐耗时3113秒，比ODGS+RICP的15132秒快4.9倍，验证了球面匹配与全局共识的高效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Dense 3D mapping of large indoor environments is essential for search and rescue, building inspection, and warehouse automation, where 3D Gaussian splatting enables dense photorealistic SLAM from a moving camera. Equipping an agent with a 360circ panoramic camera is particularly effective indoors, since each frame captures the whole room in one pass and constrains motion in all directions. Even with 360circ views, however, a single agent observes the scene along only one path, where walls and furniture occlude surfaces behind them, visiting rooms one by one is slow, and monocular scale and pose drift accumulate across rooms. Mapping large indoor spaces rapidly and completely therefore requires extending single-agent panoramic SLAM to multiple agents exploring parallel routes and sessions. Yet existing multi-agent systems rely on narrow pinhole views and RGB-D inputs or rigid submaps, missing meetings across different headings on cropped views while failing under equirectangular distortion, symmetric rooms, and scale drift on panoramas.",

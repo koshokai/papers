@@ -75,47 +75,51 @@
   "cap_zh": "World2World框架。左侧（训练）：结构化的提示、参考RGB和深度条件生成器，该生成器通过目标RGB标记的交叉熵损失进行微调。右侧（推理）：从原始RGB估计深度，使用提示和固定参考条件生成器，该生成器在每一步中解码N个反对角线步骤中的平行标记；冻结的VQ解码器将生成的标记映射到RGB。"
  },
  "gist": {
-  "task": "机器人任务执行",
-  "core": "World-as-Prompt方法，用于重新编写机器人观察，使其符合冻结政策的期望视觉环境",
-  "gain": "在LIBERO-Plus配置的未标记轨迹上，WAP提高了所有VLAs和WAM的每种任务的成功率",
-  "kind": "分析研究"
+  "task": "观察重写",
+  "core": "World-as-Prompt 使用域内参考图像和结构化外观描述，结合当前视图的深度估计，将新环境下的RGB观测重写为训练域中的观测，无需新增动作标签或更新策略",
+  "gain": "在未见过的光照和背景变化下，任务成功率从20.0%提升至73.3%，提升幅度达60.0个百分点",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.03472",
  "story": {
-  "task": "机器人任务执行",
-  "what": "World-as-Prompt方法，用于重新编写机器人观察，使其符合冻结政策的期望视觉环境",
-  "claim": "作者认为观察重写可以显著提高机器人在新视觉条件下的任务成功率",
-  "prior": "传统方法依赖于大量标记的行动轨迹和频繁的政策重新训练",
-  "gap": "现有方法在光照、传感器噪声、物体颜色和工作空间纹理变化时容易失败",
-  "kind": "分析研究",
-  "hook": "观察重写，让机器人适应新环境",
+  "task": "观察重写",
+  "what": "World-as-Prompt 使用域内参考图像和结构化外观描述，结合当前视图的深度估计，将新环境下的RGB观测重写为训练域中的观测，无需新增动作标签或更新策略",
+  "claim": "作者认为，当核心策略在特定视觉环境下表现良好时，问题的本质不在于策略本身，而在于观测接口与训练环境的不一致，通过重写观测而非调整策略可更高效地应对视觉变化",
+  "prior": "前人通过在不同视觉条件下收集动作标注轨迹并重新训练策略，或使用冻结模型结合规划器进行控制，如DM0、X-WAM、DreamZero、Fast-WAM等方法",
+  "gap": "前人方法需要大量标注数据重新训练策略，或依赖策略微调，难以应对未见过的视觉组合；而WAP通过观测重写实现零样本适应，解决了策略更新成本高、泛化能力弱的问题",
+  "kind": "新方法",
+  "hook": "用参考世界重写观测，不改策略",
   "how": [
    {
-    "h": "定义任务",
-    "d": "定义观察重写任务，将未知观察重写为冻结政策期望的视觉环境"
+    "h": "定义重写任务",
+    "d": "定义将OOD观测转换为训练域观测的任务，输入为当前视图和域内参考，目标是生成与训练环境一致的视觉表示"
    },
    {
-    "h": "收集数据",
-    "d": "收集状态匹配的观察对，并将其转换为标注训练数据"
+    "h": "构建训练数据",
+    "d": "收集状态匹配的观测对，将原始观测与训练环境下的对应观测配对，形成标注数据用于训练重写模型"
    },
    {
-    "h": "设计框架",
-    "d": "设计World2World翻译器框架，包括训练、推理和下游政策接口"
+    "h": "设计翻译框架",
+    "d": "构建World2World翻译器，训练其基于当前深度、参考图像和结构化外观描述，输出符合训练域的RGB观测，并支持与下游策略无缝集成"
    }
   ],
   "proof": [
    {
-    "h": "LIBERO-Plus",
-    "d": "在LIBERO-Plus配置的未标记轨迹上，WAP提高了所有VLAs和WAM的每种任务的成功率，平均增益为10.3-53.3个百分点"
+    "h": "RoboTwin2.0 Clean2Random",
+    "d": "在未见过的光照和背景变化下，任务成功率从20.0%提升至73.3%，提升幅度达60.0个百分点，证明观测重写显著增强泛化能力"
    },
    {
-    "h": "真实机器人",
-    "d": "在真实机器人折叠布料时，WAP在未见视觉条件下提高了任务成功率，增益为10.3-53.3个百分点"
+    "h": "LIBERO-Plus",
+    "d": "在持出轨迹上，所有VLA和WAM策略的成功率均提升，增益范围为10.3至53.3个百分点，表明重写对不同架构均有效"
+   },
+   {
+    "h": "真实机器人折叠布料",
+    "d": "在未见的视觉条件下，任务成功率从6/30提升至22/30，说明重写方法在真实物理场景中具备鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "After broad pretraining, vision-language-action models (VLAs) and world-action models (WAMs) have turned manipulation into a scalable learning problem. pi_0 and pi_0.5 pair a vision–language backbone with a flow-matching action expert and transfer that policy across robots and tasks; DM0 and its scaled successor DM0.5 push the same direction with an embodied-native corpus and a larger interaction dataset. WAMs such as DreamZero, Fast-WAM, and X-WAM add video prediction to this stack. WorldScape Policy 2.0 conditions manipulation on a goal image or a demonstration video, while MAWAM predicts the views of multiple robots together to coordinate their actions. On a familiar camera and scene, these models can acquire useful behavior from a comparatively small task-specific dataset.",

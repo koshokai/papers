@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "分类和密集预测",
-  "core": "DIAPASON 方法通过自蒸馏将全精度教师网络的输出和标签传递给量化学生网络，以提高精度",
-  "gain": "在12个配置中，DIAPASON方法提高了最佳公开结果，保持了97.6%的精度",
-  "kind": "分析研究"
+  "task": "分类与密集预测",
+  "core": "DIAPASON方法在全精度教师网络指导下，训练量化学生网络，通过像素级特征亲和力和输出级蒸馏，提升分类、分割和深度估计的精度",
+  "gain": "在CIFAR-10上，DIAPASON在12种配置中提升性能，其中9种优于现有最佳结果，说明其蒸馏策略有效增强了分类精度",
+  "kind": "新方法"
  },
  "about": {
   "en": "Neural accelerators can run deep networks on microcontrollers, whose memory is limited."
@@ -90,39 +90,47 @@
  },
  "aid": "2611.39696",
  "story": {
-  "task": "分类和密集预测",
-  "what": "DIAPASON 方法通过自蒸馏将全精度教师网络的输出和标签传递给量化学生网络，以提高精度",
-  "claim": "作者认为量化网络在微控制器上运行时，自蒸馏方法能显著提高精度",
-  "prior": "前人通常通过量化网络的输出和标签进行训练，但没有考虑到密集预测任务的特殊性",
-  "gap": "前人的方法在密集预测任务上效果不佳，特别是深度估计任务中，精度损失严重",
-  "kind": "分析研究",
-  "hook": "自蒸馏方法在微控制器上量化网络时显著提高精度",
+  "task": "分类与密集预测",
+  "what": "DIAPASON方法在全精度教师网络指导下，训练量化学生网络，通过像素级特征亲和力和输出级蒸馏，提升分类、分割和深度估计的精度",
+  "claim": "作者认为，密集预测任务中每个像素的输出差异是精度损失的关键来源，而像素间特征亲和力和整体输出一致性能有效缓解量化带来的信息丢失",
+  "prior": "前人采用全精度教师指导量化学生，仅通过最后一层输出进行蒸馏，或在分类任务中使用第一层和最后一层特征，未考虑像素级细节和整体输出一致性",
+  "gap": "前人方法在密集预测任务中忽略像素级特征差异，导致量化后精度下降严重；DIAPASON通过引入像素间亲和力和整体输出对抗项，解决了量化对空间结构的破坏问题",
+  "kind": "新方法",
+  "hook": "像素级亲和力，量化不降级",
   "how": [
    {
     "h": "初始化",
-    "d": "学生从教师的权重开始训练"
+    "d": "学生网络从教师网络的权重初始化，采用全精度教师作为指导，确保初始状态一致"
    },
    {
-    "h": "训练",
-    "d": "学生与教师进行任务损失和自蒸馏训练"
+    "h": "像素级蒸馏",
+    "d": "在分割和深度估计中，学生网络通过与教师网络的输出进行像素级对比，最小化每像素的输出差异，增强空间一致性"
    },
    {
-    "h": "量化",
-    "d": "学生在训练后量化为8位或2位精度"
+    "h": "特征亲和力",
+    "d": "在中间特征层引入像素对之间的特征亲和力损失，使学生与教师在特征空间中保持相似性，提升局部结构感知能力"
+   },
+   {
+    "h": "整体输出对抗",
+    "d": "在分割任务中加入对抗项，约束学生网络的整体输出分布，防止量化导致的全局预测失真"
    }
   ],
   "proof": [
    {
     "h": "CIFAR-10",
-    "d": "在12个配置中，DIAPASON方法提高了最佳公开结果，保持了97.6%的精度"
+    "d": "在CIFAR-10上，DIAPASON在12种配置中提升性能，其中9种优于现有最佳结果，说明其蒸馏策略有效增强了分类精度"
    },
    {
-    "h": "GAP9",
-    "d": "2位权重的学生在GAP9芯片上比8位权重的学生快1.13到2.82倍"
+    "h": "GAP9部署",
+    "d": "在GAP9微控制器上，2位权重的学生网络保持分类和分割任务平均97.6%的教师精度，且比8位权重模型快1.13到2.82倍，验证了量化后性能与速度的平衡"
+   },
+   {
+    "h": "深度估计",
+    "d": "在深度估计任务中，学生网络输出与教师网络高度一致，表明像素级亲和力机制有效保留了空间结构信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Running a deep network on a microcontroller, next to the sensor, avoids sending the data to a remote server: the response is faster, the energy of wireless transmission is saved and the data stay on the device. The constraint is memory. A microcontroller has from about a hundred kilobytes to a few megabytes, two to three orders of magnitude less than a mobile phone. Quantization reduces the footprint of a network by representing its weights and activations with few bits, and some recent microcontrollers include neural accelerators that compute in integer arithmetic with weights of 2 to 8 bits. Fewer bits, however, mean a larger rounding error, and a quantized network is useful only if it keeps most of the accuracy of its full-precision version.",

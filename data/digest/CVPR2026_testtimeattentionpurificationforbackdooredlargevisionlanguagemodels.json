@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像语言模型防御",
-  "core": "测试时间防御机制，用于对抗后门攻击的大型视觉语言模型",
-  "gain": "在不同后门攻击中，我们的指标在某些层上达到接近1的AUROC值，主要在中间和晚期融合层，表明其可靠性和通用性",
-  "kind": "分析研究"
+  "task": "测试时注意力净化",
+  "core": "CleanSight在测试阶段检测输入中的后门行为，通过分析交叉模态注意力比例，识别异常高注意力的视觉token并进行修剪，从而中和后门激活",
+  "gain": "在中后期融合层中，AUROC值稳定接近1，表明注意力比指标在不同攻击下具有高度可靠性与泛化能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we provide a new mechanistic understanding of backdoor behaviors in LVLMs: the trigger does not influence prediction through low-level visual patterns, but through abnormal cross-modal attention redistribution, where trigger-bearing visual tokens steal attention away from the textual context — a phenomenon we term attention stealing."
@@ -56,35 +56,43 @@
  },
  "aid": "2603.12989",
  "story": {
-  "task": "图像语言模型防御",
-  "what": "测试时间防御机制，用于对抗后门攻击的大型视觉语言模型",
-  "claim": "作者认为异常的跨模态注意力分配是后门行为的关键",
-  "prior": "现有防御方法通常依赖于重新训练受攻击影响的参数",
-  "gap": "现有防御方法在测试时间无法有效检测和净化受攻击影响的输入",
-  "kind": "分析研究",
-  "hook": "测试时间防御避免了对模型参数的干扰，专注于受攻击输入的数据流",
+  "task": "测试时注意力净化",
+  "what": "CleanSight在测试阶段检测输入中的后门行为，通过分析交叉模态注意力比例，识别异常高注意力的视觉token并进行修剪，从而中和后门激活",
+  "claim": "作者认为后门攻击的本质是注意力窃取而非视觉特征篡改，测试时直接干预注意力分配即可有效防御",
+  "prior": "现有防御方法依赖重训练适配器或LoRA模块，使用干净数据重新训练以消除后门，过程计算成本高且破坏下游任务性能",
+  "gap": "前人方法需重训练模型参数，不仅耗时耗力，还破坏模型在下游任务中的专用性能；本文发现后门本质是注意力窃取，因此可在测试时直接干预注意力流",
+  "kind": "新方法",
+  "hook": "后门靠注意力偷窃，非像素触发",
   "how": [
    {
-    "h": "检测",
-    "d": "测量跨模态融合层中每个注意力头的视觉到文本注意力比，并与干净参考统计进行比较"
+    "h": "检测注意力异常",
+    "d": "在选定的中间层中计算每个注意力头的视觉到文本注意力比，构建白化L2偏差得分，对比干净样本的参考统计，识别出注意力异常高的输入"
    },
    {
-    "h": "净化",
-    "d": "将每个注意力头中的高注意力区域聚合为一个统一的全局视觉标记，以抑制触发标记，同时保持干净预测"
+    "h": "生成视觉token掩码",
+    "d": "将各注意力头中高注意力区域聚合为全局视觉token掩码，用于后续层和解码阶段中对可疑视觉token的筛选与抑制"
+   },
+   {
+    "h": "执行token修剪",
+    "d": "在解码过程中，移除注意力超过阈值tau=0.0001的视觉token，以切断其与文本上下文的异常连接，抑制后门行为"
    }
   ],
   "proof": [
    {
-    "h": "AUROC",
-    "d": "在不同后门攻击中，我们的指标在某些层上达到接近1的AUROC值，主要在中间和晚期融合层，表明其可靠性和通用性"
+    "h": "Figure 4",
+    "d": "在中后期融合层中，AUROC值稳定接近1，表明注意力比指标在不同攻击下具有高度可靠性与泛化能力"
    },
    {
-    "h": "FPR",
-    "d": "仅使用约10个干净样本，FPR可以降低到约20%，表明CleanSight需要少量干净监督"
+    "h": "Figure 6",
+    "d": "降低tau阈值逐步减少攻击成功率（ASR），tau=10^{-3}时ASR被完全抑制，同时保持被污染样本的预测性能几乎与干净样本一致"
+   },
+   {
+    "h": "实验对比",
+    "d": "相比像素级净化方法，CleanSight在抑制后门激活的同时，被污染样本的预测性能未显著下降，体现出更强的实用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision–language models (LVLMs) achieve strong multimodal performance by projecting visual features into the language space of an LLM through a lightweight adapter. This design also grants LVLMs remarkable adaptability: by fine-tuning only the visual adapter, they can be efficiently customized to diverse downstream tasks, enabling widespread deployment in real-world applications. However, this fine-tuning stage also introduces security risks. In particular, backdoor attacks can implant hidden malicious behaviors by injecting poisoned samples with stealthy image triggers and corresponding target responses into the fine-tuning data, causing the poisoned LVLM to output attacker-specified results whenever the trigger appears at inference time, thereby threatening the reliability and safety of deployed LVLM systems.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "事件深度估计",
-  "core": "EventSSM将事件流转换为帧样式的表示，同时保留事件流的细粒度时间结构",
+  "task": "事件关联的度量深度估计",
+  "core": "EventSSM将异步事件流按时间包处理，通过时序记忆更新和几何传输，将事件深度预测映射到参考帧时间进行监督",
   "gain": "",
-  "kind": "分析研究"
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce EventSSM, a causal spatial-state framework for event-associated metric-depth estimation using a recurrent memory updated by chronological event packets."
@@ -82,43 +82,47 @@
  },
  "aid": "2611.31720",
  "story": {
-  "task": "事件深度估计",
-  "what": "EventSSM将事件流转换为帧样式的表示，同时保留事件流的细粒度时间结构",
-  "claim": "作者认为事件深度估计需要结合物理时间的时空状态",
-  "prior": "前人通常使用事件时间标签和参考帧深度标签进行监督",
-  "gap": "前人的方法无法处理事件间的物理时间变化，导致深度估计不准确",
-  "kind": "分析研究",
-  "hook": "结合物理时间的时空状态更新实现事件深度估计",
+  "task": "事件关联的度量深度估计",
+  "what": "EventSSM将异步事件流按时间包处理，通过时序记忆更新和几何传输，将事件深度预测映射到参考帧时间进行监督",
+  "claim": "作者认为深度估计的关键在于保留物理时间上的空间状态，而非强行同步事件流到帧时间",
+  "prior": "前人通常将事件聚合为帧状表示，再进行深度预测，忽略事件间的时间差异和视角变化",
+  "gap": "事件时间异步且视角变化导致直接赋值深度会出错，前人方法未考虑相机运动对观测视角的影响，导致深度估计偏差",
+  "kind": "新方法",
+  "hook": "用物理时间建模空间状态，而非帧同步",
   "how": [
    {
-    "h": "事件聚合",
-    "d": "将事件包聚合为帧样式的表示，简化学习过程"
+    "h": "事件包分组",
+    "d": "按时间顺序将事件分组为包，每个包内事件按极性分离，形成独立的观测输入"
    },
    {
-    "h": "时空状态更新",
-    "d": "使用学习到的逆向传输、物理时间衰减和支持门注入更新时空状态"
+    "h": "空间状态更新",
+    "d": "通过学习的逆运动传输、物理时间衰减和门控注入机制，更新单个空间记忆状态，保持持续的空间上下文"
    },
    {
-    "h": "深度渲染",
-    "d": "通过校准的相机姿态几何变换预测事件深度，并在参考时间点渲染深度"
+    "h": "局部深度读出",
+    "d": "使用多尺度、固定邻域注意力机制，在每个事件坐标处生成有界度量深度预测"
+   },
+   {
+    "h": "几何传输渲染",
+    "d": "将事件时间的深度预测通过校准的相机位姿插值传输，渲染到参考时间帧进行监督和评估"
    }
   ],
   "proof": [
    {
-    "h": "MVSEC室外窗户",
-    "d": "通过深度比较验证时空状态更新的有效性"
+    "h": "MVSEC",
+    "d": "在MVSEC室外窗口数据上，EventSSM在RMSE、MAE等指标上优于现有方法，且在短时间间隔内误差更稳定"
    },
    {
-    "h": "初始化",
-    "d": "通过控制初始化研究验证时空状态更新的有效性"
+    "h": "初始化对比",
+    "d": "不同初始条件下的实验表明，物理时间状态的持续性对深度精度有显著提升，尤其在动态场景中"
    },
    {
-    "h": "包分割",
-    "d": "通过包分割研究验证时空状态更新的有效性"
+    "h": "组件消融",
+    "d": "移除状态更新或读出模块后，深度预测精度明显下降，说明两者对性能至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Event cameras report changes in logarithmic brightness as asynchronous, polarity-labelled events rather than periodically acquired intensity frames. Their fine temporal resolution and high dynamic range have supported high-speed optical flow, camera tracking, and geometric reconstruction. However, an event specifies neither scene depth nor an image-wide geometric measurement: event activity depends on motion, local contrast, and sensor characteristics. Repeated observations may concentrate along moving texture boundaries while nearby surfaces produce few events. Estimating depth therefore requires spatial context that persists across irregularly timed measurements.",

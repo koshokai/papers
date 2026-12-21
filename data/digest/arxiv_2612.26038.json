@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "图像检查",
-  "core": "EviForensics提出了一种可审计的检测-推理管道，用于判断模型是否检查了给定的图像",
-  "gain": "在14个数据集的持留集上，本地化模型在平均图像AUC上超过五种发布的检测器（0.861 vs. 至多0.750）",
+  "task": "图像取证中的证据接地检测与解释",
+  "core": "EviForensics管道通过配对反事实协议和图像本地化模块，检测模型是否真正查看图像，而非仅依赖证据文本",
+  "gain": "在完全矛盾证据下，准确率从10.7%提升至82.2%，说明模型对证据冲突敏感，依赖性被显著降低",
   "kind": "分析研究"
  },
  "about": {
@@ -74,39 +74,47 @@
  },
  "aid": "2612.26038",
  "story": {
-  "task": "图像检查",
-  "what": "EviForensics提出了一种可审计的检测-推理管道，用于判断模型是否检查了给定的图像",
-  "claim": "作者认为证据条件下的推理者默认不会检查图像",
-  "prior": "传统的VLMs主要关注准确性和流畅的报告，而忽略了模型是否真的检查了图像",
-  "gap": "现有的推理者默认不会检查图像，仅依赖于给定的证据",
+  "task": "图像取证中的证据接地检测与解释",
+  "what": "EviForensics管道通过配对反事实协议和图像本地化模块，检测模型是否真正查看图像，而非仅依赖证据文本",
+  "claim": "作者认为，证据条件下的推理模型默认不检查图像内容，而是依赖文本证据进行推理",
+  "prior": "前人使用VLMs生成流畅报告，但未验证其是否真正查看图像内容，仅依赖准确率和报告流畅性评估",
+  "gap": "前人无法判断模型是否真正检查图像，存在‘文本依赖’的推理捷径，导致推理结果与图像内容脱节",
   "kind": "分析研究",
-  "hook": "证据条件下的推理者默认不会检查图像",
+  "hook": "推理不看图，只靠证据",
   "how": [
    {
-    "h": "图像替换",
-    "d": "通过替换图像，保持标签不变，改变评分、空间证据或文本建议，来验证推理者是否检查了图像"
+    "h": "反事实干预",
+    "d": "固定图像和标签，改变评分、空间证据或文本提示，观察推理模型响应变化"
    },
    {
-    "h": "文本误导",
-    "d": "单个误导性的句子使通用VLMs的准确性下降19-50分"
+    "h": "图像本地化",
+    "d": "融合学习到的噪声流与冻结的CLIP和Depth-Anything-V2特征，在原分辨率下进行图像区域定位"
    },
    {
-    "h": "冲突监督",
-    "d": "通过监督冲突，将推理者的准确性从10.7%提高到82.2%，在完全替换证据的情况下"
+    "h": "文本对比",
+    "d": "构建场景文本模型，比较图像内文本内容，提升在域文本匹配性能"
+   },
+   {
+    "h": "推理路由",
+    "d": "引入校准监督和检测器保护机制，仅在置信度不确定的12%图像中由VLM最终决策"
    }
   ],
   "proof": [
    {
     "h": "CASIA v1",
-    "d": "在14个数据集的持留集上，本地化模型在平均图像AUC上超过五种发布的检测器（0.861 vs. 至多0.750），在像素F1上为0.512 vs. 至多0.484"
+    "d": "在完全矛盾证据下，准确率从10.7%提升至82.2%，说明模型对证据冲突敏感，依赖性被显著降低"
+   },
+   {
+    "h": "14数据集",
+    "d": "在14个数据集外图像上，本地化性能优于五种公开检测器，图像AUC达0.861，像素F1达0.512"
    },
    {
     "h": "OSTF",
-    "d": "场景文本模型在域内文本上领先（OSTF图像AUC 0.966 vs. 0.709）"
+    "d": "场景文本模型在OSTF数据集上达到0.966的图像AUC，显著优于其他方法的0.709"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "An analyst examining a suspicious image needs a verdict, a location, the likely manipulation, and an explanation grounded in observable evidence. Dense forensic detectors answer the first two questions from low-level traces; forensic vision-language models (VLMs) add region descriptions and structured reports. Yet a fluent report and a correct verdict do not show that the model checked the image against the evidence it was given. We ask directly: do forensic reasoners check the image?"

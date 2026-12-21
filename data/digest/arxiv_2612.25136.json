@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动物姿态估计",
-  "core": "OSKA提出了一种无需预定义关键点的骨骼结构构建方法，直接从单张动物图像中推断骨骼结构",
-  "gain": "在评估中，OSKA的关节覆盖率为58.7%，优于直接预测的47.2%和单提示基线的48.4%",
-  "kind": "分析研究"
+  "task": "开放schema骨骼构建",
+  "core": "OSKA从单张图像中推断动物解剖骨骼结构，包括关键点身份、连接关系和空间位置，不依赖预定义的骨架模板",
+  "gain": "在VerteSkel基准上，OSKA在开放设置下达到58.7%的关节覆盖，优于直接调用VLM的47.2%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce open-schema skeleton construction, a task in which the anatomical skeleton itself must be inferred from a single image, including which landmarks are applicable, how they connect, where they lie, and whether their locations can be reliably established."
@@ -75,39 +75,43 @@
  },
  "aid": "2612.25136",
  "story": {
-  "task": "动物姿态估计",
-  "what": "OSKA提出了一种无需预定义关键点的骨骼结构构建方法，直接从单张动物图像中推断骨骼结构",
-  "claim": "作者认为动物骨骼结构的推断比关键点的定位更为关键",
-  "prior": "前人通常通过预定义的关键点来定位动物姿态，这些关键点在不同动物中可能不适用",
-  "gap": "前人的方法假设关键点已经预先定义，但实际中动物骨骼结构和关键点的位置需要从图像中推断",
-  "kind": "分析研究",
-  "hook": "无需预定义关键点，OSKA能准确构建动物骨骼结构",
+  "task": "开放schema骨骼构建",
+  "what": "OSKA从单张图像中推断动物解剖骨骼结构，包括关键点身份、连接关系和空间位置，不依赖预定义的骨架模板",
+  "claim": "作者认为知道解剖结构并不等于能准确在图像中定位其位置，结构先于定位的推理才是关键",
+  "prior": "前人方法依赖预定义的关键点模板或固定骨架，如基于特定物种的标注模板或文本视觉提示的开放词汇方法",
+  "gap": "前人做法假设关键点已知，忽略了图像中实际可见性和可验证性，导致结构与定位脱节，无法适应动物解剖多样性",
+  "kind": "新方法",
+  "hook": "结构先于定位",
   "how": [
    {
-    "h": "识别部分",
-    "d": "首先识别骨骼结构的组成部分及其连接关系"
+    "h": "识别解剖部分",
+    "d": "OSKA首先利用视觉语言模型识别图像中出现的解剖结构，判断哪些部位存在并确定其基本类别"
    },
    {
-    "h": "定位关键点",
-    "d": "然后逐步使用局部视觉证据和先前建立的结构来定位关键点，隐藏不支持的坐标"
+    "h": "构建连接关系",
+    "d": "基于解剖知识，建立关键点之间的父子连接，形成以脊柱为根的树状结构，确保结构逻辑符合生物解剖规律"
    },
    {
-    "h": "验证",
-    "d": "实验表明，直接提示前沿的视觉语言模型经常无法正确定位关键点，即使提供了关键点的身份"
+    "h": "逐点定位与置信判断",
+    "d": "对每个关键点使用局部视觉证据进行坐标预测，若缺乏支持则标记为未置信，避免虚假定位"
    }
   ],
   "proof": [
    {
     "h": "VerteSkel",
-    "d": "在评估中，OSKA的关节覆盖率为58.7%，优于直接预测的47.2%和单提示基线的48.4%"
+    "d": "在VerteSkel基准上，OSKA在开放设置下达到58.7%的关节覆盖，优于直接调用VLM的47.2%，接近人工标注的57.9%"
    },
    {
-    "h": "VLM基准",
-    "d": "OSKA在评估中与单个标注者的关节覆盖率相当（58.7% vs 57.9%），但提供了参考的关键点库存后，OSKA的关节覆盖率从48.4%提高到61.2%"
+    "h": "VerteSkel",
+    "d": "在结构分层构建策略下，关节覆盖从48.4%提升至61.7%，未支持的置信度从60.6%降至5.3%，说明结构先于定位有效"
+   },
+   {
+    "h": "VerteSkel",
+    "d": "辅助3D重建虽提升远端关节AUC至58.1%，但整体覆盖未提升且未支持点上升至20.0%，说明3D推理仅对特定关节有帮助"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Animal pose estimation represents animal posture and articulation through anatomical landmarks, supporting the study of movement, behavior, and morphology. Existing methods typically localize a predefined set of keypoints, specified by a dataset, category-specific template, or user annotations. However, the diversity of animal anatomy challenges this formulation: a quadruped template has no place for an elephant’s trunk and prescribes hind limbs that an orca lacks. Category-agnostic and open-vocabulary methods relax fixed landmark vocabularies through support examples or textual and visual prompts, while others infer relations among supplied keypoints. Yet these approaches still assume that the relevant landmarks are specified in advance. The limitation is therefore not merely one of localization: the skeletal structure is prescribed before the image is examined. To represent diverse anatomy, we must move beyond localizing predefined keypoints toward constructing the skeleton itself.",

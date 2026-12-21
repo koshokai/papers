@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多视点3D重建",
-  "core": "CAR3T框架通过参考视图注意力输出重用，减少核心注意力计算，同时保留所有输入令牌和访问所有键值",
-  "gain": "在7Scenes上实现1.41倍加速，100视图以内",
-  "kind": "分析研究"
+  "task": "多视角3D重建",
+  "core": "CAR3T通过复用参考视角的注意力输出，将选定层的注意力计算从二次方降低到线性，保留所有输入token和所有视角的键值访问",
+  "gain": "在7Scenes上实现1.41倍加速，且重建误差与基线相差不超过0.020 AUC，说明复用有效且精度损失可控",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose CAR3T, a training-free framework combining reference-view attention output reuse with offline risk calibration and online dynamic layer selection."
@@ -66,39 +66,47 @@
  },
  "aid": "2611.28591",
  "story": {
-  "task": "多视点3D重建",
-  "what": "CAR3T框架通过参考视图注意力输出重用，减少核心注意力计算，同时保留所有输入令牌和访问所有键值",
-  "claim": "作者认为CAR3T解决了通过参考视图注意力输出重用，减少重复计算的问题",
-  "prior": "现有方法通过压缩令牌或稀疏注意力来加速推理，但可能丢失几何细节或限制跨视图聚合，同时未充分利用注意力输出的冗余",
-  "gap": "通过观察发现某些层的注意力分布相似，提出通过参考视图注意力输出重用来减少重复计算，但不同输入下的重用层选择和输出漂移控制具有挑战性",
-  "kind": "分析研究",
-  "hook": "通过参考视图注意力输出重用，减少多视点3D重建的推理开销",
+  "task": "多视角3D重建",
+  "what": "CAR3T通过复用参考视角的注意力输出，将选定层的注意力计算从二次方降低到线性，保留所有输入token和所有视角的键值访问",
+  "claim": "作者认为注意力输出在不同视角间存在相似性，这种相似性可被利用以减少重复的全局聚合计算，而不损失几何细节",
+  "prior": "现有方法通过压缩token或稀疏化注意力来加速，可能丢失几何细节或限制跨视角信息交换",
+  "gap": "前人方法未利用相同层中注意力输出的重复性，且缺乏对层选择和输出漂移的动态控制，导致性能与效率难以兼顾",
+  "kind": "新方法",
+  "hook": "复用注意力输出，效率翻倍不降质",
   "how": [
    {
-    "h": "分析",
-    "d": "分析跨视图注意力相似性，定义参考查询重用操作"
+    "h": "分析相似性",
+    "d": "在VGGT、DA3和pi3中分析跨视角注意力分布，发现特定层中不同视角的注意力响应高度相似，说明可复用这些响应"
    },
    {
-    "h": "校准",
-    "d": "离线校准重用风险和预算"
+    "h": "定义复用操作",
+    "d": "定义参考查询复用操作，将一个参考视角的注意力输出用于其他视角的查询，避免重复计算全局注意力"
    },
    {
-    "h": "选择",
-    "d": "基于校准预算的在线层选择"
+    "h": "离线校准风险",
+    "d": "构建校准模型，累计评估每层复用带来的风险，为每个层分配复用预算，确保整体稳定性"
+   },
+   {
+    "h": "在线动态选择",
+    "d": "在推理时根据输入动态选择最优层进行复用，结合校准预算控制输出漂移，适应不同输入的注意力结构"
    }
   ],
   "proof": [
    {
-    "h": "VGGT",
-    "d": "在7Scenes上实现1.41倍加速，100视图以内"
+    "h": "7Scenes",
+    "d": "在7Scenes上实现1.41倍加速，且重建误差与基线相差不超过0.020 AUC，说明复用有效且精度损失可控"
    },
    {
-    "h": "DA3",
-    "d": "在7Scenes上实现1.75倍加速，长序列上"
+    "h": "ScanNet++",
+    "d": "在ScanNet++上实现1.75倍加速，同时在F-score和整体重建误差上优于基线，证明复用提升效率与精度"
+   },
+   {
+    "h": "ETH3D",
+    "d": "在ETH3D上提升pi3的F-score，表明复用策略在长序列场景下能保持几何一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-view 3D reconstruction recovers scene geometry and camera parameters from images, supporting robotic perception and autonomous driving. Current feed-forward models such as VGGT, Depth Anything 3 (DA3), and pi3 learn cross-view feature interactions and predict geometry and camera parameters in a single forward pass. They aggregate information across views through global attention, whose efficiency is central to scaling reconstruction to larger inputs.",

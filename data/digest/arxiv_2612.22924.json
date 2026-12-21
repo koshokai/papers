@@ -71,47 +71,55 @@
   "cap_zh": "Surround的概述。给定无序的视角图像作为输入，Surround生成沿着相机路径的360°视频。阶段1：我们使用前馈3D重建模型从输入视图中重建点云，并将其渲染成沿着相机路径的全景图。这些渲染控制相机并传达粗略的场景几何，但缺乏外观细节。因此，我们还将每个输入视图单独编码为视图前缀，作为外观上下文。阶段2：对于流式传输，我们将双向模型提炼为几个步骤的因果学生，使用自力强迫和DMD。学生逐块生成视频，仅关注文本提示、视图前缀、第一块和前一块固定大小的缓存。"
  },
  "gist": {
-  "task": "360°视频生成",
-  "core": "Surround方法从少量视角图像生成可控制的360°视频",
-  "gain": "Surround-3D比ArtiFixer-3D提高1dB PSNR，15% LPIPS",
+  "task": "相机可控360度视频生成",
+  "core": "Surround通过微调预训练视频扩散模型，利用点云全景渲染和输入图像作为上下文，从多个无序视角图像生成可控制的360度视频",
+  "gain": "Surround-3D在PSNR上比ArtiFixer-3D提升约1dB，在LPIPS上提升约15%",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.22924",
  "story": {
-  "task": "360°视频生成",
-  "what": "Surround方法从少量视角图像生成可控制的360°视频",
-  "claim": "作者认为360°视频比视角视频更适合沉浸式探索",
-  "prior": "现有方法通常结合3D重建和视频扩散先验，生成视角视频",
-  "gap": "视角视频只能捕捉输入视野内的狭窄视角，缺乏全局空间上下文",
+  "task": "相机可控360度视频生成",
+  "what": "Surround通过微调预训练视频扩散模型，利用点云全景渲染和输入图像作为上下文，从多个无序视角图像生成可控制的360度视频",
+  "claim": "作者认为真正的相机控制瓶颈在于缺乏对全局3D结构的持续感知，而非视角生成本身",
+  "prior": "现有方法要么基于全景图进行出图补全，要么仅生成视角视频，缺乏全局空间感知和6自由度相机控制",
+  "gap": "前人方法受限于必须依赖全景输入或仅出图补全，无法处理无序多视角稀疏图像，且生成的视频缺乏全局一致性与真实感",
   "kind": "新方法",
-  "hook": "从少量视角图像生成360°视频",
+  "hook": "360度生成比视角视频更真实",
   "how": [
    {
-    "h": "预训练模型",
-    "d": "使用DiT-based视频扩散模型"
+    "h": "条件建模",
+    "d": "以输入视角图像重建的点云生成全景渲染图作为3D条件，替代传统Plucker射线，实现更精确的相机控制"
    },
    {
-    "h": "条件渲染",
-    "d": "条件于点云重建的全景渲染"
+    "h": "外观注入",
+    "d": "将输入视角图像作为前缀token加入模型上下文，补充点云渲染缺乏的纹理与外观细节"
    },
    {
-    "h": "输入图像",
-    "d": "将输入图像作为前缀标记融入模型"
+    "h": "数据构建",
+    "d": "从真实360度视频中提取多视角帧，构建训练数据集，确保模型学习到全局场景结构与动态一致性"
+   },
+   {
+    "h": "模型蒸馏",
+    "d": "将完整模型蒸馏为少步自回归生成器，支持每秒最多6.8帧的实时视频流生成"
    }
   ],
   "proof": [
    {
-    "h": "3DGUT",
-    "d": "Surround-3D比ArtiFixer-3D提高1dB PSNR，15% LPIPS"
+    "h": "ArtiFixer-3D",
+    "d": "Surround-3D在PSNR上比ArtiFixer-3D提升约1dB，在LPIPS上提升约15%，说明其生成视频在视觉质量上更优，且能更好重建远场区域"
    },
    {
-    "h": "ArtiFixer-3D",
-    "d": "Surround-3D覆盖更多场景，全局一致，3D重建质量更高"
+    "h": "Table 1",
+    "d": "Surround在所有数据集上均优于现有视角方法，表明其在全局一致性与空间连贯性方面具有显著优势"
+   },
+   {
+    "h": "Table 4",
+    "d": "Surround-3D在3D Gaussian Splatting重建中表现最佳，说明其生成的视频能更准确反映真实场景结构"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "High-quality novel-view synthesis (NVS) is important to AR/VR and physical simulation, where users or robots can freely explore and interact with immersive environments. Given dense captures, neural reconstruction methods such as NeRF and 3DGS can now build such environments reliably. This becomes much more challenging for everyday captures, such as a few phone snapshots or Internet photos, which are usually sparse and unordered. Unobserved regions must then be generated, and the resulting scene must remain spatially and semantically coherent.",

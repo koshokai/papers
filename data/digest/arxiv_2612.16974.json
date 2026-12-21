@@ -83,46 +83,50 @@
  },
  "gist": {
   "task": "夜间单目深度估计",
-  "core": "UMT-DD框架结合了异质教师蒸馏、早期光照适应和训练时参考框架约束，用于夜间和不良条件下的单目深度估计",
-  "gain": "在nuScenes-Night上，UMT-DD的AbsRel为0.1884",
-  "kind": "分析研究"
+  "core": "UMT-DD融合多教师蒸馏、早期光照适应和参考帧约束，通过可靠性引导选择监督信号，将单帧架构下的深度预测精度提升并保持低参数量",
+  "gain": "AbsRel从0.1921降至0.1884，相对降低1.93%，优于md4all和DIDAF-Depth",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.16974",
  "story": {
   "task": "夜间单目深度估计",
-  "what": "UMT-DD框架结合了异质教师蒸馏、早期光照适应和训练时参考框架约束，用于夜间和不良条件下的单目深度估计",
-  "claim": "作者认为UMT-DD解决了夜间深度估计中的光照和纹理问题，提高了模型的鲁棒性和精度",
-  "prior": "前人通常使用图像变换、域适应、光照建模或预训练几何模型来处理夜间和不良条件下的深度估计问题",
-  "gap": "前人的方法难以获得可靠的训练信号，尤其是在图像证据最不具信息量的地方。UMT-DD通过结合异质教师预测、早期光照适应和训练时参考框架约束，解决了这一问题",
-  "kind": "分析研究",
-  "hook": "UMT-DD通过异质教师选择和早期光照适应",
+  "what": "UMT-DD融合多教师蒸馏、早期光照适应和参考帧约束，通过可靠性引导选择监督信号，将单帧架构下的深度预测精度提升并保持低参数量",
+  "claim": "作者认为夜间深度估计的瓶颈并非输入纹理缺失，而是教师监督信号的不可靠性与不一致性，真正需要的是对教师预测置信度和分歧的动态筛选",
+  "prior": "前人采用教师蒸馏传递知识，如ACDepth结合序数指导；也尝试光照自适应增强，如IAIE_LDE和DIDAF-Depth引入CNN-Transformer交互或图像增强",
+  "gap": "教师预测存在置信度不一致、光照差异大、监督信号不可靠等问题，导致蒸馏过程引入噪声；前人未系统性地基于可靠性对不同教师预测进行动态选择",
+  "kind": "新方法",
+  "hook": "用教师可靠性选监督，胜过盲目蒸馏",
   "how": [
    {
     "h": "教师选择",
-    "d": "使用信心代理、预测有效性以及分歧来选择融合的逆深度、局部顺序监督、锚教师监督和减少监督"
+    "d": "利用教师置信度、预测有效性与预测分歧，从融合的逆深度、局部序数监督、锚定教师监督和简化监督中动态选择最优监督类型"
    },
    {
     "h": "光照适应",
-    "d": "引入相对光照几何适配器（RIGA），将光照差异和邻域关联整合到紧凑学生的早期阶段"
+    "d": "相对光照几何适配器（RIGA）在编码器早期阶段引入光照差分与邻域亲和性，增强模型对夜间光照变化的鲁棒性"
    },
    {
     "h": "训练约束",
-    "d": "参考框架几何和白天深度分布先验提供额外的训练约束，同时部署的预测器保持单帧架构"
+    "d": "引入参考帧几何结构和日间深度分布先验作为训练约束，提升模型在动态场景下的几何一致性"
    }
   ],
   "proof": [
    {
     "h": "nuScenes-Night",
-    "d": "在nuScenes-Night上，UMT-DD的AbsRel为0.1884，比md4all的0.1921低14.431M参数，且单帧FP32推理时间为9.56ms"
+    "d": "AbsRel从0.1921降至0.1884，相对降低1.93%，优于md4all和DIDAF-Depth、IAIE_LDE，说明可靠性引导的监督选择有效提升了精度"
    },
    {
-    "h": "Oxford RobotCar夜间场景",
-    "d": "在Oxford RobotCar夜间场景上，模型得到0.0854AbsRel、2.4128RMSE和0.9027δ1，单帧FP32推理时间为9.56ms"
+    "h": "Oxford RobotCar",
+    "d": "获得0.0854 AbsRel、2.4128 RMSE和0.9027 δ1，表明在真实夜间场景中模型具备良好的几何一致性与精度"
+   },
+   {
+    "h": "road-reference实验",
+    "d": "在40次试验中平均触发距离误差为0.032米，说明模型在局部距离判断任务中具备稳定性和可校准性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Nighttime monocular depth estimation is relevant to low-cost perception for mobile robots and vehicles, where a single camera must operate under illumination and weather changes. Depth predictions support scene layout analysis and obstacle localization, but weak texture, glare, and wet-road reflections can corrupt both the input features and the supervision used to train a depth estimator Wang et al. (2021); Gasperini et al. (2023). A reliable training signal is therefore difficult to obtain precisely where the image evidence is least informative.",

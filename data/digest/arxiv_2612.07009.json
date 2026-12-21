@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频世界生成",
-  "core": "Onto提出一种新的视频世界生成方法，通过在渲染之前建立一个持久的几何框架来保持相机控制和场景一致性",
-  "gain": "在28个真实DL3DV捕捉中，记忆提高了回访的PSNR从16.37dB提高到18.34dB，显著优于其他方法",
-  "kind": "分析研究"
+  "task": "持久视频世界生成",
+  "core": "Onto在渲染前建立显式3D骨架，以深度控制相机视角，将生成外观存储于骨架体素中，实现场景的持久一致性与动态响应",
+  "gain": "在28个真实场景中，记忆模块使重访PSNR从16.37提升至18.34 dB",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Scene Harness, an optional outdoor authoring tool that encapsulates construction at every level behind semantic parameters set by a lightweight LLM."
@@ -70,35 +70,43 @@
  },
  "aid": "2612.07009",
  "story": {
-  "task": "视频世界生成",
-  "what": "Onto提出一种新的视频世界生成方法，通过在渲染之前建立一个持久的几何框架来保持相机控制和场景一致性",
-  "claim": "作者认为，通过在渲染之前建立一个持久的几何框架，可以实现持久的视频世界",
-  "prior": "现有的视频生成模型通常依赖于相机控制，并且只能记住最近的像素",
-  "gap": "前人的方法在转弯时容易偏离指令轨迹，无法准确重现场景中的物体和位置",
-  "kind": "分析研究",
-  "hook": "通过在渲染之前建立持久框架，实现持久视频世界",
+  "task": "持久视频世界生成",
+  "what": "Onto在渲染前建立显式3D骨架，以深度控制相机视角，将生成外观存储于骨架体素中，实现场景的持久一致性与动态响应",
+  "claim": "作者认为世界存在先于视觉呈现，真正的持久性来自对3D结构的预先承诺，而非依赖生成像素的记忆",
+  "prior": "前人使用基于相机控制的自回归视频模型，仅以最近生成的像素作为状态，导致长周期后无法保持一致的场景外观",
+  "gap": "前人方法因缺乏持久世界结构，在转向或重访时出现轨迹漂移和外观不一致，且记忆仅存储在有限的KV缓存中，无法保证长期一致性",
+  "kind": "新方法",
+  "hook": "存在先于视觉",
   "how": [
    {
-    "h": "初始化",
-    "d": "在渲染之前建立一个持久的几何框架，用于控制相机视图和存储生成的场景特征"
+    "h": "建立骨架",
+    "d": "在渲染前构建一个显式3D骨架G，其深度信息用于指导每个相机视角的生成，作为世界存在的基础结构"
    },
    {
-    "h": "渲染",
-    "d": "渲染时使用框架的深度来跟随相机控制，并将生成的特征存储在与场景和移动物体相关的记忆中"
+    "h": "存储外观",
+    "d": "将生成的视觉特征以体素形式存储在骨架G上，与具体位置绑定，实现外观与空间结构的永久关联"
    },
    {
-    "h": "回访",
-    "d": "在回访时从框架中检索记忆，以保持场景的视觉一致性"
+    "h": "渲染与检索",
+    "d": "渲染器根据当前相机位置读取骨架上的特征，当相机返回原位置时，从骨架中恢复对应特征，确保外观一致"
    }
   ],
   "proof": [
    {
     "h": "DL3DV",
-    "d": "在28个真实DL3DV捕捉中，记忆提高了回访的PSNR从16.37dB提高到18.34dB，显著优于其他方法"
+    "d": "在28个真实场景中，记忆模块使重访PSNR从16.37提升至18.34 dB，出返闭合PSNR从19.10提升至22.98 dB，显著优于所有基线"
+   },
+   {
+    "h": "Vbench",
+    "d": "在VBench评测中，Onto获得最高整体质量分数，证明其在视觉一致性与场景持久性上优于其他方法"
+   },
+   {
+    "h": "A100实验",
+    "d": "在单A100上实现6.0帧/秒的渲染速度，且峰值GPU内存使用最低，表明其高效性与可扩展性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Interactive video world models aim to generate environments that users and agents can actively roam: the camera can turn, travel, and later return to the same place while the world remains the same. This capability is central to simulation for autonomous driving, embodied policy evaluation and training, and interactive entertainment. In practice, however, many systems are built on autoregressive video models conditioned on camera controls, where the only state is the previously generated pixels. This makes long-horizon 3D persistence fragile: the model can only attend to a finite KV-cache sliding window of recent history, effectively forgetting anything earlier, so revisiting a place comes with no guarantee of consistency.",

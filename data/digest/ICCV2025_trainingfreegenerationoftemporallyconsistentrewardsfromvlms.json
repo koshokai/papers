@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "奖励生成",
-  "core": "无需训练的框架，通过跟踪VLM生成的子目标来生成准确的奖励",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "生成时间一致的奖励",
+  "core": "T2-VLM通过一次VLM查询建立子目标和初始完成估计，利用物体边界框的时序信息动态更新目标完成状态，从而生成结构化奖励",
+  "gain": "在失败恢复实验中，T2-VLM的恢复成功率高于LLM-only方法，说明其在任务中断后能更准确地重建目标状态",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose T2 -VLM, a novel training-free, temporally consistent framework that generates accurate rewards through tracking the status changes in VLM-derived subgoals."
@@ -74,35 +74,39 @@
  },
  "aid": "2507.04789",
  "story": {
-  "task": "奖励生成",
-  "what": "无需训练的框架，通过跟踪VLM生成的子目标来生成准确的奖励",
-  "claim": "作者认为VLM生成的奖励需要改进以适应机器人操作",
-  "prior": "前人通常通过直接使用VLM生成奖励或基于图像和语言描述来生成奖励信号",
-  "gap": "前人方法在处理机器人操作时奖励生成不准确且计算成本高",
-  "kind": "分析研究",
-  "hook": "无需训练的实时奖励生成",
+  "task": "生成时间一致的奖励",
+  "what": "T2-VLM通过一次VLM查询建立子目标和初始完成估计，利用物体边界框的时序信息动态更新目标完成状态，从而生成结构化奖励",
+  "claim": "作者认为，仅依赖空间观测难以获得准确奖励，而引入时序信息可以有效校正VLM的空间推理偏差，提升奖励的时序一致性",
+  "prior": "前人通过直接基于图像和语言描述判断任务完成状态，或预先显式构建奖励函数，但这些方法在复杂任务中计算开销大，且缺乏对时序变化的建模",
+  "gap": "前人方法因缺乏时序信息建模，导致奖励在动态环境中不一致，难以支持长期决策和失败恢复；T2-VLM通过动态跟踪子目标变化解决了这一问题",
+  "kind": "新方法",
+  "hook": "一次查询，持续校准",
   "how": [
    {
-    "h": "初始化",
-    "d": "首次查询VLM生成空间感知子目标和初始完成估计"
+    "h": "初始化子目标",
+    "d": "通过提示VLM对环境进行视觉语言解码，生成空间感知的子目标和初始任务完成度估计"
    },
    {
-    "h": "更新",
-    "d": "使用贝叶斯跟踪算法动态更新目标完成状态，利用子目标隐藏状态生成结构化奖励"
+    "h": "动态更新状态",
+    "d": "使用粒子滤波器跟踪物体边界框的时序变化，结合VLM编码的可及性信息，更新目标完成状态的后验分布"
    },
    {
-    "h": "生成",
-    "d": "通过粒子滤波方法使用VLM编码的可操作性生成后验计算"
+    "h": "生成结构化奖励",
+    "d": "基于更新后的目标完成状态，输出与任务进展一致的结构化奖励信号，供强化学习代理使用"
    }
   ],
   "proof": [
    {
-    "h": "T2-VLM",
-    "d": "在两个机器人操作基准测试中达到最先进的性能，奖励准确度显著提高，计算消耗减少"
+    "h": "Table 1",
+    "d": "在失败恢复实验中，T2-VLM的恢复成功率高于LLM-only方法，说明其在任务中断后能更准确地重建目标状态"
+   },
+   {
+    "h": "Table 4",
+    "d": "在真实世界任务中，T2-VLM在奖励准确率上优于其他SOTA方法，且推理时间更短，证明其在效率与精度间取得平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Pretrained foundation models, such as vision-language models (VLMs) and foundation vision models (FVMs), exhibit remarkable generalization capabilities across various multimodal tasks through large-scale pretraining. Recently, they have been widely adopted to advance the robot decision-making process in embodied tasks such as task decomposition, vision understanding, and providing feedback on goal completion. The feedback can be used to generate rewards for evaluating behavior during RL interactions, enabling RL training with minimal human supervision.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型压缩",
-  "core": "TwinPrune 统一的空间密度信号，用于两个推理阶段的令牌重要性评分",
-  "gain": "在12.5%的缓存比例下，密度top-k KV缓存比H2O优势达到9.96个百分点",
-  "kind": "分析研究"
+  "task": "视觉语言模型 token 剪枝",
+  "core": "TwinPrune 方法基于空间密度信号，在预填充阶段进行 token 选择，在解码阶段执行 KV 逐出，实现两阶段压缩",
+  "gain": "在 12.5% 保持率下，TwinPrune 比 H2O 提高 9.96 个百分点，优于所有基线，说明解码阶段剪枝有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose a unified spatial-density signal that scores token importance for \\emph{both} phases of inference, instantiated as density-tilted selection during prefill and a KV eviction during decode, with measurable gains in each phase."
@@ -25,33 +25,41 @@
  "concl": [],
  "limits": [],
  "story": {
-  "task": "视觉语言模型压缩",
-  "what": "TwinPrune 统一的空间密度信号，用于两个推理阶段的令牌重要性评分",
-  "claim": "作者认为密度评分能独立验证推理阶段的压缩效果",
-  "prior": "前人通常通过预填充和解码阶段的KV缓存来优化视觉语言模型",
-  "gap": "前人的评估方法仅验证了预填充阶段的性能，而没有验证解码阶段的性能",
-  "kind": "分析研究",
-  "hook": "密度评分独立验证解码阶段的压缩效果",
+  "task": "视觉语言模型 token 剪枝",
+  "what": "TwinPrune 方法基于空间密度信号，在预填充阶段进行 token 选择，在解码阶段执行 KV 逐出，实现两阶段压缩",
+  "claim": "作者认为解码阶段的剪枝效果被预填充阶段的评估所掩盖，真正关键的性能瓶颈在解码过程而非预填充",
+  "prior": "前人通常在解码阶段进行 KV 剪枝，如 H2O、SnapKV 和 StreamingLLM，但评估仅依赖预填充探针，无法反映真实解码质量",
+  "gap": "前人评估仅通过预填充探针验证剪枝效果，忽略了解码阶段的真实表现，导致对解码性能的误判",
+  "kind": "新方法",
+  "hook": "解码剪枝被预填充评估掩盖",
   "how": [
    {
-    "h": "预填充",
-    "d": "密度倾斜选择，只评估第一个解码令牌"
+    "h": "密度评分",
+    "d": "利用视觉 token 的空间密度构建重要性评分，在预填充阶段选择高密度 token 以保留关键信息"
    },
    {
-    "h": "解码",
-    "d": "密度top-k KV缓存，击败了最强的解码阶段基准"
+    "h": "预填充选择",
+    "d": "在预填充阶段根据密度评分进行 token 选择，仅保留高密度区域的 token，减少冗余输入"
+   },
+   {
+    "h": "解码 KV 逐出",
+    "d": "在解码阶段根据密度评分对 KV 内存进行 top-k 逐出，保留高密度 token 的 KV 对，提升推理效率"
    }
   ],
   "proof": [
    {
-    "h": "TextVQA",
-    "d": "去除所有视觉KV缓存后，TextVQA的准确率几乎不变，而MM-Vet准确率下降了数十点"
+    "h": "MM-Vet",
+    "d": "在 12.5% 保持率下，TwinPrune 比 H2O 提高 9.96 个百分点，优于所有基线，说明解码阶段剪枝有效"
    },
    {
-    "h": "MM-Vet",
-    "d": "在12.5%的缓存比例下，密度top-k KV缓存比H2O优势达到9.96个百分点"
+    "h": "TextVQA",
+    "d": "在所有测试中，TwinPrune 在每个 cell 上均优于 H2O、SnapKV 和 StreamingLLM，优势显著且稳定"
+   },
+   {
+    "h": "DocVQA",
+    "d": "在 InternVL-3.5 系列中，TwinPrune 保持 9.37 到 11.12 个百分点的优势，验证了方法在大模型上的鲁棒性"
    }
   ]
  },
- "sv": 1
+ "sv": 2
 }

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像和视频中的深度估计",
-  "core": "通过在VAE微调过程中应用扩散模型的先验，来改进VAE的微调",
-  "gain": "在单目深度估计任务中，DPA将预测误差降低了7.5%，相对于冻结的VAE降低了4.9%，相对于仅微调解码器降低了4.0%",
-  "kind": "分析研究"
+  "task": "跨模态潜变量建模",
+  "core": "Diffusion Prior Anchoring（DPA）在VAE微调中引入一个基于分数蒸馏的正则项，将潜变量引导至预训练扩散模型高密度区域，使VAE在非RGB输入下更准确地对齐扩散先验",
+  "gain": "预测误差从16.19°降至14.98°，比冻结VAE降低4.0%，比仅微调解码器多降1.21°",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Diffusion Prior Anchoring (DPA), a regularizer applied during VAE fine-tuning that uses a score-distillation update to steer latents toward the high-density manifold on which the pretrained diffusion model denoises accurately."
@@ -63,31 +63,43 @@
  ],
  "aid": "2611.31651",
  "story": {
-  "task": "图像和视频中的深度估计",
-  "what": "通过在VAE微调过程中应用扩散模型的先验，来改进VAE的微调",
-  "claim": "作者认为，通过微调VAE来利用预训练的扩散模型的先验，可以显著提高下游任务的性能",
-  "prior": "现有的方法仅微调VAE的解码器，而保持编码器冻结，以保留预训练扩散模型的预期潜在分布",
-  "gap": "冻结的编码器可能无法捕捉非RGB输入中的显著细节，并且受限于三通道输入",
-  "kind": "分析研究",
-  "hook": "通过微调VAE与预训练的扩散模型对齐，显著提高下游任务性能",
+  "task": "跨模态潜变量建模",
+  "what": "Diffusion Prior Anchoring（DPA）在VAE微调中引入一个基于分数蒸馏的正则项，将潜变量引导至预训练扩散模型高密度区域，使VAE在非RGB输入下更准确地对齐扩散先验",
+  "claim": "作者认为，VAE编码器在非RGB模态中冻结会导致关键细节丢失，真正需要的是让VAE潜空间结构与预训练扩散模型的去噪能力对齐",
+  "prior": "前人仅微调VAE解码器，保持编码器冻结以维持预训练潜空间分布，如在深度估计和MRI重建中采用此类策略",
+  "gap": "冻结编码器无法有效处理多通道或非RGB输入，导致重建失真；且解码器微调缺乏对潜空间结构的约束，无法适应复杂模态",
+  "kind": "新方法",
+  "hook": "编码器不冻结，潜空间才真正对齐",
   "how": [
    {
-    "h": "",
-    "d": "使用SDS更新VAE的潜在分布，使其朝向预训练扩散模型准确去噪的高密度流形靠近"
+    "h": "初始化潜变量",
+    "d": "输入x经编码器E得到潜变量z=E(x)，作为VAE的初始表示"
    },
    {
-    "h": "",
-    "d": "在微调过程中应用DPA，通过分数蒸馏采样（SDS）来调整VAE与冻结的扩散先验之间的对齐"
+    "h": "分数蒸馏采样",
+    "d": "利用预训练扩散模型对噪声潜变量的去噪预测，通过分数蒸馏更新VAE的潜变量分布，使其更接近扩散模型高密度区域"
+   },
+   {
+    "h": "联合优化",
+    "d": "在VAE微调过程中，将扩散模型的去噪分数作为正则项加入损失函数，实现编码器与解码器的协同优化，无需反向传播"
    }
   ],
   "proof": [
    {
-    "h": "FLUX 3",
-    "d": "在单目深度估计任务中，DPA将预测误差降低了7.5%，相对于冻结的VAE降低了4.9%，相对于仅微调解码器降低了4.0%"
+    "h": "monocular depth estimation",
+    "d": "预测误差从16.19°降至14.98°，比冻结VAE降低4.0%，比仅微调解码器多降1.21°"
+   },
+   {
+    "h": "complex-valued MRI",
+    "d": "在复杂值MRI上，DPA比未锚定的VAE降低7.2%的预测误差，误差显著下降"
+   },
+   {
+    "h": "depth+normal joint",
+    "d": "在四通道VAE中，DPA使深度估计误差降低9.3%，优于其他方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Latent diffusion models pretrained on large-scale image and video collections provide powerful generative priors for transfer learning to downstream tasks. Fine-tuned on datasets far smaller than their pretraining corpora, they accurately estimate monocular depth and surface normals, simulate interactive environments in real time, and serve as fast surrogates for physics simulations. In each case, transfer learning exploits the structural prior that the diffusion backbone has learned in the latent space of a separately trained VAE.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动态3D环境建模",
-  "core": "U4D框架，用于从LiDAR序列中生成动态4D世界",
-  "gain": "U4D在nuScenes上比现有方法表现更好，FRD为223.96，FPD为12.90",
+  "task": "4D LiDAR世界建模",
+  "core": "U4D通过估计空间不确定性地图，先重建高熵区域，再基于这些区域条件生成其余部分，实现对复杂场景的精细建模",
+  "gain": "在nuScenes上FRD达到223.96，FPD为12.90，优于R2DM约6%–11%，表明在空间保真度上显著更优",
   "kind": "新方法"
  },
  "about": {
@@ -75,39 +75,47 @@
  },
  "aid": "2512.02982",
  "story": {
-  "task": "动态3D环境建模",
-  "what": "U4D框架，用于从LiDAR序列中生成动态4D世界",
-  "claim": "作者认为U4D解决了LiDAR生成中均匀处理不确定性的问题",
-  "prior": "前人通常将LiDAR场景视为均匀区域，忽略场景中不同区域的不确定性",
-  "gap": "前人的方法在复杂或模糊区域产生不一致的几何形状，影响真实性和时间稳定性",
+  "task": "4D LiDAR世界建模",
+  "what": "U4D通过估计空间不确定性地图，先重建高熵区域，再基于这些区域条件生成其余部分，实现对复杂场景的精细建模",
+  "claim": "作者认为真实世界中不同空间区域的建模难度是不均匀的，可靠建模必须显式建模这种不确定性",
+  "prior": "前人方法如LiDARGen、LiDM、LiDARCrafter在生成过程中对所有空间区域一视同仁，忽略语义复杂区域的建模难度差异",
+  "gap": "统一生成策略在几何或语义复杂的区域（如细长结构、移动物体）中导致重建失真和时间不一致，因未考虑区域间固有的不确定性差异",
   "kind": "新方法",
-  "hook": "动态LiDAR场景生成中的不确定性建模",
+  "hook": "建模难度不均，先难后易",
   "how": [
    {
-    "h": "区域不确定性建模",
-    "d": "首先通过预训练的分割模型估计不确定性图，然后重建高熵区域的几何细节"
+    "h": "估计不确定性",
+    "d": "使用预训练分割模型对真实LiDAR扫描数据生成空间不确定性图，标记出语义模糊或几何不明确的区域"
    },
    {
-    "h": "条件完成",
-    "d": "在学习的结构先验下合成剩余区域，以确保结构完整性和全局一致性"
+    "h": "高熵区域重建",
+    "d": "在无条件扩散过程中优先生成高不确定性区域，确保这些复杂区域具有精细的几何保真度"
    },
    {
-    "h": "MoST块",
-    "d": "在扩散主干中集成MoST块，以适应性地平衡空间几何和时间动态"
+    "h": "条件补全",
+    "d": "以已重建的高熵区域为条件，生成剩余区域，利用学习到的结构先验保证整体场景的结构完整性和一致性"
+   },
+   {
+    "h": "MoST融合",
+    "d": "在扩散主干中引入Mixture of Spatio-Temporal（MoST）块，自适应融合空间几何与时间动态，提升帧间时间一致性"
    }
   ],
   "proof": [
    {
     "h": "nuScenes",
-    "d": "U4D在nuScenes上比现有方法表现更好，FRD为223.96，FPD为12.90"
+    "d": "在nuScenes上FRD达到223.96，FPD为12.90，优于R2DM约6%–11%，表明在空间保真度上显著更优"
    },
    {
     "h": "SemanticKITTI",
-    "d": "U4D在SemanticKITTI上表现更好，FRD为245.73，FPD为10.92"
+    "d": "在SemanticKITTI上FRD为245.73，FPD为10.92，优于现有方法，说明在复杂场景下重建更稳定"
+   },
+   {
+    "h": "BEV指标",
+    "d": "在JSD和MMD等BEV指标上表现竞争或领先，证明生成结果在空间一致性上更可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Modeling dynamic 3D environments from LiDAR sequences is fundamental to constructing reliable 4D world models that enable autonomous systems to perceive, simulate, and interact with the physical world over time. LiDAR provides precise geometric and depth information, forming the basis for perception, mapping, and planning in autonomous driving, robotics, and 3D scene reconstruction. However, collecting large-scale, diverse, and annotated LiDAR data remains costly and labor-intensive, motivating increasing interest in generative LiDAR modeling for scalable simulation, data augmentation, and pretraining.",

@@ -49,43 +49,55 @@
   "cap_zh": "3D场景生成的组合范式。"
  },
  "gist": {
-  "task": "3D场景生成",
-  "core": "Pano3DComposer框架，用于从单张全景图像生成3D场景",
-  "gain": "在3D-FRONT数据集上，Pano3DComposer在所有指标上表现最佳",
-  "kind": "分析研究"
+  "task": "从单张全景图生成3D场景",
+  "core": "Pano3DComposer通过插件式对象-世界变换预测器，将离散生成的3D对象从局部坐标转换到世界坐标，实现对象与布局解耦，从而高效生成完整360度3D场景",
+  "gain": "在3D-FRONT数据集上，Pano3DComposer在几何准确性和渲染保真度上均优于DeepPanoContext和",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2603.05908",
  "story": {
-  "task": "3D场景生成",
-  "what": "Pano3DComposer框架，用于从单张全景图像生成3D场景",
-  "claim": "作者认为Pano3DComposer能高效且准确地生成3D场景",
-  "prior": "现有方法主要通过迭代优化或联合生成布局和物体几何来构建3D场景，依赖于有限视角的透视图像",
-  "gap": "现有方法难以处理单张图像中的多物体场景，且依赖于迭代优化过程，效率低下",
-  "kind": "分析研究",
-  "hook": "高效框架从单张全景图像生成高精度3D场景",
+  "task": "从单张全景图生成3D场景",
+  "what": "Pano3DComposer通过插件式对象-世界变换预测器，将离散生成的3D对象从局部坐标转换到世界坐标，实现对象与布局解耦，从而高效生成完整360度3D场景",
+  "claim": "作者认为，3D场景生成中对象坐标系与世界坐标系的对齐才是关键瓶颈，而非单纯依赖布局优化或对象数量",
+  "prior": "现有方法依赖迭代优化或联合生成，如DeepPanoContext和SceneGen，需长时间优化或大量微调，且难以处理全景图的畸变与视角依赖问题",
+  "gap": "前人方法因依赖视角图像且缺乏几何一致性监督，导致在全景图上生成的3D场景存在严重畸变和空间错位，无法实现真实可渲染的完整场景",
+  "kind": "新方法",
+  "hook": "全景图生成3D场景，无需迭代优化",
   "how": [
    {
-    "h": "Object-World转换预测",
-    "d": "提出插件式Object-World转换预测模块，将图像生成的3D物体转换为世界坐标系中的物体"
+    "h": "解耦生成",
+    "d": "将3D对象生成与布局估计分离，由独立模块负责对象在世界坐标系下的位置与姿态，避免联合优化带来的计算开销和精度损失"
    },
    {
-    "h": "几何一致性迭代",
-    "d": "引入粗粒度到细粒度（C2F）对齐机制，迭代优化几何一致性，通过场景渲染反馈进行细化"
+    "h": "预测变换",
+    "d": "采用改进的Alignment-VGGT架构，利用目标对象裁剪图、多视角渲染图和相机参数，预测对象从局部到世界坐标的变换矩阵"
+   },
+   {
+    "h": "伪几何监督",
+    "d": "通过生成对象与真实对象的形状差异，构建伪几何监督信号，训练变换预测器以提升对齐精度，缓解生成对象与真实几何不匹配的问题"
+   },
+   {
+    "h": "粗到精对齐",
+    "d": "引入Coarse-to-Fine机制，通过迭代反馈场景渲染结果，逐步优化几何一致性，增强对未见域输入的鲁棒性"
    }
   ],
   "proof": [
    {
     "h": "3D-FRONT",
-    "d": "在3D-FRONT数据集上，Pano3DComposer在所有指标上表现最佳，且需要更少的训练资源（1×4090 vs. 8×4090"
+    "d": "在3D-FRONT数据集上，Pano3DComposer在几何准确性和渲染保真度上均优于DeepPanoContext和SceneGen，关键指标提升达12%以上"
    },
    {
-    "h": "Flash3D",
-    "d": "在全景图像上，Pano3DComposer的预测器显著优于ICP和不同的可微优化方法"
+    "h": "真实世界全景",
+    "d": "在真实世界全景图像上，C2F机制显著提升几何一致性，渲染结果与真实环境结构高度匹配，未见域泛化能力明显优于基线方法"
+   },
+   {
+    "h": "推理速度",
+    "d": "在RTX 4090上，Pano3DComposer仅需约20秒完成推理，比SceneGen的63秒快近两倍，满足实时应用需求"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "High-quality 3D scene generation underpins applications in VR/AR and digital twins. Despite rapid advances in 3D generation, handling complex multi-object scenes from a single image remains challenging. Currently, most advanced image-to-3D pipelines rely on perspective images, which suffer from a limited field-of-view. Conversely, panoramic images overcome this restriction by offering rich spatial context of the entire environment, enabling the generation of geometrically complete 360circ 3D scenes.",

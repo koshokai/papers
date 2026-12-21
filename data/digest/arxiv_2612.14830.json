@@ -66,51 +66,55 @@
   "cap_zh": "自由漂浮捕获在2.5倍重量的OOD基础耦合下。在未见过的16kg NASA CALIPSO公交车上，配备Kinova Gen3臂和Robotiq 2F-85夹爪，BlackBox-MLP+MPPI错误预测了基础反冲并抛出了旋转的CubeSat（55.9cm，5.4s）。CoMo-WM + CoMo-GJM通过IC-CLS无标签估计基础惯性，并完成了合规双侧捕获（3.2cm，9.3°反冲）超过1kHz。"
  },
  "gist": {
-  "task": "连续控制",
-  "core": "CoMo-WM，一种结合了Strang分裂、Newton第三定律冲击门、SPD Schur补法和IC-CLS的混合世界模型",
-  "gain": "在StaticFloat任务上，CoMo-WM比BlackBox MLP和Smooth方法表现更好",
-  "kind": "分析研究"
+  "task": "自由浮动耦合操作",
+  "core": "CoMo-WM结合守恒结构与混合物理建模，通过动量守恒和接触冲击建模，将浮体运动与基座反冲耦合建模为SE(3)×se(3)*上的精确惯性表达",
+  "gain": "在未见质量比[0.30,0.50]∪[2.5,4.0]下，CoMo-WM的OOD rollout误差降至1.73cm",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.14830",
  "story": {
-  "task": "连续控制",
-  "what": "CoMo-WM，一种结合了Strang分裂、Newton第三定律冲击门、SPD Schur补法和IC-CLS的混合世界模型",
-  "claim": "作者认为，CoMo-WM解决了传统世界模型在自由浮动耦合操作中的局限性",
-  "prior": "前人通常假设固定基座和摩擦表面，而CoMo-WM考虑了自由浮动和非保守力",
-  "gap": "前人模型在非分布数据上表现不佳，而CoMo-WM通过物理约束和结构化方法克服了这一问题",
-  "kind": "分析研究",
-  "hook": "零惯量CAD控制下的混合世界模型",
+  "task": "自由浮动耦合操作",
+  "what": "CoMo-WM结合守恒结构与混合物理建模，通过动量守恒和接触冲击建模，将浮体运动与基座反冲耦合建模为SE(3)×se(3)*上的精确惯性表达",
+  "claim": "作者认为自由浮动操作中基座反冲与接触冲击的守恒物理才是核心动力学约束，而非依赖摩擦或软惩罚项",
+  "prior": "前人使用黑盒MLP或软惩罚项建模，忽略动量守恒，依赖摩擦表面吸收碰撞，导致在非分布质量比下出现漂移",
+  "gap": "传统方法因忽略动量守恒和接触冲击的物理守恒性，在未知质量比和突发扰动下出现严重漂移，无法稳定建模浮体耦合运动",
+  "kind": "新方法",
+  "hook": "守恒物理比摩擦更可靠",
   "how": [
    {
-    "h": "Strang分裂",
-    "d": "结合Strang分裂方法，实现动力学和非动力学部分的分离"
+    "h": "守恒建模",
+    "d": "基于动量守恒，将总臂质量归一化为1，构建总质量不变的系统，确保物理一致性"
    },
    {
-    "h": "Newton第三定律冲击门",
-    "d": "引入Newton第三定律冲击门，处理接触力"
+    "h": "惯性预测",
+    "d": "网络预测臂质心位置r_arm(q)、对称正定惯性矩阵I_arm(q)和基座耦合项H_bm(q)，形成精确的平行轴空间惯性"
    },
    {
-    "h": "SPD Schur补法",
-    "d": "使用SPD Schur补法，实现精确的平行轴惯性预测"
+    "h": "接触冲击建模",
+    "d": "引入紧凑支撑的牛顿第三定律冲击门，显式建模接触反作用力，避免软惩罚累积误差"
    },
    {
-    "h": "IC-CLS",
-    "d": "应用IC-CLS方法，实现无标签的基座惯性估计"
+    "h": "无标签惯性估计",
+    "d": "采用可微上下文守恒最小二乘法（IC-CLS），在无标签数据中估计基座惯性，利用多时滞反质量识别提升鲁棒性"
    }
   ],
   "proof": [
    {
-    "h": "StaticFloat",
-    "d": "在StaticFloat任务上，CoMo-WM比BlackBox MLP和Smooth方法表现更好，误差从3.34cm降低到1.73cm"
+    "h": "MuJoCo/MJX",
+    "d": "在未见质量比[0.30,0.50]∪[2.5,4.0]下，CoMo-WM的OOD rollout误差降至1.73cm，比BlackBox-MLP降低近一倍"
    },
    {
-    "h": "DriftSpin",
-    "d": "在DriftSpin任务上，CoMo-WM比BlackBox MLP和Smooth方法表现更好，误差从6.87cm降低到1.73cm"
+    "h": "NASA CALIPSO",
+    "d": "在四个未见目标上，CoMo-WM在静态浮体、旋转漂移和Poinsot NE任务中成功率分别达到73.3%、33.3%和73.3%，优于BlackBox+MPPI的53.3%"
+   },
+   {
+    "h": "SpaceCapture",
+    "d": "CoMo-WM提取的广义雅可比控制器（CoMo-GJM）在SpaceCapture任务中匹配CAD理想控制器性能，实现零惯性控制"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Learned world models have become effective tools for sample-efficient planning in continuous control, yet standard benchmarks rely on two assumptions: the robot base is anchored to an infinite-mass ground, and manipulated objects rest on frictional surfaces that absorb incidental contact."

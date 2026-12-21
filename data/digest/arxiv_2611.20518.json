@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度估计",
-  "core": "新的评价方法，记录每个图像的平均深度和尺度对齐得分，以及失败率和结构完整性",
-  "gain": "7.7% 的图像失败，表明深度估计在日常场景中仍然困难",
+  "task": "metric depth",
+  "core": "基于每张图像结果的评估方法，记录每张图像的指标得分与尺度对齐因子，统计失败率、结构完整性及多模型失败共享情况",
+  "gain": "最佳模型在7.7%的图像上仍失败，78.8%的失败案例结构完整，经尺度校正后98.3%不再失败，说明尺度错误是主要问题",
   "kind": "分析研究"
  },
  "about": {
@@ -71,39 +71,43 @@
  },
  "aid": "2611.20518",
  "story": {
-  "task": "深度估计",
-  "what": "新的评价方法，记录每个图像的平均深度和尺度对齐得分，以及失败率和结构完整性",
-  "claim": "作者认为零样本单目深度模型在日常场景中仍然无法准确估计深度",
-  "prior": "当前评价方法仅计算平均深度和尺度对齐后的深度得分，无法揭示每个图像的失败情况",
-  "gap": "当前评价方法无法区分结构错误和尺度错误，也无法识别不同模型在哪些图像上失败",
+  "task": "metric depth",
+  "what": "基于每张图像结果的评估方法，记录每张图像的指标得分与尺度对齐因子，统计失败率、结构完整性及多模型失败共享情况",
+  "claim": "作者认为当前平均评估掩盖了模型在真实场景中普遍存在的尺度错误，且多数模型在相同图像上失败，真正的问题是尺度偏差而非结构错误",
+  "prior": "前人使用平均指标和尺度对齐后得分评估模型，仅报告整体精度，忽略单张图像的失败情况和失败类型分布",
+  "gap": "平均评估无法揭示哪些图像被错误预测、失败是否集中在少数图像、失败是否由多个模型共同出现，以及错误主要源于结构还是尺度偏差",
   "kind": "分析研究",
-  "hook": "零样本单目深度模型在日常场景中仍然主要受尺度问题困扰",
+  "hook": "多数模型在相同图像上失败，问题本质是尺度",
   "how": [
    {
-    "h": "图像级评分",
-    "d": "记录每个图像的平均深度和尺度对齐得分，计算失败率和结构完整性"
+    "h": "记录每图像结果",
+    "d": "对每张图像记录其原始度量误差δ₁、尺度对齐后的结构误差δ₁和对齐因子s*，用于后续失败分类与分析"
    },
    {
-    "h": "模型级评分",
-    "d": "根据多个模型的失败情况，计算共享失败和模型特定失败的比例"
+    "h": "定义失败类型",
+    "d": "若δ₁ < 0.5则判定为度量失败；若尺度对齐后δ₁ ≥ 0.9则判定为结构完整，用于区分结构与尺度错误"
    },
    {
-    "h": "跨模型比较",
-    "d": "比较不同模型在相同图像上的表现，区分共享失败和模型特定失败"
+    "h": "分类共享失败",
+    "d": "根据失败模型数量k分类：k≥6为共享失败，k=1~2为模型特有失败，k=3~5为中间层级失败，揭示失败模式的共性"
    }
   ],
   "proof": [
    {
-    "h": "KITTI",
-    "d": "7.7% 的图像失败，表明深度估计在日常场景中仍然困难"
+    "h": "MoGe-2",
+    "d": "最佳模型在7.7%的图像上仍失败，78.8%的失败案例结构完整，经尺度校正后98.3%不再失败，说明尺度错误是主要问题"
    },
    {
-    "h": "ETH3D",
-    "d": "78.8% 的图像保持结构完整性，表明尺度误差仍然存在"
+    "h": "HAMMER",
+    "d": "7.3%的图像被至少6个架构错误预测，其中34%至40%的误差贡献来自这些共享失败图像，远高于随机图像的14%至18%"
+   },
+   {
+    "h": "TUM RGB-D",
+    "d": "基于TUM构建的诊断集显示，多数模型在特定场景下存在系统性尺度偏差，且失败图像高度集中，验证了共享失败的存在"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robotics and AR applications often need depth in metres, not a depth map that is right up to an unknown factor. A robot that puts a cup on a table, for example, has to know how far the table is to tell when the cup has reached it. Recent zero-shot models promise metric depth from a single image, and on standard benchmarks their mean accuracy is high. Yet a mean is a poor guide to whether a model can be trusted on a given image. With ground-truth intrinsics, MoGe-3 has almost the same mean metric delta_1 (the share of pixels within a factor of 1.25 of the true depth) on KITTI and ETH3D (0.926 and 0.927), but fails on 0.3% of KITTI images and on 5.5% of ETH3D images, eighteen times as many (Tables H.2, H.3). On an empty table from HAMMER (Fig. 1), the same model recovers the shape of the scene almost perfectly and still places the table 4.2 times too far away, and all 12 architectures overestimate its depth by 1.3 to 5.1 times.",

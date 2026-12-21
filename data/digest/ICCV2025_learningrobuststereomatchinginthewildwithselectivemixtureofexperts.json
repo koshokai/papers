@@ -58,43 +58,55 @@
   "cap_zh": "SMoEStereo框架的整体设计概述。(a) 整体模型结构；(b) 整体设计的Transformer块；(c) 设计的SMoE Adapter层的细节；(d) 设计的SMoE LoRA层的细节；(e) 每个Adapter专家的细节；(f) 每个LoRA专家的细节；(g) 决策网络的细节。注意，我们的SMoE可以作为大多数立体网络的插件模块。"
  },
  "gist": {
-  "task": "立体匹配",
-  "core": "SMoEStereo框架，通过融合LoRA和MoE模块提升立体匹配模型的鲁棒性",
-  "gain": "参数更少，推理时间更快，1st",
+  "task": "鲁棒立体匹配",
+  "core": "SMoEStereo将Vision Foundation Models融入立体匹配，通过自适应的MoE-LoRA和MoE-Adapter模块，在保持低参数开销的同时提升跨域鲁棒性",
+  "gain": "在ETH3D测试集上表现优于其他方法，说明其对复杂场景和视差失衡具有更强适应能力",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2507.04631",
  "story": {
-  "task": "立体匹配",
-  "what": "SMoEStereo框架，通过融合LoRA和MoE模块提升立体匹配模型的鲁棒性",
-  "claim": "作者认为通过灵活选择MoE和专家，可以显著提升立体匹配模型的鲁棒性",
-  "prior": "前人通常使用RAFT-Stereo作为骨干网络，直接应用VFMs进行立体匹配，但鲁棒性不足",
-  "gap": "前人方法鲁棒性不足，难以处理跨域数据集中的场景差异和不均衡的视差分布",
+  "task": "鲁棒立体匹配",
+  "what": "SMoEStereo将Vision Foundation Models融入立体匹配，通过自适应的MoE-LoRA和MoE-Adapter模块，在保持低参数开销的同时提升跨域鲁棒性",
+  "claim": "作者认为立体匹配中特征的判别能力受限于基础模型对稠密对应关系的建模不足，而非数据规模或网络深度",
+  "prior": "前人使用RAFT-Stereo等方法直接在标准数据集上训练，缺乏对真实场景中域偏移和视差分布失衡的鲁棒性设计",
+  "gap": "现有方法因无法有效利用Vision Foundation Models的通用特征提取能力，导致在真实场景下跨域性能差，且难以生成适合精确匹配的判别特征",
   "kind": "新方法",
-  "hook": "通过灵活选择MoE和专家，实现高效且鲁棒的立体匹配",
+  "hook": "用基础模型动态选专家，提升鲁棒性",
   "how": [
    {
-    "h": "融合LoRA",
-    "d": "动态选择最优专家，适应不同场景的跨域变化"
+    "h": "特征提取",
+    "d": "用Vision Foundation Models替代RAFT-Stereo的原始特征提取器，利用其在大规模数据上预训练的通用视觉表征进行立体图像特征提取"
    },
    {
-    "h": "融合MoE",
-    "d": "注入冻结VFMs的先验偏见，提升几何特征提取"
+    "h": "MoE-LoRA融合",
+    "d": "在ViT模块中引入自适应秩的MoE-LoRA模块，根据输入场景动态选择最优专家，以适应不同域下的视差分布差异"
+   },
+   {
+    "h": "MoE-Adapter注入",
+    "d": "在冻结的VFM中加入自适应核大小的MoE-Adapter层，增强几何特征的表达能力，提升对空间结构的敏感性"
+   },
+   {
+    "h": "轻量决策网络",
+    "d": "设计一个轻量级决策网络，根据输入图像复杂度动态激活或关闭MoE模块，平衡推理效率与准确率"
    }
   ],
   "proof": [
    {
-    "h": "ETH3D",
-    "d": "参数更少，推理时间更快，1st"
+    "h": "RVC",
+    "d": "在Robust Vision Challenge基准上，SMoEStereo_RVC获得第一，显著优于现有SOTA方法，证明其在跨域场景下的鲁棒性优势"
    },
    {
-    "h": "RVC",
-    "d": "在公共基准上表现最佳，1.25×训练速度提升，1.12×推理速度提升"
+    "h": "ETH3D",
+    "d": "在ETH3D测试集上表现优于其他方法，说明其对复杂场景和视差失衡具有更强适应能力"
+   },
+   {
+    "h": "KITTI2015",
+    "d": "在KITTI2015上实现1.25倍训练速度和1.12倍推理速度提升，验证了轻量决策网络在效率与准确率间的良好权衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Stereo matching is a critical vision task focused on identifying pixel-wise correspondences between rectified stereo images. It has significant applications in autonomous driving, robot navigation, and augmented reality. While recent learning-based stereo matching methods have shown impressive performance on standard benchmarks, their generalizability across diverse datasets remains limited. This is primarily due to significant scene differences and unbalanced disparity distributions across diverse datasets in the wild, potentially leading to noisy and distorted feature maps, compromising the robustness of current stereo matching models.",

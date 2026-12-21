@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "新颖view synthesis",
-  "core": "处理不同中心投影模型的异构相机的前向新颖视角合成方法",
+  "task": "heterogeneous camera",
+  "core": "跨异构相机的前馈视图合成方法，通过局部射线图和投影感知的2D RoPE，显式建模每个token聚合的射线分布，实现不同相机投影下的统一表示",
   "gain": "",
-  "kind": "分析研究"
+  "kind": "新方法"
  },
  "about": {
   "en": "We study feed-forward NVS across heterogeneous central cameras and identify a key ambiguity introduced by tokenization: a visual token aggregates a projection-dependent bundle of pixel rays, while existing camera encodings mainly expose absolute rays or token-center relations."
@@ -70,39 +70,43 @@
  },
  "aid": "2610.03522",
  "story": {
-  "task": "新颖view synthesis",
-  "what": "处理不同中心投影模型的异构相机的前向新颖视角合成方法",
-  "claim": "作者认为通过处理不同中心投影模型，可以实现零样本泛化到未见过的视角",
-  "prior": "前人通常使用固定投影家族（如透视或全景相机）来训练模型，而忽略了不同相机类型之间的差异",
-  "gap": "前人的方法主要关注绝对像素级射线和相机几何关系，忽略了每个标记聚合的投影依赖射线分布",
-  "kind": "分析研究",
-  "hook": "处理不同中心投影模型的前向新颖视角合成",
+  "task": "heterogeneous camera",
+  "what": "跨异构相机的前馈视图合成方法，通过局部射线图和投影感知的2D RoPE，显式建模每个token聚合的射线分布，实现不同相机投影下的统一表示",
+  "claim": "作者认为Transformer中的视觉token本身在异构相机下具有不同的几何意义，其聚合的射线分布依赖于投影方式，而非仅由像素坐标或中心位置决定",
+  "prior": "现有方法使用绝对像素射线或视图间相对几何关系建模，忽略token内部聚合的射线分布差异，导致在不同相机投影下表现不稳定",
+  "gap": "前人方法未显式建模token在不同投影下的射线分布差异，导致模型难以在未见过的相机类型上进行泛化，且忽略了投影对token几何意义的改变",
+  "kind": "新方法",
+  "hook": "token的射线分布才是关键",
   "how": [
    {
-    "h": "tokenization",
-    "d": "将图像分割为标记，每个标记总结一个投影依赖的射线分布"
+    "h": "局部射线图",
+    "d": "为每个token构建一个局部射线图，汇总其所在patch内所有像素射线的分布，显式描述不同投影下射线的几何特性"
    },
    {
-    "h": "raymaps",
-    "d": "引入局部射线图，明确描述每个标记的射线分布"
+    "h": "投影感知2D RoPE",
+    "d": "将原始图像网格坐标替换为由射线诱导的角坐标，使相对位置推理在不同相机投影下保持一致，增强跨投影的几何对齐"
    },
    {
-    "h": "RoPE",
-    "d": "提出投影感知的2D RoPE，将原始图像网格坐标替换为由射线诱导的角坐标"
+    "h": "相机位置编码",
+    "d": "结合token中心的相对相机位置编码，将相机参数与token的射线分布联合建模，实现对异构相机的统一处理"
    }
   ],
   "proof": [
    {
     "h": "ScanNet++",
-    "d": "在混合相机设置下，改进了混合相机基准，证明了零样本泛化到全景视角"
+    "d": "在混合相机评估中，相比原始方法，局部射线图和投影感知RoPE组合使性能提升，尤其在鱼眼相机场景下表现更稳定"
    },
    {
-    "h": "ScanNet++",
-    "d": "局部射线图比全局或中心射线图表现更好，证明了其泛化能力"
+    "h": "Table 2",
+    "d": "局部射线图在未见过的全景视图上迁移效果优于全局或仅中心射线的表示，说明其对未知投影具有更强泛化能力"
+   },
+   {
+    "h": "Table 3",
+    "d": "投影感知RoPE在不同相机条件下的性能提升一致，表明其可被通用化到其他相机条件建模方法中，不依赖特定架构"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Novel view synthesis (NVS) aims to synthesize unseen views from posed observations and remains a central topic in robotics, embodied perception, and world models. Recent feed-forward NVS methods have made substantial progress by predicting novel views from sparse posed images in a single forward pass. Most of these methods, however, are designed, trained, and evaluated under a homogeneous-camera assumption: the input and target views share a fixed projection family, such as perspective or panoramic cameras, but with mutually exclusive camera-specific architectures.",

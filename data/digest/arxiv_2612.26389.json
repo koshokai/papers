@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "CAD反向工程中的边界表示重建",
-  "core": "新的框架BrepRevise，用于从网格重建几何准确且拓扑一致的边界表示",
-  "gain": "在所有五个指标中，BrepRevise的mIoU为81.57%，比DualBrep高出4.71个百分点",
-  "kind": "数据集"
+  "task": "mesh-to-B-rep重建",
+  "core": "BrepRevise在原生网格上迭代优化表面实例分配，结合几何信息与多视角视觉观测，自动生成点提示并调用分割工具进行表面实例精修",
+  "gain": "在CAD-Revise数据集上，mIoU达到81.57%，比DualBrep高4.71个百分点，说明实例分割更准确",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose BrepRevise, an agentic mesh-to-B-rep reconstruction framework that directly refines surface instance assignments on native meshes."
@@ -71,39 +71,47 @@
  },
  "aid": "2612.26389",
  "story": {
-  "task": "CAD反向工程中的边界表示重建",
-  "what": "新的框架BrepRevise，用于从网格重建几何准确且拓扑一致的边界表示",
-  "claim": "作者认为BrepRevise通过反馈机制解决了表面实例分割中的局部几何模糊问题",
-  "prior": "现有方法通常采用表面分解和拟合、联合几何-拓扑预测或连续场表示来重建边界表示",
-  "gap": "现有方法缺乏反馈机制来纠正早期的表面实例分割错误，导致错误的合并和过度分割，从而降低重建质量",
-  "kind": "数据集",
-  "hook": "通过反馈机制纠正早期表面实例分割错误，提高重建质量",
+  "task": "mesh-to-B-rep重建",
+  "what": "BrepRevise在原生网格上迭代优化表面实例分配，结合几何信息与多视角视觉观测，自动生成点提示并调用分割工具进行表面实例精修",
+  "claim": "作者认为表面实例划分的模糊性源于局部几何相似性，而早期划分错误会因缺乏反馈机制在后续流程中持续传播，真正需要的是基于3D执行结果的动态修正",
+  "prior": "前人采用固定实例分配的分段拟合流程，一旦初始划分错误，无法通过连续优化修正，导致支持区域碎片化且传播错误",
+  "gap": "传统方法缺乏反馈机制，使局部划分错误在后续拟合和拓扑恢复中持续放大，无法有效纠正因几何平滑过渡引起的误合并或过分割问题",
+  "kind": "新方法",
+  "hook": "用3D反馈纠正划分错误",
   "how": [
    {
-    "h": "初始化",
-    "d": "从初始分区P_0开始，迭代修正表面实例划分以获得细化分区P_T，同时保留原始网格的几何和面身份信息"
+    "h": "初始化划分",
+    "d": "从原始网格出发，基于初步几何判断生成初始表面实例划分P_0，确保所有面被覆盖且互不重叠"
    },
    {
-    "h": "细化",
-    "d": "采用多模态推理、自主点提示和工具交互来迭代修正表面实例划分"
+    "h": "多模态推理",
+    "d": "引入多模态代理，融合网格几何特征与多视角视觉观测，自主生成点提示以定位潜在边界区域"
    },
    {
-    "h": "反馈",
-    "d": "引入3D执行反馈机制，通过比较完整的候选3D分区来评估局部操作对整体实例结构的影响"
+    "h": "自主点提示",
+    "d": "代理根据推理结果生成点提示，触发分割工具对候选实例进行局部调整，形成新的候选划分"
+   },
+   {
+    "h": "3D反馈评估",
+    "d": "通过对比完整当前划分与候选划分的3D执行结果，评估局部修改对整体拓扑结构的影响，指导更新决策与终止条件"
    }
   ],
   "proof": [
    {
-    "h": "mIoU",
-    "d": "在所有五个指标中，BrepRevise的mIoU为81.57%，比DualBrep高出4.71个百分点"
+    "h": "CAD-Revise",
+    "d": "在CAD-Revise数据集上，mIoU达到81.57%，比DualBrep高4.71个百分点，说明实例分割更准确，边界更清晰"
    },
    {
-    "h": "CDS和CDE",
-    "d": "在共享重建后端，BrepRevise将CDS减少26.51%，CDE减少20.00%，同时提高Topology-F1FE至77.43%"
+    "h": "B-rep-Test",
+    "d": "在B-rep-Test上，CDS和CDE分别降低26.51%和20.00%，拓扑F1提升至77.43%，表明重建拓扑一致性显著增强"
+   },
+   {
+    "h": "Thin-Structures",
+    "d": "在包含薄结构和孔洞的样本中，BrepRevise能更好地恢复局部过渡表面，说明对细微几何结构的敏感性更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing geometrically faithful and topologically consistent boundary representations (B-reps) from meshes remains a central challenge in CAD reverse engineering. Although recent advances in 3D reconstruction and generation have enabled the generation of high-quality meshes, these discrete representations typically do not explicitly encode the surface instances and trimming topology required for CAD. Reliable surface instance partitioning is therefore essential for recovering the surface support regions required for B-rep reconstruction. Yet smooth transitions, locally similar geometry, and indistinct boundaries introduce ambiguity in surface instance assignments, resulting in erroneous merging and over-segmentation that degrade reconstruction quality.",

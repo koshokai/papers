@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "本文发现VGGT模型在无明确剔除异常视图机制的情况下，能够自然抑制异常视图",
-  "gain": "在On-the-Go和ETH3D上，VGGT-F的平均成功率达到最高，VGGT-A的其他数据集成功率达到最高",
+  "task": "视图异常检测",
+  "core": "VGGT模型通过内部注意力信号阈值筛选，将噪声视图自动过滤为几何一致的视图",
+  "gain": "在On-the-Go数据集上，VGGT-F在τ=0.65时达到最高成功率，说明阈值选择与噪声抑制效果密切相关",
   "kind": "分析研究"
  },
  "about": {
@@ -79,35 +79,43 @@
  },
  "aid": "2512.04012",
  "story": {
-  "task": "3D重建",
-  "what": "本文发现VGGT模型在无明确剔除异常视图机制的情况下，能够自然抑制异常视图",
-  "claim": "作者认为VGGT模型具有内在的异常视图剔除能力",
-  "prior": "传统SfM管道通过几何验证和异常剔除来处理噪声图像",
-  "gap": "VGGT模型缺乏明确的异常剔除机制，导致在无序图像集中的表现不佳",
+  "task": "视图异常检测",
+  "what": "VGGT模型通过内部注意力信号阈值筛选，将噪声视图自动过滤为几何一致的视图",
+  "claim": "作者认为feed-forward模型内部的注意力机制天然具备区分几何一致与无关视图的能力，无需显式设计过滤模块",
+  "prior": "前人依赖Structure-from-Motion流程中的几何验证和鲁棒估计进行异常视图剔除，如COLMAP通过特征匹配和束调整实现过滤",
+  "gap": "传统方法依赖迭代优化和多阶段流程，难以集成到端到端学习框架中；而现有feed-forward模型缺乏显式异常检测机制，导致噪声视图干扰重建结果",
   "kind": "分析研究",
-  "hook": "VGGT模型内在抑制异常视图",
+  "hook": "模型自己会过滤噪声视图",
   "how": [
    {
-    "h": "特征提取",
-    "d": "从N张图像中提取特征"
+    "h": "提取特征",
+    "d": "模型在输入图像集合中提取原始图像特征，通过注意力机制生成跨视图的特征交互表示"
    },
    {
-    "h": "注意力机制",
-    "d": "使用注意力模块建模跨视图关系"
+    "h": "分析注意力",
+    "d": "对每一视图的注意力权重进行量化分析，发现几何一致视图的注意力响应显著增强，而无关视图响应被抑制"
    },
    {
-    "h": "几何恢复",
-    "d": "直接回归点图或通过估计姿态反投影深度图"
+    "h": "阈值筛选",
+    "d": "设定全局阈值τ，对每个视图的注意力得分进行阈值判断，高于阈值的视图被保留，低于阈值的视图被剔除"
    }
   ],
   "proof": [
    {
-    "h": "RobustVGGT-A",
-    "d": "在On-the-Go和ETH3D上，VGGT-F的平均成功率达到最高，VGGT-A的其他数据集成功率达到最高"
+    "h": "On-the-Go",
+    "d": "在On-the-Go数据集上，VGGT-F在τ=0.65时达到最高成功率，说明阈值选择与噪声抑制效果密切相关"
+   },
+   {
+    "h": "ETH3D",
+    "d": "ETH3D数据集上VGGT-A在τ=0.05时表现最优，表明不同场景下模型对噪声的敏感度存在差异"
+   },
+   {
+    "h": "RobustNeRF",
+    "d": "在RobustNeRF上，尽管MASt3R–SfM在ATE上略低，但本方法在无需调参情况下仍保持稳定性能，说明其泛化能力强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-view 3D reconstruction, the task of recovering scene geometry and camera poses from images with overlapping views, has been a central problem in computer vision, enabling applications across autonomous systems, scene understanding and AR/VR. As these applications scale, they demand reconstructions that are accurate, efficient, and robust across diverse capture conditions.",

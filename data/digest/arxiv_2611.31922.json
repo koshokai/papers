@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度完成",
-  "core": "TANDEM框架，用于轻量级的内镜手术导航中的稀疏深度预测",
-  "gain": "与最强基线相比，RMSE降低11.7%，MAE降低2.1%，REL降低7.9%",
+  "task": "稀疏深度补全",
+  "core": "TANDEM 利用视频时序信息，将过去帧的测量值重投影到当前帧，结合可靠性评分构建记忆缓冲区，通过可靠性加权梯度积分与频率门控先验重建稠密深度图",
+  "gain": "RMSE从1.674mm降至1.478mm（下降11.7%），MAE下降2.1%，REL下降7.9%",
   "kind": "新方法"
  },
  "about": {
@@ -77,39 +77,47 @@
  },
  "aid": "2611.31922",
  "story": {
-  "task": "深度完成",
-  "what": "TANDEM框架，用于轻量级的内镜手术导航中的稀疏深度预测",
-  "claim": "作者认为，通过利用视频流中的稀疏深度测量，可以实现准确的深度感知",
-  "prior": "前人通常通过立体匹配、单目深度估计、深度补全和3D重建等方法来预测深度",
-  "gap": "前人方法受限于内镜视频中的稀疏深度测量，无法提供稳定的像素级深度",
+  "task": "稀疏深度补全",
+  "what": "TANDEM 利用视频时序信息，将过去帧的测量值重投影到当前帧，结合可靠性评分构建记忆缓冲区，通过可靠性加权梯度积分与频率门控先验重建稠密深度图",
+  "claim": "作者认为深度补全的真正瓶颈不是像素级观测缺失，而是对历史测量的时序冗余缺乏可靠性和可解释的利用机制",
+  "prior": "前人采用单帧稀疏输入结合外观先验进行补全，如EndoDDC和CompletionFormer，依赖局部纹理或单视图几何，难以处理边缘区域和动态变化",
+  "gap": "现有方法仅依赖单帧稀疏观测，缺乏对历史测量的显式利用，导致边缘区域预测不稳定，且在姿态误差下性能下降明显",
   "kind": "新方法",
-  "hook": "利用视频流中的稀疏深度测量，实现内镜手术导航中的准确深度感知",
+  "hook": "用历史测量当锚点，靠可靠性说话",
   "how": [
    {
-    "h": "投影恢复",
-    "d": "过去的深度测量在当前视图中重新投影，以恢复视频帧中缺失的像素级深度信息"
+    "h": "重投影",
+    "d": "将过去帧中的metric测量值通过相机姿态重投影到当前帧，形成潜在的深度锚点，覆盖单帧无法获取的区域"
    },
    {
-    "h": "记忆评分",
-    "d": "记忆模块根据分析重观测、年龄和运动-偏移因素对每个重新投影的测量进行评分，而不覆盖当前测量"
+    "h": "可靠性评分",
+    "d": "为每个重投影测量分配可靠性分数，综合考虑重新观测的精度、测量年龄和运动视差，避免对当前帧真实测量的覆盖或干扰"
+   },
+   {
+    "h": "记忆缓冲",
+    "d": "使用AnchorBuffer存储历史重投影锚点及其可靠性评分，形成可追溯、可解释的时序深度证据链"
    },
    {
     "h": "深度重建",
-    "d": "通过可靠性加权梯度集成和频率门控参考先验，轻量级网络重建深度"
+    "d": "通过可靠性加权梯度积分融合所有锚点，并结合频率门控的参考先验，生成稠密且鲁棒的深度图"
    }
   ],
   "proof": [
    {
     "h": "C3VD",
-    "d": "与最强基线相比，RMSE降低11.7%，MAE降低2.1%，REL降低7.9%"
+    "d": "RMSE从1.674mm降至1.478mm（下降11.7%），MAE下降2.1%，REL下降7.9%，证明在真实内窥镜数据上显著优于现有方法"
    },
    {
     "h": "StereoMIS",
-    "d": "在StereoMIS上，RMSE降低至0.600mm，与50,000个输入点相比，精度提高"
+    "d": "在边缘区域残差错误被限制在短折叠段，而非整个轮廓，且上部深度过渡得以保留，说明对复杂结构的建模能力更强"
+   },
+   {
+    "h": "输入密度实验",
+    "d": "当输入点数降至5万时，C3VD RMSE降至0.600mm，StereoMIS降至0.910mm，表明方法在稀疏输入下仍保持稳定和准确"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Surgical robots rely on accurate three-dimensional (3-D) perception of the operating field for navigation, instrument localization, and safe tissue interaction. Endoscopic video supplies high-resolution texture, yet it does not provide stable and metrically accurate per-pixel depth. Existing routes to depth include stereo or multi-view geometry, monocular depth estimation, depth completion, and 3-D reconstruction. In real procedures, however, each of these approaches is challenged by occlusion, specular reflection, tissue deformation, rapid viewpoint change, and a limited computational budget at the bedside. A practical alternative is therefore to anchor learned depth to the limited metric observations available during surgery and to exploit them continuously over the video stream, which motivates sparse depth completion for endoscopic navigation.",

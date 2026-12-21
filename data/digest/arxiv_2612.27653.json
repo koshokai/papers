@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视觉语言问答",
-  "core": "SkipBand方法通过选择模型最不确定的问题来训练视觉语言模型，而不是选择所有问题",
-  "gain": "在DOCCI问题上，SkipBand达到49.9%的平均准确率，比随机选择高2.82点",
-  "kind": "分析研究"
+  "task": "视觉多选题训练",
+  "core": "SkipBand 方法通过模型对正确答案的置信度评分，跳过最不自信的问题，训练于中等难度区间的问题集，将难但非极端难的问题纳入训练",
+  "gain": "在 DOCCI 数据集上，SkipBand 达到 49.9% 的准确率",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-language models show an impressive ability to interpret images and text together, and reinforcement learning with verifiable rewards strengthens it on tasks whose answers can be checked."
@@ -53,31 +53,35 @@
  ],
  "aid": "2612.27653",
  "story": {
-  "task": "视觉语言问答",
-  "what": "SkipBand方法通过选择模型最不确定的问题来训练视觉语言模型，而不是选择所有问题",
-  "claim": "作者认为SkipBand解决了模型在训练时选择问题的难题",
-  "prior": "现有方法要么通过生成所有问题的答案来估计难度，要么通过先前训练的结果来选择问题",
-  "gap": "模型在训练时倾向于选择容易或困难的问题，而SkipBand则选择模型不确定的问题",
-  "kind": "分析研究",
-  "hook": "SkipBand选择模型不确定的问题进行训练",
+  "task": "视觉多选题训练",
+  "what": "SkipBand 方法通过模型对正确答案的置信度评分，跳过最不自信的问题，训练于中等难度区间的问题集，将难但非极端难的问题纳入训练",
+  "claim": "作者认为模型在部分正确的情况下获得最大学习收益，极端难或极端易的问题对训练无贡献",
+  "prior": "前人采用基于结果的选择方法，如 GRPO，需在训练前生成全池响应以评估正确性，成本高；UFO-RL 通过置信度排名训练于均值附近的问题，但未跳过低置信问题",
+  "gap": "传统方法需生成全池响应以估计难度，成本高昂；现有方法训练于中间难度问题，但未明确跳过最不自信的问题，导致训练集冗余",
+  "kind": "新方法",
+  "hook": "跳过最不自信，训练中等难度",
   "how": [
    {
-    "h": "评分",
-    "d": "计算每个候选问题的得分，基于模型给出正确答案的概率"
+    "h": "评分阶段",
+    "d": "模型在训练前使用初始策略 pi_theta_0 对每个问题的正确选项生成置信度评分，基于模型自身预测的正确概率进行打分"
    },
    {
-    "h": "选择",
-    "d": "选择排名中位于中间的子集，这些问题是模型不确定的"
+    "h": "筛选阶段",
+    "d": "根据置信度排序，跳过模型最不自信的前500个问题，选择紧随其后的中等难度问题区间作为训练集"
    }
   ],
   "proof": [
    {
     "h": "DOCCI",
-    "d": "在DOCCI问题上，SkipBand达到49.9%的平均准确率，比随机选择高2.82点，比1000个最不确定的问题高4.5点"
+    "d": "在 DOCCI 数据集上，SkipBand 达到 49.9% 的准确率，优于随机选择的 47.4% 和最不自信问题组的 48.8%，说明中等难度问题更有效"
+   },
+   {
+    "h": "geometry",
+    "d": "在几何问题上达到 84.5% 准确率，高于随机选择的 83.2%，且在相同规模选择中表现最优，说明难但非极端难的问题更具学习价值"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models have shown an impressive ability to interpret text and images together, and reinforcement learning with verifiable rewards (RLVR) strengthens that ability on tasks where the answer is checkable, such as visual multiple-choice questions. In group-relative approaches such as group relative policy optimization (GRPO), the model generates multiple responses for each question, a verifier then evaluates whether each one is correct, and the model learns from the differences between these outcomes. Questions the model always gets right, and questions it always gets wrong, provide none of the differences these methods need. The questions chosen for training therefore influence what the model learns. This has led to choosing questions based on the model’s estimated success rate instead of weighting all questions equally. Those estimates come from the model’s own answers, generated before training for the whole pool, the set of candidate questions, or collected while training runs. A selection method must therefore justify both the subset it picks and the effort needed to pick it.",

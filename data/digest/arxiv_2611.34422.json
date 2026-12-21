@@ -53,47 +53,51 @@
   "cap_zh": "世界模型知道打开橱柜需要多大力度吗？我们训练了一个轻量级探针在冻结特征上，以解码测量到的力（顶部）。底部：探针对一个示例Hoi！抓手接触的预测。两个模型在接触发生时都会作出响应，但都没有恢复施加的力的大小。"
  },
  "gist": {
-  "task": "机器人抓取",
-  "core": "定义了力意识，即模型能否指示接触力、跟踪力变化和反映力大小",
-  "gain": "DreamZero在抓取视图中表现优于其基础模型，但在RH20T视图中表现较差",
+  "task": "力感知能力评估",
+  "core": "通过轻量读出头在冻结模型特征上训练，评估视觉基础模型对接触力变化的表征能力，发现多数模型能识别接触时刻但无法准确追踪力大小",
+  "gain": "多数模型在40%以下的场景中将力峰值定位在正确时间步，随机时间步达到22%，说明模型难以准确捕捉力变化过程",
   "kind": "分析研究"
  },
  "gv": 1,
  "aid": "2611.34422",
  "story": {
-  "task": "机器人抓取",
-  "what": "定义了力意识，即模型能否指示接触力、跟踪力变化和反映力大小",
-  "claim": "作者认为视觉基础模型无法准确捕捉抓取过程中涉及的力",
-  "prior": "前人通常使用视频预训练和机器人演示数据来训练视觉-语言-行动模型",
-  "gap": "大多数模型仅能识别接触事件，无法准确测量力的大小",
+  "task": "力感知能力评估",
+  "what": "通过轻量读出头在冻结模型特征上训练，评估视觉基础模型对接触力变化的表征能力，发现多数模型能识别接触时刻但无法准确追踪力大小",
+  "claim": "作者认为视觉基础模型的表征能力主要体现在接触时刻的判断上，而非对力大小的动态变化建模",
+  "prior": "前人依赖视频预测模型进行动作规划，如DreamZero和VJEPA2.1，仅关注场景演化和动作预测，忽略力信息的显式建模",
+  "gap": "前人模型虽能预测运动轨迹，却未捕捉交互力的动态变化，导致在实际操作中力控制失准，本文揭示了模型在力大小表征上的根本缺失",
   "kind": "分析研究",
-  "hook": "视觉基础模型无法准确捕捉抓取中的力",
+  "hook": "接触能判，力大小盲",
   "how": [
    {
-    "h": "冻结模型",
-    "d": "保持模型权重不变，仅训练轻量级读取器"
+    "h": "冻结模型特征提取",
+    "d": "保持所有模型权重固定，仅训练一个轻量级读出头，用于从模型内部特征中解码接触力信号"
    },
    {
-    "h": "轻量级读取器",
-    "d": "使用同步视频和力测量数据训练"
+    "h": "同步数据对齐",
+    "d": "使用同步采集的视频与力测量数据，确保模型特征与真实力变化在时间上对齐，用于训练读出头"
    },
    {
-    "h": "特征提取",
-    "d": "不同模型家族之间仅在架构上不同"
+    "h": "力解码评估",
+    "d": "通过读出头输出预测力值，与真实力值对比，评估模型在接触发生时刻及力变化过程中的预测准确性"
    }
   ],
   "proof": [
    {
-    "h": "混合测试",
-    "d": "DreamZero在抓取视图中表现优于其基础模型，但在RH20T视图中表现较差"
+    "h": "Hoi!",
+    "d": "多数模型在40%以下的场景中将力峰值定位在正确时间步，随机时间步达到22%，说明模型难以准确捕捉力变化过程"
    },
    {
-    "h": "视频模型",
-    "d": "视频模型在人类视图中成功定位力峰值，VJEPA2.1的MAE最低，预测范围最好"
+    "h": "RH20T",
+    "d": "DreamZero在抓取视角下力预测优于基础模型Wan I2V，但RH20T数据中表现相近，表明力表征能力存在任务依赖性"
+   },
+   {
+    "h": "gripper view",
+    "d": "VJEPA2.1在抓取视角下MAE最低、预测范围A最优，但解释力方差不足五分之一，说明力信息仍被严重低估"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "World-action models may enable generalist robot manipulation by learning to predict how the world changes together with the actions a robot takes. DreamZero, for example, jointly predicts future video and actions, building on large-scale video pretraining. Related approaches use predictive video representations for planning or train vision-language-action models across diverse robot demonstrations. These efforts raise the prospect that physical understanding can emerge from more video, larger models, and more robot data. Yet inaccurate force application has been identified as a failure mode of robot foundation models, which commonly predict motion targets while leaving force control to low-level controllers. These failures raise the question of whether the models’ representations capture the forces involved in manipulation, beyond the motion they predict."

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "水果冠状物检测",
-  "core": "无需训练的检测方法，直接将视觉基础模型的密集特征转化为检测结果",
-  "gain": "在K=40时，AM-RADIO的MAE低于DINOv2-B的RGB +D模式",
-  "kind": "数据集"
+  "task": "few-shot pineapple",
+  "core": "基于冻结的视觉基础模型特征，通过白化前景-背景方向评分每个查询块，结合支持集导出的几何信息解码，直接生成检测结果，无需微调或外部提议",
+  "gain": "在K=40时，AM-RADIO的MAE低于DINOv2-B的RGB+D模态，且在IoU F1上优于所有基线",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present a training-free detector that turns dense features from frozen visual foundation models directly into detections, without fine-tuning, a learned head, or external proposals: a whitened foreground–background direction estimated from annotated support images scores every query patch, and the score field is decoded with an adaptive threshold and support-derived geometry."
@@ -69,39 +69,43 @@
  },
  "aid": "2611.28442",
  "story": {
-  "task": "水果冠状物检测",
-  "what": "无需训练的检测方法，直接将视觉基础模型的密集特征转化为检测结果",
-  "claim": "作者认为密集特征可以直接转化为检测结果，无需额外训练",
-  "prior": "前人通常通过训练特定的检测模型来处理密集植被和重复模式",
-  "gap": "前人方法在处理密集植被和重复模式时效果不佳，且难以获得准确的实例信息",
-  "kind": "数据集",
-  "hook": "无需训练直接将密集特征转化为检测结果",
+  "task": "few-shot pineapple",
+  "what": "基于冻结的视觉基础模型特征，通过白化前景-背景方向评分每个查询块，结合支持集导出的几何信息解码，直接生成检测结果，无需微调或外部提议",
+  "claim": "作者认为，冻结特征中蕴含的前景-背景方向差异足以支撑检测，无需额外训练或复杂头结构",
+  "prior": "前人通常使用微调基础模型或引入学习头进行few-shot检测，如PET-DINO和GeCo2依赖细调或外部提议",
+  "gap": "前人方法需微调或额外训练，导致成本高且难以部署；本文发现冻结特征中的白化方向可直接用于检测，解决了部署难和训练开销大的问题",
+  "kind": "新方法",
+  "hook": "冻结特征白化即可检测，无需训练",
   "how": [
    {
-    "h": "支持集",
-    "d": "使用标注的支撑集图像来估计背景和前景的方向"
+    "h": "特征白化",
+    "d": "从标注的支持图像中估计前景-背景方向的协方差，进行白化处理以增强前景与背景的可区分性"
    },
    {
-    "h": "预测深度",
-    "d": "利用预测的相对深度直接与RGB预训练编码器结合"
+    "h": "查询评分",
+    "d": "将白化后的特征投射到每个查询图像的patch上，计算每个patch的得分，形成全局得分场"
    },
    {
-    "h": "解码",
-    "d": "解码预测的分数场并使用适应阈值和支撑集衍生的几何信息"
+    "h": "阈值解码",
+    "d": "根据支持集信息动态调整适应性阈值，并结合支持集导出的几何结构进行解码，生成最终检测框"
    }
   ],
   "proof": [
    {
     "h": "Pineapple Plantation",
-    "d": "在K=40时，AM-RADIO的MAE低于DINOv2-B的RGB +D模式，而DINOv2-B在K=2-10时的MAE较低，两者在K=1时持平"
+    "d": "在K=40时，AM-RADIO的MAE低于DINOv2-B的RGB+D模态，且在IoU F1上优于所有基线，说明白化方向与几何解码有效提升定位精度"
    },
    {
     "h": "Pineapple Plantation",
-    "d": "RGB +D模式在MAE和IoU F1评分上都优于RGB模式，而AM-RADIO在IoU F1评分上始终优于RGB模式"
+    "d": "预测深度单独使用时，对DINOv2-B的IoU F1达到92%，表明深度信息能保留大部分RGB性能，验证了其对实例感知的贡献"
+   },
+   {
+    "h": "Pineapple Plantation",
+    "d": "RGB+深度融合显著降低两个编码器的计数MAE，说明空间对齐的深度信息携带了关键的实例结构信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Accurate crop counts are important for production forecasting, loss estimation, and harvest planning in large-scale agriculture. Pineapple cultivation is a particularly relevant setting: large volumes of imagery can be collected through low-altitude Unmanned Aerial Vehicle (UAV) flights, but manually annotating every plant remains costly. Pineapple crowns are also difficult to localize because they are embedded in dense foliage, partially occluded, and visually similar to the surrounding leaves. At the studied commercial plantation (Upala Agricola, one of the world’s largest exporters of fresh pineapple) in Costa Rica, counts are estimated by workers traversing selected field lines covering approximately 2–3% of the plantation. Our UAV flights at approximately 2 m were designed to emulate this sampling process while preserving the close-range view needed to distinguish individual crowns. Since reliable counting requires identifying individual plants rather than only estimating image-level density, we formulate the problem as few-shot Object Detection (OD): localize each pineapple crown from a small annotated support set and derive counts from the resulting detections."

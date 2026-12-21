@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D对象检测",
-  "core": "EVT框架，用于多模态3D对象检测，提高准确性和效率",
-  "gain": "在nuScenes测试集上，EVT达到75.3% NDS，实现实时推理速度",
+  "task": "多模态3D目标检测",
+  "core": "EVT利用LiDAR引导生成3D采样点和自适应核，将图像特征高效转换到BEV空间，并融合LiDAR特征，构建更结构化的BEV表示",
+  "gain": "在nuScenes测试集上达到75.3% NDS和72.6% mAP，优于UniTR、MSMDFusion",
   "kind": "新方法"
  },
  "about": {
@@ -66,35 +66,47 @@
  },
  "aid": "2411.10715",
  "story": {
-  "task": "3D对象检测",
-  "what": "EVT框架，用于多模态3D对象检测，提高准确性和效率",
-  "claim": "作者认为EVT通过结构化BEV表示，解决了视图变换中的几何指导不足问题",
-  "prior": "现有方法依赖深度估计器或变换编码器将图像特征转换到BEV空间，导致鲁棒性降低或计算开销增加",
-  "gap": "视图变换缺乏几何指导，导致射线方向性失准，影响BEV表示的有效性",
+  "task": "多模态3D目标检测",
+  "what": "EVT利用LiDAR引导生成3D采样点和自适应核，将图像特征高效转换到BEV空间，并融合LiDAR特征，构建更结构化的BEV表示",
+  "claim": "作者认为几何引导缺失导致视图变换中的射线方向错位，是BEV表示精度下降的根本原因",
+  "prior": "前人使用基于深度的视图变换方法通过像素级深度估计将图像特征升维到BEV空间，但对深度误差敏感；也使用基于查询的视图变换方法通过注意力机制优化BEV查询，但计算开销大",
+  "gap": "传统视图变换缺乏几何指导，导致射线方向错位，造成空间对齐错误和无效信息捕获，限制了BEV表示的准确性",
   "kind": "新方法",
-  "hook": "结构化BEV表示提升3D对象检测准确性和效率",
+  "hook": "几何引导替代深度估计，提升BEV对齐精度",
   "how": [
    {
-    "h": "ASAP",
-    "d": "利用激光雷达引导生成3D采样点和适应性核，更有效地将图像特征转换到BEV空间，提高BEV表示精度"
+    "h": "自适应采样",
+    "d": "利用LiDAR特征引导生成3D采样点，根据物体几何分布动态调整采样密度，避免均匀采样带来的空间失真"
    },
    {
-    "h": "混合查询选择",
-    "d": "基于热图引导的位置初始化对象查询，并在变换器解码器中通过几何感知交叉注意力进行细化，以预测3D边界框"
+    "h": "自适应投影",
+    "d": "针对不同采样点设计可变核函数，根据距离和方向自适应加权投影，增强射线方向的几何一致性"
+   },
+   {
+    "h": "组内混合查询选择",
+    "d": "基于热图引导的物体位置初始化查询，使查询分布更贴近真实目标分布，提升检测定位精度"
+   },
+   {
+    "h": "几何感知交叉注意力",
+    "d": "在解码器中引入几何约束的交叉注意力机制，使查询在注意力交互中保留空间结构信息，增强物体间几何关系建模"
    }
   ],
   "proof": [
    {
     "h": "nuScenes",
-    "d": "在nuScenes测试集上，EVT达到75.3% NDS，实现实时推理速度"
+    "d": "在nuScenes测试集上达到75.3% NDS和72.6% mAP，优于UniTR、MSMDFusion、SparseFusion等方法，证明几何引导显著提升检测精度"
    },
    {
-    "h": "nuScenes",
-    "d": "与最近的方法相比，EVT在NDS和mAP上分别提高0.8%和1.7%"
+    "h": "EVT-L vs TransFusion-L",
+    "d": "相比LiDAR-only模型，EVT在NDS上提升3.2%，mAP提升4.9%，说明多模态融合有效增强了检测性能"
+   },
+   {
+    "h": "ASAP vs 简单投影",
+    "d": "ASAP相比传统固定投影方法在NDS上提升明显，表明自适应采样与投影对空间对齐有关键作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "LiDAR-camera fusion is essential for 3D object detection, as it leverages the complementary strengths. LiDAR provides precise geometric information for accurate object localization, while cameras capture rich semantic details such as color and texture. However, their integration remains challenging due to the differences in sensing modalities.",

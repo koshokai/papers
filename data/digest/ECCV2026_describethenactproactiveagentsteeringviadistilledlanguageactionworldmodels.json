@@ -79,43 +79,51 @@
   "cap_zh": "(左) 传统方法依赖于复杂的视觉世界模型来使用昂贵的渲染来模拟未来的结局。相比之下，(右) DILLO 完全避免了这种视觉依赖。通过将模拟优势的教师视觉-语言模型的前瞻能力提炼到一个快速的语言-行动世界模型中，DILLO 直接从策略元（ z_t）和动作块（ a_t:t+k）中预测未来的结局描述和成功判断。这种从“模拟然后行动”到“描述然后行动”的转变使快速的主动引导能够在消费硬件上实现。"
  },
  "gist": {
-  "task": "安全关键代理的行动前预见",
-  "core": "Describe-Then-Act 通过跨模态蒸馏将视觉模型的知识转移到语言模型上，实现快速的行动前预见",
-  "gain": "DILLO-4B模型在各种任务上的表现优于所有基线，显著提高成功率",
+  "task": "代理行为引导",
+  "core": "Describe-Then-Act DILLO 利用策略的隐状态与计划动作，通过跨模态蒸馏学习语义结果预测，将视觉模拟转化为文本推理路径，实现了无视觉生成的实时决策",
+  "gain": "DILLO-4B在Drawer-Open任务中T2O得分达0.705，优于CAP基线0.609",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2603.23149",
  "story": {
-  "task": "安全关键代理的行动前预见",
-  "what": "Describe-Then-Act 通过跨模态蒸馏将视觉模型的知识转移到语言模型上，实现快速的行动前预见",
-  "claim": "作者认为政策的内部表示足以预测行动后果，视觉模拟在行动前预见中是冗余的",
-  "prior": "当前方法依赖于视觉模拟，产生高延迟，通常超过每步几秒",
-  "gap": "政策的内部表示已经包含了足够的信息来预测行动后果，因此视觉模拟可以被省略",
+  "task": "代理行为引导",
+  "what": "Describe-Then-Act DILLO 利用策略的隐状态与计划动作，通过跨模态蒸馏学习语义结果预测，将视觉模拟转化为文本推理路径，实现了无视觉生成的实时决策",
+  "claim": "作者认为真正的前瞻性能力不依赖视觉模拟，而源于策略隐状态与动作的语义蕴含",
+  "prior": "前人采用视觉世界模型进行前瞻性模拟，如基于视觉的MPC方法，通过生成图像或视频帧来预测未来状态，但存在延迟高、计算开销大的问题",
+  "gap": "前人依赖视觉模拟导致推理延迟严重，难以满足实时控制需求；本文发现隐状态与动作已蕴含足够语义信息，从而消除了对视觉生成的依赖",
   "kind": "新方法",
-  "hook": "行动前预见无需视觉模拟，仅依赖政策的内部表示即可实现",
+  "hook": "隐状态可预测未来，无需视觉模拟",
   "how": [
    {
-    "h": "蒸馏",
-    "d": "使用轻量级学生模型从政策的内部表示和计划的行动中学习，以接近特权教师的语义预见"
+    "h": "构建蒸馏框架",
+    "d": "以视觉语言模型（VLM）为教师，利用离线轨迹数据标注未来状态的语义描述，训练学生模型学习从隐状态和动作预测未来语义结果"
    },
    {
-    "h": "推理",
-    "d": "在MetaWorld和LIBERO上，DILLO-4B模型在各种任务上显著优于标准基线"
+    "h": "设计学生模型",
+    "d": "采用隐状态条件化的大型语言模型（LLM）作为学生，输入策略当前隐状态 z_t 和计划动作 a_t，输出对下一状态的自然语言描述"
    },
    {
-    "h": "推理",
-    "d": "DILLO-4B模型在Drawer-Open任务上的T2O得分超过了CAP基准（0.705 vs. 0.609），展示了其优越性"
+    "h": "实现推理路径",
+    "d": "学生模型在推理阶段仅依赖文本处理，不进行任何视觉生成，直接输出语义预测，从而完成对动作后果的评估与决策引导"
    }
   ],
   "proof": [
    {
     "h": "MetaWorld",
-    "d": "DILLO-4B模型在各种任务上的表现优于所有基线，显著提高成功率"
+    "d": "DILLO-4B在Drawer-Open任务中T2O得分达0.705，优于CAP基线0.609，说明其语义预测能力超越基于真实视觉的基线"
+   },
+   {
+    "h": "LIBERO",
+    "d": "DILLO-1B和DILLO-4B在多数任务上显著优于像素基的少样本与零样本基线，表明隐状态比当前视觉观测更有效预测未来动态"
+   },
+   {
+    "h": "整体性能",
+    "d": "在MetaWorld和LIBERO上，DILLO平均提升任务成功率9.3pp，验证其在实际控制中具备有效引导能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "AI-driven agents are increasingly deployed in settings that demand high reliability, from robotic manipulation to autonomous navigation. However, a critical gap remains: these agents typically operate as “black boxes”, selecting and executing actions without explicitly anticipating the consequences. In classical control theory, the standard solution is Model Predictive Control (MPC): simulate the system forward and commit only to actions whose predicted outcomes are acceptable. The same principle underlies model-based reinforcement learning, where world models forecast future states to steer policies.",

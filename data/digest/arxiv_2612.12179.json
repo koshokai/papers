@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "EEG-to-image decodin",
-  "core": "将每个试听分解为平均事件相关电位（ERP）和图像依赖残差，追踪ATM如何依赖于试听主体身份",
-  "gain": "从35.3%提高到54.0%，17点提高，p<10-4",
+  "task": "跨受试者EEG解码",
+  "core": "将每个试次分解为受试者平均事件相关电位（mean ERP）与图像依赖残差，揭示ATM模型在解码时条件性依赖mean ERP",
+  "gain": "在THINGS-EEG2上，未使用合成受试者时，基线方法达到35.3%的top-1准确率",
   "kind": "分析研究"
  },
  "about": {
@@ -70,35 +70,43 @@
  ],
  "aid": "2612.12179",
  "story": {
-  "task": "EEG-to-image decodin",
-  "what": "将每个试听分解为平均事件相关电位（ERP）和图像依赖残差，追踪ATM如何依赖于试听主体身份",
-  "claim": "作者认为，平均事件相关电位（ERP）是模型的关键瓶颈",
-  "prior": "前人通常通过调整输入统计、添加不变性损失、为每个试听主体提供私有参数或从学习的表示中抹去身份来处理主体身份",
-  "gap": "前人的方法未能解释如何模型使用这些信息，以及新试听主体缺少什么",
+  "task": "跨受试者EEG解码",
+  "what": "将每个试次分解为受试者平均事件相关电位（mean ERP）与图像依赖残差，揭示ATM模型在解码时条件性依赖mean ERP",
+  "claim": "作者认为模型实际通过受试者特定的平均电位来条件化图像内容的解码，而非忽略身份信息",
+  "prior": "前人通过输入对齐、不变性损失、私有参数或擦除表示中的身份信息来处理受试者差异",
+  "gap": "前人假设身份信息是噪声，但实际模型在解码中依赖特定受试者的平均电位，导致新受试者缺乏匹配的激活路径，造成性能下降",
   "kind": "分析研究",
-  "hook": "通过平均ERP模拟新试听主体，提高模型泛化能力",
+  "hook": "模型依赖受试者身份，不是噪声",
   "how": [
    {
-    "h": "ERP拆分",
-    "d": "每个试听分为平均ERP和图像依赖残差"
+    "h": "输入分解",
+    "d": "将每个试次拆分为受试者在所有图像上的平均事件相关电位（mean ERP）和图像依赖的残差部分"
    },
    {
-    "h": "注意力追踪",
-    "d": "通过电极注意力追踪机制"
+    "h": "激活干预",
+    "d": "通过激活修补技术，替换不同受试者的mean ERP，观察模型内部激活变化，验证其对解码结果的依赖性"
    },
    {
-    "h": "门控追踪",
-    "d": "通过门控追踪机制"
+    "h": "路径追踪",
+    "d": "沿ATM模型各层逐级追踪，发现注意力和前馈门控对mean ERP高度敏感，且呈现受试者私有性"
+   },
+   {
+    "h": "门控失配分析",
+    "d": "新受试者的mean ERP无法匹配训练中的门控配置，导致嵌入表示发生均值偏移，引发解码失败"
    }
   ],
   "proof": [
    {
     "h": "THINGS-EEG2",
-    "d": "从35.3%提高到54.0%，17点提高，p<10-4"
+    "d": "在THINGS-EEG2上，未使用合成受试者时，基线方法达到35.3%的top-1准确率，加入SESAME后提升至54.0%，提升18.7个百分点"
+   },
+   {
+    "h": "THINGS-EEG2",
+    "d": "在每个被排除的受试者上，模型准确率提升11至27.5个百分点，p值小于10^{-4}，说明泛化能力显著增强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Decoding visual perception from brain activity is a central goal of neuroscience and has been the focus of much recent work. EEG is a particularly attractive modality for this purpose, since it is non-invasive, fast and inexpensive. In the now-standard EEG-to-image retrieval setting, an encoder maps each EEG response into the embedding space of a pretrained vision model, and the decoded image is the closest candidate in that space. When the encoder is trained and tested on the same person, this approach now exceeds 80% top-1 accuracy in 200-way retrieval on THINGS-EEG2. On a person left out of training, however, the best published inductive methods remain below 37%, and higher numbers are only reached by methods that adapt to the new subject’s unlabeled test recordings.",

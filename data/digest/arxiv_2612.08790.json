@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动态3D场景未来预测",
-  "core": "PhotoKoopman-ODE是一种双尺度3D高斯世界模型，用于因果未来预测",
-  "gain": "在HyperNeRF-Interp上，PhotoKoopman-ODE实现了0.296的最低LPIPS",
+  "task": "因果未来预测",
+  "core": "PhotoKoopman-ODE将场景-wide平滑运动与局部非刚性变形分离，全局分支通过谱有界2x2实Schur Koopman族建模共享运动模式，局部分支在稀疏前景控制图上使用阻尼二阶神经ODE建模局部变形",
+  "gain": "PSNR达28.59 dB，前人方法中ODE-GS和4DGaussians分别低1.52 dB和3.98 dB",
   "kind": "新方法"
  },
  "about": {
@@ -65,39 +65,43 @@
  },
  "aid": "2612.08790",
  "story": {
-  "task": "动态3D场景未来预测",
-  "what": "PhotoKoopman-ODE是一种双尺度3D高斯世界模型，用于因果未来预测",
-  "claim": "作者认为PhotoKoopman-ODE解决了动态3D场景未来预测中的瓶颈问题",
-  "prior": "大多数动态3D高斯插值方法专注于时间插值",
-  "gap": "在无未来监督的因果未来预测中，神经ODE放大了观察噪声且计算成本高昂，而线性外推器则平滑了局部的尖锐变形或在变化的镜面反射下发散",
+  "task": "因果未来预测",
+  "what": "PhotoKoopman-ODE将场景-wide平滑运动与局部非刚性变形分离，全局分支通过谱有界2x2实Schur Koopman族建模共享运动模式，局部分支在稀疏前景控制图上使用阻尼二阶神经ODE建模局部变形",
+  "claim": "作者认为动态场景中平滑全局运动与局部非刚性变形是两个可分离的尺度，仅建模全局运动可避免噪声放大和计算爆炸，而局部变形需独立建模以保留细节",
+  "prior": "前人使用每粒径独立的神经ODE建模局部变形，导致训练和推理成本随粒子数线性增长；线性外推器平滑了尖锐局部变化或在镜面反射变化时发散",
+  "gap": "独立神经ODE对每个粒子建模导致计算成本过高且噪声放大，线性外推器无法处理尖锐局部变化，缺乏对全局平滑运动与局部变形的解耦建模",
   "kind": "新方法",
-  "hook": "轻量级空间门显著增强了空间和时间上的预测融合",
+  "hook": "分离全局平滑与局部变形",
   "how": [
    {
-    "h": "全局分支",
-    "d": "提取过去轨迹中的共享运动模式，校准它们与历史RGB图像，并通过一个谱界2x2实-舒尔柯普曼家族进行演化"
+    "h": "全局分支提取",
+    "d": "从历史轨迹中提取共享运动模式，结合历史RGB图像进行光度校准，并通过谱有界2x2实Schur Koopman族演化全局运动"
    },
    {
-    "h": "局部分支",
-    "d": "通过一个衰减的二阶神经ODE模型来建模局部非刚性变形，并通过皮肤权重转移位移"
+    "h": "局部分支建模",
+    "d": "在稀疏前景控制图上，使用阻尼二阶神经ODE建模局部非刚性变形，并通过皮肤权重传递位移"
    },
    {
-    "h": "空间门",
-    "d": "仅从历史中学习的轻量级空间门，通过凸组合将两种预测在空间和时间上融合"
+    "h": "空间门控融合",
+    "d": "仅从历史观测中学习轻量级空间门控，以凸组合方式融合全局与局部预测，实现空间与时间上的平滑过渡"
    }
   ],
   "proof": [
    {
-    "h": "HyperNeRF-Interp",
-    "d": "在HyperNeRF-Interp上，PhotoKoopman-ODE实现了0.296的最低LPIPS，比4DGaussians低0.296"
+    "h": "D-NeRF",
+    "d": "PSNR达28.59 dB，前人方法中ODE-GS和4DGaussians分别低1.52 dB和3.98 dB，说明全局Koopman结构在物理运动建模上更稳定"
    },
    {
-    "h": "D-NeRF",
-    "d": "在D-NeRF上，PhotoKoopman-ODE实现了28.59 dB的最高PSNR，比ODE-GS低22.4%的前景3D误差"
+    "h": "HyperNeRF-Interp",
+    "d": "LPIPS降至0.296，低于其他方法，表明预测结果在视觉感知上更接近真实，光度一致性更强"
+   },
+   {
+    "h": "bouncingballs",
+    "d": "PSNR达33.56 dB，比ODE-GS高7.68 dB，说明全局Koopman结构在弹跳等球形运动中表现更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Predicting how a dynamic 3D scene evolves beyond the last observed frame—while rendering geometrically consistent novel views from arbitrary camera angles—is essential for robotic manipulation, physical simulation, and embodied world modeling. Explicit 3D Gaussian Splatting (3DGS) has enabled fast dynamic reconstruction through deformation networks [CVPR’24], 4D feature planes [CVPR’24], sparse control-point skinning, and latent neural ordinary differential equations (ODEs) [ICLR’26].",

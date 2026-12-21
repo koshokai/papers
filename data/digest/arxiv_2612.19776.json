@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "空间智能",
-  "core": "Spatial-VCD框架，用于从移动相机视频中高效地保留空间推理",
-  "gain": "平均得分65.1，优于其他方法",
-  "kind": "分析研究"
+  "task": "空间推理",
+  "core": "Spatial-VCD 用全帧编码关键帧，用紧凑的视图补偿delta令牌表示中间帧几何，将完整视频观测压缩进视觉令牌预算内",
+  "gain": "在VSI-Bench上取得最高报告的平均得分65.1，优于GS-Reasoner-8B的64.7",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Spatial-VCD, a visual-token-efficient framework that introduces View-Compensated Delta for denser video observation."
@@ -86,39 +86,43 @@
  },
  "aid": "2612.19776",
  "story": {
-  "task": "空间智能",
-  "what": "Spatial-VCD框架，用于从移动相机视频中高效地保留空间推理",
-  "claim": "作者认为，通过保留关键帧和压缩中间帧几何变化，可以有效提升空间理解能力",
-  "prior": "现有方法要么依赖外部3D或2.5D输入，要么仅采样少量完整RGB帧",
-  "gap": "现有方法在视图变化主导下，难以保留关键帧中的有用空间变化",
-  "kind": "分析研究",
-  "hook": "视图补偿delta保留移动相机视频中的关键帧",
+  "task": "空间推理",
+  "what": "Spatial-VCD 用全帧编码关键帧，用紧凑的视图补偿delta令牌表示中间帧几何，将完整视频观测压缩进视觉令牌预算内",
+  "claim": "作者认为在移动相机视频中，中间帧的视图变化主导了帧差，而非场景真实变化，因此需通过补偿建模保留有效空间演化",
+  "prior": "3D-Input方法依赖外部3D或2.5D输入，如点云或深度图；帧采样方法仅采样有限完整帧，忽略中间帧可能揭示的新物体和几何关系",
+  "gap": "前人方法因视觉令牌预算限制，要么依赖外部输入，要么只采样完整帧，导致丢失移动相机视频中由相邻视角揭示的动态空间证据",
+  "kind": "新方法",
+  "hook": "中间帧变化被视图主导，而非场景真实更新",
   "how": [
    {
-    "h": "采样",
-    "d": "均匀采样关键帧，其余帧用delta表示"
+    "h": "采样关键帧",
+    "d": "均匀采样关键帧，对每个关键帧进行完整的2D视觉编码，保留完整场景信息"
    },
    {
-    "h": "编码",
-    "d": "全2D视觉编码仅用于关键帧，其余帧用delta表示"
+    "h": "预测视图参数",
+    "d": "从相邻帧的位姿表示中预测结构化的仿射变换参数，用于补偿视角变化对几何的干扰"
    },
    {
-    "h": "预测",
-    "d": "从相邻帧姿态表示预测结构化仿射参数"
+    "h": "生成delta令牌",
+    "d": "基于预测的位姿参数，条件化参考几何令牌，并用一个残差令牌保留高分目标令牌，压缩中间帧几何为紧凑delta令牌"
    }
   ],
   "proof": [
    {
     "h": "VSI-Bench",
-    "d": "平均得分65.1，优于其他方法"
+    "d": "在VSI-Bench上取得最高报告的平均得分65.1，优于GS-Reasoner-8B的64.7，说明在空间推理任务中表现更优"
    },
    {
     "h": "SQA3D",
-    "d": "性能提升3.6点，优于其他方法"
+    "d": "在(7,64)设置下达到最强性能，表明delta建模对复杂空间问题有显著提升"
+   },
+   {
+    "h": "Scan2Cap",
+    "d": "在(7,64)设置下表现突出，验证了delta建模在场景描述任务中的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Spatial intelligence is a fundamental capability for understanding the physical world. Recent multimodal large language models (MLLMs) can acquire spatial cues from ordinary RGB videos. However, processing scene videos remains constrained by the visual-token budget of the MLLM. Because each complete frame contributes many visual tokens, existing methods typically encode only a sparse subset of the available observations, reducing the visual and spatial evidence available during training and inference.",

@@ -67,39 +67,55 @@
   "cap_zh": "WM4VLA概述。同步推理导致机器人执行停滞。尽管异步推理可以避免这些停滞，但它由于视觉过时而导致观察与执行之间出现错位。WM4VLA通过在VLA推理之前预测执行时间的观察来弥合这一错位。"
  },
  "gist": {
-  "task": "视觉语言行动控制",
-  "core": "WM4VLA框架，通过世界模型预测执行时间观察来缓解观察-执行错位",
-  "gain": "在Meta-World上，预测提高了成功率从47.56%到60.53%，恢复了64.4%的oracle收益",
+  "task": "实时视觉-语言-动作控制",
+  "core": "WM4VLA通过预测执行时刻的观测来缓解视觉-执行错位，将VLA推理与机器人执行对齐，每毫秒的世界模型延迟都延长所需预测时域",
+  "gain": "在Kinetix上，WM4VLA在所有延迟下均取得最高宏平均成功率，成功率达到52%，显著优于基于滞后的视觉输入方法",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.17132",
  "story": {
-  "task": "视觉语言行动控制",
-  "what": "WM4VLA框架，通过世界模型预测执行时间观察来缓解观察-执行错位",
-  "claim": "作者认为世界模型预测执行时间观察能有效缓解观察-执行错位",
-  "prior": "现有方法通过条件化于已执行动作或传递预期执行时间的本体感觉状态来减少时间差距",
-  "gap": "现有方法无法更新观察，只能更新对机器人的了解，而非实际看到的场景",
+  "task": "实时视觉-语言-动作控制",
+  "what": "WM4VLA通过预测执行时刻的观测来缓解视觉-执行错位，将VLA推理与机器人执行对齐，每毫秒的世界模型延迟都延长所需预测时域",
+  "claim": "作者认为视觉-执行错位的根本原因在于政策基于过时的视觉输入进行规划，而非实时观测，因此需要通过世界模型提前预测执行时刻的视觉状态来对齐",
+  "prior": "现有方法通过条件化已执行的动作前缀或传播体感状态来缓解视觉过时，但未更新视觉观测，导致机器人动作与实际场景脱节",
+  "gap": "前人方法仅更新机器人状态，未刷新视觉观测，造成规划与执行之间的视觉错位，WM4VLA通过世界模型预测执行时刻的观测解决了这一问题",
   "kind": "新方法",
-  "hook": "世界模型预测执行时间观察缓解观察-执行错位",
+  "hook": "预测未来视觉，而非依赖过去",
   "how": [
    {
-    "h": "世界模型设计",
-    "d": "设计一个基于执行时间的条件世界模型，直接预测未来观察，无需生成中间帧"
+    "h": "建立执行对齐调度",
+    "d": "根据执行进度动态设定预测时域，确保VLA推理基于即将执行的观测，而非当前帧的过时视觉输入"
    },
    {
-    "h": "加速方案",
-    "d": "通过端到端加速方案减少延迟，从4.18秒降至31.3毫秒"
+    "h": "设计时域条件世界模型",
+    "d": "学习动作条件下的动态演化，直接预测指定时域的执行时刻观测，跳过中间帧生成，提升预测效率"
+   },
+   {
+    "h": "端到端加速方案",
+    "d": "通过优化推理流程，将推理延迟从4.18秒降至31.3毫秒，实现单张RTX 4090 GPU上的实时运行"
+   },
+   {
+    "h": "适配VLA于预测观测",
+    "d": "将VLA策略更新为基于世界模型预测的观测，使动作规划与实际执行场景对齐"
    }
   ],
   "proof": [
    {
+    "h": "Kinetix",
+    "d": "在Kinetix上，WM4VLA在所有延迟下均取得最高宏平均成功率，成功率达到52%，显著优于基于滞后的视觉输入方法"
+   },
+   {
     "h": "Meta-World",
-    "d": "在Meta-World上，预测提高了成功率从47.56%到60.53%，恢复了64.4%的oracle收益"
+    "d": "在Meta-World中，宏成功率从47.56%提升至55.91%，再提升至60.53%（oracle基准），恢复了64.4%的理论性能增益"
+   },
+   {
+    "h": "动态传送带任务",
+    "d": "在真实世界动态传送带任务中，仅更新VLA于世界模型预测上，宏平均成功率从55.91%提升至63.17%，所有任务级别均获得正向提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) policies map language instructions and visual observations directly to robot actions, enabling a wide range of manipulation tasks. Yet their high inference latency remains a major obstacle to real-time control, as generating one action chunk can take on the order of 100 ms. Under synchronous execution, the robot remains idle during this interval, causing motion to stop and restart at every replanning step. Recent real-time VLA systems therefore use asynchronous inference, generating the next chunk while the current one is still being executed.",

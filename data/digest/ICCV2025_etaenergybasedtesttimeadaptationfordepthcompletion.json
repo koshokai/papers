@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度完成",
-  "core": "ETA 在无监督情况下适应测试时间深度完成模型的方法",
-  "gain": "在MAE和RMSE上比基线方法提高5.36%和1.97%",
+  "task": "深度补全",
+  "core": "ETA在测试时通过能量模型评估深度预测的似然性，利用对抗扰动探索数据空间，并基于局部高能量区域对模型权重进行更新，使预测结果更适应目标域",
+  "gain": "在VKITTI-FOG上，ETA比ProxyTTA在MAE上降低5.36%，RMSE降低1.97%",
   "kind": "新方法"
  },
  "about": {
@@ -79,35 +79,47 @@
  },
  "aid": "2508.05989",
  "story": {
-  "task": "深度完成",
-  "what": "ETA 在无监督情况下适应测试时间深度完成模型的方法",
-  "claim": "作者认为深度完成模型在目标域中的性能可以通过适应来提升",
-  "prior": "深度完成模型通常在理想条件下（光照充足、信噪比高）训练，而在目标条件下（光照不足、信噪比低）产生错误的密集深度图",
-  "gap": "深度完成模型在目标条件下的性能不佳，因为存在分布偏移",
+  "task": "深度补全",
+  "what": "ETA在测试时通过能量模型评估深度预测的似然性，利用对抗扰动探索数据空间，并基于局部高能量区域对模型权重进行更新，使预测结果更适应目标域",
+  "claim": "作者认为深度预测的错误源于分布偏移，而非模型结构缺陷，真正需要的是对预测置信度的显式建模与动态调整",
+  "prior": "前人采用端到端训练或基于域适应的监督方法，如ProxyTTA和TEA，在测试时需多次遍历数据且依赖真实标签",
+  "gap": "传统方法依赖真实标签和多轮数据遍历，难以满足实时场景下无标签、单批次测试的需求；且未有效识别和定位预测中的错误区域",
   "kind": "新方法",
-  "hook": "无监督测试时间适应提升深度完成模型性能",
+  "hook": "用能量定位错误，实时修正预测",
   "how": [
    {
-    "h": "训练",
-    "d": "深度完成模型在理想条件下训练，生成密集深度图"
+    "h": "构建能量模型",
+    "d": "在源域训练一个能量模型，输入为深度预测，输出为表示其属于源分布可能性的标量，用于量化预测的置信度"
    },
    {
-    "h": "测试时间适应",
-    "d": "通过最小化预测中的能量来适应模型，以减轻分布偏移"
+    "h": "引入对抗扰动",
+    "d": "通过添加对抗性扰动探索输入空间，缓解缺乏目标域真实数据训练能量模型的问题，增强模型对分布偏移的鲁棒性"
    },
    {
-    "h": "能量模型",
-    "d": "利用能量模型量化预测的似然性，用于目标分布"
+    "h": "局部能量检测",
+    "d": "采用基于图像块的策略，检测深度图中能量值高的区域，识别出最可能出错的局部区域"
+   },
+   {
+    "h": "权重更新",
+    "d": "针对高能量区域，动态调整模型参数，使预测分布向目标域更接近，从而缓解协变量偏移"
    }
   ],
   "proof": [
    {
     "h": "VKITTI-FOG",
-    "d": "在MAE和RMSE上比基线方法提高5.36%和1.97%"
+    "d": "在VKITTI-FOG上，ETA比ProxyTTA在MAE上降低5.36%，RMSE降低1.97%，说明其在复杂光照下更稳定"
+   },
+   {
+    "h": "nuScenes",
+    "d": "在nuScenes上，ETA在MAE和RMSE上分别优于ProxyTTA 5.36%和1.97%，且优于TEA达24.9%和19.0%，证明其在动态场景中更有效"
+   },
+   {
+    "h": "NYUv2",
+    "d": "在NYUv2上，ETA在室内场景下平均提升10.23%，显著优于现有方法，表明其对遮挡和纹理缺失更鲁棒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing the 3-dimensional (3D) environment is essential for spatial tasks such as autonomous driving, physical AI agents, and extended reality. Many of these tasks rely on sensor platforms equipped with visual (e.g., camera) and range (e.g., LiDAR or radar) sensors. These sensors are complementary in that: Cameras capture RGB images with (dense) irradiance at each pixel, but 3D reconstruction from visual data is ill-posed due to the loss of a dimension in perspective projection. Range sensors measure coordinates or point clouds of the 3D environment or scene; likewise these point clouds can be estimated from images via Structure-from-Motion (SfM) or Visual Inertial Odometry (VIO). But in both cases, the point clouds tend to be sparse. Depth completion is the multimodal 3D reconstruction task of estimating a dense depth map from an RGB image and its synchronized sparse point cloud, often projected onto the image plane as a sparse depth map.",

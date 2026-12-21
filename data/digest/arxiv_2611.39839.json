@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单帧目标无关激光雷达-摄像头校准",
-  "core": "新的不同iable局部相关性方法SoftCorr",
-  "gain": "在KITTI数据集上，SoftCorr收敛于365个校准中，而之前的最佳方法为238个",
+  "task": "LiDAR-Camera 校准",
+  "core": "SoftCorr 方法通过连续累积每个点的六个充分统计量，构建可微的局部相关场，将原本粗糙的分块相关目标转化为可优化的连续函数",
+  "gain": "在KITTI数据集上，SoftCorr收敛365/400个校准，优于前人方法的238个",
   "kind": "新方法"
  },
  "about": {
@@ -70,39 +70,43 @@
  },
  "aid": "2611.39839",
  "story": {
-  "task": "单帧目标无关激光雷达-摄像头校准",
-  "what": "新的不同iable局部相关性方法SoftCorr",
-  "claim": "作者认为单帧目标无关校准问题可以通过局部相关性解决",
-  "prior": "传统方法需要目标、重建场景和训练数据集",
-  "gap": "传统方法在图像分割边界处的局部相关性计算粗糙，导致优化失败",
+  "task": "LiDAR-Camera 校准",
+  "what": "SoftCorr 方法通过连续累积每个点的六个充分统计量，构建可微的局部相关场，将原本粗糙的分块相关目标转化为可优化的连续函数",
+  "claim": "作者认为局部相关性的粗糙性源于评估位置的分块划分，而非统计量本身",
+  "prior": "前人通过在图像块内分块计算点对之间的相关性，导致目标函数在姿态跨越块边时剧烈跳跃，需搜索而非优化",
+  "gap": "分块评估导致目标函数不连续、不可微，优化过程不稳定；本文通过连续累积统计量解决了该问题，使校准变为可下降的优化问题",
   "kind": "新方法",
-  "hook": "不同步的局部相关性可以被不同步的累积统计量和可分离核解决",
+  "hook": "粗糙源于分块，可微才是关键",
   "how": [
    {
-    "h": "分割",
-    "d": "使用图像分割技术将图像划分为多个区域"
+    "h": "统计累积",
+    "d": "对每个LiDAR点，提取其在图像中投影位置的六个充分统计量（如均值、方差等），通过双线性插值在像素间平滑分布，形成连续的统计场"
    },
    {
-    "h": "累积统计量",
-    "d": "通过六项统计量累积每个点的局部相关性"
+    "h": "核加权池化",
+    "d": "使用可分离核对每个像素的统计量进行加权聚合，使每个像素获得一个可估计的贡献值，确保目标函数在姿态空间中几乎处处可微"
    },
    {
-    "h": "不同步",
-    "d": "使用可分离核将统计量在像素上累积"
+    "h": "构建相关场",
+    "d": "将所有像素的统计贡献组合成一个连续的局部相关场，该场在姿态空间中具有可微性，支持梯度下降优化"
    }
   ],
   "proof": [
    {
     "h": "KITTI",
-    "d": "在KITTI数据集上，SoftCorr收敛于365个校准中，而之前的最佳方法为238个"
+    "d": "在KITTI数据集上，SoftCorr收敛365/400个校准，优于前人方法的238个，且在起始姿态较差（22.33度）时仍达到310个，说明优化稳定性更强"
    },
    {
-    "h": "基准",
-    "d": "在四个基准上，SoftCorr收敛于310个校准，而之前的最佳方法为121个"
+    "h": "MoGe-2",
+    "d": "在MoGe-2基准上，SoftCorr优于基线，且其优化过程在不同序列中表现一致，表明方法具有鲁棒性"
+   },
+   {
+    "h": "深度网络固定",
+    "d": "当深度网络固定时，方法的性能优势主要来自目标函数本身的可微性，而非深度预测，说明其核心贡献在优化路径设计"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Every LiDAR–camera fusion pipeline rests on the extrinsic between the two sensors, as does any task that fits itself to the projected sweep at test time, such as test-time adaptation for depth completion. That extrinsic drifts, so it must be recoverable in the field, from whatever the two sensors happen to see. Target-based procedures need a prepared scene, and learned regressors are fitted to one dataset’s recorded extrinsic. The targetless statistical-similarity line avoids both. It began with mutual information between LiDAR reflectivity and image intensity; its modern form adds a geometric signal, a monocular network whose dense depth prediction the projected sweep must agree with. One image and one sweep suffice, with no scene model and no labels.",

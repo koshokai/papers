@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "心脏 cine MRI 降质分析",
-  "core": "量化框架，用于分析控制下的 k 空间采样如何影响冻结视频联合嵌入预测架构 (V-JEPA 2.1) 的学习时空表示",
-  "gain": "在 10 倍加速时，SSIM 达到 0.579，显著高于零填充重建（ p≤0.03，未校正）",
+  "task": "心肌磁共振成像降质敏感性分析",
+  "core": "通过控制k空间采样率变化，量化了冻结的V-JEPA 2.1编码器在潜空间中的位移变化，将采样缺失比例与全局潜空间位移建立关联",
+  "gain": "",
   "kind": "分析研究"
  },
  "about": {
@@ -103,39 +103,47 @@
  ],
  "aid": "2612.23060",
  "story": {
-  "task": "心脏 cine MRI 降质分析",
-  "what": "量化框架，用于分析控制下的 k 空间采样如何影响冻结视频联合嵌入预测架构 (V-JEPA 2.1) 的学习时空表示",
-  "claim": "作者认为，物理测量降质会传播到冻结的时空表示中",
-  "prior": "前人通常使用 k 空间采样来加速心脏 cine MRI，但会导致伪影和空间细节丢失",
-  "gap": "前人通常忽略降质如何影响学习的时空表示，而本研究量化了这种影响",
+  "task": "心肌磁共振成像降质敏感性分析",
+  "what": "通过控制k空间采样率变化，量化了冻结的V-JEPA 2.1编码器在潜空间中的位移变化，将采样缺失比例与全局潜空间位移建立关联",
+  "claim": "作者认为物理测量降质在潜空间中会引发可预测的系统性位移，而非随机噪声",
+  "prior": "前人通过图像重建或后处理方法应对欠采样，如零填充或基于深度学习的重建，但未系统分析降质对学习表示的传播机制",
+  "gap": "前人未建立降质与潜空间变化之间的定量关系，也未揭示冻结表示中是否保留了降质信息，本文通过潜空间位移建模填补了这一空白",
   "kind": "分析研究",
-  "hook": "",
+  "hook": "降质引发潜空间可预测位移",
   "how": [
    {
-    "h": "采样",
-    "d": "使用 53 个完全采样的短轴心脏 cine MRI 系列，来自开放访问的 OCMR 数据集，采集于 0.55T、1.5T 和 3T"
+    "h": "构建降质场景",
+    "d": "在OCMR数据集中，对不同加速因子和磁场强度下的完全采样序列施加可控k空间欠采样，形成系统性降质输入"
    },
    {
-    "h": "分析",
-    "d": "开发了一个定量框架，用于量化 k 空间测量丢失与全局潜在空间位移之间的关系，以及它们与 PSNR、SSIM 和 NMSE 的关联"
+    "h": "计算潜空间位移",
+    "d": "利用轻量级Vision Transformer解码器，从冻结的V-JEPA 2.1编码器输出中提取潜空间表示，量化其与完整图像之间的全局位移"
    },
    {
-    "h": "",
-    "d": "使用 L-MAE 减少了 10 倍加速时的 PSNR 误差（置信区间 -0.03 到 0.17），但未改善 SSIM 或对数 NMSE"
+    "h": "建立幂律模型",
+    "d": "提出Latent Degradation Scaling Model (LDSM)，将k空间采样缺失比例与全局潜空间位移建立经验幂律关系，验证其在不同采样掩码和磁场下的稳定性"
+   },
+   {
+    "h": "空间误差分析",
+    "d": "通过局部重建误差与全局位移对比，区分潜空间对整体降质的敏感性与局部重建错误的定位差异"
    }
   ],
   "proof": [
    {
     "h": "OCMR",
-    "d": "在 10 倍加速时，SSIM 达到 0.579，显著高于零填充重建（ p≤0.03，未校正），这是唯一一个图像解码超越零填充重建的设置"
+    "d": "潜空间位移与PSNR、SSIM和NMSE呈一致趋势，且在不同采样掩码、时间上下文和磁场强度下均保持稳定，说明位移响应具有系统性"
    },
    {
-    "h": "SSIM",
-    "d": "解码器实验表明，在完全采样条件下存在重建精度上限"
+    "h": "OCMR",
+    "d": "LDSM模型在不同加速因子下拟合良好，其幂律关系在所有采样条件下均成立，表明降质传播具有可预测规律"
+   },
+   {
+    "h": "OCMR",
+    "d": "线性探针显示错误信息仍可被提取，但图像域特征在结构恢复上表现更优，说明潜空间虽保留信息，但重建能力有限"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Cardiac cine magnetic resonance imaging (MRI) records the beating heart over the cardiac cycle and is a reference standard for assessing cardiac structure and function. Because a cine is built from data collected over several heartbeats, acquisitions are long and easily corrupted by cardiac and respiratory motion. Using an acceleration factor R, MRI can be accelerated by undersampling k -space, keeping roughly 1/R of the phase-encoding lines at the cost of aliasing and loss of detail."

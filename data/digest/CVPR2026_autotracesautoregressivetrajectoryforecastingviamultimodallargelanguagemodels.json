@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "机器人轨迹预测",
-  "core": "AutoTraces 将视觉、语言和轨迹数据融合的模型，用于预测人类环境中机器人轨迹",
-  "gain": "在T=8和T=10时，L2误差分别为1.502和1.772，优于LLaVa-Video的1.697和2.141",
+  "core": "AutoTraces将物理 waypoints 表示为离散 token，通过轻量级编码器-解码器架构融入大语言模型空间，实现对复杂人类行为的自回归轨迹生成",
+  "gain": "在 T=8 时 L2 错误为 1.502m，优于 LLaVa-Video 的 1.697m",
   "kind": "新方法"
  },
  "about": {
@@ -75,34 +75,46 @@
  "aid": "2603.07989",
  "story": {
   "task": "机器人轨迹预测",
-  "what": "AutoTraces 将视觉、语言和轨迹数据融合的模型，用于预测人类环境中机器人轨迹",
-  "claim": "作者认为，通过整合视觉和语言信息，可以更准确地预测人类环境中的机器人轨迹",
-  "prior": "传统方法依赖于文本表示，缺乏对人类行为的推理能力",
-  "gap": "现有方法仅依赖于文本数据，无法处理复杂的物理轨迹数据",
+  "what": "AutoTraces将物理 waypoints 表示为离散 token，通过轻量级编码器-解码器架构融入大语言模型空间，实现对复杂人类行为的自回归轨迹生成",
+  "claim": "作者认为，人类行为的长期时空依赖性无法通过固定长度的轨迹序列建模来充分捕捉，必须借助语言模型的推理能力来理解动态交互",
+  "prior": "前人如 ViNT、NoMad、CityWalker 使用可学习的 Transformer 解码器结合场景想象或策略扩散，预测固定长度的轨迹序列",
+  "gap": "现有方法因缺乏人类级推理，仅依赖端到端学习，导致专家演示多样性不足，难以在开放场景中实现良好泛化",
   "kind": "新方法",
-  "hook": "通过语言模型整合视觉和轨迹数据，实现精准预测",
+  "hook": "用语言模型推理预测轨迹，长程更准",
   "how": [
    {
-    "h": "编码",
-    "d": "将物理点作为离散标记，通过轻量级编码器-解码器架构整合到语言模型空间"
+    "h": "轨迹编码",
+    "d": "将物理坐标点表示为 <point> 类型离散 token，通过轻量级编码器将其嵌入 LLM 向量空间，保留位置与顺序信息"
    },
    {
-    "h": "解码",
-    "d": "利用多模态语言模型推断时空关系，从视觉观察和轨迹数据中消除手动注释依赖"
+    "h": "多模态输入",
+    "d": "在每个时间步接收 RGB 视觉观测、当前位置和目标位置，作为条件输入生成未来轨迹点序列"
    },
    {
-    "h": "训练",
-    "d": "采用两阶段训练策略，实现长时序预测，同时具备跨场景泛化能力"
+    "h": "链式思维生成",
+    "d": "利用多模态大语言模型自动推理视觉与轨迹间的时空关系，生成中间推理步骤，替代人工标注过程"
+   },
+   {
+    "h": "自回归生成",
+    "d": "基于前序轨迹点和环境信息，解码器逐点生成后续轨迹点，维持 LLM 原生的自回归生成机制"
    }
   ],
   "proof": [
    {
     "h": "GoStanford",
-    "d": "在T=8和T=10时，L2误差分别为1.502和1.772，优于LLaVa-Video的1.697和2.141"
+    "d": "在 T=8 时 L2 错误为 1.502m，优于 LLaVa-Video 的 1.697m；在 T=10 时 L2 错误为 1.772m，优于 2.141m"
+   },
+   {
+    "h": "RECON",
+    "d": "在 T=8 和 T=10 时分别降低 L2 错误 30.0% 和 32.6%，表明在室外场景中具有更强的泛化能力"
+   },
+   {
+    "h": "短程预测",
+    "d": "在 T=5 时 L2 和 L1 错误分别为 0.674m 和 0.856m，优于 GNM 的 0.855m 和 0.934m，验证了整体精度优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Forecasting socially compliant trajectories in human-populated environments remains a fundamental challenge for autonomous systems. As mobile robotic platforms are increasingly deployed across campuses, shopping malls, and other public areas, predicting trajectories that adhere to social norms while ensuring safety has become critically important. While deep reinforcement learning (DRL) has dominated prior motion planning research, its reliance on trial-and-error learning presents practical limitations for deployment. The recent emergence of large-scale human-teleoperated datasets has established “Imitation Learning” as a promising paradigm for socially compliant trajectory forecasting.",

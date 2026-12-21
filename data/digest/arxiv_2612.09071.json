@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多智能体强化学习",
-  "core": "新的方法WMRG，用于解决多智能体协同机器人运输中的控制问题",
-  "gain": "在相同环境交互预算下，WMRG比软actor-critic方法提高约11%的平均回报，使用75%更少的预测过渡",
+  "task": "多智能体协作运输",
+  "core": "世界模型预测团队响应，基于模型与批评者回报差值修正控制指令，通过个体梯度一致性加权调整策略",
+  "gain": "在相同环境交互预算下，Ungated WMRG 比 SAC–SVG 基线提升约11%的平均回报，且预测过渡数减少75%",
   "kind": "新方法"
  },
  "about": {
@@ -69,39 +69,47 @@
  },
  "aid": "2612.09071",
  "story": {
-  "task": "多智能体强化学习",
-  "what": "新的方法WMRG，用于解决多智能体协同机器人运输中的控制问题",
-  "claim": "作者认为前人未能有效解决多智能体协同控制中的学习信号冲突问题",
-  "prior": "前人通常通过学习环境交互来调整控制命令，但未能解决团队间梯度一致性问题，导致个体机器人学习信号冲突",
-  "gap": "前人的方法未能有效处理团队梯度一致性问题，导致个体机器人学习信号冲突，影响协同控制效果",
+  "task": "多智能体协作运输",
+  "what": "世界模型预测团队响应，基于模型与批评者回报差值修正控制指令，通过个体梯度一致性加权调整策略",
+  "claim": "作者认为团队层面的梯度一致并不能反映个体间的冲突，真正的学习信号应来自个体状态选择对控制指令的差异化影响",
+  "prior": "前人使用可微世界模型结合随机价值梯度进行策略优化，通过短预测与批评者回报结合指导动作更新",
+  "gap": "团队级梯度一致掩盖了个体机器人之间的动作冲突，导致学习信号不准确，无法有效解决耦合控制中的局部矛盾",
   "kind": "新方法",
-  "hook": "通过残差模型指导，解决多智能体协同控制中的学习信号冲突问题",
+  "hook": "团队一致≠个体一致",
   "how": [
    {
-    "h": "残差模型指导",
-    "d": "通过短预测团队响应来学习控制命令的修正"
+    "h": "残差指令生成",
+    "d": "每个机器人基于本地观测生成残差控制命令，其值受状态约束，与基础控制器结合后经安全滤波器处理"
    },
    {
-    "h": "梯度检查",
-    "d": "分别检查每个机器人梯度的一致性"
+    "h": "模型预测响应",
+    "d": "世界模型对团队整体动作进行短周期预测，输出团队在给定指令下的未来状态与动作序列"
    },
    {
-    "h": "权重调整",
-    "d": "根据方向一致性及预测不确定性调整修正权重"
+    "h": "回报差值修正",
+    "d": "计算模型预测回报与批评者评估回报的差值，作为残差项加入策略优化目标函数"
+   },
+   {
+    "h": "个体梯度加权",
+    "d": "根据每个机器人动作方向的一致性与预测不确定性，对修正项按方向和置信度进行加权，确保个体学习信号明确"
    }
   ],
   "proof": [
    {
-    "h": "模拟运输",
-    "d": "在相同环境交互预算下，WMRG比软actor-critic方法提高约11%的平均回报，使用75%更少的预测过渡"
+    "h": "Equal-budget transport",
+    "d": "在相同环境交互预算下，Ungated WMRG 比 SAC–SVG 基线提升约11%的平均回报，且预测过渡数减少75%"
    },
    {
-    "h": "过滤实验",
-    "d": "过滤后的修正方向改变，说明状态选择影响政策更新"
+    "h": "Fall/drop rate",
+    "d": "相比基线，落体率下降7.5个百分点，说明稳定性显著改善"
+   },
+   {
+    "h": "Later-policy contribution",
+    "d": "后期策略贡献的范数超过当前动作贡献，最大达2.49，表明模型修正中长期策略调整占主导"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Humanoid teams can share loads that are difficult for one robot to handle, but each robot’s motion changes the support and clearance available to its partners, making payload transport a coupled control problem. In a confined passage, the team must coordinate speed and heading, while maintaining balance and contact through the turn. Hierarchical human–humanoid systems connect task interpretation to learned coordination, then realize those decisions through whole-body control, making the execution interface central to collaborative transport.",

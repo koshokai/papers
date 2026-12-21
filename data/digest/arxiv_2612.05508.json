@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "StreamViT-Prune (SVP) 在视频理解任务中，通过在ViT内部进行因果性标记修剪，减少冗余视觉编码",
-  "gain": "在10%标记预算下，视觉GFLOPs减少23.5%，ViT编码延迟减少18.4%",
-  "kind": "分析研究"
+  "task": "视频流视觉编码优化",
+  "core": "StreamViT-Prune 通过注意力重要性与时间新颖性评分，在ViT内部对当前帧的token进行因果性剪枝，将冗余token逐步移除，最终输出符合LLM输入预算的视觉token序列",
+  "gain": "在10% token预算下，视觉GFLOPs减少23.5%，ViT编码延迟降低18.4%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce StreamViT-Prune (SVP), a training-free framework that performs causal token pruning inside the ViT."
@@ -74,39 +74,43 @@
  },
  "aid": "2612.05508",
  "story": {
-  "task": "视频理解",
-  "what": "StreamViT-Prune (SVP) 在视频理解任务中，通过在ViT内部进行因果性标记修剪，减少冗余视觉编码",
-  "claim": "作者认为，通过修剪当前帧的标记，可以显著减少视频理解的计算成本",
-  "prior": "现有方法通常通过重复编码每个帧来处理视频理解，但忽略了帧间的冗余性",
-  "gap": "前人方法在处理冗余帧时，可能会丢失当前帧的视觉信息，导致后续层的计算错误",
-  "kind": "分析研究",
-  "hook": "通过修剪当前帧标记，显著减少视频理解的计算成本",
+  "task": "视频流视觉编码优化",
+  "what": "StreamViT-Prune 通过注意力重要性与时间新颖性评分，在ViT内部对当前帧的token进行因果性剪枝，将冗余token逐步移除，最终输出符合LLM输入预算的视觉token序列",
+  "claim": "作者认为，视觉编码中的冗余并非来自历史帧的重复，而是当前帧内部的冗余，因此仅需基于当前帧与先前帧的因果关系判断token重要性即可有效压缩",
+  "prior": "StreamingAssistant通过剪枝LLM上下文减少推理开销，FluxMem在层级内存中合并token，STC通过复用历史帧特征加速ViT计算，但复用特征可能因内容变化导致表示失准",
+  "gap": "前人方法要么不改变ViT每帧计算量，要么复用历史特征时忽略当前帧内容变化，导致剪枝后特征失真，无法真实反映当前视觉内容",
+  "kind": "新方法",
+  "hook": "剪枝不靠复用，靠当前帧重要性",
   "how": [
    {
-    "h": "注意力重要性评分",
-    "d": "根据当前帧的注意力重要性评分，保留最高分的标记"
+    "h": "评分阶段",
+    "d": "对当前帧的每个patch token，基于其在当前帧中注意力权重和与最近帧的视觉差异计算重要性得分，仅保留高分token作为候选"
    },
    {
-    "h": "时间新颖性评分",
-    "d": "根据时间新颖性评分，保留当前帧或相对于最近帧新颖的标记"
+    "h": "分层剪枝",
+    "d": "在选定的ViT层中，按预算递减顺序逐步缩小token序列长度，每层保留得分最高的token，形成逐步压缩的中间序列"
    },
    {
-    "h": "池化",
-    "d": "在多模态投影后，使用空间感知加权池化，减少候选标记数量"
+    "h": "空间加权池化",
+    "d": "在多模态投影后，通过空间感知加权池化对候选token进行融合，确保保留关键区域的视觉信息，同时满足最终LLM的token预算"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-OneVision-7B",
-    "d": "在10%标记预算下，视觉GFLOPs减少23.5%，ViT编码延迟减少18.4%"
+    "d": "在10% token预算下，视觉GFLOPs减少23.5%，ViT编码延迟降低18.4%，证明剪枝显著降低计算开销且保持高效推理"
    },
    {
     "h": "Streaming Avg.",
-    "d": "在30%和20%保留率下，SVP在Streaming Avg.上领先STC 2.3和3.0点"
+    "d": "在30%、20%、10%保留率下，SVP比STC分别领先2.3、3.0、4.0个点，说明其剪枝策略更准确捕捉当前帧内容变化"
+   },
+   {
+    "h": "Offline Avg.",
+    "d": "在30%和20%保留率下，SVP超越未压缩基准，表明去除冗余token不会损害长视频问答的视觉信息质量"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (Video-LLMs) have demonstrated increasingly strong video understanding capabilities by connecting visual encoders with large language models. Streaming Video-LLMs extend this paradigm online, answering queries using only the video observed so far. In this online setting, a Vision Transformer (ViT) converts each incoming frame into a sequence of patch tokens and processes the full sequence through every encoder layer. Because this computation is repeated for every frame, visual encoding accounts for a substantial share of the cost of streaming inference. Much of this cost, however, is spent on redundant content, as streaming videos exhibit both spatial and temporal redundancy, with many patches within a frame carrying limited semantic information and adjacent frames often looking similar. Processing every patch token through the full ViT is therefore unnecessary, and shortening the sequence inside the encoder lowers per-frame encoding cost.",

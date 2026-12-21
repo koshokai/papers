@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "立体匹配",
-  "core": "Pip-Stereo，消除迭代优化立体匹配方法的部署瓶颈",
-  "gain": "在SceneFlow上，PipStereo比第二好的方法高出13.5%",
-  "kind": "分析研究"
+  "core": "Pip-Stereo通过渐进迭代剪枝策略，将冗余的迭代更新步骤去除，将递归计算压缩为近单次推理；并提出协同单目先验迁移框架，在无需专用单目编码器的情况下隐式嵌入深度先验",
+  "gain": "在SceneFlow上比第二优方法准确率提升13.5%，证明剪枝后仍保持高精度，且优于现有实时方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "First, we introduce a progressive iteration pruning strategy that suppresses redundant update steps, effectively collapsing the recursive computation into a near-single-pass inference."
@@ -91,38 +91,42 @@
  "aid": "2602.20496",
  "story": {
   "task": "立体匹配",
-  "what": "Pip-Stereo，消除迭代优化立体匹配方法的部署瓶颈",
-  "claim": "作者认为迭代优化并非提升精度的必要条件",
-  "prior": "传统方法依赖于RNN进行迭代优化，导致部署困难",
-  "gap": "迭代优化方法在边缘部署时计算量大，耗时长",
-  "kind": "分析研究",
-  "hook": "消除迭代优化部署瓶颈，实现高效立体匹配",
+  "what": "Pip-Stereo通过渐进迭代剪枝策略，将冗余的迭代更新步骤去除，将递归计算压缩为近单次推理；并提出协同单目先验迁移框架，在无需专用单目编码器的情况下隐式嵌入深度先验",
+  "claim": "作者认为迭代优化中的空间稀疏性和时间冗余性是导致计算负担过重的根本原因，而非迭代本身不可或缺",
+  "prior": "前人采用迭代优化方法如MonSter、DEFOM-Stereo、IGEV、CREStereo和Raft-Stereo，依赖RNN进行状态更新以提升精度，但这些方法在边缘设备部署中因RNN计算开销大而难以应用",
+  "gap": "现有方法在保证精度的同时仍依赖高成本的RNN迭代结构，且缺乏对迭代过程冗余性的分析，导致推理效率低下，无法满足边缘实时性需求",
+  "kind": "新方法",
+  "hook": "迭代可剪，精度不降",
   "how": [
    {
-    "h": "深度先验转移",
-    "d": "引入协作学习框架，利用预训练的单目深度估计器解决不明确区域的歧义，减少迭代次数"
+    "h": "单目先验迁移",
+    "d": "利用预训练的单目深度估计器提供的丰富先验信息，对立体匹配中模糊区域进行语义引导，实现无额外编码器的深度先验隐式嵌入"
    },
    {
-    "h": "迭代步骤剪枝",
-    "d": "提出渐进迭代剪枝策略，抑制冗余更新步骤，将递归计算压缩为近似单步推理"
+    "h": "渐进迭代剪枝",
+    "d": "在训练阶段逐步减少迭代次数，通过分析各步更新的空间稀疏性，保留关键更新步骤，最终将迭代次数从32压缩至1，实现推理过程的单次通过"
    },
    {
-    "h": "FlashGRU",
-    "d": "开发FlashGRU硬件感知的RNN操作，实现7.28倍速度提升，76.6%内存峰值减少和80.9%全局内存请求减少"
+    "h": "FlashGRU设计",
+    "d": "设计硬件感知的GRU操作符，结合结构化稀疏性和I/O意识设计，降低内存访问频次和峰值内存占用，提升高分辨率下的运行效率"
    }
   ],
   "proof": [
    {
     "h": "SceneFlow",
-    "d": "在SceneFlow上，PipStereo比第二好的方法高出13.5%"
+    "d": "在SceneFlow上比第二优方法准确率提升13.5%，证明剪枝后仍保持高精度，且优于现有实时方法"
    },
    {
     "h": "ETH3D",
-    "d": "在ETH3D上，PipStereo显著提高：Bad-1（Noc）降低73.4%，Bad-1（All）降低54.1%，RMSE（Noc）降低34.4%"
+    "d": "Bad-1 (Noc)降低73.4%，Bad-1 (All)降低54.1%，RMSE (Noc)降低34.4%，说明在复杂场景下精度依然领先"
+   },
+   {
+    "h": "Jetson Orin NX",
+    "d": "在NVIDIA Jetson Orin NX上处理320x640帧仅需75ms，达到实时性能，且精度与大型迭代模型相当"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Stereo matching, a cornerstone of computational vision since the dawn of binocular perception, remains pivotal in reconstructing the three dimensional fabric of the world from dual perspectives, its enduring relevance echoing through decades of practical robotic or autonomous driving deployment.",

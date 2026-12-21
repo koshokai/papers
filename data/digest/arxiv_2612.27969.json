@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "地形分类",
-  "core": "利用全景图生成技术，填补单摄像头机器人前方视角的地形信息",
-  "gain": "宏观F1从44.2%提升到49.6%，提升5.4个百分点",
-  "kind": "分析研究"
+  "task": "单相机移动机器人全景地形分类",
+  "core": "基于前视图像和LiDAR扫描，使用LiDAR条件扩散模型生成360°全景图，保留前视真实像素，并仅在LiDAR测得地面点处进行语义分割与特征采样",
+  "gain": "在测试子集上，对侧向区域的F1从57.8提升至67.7（人行道）和51.4提升至63.6（道路）",
+  "kind": "新方法"
  },
  "about": {
   "en": "Terrain-aware mobile robots need the ground class on all sides, yet many carry only one front camera and a 360∘ light detection and ranging (LiDAR) sensor, so ground color and texture are observed only ahead."
@@ -74,43 +74,47 @@
  },
  "aid": "2612.27969",
  "story": {
-  "task": "地形分类",
-  "what": "利用全景图生成技术，填补单摄像头机器人前方视角的地形信息",
-  "claim": "作者认为生成的全景图能有效补充单摄像头机器人前方视角的地形信息",
-  "prior": "前人通常仅依赖单摄像头前方视角来判断地形，而忽略了LiDAR传感器提供的额外信息",
-  "gap": "前人方法仅利用前方视角的图像信息，无法全面判断地形类别",
-  "kind": "分析研究",
-  "hook": "单摄像头机器人也能全面判断地形类别",
+  "task": "单相机移动机器人全景地形分类",
+  "what": "基于前视图像和LiDAR扫描，使用LiDAR条件扩散模型生成360°全景图，保留前视真实像素，并仅在LiDAR测得地面点处进行语义分割与特征采样",
+  "claim": "作者认为，即使没有直接观测，通过LiDAR条件生成的图像在地面点处提供的语义信息，也能有效补充缺失的环境感知，而不引入额外的空间测量",
+  "prior": "前人依赖仅前视相机观测，无法获取侧向地面信息，通常通过传感器融合或简单插值估计地形，如基于LiDAR的几何建模或静态地图匹配",
+  "gap": "前人方法因缺乏侧向视觉信息导致对非前视区域的地形判断不足，且生成内容可能引入虚假结构，本工作通过限制生成图像的使用范围和采样位置，避免了无效信息干扰",
+  "kind": "新方法",
+  "hook": "生成图像不观测，却补全了侧向地形感知",
   "how": [
    {
-    "h": "全景生成",
-    "d": "使用LiDAR扫描和当前RGB图像生成360度全景图，保持前方像素不变"
+    "h": "输入预处理",
+    "d": "输入当前前视RGB图像I_F和LiDAR扫描L，通过IMU陀螺仪对扫描进行时间对齐，剔除中位返回时间超过85ms的异常点"
    },
    {
-    "h": "分割",
-    "d": "冻结分割模型对全景图进行分割，仅在LiDAR测量的地面点处采样类别概率"
+    "h": "地面点提取",
+    "d": "在机器人坐标系中，基于RANSAC对当前LiDAR点云进行1米柱体上的平面拟合，保留距离平面±0.12米内的点作为地面点，并剔除距离机器人体小于1米或大于30米的点"
    },
    {
-    "h": "融合",
-    "d": "融合生成的类别概率、LiDAR几何信息、鸟瞰视图特征和前方视角语义特征"
+    "h": "生成与采样",
+    "d": "使用LiDAR条件扩散模型生成360°全景图，保持前视真实像素；对生成图像进行分割，仅在LiDAR测得的地面点位置采样类别概率，并聚合到1米网格中"
+   },
+   {
+    "h": "特征融合",
+    "d": "将采样得到的类别概率与LiDAR几何特征、鸟瞰视角特征及前视语义信息输入梯度提升分类器进行融合决策"
    }
   ],
   "proof": [
    {
-    "h": "开发集",
-    "d": "宏观F1从44.2%提升到49.6%，提升5.4个百分点"
+    "h": "ShanghaiTech",
+    "d": "在测试子集上，对侧向区域的F1从57.8提升至67.7（人行道）和51.4提升至63.6（道路），宏观F1从44.2提升至49.6，说明生成内容显著增强了非前视区域的分类准确率"
    },
    {
-    "h": "测试集1",
-    "d": "F1从57.8%提升到66.5%，提升8.7个百分点"
+    "h": "ShanghaiTech",
+    "d": "人类判断估计的非前视区域准确率从67.3%提升至76.2%，表明生成语义信息在真实场景中更接近人类感知"
    },
    {
-    "h": "测试集2",
-    "d": "F1从58.1%提升到66.1%，提升8.0个百分点"
+    "h": "ShanghaiTech",
+    "d": "相比传感器编码方法，本方法在三个测试集上均提升7.9至10.3点，说明生成内容对地形判断有显著增益"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Mobile robots now operate on sidewalks among pedestrians, and they must judge on every side whether the ground lies in their operating zone and how much traction it offers. A sidewalk robot must avoid entering the road when it turns or reverses, and reported dry-surface friction coefficients of grass and dirt are about half those of concrete or asphalt, which changes the safe speed and stopping distance. Stair-climbing robots with compliant pedal wheels and wheel-legged robots that use arm motion for launch acceleration likewise depend on the traction of the surface they move onto.",

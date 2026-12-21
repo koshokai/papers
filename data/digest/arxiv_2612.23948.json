@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型压缩",
-  "core": "Ebb方法，将事件作为预算单位，解决帧间预算分配问题",
-  "gain": "53.7的总体得分，比NovaCov高出1.0点，比StreamingTOM高出1.4点",
-  "kind": "分析研究"
+  "task": "视频流视觉token压缩",
+  "core": "Ebb以事件为单位分配预算，帧间竞争共享token，通过事件残差选择和可回滚尾部实现动态token分配，将每帧的token数量从固定输入变为结果输出",
+  "gain": "在OVO-Bench上达到53.7分，比NovaCov和StreamingTOM分别高1.0和1.4点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that this per-frame budget assumption misallocates tokens: under a feature-coverage measure of conditional token demand, frames that receive more tokens than they need and frames that receive fewer frequently coexist within the same event."
@@ -78,43 +78,43 @@
  },
  "aid": "2612.23948",
  "story": {
-  "task": "视觉语言模型压缩",
-  "what": "Ebb方法，将事件作为预算单位，解决帧间预算分配问题",
-  "claim": "作者认为事件是预算、完成和内存的单位",
-  "prior": "现有方法按帧预算分配视觉令牌，未考虑事件内帧的需求",
-  "gap": "按帧预算分配导致事件内存在需求过剩和不足的帧，冲突于流式处理",
-  "kind": "分析研究",
-  "hook": "事件是预算单位，解决帧间预算分配问题",
+  "task": "视频流视觉token压缩",
+  "what": "Ebb以事件为单位分配预算，帧间竞争共享token，通过事件残差选择和可回滚尾部实现动态token分配，将每帧的token数量从固定输入变为结果输出",
+  "claim": "作者认为视频流中帧的token需求依赖于事件内已有信息，而非帧到达时的独立决策，真正的瓶颈是将事件视为独立单元的预算分配假设",
+  "prior": "现有方法在帧到达时设定固定token预算，如NovaCov和StreamingTOM采用每帧50个token的固定阈值，基于帧间差异或边际收益进行选择",
+  "gap": "前人假设每帧token预算固定，导致部分帧token过剩、部分不足共存，实际中事件内帧的token需求动态变化，造成资源浪费和响应延迟",
+  "kind": "新方法",
+  "hook": "事件为单位，而非帧",
   "how": [
    {
-    "h": "事件分组",
-    "d": "连续帧分组为事件，事件边界由在线边界检测器确定"
+    "h": "事件边界检测",
+    "d": "通过在线边界检测器将连续帧划分为有明确因果关系的事件，确保事件内帧的上下文一致性"
    },
    {
-    "h": "预算分配",
-    "d": "事件内共享预算，先构建全局令牌，再从所有帧中选择细粒度令牌"
+    "h": "事件残差选择",
+    "d": "在每个事件中，先构建全局token总结场景，再从所有帧中联合选择细粒度token，使各帧token数量由事件整体决定而非独立设定"
    },
    {
-    "h": "完成事件",
-    "d": "完成事件后压缩、预填充并提交到历史记录"
+    "h": "可回滚尾部维护",
+    "d": "保留未完成事件的可回滚尾部，确保在问题到来时模型能即时响应，无需等待所有帧最终处理完成"
    }
   ],
   "proof": [
    {
     "h": "OVO-Bench",
-    "d": "53.7的总体得分，比NovaCov高出1.0点，比StreamingTOM高出1.4点"
+    "d": "在OVO-Bench上达到53.7分，比NovaCov和StreamingTOM分别高1.0和1.4点，尤其在Clues Reveal Responding任务上提升显著"
    },
    {
     "h": "StreamingBench",
-    "d": "69.8的总体得分，比NovaCov高出1.4点，比StreamingTOM高出2.3点"
+    "d": "在StreamingBench上达到69.8分，领先最强方法1.4点，且在Forward active responding任务中表现突出"
    },
    {
     "h": "EgoSchema",
-    "d": "62.1的得分，比NovaCov高出0.7点，比ReKV高出52.9点"
+    "d": "结合ReKV检索，在EgoSchema上达到62.1分，优于NovaCov的61.4分，证明其在复杂场景理解中具备更强能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Streaming video understanding asks a video large language model (Video-LLM) to follow a video as it unfolds and to answer questions at any moment. Every frame adds hundreds of visual tokens: at 0.5 fps and 196 tokens per frame, one hour of video yields about 350K tokens, and the prefill cost and the KV cache grow with the stream. Training-free methods therefore compress visual tokens causally and without the question before they reach the language model. They have steadily improved which tokens to keep, from scoring tokens by saliency or inter-frame difference to selecting sets by their marginal gain and adaptively dropping tokens that resemble the previous frame.",

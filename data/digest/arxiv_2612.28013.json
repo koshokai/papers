@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视频问答",
-  "core": "StreamDelta系统通过检测像素级变化，仅更新受影响的ViT区域并仅在全帧多模态位置添加变化的tokens，从而减少冗余工作",
-  "gain": "视频通过率提高3.2倍，准确率不变，四个基准中与第五个基准误差在1.5%以内",
-  "kind": "分析研究"
+  "task": "流视频LLM计算优化",
+  "core": "StreamDelta检测帧间像素变化，仅重新计算变化区域的视觉编码，并只追加变化的视觉token到语言模型，使每帧计算成本与实际视觉变化成正比",
+  "gain": "在监控视频上，平均吞吐量提升3.18×，145/148视频至少提升2×，静止场景下提升至3.32×",
+  "kind": "新方法"
  },
  "about": {
   "en": "Token dropping and feature caching remove part of this work, but both still pay a fixed amount of computation for every frame."
@@ -87,39 +87,47 @@
  },
  "aid": "2612.28013",
  "story": {
-  "task": "视频问答",
-  "what": "StreamDelta系统通过检测像素级变化，仅更新受影响的ViT区域并仅在全帧多模态位置添加变化的tokens，从而减少冗余工作",
-  "claim": "作者认为StreamDelta显著降低了视频问答LMM的计算成本",
-  "prior": "现有方法如Differential Token Drop (DTD)和ViT特征缓存仅减少部分冗余工作，但固定成本不变",
-  "gap": "现有方法无法有效减少随着场景变安静而累积的变化，StreamDelta通过像素级检测解决了这一问题",
-  "kind": "分析研究",
-  "hook": "仅计算变化，大幅提高实时视频流处理能力",
+  "task": "流视频LLM计算优化",
+  "what": "StreamDelta检测帧间像素变化，仅重新计算变化区域的视觉编码，并只追加变化的视觉token到语言模型，使每帧计算成本与实际视觉变化成正比",
+  "claim": "作者认为视频流中大部分内容是重复的，真正需要计算的是像素层面的变化，而非整个帧的重编码",
+  "prior": "TimeChat-Online使用差分token丢弃（DTD）丢弃相似帧的token，ViT特征缓存复用相似特征空间的编码，但两者仍对每帧固定计算，无法随场景静止程度下降而减少开销",
+  "gap": "前人方法在静态或低变化场景中仍执行完整帧编码，导致计算冗余；StreamDelta通过像素级变化检测，实现了计算开销随视觉变化动态调整",
+  "kind": "新方法",
+  "hook": "变化才计算，静止不浪费",
   "how": [
    {
-    "h": "检测",
-    "d": "使用像素空间检测器找出变化区域"
+    "h": "检测变化区域",
+    "d": "在像素空间中比较当前帧与自身参考帧，识别出像素值发生改变的区域，作为需要重新编码的候选区域"
    },
    {
-    "h": "编码",
-    "d": "仅重新计算变化区域的ViT，使用缓存的键值对"
+    "h": "增量视觉编码",
+    "d": "仅对检测到的变化区域进行ViT编码，使用缓存的键值对作为初始状态，避免重复计算完整帧的视觉特征"
    },
    {
-    "h": "模型",
-    "d": "仅在全帧位置添加变化的tokens"
+    "h": "追加变化token",
+    "d": "将变化区域对应的视觉token以完整帧的多模态位置追加到语言模型的输入中，而非全帧预填充"
+   },
+   {
+    "h": "惰性padding处理",
+    "d": "由于追加的token长度可变，通过在Gated DeltaNet的递归结构中使padding无影响，实现CUDA图中变量长度追加的批处理和重用"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-4B",
-    "d": "视频通过率提高3.2倍，准确率不变，四个基准中与第五个基准误差在1.5%以内"
+    "h": "surveillance",
+    "d": "在监控视频上，平均吞吐量提升3.18×，145/148视频至少提升2×，静止场景下提升至3.32×，动态场景下降至1.90×，说明变化程度直接影响性能增益"
    },
    {
-    "h": "H100",
-    "d": "单H100 GPU可支持64实时流，而26个流则需要两个H100，性能提升显著"
+    "h": "screen_rec",
+    "d": "屏幕录制场景提升2.29×，接近理论上限，表明低变化场景中优化效果显著"
+   },
+   {
+    "h": "qwen3.5-4b",
+    "d": "在Qwen3.5-4B模型上，吞吐量提升3.2×，H100可服务64条实时流而非26条，准确率在五项基准中保持不变或仅偏差1.5%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video LLMs are increasingly deployed as always-on assistants that watch security cameras, hospital monitors, a user’s screen, or a robot’s work cell, and answer questions about what happened at any moment. Streaming video LLMs serve this setting by ingesting the video incrementally. Each one-second clip, which we call a tube, is encoded by the vision transformer (ViT), and its visual tokens are prefilled into the KV cache of the language model, so that a question can be answered from the cached state without reprocessing the past.",

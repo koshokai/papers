@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "事件光流",
-  "core": "UltimateFlow，利用冻结的RGB光流网络作为事件光流估计的输入",
-  "gain": "验证表明，引导流在门控像素上的估计优于事件流，误差从0.510减少到0.484",
+  "task": "事件光流估计",
+  "core": "UltimateFlow 使用冻结的RGB光流网络作为密集输入，而非输出融合，通过门控机制将可靠区域的初始估计传递给事件基础的递归估计器，从而提升光流精度",
+  "gain": "在DSEC-Flow上，密集引导使EPE从0.759降至0.636，优于输出级融合（0.662）",
   "kind": "新方法"
  },
  "about": {
@@ -95,35 +95,43 @@
  },
  "aid": "2611.36861",
  "story": {
-  "task": "事件光流",
-  "what": "UltimateFlow，利用冻结的RGB光流网络作为事件光流估计的输入",
-  "claim": "作者认为提出一种新的光流估计方法，无需额外标签即可改进事件光流估计",
-  "prior": "传统方法是通过融合事件流和帧流来估计光流",
-  "gap": "传统方法融合帧流和事件流时，帧流的估计需要额外的标签，且融合后的性能提升有限",
+  "task": "事件光流估计",
+  "what": "UltimateFlow 使用冻结的RGB光流网络作为密集输入，而非输出融合，通过门控机制将可靠区域的初始估计传递给事件基础的递归估计器，从而提升光流精度",
+  "claim": "作者认为帧信息不应仅在输出端混合，而应作为密集输入引导事件光流估计器的初始状态，以突破静态区域和纹理缺失下的性能瓶颈",
+  "prior": "前人通过输出级融合将帧光流与事件光流混合，共享统一权重，但无法在边界区域或纹理缺失区域有效利用帧信息",
+  "gap": "输出级融合受限于全局权重分配，无法感知像素级可靠性，导致在静态或无纹理区域性能下降；帧信息未被充分融入事件估计过程，限制了整体精度",
   "kind": "新方法",
-  "hook": "",
+  "hook": "帧不融合，而引导",
   "how": [
    {
-    "h": "引导",
-    "d": "利用冻结的RGB光流网络作为事件流估计的输入，通过门控机制，仅在引导一致的像素上融合"
+    "h": "初始化引导",
+    "d": "使用冻结的RGB光流网络生成初始光流场，其前向-后向一致性用于构建门控信号，仅在自洽区域作为可靠输入传递给事件估计器"
    },
    {
-    "h": "引导估计",
-    "d": "基于事件深度基础模型的递归事件流估计，利用引导流进行初始化，并在引导可靠的地方进行递归细化"
+    "h": "门控机制",
+    "d": "基于帧光流的前向-后向残差构建门控信号，当残差小于阈值时，允许事件估计器接收帧引导的初始光流，否则忽略该区域输入"
    },
    {
-    "h": "验证",
-    "d": "验证表明，引导流在门控像素上的估计优于事件流，且递归估计比引导估计更优"
+    "h": "递归优化",
+    "d": "事件基础的递归估计器以门控后的初始光流为起点，进行多轮迭代优化，逐步细化光流估计，尤其在动态边界区域提升一致性"
    }
   ],
   "proof": [
    {
     "h": "DSEC-Flow",
-    "d": "验证表明，引导流在门控像素上的估计优于事件流，误差从0.510减少到0.484"
+    "d": "在DSEC-Flow上，密集引导使EPE从0.759降至0.636，优于输出级融合（0.662），且在门控区域显著降低误差，验证了初始化引导的有效性"
+   },
+   {
+    "h": "DSEC-Flow",
+    "d": "帧引导在门控像素上误差（0.484）优于事件单独估计（0.510），但直接替换为事件估计反而劣化至0.520，说明初始化引导具有不可替代性"
+   },
+   {
+    "h": "DSEC-Flow",
+    "d": "最优输出规则无法逼近像素级最优选择（0.487 vs 0.388），表明全局权重无法匹配局部最优，验证了帧输入对局部精度的提升作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Optical flow, the apparent motion of every pixel between two instants, is a basic building block of visual odometry, autonomous driving and robot control. Frame cameras struggle in exactly the conditions these applications face. Fast motion blurs the image, a limited dynamic range saturates dark and bright regions, and a fixed frame rate trades bandwidth against latency. Event cameras avoid these limits. Instead of capturing images at regular intervals, each pixel reports brightness changes asynchronously, with microsecond resolution, a dynamic range above 120 dB and no motion blur, making them ideal for fast, low-light robotics applications.",

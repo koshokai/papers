@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D-VLM压缩",
-  "core": "Q3DPress将压缩单位从视觉令牌转变为查询感知的物理证据",
-  "gain": "在10%保留率下，Q3DPress保留了95.4%的原始性能，比最强基线高出5.7个百分点",
+  "task": "3D-VLM视觉压缩",
+  "core": "Q3DPress将压缩单元从单个视觉token转变为查询感知的物理证据，在第一阶段通过查询感知分组选择和锚定融合构建物理证据组，在第二阶段基于查询必要性和3D距离去除组间冗余",
+  "gain": "在10% token保留下，保持95.4%原始性能，比最强基线高5.7个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,39 @@
  },
  "aid": "2612.18487",
  "story": {
-  "task": "3D-VLM压缩",
-  "what": "Q3DPress将压缩单位从视觉令牌转变为查询感知的物理证据",
-  "claim": "作者认为3D场景理解中的查询相关性被忽视",
-  "prior": "现有方法主要依赖几何和视觉相似性，但往往忽略查询在不同视图中的相关性",
-  "gap": "现有方法将物理证据融合为单一证据令牌，而忽略了不同视图中的互补信息",
+  "task": "3D-VLM视觉压缩",
+  "what": "Q3DPress将压缩单元从单个视觉token转变为查询感知的物理证据，在第一阶段通过查询感知分组选择和锚定融合构建物理证据组，在第二阶段基于查询必要性和3D距离去除组间冗余",
+  "claim": "作者认为真正的瓶颈是忽略查询对物理空间区域的需求，而非单纯依赖几何或视觉相似性",
+  "prior": "现有方法如FastV、VisionZip基于2D特征空间进行压缩，缺乏对3D世界空间对应关系的建模；近期3D感知方法使用体素邻近性和视觉相似性，但无法区分不同查询所需的物理区域",
+  "gap": "前人方法将查询无关的视觉相似性或几何邻近性作为压缩依据，导致不同查询对同一场景的表示相同，忽略了查询具体依赖的物理区域差异",
   "kind": "新方法",
-  "hook": "从令牌到物理证据：查询感知的3D视觉压缩",
+  "hook": "压缩单位从token到物理区域",
   "how": [
    {
-    "h": "QGS",
-    "d": "联合评估空间对齐的跨视图观察组，使用闭形式组剔除分数评估跨视图观察组的必要性，然后将每个保留的组合并为一个锚定证据令牌"
+    "h": "QGS分组",
+    "d": "将空间对齐的多视角观测组织成物理证据组，利用闭式组移除得分评估各组对查询的条件必要性，仅保留对查询有贡献的组"
    },
    {
-    "h": "AGF",
-    "d": "将每个保留的组合并为一个锚定证据令牌，避免了重复解码评分组的必要性"
+    "h": "AGF融合",
+    "d": "在每个被选中的组内，融合互补的多视角观测，生成一个以关键观测为锚点的证据token，保留局部区域的多视角信息"
    },
    {
-    "h": "SRP",
-    "d": "通过结合查询感知的必要性和3D结构来减少跨组冗余，同时保留空间上不同的实例"
+    "h": "SRP剪枝",
+    "d": "在组间层面，结合查询必要性、语义相似性和3D距离，移除冗余组，确保空间上独立的实例被保留"
    }
   ],
   "proof": [
    {
-    "h": "Scan2Cap CIDEr",
-    "d": "在10%保留率下，Q3DPress保留了95.4%的原始性能，比最强基线高出5.7个百分点"
+    "h": "Video-3D-LLM",
+    "d": "在10% token保留下，保持95.4%原始性能，比最强基线高5.7个百分点，说明查询感知压缩有效保留了关键物理区域信息"
    },
    {
-    "h": "Multi3DRefer",
-    "d": "随着令牌预算减少，Q3DPress在10%保留率下保留了89.5%的原始性能，比最强基线高出8.7个百分点"
+    "h": "Scan2Cap CIDEr",
+    "d": "性能提升在低token预算下尤为显著，表明方法在生成任务中更精准地保留了查询相关的物理证据"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-view 3D vision-language models (3D-VLMs) extend multimodal reasoning from individual images to spatially grounded scene understanding, supporting tasks such as 3D object grounding and embodied reasoning. Recent systems ground multi-view visual tokens in a shared 3D space using explicit geometric inputs or internal reconstruction. However, their inference cost grows rapidly with scene coverage because additional views produce longer visual-token sequences. In general 32-frame setting, each input contains 6,272 visual content tokens before compression. Efficiently reducing these tokens without discarding query-relevant spatial information is therefore an important challenge.",

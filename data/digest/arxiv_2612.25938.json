@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "视觉语言模型推理优化",
-  "core": "评估方法，区分错误检测和修复预测，比较方法与随机分辨率混合效果",
+  "task": "视觉语言模型分辨率自适应",
+  "core": "引入误差检测与修复可预测性分离的评估框架，比较不同低分辨率信号在判断是否需要更高分辨率时的性能，发现仅检测错误即可在部分场景下实现成本优化",
   "gain": "",
   "kind": "分析研究"
  },
@@ -62,35 +62,43 @@
  },
  "aid": "2612.25938",
  "story": {
-  "task": "视觉语言模型推理优化",
-  "what": "评估方法，区分错误检测和修复预测，比较方法与随机分辨率混合效果",
-  "claim": "作者认为视觉语言模型的低分辨率信号只能检测错误答案，无法预测需要更多像素的修复",
-  "prior": "低分辨率信号仅能识别错误答案，无法预测更高分辨率修复哪些答案",
-  "gap": "视觉语言模型的低分辨率信号无法准确预测需要更多像素的修复答案",
+  "task": "视觉语言模型分辨率自适应",
+  "what": "引入误差检测与修复可预测性分离的评估框架，比较不同低分辨率信号在判断是否需要更高分辨率时的性能，发现仅检测错误即可在部分场景下实现成本优化",
+  "claim": "作者认为，只有错误的答案才可能通过增加像素得到改善，因此仅能识别错误而非预测修复需求的信号，其价值仅体现在错误率较低的场景中",
+  "prior": "前人使用模型置信度、隐藏状态、外部路由器或策略请求作为信号，判断何时需要提升图像分辨率",
+  "gap": "前人方法依赖低分辨率信号预测修复效果，但实际中这些信号难以区分哪些错误能被更高分辨率修复，导致方法看似有效实则缺乏可迁移性",
   "kind": "分析研究",
-  "hook": "视觉语言模型的低分辨率信号无法准确预测需要更多像素的修复答案",
+  "hook": "错误检测即可实现成本优化",
   "how": [
    {
-    "h": "错误检测",
-    "d": "使用低分辨率信号检测错误答案"
+    "h": "构建误差检测框架",
+    "d": "设计基于置信度的两阶段推理流程，将低置信度问题提升至高分辨率处理，与随机分辨率混合进行成本等价比较"
    },
    {
-    "h": "修复预测",
-    "d": "使用高分辨率信号预测修复哪些答案"
+    "h": "分离错误检测与修复预测",
+    "d": "在评估中独立测试信号对错误识别能力与对修复可实现性的预测能力，避免混淆二者"
+   },
+   {
+    "h": "引入上采样验证",
+    "d": "将低分辨率图像上采样至高分辨率，验证是否能恢复高分辨率答案，从而判断修复是否真正需要额外像素"
    }
   ],
   "proof": [
    {
     "h": "TextVQA",
-    "d": "低分辨率信号在TextVQA上检测错误答案的效果很好，但预测修复答案的效果很弱"
+    "d": "置信度信号在错误识别上表现良好，但对修复可预测性预测弱，且在低错误率场景下优于随机混合，说明仅检测错误即可提升性能"
+   },
+   {
+    "h": "ChartQA",
+    "d": "置信度在错误识别上有效，但在修复预测上表现有限，且在错误率低于临界值时能击败随机混合，表明其在特定条件下具备成本优势"
    },
    {
     "h": "DocVQA",
-    "d": "低分辨率信号在DocVQA上检测错误答案的效果很好，但预测修复答案的效果很弱"
+    "d": "置信度在错误识别上表现稳定，修复预测能力弱，且在错误率较低时可实现成本优化，验证了错误检测的实用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Processing images at high resolution improves vision-language models (VLMs) on fine-grained queries, but sharply increases visual token count and inference cost. In practice, low-resolution inputs already suffice for many questions. On TextVQA, raising resolution improves the score on only 13% to 23% of questions across the four VLMs we evaluate. To reduce this cost, adaptive resolution methods allocate extra pixels selectively, using an external router before generation, confidence or hidden-state gates, or reinforcement learning (RL) policies that request sharper views while answering. All of these approaches assume that low-resolution cues can reveal when extra pixels will improve the answer.",

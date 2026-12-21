@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "分析长序列RGB图像中重叠区域对重建质量影响的方法",
-  "gain": "ATE从25.81m降至20.98m，减少18.7%",
+  "task": "长RGB序列中的块对齐分析",
+  "core": "BIRD方法将重叠区域按位置分解，聚合边界位置的方向残差，仅从内部位置估计位移幅度，生成统一的Sim(3)校正",
+  "gain": "ATE从25.81降至20.98米，降低18.7%，表明内部位置对位移估计的可靠性提升显著",
   "kind": "分析研究"
  },
  "about": {
@@ -53,43 +53,47 @@
  ],
  "aid": "2612.10353",
  "story": {
-  "task": "3D重建",
-  "what": "分析长序列RGB图像中重叠区域对重建质量影响的方法",
-  "claim": "作者认为重叠区域位置对重建质量有系统性影响",
-  "prior": "现有方法通过选择或加权可靠对应点或偏好平衡上下文的重叠区域来改善对齐",
-  "gap": "现有方法未定量分析不同重叠位置对齐如何影响整体对齐",
+  "task": "长RGB序列中的块对齐分析",
+  "what": "BIRD方法将重叠区域按位置分解，聚合边界位置的方向残差，仅从内部位置估计位移幅度，生成统一的Sim(3)校正",
+  "claim": "作者认为重叠位置对齐的残差方向在全局中具有持续信息性，而位移幅度的可靠估计集中于内部位置",
+  "prior": "现有方法通过加权匹配点、选择稳定重叠区域或使用上下文平衡的中心区域来提升对齐鲁棒性",
+  "gap": "前人未系统量化不同重叠位置对全局对齐的贡献，忽略了位置依赖的残差结构和幅度分布差异",
   "kind": "分析研究",
-  "hook": "重叠区域位置影响长序列3D重建质量",
+  "hook": "内部位置更可靠，边界方向仍有效",
   "how": [
    {
-    "h": "分解",
-    "d": "将重叠区域分解为边界和内部分对齐方向"
+    "h": "分解重叠位置",
+    "d": "将重叠区域划分为边界位置集合S_dir和内部位置集合S_mag，分别用于方向和幅度估计"
    },
    {
-    "h": "聚合",
-    "d": "聚合边界和内部分对齐方向"
+    "h": "聚合方向残差",
+    "d": "对每个重叠位置的单位归一化残差进行分量中位数聚合，得到代表性的平移和旋转方向"
    },
    {
-    "h": "估计",
-    "d": "仅从内部分估计重叠区域的幅度"
+    "h": "估计幅度值",
+    "d": "仅从内部位置集合中提取位移幅度，利用其在重叠区域中更稳定的几何一致性进行估计"
+   },
+   {
+    "h": "合成Sim(3)校正",
+    "d": "将方向聚合结果与幅度估计融合，生成统一的Sim(3)变换用于全局对齐优化"
    }
   ],
   "proof": [
    {
     "h": "KITTI",
-    "d": "ATE从25.81m降至20.98m，减少18.7%"
+    "d": "ATE从25.81降至20.98米，降低18.7%，表明内部位置对位移估计的可靠性提升显著"
    },
    {
     "h": "Waymo",
-    "d": "ATE从1.69m降至1.48m，减少12.4%"
+    "d": "ATE从1.69降至1.48米，降低12.4%，验证了残差方向在边界与内部的互补性"
    },
    {
-    "h": "虚拟KITTI 2",
-    "d": "ATE从1.444m降至0.984m，减少31.9%"
+    "h": "vKITTI 2",
+    "d": "ATE从1.444降至0.984米，降低31.9%，说明内部位置的幅度估计在复杂场景中更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Estimating dense 3D geometry and camera trajectories from image sequences is a fundamental problem in computer vision, with applications in autonomous driving, robotics, and augmented reality. While traditional SfM and SLAM pipelines rely on feature matching and iterative geometric optimization, recent feed-forward 3D reconstruction models directly predict camera parameters and dense 3D geometry from uncalibrated images. However, scaling such multi-view models to long sequences remains challenging, as their memory and computational costs grow rapidly with the number of input frames.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉动作预测",
-  "core": "HorizonPrune框架，解决视觉动作预测中视觉令牌选择问题",
-  "gain": "在LIBERO上，HorizonPrune增加5.44ms的修剪开销，但减少LLM和控制延迟40.90ms",
-  "kind": "分析研究"
+  "task": "视觉-语言-动作模型中的视觉令牌剪枝",
+  "core": "HorizonPrune 引入了基于未来步骤覆盖的视觉令牌剪枝框架，结合未来动作覆盖选择与视觉证据维护，在固定预算下平衡全局重要性与各步视觉相关性",
+  "gain": "平均成功率达到97.5%，比OpenVLA-OFT和SpecPrune-VLA高0.9和1.4个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this gap, we introduce HorizonPrune, a training-free, horizon-resolved visual token pruning framework combining future-step coverage selection with visual evidence maintenance."
@@ -78,39 +78,43 @@
  },
  "aid": "2612.21026",
  "story": {
-  "task": "视觉动作预测",
-  "what": "HorizonPrune框架，解决视觉动作预测中视觉令牌选择问题",
-  "claim": "作者认为视觉令牌选择应考虑未来动作步骤的相关性",
-  "prior": "现有方法通常基于全局或聚合相关性选择视觉令牌，忽视了单个未来步骤的重要性",
-  "gap": "视觉相关性在相邻步骤间高度相似，但随着步长增加变得不那么相似，全局排名可能错过一些步骤特定的高相关令牌",
-  "kind": "分析研究",
-  "hook": "基于未来步骤的视觉令牌选择",
+  "task": "视觉-语言-动作模型中的视觉令牌剪枝",
+  "what": "HorizonPrune 引入了基于未来步骤覆盖的视觉令牌剪枝框架，结合未来动作覆盖选择与视觉证据维护，在固定预算下平衡全局重要性与各步视觉相关性",
+  "claim": "作者认为视觉相关性在临近步骤间高度相似，随步距增长而减弱，全局排名会遗漏特定步骤中高相关性令牌",
+  "prior": "现有方法要么采用视觉显著性等无动作信息的剪枝（行动无关剪枝），要么引入动作相关性但未在共享令牌预算下平衡各未来步骤的覆盖",
+  "gap": "前人方法基于全局相关性选择令牌，忽略了每个未来动作步骤特有的高相关性视觉证据，导致部分关键步骤的视觉信息缺失",
+  "kind": "新方法",
+  "hook": "临近步骤视觉相似，远步骤则不同",
   "how": [
    {
-    "h": "FAC",
-    "d": "选择全局重要核心令牌，贪婪地选择补充令牌以减少步骤间覆盖缺陷，固定预算下"
+    "h": "FAC选择",
+    "d": "在选定的诊断层估计各未来步骤的视觉相关性，根据未来动作覆盖需求动态决定后续剪枝阶段的令牌保留，确保每个步骤都有足够视觉支持"
    },
    {
-    "h": "RGCR",
-    "d": "通过风险触发的密集关键帧传播缓解提前候选丢失，使早期修剪在稳定低风险时期成为可能"
+    "h": "RGCR刷新",
+    "d": "在风险触发时通过密集关键帧传播缓解候选令牌过早丢失，使在低风险阶段可提前剪枝，提升剪枝过程的稳定性"
    },
    {
-    "h": "CFER",
-    "d": "匹配历史补偿证据到当前帧令牌，暂时保护匹配候选以支持FAC重新验证"
+    "h": "CFER验证",
+    "d": "将历史补偿证据与当前帧令牌进行匹配，临时保护匹配的候选令牌，供FAC在重新验证时使用，增强跨帧信息一致性"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在LIBERO上，HorizonPrune增加5.44ms的修剪开销，但减少LLM和控制延迟40.90ms"
+    "d": "平均成功率达到97.5%，比OpenVLA-OFT和SpecPrune-VLA高0.9和1.4个百分点，说明在复杂任务中保留了更完整的视觉证据"
    },
    {
-    "h": "LIBERO和SimplerEnv",
-    "d": "在LIBERO和SimplerEnv上，HorizonPrune提高平均成功率为1.47x和1.45x，分别减少Transformer骨干FLOPs至未修剪模型的30%"
+    "h": "SimplerEnv",
+    "d": "平均成功率达到72.9%，优于未剪枝模型和SpecPrune-VLA，表明在简化环境中也有效维持了关键步骤的视觉相关性"
+   },
+   {
+    "h": "FLOPs",
+    "d": "Transformer主干FLOPs降至未剪枝模型的30%，证明剪枝在降低计算开销的同时未牺牲任务性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models map visual observations and language instructions to robot actions, supporting general-purpose robotic manipulation. Action-chunk VLAs predict multiple future actions in a single inference, reducing repeated model calls. However, processing dense visual tokens in the multimodal Transformer backbones remains computationally expensive during closed-loop control. Visual token pruning offers a way to reduce this cost while preserving action-relevant information.",

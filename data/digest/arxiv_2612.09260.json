@@ -45,51 +45,55 @@
   "cap_zh": "方法概述。(a) 从一张图像 s 和共享噪声 z，世界模型生成打击和控制视频。读取 q 检查游戏内存 (RAM)，给出 D，R (式 2) 与游戏的进行比较。(b) 上手训练打击朝游戏的后果方向移动，控制朝无方向移动，锚定在后果区域外的释放模型。SF2 通过最后一个去噪步骤传递奖励梯度到 LoRA；Pong 和 SF3 在自己的去噪损失中重新绘制后果。"
  },
  "gist": {
-  "task": "游戏动作后果测量",
-  "core": "Upshot 通过比较模型生成的视频与游戏实际记录的后果，来测量和修复游戏世界模型中的后果差距",
-  "gain": "模型的球响应与游戏的实际响应相差48%，证明了方法的有效性",
+  "task": "测量和修复动作后果",
+  "core": "Upshot 通过对比模型输出与游戏记录的变量变化，量化动作对对手状态的影响，并基于游戏自身记录训练模型修正后果偏差",
+  "gain": "Upshot使响应与游戏记录的伤害差异缩小至9%，而监督微调为18%，且在持视频中对手健康值未变化",
   "kind": "分析研究"
  },
  "gv": 1,
  "aid": "2612.09260",
  "story": {
-  "task": "游戏动作后果测量",
-  "what": "Upshot 通过比较模型生成的视频与游戏实际记录的后果，来测量和修复游戏世界模型中的后果差距",
-  "claim": "作者认为，游戏世界模型在产生动作后果时存在显著差距，而当前评估方法未能捕捉到这一差距",
-  "prior": "前人通常通过比较模型生成的视频与游戏实际记录的后果来评估模型性能",
-  "gap": "前人评估方法未能捕捉到模型在动作执行时产生的后果与游戏实际记录的后果之间的差距",
+  "task": "测量和修复动作后果",
+  "what": "Upshot 通过对比模型输出与游戏记录的变量变化，量化动作对对手状态的影响，并基于游戏自身记录训练模型修正后果偏差",
+  "claim": "作者认为动作后果的正确性应由游戏自身记录的数值变化来定义，而非仅依赖视觉是否出现交互",
+  "prior": "现有评估依赖帧级相似性或视觉合理性判断，如Qwen3.6-27B误判70%的SF2拳击视频中有健康下降，Claude Fable 5.1虽能识别画面，却仍通过了50%的低伤害视频",
+  "gap": "前人评估忽视了动作后果在数值上的真实变化，导致模型即使视觉上看似合理，仍可能严重偏离游戏实际记录的后果幅度",
   "kind": "分析研究",
-  "hook": "通过游戏本身来衡量模型性能，修复动作后果差距",
+  "hook": "后果由游戏记录定义，而非视觉判断",
   "how": [
    {
-    "h": "控制流",
-    "d": "共享噪声流，确保模型生成的视频与游戏实际记录的噪声一致"
+    "h": "构建动作流",
+    "d": "从同一图像和共享采样噪声中生成打击流与控制流，分别模拟动作输入和无动作输入场景"
    },
    {
-    "h": "后果流",
-    "d": "将模型生成的视频与游戏实际记录的后果进行比较，确保模型在动作执行时产生的后果与游戏实际记录的后果一致"
+    "h": "提取状态变化",
+    "d": "通过读出对手状态变化，与游戏内存中记录的同一动作下的实际变化进行对比，得到动作后果的偏差"
    },
    {
-    "h": "量化流",
-    "d": "将后果差距量化为游戏实际记录的单位，使不同游戏的后果差距统一衡量"
+    "h": "归一化单位",
+    "d": "将模型输出的后果变化统一表达为游戏自身记录的单位，使不同游戏间的后果可比"
+   },
+   {
+    "h": "锚定图像",
+    "d": "在训练中保持图像整体与发布模型一致，避免因训练导致外观漂移"
    }
   ],
   "proof": [
    {
     "h": "Street Fighter II",
-    "d": "模型在释放版本中处理了大约五分之一的伤害，与游戏实际记录的伤害量一致"
+    "d": "Upshot使响应与游戏记录的伤害差异缩小至9%，而监督微调为18%，且在持视频中对手健康值未变化"
    },
    {
     "h": "Street Fighter III",
-    "d": "模型在释放版本中处理了大约一半的伤害，与游戏实际记录的伤害量一致"
+    "d": "Upshot将动作后果与游戏记录的偏差控制在9%以内，显著优于监督微调方法"
    },
    {
     "h": "Pong",
-    "d": "模型的球响应与游戏的实际响应相差48%，证明了方法的有效性"
+    "d": "Upshot使球的响应误差从48%降至接近游戏真实值，且所有返回视频中对手健康值无误判"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Action-conditioned world models generate game video from a player’s inputs, and agents can learn to play inside them. Such an agent learns the value of an action from what the model draws, so the model must draw the action’s consequences correctly. In a game, an input has consequences for other characters, and the game states them exactly. For instance, in the Street Fighter II (SF2) game, when Ryu’s punch lands, Guile’s health bar drops by the amount the game deducts; when Ryu walks forward without punching, Guile’s bar stays where it is. In, the released model draws a clean punch from a start where the punch lands in the game, and Guile’s bar does not move.",

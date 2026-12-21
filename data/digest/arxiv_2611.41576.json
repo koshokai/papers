@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "场景理解",
-  "core": "GenMTL 框架，将预训练视频生成器转化为多任务密集预测的通用基础",
-  "gain": "在所有任务中均获得最佳性能，与 SAK 相比，人类部分分割提高 3.60 mIoU，边界检测提高 2.83 odsF 点",
+  "task": "多任务密集预测",
+  "core": "GenMTL框架共享预训练视频生成器，为每个任务添加轻量级低秩适配器和专用预测头，通过特征-潜变量融合生成多样化密集输出",
+  "gain": "在人体部分分割上比SAK提升3.60 mIoU，在边界检测上提升2.83 odsF，说明任务特定结构对几何细节更敏感",
   "kind": "新方法"
  },
  "about": {
@@ -74,31 +74,43 @@
  },
  "aid": "2611.41576",
  "story": {
-  "task": "场景理解",
-  "what": "GenMTL 框架，将预训练视频生成器转化为多任务密集预测的通用基础",
-  "claim": "作者认为预训练视频生成器可以用于多任务场景理解",
-  "prior": "Vision Banana 将任务输出表示为 RGB 图像，GenCeption 将预训练视频生成器适应为一种广泛的视觉任务模型",
-  "gap": "前人通常将生成器的生成背板和合成输出空间共享，但 GenMTL 引入了任务特定的预测头来联合使用共享预训练视频生成器的内部变换特征和预测潜在",
+  "task": "多任务密集预测",
+  "what": "GenMTL框架共享预训练视频生成器，为每个任务添加轻量级低秩适配器和专用预测头，通过特征-潜变量融合生成多样化密集输出",
+  "claim": "作者认为任务输出不应被强制纳入共享生成空间，真正的灵活性来自任务特定头对生成器内部特征与潜变量的独立融合",
+  "prior": "Vision Banana和GenCeption将任务输出视为RGB图像，共享生成器的合成空间，将语义分割、深度等任务统一为重建问题",
+  "gap": "前人方法强制所有任务共享生成空间，导致任务间耦合严重，无法灵活适配不同任务需求，GenMTL通过解耦任务输出空间解决了这一问题",
   "kind": "新方法",
-  "hook": "预训练视频生成器可转化为多任务场景理解的通用基础",
+  "hook": "无需共享生成空间，特征与潜变量可独立适配",
   "how": [
    {
-    "h": "适应",
-    "d": "通过任务路由 DiT 适应，学习任务特定适配器、融合模块和预测头"
+    "h": "任务路由适配",
+    "d": "采用LoRA对共享的冻结视频生成器进行任务路由适配，每个任务独立学习其专属的低秩适配器，避免跨任务干扰"
    },
    {
-    "h": "融合",
-    "d": "通过特征–潜在融合结合预投影变换特征和预测潜在，保留预训练合成变换作为直接任务预测的一部分"
+    "h": "特征-潜变量融合",
+    "d": "在任务路由的DiT模块中，将预投影Transformer特征与预测的潜变量进行融合，保留原始生成器的合成变换作为直接预测路径"
+   },
+   {
+    "h": "任务专用预测头",
+    "d": "每个任务配备独立的预测头，将融合后的表示映射到对应任务的密集输出，通过任务标注直接训练，实现端到端优化"
    }
   ],
   "proof": [
    {
     "h": "NYUD-v2",
-    "d": "在所有任务中均获得最佳性能，与 SAK 相比，人类部分分割提高 3.60 mIoU，边界检测提高 2.83 odsF 点"
+    "d": "在人体部分分割上比SAK提升3.60 mIoU，在边界检测上提升2.83 odsF，说明任务特定结构对几何细节更敏感"
+   },
+   {
+    "h": "PASCAL-Context",
+    "d": "在语义分割和显著性检测上分别达到84.56 mIoU和85.21 maxF，优于现有方法，表明融合机制有效提升整体性能"
+   },
+   {
+    "h": "Cityscapes",
+    "d": "深度RMSE降低11.55%，表面法向误差减少6.28%，在几何预测任务中表现显著优于前人方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Rapid advances in image and video generation have made generative pretraining a promising foundation for visual perception. Vision Banana represents task outputs as RGB images, enabling a pretrained image generator to support semantic and geometric tasks. GenCeption adapts a pretrained video generator into an instruction-conditioned, feed-forward perception model for a broad range of vision tasks. These advances motivate a closer examination of how representations learned for video generation should be used for multi-task dense prediction."

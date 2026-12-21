@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像编辑",
-  "core": "AnyBokeh 是一种物理引导的框架，用于处理任意焦点和光圈设置下的单张图像的 bokeh 编辑",
+  "task": "any-to-any bokeh",
+  "core": "AnyBokeh 估计源图像的带符号圈差混淆图和视差图，通过建模圈差混淆与视差差的线性关系提取源特定光学指纹，并将其转移到目标对焦和光圈设置下进行相对模糊合成",
   "gain": "",
   "kind": "新方法"
  },
@@ -83,39 +83,43 @@
  },
  "aid": "2606.31959",
  "story": {
-  "task": "图像编辑",
-  "what": "AnyBokeh 是一种物理引导的框架，用于处理任意焦点和光圈设置下的单张图像的 bokeh 编辑",
-  "claim": "作者认为 AnyBokeh 能够处理任意焦点和光圈设置下的 bokeh 编辑",
-  "prior": "现有方法通常假设输入为全清晰图像，或者首先恢复全清晰图像后再渲染新的 bokeh",
-  "gap": "现有方法无法保留源模糊状态，可能会将重建的伪影传播到最终编辑中",
+  "task": "any-to-any bokeh",
+  "what": "AnyBokeh 估计源图像的带符号圈差混淆图和视差图，通过建模圈差混淆与视差差的线性关系提取源特定光学指纹，并将其转移到目标对焦和光圈设置下进行相对模糊合成",
+  "claim": "作者认为源图像中已存在的模糊并非需要被去除的退化，而是携带了可用于指导目标编辑的光学信息",
+  "prior": "现有方法通常假设输入为全清晰图像，或先恢复全清晰图像再渲染新模糊，仅将重建的清晰图像传递给渲染器，未显式保留原始模糊状态，且可能引入重建伪影",
+  "gap": "前人方法忽略了源模糊状态的物理意义，仅将其视为退化，导致无法在任意对焦与光圈设置间实现真实、可控的模糊编辑，且依赖全清晰重建和测试时校准",
   "kind": "新方法",
-  "hook": "物理引导的任何到任何 bokeh 编辑",
+  "hook": "模糊不是退化，是信息",
   "how": [
    {
     "h": "估计源模糊状态",
-    "d": "使用 signed circle-of-confusion 地图和深度差分图来估计源模糊状态"
+    "d": "通过薄透镜模型，利用输入图像中的空间模糊特性，估计带符号的圈差混淆图（signed CoC map）和视差图（disparity map），反映场景点在不同深度下的投影模糊程度"
    },
    {
     "h": "提取光学指纹",
-    "d": "通过线性关系提取源特定的光学指纹"
+    "d": "建模带符号圈差混淆与视差差之间的线性关系，提取源图像特有的光学指纹，该指纹编码了原始对焦与光圈设置下的物理参数信息"
    },
    {
-    "h": "转移光学指纹",
-    "d": "将光学指纹转移到目标焦点和光圈设置"
+    "h": "转移并合成模糊",
+    "d": "将源特定的光学指纹转移到目标对焦与光圈设置下，通过条件生成编辑器在源模糊状态基础上进行相对模糊合成，实现空间自适应的去模糊、保留和失焦渲染"
    }
   ],
   "proof": [
    {
     "h": "EBB!",
-    "d": "在 EBB! 数据集上，AnyBokeh 在所有指标上都优于基线方法，证明了其在结构和分布上的优越性"
+    "d": "在EBB!数据集上，AnyBokeh在所有指标上优于去模糊后渲染的基线方法，DISTS和FID表现最优，说明生成结果在感知结构和分布真实感上更佳"
    },
    {
     "h": "RealBokeh",
-    "d": "在 RealBokeh 数据集上，AnyBokeh 在所有指标上都优于基线方法，证明了其在结构和分布上的优越性"
+    "d": "在RealBokeh数据集上，AnyBokeh在所有指标上均取得最佳成绩，DISTS和FID显著提升，表明其在真实场景下的编辑结果更符合人类视觉感知"
+   },
+   {
+    "h": "CoC_src",
+    "d": "使用源圈差混淆图（CoC_src）可提升所有评价指标，说明源模糊状态的显式建模对编辑质量有直接正向作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Depth-of-field (DoF) control is an essential aesthetic tool in photography, guiding visual attention and conveying scene structure through selective focus and optical defocus, commonly perceived as bokeh. The strength and spatial distribution of bokeh are governed by the image formation process: scene points away from the focal plane are projected as circles of confusion (CoC) whose size depends on aperture, focus distance, focal length, and scene depth. In practice, a large physical aperture, corresponding to a small f-number such as f/2.0, produces a shallow DoF and strong blur in out-of-focus regions, while a small physical aperture like f/22.0 increases the DoF and makes a wider depth range appear sharp. Although these optical effects can be controlled during capture, post-capture DoF manipulation from a single in-the-wild photograph remains highly challenging.",

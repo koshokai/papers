@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "全景3D重建",
-  "core": "LoP3R 将长全景序列分割为短片段，利用预训练的几何变换器逐段重建的方法",
-  "gain": "",
-  "kind": "分析研究"
+  "core": "LoP3R将长序列全景图像分割为重叠片段，独立重建每个片段后通过全局优化融合，利用全景图像共享光心和固定相对旋转的结构进行姿态联合优化",
+  "gain": "在Scal3R上所有评估指标均最优，表明全景结构建模对长序列重建的鲁棒性有显著提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose LoP3R, which incorporates this panoramic structure into global optimization."
@@ -70,34 +70,42 @@
  "aid": "2612.04356",
  "story": {
   "task": "全景3D重建",
-  "what": "LoP3R 将长全景序列分割为短片段，利用预训练的几何变换器逐段重建的方法",
-  "claim": "作者认为现有的方法要么忽略了全景图的结构，要么只在优化前利用了全景图的结构",
-  "prior": "传统方法通过图像对应和迭代优化估计相机姿态和3D结构，而现有的方法要么训练专为全景图设计的模型，要么从每个全景图中提取多个视角",
-  "gap": "现有方法要么无法处理长全景序列，要么在优化过程中无法精确估计每个片段中的相机姿态",
-  "kind": "分析研究",
-  "hook": "基于长全景序列的3D重建",
+  "what": "LoP3R将长序列全景图像分割为重叠片段，独立重建每个片段后通过全局优化融合，利用全景图像共享光心和固定相对旋转的结构进行姿态联合优化",
+  "claim": "作者认为全景图像中视图共享光心和固定相对旋转这一结构，应被直接用于全局优化而非仅在后处理中修复",
+  "prior": "现有方法将全景图像切分为多个视角图像输入feed-forward模型，或在优化阶段利用共享结构修复错误，但未在全局优化中显式建模这种结构",
+  "gap": "前人方法在短片段重建后仅通过重叠帧对齐，未利用全景图像的固有几何结构进行全局姿态优化，导致运动估计不连贯且精度受限",
+  "kind": "新方法",
+  "hook": "全景共享光心，全局优化",
   "how": [
    {
-    "h": "投影",
-    "d": "将每个全景图投影为多个视角"
+    "h": "投影切分",
+    "d": "将长序列全景图像投影为视角图像，按连续时间切分为部分重叠的片段，每个片段独立输入预训练的几何变换器进行重建"
    },
    {
-    "h": "分割",
-    "d": "将序列分割为连续帧的片段"
+    "h": "尺度对齐",
+    "d": "利用片段间共享图像的预测深度对齐各片段的尺度，确保不同片段在空间上可比"
    },
    {
-    "h": "重建",
-    "d": "使用预训练的几何变换器逐段重建"
+    "h": "全局优化",
+    "d": "构建全景姿态图，每个全景作为单节点，其视角姿态通过固定旋转推导，姿态边由各视图的运动估计构成，实现联合优化"
    }
   ],
   "proof": [
    {
     "h": "Lingbot-MAP",
-    "d": "在所有指标上均优于所有基线，包括原始模型和基于相同骨干的模型"
+    "d": "在Lingbot-MAP上所有指标误差均最低，ATE显著低于其他方法，说明全局结构优化有效提升了姿态精度"
+   },
+   {
+    "h": "Scal3R",
+    "d": "在Scal3R上所有评估指标均最优，表明全景结构建模对长序列重建的鲁棒性有显著提升"
+   },
+   {
+    "h": "MASt3R-SLAM",
+    "d": "在MASt3R-SLAM上精度优于所有基线，证明全景姿态图结构对运动估计的联合优化有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing 3D environments from multi-view images supports applications including digital twins, autonomous driving, and robotics. Traditional methods such as SfM and SLAM estimate camera poses and 3D structure through image correspondences and iterative optimization. Feed-forward approaches have emerged as an alternative, predicting camera poses and dense geometry from multiple images in a single forward pass.",

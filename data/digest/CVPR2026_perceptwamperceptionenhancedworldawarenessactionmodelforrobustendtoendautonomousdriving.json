@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶感知",
-  "core": "Percept-WAM 将 2D 和 3D 感知统一到一个 VLA 模型中",
-  "gain": "在 nuScenes 上，Percept-WAM 的性能与专门模型相当，mAP 达到 51.7",
+  "task": "端到端自动驾驶感知与决策",
+  "core": "Percept-WAM将2D/3D场景理解能力融合于单一视觉语言模型中，通过World-PV和World-BEV令牌编码空间坐标与置信度，实现统一的感知建模",
+  "gain": "达到51.7 mAP，优于现有专用检测器，说明2D感知能力达到专业水平",
   "kind": "新方法"
  },
  "about": {
@@ -87,35 +87,43 @@
  },
  "aid": "2511.19221",
  "story": {
-  "task": "自动驾驶感知",
-  "what": "Percept-WAM 将 2D 和 3D 感知统一到一个 VLA 模型中",
-  "claim": "作者认为 Percept-WAM 解决了 VLM 在空间理解上的局限",
-  "prior": "前人通常采用 QA 式的监督方式来实现空间理解",
-  "gap": "前人卡在无法稳定处理长尾场景、远距离场景和小物体上",
+  "task": "端到端自动驾驶感知与决策",
+  "what": "Percept-WAM将2D/3D场景理解能力融合于单一视觉语言模型中，通过World-PV和World-BEV令牌编码空间坐标与置信度，实现统一的感知建模",
+  "claim": "作者认为真正的瓶颈在于缺乏对空间几何一致性的显式建模，而非语言推理能力的不足",
+  "prior": "前人采用QA式空间推理（如询问‘前方物体距离’）或Encoder-Decoder扩散架构进行端到端轨迹预测，但这些方法难以保证空间一致性与长期稳定性",
+  "gap": "QA式推理仅提供间接定位信号，易导致重复检测与置信度校准失败；扩散架构放弃显式空间任务学习，削弱了复杂场景下的空间感知能力",
   "kind": "新方法",
-  "hook": "统一 2D 和 3D 感知，提升长尾场景性能",
+  "hook": "感知与决策统一建模，空间几何一致性才是关键",
   "how": [
    {
-    "h": "初始化",
-    "d": "从预训练的 LiDAR 编码器生成的点云特征初始化 BEV 级别网格标记"
+    "h": "构建World-PV/BEV令牌",
+    "d": "将2D图像与3D点云特征编码为World-PV和World-BEV令牌，同时包含空间坐标和置信度信息，实现统一场景表征"
    },
    {
-    "h": "统一建模",
-    "d": "通过联合训练 AD 数据集，统一 2D 和 3D 模型，实现一致的性能提升"
+    "h": "引入网格条件预测头",
+    "d": "设计网格条件预测机制，基于空间网格对物体进行预测，结合IoU感知得分提升小目标和远距离检测的稳定性"
    },
    {
-    "h": "预测机制",
-    "d": "采用网格条件预测机制，结合 IoU 有意识的评分和并行自回归解码，提高长尾、远距离和小物体场景的稳定性"
+    "h": "并行自回归解码",
+    "d": "在多个网格上并行解码，避免传统序列解码中的置信度漂移，增强长尾和稀有场景下的鲁棒性"
    }
   ],
   "proof": [
    {
-    "h": "nuScenes",
-    "d": "在 nuScenes 上，Percept-WAM 的性能与专门模型相当，mAP 达到 51.7"
+    "h": "COCO 2D检测",
+    "d": "达到51.7 mAP，优于现有专用检测器，说明2D感知能力达到专业水平"
+   },
+   {
+    "h": "nuScenes BEV检测",
+    "d": "获得58.9 mAP，与经典3D检测器相当，证明3D空间建模能力有效"
+   },
+   {
+    "h": "NAVSIM轨迹规划",
+    "d": "在PMDS指标上超越DiffusionDrive 2.1，表明感知与决策的协同显著提升规划性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Autonomous driving ultimately relies on precise spatial perception and the capability to reason about the environment to make appropriate control decisions. In practice, small geometric errors (e.g., detection bias, yaw drift, or BEV/occupancy mistakes) snowball into brittle decisions, especially under long-tail conditions (e.g., night, rain, and small or rare objects). Meanwhile, many recent VLA frameworks leverage VLM backbones to incorporate reasoning into driving control in complex scenarios. However, recent evaluations and benchmarks show that general-purpose VLMs still struggle in core spatial abilities (3D localization drift, temporal inconsistency and unreliable confidence), indicating that broad vision–language alignment does not guarantee geometric competence. This gap directly impacts closed-loop performance and stability on real-world routes and scenario-rich benchmarks.",

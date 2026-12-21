@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "几何旋转编码",
-  "core": "新的几何旋转编码方法，RayRoPE，用于多视图注意力",
-  "gain": "在256×256 RealEstate10K上，频率范围为0.3-3旋转/像素，三种编码方法都表现出稳定性能",
+  "task": "多视角视图合成",
+  "core": "Mind the Band 方法通过在图像坐标中设定频率带，调整旋转位置编码的频率范围，使不同深度投影下的token在注意力中获得更稳定的对应关系",
+  "gain": "在47M模型中，Mind the Band方法使RayRoPE性能与WorldRoPE持平；在25M模型中",
   "kind": "分析研究"
  },
  "about": {
@@ -66,35 +66,43 @@
  ],
  "aid": "2611.32171",
  "story": {
-  "task": "几何旋转编码",
-  "what": "新的几何旋转编码方法，RayRoPE，用于多视图注意力",
-  "claim": "作者认为频率范围的标准化对几何旋转编码至关重要",
-  "prior": "标准2D RoPE和现有的几何旋转编码方法未标准化频率范围",
-  "gap": "未标准化的频率范围导致性能差异，特别是在不同头数和模型宽度的情况下",
+  "task": "多视角视图合成",
+  "what": "Mind the Band 方法通过在图像坐标中设定频率带，调整旋转位置编码的频率范围，使不同深度投影下的token在注意力中获得更稳定的对应关系",
+  "claim": "作者认为多视角任务中频率带的宽度与位置直接影响对应关系的稳定性，而非仅依赖于头维度或固定频率调度",
+  "prior": "前人使用标准2D RoPE或固定频率带的几何RoPE（如URoPE、RayRoPE、WorldRoPE）在多视角任务中直接继承默认频率设置，未根据3D投影几何调整频率带",
+  "gap": "前人未标准化频率带，导致在小头数模型中频率带过窄或过宽，引发对应模糊或前向平滑破坏反向梯度，从而影响性能表现",
   "kind": "分析研究",
-  "hook": "频率范围标准化可恢复几何旋转编码的性能差距",
+  "hook": "频率带宽度决定对应稳定性",
   "how": [
    {
-    "h": "频率范围设置",
-    "d": "直接在图像坐标中设置频率范围，而不是依赖d或固定2D网格方案"
+    "h": "设定频率带",
+    "d": "在图像坐标中直接定义频率带的起始和结束频率，避免通过头维度d推导，确保频率带与实际投影几何匹配"
    },
    {
-    "h": "频率跨度填充",
-    "d": "在48通道头中填充243×的频率跨度，以覆盖所有三种编码方法"
+    "h": "填充频率跨度",
+    "d": "在小头数模型中，将频率带从3倍扩展至243倍，增加中间频率以覆盖深度投影的连续变化，提升局部细节表达"
    },
    {
-    "h": "避免同视图抑制",
-    "d": "避免对同一视图的抑制，以保持频率范围的稳定性"
+    "h": "避免无条件阻尼",
+    "d": "不统一对同一视角内的深度预测进行阻尼处理，防止高频率梯度在反向传播中被过度削弱"
    }
   ],
   "proof": [
    {
     "h": "RealEstate10K",
-    "d": "在256×256 RealEstate10K上，频率范围为0.3-3旋转/像素，三种编码方法都表现出稳定性能，恢复了1.2dB的性能差距"
+    "d": "在47M模型中，Mind the Band方法使RayRoPE性能与WorldRoPE持平；在25M模型中，恢复0.9 dB性能差距，超越URoPE"
+   },
+   {
+    "h": "RealEstate10K",
+    "d": "在256x256图像上，频率带在0.3–3旋转/patch范围内，所有三种几何RoPE方法均表现稳定，超出范围则出现性能下降"
+   },
+   {
+    "h": "RealEstate10K",
+    "d": "仅阻断高频率深度梯度可恢复90–93%的PSNR损失，说明前向平滑破坏了反向梯度稳定性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision transformers commonly encode 2D token positions with Rotary Position Embedding (RoPE), rotating query and key channels across a geometric progression of frequencies from slow image-wide waves to fast local ones. Within a single image, tokens sit on an integer grid of patch centers, so frequencies above half a rotation per patch alias (Fig. 2(a)), and standard 2D RoPE schedules start at 0.16 rotations ( 1 radian) per patch below that limit. Multi-view tasks such as novel view synthesis and 3D reconstruction, however, must relate tokens across different cameras, where matching pixels depend on 3D scene depth as well as camera pose. Going beyond relative camera transforms, projection-based geometric RoPE methods project each token’s 3D viewing ray into the attending camera so tokens on the same 3D surface receive matching coordinates in attention (Fig. 2(b)). Unknown depth along each ray is represented via fixed depth planes (URoPE), a predicted depth interval (RayRoPE), or predicted 3D Gaussians (WorldRoPE).",

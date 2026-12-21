@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "立体匹配",
-  "core": "AquaStereo框架，解决水下立体匹配数据稀缺和特征退化问题",
-  "gain": "在SceneFlow上训练的模型在所有分割和总体上排名第一，EPE最低为0.59/2.61",
+  "task": "水下立体匹配",
+  "core": "AquaStereo 通过深度条件扩散生成水下立体对，结合轻量级左右一致性模块保持几何对齐，并引入自蒸馏策略和感知增强匹配器提升鲁棒性",
+  "gain": "在四个UWStereo分割上实现最低的总EPE（0.59）和D1（2.61），且在零样本迁移中优于所有基线",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,43 @@
  },
  "aid": "2607.04303",
  "story": {
-  "task": "立体匹配",
-  "what": "AquaStereo框架，解决水下立体匹配数据稀缺和特征退化问题",
-  "claim": "作者认为AquaStereo显著提升了水下场景的泛化和准确性",
-  "prior": "前人通常使用真实世界捕获或CG渲染生成水下立体匹配数据，但存在数据稀缺和可靠性问题",
-  "gap": "前人方法在水下场景中数据稀缺且特征退化严重，导致泛化能力差",
+  "task": "水下立体匹配",
+  "what": "AquaStereo 通过深度条件扩散生成水下立体对，结合轻量级左右一致性模块保持几何对齐，并引入自蒸馏策略和感知增强匹配器提升鲁棒性",
+  "claim": "作者认为水下图像的视差退化源于视角依赖的散射效应，而真实几何一致性在训练中被严重破坏，因此必须通过生成可控且几何忠实的合成数据来重建可靠视差",
+  "prior": "前人使用真实采集数据或CG渲染生成水下立体对，真实数据稀缺且监督信号稀疏，CG渲染缺乏真实感且存在领域差距",
+  "gap": "真实数据采集成本高且视差监督不可靠，CG渲染缺乏物理真实性导致领域差距，现有方法无法在保持几何一致性的同时生成逼真的水下场景",
   "kind": "新方法",
-  "hook": "感知增强框架提升水下立体匹配泛化和准确性",
+  "hook": "生成几何一致水下数据，打破视差退化瓶颈",
   "how": [
    {
-    "h": "生成",
-    "d": "深度条件扩散管道生成几何忠实的水下立体对，通过物理启发的提示池控制全局外观"
+    "h": "扩散生成",
+    "d": "基于深度条件的扩散模型，结合物理启发的提示池（编码水体类型和成像 cues），生成具有真实水下外观的立体对，通过轻量级左右一致性模块确保几何对齐"
    },
    {
     "h": "自蒸馏",
-    "d": "跨域自蒸馏策略提升鲁棒性"
+    "d": "使用冻结的陆地立体教师模型，对受扰水下数据进行训练，通过阶段加权序列损失对齐学生视差与教师几何，同时通过共享伪目标的干净分支防止尺度漂移"
    },
    {
-    "h": "增强匹配",
-    "d": "感知增强匹配器改进水下退化"
+    "h": "感知增强",
+    "d": "融合来自两个辅助视图的时序线索（由视频主干编码）与强图像编码器提取的语义特征，构建对浊度和低纹理更鲁棒的匹配描述符"
    }
   ],
   "proof": [
    {
-    "h": "SceneFlow",
-    "d": "在SceneFlow上训练的模型在所有分割和总体上排名第一，EPE最低为0.59/2.61"
+    "h": "UWStereo",
+    "d": "在四个UWStereo分割上实现最低的总EPE（0.59）和D1（2.61），且在零样本迁移中优于所有基线，证明了对水下退化场景的强鲁棒性"
    },
    {
-    "h": "UW-Dataset",
-    "d": "在UW-Dataset上训练的模型在所有代表架构上均表现最佳，一致的增益为PSMNet、StereoBase、IGEV++"
+    "h": "SceneFlow",
+    "d": "在训练于UW-Dataset上时，PSMNet、StereoBase、IGEV++等架构在零样本迁移中均取得一致性能提升，说明合成数据有效缩小了陆地-水下领域差距"
+   },
+   {
+    "h": "Table 4.3",
+    "d": "参数解耦的自蒸馏策略相比非蒸馏基线在鲁棒性上已有显著提升，表明几何对齐机制有效缓解了视差漂移问题"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Stereo matching is a fundamental task in computer vision, spanning autonomous driving, robotics, 3D reconstruction, and virtual reality. Accurate underwater depth is likewise critical for autonomous underwater vehicles and marine applications. Despite remarkable progress in terrestrial stereo matching, direct transfer to underwater scenes remains ineffective because underwater image formation differs fundamentally from terrestrial settings. Attenuation, scattering, and backscatter reduce contrast and distort color, violating common photometric assumptions and suppressing reliable textures. More critically for stereo, these degradations are often view-dependent, breaking left–right consistency and making cost-volume matching ambiguous. A key bottleneck is data. As illustrated in Figure 1, underwater stereo data are typically obtained either by real-world capture or by CG rendering, yet both have clear limitations. Real capture is expensive and hard to scale; moreover, scattering and refraction degrade both passive vision and active ranging (e.g., LiDAR), often resulting in sparse or unreliable depth/disparity supervision (e.g., HIMB, FLSea, Squid). In contrast, CG rendering/simulation provides dense supervision at low cost (e.g., VAROS, UWStereo), but lacks photorealism and introduces a noticeable domain gap to real underwater imagery.",

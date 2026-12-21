@@ -71,43 +71,51 @@
   "cap_zh": "ContextDepth的概述。(a) 我们生成多个补全的上下文同时保留原始ROI像素，对每个扩展的图像运行相同的冻结深度模型，并将预测结果裁剪回ROI。(b) 我们检索一张与输入相似的参考图像，并将模型的预测与地面真实参考深度图进行比较，以获得方向偏差。(c) 选择器使用这种偏差来选择最终的ROI深度。"
  },
  "gist": {
-  "task": "单目深度估计",
-  "core": "ContextDepth框架，通过生成的上下文和参考引导的选择来提升预训练的单目深度估计模型",
-  "gain": "在无查询内参的情况下，DA3在裁剪图像设置中提高了22.65个百分点",
-  "kind": "分析研究"
+  "task": "单目度量深度估计",
+  "core": "ContextDepth通过在查询图像周围生成多样化的外延上下文，并利用具有真实深度标注的参考图像进行候选预测选择，提升预训练深度模型的度量精度",
+  "gain": "在裁剪图像上，无相机内参条件下，delta1提升达22.65个百分点，说明上下文扩展显著改善模型对绝对尺度的估计",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.15290",
  "story": {
-  "task": "单目深度估计",
-  "what": "ContextDepth框架，通过生成的上下文和参考引导的选择来提升预训练的单目深度估计模型",
-  "claim": "作者认为通过上下文增强，固定模型权重，可以提升单目深度估计的准确性",
-  "prior": "现有方法通过附加的深度头、标准相机框架或深度和内参的联合预测来解决相对深度到绝对深度的差距",
-  "gap": "现有方法需要深度监督，而ContextDepth通过生成上下文和参考引导的选择来提升模型性能，而无需更新模型权重",
-  "kind": "分析研究",
-  "hook": "通过生成上下文和参考引导的选择，提升单目深度估计",
+  "task": "单目度量深度估计",
+  "what": "ContextDepth通过在查询图像周围生成多样化的外延上下文，并利用具有真实深度标注的参考图像进行候选预测选择，提升预训练深度模型的度量精度",
+  "claim": "作者认为单目深度估计的绝对尺度问题源于模型对上下文信息的忽视，而非数据或训练方式的不足",
+  "prior": "前人通过在相对深度模型上添加度量头、使用标准相机帧或联合预测深度与相机内参来解决绝对尺度问题，但这些方法都需要度量训练监督",
+  "gap": "现有方法依赖标注数据和模型微调，而单目深度估计因视角单一导致尺度模糊，且缺乏对上下文信息如何影响模型输出的系统性研究",
+  "kind": "新方法",
+  "hook": "上下文能引导专业模型自我修正",
   "how": [
    {
-    "h": "出图",
-    "d": "对输入图像周围生成多样化的填充上下文"
+    "h": "外延生成",
+    "d": "在查询图像周围进行空间外延，生成多样化的视觉上下文，以扩展输入信息的范围"
    },
    {
-    "h": "选择",
-    "d": "使用参考图像（有或没有已知的查询内参）来指导候选选择"
+    "h": "参考检索",
+    "d": "从包含真实深度标签的参考图像库中检索与查询图像相似的场景，作为候选深度预测的参考依据"
+   },
+   {
+    "h": "候选选择",
+    "d": "根据参考图像中模型对深度的预测倾向（如高估或低估），筛选出更合理的候选深度预测，最终输出融合结果"
    }
   ],
   "proof": [
    {
-    "h": "DA3",
-    "d": "在无查询内参的情况下，DA3在裁剪图像设置中提高了22.65个百分点"
+    "h": "Depth Anything 3",
+    "d": "在裁剪图像上，无相机内参条件下，delta1提升达22.65个百分点，说明上下文扩展显著改善模型对绝对尺度的估计"
    },
    {
-    "h": "Depth Pro",
-    "d": "在无查询内参的情况下，Depth Pro的精度从62.09下降到49.85，但在有查询内参的情况下有所提升"
+    "h": "全图设置",
+    "d": "在全图输入下，多数模型收益较小且不一致，表明模型对额外上下文的敏感性存在差异，部分模型趋于饱和"
+   },
+   {
+    "h": "MoGe-2",
+    "d": "在有内参条件下，最后两次扩展中仍保持约1.4到1.8个百分点的提升，说明部分模型能持续利用上下文信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In-context learning (ICL) steers a pretrained model through its input alone: extended instructions placed in the prompt change the model’s output without any parameter update. Its effectiveness is well documented on LLMs, spanning few-shot demonstrations and chain-of-thought reasoning. This principle was first established for text and has since been extended to vision, where a prompt of paired images tells a generalist model which task to perform. We ask a different question: can context improve how well a fixed vision model executes a task it already knows? We probe this on monocular metric depth estimation, which predicts the absolute distance, in meters, between the camera and every pixel of a single RGB image—an output underpinning robot navigation and manipulation, autonomous driving, and AR/VR. The task offers a precise, quantitative measure of perceptual accuracy, so the benefit of added context is directly measurable.",

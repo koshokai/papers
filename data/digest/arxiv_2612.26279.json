@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "胰腺和囊肿分析",
-  "core": "PanAgent开发用于MRI上胰腺和囊肿的联合分割和评估",
-  "gain": "PanAgent在VQA基准上达到0.75的均值平衡准确度，优于9个开放权重的VLM基线",
-  "kind": "分析研究"
+  "task": "胰腺MRI结构与囊肿联合评估",
+  "core": "PanAgent系统结合解剖先验引导多智能体框架，利用视觉语言模型对MRI图像进行推理，实现胰腺、囊肿、主胰管和胆总管的联合分割与临床判断",
+  "gain": "在自建VQA基准上，PanAgent达到0.75的平均平衡准确率，显著优于九个开源VLM基线（最高0.56）",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we develop a prior-guided multi-agent system for pancreatic anatomy analysis on MRI."
@@ -79,35 +79,43 @@
  },
  "aid": "2612.26279",
  "story": {
-  "task": "胰腺和囊肿分析",
-  "what": "PanAgent开发用于MRI上胰腺和囊肿的联合分割和评估",
-  "claim": "作者认为PanAgent能够准确地分割胰腺、囊肿、主胰管和胆总管",
-  "prior": "前人依赖CT进行胰腺和囊肿的分割，但MRI提供了更好的软组织对比度",
-  "gap": "前人分割胰腺、囊肿、主胰管和胆总管时，未能同时评估所有结构，且分割精度不高",
-  "kind": "分析研究",
-  "hook": "多代理框架自动分割胰腺和囊肿，提高诊断准确性",
+  "task": "胰腺MRI结构与囊肿联合评估",
+  "what": "PanAgent系统结合解剖先验引导多智能体框架，利用视觉语言模型对MRI图像进行推理，实现胰腺、囊肿、主胰管和胆总管的联合分割与临床判断",
+  "claim": "作者认为，解剖结构的先验知识比单纯依赖图像特征更能指导对复杂胰腺病变的准确识别与推理",
+  "prior": "Zhou等人在CT上使用胰腺分割作为辅助监督进行囊肿检测；Abel等人提出两阶段nnU-Net先定位胰腺再检测囊肿，并将主胰管单独标注以避免误判；Duh等人通过胰腺预期位置进行后处理减少假阳性",
+  "gap": "前人多基于CT数据，且未联合评估胰腺囊肿、主胰管和胆总管；现有方法缺乏解剖先验引导的推理机制，导致对复杂结构的判别能力不足",
+  "kind": "新方法",
+  "hook": "解剖先验让AI学会像医生一样思考",
   "how": [
    {
-    "h": "胰腺分割",
-    "d": "使用深度学习框架训练胰腺分割模型"
+    "h": "训练解剖感知分割网络",
+    "d": "在德国全国队列（NAKO）1000例T2加权HASTE MRI数据上训练PanAnatomyNet，实现胰腺、囊肿、主胰管和胆总管的联合分割"
    },
    {
-    "h": "VLM引导分割",
-    "d": "使用VLM指导分割模型进行细化"
+    "h": "引入解剖先验引导VLM",
+    "d": "利用解剖结构先验约束视觉语言模型（VLM）对分割结果进行迭代优化，重点修正胰腺囊肿的假阳性区域"
    },
    {
-    "h": "多代理框架",
-    "d": "将分割模型和知识库集成到多代理框架中"
+    "h": "构建多智能体推理框架",
+    "d": "将VLM与临床知识库集成，接收放射科医生的自然语言查询，通过规划测量、验证图像证据并引用临床指南生成结构化评估报告"
    }
   ],
   "proof": [
    {
     "h": "VQA基准",
-    "d": "PanAgent在VQA基准上达到0.75的均值平衡准确度，优于9个开放权重的VLM基线"
+    "d": "在自建VQA基准上，PanAgent达到0.75的平均平衡准确率，显著优于九个开源VLM基线（最高0.56），说明其推理过程更符合临床判断逻辑"
+   },
+   {
+    "h": "PCL检测精度",
+    "d": "PCL检测精度从0.61提升至0.72，假阳性从37.6降至21.8，表明解剖先验有效抑制了误检，且保持了其他结构分割的稳定性"
+   },
+   {
+    "h": "敏感性与特异性",
+    "d": "在真实数据上达到83%的敏感性和84%的特异性，证明系统能有效区分有囊肿与无囊肿患者，具备临床可用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Pancreatic cancer ranks as the third leading cause of cancer-related death; its incidence has risen by approximately 1% per year over the past decade, and its 5-year survival rate remains as low as 13%. Since a subset of pancreatic cancers arises from pancreatic cystic lesions (PCLs), especially intraductal papillary mucinous neoplasms (IPMNs), early detection of PCLs offers an opportunity for timely intervention before malignant transformation. Beyond the morphology of the PCLs themselves, the ductal system provides further risk indicators: according to the Kyoto guidelines, dilation of the main pancreatic duct (MPD) is a worrisome feature at 5–9 mm and a high-risk stigma at ≥ 10 mm in IPMN patients. Obstructive jaundice in a patient with a PCL of the pancreatic head is also a high-risk stigma caused by biliary obstruction which often manifests as distal dilation of the common bile duct (CBD). Thus the CBD should be assessed together with the location of the PCL. However, despite their clinical importance, the detection and annotation of PCLs and the measurement of duct dilation remain challenging and time-consuming for radiologists. Therefore, automated frameworks are needed to reduce the radiologists’ workload.",

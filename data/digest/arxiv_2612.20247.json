@@ -57,42 +57,54 @@
  },
  "gist": {
   "task": "单目深度估计",
-  "core": "Parallax模型通过在卷积编码器的四个层级整合DINOv2变换器的中间特征，实现了跨不同室内和室外环境的单目相对深度估计",
-  "gain": "验证了模型在白天和夜晚场景中的深度一致性，Abs Rel指标低于9.5",
-  "kind": "分析研究"
+  "core": "Parallax模型通过解码器上下文引导的尺度空间细节注意力机制，融合编码器多层级中间特征，将不同空间尺度的细节与场景上下文对齐，实现对复杂光照和表面变化下场景结构的重建",
+  "gain": "DINOv3变体在验证集上Abs Rel和MAE均低于DINOv2，表明多尺度上下文融合对深度精度有正向影响",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.20247",
  "story": {
   "task": "单目深度估计",
-  "what": "Parallax模型通过在卷积编码器的四个层级整合DINOv2变换器的中间特征，实现了跨不同室内和室外环境的单目相对深度估计",
-  "claim": "作者认为深度估计的关键在于捕捉场景中的细节变化",
-  "prior": "前人通常使用基于特征的深度估计方法，如基于深度网络（DINOs）或直接从RGB图像中提取深度信息",
-  "gap": "前人方法难以处理光照、天气和表面变化导致的深度估计挑战，Parallax通过引入解码器条件下的尺度空间细节注意机制解决了这一问题",
-  "kind": "分析研究",
-  "hook": "捕捉细节变化，实现跨环境深度估计",
+  "what": "Parallax模型通过解码器上下文引导的尺度空间细节注意力机制，融合编码器多层级中间特征，将不同空间尺度的细节与场景上下文对齐，实现对复杂光照和表面变化下场景结构的重建",
+  "claim": "作者认为深度估计的真正瓶颈是场景结构与局部细节的解耦，而非输入图像的外观变化，关键在于解码器能利用全局上下文选择合适的尺度细节进行重建",
+  "prior": "前人通常使用单一尺度特征或简单注意力机制，如DINOv2直接输出深度图，缺乏对多尺度细节与场景结构的动态关联建模",
+  "gap": "前人方法在光照、天气变化下难以保持空间关系一致性，因为未将解码器的全局上下文与多尺度局部特征动态耦合，导致细节失真和结构错乱",
+  "kind": "新方法",
+  "hook": "用解码器上下文选尺度，细节与结构同步重建",
   "how": [
    {
-    "h": "解码器上下文",
-    "d": "使用解码器上下文选择每个跳跃连接中的多个空间尺度"
+    "h": "输入处理",
+    "d": "单张RGB图像同时输入编码器和解码器分支，编码器在两个空间分辨率下提取特征，保留原始输入尺寸"
    },
    {
-    "h": "解码器条件",
-    "d": "通过解码器上下文选择多个空间尺度"
+    "h": "多尺度特征提取",
+    "d": "编码器在四个层级提取中间特征，其中每个层级使用DINOv2冻结的Transformer块进行特征变换，形成多尺度上下文"
    },
    {
-    "h": "细节注意",
-    "d": "使用细节注意机制选择多个空间尺度"
+    "h": "尺度空间细节注意力",
+    "d": "在每个跳跃连接处，解码器利用当前上下文选择最优空间尺度，通过SSDA机制动态加权不同尺度的细节特征"
+   },
+   {
+    "h": "深度图重建",
+    "d": "解码器融合多尺度细节与上下文，输出相对深度图，强调物体边界和场景布局的一致性"
    }
   ],
   "proof": [
    {
-    "h": "Abs Rel",
-    "d": "验证了模型在白天和夜晚场景中的深度一致性，Abs Rel指标低于9.5"
+    "h": "rainy_day",
+    "d": "在雨天场景中，Parallax能正确预测天空位于前景物体后方，且玻璃和反射表面轮廓清晰，说明结构与细节共现能力增强"
+   },
+   {
+    "h": "nighttime",
+    "d": "夜间场景中，车道线和反射区域被准确重建，深度图保持空间关系一致，验证了对光照变化的鲁棒性"
+   },
+   {
+    "h": "DINOv3对比",
+    "d": "DINOv3变体在验证集上Abs Rel和MAE均低于DINOv2，表明多尺度上下文融合对深度精度有正向影响"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A road can look very different in daylight, at night, and after rain. Lane markings fade in low light, headlights introduce bright reflections, and wet pavement can mirror buildings or the sky. Yet the spatial relationships that matter for depth estimation remain the same. A nearby vehicle still lies in front of the buildings, and the road still recedes toward the horizon. A general-purpose monocular depth model should preserve these relationships as the appearance of the scene changes."

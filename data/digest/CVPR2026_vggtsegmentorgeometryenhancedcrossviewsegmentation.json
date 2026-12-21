@@ -74,43 +74,51 @@
   "cap_zh": "可视化VGGT跨视图对应关系。左：源图像。中：通过直接应用VGGT获得的目标图像的投影点样本点的投影，表现出系统性偏移和对齐错误。右：源图像中的星形标记与目标图像上的对应注意力图示，说明VGGT在不同视图中实例一致的对象对齐。"
  },
  "gist": {
-  "task": "实例级跨视图分割",
-  "core": "VGGT-Segmentor框架，结合几何建模与像素级精确语义分割",
-  "gain": "在Ego→Exo和Exo→Ego任务上分别达到67.7%和68.0%的平均IoU，显著优于先前最佳方法",
-  "kind": "分析研究"
+  "task": "跨视角实例分割",
+  "core": "VGGT-Segmentor融合VGGT的几何特征表示，引入联合分割头，将高阶几何对齐转化为精确的像素级分割掩码",
+  "gain": "在Ego→Exo任务中达到67.7%平均IoU，比DOMR高18.0%，显著优于LLO-based方法",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2604.13596",
  "story": {
-  "task": "实例级跨视图分割",
-  "what": "VGGT-Segmentor框架，结合几何建模与像素级精确语义分割",
-  "claim": "作者认为VGGT在跨视图语义分割上存在显著的像素级投影漂移问题",
-  "prior": "传统多视图方法如多视图立体匹配在场景几何和关键点对应方面已有显著进展",
-  "gap": "VGGT在密集预测任务上表现不佳，特别是在实例级跨视图语义分割中，其像素级投影漂移严重",
-  "kind": "分析研究",
-  "hook": "几何增强的跨视图分割框架显著提升实例级跨视图语义分割性能",
+  "task": "跨视角实例分割",
+  "what": "VGGT-Segmentor融合VGGT的几何特征表示，引入联合分割头，将高阶几何对齐转化为精确的像素级分割掩码",
+  "claim": "作者认为像素级投影漂移是跨视角分割失败的根本原因，而物体级特征对齐本身可稳定提供语义引导",
+  "prior": "前人使用多视角立体匹配或基于关键点的对应方法，如DOMR和ObjectRelator，依赖像素级投影匹配，易受尺度变化和遮挡影响",
+  "gap": "VGGT虽能保持特征对齐，但其直接用于密集预测时因像素投影漂移导致精度下降，未有效利用几何一致性进行掩码生成",
+  "kind": "新方法",
+  "hook": "几何对齐不等于像素对齐",
   "how": [
    {
-    "h": "mask prompt fusion",
-    "d": "将源视图掩码编码并集成到跨视图特征交互中"
+    "h": "掩码提示融合",
+    "d": "将源视图的分割掩码编码后融入跨视角特征交互中，作为语义先验提供给目标视图"
    },
    {
-    "h": "point-guided predict",
-    "d": "通过跟踪源视图掩码中的代表点到目标视图，生成目标掩码预测引导点"
+    "h": "点引导预测",
+    "d": "从源掩码中采样代表性点，通过VGGT的跟踪头投影到目标帧，生成点提示用于指导目标掩码预测"
    },
    {
-    "h": "mask refinement",
-    "d": "迭代掩码精炼，将高阶特征对准转化为精确的分割掩码"
+    "h": "掩码迭代优化",
+    "d": "基于点提示和目标特征图进行多次掩码更新，逐步细化边界，减少投影漂移带来的误差"
    }
   ],
   "proof": [
    {
     "h": "Ego-Exo4D",
-    "d": "在Ego→Exo和Exo→Ego任务上分别达到67.7%和68.0%的平均IoU，显著优于先前最佳方法"
+    "d": "在Ego→Exo任务中达到67.7%平均IoU，比DOMR高18.0%，显著优于LLO-based方法，说明几何对齐能有效缓解投影漂移"
+   },
+   {
+    "h": "零样本设置",
+    "d": "在零样本场景下Ego→Exo和Exo→Ego分别达到54.1%和58.4% IoU，优于PSALM和XView-XMem，证明方法具备强泛化能力"
+   },
+   {
+    "h": "自监督训练",
+    "d": "无需配对标注即可实现高性能，且在推理中效率更高，表明其训练策略有效降低了对标注数据的依赖"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Achieving instance-level correspondence across vastly different viewpoints is a key challenge in multi-view visual understanding, driving applications in embodied AI and remote collaboration systems. While traditional multi-view methods such as multi-view stereo have significantly advanced scene geometry and keypoint correspondence, instance-level cross-view semantic correspondence, which concerns finding and segmenting the same physical object in two separate views, remains a largely underexplored frontier.",

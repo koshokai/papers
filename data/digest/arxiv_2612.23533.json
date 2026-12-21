@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D几何重建",
-  "core": "SemiColon生成了具有精确标签的模拟结肠镜视频",
-  "gain": "DV-Colon在25,000个SemiColon剪辑上微调，相对于最强基线的深度误差降低46%",
+  "task": "结肠内镜几何建模",
+  "core": "SemiColon 流程通过模拟CT结肠造影中的内镜轨迹生成精确深度和相机标签，再结合表面材质拟合与重渲染，产出兼具真实外观和精确标签的合成视频",
+  "gain": "深度估计误差比最强基线降低46%，相机轨迹误差为11.9mm，优于次优模型的47.0mm",
   "kind": "新方法"
  },
  "about": {
@@ -54,35 +54,43 @@
  ],
  "aid": "2612.23533",
  "story": {
-  "task": "3D几何重建",
-  "what": "SemiColon生成了具有精确标签的模拟结肠镜视频",
-  "claim": "作者认为现有的几何基础模型不适合结肠，需要新的方法来适应结肠的条件",
-  "prior": "前人通常使用自然场景中的先验知识来构建几何模型，这些知识在结肠中表现不佳",
-  "gap": "前人的几何模型无法适应结肠的条件，因为结肠中的摄像机、光源和组织都在移动，这些条件破坏了从日常场景中学习几何模型的假设",
+  "task": "结肠内镜几何建模",
+  "what": "SemiColon 流程通过模拟CT结肠造影中的内镜轨迹生成精确深度和相机标签，再结合表面材质拟合与重渲染，产出兼具真实外观和精确标签的合成视频",
+  "claim": "作者认为真实内镜场景的几何建模瓶颈在于缺乏真实标注，而合成数据若能同时提供真实外观与精确标签，即可有效突破现有模型在医学场景中的泛化能力",
+  "prior": "前人使用真实内镜视频训练几何模型，但缺乏真实标签；合成数据多仅提供精确标签或真实外观，无法兼顾两者",
+  "gap": "真实内镜视频缺乏真实标签，而传统合成数据无法同时具备真实视觉外观和精确几何信息，导致模型在医学场景中难以有效学习",
   "kind": "新方法",
-  "hook": "物理合成数据为缺乏真实标签的领域提供了一个实用的几何基础模型",
+  "hook": "合成数据同时拥有真实外观和精确标签",
   "how": [
    {
-    "h": "模拟轨迹",
-    "d": "模拟结肠段的CT结肠成像扫描，生成精确的深度和相机标签"
+    "h": "轨迹模拟",
+    "d": "基于CT结肠造影扫描的结肠段结构，模拟内镜在结肠内的运动轨迹，生成精确的深度和相机位置标签"
    },
    {
-    "h": "视频生成",
-    "d": "基于深度信息生成具有现实结肠镜外观的视频，但几何信息不精确"
+    "h": "外观生成",
+    "d": "以模拟的深度信息为条件，使用视频生成模型生成具有真实内镜外观的视频片段，但仅保留近似几何结构"
    },
    {
-    "h": "表面材料拟合",
-    "d": "对生成的帧拟合表面材料，并重新渲染每个剪辑以匹配分割的几何结构，使训练图像具有现实外观和精确几何和材料标签"
+    "h": "材质拟合",
+    "d": "对生成帧进行表面材质学习，拟合出材料反射特性，包括漫反射和镜面高光参数"
+   },
+   {
+    "h": "重渲染合成",
+    "d": "将拟合后的材质参数应用于原始分割几何结构上，重新渲染视频片段，获得兼具真实视觉效果和精确几何标签的合成视频"
    }
   ],
   "proof": [
    {
-    "h": "C3VD phantom",
-    "d": "DV-Colon在25,000个SemiColon剪辑上微调，相对于最强基线的深度误差降低46%，结果表明DV-Colon在C3VD幻影基准上优于其他模型"
+    "h": "C3VD",
+    "d": "深度估计误差比最强基线降低46%，相机轨迹误差为11.9mm，优于次优模型的47.0mm"
+   },
+   {
+    "h": "deforming scenes",
+    "d": "在反向渲染变形场景中，DV-Colon预测的组织运动误差为1.2mm，优于VGGT-Ω的3.2mm，说明其能准确捕捉组织形变"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Learning 3D geometry from video depends on ground-truth labels, which cannot be captured inside the human body during an endoscopic procedure. In colonoscopy (the gold standard for colorectal cancer screening), the camera, the light, and the tissue all move. The camera rotates quickly past a wet wall with little texture, the light moves with it and changes the shading and highlights of every view, and the tissue itself deforms. These conditions break the assumptions that geometry models learn from everyday scenes. Adapting these models to the colon requires labeled colonoscopy video, but real labels are limited to a few silicone phantoms and sparse pseudo-labels. Existing synthetic data, in turn, offer exact labels or realistic appearance, but not both."

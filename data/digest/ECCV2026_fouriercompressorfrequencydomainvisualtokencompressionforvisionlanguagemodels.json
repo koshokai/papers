@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉表示压缩",
-  "core": "Fourier Compressor是一种新的视觉标记压缩方法，它在频域中去除视觉表示中的冗余信息",
-  "gain": "在SciQA基准上，Fourier-LLaVA平均得分比原始LLaVA-v1.5-7B高出2.2%",
+  "task": "视觉令牌压缩",
+  "core": "Fourier Compressor 通过频域变换去除视觉表示中的冗余信息，将高频和低频分量的语义分布进行压缩，从而减少视觉令牌数量而保持语义完整性",
+  "gain": "在256个视觉令牌下，性能优于原始LLaVA-v1.5-7B；在36个令牌下仅下降3.87%，仍优于基线模型",
   "kind": "新方法"
  },
  "about": {
@@ -60,43 +60,47 @@
  },
  "aid": "2508.06038",
  "story": {
-  "task": "视觉表示压缩",
-  "what": "Fourier Compressor是一种新的视觉标记压缩方法，它在频域中去除视觉表示中的冗余信息",
-  "claim": "作者认为Fourier Compressor能有效减少视觉标记的冗余，提高模型性能",
-  "prior": "现有方法通常依赖于标记选择或合并，可能会丢失大量视觉信息或扭曲原始表示分布",
-  "gap": "现有方法在高压缩比下性能严重下降，而Fourier Compressor在保持语义准确性的同时显著减少冗余",
+  "task": "视觉令牌压缩",
+  "what": "Fourier Compressor 通过频域变换去除视觉表示中的冗余信息，将高频和低频分量的语义分布进行压缩，从而减少视觉令牌数量而保持语义完整性",
+  "claim": "作者认为视觉表示中语义信息在频域上是非均匀分布的，高频与低频区域承载不同比例的语义内容，因此频域压缩比简单选择或合并令牌更有效",
+  "prior": "FastV、ATP-LLaVA、SparseVLM 依赖启发式令牌选择，易丢失重要视觉信息；VisionZip、LLaVA-PruMerge 采用相似性驱动的令牌合并，会扰动原始表示分布，导致高压缩比下性能显著下降",
+  "gap": "前人方法因依赖选择或合并导致信息丢失或分布扰动，在高压缩比下性能严重退化，而频域压缩能基于语义分布特性更精准地保留关键信息",
   "kind": "新方法",
-  "hook": "频域变换显著减少视觉标记冗余，提高模型性能",
+  "hook": "频域语义非均匀，压缩更精准",
   "how": [
    {
-    "h": "频域变换",
-    "d": "使用快速傅里叶变换（FFT）进行频域变换，复杂度为O(n^2 log n)，无额外参数"
+    "h": "输入视觉特征",
+    "d": "将视觉编码器输出的视觉令牌特征送入傅里叶变换模块，将其转换到频域表示"
    },
    {
-    "h": "冗余去除",
-    "d": "从视觉表示中去除频域冗余，保留语义准确性"
+    "h": "频域冗余分析",
+    "d": "分析频域各频带中语义信息的分布，发现语义信息在不同频率上非均匀分布，高频区域承载更多细节，低频区域承载全局结构"
    },
    {
-    "h": "模块插入",
-    "d": "将Fourier Compressor插入到视觉编码器之后"
+    "h": "频域压缩操作",
+    "d": "基于频域语义分布，对低重要性频带进行压缩或降采样，保留高语义频带，实现无参数的视觉令牌压缩"
+   },
+   {
+    "h": "逆变换还原",
+    "d": "将压缩后的频域特征通过逆傅里叶变换还原为时域特征，送入后续模型处理，保持原始语义完整性"
    }
   ],
   "proof": [
    {
-    "h": "SciQA",
-    "d": "在SciQA基准上，Fourier-LLaVA平均得分比原始LLaVA-v1.5-7B高出2.2%"
+    "h": "LLaVA-7B",
+    "d": "在256个视觉令牌下，性能优于原始LLaVA-v1.5-7B；在36个令牌下仅下降3.87%，仍优于基线模型，在SciQA和MMB上表现更优"
    },
    {
-    "h": "MMB",
-    "d": "在MMB基准上，Fourier-LLaVA平均得分比原始LLaVA-v1.5-7B高出2.2%"
+    "h": "MMBench",
+    "d": "在144个令牌下仍优于基线模型，平均得分更高，说明压缩后语义保留充分"
    },
    {
     "h": "MQT-LLaVA",
-    "d": "在MQT-LLaVA基准上，Fourier-LLaVA平均得分比LLaVA-PruMerge高出2.2%"
+    "d": "在相同令牌预算下，比依赖可学习参数的MQT-LLaVA平均得分高2.2%，证明无参数方法更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language Models (VLMs) extend Large Language Models (LLMs) with visual understanding capabilities by integrating a vision encoder via a “glue layer” (e.g., Multi-Layer Perceptron or Q-Former [Li et al., 2023a]) to jointly model visual and textual information. Nevertheless, the generation of a large number of vision tokens imposes substantial computational demands, as the backbone LLM must process an extremely long context, resulting in significant overhead and high inference latency. For instance, LLaVA-v1.5 [Liu et al., 2024a] produces 576 visual tokens for a single 336×336 image, while Qwen-VL series [Wang et al., 2024, Bai et al., 2025] generates one token per 28×28 pixels, producing several thousand tokens for high-resolution images that often constitute the majority of the input context, far exceeding the number of text tokens. This challenge is further amplified when processing multiple images and video inputs.",

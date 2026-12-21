@@ -71,47 +71,55 @@
   "cap_zh": "线性时间动作条件世界模拟。给定一个观察和一个策略动作序列，LinearEWM 预测同步的三视未来在 RoboTwin（图 a）和 pi_0.5（图 b）中，返回生成的观察给策略进行闭环交互。彩色小点标记投影的左臂和右臂动作。RPE 和多视图 Plücker 编码机器人的运动和头/腕摄像头几何。中心总结延迟、官方 TriWorldBench 视频质量以及策略的成功：LinearEWM 达到最先进的视频质量，并在 LIBERO、RoboTwin 和物理机器人实验中改进策略。"
  },
  "gist": {
-  "task": "机器人操纵",
-  "core": "LinearEWM 是一个视频世界模型，为机器人操纵提供闭环接口",
-  "gain": "在所有时间跨度上，LinearEWM 的 FVD 降低更慢，从 128 帧到 512 帧，FVD 增加 12%",
-  "kind": "分析研究"
+  "task": "机器人动作条件化视频预测",
+  "core": "LinearEWM 根据末端执行器位姿和夹爪状态，预测头摄像头及两个腕部摄像头的下一帧视频序列，通过轻量级动作编码UAE将双臂动作转化为相机几何信息",
+  "gain": "在官方基准上取得最优得分，尤其在时间一致性、轨迹准确性和运动质量上领先现有方法，FVD增长仅12%",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.10559",
  "story": {
-  "task": "机器人操纵",
-  "what": "LinearEWM 是一个视频世界模型，为机器人操纵提供闭环接口",
-  "claim": "作者认为 LinearEWM 可以作为机器人学习的高效模拟器",
-  "prior": "前人通常使用物理引擎模拟机器人动作",
-  "gap": "前人的方法在处理多臂动作时效率低下，且难以保持动作的一致性",
-  "kind": "分析研究",
-  "hook": "LinearEWM 作为高效机器人模拟器",
+  "task": "机器人动作条件化视频预测",
+  "what": "LinearEWM 根据末端执行器位姿和夹爪状态，预测头摄像头及两个腕部摄像头的下一帧视频序列，通过轻量级动作编码UAE将双臂动作转化为相机几何信息",
+  "claim": "",
+  "prior": "前人使用物理仿真器或基于动作的图像生成模型，但存在计算开销大、与真实世界存在显著差距的问题",
+  "gap": "传统方法依赖复杂物理引擎或长序列训练，导致实时性差且难以与真实机器人交互；本文通过动作几何编码实现了线性时间复杂度下的高效、同步多视角预测",
+  "kind": "新方法",
+  "hook": "动作几何直接预测视觉，无需物理引擎",
   "how": [
    {
-    "h": "定义任务",
-    "d": "预测未来三视图机器人视频"
+    "h": "RPE编码",
+    "d": "使用每token射线坐标变换对双腕位姿进行编码，以线性复杂度表示动作在空间中的位置关系"
    },
    {
-    "h": "编码动作",
-    "d": "使用 RPE 注意力和时空打包的多视图普吕克场"
+    "h": "多视角普鲁克编码",
+    "d": "将机器人动作建模为与头和腕部视角对齐的密集射线场，并作为每帧token的残差注入视频Transformer"
    },
    {
-    "h": "训练目标",
-    "d": "使用 URAE 编码动作几何，条件预训练视频骨干"
+    "h": "URAE融合",
+    "d": "将RPE与多视角普鲁克编码结合，形成统一的动作编码URAE，作为轻量适配器条件化预训练视频Transformer"
    },
    {
-    "h": "骨干细节",
-    "d": "使用 Sana 和 Wan 的混合注意力"
+    "h": "混合注意力结构",
+    "d": "采用Sana Video 2.0骨干网络，结合四步蒸馏策略，在单张RTX 4090上实现每秒生成40帧480p视频"
    }
   ],
   "proof": [
    {
     "h": "TriWorldBench",
-    "d": "在所有时间跨度上，LinearEWM 的 FVD 降低更慢，从 128 帧到 512 帧，FVD 增加 12%，而 WoVR 增加 74%"
+    "d": "在官方基准上取得最优得分，尤其在时间一致性、轨迹准确性和运动质量上领先现有方法，FVD增长仅12%，远低于WoVR的74%"
+   },
+   {
+    "h": "LIBERO",
+    "d": "在LIBERO任务中成功率从88.1%提升至96.8%，在Object和Long子集上提升最显著，Refill Printer任务提升35%至50%"
+   },
+   {
+    "h": "RoboTwin",
+    "d": "在RoboTwin上成功率从71.5%提升至98.0%，提升幅度达26.5点，显著优于SFT基线"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robot policy learning needs a large amount of interaction. Collecting it on physical hardware is slow, costly, and risky, while policies trained in physics-based simulators must overcome a sim-to-real gap. Action-conditioned video models offer another option: they predict what a robot would see after it executes a proposed action. Because modern policies already act on images, such a model can serve as a visual simulator without reproducing a full physics engine. The policy proposes an action, receives the predicted images, and acts again. We introduce LinearEWM, a video world model that provides this closed-loop interface for bimanual manipulation (Fig. 1). Given end-effector poses and gripper states, it predicts synchronized views from the head camera and both wrist cameras for the policy’s next decision."

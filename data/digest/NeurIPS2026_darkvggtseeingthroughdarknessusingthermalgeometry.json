@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "DarkVGGT，用于低光照环境下的3D重建",
-  "gain": "在三个数据集上，DarkVGGT的平均AbsRel从0.1630降低到0.1373，改善显著",
+  "task": "低光照下RGB-T场景几何估计",
+  "core": "DarkVGGT基于预训练VGGT，通过互补热特征分解与几何共享热路由模块，在低光照条件下实现对RGB视觉退化的有效补偿，同时保持正常光照下的几何精度",
+  "gain": "在Dark3R上，DarkVGGT将平均AbsRel从0.1630降至0.1373",
   "kind": "新方法"
  },
  "about": {
@@ -71,31 +71,39 @@
  },
  "aid": "2606.11326",
  "story": {
-  "task": "3D重建",
-  "what": "DarkVGGT，用于低光照环境下的3D重建",
-  "claim": "作者认为DarkVGGT能有效处理低光照环境下的3D重建问题",
-  "prior": "使用预训练的VGGT框架，结合RGB和热成像数据进行3D重建",
-  "gap": "低光照条件下，RGB数据的可靠性下降，导致3D重建精度降低",
+  "task": "低光照下RGB-T场景几何估计",
+  "what": "DarkVGGT基于预训练VGGT，通过互补热特征分解与几何共享热路由模块，在低光照条件下实现对RGB视觉退化的有效补偿，同时保持正常光照下的几何精度",
+  "claim": "作者认为热信息不应作为额外外观流直接融合，而应作为选择性校正证据，用于修正退化RGB下的几何估计",
+  "prior": "前人通常将热图作为额外外观输入，与RGB图像简单拼接或融合，用于提升低光照场景下的深度估计",
+  "gap": "传统方法将热信息作为外观流融合，破坏了预训练RGB几何先验，导致正常光照下3D感知能力下降，且无法有效利用热信息的几何约束",
   "kind": "新方法",
-  "hook": "通过热成像修正低光照条件下的3D重建",
+  "hook": "热信息是校正，不是补充",
   "how": [
    {
-    "h": "特征分解",
-    "d": "热特征通过内容保持和高频残差路径处理，路径权重由学习得到的互补分配权重控制"
+    "h": "热特征分解",
+    "d": "热特征通过内容保留分支和高频残差分支进行分解，由学习到的互补分配权重控制，保留结构信息的同时增强高频细节"
    },
    {
     "h": "几何共享路由",
-    "d": "将RGB和热成像表示在共享潜空间中对齐，并选择性地注入修正特征到RGB流中"
+    "d": "RGB与热特征在共享潜在空间中对齐，通过几何一致性约束实现特征对齐，并选择性地将门控修正特征注入RGB流中"
    }
   ],
   "proof": [
    {
-    "h": "AbsRel",
-    "d": "在三个数据集上，DarkVGGT的平均AbsRel从0.1630降低到0.1373，改善显著"
+    "h": "Dark3R",
+    "d": "在Dark3R上，DarkVGGT将平均AbsRel从0.1630降至0.1373，RMSE_log从0.2491降至0.2232，说明在低光照下深度估计更准确"
+   },
+   {
+    "h": "ViViD++",
+    "d": "在ViViD++上，DarkVGGT比RGB-only模型降低AbsRel，且在深度误差上表现更优，表明热信息有效提升了几何鲁棒性"
+   },
+   {
+    "h": "STheReO",
+    "d": "在STheReO上，DarkVGGT显著降低RMSE_log，且delta<1.25从0.7756提升至0.8243，说明相机位姿估计更稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Feed-forward visual geometry models have emerged as a promising alternative to conventional SfM and MVS pipelines, directly predicting camera parameters and dense 3D structure from image streams with efficient inference. DUSt3R demonstrates this paradigm through dense point-map regression, and subsequent work has extended it to matching, dynamic scenes, and scalable multi-view aggregation. VGGT further unifies this direction by jointly predicting cameras, depth, point maps, and point tracks within a single feed-forward framework. These advances have broadened the applicability of feed-forward geometry models to robot navigation and manipulation, autonomous driving, and real-time SLAM. However, most existing models remain centered on well-lit RGB inputs, while reliable autonomous systems must also operate under challenging illumination, including nighttime roads and dark indoor scenes. Under low visibility, degraded RGB appearance and correspondence cues limit the reliability of feed-forward geometry models pretrained on well-lit images.",

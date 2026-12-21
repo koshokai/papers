@@ -62,43 +62,51 @@
   "cap_zh": "框架概述。(a) 块级细化过程。首先，预训练的 MDE 模型 Psi 从缩放输入图像 I 和第 i 个块 Pi 估计粗深度 D_c 和精细深度 D_fi。基于 D_c，残差预测网络预测残差 R。该过程应用于每个块。注意，仅在训练时需要偏置自由遮罩 (BFM)。(b) 分组块一致性训练。训练图像被裁剪为重叠区域，然后进行块级细化。随后，在阴影区域应用深度一致性损失 L_con，以强制执行分别细化后的深度结果之间的一致性。(c) 偏置自由遮罩。我们通过利用 D_c 和 D_gt 来识别可靠区域 M_BFM。"
  },
  "gist": {
-  "task": "深度估计",
-  "core": "新的深度估计方法，能够在高分辨率图像上进行零样本深度估计",
-  "gain": "AbsRel从1.32提高到1.13，证明了深度一致性训练的有效性",
-  "kind": "分析研究"
+  "task": "零样本单目深度估计",
+  "core": "Patch Refine Once (PRO) 框架通过分块处理高分辨率图像，在单次后向传播中联合优化四个重叠图像块，使深度图在块边界处保持连续，并通过偏置自由掩码抑制模型对合成数据的过拟合",
+  "gain": "在Booster数据集上AbsRel指标提升9.5%，透明物体场景下深度估计更准确，说明BFM有效抑制了合成数据偏差",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2503.22351",
  "story": {
-  "task": "深度估计",
-  "what": "新的深度估计方法，能够在高分辨率图像上进行零样本深度估计",
-  "claim": "作者认为零样本深度估计在高分辨率图像上的性能不佳",
-  "prior": "现有方法通常在低分辨率图像上训练，导致高分辨率图像上的深度估计效果不佳",
-  "gap": "现有方法在高分辨率图像上的深度估计存在边界不连续性问题，导致整体结构受损",
-  "kind": "分析研究",
-  "hook": "高分辨率图像上的零样本深度估计",
+  "task": "零样本单目深度估计",
+  "what": "Patch Refine Once (PRO) 框架通过分块处理高分辨率图像，在单次后向传播中联合优化四个重叠图像块，使深度图在块边界处保持连续，并通过偏置自由掩码抑制模型对合成数据的过拟合",
+  "claim": "作者认为深度不连续问题源于独立块间缺乏一致性，而非模型能力不足，真正的关键在于训练时对块间关系的显式建模",
+  "prior": "前人采用分块方法，通过训练一致性损失或测试时融合平均来缓解深度不连续，但导致推理效率低且边界模糊",
+  "gap": "传统分块方法在拼接时出现深度不连续和边界伪影，且依赖合成数据训练导致对真实场景泛化能力差，因此缺乏高效且鲁棒的块间一致性建模",
+  "kind": "新方法",
+  "hook": "一块处理，边界无缝",
   "how": [
    {
-    "h": "分块一致性训练",
-    "d": "四块重叠区域的深度一致性损失"
+    "h": "分块输入",
+    "d": "将高分辨率图像划分为重叠的图像块，每个块独立进行深度估计，以降低内存消耗并适应训练时的低分辨率输入"
    },
    {
-    "h": "无偏掩码",
-    "d": "防止模型过度拟合数据集偏见"
+    "h": "组块一致性训练",
+    "d": "在单次反向传播中联合优化四个重叠块，通过在重叠区域施加一致性损失，强制相邻块的深度预测在交界处对齐，从而消除边界不连续"
+   },
+   {
+    "h": "偏置自由掩码",
+    "d": "在训练中动态掩码掉图像中不可靠区域（如透明物体），避免模型过度学习合成数据中的特定偏差，提升真实场景泛化能力"
    }
   ],
   "proof": [
    {
     "h": "Booster",
-    "d": "AbsRel从1.32提高到1.13，证明了深度一致性训练的有效性"
+    "d": "在Booster数据集上AbsRel指标提升9.5%，透明物体场景下深度估计更准确，说明BFM有效抑制了合成数据偏差"
    },
    {
     "h": "ETH3D",
-    "d": "AbsRel从1.25提高到1.15，证明了无偏掩码的有效性"
+    "d": "在ETH3D上深度一致性提升85.9%，表明GPCT显著改善了块间深度连续性，边界伪影明显减少"
+   },
+   {
+    "h": "Middle14",
+    "d": "在Middlebury 2014上所有指标均优于现有方法，且推理时间最低，证明PRO在效率与精度间取得良好平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular Depth Estimation (MDE) has been widely investigated as the demand for 3D information continues to grow in autonomous driving, robotics, and virtual reality applications. After Midas proposed an MDE network trainable with mixed training datasets, numerous zero-shot MDE networks have been studied to predict depth for unseen real-world images. However, due to the architectural limitation or limited image resolutions of training datasets, most zero-shot MDE networks are trained specifically with the images of low resolutions (e.g. 384 ×384, 518 ×518). Consequently, when high resolution images are fed into these models, the resulting estimated depth images tend to contain disrupted overall structures with low-frequency artifacts, although yielding improved edge details.",

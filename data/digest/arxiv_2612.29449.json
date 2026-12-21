@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "物体互动预测",
-  "core": "AMoMo使用未来作为查询，预测单张RGB图像和语言指令中的接触点及其后续3D运动轨迹",
-  "gain": "ADEa从24.7cm降低到13.8cm，证明了未来信息的有效性",
+  "task": "预测接触点及后续3D运动",
+  "core": "AMoMo利用未来帧的注意力信息作为查询，结合图像和语言指令，直接预测接触点及后续的metric 3D运动轨迹，无需生成未来图像",
+  "gain": "在AFUN数据集上，AMoMo将平均位移误差从24.7厘米降至13.8厘米",
   "kind": "新方法"
  },
  "about": {
@@ -66,39 +66,47 @@
  },
  "aid": "2612.29449",
  "story": {
-  "task": "物体互动预测",
-  "what": "AMoMo使用未来作为查询，预测单张RGB图像和语言指令中的接触点及其后续3D运动轨迹",
-  "claim": "作者认为未来信息可以高效地用于视频模型中的运动预测",
-  "prior": "前人通常通过生成未来视频来获取场景演变的知识，然后跟踪互动部分并将其转换为3D",
-  "gap": "前人方法依赖于外部指定的查询区域，如点或掩码，而不是由视频模型自身识别的区域",
+  "task": "预测接触点及后续3D运动",
+  "what": "AMoMo利用未来帧的注意力信息作为查询，结合图像和语言指令，直接预测接触点及后续的metric 3D运动轨迹，无需生成未来图像",
+  "claim": "作者认为未来帧的动态信息应直接作为查询作用于当前图像，而非依赖生成未来视频或指定查询区域",
+  "prior": "前人通过生成未来视频并跟踪交互部分来预测运动，或使用外部指定的查询区域（如点或掩码）读取内部表示",
+  "gap": "现有方法要么需渲染完整未来视频，要么依赖人工指定查询区域，无法从模型内部自动识别交互起始位置，限制了效率与泛化能力",
   "kind": "新方法",
-  "hook": "未来作为查询，预测单张图像中的互动",
+  "hook": "用未来查询，无需生成未来帧",
   "how": [
    {
-    "h": "初始化",
-    "d": "未来标记初始化为噪声"
+    "h": "初始化未来token",
+    "d": "在预训练的视频扩散Transformer中，使用噪声初始化未来帧的token，这些token在前向传播中会与当前帧交互"
    },
    {
-    "h": "读取注意力",
-    "d": "未来标记与观察标记注意力融合"
+    "h": "读取未来注意力",
+    "d": "模型在第一次前向传播中，将未来token对当前图像网格的注意力聚合，形成对当前场景的动态感知"
    },
    {
-    "h": "解码",
-    "d": "解码为每个点的热图和深度图"
+    "h": "融合指令特征",
+    "d": "将未来注意力与当前帧的指令条件特征在图像网格上融合，生成用于预测的联合表示"
+   },
+   {
+    "h": "解码轨迹",
+    "d": "解码器结合融合后的特征与观测深度，输出每个路径点的热图和深度图，再通过相机几何关系将其升维至3D空间"
    }
   ],
   "proof": [
    {
     "h": "AFUN",
-    "d": "ADEa从24.7cm降低到13.8cm，证明了未来信息的有效性"
+    "d": "在AFUN数据集上，AMoMo将平均位移误差从24.7厘米降至13.8厘米，表明其在接触点预测和后续运动建模上显著优于基线"
    },
    {
     "h": "LIBERO",
-    "d": "在所有四个轨迹指标上都优于AFUN，证明了方法的普遍适用性"
+    "d": "在LIBERO数据集上，AMoMo的接触输入降低了FDEr从14.3厘米到12.7厘米，说明其对运动本身的预测能力得到提升"
+   },
+   {
+    "h": "TrajSup",
+    "d": "在联合视频与轨迹训练的对比中，AMoMo将ADEa从13.3厘米降至10.8厘米，证明其在运动预测精度上优于传统联合训练方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Interacting with objects is a fundamental human skill and an essential capability for embodied intelligence. Opening a drawer requires choosing where to grasp and anticipating how the grasped part will move. A contact point identifies the beginning of the interaction; its subsequent trajectory describes the intended motion. Predicting both provides a geometric account of where and how to interact. We study this affordance motion from a single RGB image and a language instruction, with the contact point and future waypoints expressed in metric 3D (Fig. 1). The central challenge is to bring knowledge of future motion to bear on a specific location in the current image.",

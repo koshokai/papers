@@ -71,43 +71,51 @@
   "cap_zh": "StarWM 解耦了“去哪里注意”（X-Attn）和“提取什么”（重建 hato_t）。左图：自监督目标信号训练一个跨注意力模块来定位可预测且条件于动作的内容，而被注意区域的内容则通过一个双流解码器受到重建目标的塑造。停止梯度壁垒（//）防止两个目标相互干扰。详细架构图见附录B.1。右图：在顺序（VH）和随机（VHR）视频干扰物下，6个DMC任务的四分位数平均值（IQM），归一化为DreamerV3的干净表现（恢复比）。StarWM及其变体是唯一对这两种干扰类型都鲁棒的方法。"
  },
  "gist": {
-  "task": "世界模型",
-  "core": "StarWM 星WM，解决重建偏见问题",
-  "gain": "在随机干扰下，星WM在5个任务中表现最强，有显著优势",
-  "kind": "分析研究"
+  "task": "世界模型构建",
+  "core": "StarWM 使用自监督动态训练的交叉注意力模块决定重建区域，双流解码器仅对关注区域进行重建，停止梯度屏障防止两个目标干扰",
+  "gain": "在随机帧干扰下，StarWM 在 5/6 任务上表现最强，优势显著，说明其在破坏时间一致性时仍保持稳定性能",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2609.30667",
  "story": {
-  "task": "世界模型",
-  "what": "StarWM 星WM，解决重建偏见问题",
-  "claim": "作者认为星WM解决了重建偏见问题",
-  "prior": "使用重建方法或不使用重建方法",
-  "gap": "重建方法会过度关注无关细节，而重建自由方法可能会丢失环境信息",
-  "kind": "分析研究",
-  "hook": "自监督动态模块解决重建偏见",
+  "task": "世界模型构建",
+  "what": "StarWM 使用自监督动态训练的交叉注意力模块决定重建区域，双流解码器仅对关注区域进行重建，停止梯度屏障防止两个目标干扰",
+  "claim": "作者认为世界模型的关键瓶颈是重建目标对无关内容的过度关注，而非信息丢失问题",
+  "prior": "TIA、DenoisedMDP、Iso-Dream 等方法将重建与辅助目标融合到共享潜空间，导致梯度冲突，重建推动保留所有内容，辅助目标推动特定内容进入子空间",
+  "gap": "前人方法因共享潜空间导致重建与辅助目标持续冲突，重建目标过度关注无关细节，而辅助目标可能丢失关键环境信息",
+  "kind": "新方法",
+  "hook": "重建只发生在关键区域",
   "how": [
    {
-    "h": "跨注意力模块",
-    "d": "训练自监督动态模块，决定重建应用的位置"
+    "h": "路由决策",
+    "d": "交叉注意力模块将编码器的空间特征分为动态流和残差流，动态流进入潜态动力学模型，残差流仅用于辅助重建且在想象阶段被丢弃"
    },
    {
-    "h": "双流解码器",
-    "d": "限制重建仅应用于注意力区域"
+    "h": "重建限制",
+    "d": "双流解码器仅对注意力机制选择的区域执行重建，其余区域不参与重建，避免无关内容进入潜态空间"
    },
    {
-    "h": "停止梯度屏障",
-    "d": "防止两个目标之间的干扰"
+    "h": "梯度隔离",
+    "d": "通过停止梯度屏障阻断重建与动力学模型之间的梯度传播，防止重建信号污染潜态表示"
    }
   ],
   "proof": [
    {
     "h": "VHR",
-    "d": "在随机干扰下，星WM在5个任务中表现最强，有显著优势"
+    "d": "在随机帧干扰下，StarWM 在 5/6 任务上表现最强，优势显著，说明其在破坏时间一致性时仍保持稳定性能"
+   },
+   {
+    "h": "VH",
+    "d": "在序列干扰下，StarWM-R 在 StarWM 表现最弱的任务上达到或超越 R2-Dreamer，说明其在动态背景中有效保留关键信息"
+   },
+   {
+    "h": "长时想象",
+    "d": "机制探查显示 StarWM 在长时想象中保持状态属性近乎完美保真，系统性剔除干扰内容，验证其对无关内容的过滤能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "World models in the context of model-based reinforcement learning ideally allow simulating environmental dynamics in a compact latent space, enabling sample-efficient policy optimization. Intuitively, a world model should capture environment dynamics with temporal coherence over long horizons, remain unaffected by task-irrelevant distractors, and align its representation with the overall objective, if available.",

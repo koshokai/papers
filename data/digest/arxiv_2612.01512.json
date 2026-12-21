@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频重建",
-  "core": "Splatialize 方法将单目视频转换为四维高斯表示，支持有限的6自由度观看",
-  "gain": "在80 FPS下实现实时立体渲染，PSNR和LPIPS均优于其他方法",
-  "kind": "数据集"
+  "task": "单目视频到空间视频的转换",
+  "core": "Splatialize将单目针孔或360度视频转换为4D高斯表示，通过关键帧预测和光流链路构建轨迹，在分钟内完成并支持实时立体渲染",
+  "gain": "LPIPS指标为0.079，优于次佳方法的0.131，且动态区域PSNR和LPIPS均最优，说明视觉质量更接近真实场景",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Splatialize, a training-free and pose-free method that lifts a monocular pinhole or 360∘ video of any length to a 4D Gaussian representation for limited 6-DOF viewing in minutes, and plays it back in stereo at headset resolution in real time."
@@ -75,35 +75,47 @@
  },
  "aid": "2612.01512",
  "story": {
-  "task": "视频重建",
-  "what": "Splatialize 方法将单目视频转换为四维高斯表示，支持有限的6自由度观看",
-  "claim": "作者认为Splatialize方法能够快速且准确地重建有限6自由度的视频",
-  "prior": "前人通常通过2D到立体转换方法将视频转换为固定立体对，不考虑头部移动时的深度变化",
-  "gap": "前人方法无法处理头部移动时的深度变化和运动视差",
-  "kind": "数据集",
-  "hook": "快速且准确地将单目视频转换为立体视频",
+  "task": "单目视频到空间视频的转换",
+  "what": "Splatialize将单目针孔或360度视频转换为4D高斯表示，通过关键帧预测和光流链路构建轨迹，在分钟内完成并支持实时立体渲染",
+  "claim": "作者认为真实感的沉浸体验不依赖于相机姿态估计，而源于对深度一致性与运动视差的精确建模",
+  "prior": "现有方法如2D到立体转换仅输出固定立体对，无法在头部移动时产生真实运动视差",
+  "gap": "前人方法依赖相机姿态估计或训练，且无法在真实头部运动下保持深度一致性与高分辨率，导致视觉失真和沉浸感不足",
+  "kind": "新方法",
+  "hook": "无姿态，分钟生成，实时渲染",
   "how": [
    {
     "h": "关键帧预测",
-    "d": "SHARP在每隔m帧预测关键帧高斯分布"
+    "d": "在每m帧上使用SHARP进行feed-forward预测，生成初始高斯分布，作为后续轨迹的起点"
    },
    {
-    "h": "轨迹重建",
-    "d": "使用密集光流重建每个高斯的轨迹"
+    "h": "轨迹构建",
+    "d": "通过稠密光流在关键帧间连接，为每个高斯构建连续轨迹，并压缩至低秩基以降低计算复杂度"
    },
    {
-    "h": "深度校正",
-    "d": "通过全局缩放和平滑场使独立预测在帧间保持一致"
+    "h": "深度一致性校正",
+    "d": "对所有高斯进行全局尺度调整和光滑有界深度场修正，使不同帧的独立预测在空间上对齐"
+   },
+   {
+    "h": "内容补全与压缩",
+    "d": "补充遮挡区域内容，确保表示完整，并通过结构优化使整体模型适合实时立体渲染"
    }
   ],
   "proof": [
    {
+    "h": "N3DV",
+    "d": "LPIPS指标为0.079，优于次佳方法的0.131，且动态区域PSNR和LPIPS均最优，说明视觉质量更接近真实场景"
+   },
+   {
     "h": "Synth360",
-    "d": "在80 FPS下实现实时立体渲染，PSNR和LPIPS均优于其他方法"
+    "d": "在合成数据集上实现与真实视图一致的深度关系，证明了深度一致性校正有效提升了视差真实感"
+   },
+   {
+    "h": "DAP",
+    "d": "引入DAP锚定后，深度尺度变化从4.7%降至接近零，说明全局尺度校正对长期一致性至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Head-mounted displays, and the spatial video that phones and headsets now record and play back, have made stereoscopic viewing commonplace. Fully immersive viewing asks for more than a fixed stereo pair: each eye sees its own view, and as the viewer turns and moves the head, depth and occlusion change as they would in the real scene. However, most videos people record are monocular. What these viewers need is limited 6-DOF (also known as 3DoF+): the viewer rotates freely and moves the head by a few to a few tens of centimeters, and the scene must answer with correct motion parallax and occlusion. This range is small, but it covers how seated viewers actually move, and motion parallax within it is what makes VR content comfortable and convincing. Spatial resolution matters as much as parallax. A headset spreads the image over a field of view of roughly 100circ in front of each eye, so a scene reconstructed at a few hundred pixels looks clearly blurry when it is watched back, and this loss of sharpness by itself reduces immersion. Only a reconstruction that keeps the full resolution of the recorded video looks real and immersive in a headset. We therefore ask: can an ordinary monocular video, pinhole or 360∘, be turned into limited 6-DOF content that is faithful to what was filmed, with its true depth relations and the occlusions they imply, at the full resolution of the input, computed in minutes and rendered in real time at headset resolution?",

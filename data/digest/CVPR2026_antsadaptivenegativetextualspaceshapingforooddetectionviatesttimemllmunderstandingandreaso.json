@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "OOD检测",
-  "core": "ANTS通过多模态大语言模型理解测试图像，生成精确描述OOD分布的负样本句子，提升远OOD检测",
-  "gain": "在ImageNet基准上，ANTS显著降低FPR95，提高3.1%",
-  "kind": "分析研究"
+  "core": "ANTS通过缓存历史测试图像中的可疑样本，利用MLLM理解与推理生成能精准表征OOD分布的负文本空间，将远OOD和近OOD检测能力统一建模",
+  "gain": "在ImageNet上FPR95降低3.1%，说明方法在远OOD检测中显著优于现有方法，且在开放环境中具备更强鲁棒性",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these issues, we propose shaping an Adaptive Negative Textual Space (ANTS) by leveraging the understanding and reasoning capabilities of multimodal large language models (MLLMs)."
@@ -83,34 +83,46 @@
  "aid": "2509.03951",
  "story": {
   "task": "OOD检测",
-  "what": "ANTS通过多模态大语言模型理解测试图像，生成精确描述OOD分布的负样本句子，提升远OOD检测",
-  "claim": "作者认为ANTS通过多模态大语言模型理解测试图像，生成精确描述OOD分布的负样本句子，提升远OOD检测",
-  "prior": "传统方法主要依赖视觉模态信息，如MSP利用预训练视觉模型的最大softmax概率检测OOD图像",
-  "gap": "现有方法缺乏对OOD图像的理解，导致负样本远距离定位，且在接近OOD设置中表现不佳，容易产生虚假负样本",
-  "kind": "分析研究",
-  "hook": "",
+  "what": "ANTS通过缓存历史测试图像中的可疑样本，利用MLLM理解与推理生成能精准表征OOD分布的负文本空间，将远OOD和近OOD检测能力统一建模",
+  "claim": "作者认为OOD图像的语义本质无法被传统负标签捕捉，真正有效的负空间应基于对OOD图像的视觉与语义理解动态构建",
+  "prior": "NegLabel通过挖掘与ID标签语义距离远的词生成负标签，EOE为所有ID类生成视觉相似的负标签，但均缺乏对OOD图像的理解和对特定子集的针对性建模",
+  "gap": "前人方法因缺乏对OOD图像的理解，导致负标签与OOD图像语义错位；在近OOD场景中，因盲目使用全类负标签，产生大量误判，无法精准匹配实际相似类",
+  "kind": "新方法",
+  "hook": "用MLLM理解OOD图像，生成精准负空间",
   "how": [
    {
-    "h": "缓存图像",
-    "d": "缓存历史测试图像中的OOD样本图像"
+    "h": "缓存可疑图像",
+    "d": "从历史测试图像中筛选可能为OOD的样本，存储其视觉特征以供后续分析"
    },
    {
-    "h": "多模态大语言模型理解",
-    "d": "使用多模态大语言模型理解缓存的图像"
+    "h": "生成负文本描述",
+    "d": "调用MLLM对缓存的OOD图像进行描述，生成能准确反映OOD特征的自然语言负句，构建语义精确的负空间"
    },
    {
-    "h": "生成负样本",
-    "d": "通过特定提示生成精确描述OOD分布的负样本句子"
+    "h": "识别视觉相似类",
+    "d": "对近OOD场景，从ID类中筛选与历史测试图像视觉相似的子集，作为潜在负标签的候选类"
+   },
+   {
+    "h": "构建自适应加权空间",
+    "d": "设计动态加权机制，根据OOD类型（远或近）调整负文本空间的贡献权重，平衡两类场景下的检测性能"
    }
   ],
   "proof": [
    {
     "h": "ImageNet",
-    "d": "在ImageNet基准上，ANTS显著降低FPR95，提高3.1%"
+    "d": "在ImageNet上FPR95降低3.1%，说明方法在远OOD检测中显著优于现有方法，且在开放环境中具备更强鲁棒性"
+   },
+   {
+    "h": "Tab.3",
+    "d": "在多个ID数据集上，ANTS在零样本设置下持续超越NegLabel等基线方法，验证其在不同场景下的泛化能力"
+   },
+   {
+    "h": "Fig.7(d)",
+    "d": "调节lambda参数可分别增强远OOD或近OOD检测性能，说明自适应加权机制有效响应不同OOD类型"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Deep neural networks (DNNs) have achieved remarkable performance in classifying test samples that fall into the training distribution. However, it is well-known that DNNs tend to misclassify test samples from unknown classes, which are often called out-of-distribution (OOD) data. Unfortunately, OOD data are inevitably encountered in open environments. Therefore, how to effectively identify OOD data is crucial for the reliable deployment of DNN models in open-world scenarios.",

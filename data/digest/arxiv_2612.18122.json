@@ -59,50 +59,54 @@
  },
  "gist": {
   "task": "相机优化",
-  "core": "ProbProj引入了一种概率投影框架，用于适应性相机优化",
-  "gain": "PSNR提升0.75dB，SSIM提升0.33dB",
-  "kind": "分析研究"
+  "core": "ProbProj 用可学习的相机分布表示姿态，并将协方差传播到投影点，通过边缘化覆盖范围实现空间变化的各向异性平滑",
+  "gain": "PSNR 提升 0.75 dB，说明在复杂场景中对齐信号增强，重建细节更清晰",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.18122",
  "story": {
   "task": "相机优化",
-  "what": "ProbProj引入了一种概率投影框架，用于适应性相机优化",
-  "claim": "作者认为，相机优化中的不确定性可以通过概率模型来有效处理",
-  "prior": "前人通常通过学习几何方法（如DUSt3R和VGGT）来获得初始的相机姿态估计",
-  "gap": "前人方法在处理大姿态误差时效果不佳，导致投影的点与图像观测点不匹配，从而削弱了用于矫正的光度梯度",
-  "kind": "分析研究",
-  "hook": "通过概率模型，适应性相机优化能有效处理大姿态误差",
+  "what": "ProbProj 用可学习的相机分布表示姿态，并将协方差传播到投影点，通过边缘化覆盖范围实现空间变化的各向异性平滑",
+  "claim": "作者认为相机姿态的不确定性应被建模为可学习的分布，其平滑范围需随对齐状态自适应调整，而非固定或预设",
+  "prior": "前人通过固定相机姿态进行可微渲染优化，或在姿态误差大时直接使用粗略初始化，缺乏对投影区域不确定性的建模",
+  "gap": "传统方法在大姿态误差下无法有效传递对齐信号，导致结构失真；固定平滑范围要么削弱细节，要么掩盖真实结构",
+  "kind": "新方法",
+  "hook": "不确定性驱动自适应平滑",
   "how": [
    {
-    "h": "初始化",
-    "d": "引入概率分布来表示每个相机姿态"
+    "h": "建模相机分布",
+    "d": "每个相机姿态由可优化的均值和协方差表示，协方差反映姿态不确定性"
    },
    {
-    "h": "传播",
-    "d": "将姿态的协方差传播到投影的点中心"
+    "h": "传播协方差到投影",
+    "d": "将相机协方差传播至每个高斯点的投影中心，形成带不确定性的投影区域"
    },
    {
-    "h": "优化",
-    "d": "联合优化姿态的均值和协方差"
+    "h": "边缘化覆盖范围",
+    "d": "对投影区域的覆盖进行边缘化，生成空间上变化、方向上各向异性的平滑区域"
+   },
+   {
+    "h": "联合优化姿态",
+    "d": "同时优化相机均值和协方差，当对齐差时平滑扩展，对齐改善时平滑收缩，无需预设调度"
    }
   ],
   "proof": [
    {
     "h": "Mip-NeRF 360",
-    "d": "PSNR提升0.75dB，SSIM提升0.33dB"
+    "d": "PSNR 提升 0.75 dB，说明在复杂场景中对齐信号增强，重建细节更清晰"
    },
    {
     "h": "Tanks & Temples",
-    "d": "PSNR提升0.33dB，SSIM提升0.75dB"
+    "d": "PSNR 提升 0.33 dB，表明在结构密集场景中平滑机制有效缓解了误对齐影响"
    },
    {
-    "h": "Bonsai",
-    "d": "PSNR提升1.78dB，SSIM提升0.75dB"
+    "h": "On-the-fly NVS",
+    "d": "在 TUM 上 APE 下降 47.5%，在 Mip-NeRF 360 上下降 24.5%，说明平滑机制提升了姿态精度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Accurate camera poses are essential for detailed reconstruction with 3D Gaussian Splatting (3DGS). Learned geometric methods such as DUSt3R and VGGT provide strong initial estimates, but residual misalignment can still limit reconstruction quality. Camera refinement is also integral to incremental pipelines, which register incoming images while constructing a shared scene. Across these settings, differentiable rendering provides a common means of refining cameras against image observations.",

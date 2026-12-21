@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "街景新视角合成",
-  "core": "StreetNVS框架，联合条件视频生成模型的稀疏LiDAR投影、相机姿态和参考图像",
-  "gain": "在Waymo Open Dataset上，StreetNVS在稀疏LiDAR条件下表现优于所有基线",
+  "task": "街景视角合成",
+  "core": "StreetNVS将稀疏LiDAR重投影、相机位姿和周围视图图像联合作为条件，通过参考增强相机注意力模块生成连贯的新型视角视频",
+  "gain": "在Waymo数据集上，StreetNVS在所有指标上显著优于StreetCrafter",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,43 @@
  },
  "aid": "2606.01590",
  "story": {
-  "task": "街景新视角合成",
-  "what": "StreetNVS框架，联合条件视频生成模型的稀疏LiDAR投影、相机姿态和参考图像",
-  "claim": "作者认为认为这是多传感器融合问题",
-  "prior": "使用稀疏LiDAR投影提供准确但不完整的几何度量，使用环绕视图参考图像提供密集外观但无几何深度，相机姿态在视图之间连接",
-  "gap": "前人仅利用传感器信号的一部分，且随着目标轨迹偏离记录的驾驶路径，其质量会下降",
+  "task": "街景视角合成",
+  "what": "StreetNVS将稀疏LiDAR重投影、相机位姿和周围视图图像联合作为条件，通过参考增强相机注意力模块生成连贯的新型视角视频",
+  "claim": "作者认为，街景视角合成的本质是多传感器融合问题，而非单纯依赖密集LiDAR几何信息",
+  "prior": "前人方法如FreeVS、Gen3C、StreetCrafter仅使用密集LiDAR点云进行重投影，将其作为视频扩散模型的条件输入，执行图像修复任务",
+  "gap": "前人方法仅利用部分传感器信号，且在目标轨迹偏离原始路径时性能显著下降，未能有效融合外观与几何信息以支持强外推",
   "kind": "新方法",
-  "hook": "多传感器融合解决稀疏LiDAR限制下的街景新视角合成",
+  "hook": "稀疏LiDAR也能生成高质量视角",
   "how": [
    {
-    "h": "参考增强相机注意力模块",
-    "d": "基于相对射线级位置编码设计，训练两阶段课程逐步暴露模型更多稀疏LiDAR信号"
+    "h": "输入构建",
+    "d": "输入包含起始帧的周围视图图像、稀疏LiDAR点云重投影结果以及目标轨迹上的相机位姿序列"
    },
    {
-    "h": "两阶段课程",
-    "d": "逐步暴露模型更多稀疏LiDAR信号，逐步增强模型对稀疏LiDAR的依赖"
+    "h": "参考增强注意力",
+    "d": "设计参考增强相机注意力模块，基于相对射线位置编码，使模型在生成过程中能同时关注周围视图的外观特征和LiDAR提供的几何结构"
    },
    {
-    "h": "视频扩散框架",
-    "d": "联合条件视频生成模型，提供相机姿态和参考图像的稳健外观锚定"
+    "h": "两阶段训练",
+    "d": "采用分阶段课程学习策略，逐步增加LiDAR点云的稀疏程度，使模型从密集到稀疏条件逐步适应，提升泛化能力"
    }
   ],
   "proof": [
    {
     "h": "Waymo Open Dataset",
-    "d": "在Waymo Open Dataset上，StreetNVS在稀疏LiDAR条件下表现优于所有基线，与依赖10-100倍密集点云的方法匹配，合成极端偏离轨迹的连贯视频"
+    "d": "在Waymo数据集上，StreetNVS在所有指标上显著优于StreetCrafter、FreeVS和Gen3C等基线方法，尤其在稀疏LiDAR条件下表现更优"
    },
    {
-    "h": "视频扩散框架",
-    "d": "视频扩散框架在Waymo Open Dataset上表现优于所有基线，表明相机注意力模块提供有意义的提升"
+    "h": "稀疏LiDAR对比",
+    "d": "在仅使用LiDAR重投影的设置下，StreetNVS性能接近甚至超越依赖10–100倍更密集点云的方法，证明其对几何信号的高效利用"
+   },
+   {
+    "h": "极端轨迹测试",
+    "d": "在抬升、车道偏移、回退和旋转等极端出轨迹路径上，生成视频保持了视觉连贯性和物理合理性，说明模型具备强外推能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing and digitally re-experiencing a driving scene from novel viewpoints is a critical capability with growing practical importance across automotive and transportation domains. High-quality street-view novel-view synthesis (NVS) underpins a wide range of downstream applications: rendering immersive user views for incident review and navigation, generating diverse training data for autonomous driving agents and world modeling, supporting driver-assistance features such as blind-spot visualization and parking guidance, and enabling realistic closed-loop simulation for safety evaluation. Unlike traditional 3D reconstruction settings, which typically operate offline on densely captured imagery with methods such as 3D Gaussian Splatting or other neural rendering methods, vehicle-based streetscape reconstruction is fundamentally challenging: the scene is highly dynamic and source cameras are mounted directly on the vehicle, providing only sparse and biased coverage of the surrounding environment. As a result, target viewpoints often fall well outside the envelope of observed views, demanding strong extrapolation capabilities rather than interpolation for NVS.",

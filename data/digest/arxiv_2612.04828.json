@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D点跟踪",
-  "core": "TrackOpt框架，通过场景特定优化减少3D点跟踪中的时间深度不一致性",
-  "gain": "APD从28.3提升到36.9，提升3.9点",
-  "kind": "分析研究"
+  "task": "3D点跟踪优化",
+  "core": "TrackOpt通过场景特定优化，利用静态点的重复观测和同一运动物体的轨迹约束，对预训练的3D点跟踪结果进行后处理修正",
+  "gain": "在TAP-Vid-3D上，TrackOpt使CoTracker3+MegaSaM的APD提升6.5点",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we show that 3D point trackers can be improved without retraining through per-scene, post-hoc optimization."
@@ -75,35 +75,43 @@
  },
  "aid": "2612.04828",
  "story": {
-  "task": "3D点跟踪",
-  "what": "TrackOpt框架，通过场景特定优化减少3D点跟踪中的时间深度不一致性",
-  "claim": "作者认为3D点跟踪可以通过几何冗余改进，而无需重新训练",
-  "prior": "前人主要通过改进跟踪架构和训练策略来解决3D点跟踪中的深度漂移和抖动问题",
-  "gap": "前人方法无法有效解决时间变化的跟踪误差，特别是静态点的深度估计和相机尺度不一致性以及同一移动物体的轨迹",
-  "kind": "分析研究",
-  "hook": "无需重新训练，几何优化即可改进3D点跟踪",
+  "task": "3D点跟踪优化",
+  "what": "TrackOpt通过场景特定优化，利用静态点的重复观测和同一运动物体的轨迹约束，对预训练的3D点跟踪结果进行后处理修正",
+  "claim": "作者认为3D点跟踪中的时变误差源于场景中静态点的重复观测和同一物体的共享运动，这些几何冗余可被用于无训练地修正轨迹",
+  "prior": "前人通过改进跟踪架构、训练策略或合成数据增强来提升3D点跟踪性能，依赖深度初始化或额外训练以缓解深度漂移和抖动",
+  "gap": "现有方法依赖重新训练或合成数据，无法有效解决真实视频中因相机运动和遮挡导致的时变深度漂移和轨迹抖动，而场景中的几何冗余未被利用",
+  "kind": "新方法",
+  "hook": "无需重训练，几何冗余即可优化轨迹",
   "how": [
    {
-    "h": "静态观察对齐",
-    "d": "将重复的静态观察点对齐到共享的世界坐标系中"
+    "h": "分析误差",
+    "d": "提取预训练轨迹在时间维度上的深度漂移和抖动，识别出静态点的重复观测与同一物体轨迹间的几何一致性"
    },
    {
-    "h": "物体运动拟合",
-    "d": "对同一移动物体的轨迹进行运动拟合"
+    "h": "构建约束",
+    "d": "将静态点的重复观测在共享世界坐标系下对齐，建立关于帧间深度和相机尺度一致性的约束"
+   },
+   {
+    "h": "拟合运动",
+    "d": "对属于同一运动物体的轨迹组，基于共享运动模型拟合一致的运动参数，忽略个体深度估计的噪声"
    }
   ],
   "proof": [
    {
     "h": "TAP-Vid-3D",
-    "d": "APD从28.3提升到36.9，提升3.9点"
+    "d": "在TAP-Vid-3D上，TrackOpt使CoTracker3+MegaSaM的APD提升6.5点，说明几何约束能有效减少深度漂移"
    },
    {
     "h": "HOT3D",
-    "d": "APD从26.8提升到36.4，提升3.3点"
+    "d": "在HOT3D上，TrackOpt使SpatialTrackerV2的APD平均提升4.6点，最高达7.0点，表明方法对不同跟踪器均有效"
+   },
+   {
+    "h": "DriveTrack",
+    "d": "在DriveTrack上，TrackOpt使SpatialTrackerV2的APD提升至7.0点，验证了对复杂运动（如人体关节运动）的保持能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Tracking arbitrary points in 3D from monocular videos is challenging, requiring accurate depth and motion estimates despite camera movement, occlusions, and diverse object dynamics. To address these challenges, recent methods have advanced tracking architectures, geometry-aware representations, and structured motion models. However, obtaining ground-truth 3D trajectories from real videos remains difficult, often relying on specialized capture systems or additional geometric supervision. Consequently, many trackers rely heavily on synthetic training data, whose depth and motion characteristics do not fully reflect those of real-world videos. Thus, although advances in architecture and training have improved tracking accuracy, the predictions of pretrained models still contain substantial errors (Fig. 1-(a)). This raises a natural question: Are further training and architectural changes the only ways to improve 3D point tracking?",

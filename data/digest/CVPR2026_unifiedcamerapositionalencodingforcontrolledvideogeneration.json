@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频生成",
-  "core": "统一相机位置编码UCPE，用于控制视频生成",
-  "gain": "在镜头、方向和姿态控制上优于所有基线，参数量减少90%，保持强视频质量",
-  "kind": "数据集"
+  "task": "相机可控视频生成",
+  "core": "UCPE将6自由度位姿、内参和镜头畸变统一编码为几何一致的射线表示，集成到预训练视频扩散模型中，通过轻量级空间注意力适配器实现相机控制",
+  "gain": "在未微调情况下，UCPE在旋转、平移和运动误差上最低，Q-Align得分高于CameraCtrl和AC3D",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Relative Ray Encoding, a geometry-consistent representation that unifies complete camera information, including 6-DoF poses, intrinsics, and lens distortions."
@@ -75,43 +75,43 @@
  },
  "aid": "2512.07237",
  "story": {
-  "task": "视频生成",
-  "what": "统一相机位置编码UCPE，用于控制视频生成",
-  "claim": "作者认为UCPE能够统一完整相机信息，实现对相机几何的统一编码",
-  "prior": "现有编码方法依赖于简化孔径假设，无法适应现实世界相机的多样内参和镜头畸变",
-  "gap": "前人卡在无法适应现实世界相机的多样内参和镜头畸变，UCPE解决了这一问题",
-  "kind": "数据集",
-  "hook": "统一相机位置编码UCPE",
+  "task": "相机可控视频生成",
+  "what": "UCPE将6自由度位姿、内参和镜头畸变统一编码为几何一致的射线表示，集成到预训练视频扩散模型中，通过轻量级空间注意力适配器实现相机控制",
+  "claim": "作者认为真实世界相机的非线性投影与畸变不应被简化为针孔模型，而应通过统一的射线映射来建模完整几何信息",
+  "prior": "前人多采用针孔假设建模相机，如GTA和PRoPE仅支持针孔投影，无法兼容复杂镜头类型和真实畸变",
+  "gap": "针孔假设限制了对鱼眼、猫眼等真实相机几何的泛化能力，且现有方法难以与预训练视频扩散模型无缝集成",
+  "kind": "新方法",
+  "hook": "真实畸变不简化，统一射线建模",
   "how": [
    {
-    "h": "相机映射",
-    "d": "统一相机模型，无论投影类型，均映射为三维空间中的射线"
+    "h": "射线映射建模",
+    "d": "所有相机模型统一表示为图像坐标到三维空间射线的映射函数，参数由焦距和畸变系数等构成，中心相机共享原点，非中心相机则赋予像素依赖的原点"
    },
    {
-    "h": "参数化映射",
-    "d": "参数化映射函数，依赖于选择的投影模型，如焦距和畸变系数"
+    "h": "相对射线编码",
+    "d": "引入相对射线编码，将相机位姿与投影关系作为相对几何关系注入注意力机制，避免依赖绝对世界坐标系"
    },
    {
-    "h": "射线映射",
-    "d": "射线映射函数在相机坐标系下定义，参数化为模型特定的psi集，如焦距和畸变系数"
+    "h": "轻量适配注入",
+    "d": "通过轻量级空间注意力适配器将UCPE嵌入预训练视频扩散模型，新增参数少于1%，保持原有视觉质量"
    }
   ],
   "proof": [
    {
-    "h": "UCPE",
-    "d": "在镜头、方向和姿态控制上优于所有基线，参数量减少90%，保持强视频质量"
+    "h": "RealEstate10K",
+    "d": "在未微调情况下，UCPE在旋转、平移和运动误差上最低，Q-Align得分高于CameraCtrl和AC3D，表明其控制精度更优"
    },
    {
-    "h": "UCPE",
-    "d": "在不进行微调的情况下，UCPE表现出最低的旋转、平移和运动误差，Q-Align得分高于在RealEstate10K上训练的模型"
+    "h": "CameraCtrl",
+    "d": "在镜头、姿态和位姿控制上全面超越所有基线，且参数量比ReCamMaster少90%，验证了高效可控性"
    },
    {
-    "h": "UCPE",
-    "d": "在两种配置下，UCPE表现出更好的性能，表现出优越的相机控制和视频质量，仅增加35.5M或0.5%参数"
+    "h": "RealEstate10K",
+    "d": "在真实场景下保持高视觉保真度，同时实现对相机位姿和镜头类型的强泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Transformers have emerged as the foundation of modern architectures for novel view synthesis, 3D reconstruction, and camera-controllable video generation, where networks must reason about how visual observations are formed by camera geometries (e.g., pose, intrinsics, projection model, lens distortion) in order to ground pixel sequences into 3D space. To maximize visual coverage from limited viewpoints, real-world applications in autonomous driving, robotic perception, and world models routinely use fisheye, catadioptric, and equirectangular projections for 360° panoramas. However, despite progress in Transformer backbones, most camera-conditioned methods still rely on simplified pinhole assumptions, overlooking the highly nonlinear projections and strong lens distortions present in these diverse camera geometries.",

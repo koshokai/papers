@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像修复",
-  "core": "CoRest 方法利用多视角参考图像，通过几何指导，使预训练的视频生成模型恢复模糊图像",
-  "gain": "在 50% 模糊视图下，LPIPS 从 0.486 降低到 0.369，相比 GARD 降低了 11.7%",
+  "task": "多视角图像修复",
+  "core": "CoRest 利用多视角图像中的几何关联，将预训练的视频生成模型适配为修复降质图像的方法，通过参考图像的区域匹配提供修复引导",
+  "gain": "在 50% 降质情况下，LPIPS 从 0.486 降至 0.369，优于 GARD 基线，说明修复结果更接近真实场景",
   "kind": "新方法"
  },
  "about": {
@@ -74,31 +74,39 @@
  },
  "aid": "2612.02445",
  "story": {
-  "task": "图像修复",
-  "what": "CoRest 方法利用多视角参考图像，通过几何指导，使预训练的视频生成模型恢复模糊图像",
-  "claim": "作者认为，通过几何指导，可以有效利用多视角参考图像中的信息，恢复模糊图像",
-  "prior": "前人通常使用单一视角图像进行修复，或使用生成模型进行修复，但忽略了多视角参考图像中的互补信息",
-  "gap": "前人方法在多视角参考图像中难以找到有用的信息，CoRest 方法通过几何指导解决了这一问题",
+  "task": "多视角图像修复",
+  "what": "CoRest 利用多视角图像中的几何关联，将预训练的视频生成模型适配为修复降质图像的方法，通过参考图像的区域匹配提供修复引导",
+  "claim": "作者认为，多视角图像中不同视角下的细节关联才是修复降质图像的关键，而非单纯依赖单张图像的生成",
+  "prior": "前人如 SIR-Diff 和 GARD 通过联合多视角修复尝试提升结果，但缺乏对参考图像与目标图像之间空间对应关系的显式建模",
+  "gap": "前人方法难以明确识别哪些参考区域对目标修复有帮助，且在视角变化和图像质量差异下，参考内容的匹配关系模糊，导致修复结果不一致",
   "kind": "新方法",
-  "hook": "几何指导下的多视角图像修复",
+  "hook": "几何关联指导修复，不靠猜",
   "how": [
    {
-    "h": "训练阶段",
-    "d": "冻结 VGGT 编码器，关联目标和参考区域"
+    "h": "几何检索",
+    "d": "使用冻结的 VGGT 编码器在训练阶段提取目标与参考图像中的对应区域，建立基于几何位置的区域关联，用于指导模型学习"
+   },
+   {
+    "h": "LoRA 适配",
+    "d": "基于几何关联的特征匹配，对视频生成模型的 LoRA 参数进行微调，使模型在修复时能利用参考图像的视觉特征进行条件生成"
    },
    {
     "h": "推理阶段",
-    "d": "在推理阶段，CoRest 保留学习到的 LoRA 参数和参考条件，不运行 VGGT 检索分支"
+    "d": "修复完成后，将生成的图像作为后续目标的参考输入，实现多视角修复的迭代更新，无需重复运行 VGGT 检索分支"
    }
   ],
   "proof": [
    {
     "h": "DL3DV",
-    "d": "在 50% 模糊视图下，LPIPS 从 0.486 降低到 0.369，相比 GARD 降低了 11.7%"
+    "d": "在 50% 降质情况下，LPIPS 从 0.486 降至 0.369，优于 GARD 基线，说明修复结果更接近真实场景"
+   },
+   {
+    "h": "ScanNet++",
+    "d": "MUSIQ 从 58.21 提升至 70.98，显示修复图像在细节还原和结构一致性方面显著改善"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A collection of photographs often records the same scene with uneven image quality. Camera motion may blur some views while leaving nearby views sharp. Restoring each photograph independently ignores a useful source of evidence: details obscured in the target may still be visible in another observation. This evidence is especially valuable for generative restoration. A model can produce plausible detail that differs from the observed scene, and such changes can also disrupt the correspondences used by downstream vision systems. Therefore, we study the restoration of a degraded target using reference images from other viewpoints of the same scene, as shown in.",

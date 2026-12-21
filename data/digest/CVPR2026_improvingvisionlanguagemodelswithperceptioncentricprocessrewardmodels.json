@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理",
-  "core": "Perceval，一种过程奖励模型，用于识别视觉语言模型推理中的感知错误",
-  "gain": "在3B模型上，Perceval方法平均提高了约4%的视觉搜索任务性能，3%的数学和图表推理性能，1%的感知密集推理性能",
-  "kind": "分析研究"
+  "task": "视觉语言模型的感知中心过程奖励建模",
+  "core": "Perceval模型能从响应中提取图像相关断言，并逐个与图像证据对比，识别出包含感知错误的token片段，从而实现token级错误定位",
+  "gain": "在3B模型上，视觉搜索任务平均提升4%，数学与图表推理提升3%，感知密集推理提升1%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To this end, we propose Perceval, a process reward model (PRM) that enables token-level error grounding, which can extract image-related claims from the response and compare them one by one with the visual evidence in the image, ultimately returning claims that contain perceptual errors."
@@ -70,35 +70,47 @@
  },
  "aid": "2604.24583",
  "story": {
-  "task": "视觉语言模型推理",
-  "what": "Perceval，一种过程奖励模型，用于识别视觉语言模型推理中的感知错误",
-  "claim": "作者认为Perceval能够解决视觉语言模型推理中的感知错误问题",
-  "prior": "传统方法仅关注最终结果，缺乏对推理步骤的细致监督",
-  "gap": "传统方法无法准确识别推理过程中感知错误，导致性能瓶颈",
-  "kind": "分析研究",
-  "hook": "通过感知错误检测和纠正，提升视觉语言模型推理性能",
+  "task": "视觉语言模型的感知中心过程奖励建模",
+  "what": "Perceval模型能从响应中提取图像相关断言，并逐个与图像证据对比，识别出包含感知错误的token片段，从而实现token级错误定位",
+  "claim": "作者认为视觉语言模型在复杂推理中出现的错误根源在于感知阶段的错位，而非后续逻辑推导，因此需要在推理链中对感知步骤进行细粒度监督",
+  "prior": "前人使用RLVR方法，通过序列级奖励指导模型优化，但无法识别具体哪一步出现感知错误，导致奖励信号稀疏且难以信用分配",
+  "gap": "传统序列级奖励无法定位具体感知错误发生的位置，使得模型在推理链中难以修正视觉接地错误，限制了训练效果的提升",
+  "kind": "新方法",
+  "hook": "感知错误可定位，推理更可信",
   "how": [
    {
-    "h": "训练",
-    "d": "使用感知密集训练数据训练Perceval"
+    "h": "提取断言",
+    "d": "从模型生成的推理链中解析出与图像相关的文本断言，如物体位置、数量等，作为可验证的感知陈述"
    },
    {
-    "h": "集成",
-    "d": "将Perceval集成到RL训练过程中，通过应用token级优势来纠正错误"
+    "h": "图像比对",
+    "d": "将提取的文本断言与原始图像中的真实内容进行逐项比对，判断是否存在位置、数量或存在性上的偏差"
    },
    {
-    "h": "测试",
-    "d": "在测试阶段使用Perceval进行迭代精炼，检测并修正推理中的感知错误"
+    "h": "错误标记",
+    "d": "对比对失败的token片段打上感知错误标签，形成可追溯的token级错误信号，用于后续训练反馈"
+   },
+   {
+    "h": "训练优化",
+    "d": "利用标注的token级错误信号，对策略模型进行梯度更新，重点惩罚被Perceval识别为幻觉的token区域，实现细粒度监督"
    }
   ],
   "proof": [
    {
-    "h": "3B模型",
-    "d": "在3B模型上，Perceval方法平均提高了约4%的视觉搜索任务性能，3%的数学和图表推理性能，1%的感知密集推理性能"
+    "h": "LMM-R1",
+    "d": "在3B模型上，视觉搜索任务平均提升4%，数学与图表推理提升3%，感知密集推理提升1%，表明感知错误纠正显著改善了多步推理性能"
+   },
+   {
+    "h": "Jigsaw-R1",
+    "d": "在3B模型中，V_pos（位置感知）任务从86.95提升至90.43，说明感知定位错误的修正对关键子任务有最明显效果"
+   },
+   {
+    "h": "测试时间迭代",
+    "d": "通过多次截断并重生成错误部分，模型在推理阶段持续修正感知错误，性能稳定优于多数投票策略"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language models (VLMs) deliver strong results across tasks such as multimodal mathematics, chart analysis, and general VQA. However, they still falter on complex visual reasoning tasks, where multi-step chains of thought can be brittle and produce perceptual or logical mistakes. To improve the performance, reinforcement learning with verifiable rewards (RLVR) has become a widely used post-training strategy. Built on policy-gradient methods like PPO and GRPO, RLVR assigns outcome-level rewards to explicit reasoning traces and optimizes the policy toward more consistent, robust multi-step visual reasoning.",

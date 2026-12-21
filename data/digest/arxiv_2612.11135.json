@@ -82,43 +82,55 @@
   "cap_zh": "AnyWM的架构。(a) 三个分支分别回答三个问题，而一个流匹配生成器在它们的条件下从噪声中再生轨迹。(b) 切成短段后，来自不同VLAs的轨迹包含相同的简单运动，而一个新的VLAs以新的方式将熟悉的片段组合在一起。颜色标记了运动的类型。"
  },
  "gist": {
-  "task": "物体运动预测与提前抓取",
-  "core": "AnyWM是一个独立的世界模型，能够帮助VLA预测和抓取暂时看不见的移动物体",
-  "gain": "平均成功率为78.2%，所有VLA都提高了至少24个任务",
+  "task": "预测隐藏物体运动",
+  "core": "AnyWM 仅接收 VLA 输出的动作轨迹，通过轨迹意图分解模块解析其运动意图，重建出物体重新出现时的行动路径",
+  "gain": "在 33 个任务中，所有 VLA 的成功率从 52.9% 提升至 78.2%",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.11135",
  "story": {
-  "task": "物体运动预测与提前抓取",
-  "what": "AnyWM是一个独立的世界模型，能够帮助VLA预测和抓取暂时看不见的移动物体",
-  "claim": "作者认为AnyWM能够通过预测物体的运动来帮助VLA进行抓取",
-  "prior": "前人通常通过观察物体的运动轨迹来预测其未来位置",
-  "gap": "前人无法在物体暂时看不见的情况下提前进行抓取，因为无法预测其运动轨迹",
+  "task": "预测隐藏物体运动",
+  "what": "AnyWM 仅接收 VLA 输出的动作轨迹，通过轨迹意图分解模块解析其运动意图，重建出物体重新出现时的行动路径",
+  "claim": "作者认为，不同 VLA 模型共享同一动作语言，其运动意图可被统一解码，无需为每个模型单独学习世界模型",
+  "prior": "前人通常为每个 VLA 模型单独训练世界模型，以预测物体消失后的运动轨迹，依赖模型特定的表示和动态建模",
+  "gap": "前人做法需为每个 VLA 单独训练世界模型，导致泛化能力差、训练成本高；本文通过共享专家系统，使任意 VLA 可直接利用通用世界模型进行运动预测",
   "kind": "新方法",
-  "hook": "独立世界模型预测物体运动，提前抓取",
+  "hook": "一个世界模型，读懂所有动作语言",
   "how": [
    {
-    "h": "分解意图",
-    "d": "将轨迹分解为短运动片段，使用包含该片段的专家进行处理"
+    "h": "输入轨迹",
+    "d": "从 VLA 输出的动作轨迹中提取连续的运动片段，作为后续解码的输入"
    },
    {
-    "h": "理解意图",
-    "d": "通过专家处理后的轨迹来理解VLA的意图"
+    "h": "意图分解",
+    "d": "使用 Trajectory Intent Decomposer 将轨迹切分为短运动段，根据每段的运动特征选择对应的专家模块进行处理"
    },
    {
-    "h": "生成动作",
-    "d": "根据理解的意图生成相应的动作"
+    "h": "专家推理",
+    "d": "每个运动段由一组预训练的专家模块处理，专家根据运动类型预测物体未来位置和动作序列"
+   },
+   {
+    "h": "动作重建",
+    "d": "综合所有运动段的预测结果，生成新的动作轨迹，用于指导机器人提前移动至物体将出现的位置"
    }
   ],
   "proof": [
    {
-    "h": "peekaboo",
-    "d": "平均成功率为78.2%，所有VLA都提高了至少24个任务"
+    "h": "Peekaboo",
+    "d": "在 33 个任务中，所有 VLA 的成功率从 52.9% 提升至 78.2%，且未微调的模型从 11.8% 提升至 72.0%，说明 AnyWM 显著增强动作预测能力"
+   },
+   {
+    "h": "GR00T N1.7",
+    "d": "该未参与训练的 VLA 成功率从 69.8% 提升至 78.0%，证明 AnyWM 实现了零样本泛化，无需额外训练即可适应新模型"
+   },
+   {
+    "h": "真实机器人实验",
+    "d": "在传送带分拣任务中，机器人平均成功率提升至 76.7%，验证了方法在真实场景中的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "When a ball rolls into a tunnel, a person does not wait for it to come out, but reaches for the exit. The ball is out of sight, yet the person knows roughly when and where it will reappear, because they watched how it was moving before it vanished. Such scenes are common outside the laboratory. On a sorting line, a parcel passes through a tunnel where no camera can see it and reappears in front of the robot, which has less than a second to pick it up. Vision-language-action (VLA) models have turned web-scale visual and language knowledge into general-purpose robot control, but such scenes remain difficult for them. The robot must infer how the object is moving before it disappears, move to where it will reappear while it cannot be seen, and grasp it the moment it does."

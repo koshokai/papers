@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "STAC框架，解决在线3D重建中内存瓶颈问题",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "流式3D重建",
+  "core": "STAC通过时空感知缓存压缩，在保持重建一致性的同时，将KV缓存内存消耗降低近10倍，推理速度提升4倍",
+  "gain": "在相同内存预算下，STAC比原始Stream3R重建精度更高，FPS提升明显，证明了缓存压缩对实时性与质量的协同提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we observe that attention in causal transformers for 3D reconstruction exhibits intrinsic spatio-temporal sparsity."
@@ -79,39 +79,39 @@
  },
  "aid": "2603.20284",
  "story": {
-  "task": "3D重建",
-  "what": "STAC框架，解决在线3D重建中内存瓶颈问题",
-  "claim": "作者认为注意力机制中的时空稀疏性可以用于压缩3D重建中的缓存",
-  "prior": "现有方法依赖全局自注意力或全序列处理",
-  "gap": "现有方法的缓存随着序列长度线性增长，导致内存消耗大和延迟增加",
-  "kind": "分析研究",
-  "hook": "利用时空稀疏性压缩3D重建缓存，显著减少内存消耗和提高实时性",
+  "task": "流式3D重建",
+  "what": "STAC通过时空感知缓存压缩，在保持重建一致性的同时，将KV缓存内存消耗降低近10倍，推理速度提升4倍",
+  "claim": "作者认为注意力机制在3D流式重建中具有内在的时空稀疏性，这一特性可被用于指导缓存压缩设计，而非简单线性扩展",
+  "prior": "前人使用Causal-VGGT等方法通过因果自注意力实现流式重建，但其KV缓存随序列长度线性增长，导致内存瓶颈",
+  "gap": "早期缓存淘汰会显著损害重建质量和时间一致性，而现有方法未利用注意力的时空稀疏结构进行有效压缩",
+  "kind": "新方法",
+  "hook": "时空稀疏性驱动缓存压缩",
   "how": [
    {
-    "h": "工作时态缓存",
-    "d": "使用衰减累计注意力得分保持长期信息令牌"
+    "h": "工作时间片缓存",
+    "d": "结合全局参考、局部窗口和锚点token，利用衰减的累积注意力分数保留长期有信息的时序token"
    },
    {
     "h": "长期空间缓存",
-    "d": "将冗余空间令牌压缩为与体素对齐的表示进行高效存储"
+    "d": "将被淘汰的token组织成体素对齐的网格，并在线合并以实现空间冗余的高效复用"
    },
    {
     "h": "分块多帧优化",
-    "d": "联合处理连续帧以提高时空一致性并利用硬件并行性"
+    "d": "联合处理连续帧，通过多帧协同优化提升时间一致性，并利用GPU并行性提高计算效率"
    }
   ],
   "proof": [
    {
-    "h": "STream3R-STAC",
-    "d": "在相同内存限制下，STAC保持更高的重建精度和更低的计算开销，证明其扩展性和效率"
+    "h": "Stream3R",
+    "d": "在相同内存预算下，STAC比原始Stream3R重建精度更高，FPS提升明显，证明了缓存压缩对实时性与质量的协同提升"
    },
    {
-    "h": "StreamVGGT-STAC",
-    "d": "在大幅减少内存预算下，STAC与StreamVGGT竞争姿态精度，证明其性能"
+    "h": "StreamVGGT",
+    "d": "STAC版本在大幅降低内存开销的同时，姿态精度与原始模型相当，说明时空稀疏建模有效保留了关键信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing dense 3D geometry from images remains a fundamental problem in computer vision and graphics. It supports a wide range of applications in virtual and augmented reality, robotics, and autonomous driving. Traditional reconstruction pipelines such as Structure from Motion (SfM) and Multi-View Stereo (MVS) rely on explicit geometric constraints and optimization to estimate geometry and camera motion. Although these methods are well-established, their high computational cost and limited scalability restrict their applicability in real-time and large-scale scenarios.",

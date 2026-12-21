@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "3D Gaussian Splattin",
-  "core": "Omega-GS方法，通过球谐门限实现视向裁剪，减少不必要的渲染工作",
-  "gain": "在gsplat上，门限模型的4K速度提升范围从1.14倍(Treehill)到1.81倍(Counter)",
+  "task": "3D Gaussian",
+  "core": "Omega-GS 为每个高斯原语分配一个一阶球谐函数门控，定义视向锥体，在视向超出锥体时提前跳过投影；通过联合训练门控与高斯属性，使剩余原语补偿丢失贡献",
+  "gain": "在匹配8K渲染速度下，相比进一步剪枝，Omega-GS实现0.50 dB更高的平均PSNR，说明动态剔除未牺牲质量",
   "kind": "新方法"
  },
  "about": {
@@ -83,35 +83,43 @@
  },
  "aid": "2612.26984",
  "story": {
-  "task": "3D Gaussian Splattin",
-  "what": "Omega-GS方法，通过球谐门限实现视向裁剪，减少不必要的渲染工作",
-  "claim": "作者认为通过视向裁剪可以显著减少3DGS的渲染工作量",
-  "prior": "前人通过全局修剪减少所有视图共享的几何体数量，但保留细节的几何体可能在其他视图中贡献较少",
-  "gap": "前人方法在视向裁剪上存在不足，无法有效减少不必要的渲染工作",
+  "task": "3D Gaussian",
+  "what": "Omega-GS 为每个高斯原语分配一个一阶球谐函数门控，定义视向锥体，在视向超出锥体时提前跳过投影；通过联合训练门控与高斯属性，使剩余原语补偿丢失贡献",
+  "claim": "作者认为，原始视图中无贡献的高斯原语不应被全局剔除，而应根据具体视向动态判断是否参与渲染",
+  "prior": "PUP 3D-GS 和 GHAP 通过分组细调减少原语数量，但未引入视向感知的动态剔除机制",
+  "gap": "前人方法依赖全局固定剔除，无法感知不同视向下的原语贡献差异，导致质量损失或渲染效率提升有限",
   "kind": "新方法",
-  "hook": "通过视向裁剪显著减少3DGS渲染工作量",
+  "hook": "视向感知动态剔除",
   "how": [
    {
-    "h": "初始化",
-    "d": "从修剪模型开始，初始化软门限和几何属性"
+    "h": "建模视向锥",
+    "d": "为每个高斯原语学习一个由一阶球谐函数定义的视向锥，当观察方向偏离锥体时，该原语在投影前被跳过"
    },
    {
-    "h": "训练软门限",
-    "d": "使用权重平铺惩罚使门限闭合，剩余几何体学习恢复丢失的贡献"
+    "h": "联合训练门控与属性",
+    "d": "同时优化门控参数和高斯属性，通过加权惩罚项推动门控闭合，使保留的原语学习恢复被剔除部分的视觉贡献"
    },
    {
-    "h": "训练硬门限",
-    "d": "冻结门限参数，微调几何属性"
+    "h": "冻结门控，微调属性",
+    "d": "训练完成后冻结门控参数，仅微调高斯属性，使模型在保持渲染速度的同时维持高质量输出"
    }
   ],
   "proof": [
    {
-    "h": "PUP 3D-GS",
-    "d": "在gsplat上，门限模型的4K速度提升范围从1.14倍(Treehill)到1.81倍(Counter)，且在匹配速度下PSNR略有提升"
+    "h": "gsplat",
+    "d": "在匹配8K渲染速度下，相比进一步剪枝，Omega-GS实现0.50 dB更高的平均PSNR，说明动态剔除未牺牲质量"
+   },
+   {
+    "h": "Mip-NeRF 360",
+    "d": "在4K分辨率下，相比未加门控的重训练模型，实现1.87倍速度提升，PSNR仅损失0.15 dB，表明视向感知剔除有效且稳定"
+   },
+   {
+    "h": "gsplat",
+    "d": "在lambda=0.01下，对四个剪枝起点模型均实现显著渲染加速，且在评估分辨率下平均PSNR几乎不变，证明方法鲁棒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "3D Gaussian Splatting (3DGS) represents scenes with explicit anisotropic Gaussian primitives and achieves real-time novel view synthesis through differentiable tile-based rasterization. It provides rendering quality comparable to Neural Radiance Fields (NeRF) while greatly reducing training and rendering time. It has been widely adopted in autonomous driving, virtual and augmented reality, and digital twins. However, the rendering cost of 3DGS grows rapidly with the number of Gaussian primitives and the number of pixels each one covers. In each frame, every Gaussian primitive that may appear in the image is projected, sorted, and blended, even when it contributes little to the image. At high resolutions, the same Gaussian primitive covers more pixels and tiles, further increasing the rendering workload. Reducing unnecessary processing of Gaussian primitives and lowering the per-frame rendering cost therefore remain important for the efficient use of 3DGS."

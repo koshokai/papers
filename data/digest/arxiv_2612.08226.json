@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "预测柔性内镜推压后的移动",
-  "core": "SlipWM，一种能够从少量数据中推断传输状态的世界模型，用于预测柔性内镜推压后的移动",
-  "gain": "平均精确度为0.45，比基线高5.8倍，且模型比流逻辑基线和分类器更校准（Brier 0.074 vs. 0.104和0",
-  "kind": "分析研究"
+  "task": "机器人结肠镜传输状态预测",
+  "core": "SlipWM 通过光学流、编码器和指令历史推断隐藏的传输状态，将未来预测分为图像运动和探头轨迹两阶段，无需电磁追踪器即可在部署时预测卡顿",
+  "gain": "平均精确率0.45，是基础率7.7%的5.8倍，优于光流和分类器基线，说明模型能有效检测早期卡顿",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study this problem on a public robotic colonoscopy dataset that records commands, motor encoders, endoscopic video and an electromagnetically (EM) tracked tip, and use the tracker as physical ground truth for what each command did."
@@ -66,39 +66,47 @@
  ],
  "aid": "2612.08226",
  "story": {
-  "task": "预测柔性内镜推压后的移动",
-  "what": "SlipWM，一种能够从少量数据中推断传输状态的世界模型，用于预测柔性内镜推压后的移动",
-  "claim": "作者认为，柔性内镜推压后的移动受传输状态影响，而当前模型无法准确预测这些移动",
-  "prior": "前人通常通过视频、编码器和命令来记录推压动作，但忽略了推压过程中可能存在的传输状态变化",
-  "gap": "前人卡在无法准确预测推压后的移动，特别是在推压过程中传输状态变化导致的移动不足",
-  "kind": "分析研究",
-  "hook": "虚拟传感器检测并预测推压后的移动不足",
+  "task": "机器人结肠镜传输状态预测",
+  "what": "SlipWM 通过光学流、编码器和指令历史推断隐藏的传输状态，将未来预测分为图像运动和探头轨迹两阶段，无需电磁追踪器即可在部署时预测卡顿",
+  "claim": "作者认为，对柔性内窥镜的推操作，其本质是请求而非位移，实际探头移动受隐藏传输状态支配，而非直接由电机动作决定",
+  "prior": "前人依赖电磁追踪器获取探头真实位移作为地面真值，使用视频光流或编码器直接建模运动，但无法在无追踪器情况下预测卡顿",
+  "gap": "前人方法依赖电磁追踪器获取真实位移，无法在无追踪器的部署场景中预测卡顿；且训练数据中卡顿稀少导致模型对真实卡顿场景泛化能力差",
+  "kind": "新方法",
+  "hook": "推操作是请求，不是位移",
   "how": [
    {
-    "h": "历史编码",
-    "d": "总结视频、编码器和命令的历史，以15Hz的频率进行编码"
+    "h": "观察编码",
+    "d": "模型以15Hz频率接收视频帧、编码器读数和历史指令，构建输入历史H_t，其中不包含电磁追踪器数据"
    },
    {
-    "h": "传输潜变量",
-    "d": "使用潜变量来表示推压过程中的传输状态"
+    "h": "扩散预测图像运动",
+    "d": "首先通过扩散模型预测相机视角下的图像运动，该阶段仅依赖视频和指令，无需电磁追踪器"
    },
    {
-    "h": "观察-扩散头部",
-    "d": "预测未来2秒的图像运动和内镜尖端运动"
+    "h": "扩散预测探头轨迹",
+    "d": "在图像运动基础上，通过第二阶段扩散模型预测探头的三维位移轨迹，判断是否发生卡顿"
+   },
+   {
+    "h": "卡顿概率采样",
+    "d": "从K条采样轨迹中统计在1秒内位移小于阈值delta的轨迹比例，作为卡顿概率输出"
    }
   ],
   "proof": [
    {
-    "h": "C集",
-    "d": "平均精确度为0.45，比基线高5.8倍，且模型比流逻辑基线和分类器更校准（Brier 0.074 vs. 0.104和0.122）"
+    "h": "onset",
+    "d": "平均精确率0.45，是基础率7.7%的5.8倍，优于光流和分类器基线，说明模型能有效检测早期卡顿"
    },
    {
-    "h": "Phantom 2集",
-    "d": "在Phantom 2集3-4中，SlipWM在AUC上优于没有目标视频的版本（0.928 vs. 0.820）"
+    "h": "C",
+    "d": "在890秒数据中，SlipWM在无目标视频情况下对卡顿的AUC达0.928，优于视频世界模型（0.820），说明其泛化能力更强"
+   },
+   {
+    "h": "Phantom2",
+    "d": "在Phantom2数据集3-4中，SlipWM在无追踪器部署下AUC显著提升，从0.82升至0.92，证明其在新场景中具备鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "World models that predict the consequences of actions are becoming a standard tool for simulation, planning and policy evaluation, and surgical robotics is adopting them quickly. Recent benchmarks ask whether a world model follows the action, a fair question when the command largely determines how the agent itself moves.",

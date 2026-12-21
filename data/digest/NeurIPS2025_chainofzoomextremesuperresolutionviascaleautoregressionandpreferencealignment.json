@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单图像超分辨率",
-  "core": "Chain-of-Zoom框架，将超分辨率问题分解为一系列中间尺度状态和多尺度提示，使任何现有的SR模型能够达到更高的放大倍数而无需重新训练",
-  "gain": "使用GRPO对提示提取VLM进行微调，使文本指导与人类偏好对齐，实验表明CoZ在256×放大时保持高感知质量和保真度",
-  "kind": "分析研究"
+  "task": "极端超分辨率",
+  "core": "Chain-of-Zoom将超分辨率分解为多个中间尺度状态，通过多尺度感知文本提示引导每一级放大，使现有超分模型在不重新训练的情况下实现远超训练尺度的放大",
+  "gain": "在4倍尺度下，最近邻插值和一步直接超分结果与CoZ接近，说明方法在基础尺度上有效，但差异不显著",
+  "kind": "新方法"
  },
  "about": {
   "en": "We address this scalability bottleneck with Chain-of-Zoom (CoZ), a model-agnostic framework that factorizes SISR into an autoregressive chain of intermediate scale-states with multi-scale-aware prompts."
@@ -83,35 +83,43 @@
  },
  "aid": "2505.18600",
  "story": {
-  "task": "单图像超分辨率",
-  "what": "Chain-of-Zoom框架，将超分辨率问题分解为一系列中间尺度状态和多尺度提示，使任何现有的SR模型能够达到更高的放大倍数而无需重新训练",
-  "claim": "作者认为超分辨率模型在放大远超训练范围时会崩溃，而Chain-of-Zoom框架解决了这一瓶颈",
-  "prior": "前人通常使用插值或回归方法进行超分辨率，这些方法在高放大倍数时会产生模糊的结果",
-  "gap": "前人方法在高放大倍数时无法提供清晰的细节，而Chain-of-Zoom框架通过多尺度提示和自回归链解决了这一问题",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "极端超分辨率",
+  "what": "Chain-of-Zoom将超分辨率分解为多个中间尺度状态，通过多尺度感知文本提示引导每一级放大，使现有超分模型在不重新训练的情况下实现远超训练尺度的放大",
+  "claim": "作者认为视觉线索在极端放大下会消失，单纯依赖图像信息无法维持细节一致性，必须引入外部文本提示来对齐人类偏好",
+  "prior": "前人通常直接使用生成模型在单一尺度上进行超分辨率，或通过插值和简单回归方法放大，但这些方法在远超训练尺度时细节严重退化",
+  "gap": "现有方法在极端放大时因高频细节丢失而失效，缺乏对多尺度视觉信息的动态引导，无法维持图像真实性和结构一致性",
+  "kind": "新方法",
+  "hook": "用文本提示让模型‘看懂’细节",
   "how": [
    {
-    "h": "分解",
-    "d": "将超分辨率问题分解为一系列中间尺度状态"
+    "h": "分解尺度链",
+    "d": "将目标高分辨率图像分解为一系列中间尺度状态，每一步放大倍数为s，形成从低分辨率到高分辨率的尺度链"
    },
    {
-    "h": "提示",
-    "d": "使用多尺度提示来增强每个放大的步骤"
+    "h": "多尺度提示生成",
+    "d": "在每个放大步骤中，利用视觉语言模型生成多尺度感知的文本提示，描述当前尺度下的图像内容和结构特征"
    },
    {
-    "h": "自回归链",
-    "d": "通过自回归链来实现极端放大倍数"
+    "h": "提示对齐优化",
+    "d": "使用Generalized Reward Policy Optimization（GRPO）对提示提取模块进行强化学习微调，以视觉语言模型作为评判者，使提示更符合人类偏好"
    }
   ],
   "proof": [
    {
-    "h": "VLM",
-    "d": "使用GRPO对提示提取VLM进行微调，使文本指导与人类偏好对齐，实验表明CoZ在256×放大时保持高感知质量和保真度"
+    "h": "Scale 4×",
+    "d": "在4倍尺度下，最近邻插值和一步直接超分结果与CoZ接近，说明方法在基础尺度上有效，但差异不显著"
+   },
+   {
+    "h": "Scale 64×",
+    "d": "在64倍尺度下，CoZ生成图像细节更清晰，结构更完整，明显优于直接超分和插值方法"
+   },
+   {
+    "h": "Scale 256×",
+    "d": "在256倍尺度下，CoZ仍保持高感知质量，细节真实，未出现明显幻觉，而传统方法已严重退化"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The field of generative modeling has witnessed remarkable progress, enabling the synthesis of highly realistic data across various modalities, including images, text, and audio. A key application benefiting from these advancements is single-image super-resolution (SISR), which aims to reconstruct high-resolution (HR) details from a low-resolution (LR) input image. Super-resolution is a problem of core interest for effectively bridging the gap between low-cost imaging sensors and high-fidelity visual information; its usages range from enhancing consumer photographs and legacy media to improving critical details in medical imaging, satellite surveillance, and scientific visualization. The standard approach to SISR is based on the posterior probability distribution:",

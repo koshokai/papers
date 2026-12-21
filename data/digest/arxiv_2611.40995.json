@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动态场景重建和跟踪",
-  "core": "Flow4RT将多视图推理统一为一个几何和运动表示，通过预测点地图来实现",
-  "gain": "平均跟踪APD最高，EPE第二低，展示了密集头共享几何捕获复杂3D运动的能力",
-  "kind": "分析研究"
+  "task": "动态场景4D重建与跟踪",
+  "core": "Flow4RT 通过共享密集头预测每个视图的局部3D点图，将运动视为位移几何，实现多视图联合推理，同时输出局部几何和位移几何",
+  "gain": "在ADT任务中明显优于其他多视图基线，说明共享几何头能有效捕捉复杂3D运动",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Flow4RT, which extends this formulation to joint multi-view inference by seeing motion as displaced geometry."
@@ -57,35 +57,43 @@
  "limits": [],
  "aid": "2611.40995",
  "story": {
-  "task": "动态场景重建和跟踪",
-  "what": "Flow4RT将多视图推理统一为一个几何和运动表示，通过预测点地图来实现",
-  "claim": "作者认为，通过将运动视为位移几何，可以将动态场景的重建和跟踪统一为一个能力",
-  "prior": "前人通常通过多头设计的模型来处理动态场景，如VGGT的多头设计，其中专门的头部预测相机姿态，而分离的解码器预测运动或轨迹",
-  "gap": "前人的做法卡在多视图推理上，Flow4RT解决了这一问题，通过一个共享的密集头部来预测所有视图的局部几何，并且对于任何请求的对，预测相对运动",
-  "kind": "分析研究",
-  "hook": "通过将运动视为位移几何，实现动态场景的统一重建和跟踪",
+  "task": "动态场景4D重建与跟踪",
+  "what": "Flow4RT 通过共享密集头预测每个视图的局部3D点图，将运动视为位移几何，实现多视图联合推理，同时输出局部几何和位移几何",
+  "claim": "作者认为运动本质上是几何位移，而非独立的运动场或姿态估计",
+  "prior": "前人如Flow4R仅处理图像对，使用专用头分别预测几何和运动；DUSt3R和VGGT采用多头设计，分别回归相机位姿与运动",
+  "gap": "Flow4R仅处理两视图，缺乏多视图上下文，需为每对重复预测局部几何，导致冗余和性能瓶颈",
+  "kind": "新方法",
+  "hook": "运动即几何位移",
   "how": [
    {
-    "h": "特征处理",
-    "d": "联合多视图特征处理"
+    "h": "共享密集头",
+    "d": "一个共享的密集层同时预测每个视图的局部3D点图，所有输入视图的上下文被用于增强几何预测"
    },
    {
-    "h": "几何运动估计",
-    "d": "灵活的、一对多的几何运动估计"
+    "h": "位移几何建模",
+    "d": "通过学习的刚性权重对齐，将同一像素在不同视图中的位置映射为位移后的3D点，实现运动的几何表达"
+   },
+   {
+    "h": "多视图对齐",
+    "d": "利用刚性加权对齐在共享坐标系下统一重建和跟踪，无需单独的位姿头，且可动态调整参考视图"
    }
   ],
   "proof": [
    {
     "h": "WorldTrack",
-    "d": "平均跟踪APD最高，EPE第二低，展示了密集头共享几何捕获复杂3D运动的能力"
+    "d": "平均跟踪APD最高，重建APD并列第一，表明统一几何表示在动态场景中更鲁棒，尤其在复杂运动下表现突出"
    },
    {
-    "h": "ADT和DR",
-    "d": "明显领先于UniQuery4R，超过其余多视图基线的广泛差距"
+    "h": "ADT",
+    "d": "在ADT任务中明显优于其他多视图基线，说明共享几何头能有效捕捉复杂3D运动"
+   },
+   {
+    "h": "DR",
+    "d": "在DR任务中超越所有基线，证明多视图上下文与共享结构对重建精度有显著提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Feedforward models such as DUSt3R and VGGT have made dense 3D reconstruction possible directly from uncalibrated images. Extending this capability to dynamic scenes requires recovering 3D geometry and point trajectories while the camera and scene objects move independently.",

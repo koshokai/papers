@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "几何升级",
-  "core": "ProManO解决了VIO与密集几何预测之间的深度依赖变形问题",
-  "gain": "最高F1值53.99%，比Sim(3)提高4.1-9.8分",
-  "kind": "分析研究"
+  "task": "视觉-惯性几何度量升级",
+  "core": "ProManO 通过引入沿视线的锚点不确定性，利用单个EM迭代优化，将视觉-惯性锚点与前馈几何对齐，实现了在保持预校准内参不变的前提下，对平面无穷远的可观测性进行门控修正",
+  "gain": "在EuRoC上达到53.99%的平均F1，优于Sim(3)对齐，说明深度依赖畸变建模有效提升了远距离结构匹配",
+  "kind": "新方法"
  },
  "about": {
   "en": "To estimate them, we propose ProManO, a probabilistic manifold optimization framework in which every anchor is weighted by its along-ray uncertainty and inlier probability within a single expectation-maximization (EM) procedure."
@@ -69,43 +69,47 @@
  },
  "aid": "2611.34480",
  "story": {
-  "task": "几何升级",
-  "what": "ProManO解决了VIO与密集几何预测之间的深度依赖变形问题",
-  "claim": "作者认为ProManO解决了深度依赖变形问题",
-  "prior": "现有方法要么使用相似变换，要么使用SL(4)中的投影变换",
-  "gap": "相似变换无法捕捉深度依赖变形，投影变换改变预校准的内参",
-  "kind": "分析研究",
-  "hook": "ProManO解决了深度依赖变形问题",
+  "task": "视觉-惯性几何度量升级",
+  "what": "ProManO 通过引入沿视线的锚点不确定性，利用单个EM迭代优化，将视觉-惯性锚点与前馈几何对齐，实现了在保持预校准内参不变的前提下，对平面无穷远的可观测性进行门控修正",
+  "claim": "作者认为，深度依赖的畸变无法由全局相似变换捕捉，真正有效的校正必须基于几何一致性约束，并显式考虑沿视线的观测可靠性",
+  "prior": "前人使用相似变换无法表达深度依赖畸变，或使用投影变换（SL(4)）会改变预校准内参，且未从几何残差模糊性中推导校正模型",
+  "gap": "相似变换无法建模深度相关的压缩畸变，导致远距离结构残差随深度增长而恶化；投影变换破坏内参校准，且未考虑观测可靠性与几何可观测性",
+  "kind": "新方法",
+  "hook": "深度畸变不可见，但可被观测修正",
   "how": [
    {
-    "h": "初始化",
-    "d": "定义相机f的内参K_f、中心c_f和姿态T_f"
+    "h": "建模残差",
+    "d": "将前馈预测的残差建模为未知的射影变换，基于已知相机校准，推导出与内参一致的变换空间，形成一个10维嵌入流形"
    },
    {
-    "h": "建模误差",
-    "d": "将预测的残差视为真实场景的未知投影变换"
+    "h": "识别自由度",
+    "d": "在PGL(4)的15维自由度中，7维构成相似变换，5维改变内参，3维对应平面无穷远的移动，这些自由度在内参校准下是可存在的且不可见"
    },
    {
-    "h": "寻找变换",
-    "d": "寻找与已知校准兼容的变换，形成一个10维浸入子流形"
+    "h": "权重设计",
+    "d": "每个锚点根据其沿视线的不确定性赋权，结合在lier概率，作为EM迭代中的观测可靠性输入"
+   },
+   {
+    "h": "门控优化",
+    "d": "仅在可观测区域对平面无穷远进行迭代优化，保证相似同步的认证性，避免对不可见自由度的错误修正"
    }
   ],
   "proof": [
    {
     "h": "EuRoC",
-    "d": "最高F1值53.99%，比Sim(3)提高4.1-9.8分"
+    "d": "在EuRoC上达到53.99%的平均F1，优于Sim(3)对齐，说明深度依赖畸变建模有效提升了远距离结构匹配"
    },
    {
     "h": "CID-SIMS",
-    "d": "最高F1值45.24%，比Sim(3)提高4.7-10.4分"
+    "d": "在CID-SIMS上达到45.24%的平均F1，比Sim(3)提升2.2至9.8点，表明对平面无穷远的门控优化显著改善了深度一致性"
    },
    {
     "h": "Oxford Spires",
-    "d": "最高F1值60.74%，比Sim(3)提高2.6-7.5分"
+    "d": "在Oxford Spires上达到60.74%的平均F1，显著优于Sim(3)对齐，证明方法在复杂场景中具备更强的几何鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Dense metric reconstruction underpins robot navigation, simulation, and digital twins. Recent 3D foundation models can predict dense, multi-view consistent geometry in a single forward pass, but do not provide reliable metric scale. In contrast, visual-inertial odometry (VIO) provides metric camera motion and 3D structure, but only sparsely. Combining the two offers a natural path to dense metric maps. However, the key challenge lies in the metric upgrade itself: feed-forward geometry exhibits depth-dependent distortions that cannot be captured by a global similarity transformation. Specifically, distant structure is unevenly compressed across the image, causing residual errors to increase with depth after similarity alignment to the VIO anchors , eventually leading to the rejection of distant anchors as outliers.",

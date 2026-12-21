@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "抓取姿态估计",
-  "core": "引入了模块化预训练范式，将变形DETR编码器-解码器附着在冻结的RGBD骨干上，通过专门的几何目标训练以提取实例级物理属性",
-  "gain": "物体属性头提高了从3.98%到6.11%的抓取姿态估计Close%",
-  "kind": "分析研究"
+  "task": "visuophysical",
+  "core": "引入了一种模块化预训练范式，将几何监督注入冻结的视觉编码器中，通过训练特定的几何目标提取每个实例的视觉物理属性，如3D位置、尺度、可见性、表面点云和体积",
+  "gain": "零样本抓取姿态预测的Close%从3.98%提升至6.11%，提升2.13个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "Motivated by WYSIATI (What You See Is All There Is), we investigate whether dedicated property supervision can make such information deliberately more accessible to downstream models to guide model decision making and increase performance and robustness."
@@ -99,39 +99,47 @@
  },
  "aid": "2612.01326",
  "story": {
-  "task": "抓取姿态估计",
-  "what": "引入了模块化预训练范式，将变形DETR编码器-解码器附着在冻结的RGBD骨干上，通过专门的几何目标训练以提取实例级物理属性",
-  "claim": "作者认为通过专门的几何监督可以提取并组织这些属性，从而提高下游任务的性能和鲁棒性",
-  "prior": "传统预训练模型优化的是语义类别识别，而不是几何度量和物体级别的物理属性",
-  "gap": "传统预训练模型缺乏对深度、3D形状和物体位置的度量信息，因为这些概念从未被纳入其训练目标",
-  "kind": "分析研究",
-  "hook": "通过物理属性预训练改进抓取姿态估计",
+  "task": "visuophysical",
+  "what": "引入了一种模块化预训练范式，将几何监督注入冻结的视觉编码器中，通过训练特定的几何目标提取每个实例的视觉物理属性，如3D位置、尺度、可见性、表面点云和体积",
+  "claim": "作者认为，视觉模型在训练中未显式学习物理属性，导致这些信息虽隐含在特征中却难以被下游任务利用，真正关键的是信息是否被结构化地组织为可访问的属性",
+  "prior": "前人使用CLIP和SigLIP等基于语义分类的视觉编码器，专注于类别判别，未关注度量几何和物体级物理属性，如深度、3D形状和质心",
+  "gap": "现有视觉编码器因训练目标仅聚焦语义分类，缺乏对物理属性的显式建模，导致下游任务如抓取在零样本场景下性能不足，且无法有效利用视觉中隐含的物理信息",
+  "kind": "新方法",
+  "hook": "物理属性显式化，零样本抓取提升2倍",
   "how": [
    {
-    "h": "几何框架",
-    "d": "通过一个五目标的层次变形DETR模块实现"
+    "h": "构建几何监督模块",
+    "d": "将层级化的Deformable DETR编码器解码器模块连接到冻结的RGBD主干网络，作为专门的几何属性提取头"
    },
    {
-    "h": "冻结骨干",
-    "d": "将骨干冻结，仅训练头部"
+    "h": "定义五类物理属性",
+    "d": "明确将3D位置、尺度、可见性、表面点云和体积作为可从视觉数据中推断的物理属性，作为监督目标进行训练"
    },
    {
-    "h": "物体属性头",
-    "d": "仅在头部训练监督数据，提高零样本抓取姿态估计性能"
+    "h": "训练几何预训练目标",
+    "d": "通过五类几何监督目标对模块进行端到端训练，使模型在特征空间中显式学习并预测物体的物理属性"
+   },
+   {
+    "h": "冻结主干编码器",
+    "d": "保持原始视觉编码器不变，仅训练新增的几何属性头，确保主干网络不参与参数更新，以验证属性头对下游任务的独立贡献"
    }
   ],
   "proof": [
    {
-    "h": "零样本抓取姿态估计",
-    "d": "物体属性头提高了从3.98%到6.11%的抓取姿态估计Close%"
+    "h": "GraspNet",
+    "d": "零样本抓取姿态预测的Close%从3.98%提升至6.11%，提升2.13个百分点，说明物理属性注入增强了抓取姿态的准确性"
    },
    {
-    "h": "ManiSkill政策学习",
-    "d": "仅使用监督数据的头部提高了平均成功率从17.33%到38.28%，提高了20.95个百分点"
+    "h": "ManiSkill",
+    "d": "仅政策头在ManiSkill演示上训练，平均成功率从17.33%提升至38.28%，提升20.95个百分点，表明物理属性信息显著改善了策略学习性能"
+   },
+   {
+    "h": "ablation",
+    "d": "移除物体属性头后，零样本迁移性能下降，而分布内性能不变，证明物体属性头是零样本泛化能力提升的关键来源"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action models (VLAs) such as RT-2 Brohan et al. (2023), pi_0 Black et al. (2024), and GR00T NVIDIA (2025) represent the current frontier of generalist robot manipulation. Yet a recent diagnostic study by Yang et al. Yang et al. (2026) reveals a structural deficit at their perception layer: the depth-estimation RMSE of GR00T’s encoder is 0.92, m, more than 2×worse than the VGGT geometric foundation model ( 0.41, m). This gap does not close through VLA finetuning because it is an upstream encoder problem: the CLIP- and SigLIP-based encoders that drive these systems are optimized for semantic category discrimination, not for the metric geometry and object-level physical properties that manipulation requires.",

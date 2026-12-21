@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "场景时间重建",
-  "core": "新的方法ReScene，用于从稀疏的多次访问中重建场景",
-  "gain": "在合成场景上，我们的方法在PSNR和SSIM上优于所有方法，比Seq. 3DGS高出1.39和1.52dB",
-  "kind": "分析研究"
+  "task": "增量场景时序重建",
+  "core": "ReScene将每次访问存储为不可变的紧凑更新，通过高斯组件的复合权重定位变化，仅更新变化区域，使任意早期状态可精确恢复，无需保留历史图像",
+  "gain": "在真实场景上PSNR比Seq.3DGS高1.39dB，SSIM高1.52dB，说明重建质量更优，且存储减少2.5倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present ReScene, which stores each visit as an immutable compact update, so that any earlier visit can be recovered exactly by applying the stored updates in order, without retaining past images."
@@ -91,39 +91,43 @@
  },
  "aid": "2611.20433",
  "story": {
-  "task": "场景时间重建",
-  "what": "新的方法ReScene，用于从稀疏的多次访问中重建场景",
-  "claim": "作者认为ReScene能够精确恢复场景的每个早期状态，而不需要保留之前的图像",
-  "prior": "现有方法要么依赖密集的视频采样来学习连续运动，要么在访问之间观察不同的状态",
-  "gap": "前人方法无法处理稀疏访问的情况，因为每次访问提供的图像数量有限，且无法保留之前的图像",
-  "kind": "分析研究",
-  "hook": "从稀疏访问中精确重建场景",
+  "task": "增量场景时序重建",
+  "what": "ReScene将每次访问存储为不可变的紧凑更新，通过高斯组件的复合权重定位变化，仅更新变化区域，使任意早期状态可精确恢复，无需保留历史图像",
+  "claim": "作者认为场景变化与重建误差的区分关键在于局部高斯组件的权重差异，而非整体模型更新",
+  "prior": "现有方法如4DGS依赖密集视频采样学习连续运动；序列3DGS在每次访问时保存完整检查点，导致存储冗余；共享模型更新会破坏早期状态",
+  "gap": "前人方法要么存储冗余完整模型，要么更新共享模型导致早期状态被篡改，难以在稀疏视图下准确识别真实变化并保护持久表面",
+  "kind": "新方法",
+  "hook": "变化定位靠权重，不改旧状态",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用学习的多视图深度初始化新可见表面"
+    "h": "定位变化",
+    "d": "通过比较前一重建与新图像的复合权重差异，将场景变化归因于特定高斯组件，从而识别出真正发生改变的区域"
    },
    {
-    "h": "局部化更新",
-    "d": "通过组合权重局部化更新到单个高斯分布"
+    "h": "抑制过时",
+    "d": "根据权重差异抑制权重下降的高斯组件，防止对持久表面进行错误修改，保护原有场景状态"
    },
    {
-    "h": "存储更新",
-    "d": "将每个访问存储为一个不可变的紧凑更新"
+    "h": "初始化新表面",
+    "d": "对新出现的表面从学习到的多视角深度初始化，确保新增物体的几何准确性"
    }
   ],
   "proof": [
    {
     "h": "Multi-State",
-    "d": "在合成场景上，我们的方法在PSNR和SSIM上优于所有方法，比Seq. 3DGS高出1.39和1.52dB，存储减少2.5倍"
+    "d": "在真实场景上PSNR比Seq.3DGS高1.39dB，SSIM高1.52dB，说明重建质量更优，且存储减少2.5倍"
    },
    {
     "h": "ChronoScene",
-    "d": "在真实场景上，我们的方法在PSNR和SSIM上优于所有方法，比Seq. 3DGS高出1.39和1.52dB，存储减少4倍"
+    "d": "PSNR和SSIM均优于Seq.3DGS，存储减少4.0倍，证明在稀疏视图下仍能保持高精度时序重建"
+   },
+   {
+    "h": "WAT",
+    "d": "在合成场景中深度误差控制在0.5以内，表明渲染准确不等于几何准确，验证了方法对几何误差的控制能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Revisiting a scene hours or days apart may reveal objects that change in position, presence or shape, while most of the scene remains unchanged. Retaining each of these states as a scene chronology (SC) supports retrospective inspection on construction sites or in warehouses, where the scene may need to be examined exactly as it was at an earlier visit. In practice, however, each revisit is often captured with only a few images, and earlier captures may no longer be available. A practical SC method must therefore update the reconstruction from sparse views without access to earlier images, and must never overwrite an earlier state, while keeping storage manageable as visits accumulate.",

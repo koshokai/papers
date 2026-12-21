@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "虚拟世界交互",
-  "core": "RTR框架，恢复并增强视频世界的交互行为",
-  "gain": "与基线相比，RTR在三个交互场景中分别降低73.6%、67.8%和21.3%的轨迹误差",
-  "kind": "分析研究"
+  "task": "长时交互恢复",
+  "core": "RTR框架通过教师模型微调转移任务向量，使成功交互轨迹可访问；再用DAVPO基于自身回放优化生成器，提升长时交互稳定性",
+  "gain": "在球交互、猫跟随、击打布袋三种场景中，RTR相较基线模型分别降低轨迹误差73.6%、67.8%和21.3%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Recover, Then Reinforce (RTR), a two-stage post-training framework for enhancing long-horizon interactions in distilled autoregressive models."
@@ -86,35 +86,39 @@
  },
  "aid": "2612.09450",
  "story": {
-  "task": "虚拟世界交互",
-  "what": "RTR框架，恢复并增强视频世界的交互行为",
-  "claim": "作者认为RTR解决了在压缩模型中保持长期交互一致性的问题",
-  "prior": "传统上，交互行为稀疏且脆弱，需要红缩",
-  "gap": "压缩模型中的交互行为稀疏且脆弱，导致长期交互一致性难以维持",
-  "kind": "分析研究",
-  "hook": "恢复并强化压缩模型中的长期交互",
+  "task": "长时交互恢复",
+  "what": "RTR框架通过教师模型微调转移任务向量，使成功交互轨迹可访问；再用DAVPO基于自身回放优化生成器，提升长时交互稳定性",
+  "claim": "作者认为长时交互的稀有性并非源于数据不足，而是因蒸馏过程压缩了成功轨迹分布，导致强化学习缺乏正向信号",
+  "prior": "前人使用直接监督微调（SFT）或红蒸馏（redistillation）来改善交互，但SFT会劣化短步生成质量，红蒸馏计算成本高且难以部署",
+  "gap": "蒸馏模型因模式寻求目标而压缩了成功交互轨迹，导致强化学习无法获得有效反馈；直接微调又会破坏生成质量，因此缺乏兼顾可访问性与生成能力的方案",
+  "kind": "新方法",
+  "hook": "蒸馏后不红蒸馏，先恢复再强化",
   "how": [
    {
-    "h": "恢复",
-    "d": "非压缩教师模型在交互数据上微调，将任务向量转移到压缩生成器"
+    "h": "教师微调",
+    "d": "在非蒸馏的教师模型上使用交互数据进行监督微调，学习到成功交互的隐含任务向量，并将其转移至蒸馏生成器作为初始状态"
    },
    {
-    "h": "强化",
-    "d": "使用DAVPO优化恢复后的生成器，分配每个视频片段的短期和长期信用"
+    "h": "DAVPO优化",
+    "d": "基于生成器自身回放数据，对每个视频片段分配双时域优势：短时域捕捉即时反馈，长时域评估其对后续交互的整体影响"
    }
   ],
   "proof": [
    {
     "h": "Lucy",
-    "d": "与基线相比，RTR在三个交互场景中分别降低73.6%、67.8%和21.3%的轨迹误差"
+    "d": "在球交互、猫跟随、击打布袋三种场景中，RTR相较基线模型分别降低轨迹误差73.6%、67.8%和21.3%，说明交互一致性显著提升"
    },
    {
     "h": "Lucy",
-    "d": "与仅恢复相比，RTR在最后20帧的平均轨迹误差降低43%，表明DAVPO阶段改善了长期交互可靠性"
+    "d": "在最后20帧，RTR平均轨迹误差0.08，比仅恢复阶段的0.14降低43%，表明长时交互可靠性得到明显增强"
+   },
+   {
+    "h": "Lucy",
+    "d": "DAVPO结合短时与长时信用，轨迹误差降至0.111，比训练窗口基线降低20.7%，验证双时域信用机制的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video world models are becoming capable of producing interactive visual environments that evolve in response to user control. Traditionally, world models often adopt a video game-like setting, where generation of the next state is driven by a small, predefined set of explicit actions like arrow keys for moving around. Real-time video-to-video (V2V) models have recently emerged as a new paradigm of interactive world model. They take a live video stream, typically from the user’s camera, and re-render it as a virtual world, with applications in character and scene editing, e-commerce, virtual try-on, live streaming, and more.",

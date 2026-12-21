@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉文档理解",
-  "core": "CoFE框架，通过粗粒度和细粒度编码解决视觉文档理解中的瓶颈问题",
-  "gain": "CoFE将Qwen3-VL的每页视觉表示从1,320个视觉标记减少到285个，节省了78.3%的上下文",
+  "core": "CoFE将页面同时编码为原分辨率和缩略图分辨率，通过可学习查询采样和缩略图门控掩码压缩原分辨率特征，并在重建的2D坐标空间中融合特征，实现细节保留与上下文压缩的平衡",
+  "gain": "在10个任务上均优于mPLUG-DocOwl2，整体提升13%，说明CoFE在视觉理解能力上显著超越现有主流方法",
   "kind": "新方法"
  },
  "about": {
@@ -83,34 +83,42 @@
  "aid": "2612.08174",
  "story": {
   "task": "视觉文档理解",
-  "what": "CoFE框架，通过粗粒度和细粒度编码解决视觉文档理解中的瓶颈问题",
-  "claim": "作者认为CoFE解决了视觉文档理解中的瓶颈问题，通过粗粒度和细粒度编码方式提高了模型性能",
-  "prior": "现有方法要么通过固定分辨率编码导致信息丢失，要么通过非固定分辨率编码导致上下文冗余",
-  "gap": "非固定分辨率编码在保留细节的同时增加了上下文冗余；固定分辨率编码则丢失了细节",
+  "what": "CoFE将页面同时编码为原分辨率和缩略图分辨率，通过可学习查询采样和缩略图门控掩码压缩原分辨率特征，并在重建的2D坐标空间中融合特征，实现细节保留与上下文压缩的平衡",
+  "claim": "作者认为视觉编码中非原分辨率会丢失细节，而原分辨率虽保留细节却导致上下文膨胀，真正的瓶颈是视觉信息的冗余表达而非细节缺失",
+  "prior": "LLaVA、InstructBLIP等使用固定分辨率编码，导致小文本和结构线索丢失；InternVL、DeepSeek-VL及DocOwl系列采用非原分辨率动态编码，但网格裁剪破坏全局语义",
+  "gap": "前人方法要么因缩放丢失细节，要么因裁剪破坏全局上下文，未能在细节保留与上下文效率之间建立有效平衡",
   "kind": "新方法",
-  "hook": "通过粗粒度和细粒度编码，CoFE压缩了视觉文档理解中的上下文",
+  "hook": "缩略图先读，细节后补",
   "how": [
    {
     "h": "分支编码",
-    "d": "通过条件LoRA将视觉流分支为粗粒度和细粒度编码"
+    "d": "将视觉流按分辨率条件分支，分别对原分辨率和缩略图分辨率进行编码，保留不同层次的视觉信息"
    },
    {
     "h": "特征压缩",
-    "d": "通过学习查询重采样和缩略图门控遮罩减少粗粒度特征"
+    "d": "通过级联可学习查询采样和缩略图门控掩码，对原分辨率特征进行降维，去除冗余细节以降低计算开销"
    },
    {
-    "h": "位置重构",
-    "d": "将压缩特征与缩略图特征拼接，并在重构的2D坐标空间中重新编码其位置"
+    "h": "特征融合",
+    "d": "将压缩后的原分辨率特征与缩略图特征拼接，并在重建的2D坐标空间中重新编码位置，保持空间关系一致性"
    }
   ],
   "proof": [
    {
+    "h": "mPLUG-DocOwl2",
+    "d": "在10个任务上均优于mPLUG-DocOwl2，整体提升13%，说明CoFE在视觉理解能力上显著超越现有主流方法"
+   },
+   {
     "h": "Qwen3-VL",
-    "d": "CoFE将Qwen3-VL的每页视觉表示从1,320个视觉标记减少到285个，节省了78.3%的上下文，同时提高了13%的总体性能"
+    "d": "在7个基准上优于原生Qwen3-VL，证明即使上下文更短，模型仍能获得更强的视觉理解能力"
+   },
+   {
+    "h": "长文本基准",
+    "d": "在两个长文本基准上分别超越Qwen3-VL 6.16和9.99点，说明CoFE在复杂推理任务中具备更强表现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Document understanding is a fundamental capability of large language models, supporting information retrieval, form analysis, report reading, and knowledge-intensive decision-making. Real-world documents are commonly archived and distributed as PDFs whose pages combine text, layout, tables, charts, and other visual elements. Earlier LLM-based systems first converted such pages into machine-readable text through optical character recognition (OCR). This pipeline inevitably discards information: recognition and reading-order errors can mislead downstream reasoning. Additionally, visual elements such as charts and information graphics cannot be faithfully represented by plain text. With the recent emergence of multimodal LLMs, visual document understanding (VDU) attracts increasing interest. It asks an MLLM to directly read and reason over images rendered from document pages without an external parser.",

@@ -58,47 +58,47 @@
   "cap_zh": "MirRooms 实际采集设置和预处理管道。左图：RGB-LiDAR 传感器安装在三脚架上，带有轮式推车。右图：我们捕捉了一个镜子扫描和一个覆盖扫描，并使用 COLMAP 估计相机姿态。然后在循环中估计镜子掩膜和平面，精炼 LiDAR 点，使用高斯填充重建从镜子扫描获得的透射模型，从覆盖扫描获得的表面模型，对模型进行对齐，并在共同姿态下渲染它们。输出为带有镜子和壁纸的 RGB 图像，透射和镜子深度（颜色从 0 到 5 米），以及镜子掩膜。"
  },
  "gist": {
-  "task": "3D重建",
-  "core": "MirR3R方法，使任何前馈3D模型能够处理镜面反射",
-  "gain": "在合成数据集上，MirR3R将相对深度误差降低60-92%",
+  "task": "镜面反射理解",
+  "core": "MirR3R通过两遍推理对任意feed-forward 3D模型进行微调，第一遍将镜面视为通路预测其后方点，第二遍将其视为海报预测镜面点，反射后方点得到反射点",
+  "gain": "在合成数据上，相对深度误差降低60-92%，且在无镜场景中性能基本保持不变，说明方法对镜面区域有显著提升且不破坏通用性",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.16139",
  "story": {
-  "task": "3D重建",
-  "what": "MirR3R方法，使任何前馈3D模型能够处理镜面反射",
-  "claim": "作者认为前馈模型无法有效处理镜面反射问题",
-  "prior": "前馈模型仅能预测单个3D点，无法处理镜面反射的多解性",
-  "gap": "前馈模型无法区分镜面反射的三种可能映射，导致预测错误",
+  "task": "镜面反射理解",
+  "what": "MirR3R通过两遍推理对任意feed-forward 3D模型进行微调，第一遍将镜面视为通路预测其后方点，第二遍将其视为海报预测镜面点，反射后方点得到反射点",
+  "claim": "作者认为镜面像素的三重映射本质是物理现实，而非模型需选择其一的二元判断",
+  "prior": "MASt3R将镜面视为通路，把反射物体置于镜后；pi3将其视为海报，直接将反射内容贴在镜面上",
+  "gap": "前人方法因只能输出单点而被迫选择镜面是通路还是海报，导致无法同时获取镜面点与反射点，丢失了真实物理结构信息",
   "kind": "新方法",
-  "hook": "通过两遍推理，前馈模型也能处理镜面反射",
+  "hook": "镜面一个像素对应三个点",
   "how": [
    {
-    "h": "第一遍",
-    "d": "将镜面视为门户，预测穿过镜面的点"
+    "h": "第一遍推理",
+    "d": "将镜面视为通路，预测其后方被反射物体的3D点，同时掩码镜面区域以避免重复计算"
    },
    {
-    "h": "第二遍",
-    "d": "将镜面视为海报，预测镜面点"
+    "h": "第二遍推理",
+    "d": "将镜面视为海报，预测镜面表面的3D点，此时镜面区域被显式掩码，模型仅关注真实物体部分"
    },
    {
-    "h": "反射",
-    "d": "将穿过镜面的点反射到镜面对面"
+    "h": "反射计算",
+    "d": "将第一遍预测的后方点关于镜面平面反射，得到真实物体在镜中的对应3D点"
    }
   ],
   "proof": [
    {
     "h": "MirRooms-Syn",
-    "d": "在合成数据集上，MirR3R将相对深度误差降低60-92%"
+    "d": "在合成数据上，相对深度误差降低60-92%，且在无镜场景中性能基本保持不变，说明方法对镜面区域有显著提升且不破坏通用性"
    },
    {
     "h": "MirRooms-Real",
-    "d": "在真实数据集上，MirR3R将相对深度误差降低60-92%"
+    "d": "在真实房间数据上，相对深度误差显著下降，验证了方法在真实复杂场景中的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Mirrors make 3D reconstruction from images challenging. A pixel on a diffuse surface maps to a single 3D point. But a pixel on a mirror has three possible mappings: a point on the mirror surface; a point behind the mirror, where the reflected object appears to be; or a point in front where the reflected object actually is present. Mirrors are common indoors, so recovering all of these 3D points from mirror pixels matters. A robot needs the mirror points to avoid hitting the mirror, and the reflected points to locate objects it sees only in the mirror. A 3D scanner building a digital twin of a home needs the mirror points to place the mirror on the wall instead of a phantom room behind it.",

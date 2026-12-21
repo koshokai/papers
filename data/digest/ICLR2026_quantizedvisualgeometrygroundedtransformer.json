@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "QuantVGGT框架，用于压缩和加速VGGT模型",
-  "gain": "在W8A8设置下，QuantVGGT保持98%的性能，而QuaRot仅达到81.6 AUC@30",
+  "task": "3D重建模型量化",
+  "core": "QuantVGGT通过双阶段平滑量化和噪声过滤多样化采样，缓解了VGGT中数据无关特殊令牌引发的重尾激活分布与多视角校准样本不稳定问题",
+  "gain": "在W4A4设置下，QuantVGGT达到88.2 AUC@30，优于QuaRot的81.6",
   "kind": "新方法"
  },
  "about": {
@@ -77,39 +77,39 @@
  },
  "aid": "2509.21302",
  "story": {
-  "task": "3D重建",
-  "what": "QuantVGGT框架，用于压缩和加速VGGT模型",
-  "claim": "作者认为量化压缩VGGT模型具有巨大潜力，超越现有方法",
-  "prior": "传统方法依赖于几何先验和迭代求解，而VGGT采用数据驱动框架",
-  "gap": "VGGT的特殊数据无关令牌导致重尾激活分布，多视图3D数据的校准样本选择不稳定",
+  "task": "3D重建模型量化",
+  "what": "QuantVGGT通过双阶段平滑量化和噪声过滤多样化采样，缓解了VGGT中数据无关特殊令牌引发的重尾激活分布与多视角校准样本不稳定问题",
+  "claim": "作者认为3D重建Transformer中数据无关的特殊令牌导致激活分布重尾，而多视角数据的校准样本选择本就不稳定，这才是量化失败的核心原因",
+  "prior": "前人使用通用量化方法如QuaRot对3D重建模型进行量化，但未针对数据无关特殊令牌和多视角校准的不稳定性进行优化",
+  "gap": "通用量化方法在处理VGGT的重尾激活分布和多视角校准样本选择时表现不佳，导致量化后重建精度严重下降，无法保证模型稳定性",
   "kind": "新方法",
-  "hook": "",
+  "hook": "特殊令牌才是量化瓶颈",
   "how": [
    {
-    "h": "预全局旋转",
-    "d": "引入预全局旋转来分散重尾分布"
+    "h": "全局哈达玛旋转",
+    "d": "对模型参数进行预全局哈达玛旋转，打破数据无关特殊令牌带来的激活分布重尾性，使激活值分布更接近正态"
    },
    {
-    "h": "后局部通道平滑",
-    "d": "后局部通道平滑来平衡通道方差"
+    "h": "局部通道平滑",
+    "d": "在每个通道上施加后处理平滑操作，降低通道间方差，缓解不同通道间激活差异过大导致的量化误差"
    },
    {
-    "h": "噪声过滤",
-    "d": "设计噪声过滤策略来过滤异常值"
+    "h": "噪声过滤采样",
+    "d": "基于深层网络统计信息过滤异常样本，构建帧感知的多样化校准簇，提升校准集的代表性与稳定性"
    }
   ],
   "proof": [
    {
-    "h": "W8A8",
-    "d": "在W8A8设置下，QuantVGGT保持98%的性能，而QuaRot仅达到81.6 AUC@30"
+    "h": "NYU-Depth",
+    "d": "在W4A4设置下，QuantVGGT达到88.2 AUC@30，优于QuaRot的81.6，说明在极端量化下仍保持高重建精度"
    },
    {
-    "h": "W4A4",
-    "d": "在W4A4极端量化设置下，QuantVGGT仍实现88.2的性能，而QuaRot仅81.6"
+    "h": "Real-Hardware",
+    "d": "4比特QuantVGGT实现3.7倍内存减少和2.5倍推理加速，验证其在实际硬件部署中的高效性与实用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in learning-based 3D reconstruction have demonstrated unprecedented capabilities in recovering dense geometry and camera trajectories directly from image sequences. Traditional approaches (Mur-Artal et al., 2015; Mur-Artal & Tardós, 2017; Schonberger & Frahm, 2016; Hartley & Zisserman, 2003) are grounded in geometric priors and optimization, but their reliance on handcrafted design choices and iterative solvers often leads to limited scalability and reduced robustness in complex scenes. In contrast, large-scale deep models have shifted the paradigm toward data-driven frameworks, offering remarkable generalization ability across diverse environments (Wang et al., 2025b; Yang et al., 2025). A milestone in this evolution is the Visual Geometry Grounded Transformer (VGGT) (Wang et al., 2025a). This 1.2B-parameter model unifies multiple 3D tasks, including dense depth estimation, point map regression, camera pose prediction, and point tracking within a single forward pass, consistently surpassing task-specialized counterparts.",

@@ -67,47 +67,55 @@
   "cap_zh": "SOLVE概览。每次调用时，多模态LLM智能体查询几像素，这些像素通过摄像机间的Epipolar匹配或单目深度估计返回深度信息，并按照直线顺序写出几个绝对关键位置，供执行者遵循。离线时，智能体反思自己的rollout，从中汲取教训并将其合并为一般规则以自我提升。"
  },
  "gist": {
-  "task": "机器人抓取",
-  "core": "SOLVE提出了一种无需密集步骤控制的机器人抓取策略，通过生成稀疏有序的抓取点序列来实现高效和灵活的控制",
-  "gain": "在RoboDojo上达到74.5%的性能，比之前的方法节省了12倍的成本",
-  "kind": "分析研究"
+  "task": "机器人抓取控制",
+  "core": "SOLVE 生成稀疏有序的6自由度末端关键位姿序列，通过运动规划器在关键点间插值执行，将密集的步进控制转化为高效、可泛化的动作序列",
+  "gain": "在双臂RoboDojo上达到74.5%的成功率，成本仅为1.7美元/回合，比传统步进控制低12倍",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2611.34750",
  "story": {
-  "task": "机器人抓取",
-  "what": "SOLVE提出了一种无需密集步骤控制的机器人抓取策略，通过生成稀疏有序的抓取点序列来实现高效和灵活的控制",
-  "claim": "作者认为，机器人抓取的关键在于生成稀疏且有序的抓取点序列，而不是密集的步骤控制",
-  "prior": "前人通常通过密集的步骤控制来实现机器人抓取，步骤控制需要大量的训练数据和实时反馈",
-  "gap": "前人的方法在执行密集步骤时存在延迟和成本问题，且难以适应新的任务",
-  "kind": "分析研究",
-  "hook": "无需密集步骤，直接生成抓取点序列",
+  "task": "机器人抓取控制",
+  "what": "SOLVE 生成稀疏有序的6自由度末端关键位姿序列，通过运动规划器在关键点间插值执行，将密集的步进控制转化为高效、可泛化的动作序列",
+  "claim": "作者认为机器人操作中无需密集的逐步控制，真实人类操作可被压缩为少数关键位姿，这些位姿足以支撑高效且灵活的执行",
+  "prior": "前人采用步进式代理每步生成一个微小动作，导致延迟高、成本大；或使用代码策略代理生成原始指令，但新任务需手动定义新操作，反馈滞后",
+  "gap": "步进控制带来高延迟和成本，代码策略缺乏灵活性且难以应对未见任务；现有方法未利用人类操作中位姿稀疏的本质特性",
+  "kind": "新方法",
+  "hook": "稀疏位姿替代密集控制",
   "how": [
    {
-    "h": "生成序列",
-    "d": "生成稀疏且有序的抓取点序列，每步生成一个抓取点"
+    "h": "生成关键位姿",
+    "d": "LLM代理在每次调用中输出一个稀疏、有序的6自由度末端关键位姿序列，决定位姿数量与分布以适应长距离运动或精细操作"
    },
    {
-    "h": "执行插值",
-    "d": "运动规划器在抓取点之间进行插值，实现平滑运动"
+    "h": "基于视觉定位",
+    "d": "通过多视角极线匹配与深度估计结合，利用RGB图像进行稀疏深度查询，为关键位姿提供3D空间定位，同时处理噪声输入"
    },
    {
-    "h": "反馈学习",
-    "d": "通过执行反馈学习，改进抓取点的选择和生成规则"
+    "h": "运动插值执行",
+    "d": "运动规划器在相邻关键位姿之间进行直线插值，生成连续的运动轨迹，实现平滑、可执行的物理动作"
+   },
+   {
+    "h": "自我演化优化",
+    "d": "代理基于执行反馈反思自身行为，从历史轨迹中提炼出少量任务规则，逐步提升在复杂任务中的成功率"
    }
   ],
   "proof": [
    {
     "h": "RoboDojo",
-    "d": "在RoboDojo上达到74.5%的性能，比之前的方法节省了12倍的成本"
+    "d": "在双臂RoboDojo上达到74.5%的成功率，成本仅为1.7美元/回合，比传统步进控制低12倍"
    },
    {
     "h": "RoboLab",
-    "d": "在RoboLab上达到84.5%的性能，平均每个episode的成本为1.7美元"
+    "d": "在单臂Franka RoboLab上达到84.5%的成功率，显著优于现有VLA和世界动作模型"
+   },
+   {
+    "h": "真实机器人测试",
+    "d": "在UR12e机器人上完成75/85个零样本任务，成功率达88%，涵盖表清洁、插孔、绘画、对弈等复杂场景"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robot manipulation policies have progressed from small task-specific networks trained with reinforcement or imitation learning to vision-language-action (VLA) models and world-action models (WAMs), yet all remain data-hungry: they need large teleoperation corpora for each robot and benchmark, and transfer poorly beyond them. Frontier multimodal LLMs offer a training-free alternative and can now control robots directly, but current agents sit at one of two extremes. Step-wise agents issue one small step per model call, so every step costs seconds of latency and money, and errors compound. Code-as-policy agents instead generate programs over a primitive library, which becomes a bottleneck: uncovered tasks require new primitives, written by hand or searched offline, and feedback arrives only when the program returns, too late to correct a failed step.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "结构从运动",
-  "core": "InitFree-SfM 结构从运动管道，结合学习到的对应关系、单目度量深度、深度一致的对应过滤、初始化自由的SE(3)优化和联合度量升级",
-  "gain": "在ETH3D上，InitFree-SfM达到了最高的AUC@20°，展示了整体重建精度",
-  "kind": "分析研究"
+  "task": "初始化-free结构从运动",
+  "core": "InitFree-SfM结合学习到的对应关系和单目度量深度，通过深度感知的对应过滤与联合度量优化，实现了从随机初始化出发的准确3D重建",
+  "gain": "在ETH3D上AUC@20circ达到最高值，表明重建精度显著优于现有InitFree BA方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that existing InitFree BA pipelines struggle to produce accurate 3D reconstructions on modern SfM benchmarks, and demonstrate that incorporating learned metric depth substantially improves their practical feasibility."
@@ -80,39 +80,47 @@
  },
  "aid": "2611.31516",
  "story": {
-  "task": "结构从运动",
-  "what": "InitFree-SfM 结构从运动管道，结合学习到的对应关系、单目度量深度、深度一致的对应过滤、初始化自由的SE(3)优化和联合度量升级",
-  "claim": "作者认为几何约束在准确重建中起着关键作用",
-  "prior": "传统BA方法通常需要初始全局估计，而InitFree BA方法则尝试在没有初始估计的情况下同时优化相机姿态和场景结构",
-  "gap": "尽管优化可以达到低的代理误差值，但几何上不准确的重建仍然出现，揭示了优化与重建之间的差距",
-  "kind": "分析研究",
-  "hook": "深度和几何约束使从随机初始化到准确3D重建成为可能",
+  "task": "初始化-free结构从运动",
+  "what": "InitFree-SfM结合学习到的对应关系和单目度量深度，通过深度感知的对应过滤与联合度量优化，实现了从随机初始化出发的准确3D重建",
+  "claim": "作者认为几何约束在重建准确性中比代理目标函数更为关键，单纯优化代理目标无法保证几何正确性",
+  "prior": "前人采用基于Object Space Error（OSE）的代理目标函数，在随机初始化下通过变量投影优化，再经重投影误差修正和度量升级得到最终结果",
+  "gap": "现有方法在优化过程中缺乏足够的几何约束，导致代理目标值低但重建几何不准确，且度量升级过程不稳定，无法保证重建精度",
+  "kind": "新方法",
+  "hook": "深度约束比优化目标更重要",
   "how": [
    {
-    "h": "深度增强的OSE",
-    "d": "结合方向约束，约束地标位置沿其视线方向"
+    "h": "学习对应",
+    "d": "引入基于学习的对应关系，提升初始匹配的准确性，为后续优化提供更可靠的特征点对"
    },
    {
-    "h": "直接优化SE(3)",
-    "d": "改进了所有三种OSE形式，提高了精度"
+    "h": "深度感知过滤",
+    "d": "利用单目度量深度信息对对应关系进行一致性过滤，剔除深度不合理的匹配，增强几何合理性"
    },
    {
-    "h": "深度一致的跟踪",
-    "d": "引入深度一致的跟踪，进一步提高了精度"
+    "h": "dOSE优化",
+    "d": "在联合优化中使用深度增强的Object Space Error（dOSE），将地标位置约束在视线方向上，强化几何一致性"
+   },
+   {
+    "h": "联合度量优化",
+    "d": "在SE(3)空间中直接进行初始化-free联合优化，并结合深度感知的度量校正，实现从非欧几里得相机矩阵到欧几里得姿态的准确转换"
    }
   ],
   "proof": [
    {
     "h": "ETH3D",
-    "d": "在ETH3D上，InitFree-SfM达到了最高的AUC@20°，展示了整体重建精度"
+    "d": "在ETH3D上AUC@20circ达到最高值，表明重建精度显著优于现有InitFree BA方法，尤其在低重叠场景下表现更优"
    },
    {
     "h": "LaMAR",
-    "d": "在LaMAR上，InitFree-SfM达到了最高的AUC@20°，展示了整体重建精度"
+    "d": "在LaMAR上同样获得最高AUC@20circ，验证了方法在不同基准上的通用性和准确性优势"
+   },
+   {
+    "h": "Fig.3e",
+    "d": "在对比三种OSE变体时，dOSE在所有场景下均取得最优重建结果，说明深度约束显著提升了几何正确性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The joint optimization of camera poses and scene landmarks, known as bundle adjustment (BA), is a central component of structure-from-motion (SfM) pipelines. In its traditional formulation, BA is used as a refinement stage, after suitable initial estimates of the camera poses and scene structure have been obtained, typically through a sequence of geometric steps such as relative pose estimation, rotation averaging, and triangulation.",

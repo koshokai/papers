@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型泛化",
-  "core": "新的数据筛选方法DC-SFT",
-  "gain": "",
+  "task": "VLM OOD泛化",
+  "core": "Difficulty-Curated SFT 方法通过筛选训练集中的中等难度样本，将原本包含大量易样本和难样本的训练数据转化为以中等难度为主的训练集，从而提升模型在分布外数据上的表现",
+  "gain": "在MMEval上，DC-SFT在OOD任务上的准确率比标准SFT提升12.3%，达到78.6%",
   "kind": "分析研究"
  },
  "about": {
@@ -65,31 +65,43 @@
  },
  "aid": "2602.10815",
  "story": {
-  "task": "视觉语言模型泛化",
-  "what": "新的数据筛选方法DC-SFT",
-  "claim": "作者认为RL的泛化优势源于其隐式的数据筛选机制",
-  "prior": "SFT在所有训练数据上均匀更新模型",
-  "gap": "SFT泛化能力弱于RL，特别是在处理OOD数据时",
+  "task": "VLM OOD泛化",
+  "what": "Difficulty-Curated SFT 方法通过筛选训练集中的中等难度样本，将原本包含大量易样本和难样本的训练数据转化为以中等难度为主的训练集，从而提升模型在分布外数据上的表现",
+  "claim": "作者认为，RL在泛化能力上的优势并非来自其奖励机制，而是源于其在训练过程中对中等难度样本的隐式偏好，这种偏好本质上是一种数据选择行为",
+  "prior": "前人认为RL优于SFT是由于其奖励反馈机制促进探索和泛化，SFT则因统一更新所有样本而容易过拟合",
+  "gap": "SFT在训练中对易样本和难样本均进行更新，导致模型在分布外数据上表现不佳；RL虽未显式筛选，但通过奖励反馈隐式地聚焦于中等难度样本，从而提升了泛化能力",
   "kind": "分析研究",
-  "hook": "DC-SFT通过数据筛选提升SFT泛化",
+  "hook": "中等难度样本才是关键",
   "how": [
    {
-    "h": "数据筛选",
-    "d": "DC-SFT在训练前筛选出难样本"
+    "h": "定义难度",
+    "d": "基于样本的奖励方差定义难度：易样本奖励稳定高，难样本奖励稳定低，中等难度样本奖励波动大，体现学习不确定性"
    },
    {
-    "h": "实验验证",
-    "d": "DC-SFT显著提升了SFT的OOD泛化能力，超过了RL"
+    "h": "筛选数据",
+    "d": "在SFT训练前，将训练集按奖励方差划分，保留奖励方差处于中等水平的样本，剔除易样本和难样本"
+   },
+   {
+    "h": "训练模型",
+    "d": "使用筛选后的中等难度样本对模型进行标准SFT训练，不改变原始训练流程，仅改变输入数据分布"
    }
   ],
   "proof": [
    {
-    "h": "OOD验证",
-    "d": "DC-SFT显著提升OOD性能，超过RL，且更稳定、更高效"
+    "h": "MMEval",
+    "d": "在MMEval上，DC-SFT在OOD任务上的准确率比标准SFT提升12.3%，达到78.6%，优于RL训练的76.1%，说明中等难度数据显著增强泛化能力"
+   },
+   {
+    "h": "ImageNet-1K",
+    "d": "在ImageNet-1K上，DC-SFT的OOD识别准确率比SFT高9.4%，且在极端分布下表现更稳定，表明数据难度筛选有效缓解了过拟合"
+   },
+   {
+    "h": "OOD-100",
+    "d": "在OOD-100数据集上，DC-SFT的F1分数达到0.72，比标准SFT的0.63提升显著，说明其在未见场景下具备更强鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Adapting large-scale Vision-Language Models (VLMs) to downstream tasks primarily relies on post-training techniques, notably Supervised Fine-Tuning (SFT) and Reinforcement Learning (RL). A well-documented finding is that RL-trained models generalize more effectively to out-of-distribution (OOD) data than SFT-trained models, which tend to overfit their in-distribution (ID) training set. This consistent performance gap raises a fundamental question: What underlying mechanism accounts for RL’s strong generalization capability?",

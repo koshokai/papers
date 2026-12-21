@@ -79,43 +79,55 @@
   "cap_zh": "互补深度融合。将两个互补的基础模型融合在一起，可以得到几何上一致的度量深度。"
  },
  "gist": {
-  "task": "3D深度估计",
-  "core": "在线融合两种互补深度基础模型的方法",
-  "gain": "仅UniDepthV2系统胜出，但全系统在PSNR和Sim(3)ATE上表现更好",
-  "kind": "分析研究"
+  "task": "monocular 3DGS SLAM",
+  "core": "S³-SLAM融合UniDepthV2的单帧metric深度与VGGT的多视图一致但无尺度几何，通过频率域融合实现互补深度误差补偿，解耦建图与位姿估计流程",
+  "gain": "在fr1/desk序列中，全系统在Sim(3) ATE和PSNR上优于基线",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2611.35174",
  "story": {
-  "task": "3D深度估计",
-  "what": "在线融合两种互补深度基础模型的方法",
-  "claim": "作者认为深度误差在空间深度频率上互补，可以在线融合",
-  "prior": "UniDepthV2预测单帧深度，VGGT预测多视图一致但尺度无关的几何",
-  "gap": "直接将深度模型用于SLAM时，尺度变化和结构差异导致几何一致性难以保持",
-  "kind": "分析研究",
-  "hook": "在线融合互补深度模型，保持多视图几何一致性",
+  "task": "monocular 3DGS SLAM",
+  "what": "S³-SLAM融合UniDepthV2的单帧metric深度与VGGT的多视图一致但无尺度几何，通过频率域融合实现互补深度误差补偿，解耦建图与位姿估计流程",
+  "claim": "作者认为深度预测的尺度不一致与多视图几何不一致是SLAM中难以共存的矛盾，真正的瓶颈在于不同频率空间的深度误差结构互补而非单一模型优化",
+  "prior": "前人使用单帧深度模型直接输入SLAM系统，如UniDepthV2，但缺乏多视图几何一致性；也尝试用传统SLAM方法处理深度，如SplaTAM，但未解决尺度漂移与结构不一致问题",
+  "gap": "单帧深度模型存在尺度漂移，多视图模型缺乏metric scale，导致建图与位姿估计在动态场景中出现几何不一致，且传统方法无法在线融合不同频率的深度误差",
+  "kind": "新方法",
+  "hook": "深度误差互补，解耦建图与跟踪",
   "how": [
    {
     "h": "定义关键帧",
-    "d": "固定周期选择关键帧，如每n帧"
+    "d": "每n帧选择一个关键帧进行VGGT推理，以降低计算开销，同时保证多视图几何一致性在关键帧上被保留"
    },
    {
-    "h": "多视图几何",
-    "d": "使用VGGT进行多视图几何推理"
+    "h": "频率域融合",
+    "d": "将UniDepthV2与VGGT的深度误差按空间深度频率分离，通过在线融合策略在高频与低频区域分别补偿，实现互补误差结构的利用"
    },
    {
-    "h": "单帧深度",
-    "d": "使用UniDepthV2进行单帧深度预测"
+    "h": "语义地标校正",
+    "d": "利用持久的语义物体地标在帧间校正短时漂移，当机器人重新访问旧区域时提供长期几何一致性"
+   },
+   {
+    "h": "解耦建图与跟踪",
+    "d": "建图阶段使用VGGT的几何结构，跟踪阶段使用UniDepthV2的metric深度，避免深度信息在运动估计中相互干扰"
    }
   ],
   "proof": [
    {
     "h": "fr1/desk",
-    "d": "仅UniDepthV2系统胜出，但全系统在PSNR和Sim(3)ATE上表现更好"
+    "d": "在fr1/desk序列中，全系统在Sim(3) ATE和PSNR上优于基线，说明语义地标与深度融合提升了建图精度和渲染质量"
+   },
+   {
+    "h": "fr1/desk2",
+    "d": "在动态序列fr1/desk2中，全系统在Sim(3) ATE和PSNR上均优于基线，证明频率域融合在动态场景中有效抑制了深度漂移"
+   },
+   {
+    "h": "VGGT失败模式",
+    "d": "当VGGT在弱视差场景下出现运动估计退化时，跟踪发散，揭示了多视图几何模型在弱结构条件下的局限性，也验证了互补误差结构的重要性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular depth estimation aims to infer 3D scene structure from an individual image, but for a robot, this geometry must remain consistent across multiple sequential observations as the camera moves through the environment. Maintaining that consistency requires jointly reasoning about both the robot’s motion and the structure of its environment. Simultaneous Localization and Mapping (SLAM) (Leonard & Durrant-Whyte, 1991) addresses this challenge by estimating camera motion while simultaneously building a map of its surroundings. This process is critical because it enables a robot to maintain a spatially consistent map of an unknown environment while simultaneously tracking its own motion, making it fundamental for autonomous robot navigation (Weiss et al., 2011). The resulting pose estimates and maps support downstream tasks including navigation, trajectory optimization (Lim et al., 2026) and collision avoidance (Tscholl et al., 2026). Without metric scale, the map can be geometrically consistent yet fail to tell the robot how far away an obstacle actually is.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "4D感知与交互",
-  "core": "Harness4D将单帧视频转换为可编辑的4D Blender场景，解决视频中物体接触和遮挡的不确定性问题",
-  "gain": "在20个Drive-20剪辑上，Harness4D将平均帧间穿透率从78.23%降低到9.48%",
-  "kind": "分析研究"
+  "task": "单目4D真实到仿真",
+  "core": "Harness4D将单个RGB视频转换为可编辑的Blender动画场景，通过物体轨迹和深度估计重建运动过程，并利用碰撞验证和迭代修正确保物理一致性",
+  "gain": "将物体间穿透率从Mini-BVB的78.23%降至9.48%，四视图掩码PSNR提升0.69 dB",
+  "kind": "新方法"
  },
  "about": {
   "en": "A gripper can appear to grasp an object in a video even when its reconstructed jaws pass through the object in 3D."
@@ -67,35 +67,43 @@
  },
  "aid": "2612.08678",
  "story": {
-  "task": "4D感知与交互",
-  "what": "Harness4D将单帧视频转换为可编辑的4D Blender场景，解决视频中物体接触和遮挡的不确定性问题",
-  "claim": "作者认为Harness4D解决了单帧视频到4D场景的转换问题，通过检查和验证来减少物体间的穿透和遮挡",
-  "prior": "现有方法如HAT-4D和L4GM仅关注视图一致的外观重建，缺乏碰撞几何体，且需要人工干预",
-  "gap": "现有方法无法准确重建物体在接触和遮挡下的运动轨迹，导致视频中物体间的穿透和遮挡问题",
-  "kind": "分析研究",
-  "hook": "自动转换单帧视频为4D可编辑场景，减少物体间的穿透和遮挡",
+  "task": "单目4D真实到仿真",
+  "what": "Harness4D将单个RGB视频转换为可编辑的Blender动画场景，通过物体轨迹和深度估计重建运动过程，并利用碰撞验证和迭代修正确保物理一致性",
+  "claim": "作者认为真实世界操作中的接触与遮挡关系必须通过可验证的拓扑结构来表达，而非依赖模糊的点云或4D高斯模型",
+  "prior": "前人使用L4GM、DreamScene4D、MoVieS和HAT-4D等神经4D高斯模型重建外观，但缺乏物理一致的封闭网格，存在新视角漂浮和严重遮挡下需人工干预的问题",
+  "gap": "现有方法无法保证物体间不穿透、遮挡关系正确，且在复杂遮挡下依赖人工点击修正，导致物理真实性差、可编辑性低",
+  "kind": "新方法",
+  "hook": "物理验证比外观更关键",
   "how": [
    {
-    "h": "重建",
-    "d": "使用对象轨迹和深度估计重建物体的运动轨迹，包括接触和遮挡情况"
+    "h": "重建阶段",
+    "d": "基于单目视频中的物体轨迹和深度估计，构建语义实体组，生成具有3D姿态和变形的封闭网格，确保每个物体在时间线上保持连续且可编辑"
    },
    {
-    "h": "检查",
-    "d": "检查重建的动画，验证物体之间的交集、隐藏物体的出现时机以及渲染轮廓与视频的匹配情况"
+    "h": "碰撞验证",
+    "d": "对生成的网格进行全时间线拓扑碰撞检查，验证物体是否相交、隐藏物体是否在正确时间重新出现，以及渲染轮廓是否匹配视频"
    },
    {
-    "h": "修订",
-    "d": "根据检查结果，识别需要修订的对象和帧，并在后续的修订循环中测试修订后的重建方法"
+    "h": "迭代修正",
+    "d": "发现错误帧后，回滚并重新优化重建过程，通过源门控机制防止错误修改扩散，确保修正不引入新的碰撞问题"
    }
   ],
   "proof": [
    {
-    "h": "Masked PSNR",
-    "d": "在20个Drive-20剪辑上，Harness4D将平均帧间穿透率从78.23%降低到9.48%，提高了0.69 dB的四视图masked PSNR"
+    "h": "Drive-20",
+    "d": "将物体间穿透率从Mini-BVB的78.23%降至9.48%，四视图掩码PSNR提升0.69 dB，说明物理一致性显著改善"
+   },
+   {
+    "h": "Core-20",
+    "d": "穿透率从12.66%降至8.75%，且未降低未门控模型的四视图CLIP分数，说明物理修正未损害外观保真度"
+   },
+   {
+    "h": "盲评估",
+    "d": "在1296次盲QA中，VQA保留率高达99.21%，与人工干预的HAT-4D持平，优于其他方法，说明生成场景在语义理解上高度可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Table 1: Conceptual comparison against prior monocular 4D reconstruction and agentic Real2Sim paradigms. Harness4D combines explicit watertight Blender program synthesis with zero-HITL epistemic-aware 4D perception, entity-locked full-timeline topological collision verification, and source-gated rollback.",

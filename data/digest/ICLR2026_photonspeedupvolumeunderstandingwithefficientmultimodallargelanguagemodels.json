@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D医学影像理解",
-  "core": "Photon直接处理3D扫描，通过指令条件化标记调度和代理梯度传播实现动态标记减少",
-  "gain": "在所有任务中，Photon在finetuned结果上表现最佳，相比最佳基线提高约14.0%",
-  "kind": "分析研究"
+  "task": "3D医学体积理解",
+  "core": "Photon将3D医学体积划分为3D块并映射为可变长度的token序列，通过指令条件调度和代理梯度传播实现训练和推理中的自适应token压缩",
+  "gain": "在异常检测和图像观察任务中性能提升14.0%，在医学测量任务中提升7.3%，在MRA评估的测量子类型中提升超35.3%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Photon, a framework that represents 3D medical volumes with token sequences of variable length."
@@ -74,35 +74,43 @@
  },
  "aid": "2603.25155",
  "story": {
-  "task": "3D医学影像理解",
-  "what": "Photon直接处理3D扫描，通过指令条件化标记调度和代理梯度传播实现动态标记减少",
-  "claim": "作者认为Photon显著提高了3D医学影像理解的准确性",
-  "prior": "前人通常依赖2D切片或固定长度标记压缩，破坏了体积连续性",
-  "gap": "前人方法忽视了细微发现，且无法适应指令条件下的优化",
-  "kind": "分析研究",
-  "hook": "直接处理3D扫描，显著提高3D医学影像理解",
+  "task": "3D医学体积理解",
+  "what": "Photon将3D医学体积划分为3D块并映射为可变长度的token序列，通过指令条件调度和代理梯度传播实现训练和推理中的自适应token压缩",
+  "claim": "作者认为视觉信息的冗余性并非均匀分布，关键细微模式的保留应由指令与视觉内容的交互动态决定",
+  "prior": "VisionZip和LLaVA-PruMerge基于注意力或相似性直接剪枝token，但缺乏指令感知；ATP-LLaVA使用可学习阈值进行自适应剪枝，训练阶段仍保留软掩码，无法在训练中减少计算开销",
+  "gap": "前人方法要么破坏空间连续性，要么采用固定剪枝比例，无法根据具体指令动态保留关键视觉细节，导致临床重要但细微的发现被遗漏",
+  "kind": "新方法",
+  "hook": "指令驱动的动态剪枝",
   "how": [
    {
-    "h": "分割",
-    "d": "将3D扫描分割成3D块"
+    "h": "分块编码",
+    "d": "将3D医学体积划分为3D块，每个块被编码为一个视觉token，形成可变长度的token序列以保留空间细节"
    },
    {
-    "h": "映射",
-    "d": "将每个块映射到标记"
+    "h": "指令调度",
+    "d": "根据临床指令和视觉摘要预测的阈值，动态调整token数量，选择对回答最有帮助的视觉token"
    },
    {
-    "h": "调整",
-    "d": "动态调整标记长度平衡空间细节保留与计算成本"
+    "h": "代理梯度传播",
+    "d": "在离散token裁剪过程中引入代理梯度，使模型在训练中也能实现可微优化，避免仅在推理阶段压缩"
+   },
+   {
+    "h": "梯度恢复",
+    "d": "通过定制的反向传播规则恢复梯度，确保剪枝操作不影响模型参数更新的稳定性与准确性"
    }
   ],
   "proof": [
    {
     "h": "3D-RAD",
-    "d": "在所有任务中，Photon在finetuned结果上表现最佳，相比最佳基线提高约14.0%"
+    "d": "在异常检测和图像观察任务中性能提升14.0%，在医学测量任务中提升7.3%，在MRA评估的测量子类型中提升超35.3%，证明其在定量和空间理解上的优势"
+   },
+   {
+    "h": "3D-RAD",
+    "d": "在病灶计数和切片定位等视觉推理任务中提升超过20.7%，说明模型具备更强的空间感知能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in multimodal large language models (MLLMs) open new directions for clinical question answering. Despite these advances, modeling entire 3D volumes remains challenging because of heavy memory and computational demands. To reduce cost, many systems adopt slice-based pipelines or select a limited set of frames from CT or MRI scans. Although such strategies shorten input sequences, they disrupt spatial continuity, eliminate volumetric detail, and introduce human bias in frame selection.",

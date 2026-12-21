@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "人形步行政策迁移",
-  "core": "Asimov 1的底层硬件和训练管道，从零开始做出所有选择并匹配到仿真",
-  "gain": "硬件踝关节滚转与仿真一致，误差减小5.0倍和5.6倍，证明了机械接口的重要性",
+  "task": "sim-to-real",
+  "core": "Asimov 1  人形的机械接口、通信时序和训练策略被系统性匹配，使模拟策略在三个独立组装的实物机器人上实现无调参的 omnidirectional walking",
+  "gain": "踝关节滚转误差从 0.0995 rad 降至 0.0200 rad，降幅达 5.0 倍，说明显式映射显著改善姿态跟随",
   "kind": "分析研究"
  },
  "about": {
@@ -94,39 +94,43 @@
  },
  "aid": "2612.03747",
  "story": {
-  "task": "人形步行政策迁移",
-  "what": "Asimov 1的底层硬件和训练管道，从零开始做出所有选择并匹配到仿真",
-  "claim": "作者认为新硬件上的迁移需要特别关注机械接口和通信定时",
-  "prior": "前人通常使用随机化物理参数、识别系统或学习从真实数据中提取的驱动和剩余动力学模型来缩小差距",
-  "gap": "新硬件上的选择必须从零开始做出，而这些选择通常被随机化，因此需要特别关注",
+  "task": "sim-to-real",
+  "what": "Asimov 1  人形的机械接口、通信时序和训练策略被系统性匹配，使模拟策略在三个独立组装的实物机器人上实现无调参的 omnidirectional walking",
+  "claim": "作者认为，机器人与仿真之间的接口设计中，部分关键映射必须显式建模而非随机化，否则会引发严重的姿态偏差",
+  "prior": "前人依赖商业平台如 Unitree H1/G1 和 Booster T1，其固件和训练代码已固定传感器帧与通信时序，未公开这些底层设计选择",
+  "gap": "前人假设接口正确且可随机化，忽略了低层机械映射和通信时序的显式建模需求，导致在新硬件上策略无法迁移",
   "kind": "分析研究",
-  "hook": "新硬件上的迁移需要特别关注机械接口和通信定时",
+  "hook": "关键接口必须显式建模",
   "how": [
    {
-    "h": "机械接口",
-    "d": "零关节、IMU安装"
+    "h": "机械接口映射",
+    "d": "对并联踝关节传动、关节零点和 IMU 安装位置进行物理建模，确保仿真中关节运动与真实硬件结构一致"
    },
    {
-    "h": "通信和定时",
-    "d": "CAN通信、200Hz频率"
+    "h": "通信时序对齐",
+    "d": "将仿真中关节目标以 CAN 协议 200Hz 速率发送至电机驱动器，匹配真实硬件的通信频率和延迟"
    },
    {
-    "h": "训练随机化",
-    "d": "模拟参数随机化"
+    "h": "训练策略匹配",
+    "d": "在训练中使用域随机化，但仅对可随机化的参数进行扰动，关键机械映射参数保持固定以避免偏差"
    }
   ],
   "proof": [
    {
-    "h": "模拟与硬件一致性",
-    "d": "硬件踝关节滚转与仿真一致，误差减小5.0倍和5.6倍，证明了机械接口的重要性"
+    "h": "Asimov 1",
+    "d": "踝关节滚转误差从 0.0995 rad 降至 0.0200 rad，降幅达 5.0 倍，说明显式映射显著改善姿态跟随"
    },
    {
-    "h": "模拟与硬件一致性",
-    "d": "硬件踝关节俯仰与仿真一致，误差减小2.6倍和1.5倍，证明了机械接口的重要性"
+    "h": "Asimov 1",
+    "d": "踝关节俯仰误差从 0.101 rad 降至 0.039 rad，降幅 2.6 倍，表明机械接口匹配有效抑制了动态偏差"
+   },
+   {
+    "h": "Asimov 1",
+    "d": "直接增益方法引入了 pitch-roll 交叉项，导致滚转刚度失衡，说明隐式设计会引入未建模的耦合效应"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reinforcement learning in simulation has become the standard approach to humanoid locomotion, and learned policies are now regularly deployed on hardware. Their success depends on how closely the simulator reproduces the real robot, and the difference is known as the sim-to-real gap. Established solutions narrow this gap by randomizing physical parameters during training, identifying the system, or learning actuator and residual dynamics models from real data. These methods, however, assume that the robot–simulator interface itself is correct. Most of these results are obtained on commercial platforms such as Unitree H1/G1 and Booster T1, whose firmware, SDK, and reference training code already define a large part of that interface. Sensor frames and communication timing are fixed by the vendor, and low-level mechanical mappings, such as the transmission of parallel-linkage joints, are handled inside firmware that is not exposed to the user. Previous sim-to-real works on these robots therefore rarely report these choices, even though they affect whether a policy transfers, which makes their recipes hard to reproduce on other hardware.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视频理解",
-  "core": "InMem 使用冻结回答模型的前向表示来组织历史，并使用后向梯度来指导证据选择",
-  "gain": "InMem 达到 14.1% 的最高整体准确率，比 FluxMem 和 CoRDS 高 +6.0%",
-  "kind": "分析研究"
+  "task": "流视频理解",
+  "core": "InMem 利用冻结回答模型的前向隐藏状态组织历史帧，用反向梯度指导证据选择，在流式视频理解中实现高效记忆与证据检索",
+  "gain": "在StreamArena HR上达到14.1%的准确率，优于FluxMem和CoRDS等压缩基线",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present InMem, a framework that uses a frozen answering model’s forward representations to organize history and backward prediction signals to guide evidence selection."
@@ -83,35 +83,43 @@
  },
  "aid": "2612.28931",
  "story": {
-  "task": "视频理解",
-  "what": "InMem 使用冻结回答模型的前向表示来组织历史，并使用后向梯度来指导证据选择",
-  "claim": "作者认为冻结回答模型的内部信号可以指导视频理解中的历史组织和证据选择",
-  "prior": "前人通常使用在线压缩缓存、事件段和文本记忆进行相似性检索或代理搜索",
-  "gap": "前人压缩视觉令牌或KV缓存在线，或组织观察为事件段和文本记忆，无法直接测量段对回答模型预测的影响",
-  "kind": "分析研究",
-  "hook": "冻结回答模型的内部信号指导视频理解中的历史组织和证据选择",
+  "task": "流视频理解",
+  "what": "InMem 利用冻结回答模型的前向隐藏状态组织历史帧，用反向梯度指导证据选择，在流式视频理解中实现高效记忆与证据检索",
+  "claim": "作者认为视觉历史的组织与证据选择本应由模型内部的预测信号自然指导，无需额外的辅助模块或训练",
+  "prior": "前人通过压缩KV缓存或构建事件段进行记忆管理，依赖辅助视觉编码器或文本检索模块来组织历史与选择证据",
+  "gap": "现有方法依赖外部模块或训练，无法准确衡量历史片段对答案预测的影响，且容易遗漏关键视觉线索",
+  "kind": "新方法",
+  "hook": "模型自己知道该记什么",
   "how": [
    {
-    "h": "组织历史",
-    "d": "使用前向隐藏状态组织历史"
+    "h": "事件分割",
+    "d": "利用解码器隐藏状态检测帧间事件转换，将连续帧分组为紧凑的事件块，并以低分辨率缓存存储"
    },
    {
-    "h": "选择证据",
-    "d": "使用集成梯度选择证据"
+    "h": "贡献评分",
+    "d": "通过门控集成梯度估计每个事件块对答案预测的贡献，区分竞争性假设，决定哪些块需被保留"
+   },
+   {
+    "h": "高分辨验证",
+    "d": "在固定视觉token预算下，重新加载被选中的事件块源帧，采用更密集的时序采样进行高分辨率重检以修正初步预测"
    }
   ],
   "proof": [
    {
     "h": "StreamArena HR",
-    "d": "InMem 达到 14.1% 的最高整体准确率，比 FluxMem 和 CoRDS 高 +6.0%"
+    "d": "在StreamArena HR上达到14.1%的准确率，优于FluxMem和CoRDS等压缩基线，说明基于内部信号的组织更有效"
    },
    {
     "h": "S-EMBER",
-    "d": "InMem 达到 31.7% 的最高整体准确率，比 FluxMem 和 CoRDS 高 +1.8%"
+    "d": "在S-EMBER上达到38.0%的准确率，显著超越现有在线压缩方法，证明反向梯度能精准识别关键证据"
+   },
+   {
+    "h": "OVO-Bench BT",
+    "d": "在OVO-Bench BT上达到60.1%的准确率，与训练基线持平甚至超越，表明无需训练即可实现强性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Streaming video understanding requires preserving visual history before knowing which questions it will need to answer. Under a bounded memory budget, the system must decide what to retain even though each observation’s relevance depends on a future query. Unlike offline video QA, that query is unavailable to guide compression and retrieval. A brief action or small object that seems unimportant when it arrives may become indispensable to a later question. The system must therefore organize history before the query and select evidence after it arrives, preserving the cues needed to revisit useful observations.",

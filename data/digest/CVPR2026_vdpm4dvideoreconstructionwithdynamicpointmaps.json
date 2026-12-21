@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D and 4D Reconstruc",
-  "core": "V-DPM，一种支持多帧单目视频的4D重建方法",
-  "gain": "在4D重建中比St4RTrack和TraceAnything低5倍误差",
+  "task": "4D视频重建",
+  "core": "V-DPM通过动态点图表示动态3D场景，将静态点图扩展至视频输入，实现单次前馈重建并保留时空不变性",
+  "gain": "在PointOdyssey上误差比St4RTrack和TraceAnything低约5倍",
   "kind": "新方法"
  },
  "about": {
@@ -67,39 +67,43 @@
  ],
  "aid": "2601.09499",
  "story": {
-  "task": "3D and 4D Reconstruc",
-  "what": "V-DPM，一种支持多帧单目视频的4D重建方法",
-  "claim": "作者认为V-DPM在4D动态场景重建中具有优势",
-  "prior": "DUSt3R使用点映射，但仅支持静态场景",
-  "gap": "DPM仅支持图像对，多图像处理需要优化",
+  "task": "4D视频重建",
+  "what": "V-DPM通过动态点图表示动态3D场景，将静态点图扩展至视频输入，实现单次前馈重建并保留时空不变性",
+  "claim": "作者认为动态场景中真正的瓶颈不是建模运动，而是缺乏统一的时空不变表示，而点图可自然扩展为支持时间维度的统一框架",
+  "prior": "前人如MonST3R和TraceAnything使用点图时需结合2D点跟踪器或额外组件来建模运动，或仅在图像对上构建点图，无法直接处理多视图视频",
+  "gap": "现有动态点图方法仅支持图像对，且需优化处理多视图情况，导致效率低、难以集成；V-DPM通过视频级动态点图设计，实现了无需额外优化的端到端重建",
   "kind": "新方法",
-  "hook": "多帧视频中的4D动态场景重建",
+  "hook": "点图可直接建模动态，无需额外跟踪",
   "how": [
    {
-    "h": "",
-    "d": "为视频设置DPM，优化表示力，促进神经预测，实现预训练模型重用"
+    "h": "构建DPM",
+    "d": "从视频中提取多帧图像，为每帧生成3D点云与对应相机参数，构造同时包含空间形状和时间运动的动态点图，确保视角与时间不变性"
    },
    {
-    "h": "实现",
-    "d": "在VGGT上实现这些想法"
+    "h": "扩展多视图",
+    "d": "将传统静态点图的多视图框架扩展至视频序列，使多个时间帧的点图在统一表示下协同优化，支持直接前馈预测"
    },
    {
-    "h": "适应",
-    "d": "使用少量合成数据使VGGT适应为有效的V-DPM预测器"
+    "h": "适配VGGT",
+    "d": "在预训练的VGGT静态重建网络基础上，引入DPM结构并用少量合成数据微调，使其具备动态场景重建能力"
    }
   ],
   "proof": [
    {
     "h": "PointOdyssey",
-    "d": "在4D重建中比St4RTrack和TraceAnything低5倍误差"
+    "d": "在PointOdyssey上误差比St4RTrack和TraceAnything低约5倍，说明V-DPM在动态重建精度上显著优于现有方法"
    },
    {
     "h": "Kubric",
-    "d": "在Kubric上比St4RTrack和TraceAnything低5倍误差"
+    "d": "在Kubric上表现优于所有现有方法，除了一项并行工作pi3，表明其在动态场景建模中具备更强的泛化能力"
+   },
+   {
+    "h": "Tab.3",
+    "d": "在综合对比中，V-DPM在多数指标上超越所有基线，尽管pi3在数据规模上占优，但V-DPM仅用6个数据集即达到接近水平，体现方法的高效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "We consider the problem of reconstructing dynamic 3D scenes from videos by means of feed-forward neural networks. This class of models has progressed rapidly in the past few years, often driven by the introduction of powerful 3D representations. Perhaps the best example is DUSt3R, which proposed viewpoint-invariant point maps. These representations encode both 3D shape and camera motion and are well suited to prediction by neural networks. Point maps have since been used in many follow-up works. A particularly important extension was the introduction of networks that can process more than two views in a single feed-forward pass. This has resulted in a new class of multi-view 3D reconstructors that are fast, robust, and accurate.",

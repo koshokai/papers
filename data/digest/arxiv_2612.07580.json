@@ -62,55 +62,55 @@
   "cap_zh": "世界和模型。(a) 每个世界的存储帧，分辨率是编码器接收的64像素；彩色帧显示的是源帧相同的状态。(b) LeWM 使用交叉熵方法（CEM）计划，通过预测器滚动候选动作序列，并对最终预测的潜在变量进行评分，以达到目标。通过编码器的输入，颜色变化到达模型；通过预测器必须学习的动态变化。在每种适应性模式中，都训练编码器、预测器或两者；在每种模式中，成本和规划者都是相同的。"
  },
  "gist": {
-  "task": "世界模型诊断",
-  "core": "五步法来验证世界模型在世界变化时的失效特征",
-  "gain": "",
+  "task": "世界模型失败归因",
+  "core": "五步流程，通过控制外观、动力学或两者变化，检测世界改变后编码器与预测器哪个表示失效，并通过干预验证和模块逐个修复来定位失败源",
+  "gain": "在外观变化下，编码器成本排序Spearman相关为0.27，训练世界为0.45；仅调整编码器即可恢复至全微调水平",
   "kind": "分析研究"
  },
  "gv": 1,
  "aid": "2612.07580",
  "story": {
-  "task": "世界模型诊断",
-  "what": "五步法来验证世界模型在世界变化时的失效特征",
-  "claim": "作者认为世界模型在变化时，编码器和预测器的失效可以被外部验证",
-  "prior": "前人通常通过训练数据来区分场景和动态变化，但未直接验证编码器和预测器的失效",
-  "gap": "前人无法直接验证世界模型在变化时，编码器和预测器的失效特征",
+  "task": "世界模型失败归因",
+  "what": "五步流程，通过控制外观、动力学或两者变化，检测世界改变后编码器与预测器哪个表示失效，并通过干预验证和模块逐个修复来定位失败源",
+  "claim": "作者认为世界变化下规划失败的根本原因并非模型整体退化，而是编码器或预测器对特定世界变化的敏感性差异导致其表示失效",
+  "prior": "前人通常依赖任务成功率判断模型是否失效，认为只要任务失败就说明模型整体失效，未区分是编码器还是预测器的问题",
+  "gap": "前人仅凭任务成功率无法判断是编码器对视觉变化不敏感，还是预测器对动力学变化建模错误，导致无法定位具体失效模块",
   "kind": "分析研究",
-  "hook": "世界模型在变化时，编码器和预测器的失效可以被外部验证",
+  "hook": "失败可归因于编码器或预测器，无需重训练",
   "how": [
    {
-    "h": "应用控制的外观变化",
-    "d": "对帧进行可控的外观变化，观察模型表现"
+    "h": "外观扰动",
+    "d": "对环境进行颜色重映射，观察编码器与预测器在不同世界下的计划成本排序变化"
    },
    {
-    "h": "执行固定计划",
-    "d": "在模拟器中执行固定计划，比较编码器和预测器的表现"
+    "h": "成本排序对比",
+    "d": "在模拟器中执行固定计划集，比较训练世界与扰动世界下编码器和预测器对计划成本的排序一致性"
    },
    {
-    "h": "描述变化",
-    "d": "使用冻结状态探针描述变化"
+    "h": "状态探针冻结",
+    "d": "通过冻结状态探针观察世界变化后潜变量的具体变化，识别哪些潜变量被扰动"
    },
    {
-    "h": "干预观察",
-    "d": "干预观察到的变化，测试其是否导致失效"
+    "h": "干预验证",
+    "d": "在不重新训练的情况下，直接干预模型输入以验证是否由特定表示变化导致失败"
    }
   ],
   "proof": [
    {
-    "h": "推特任务",
-    "d": "在推特任务中，编码器在外观变化时，编码器和预测器的排名差异显著，表明编码器失效"
+    "h": "recolor",
+    "d": "在外观变化下，编码器成本排序Spearman相关为0.27，训练世界为0.45；仅调整编码器即可恢复至全微调水平，尤其在100个目标episode中表现更优"
    },
    {
-    "h": "推特任务",
-    "d": "在推特任务中，预测器在动态变化时，预测器的排名差异显著，表明预测器失效"
+    "h": "larger_agent",
+    "d": "在动力学变化下，编码器排序为0.77，预测器为-0.09；预测器动作放大四倍导致动作偏移，将其缩放为四分之一后成功率达0.28，编码器单独修复仍恢复约一半微调效果"
    },
    {
-    "h": "推特任务",
-    "d": "在推特任务中，编码器和预测器的适应性测试表明，适应编码器可以恢复大部分训练效果"
+    "h": "displaced_center",
+    "d": "中心偏移导致成功率从0.44降至0.57，但步骤2未检测到任一表示失效，说明该变化未显著破坏任一模块"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "LeWM is a joint-embedding predictive architecture (JEPA) trained end to end from pixels: an encoder maps each frame to a latent vector, a predictor advances that latent given the actions, and a Gaussian regularizer prevents collapse. A planner then searches for actions whose predicted outcome lies close to the latent of a goal image. Because the training objective does not ask for pixels back, one may hope that the encoder keeps the state of the scene and discards its appearance. If that held, a world that only looks different would cost nothing, and a world that moves differently would be the predictor’s problem alone. The hope presupposes training data varied enough to separate appearance from dynamics. LeWM is trained in a single world, and we ask what such a model does when the world changes.",

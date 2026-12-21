@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "多视图几何重建",
-  "core": "本文分析了多视图几何重建任务中Transformer模型的全局注意力矩阵的稀疏性",
-  "gain": "稀疏注意力机制在ETH3D数据集上实现了与原模型相当的性能，同时显著减少了计算量",
-  "kind": "分析研究"
+  "core": "训练免费的块稀疏全局注意力机制，用稀疏交互替代密集全局注意力，将图像间patch的注意力集中在几何对应关系上",
+  "gain": "在ETH3D数据集上，稀疏注意力模型在重建精度上与全连接模型相当，推理速度提升超过3倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we empirically analyze the global attention matrix of these models and observe that the probability mass concentrates on a small subset of patch-patch interactions corresponding to cross-view geometric correspondences."
@@ -67,34 +67,42 @@
  "aid": "2509.07120",
  "story": {
   "task": "多视图几何重建",
-  "what": "本文分析了多视图几何重建任务中Transformer模型的全局注意力矩阵的稀疏性",
-  "claim": "作者认为全局注意力矩阵中的注意力集中在少量的跨视图几何对应关系上",
-  "prior": "前人通常使用全局注意力块来实现多视图几何重建，但其复杂度随输入图像数量呈二次增长",
-  "gap": "前人的方法受全局注意力矩阵复杂度的限制，导致在处理大量图像集时存在显著的计算瓶颈",
-  "kind": "分析研究",
-  "hook": "基于稀疏全局注意力的高效多视图几何重建",
+  "what": "训练免费的块稀疏全局注意力机制，用稀疏交互替代密集全局注意力，将图像间patch的注意力集中在几何对应关系上",
+  "claim": "作者认为全局注意力中实际有效的交互仅占极小部分，且这些交互对应于跨视图的几何对应，而非均匀分布的全连接交互",
+  "prior": "前人使用VGGT、π^3等模型，依赖密集全局注意力块进行多视图几何推理，通过图像对间匹配实现全局结构估计",
+  "gap": "密集全局注意力导致计算复杂度随图像数量平方增长，严重限制了在大规模图像集合上的可扩展性，而实际注意力分布高度稀疏，未被有效利用",
+  "kind": "新方法",
+  "hook": "注意力其实只在几何对应处活跃",
   "how": [
    {
-    "h": "",
-    "d": "使用优化的内核实现块稀疏全局注意力机制，替代原有的密集全局注意力"
+    "h": "观察稀疏模式",
+    "d": "通过分析VGGT和π^3模型在前向传播中的全局注意力矩阵，发现每个patch仅关注少数其他patch，且集中在跨视图几何对应区域"
    },
    {
-    "h": "",
-    "d": "通过观察模型的全局注意力图，发现每个token只关注少量的token，从而形成稀疏注意力矩阵"
+    "h": "设计块稀疏结构",
+    "d": "将全局注意力划分为多个块，每个块只在特定patch组间激活，确保注意力仅在几何上相关的patch对之间传播"
    },
    {
-    "h": "",
-    "d": "在VGGT和pi3模型中，通过调整块稀疏全局注意力机制，提高对大量图像集的可扩展性"
+    "h": "优化计算核",
+    "d": "采用高度优化的内核实现块稀疏注意力，避免显式遍历所有patch对，提升推理效率而不损失精度"
    }
   ],
   "proof": [
    {
     "h": "ETH3D",
-    "d": "稀疏注意力机制在ETH3D数据集上实现了与原模型相当的性能，同时显著减少了计算量"
+    "d": "在ETH3D数据集上，稀疏注意力模型在重建精度上与全连接模型相当，推理速度提升超过3倍"
+   },
+   {
+    "h": "VGGT",
+    "d": "在VGGT架构中，稀疏注意力保持与原模型相近的点云重建质量，显著降低计算开销"
+   },
+   {
+    "h": "pi3",
+    "d": "在π^3模型中，高稀疏率下仍保持与SOTA模型相当的性能，验证了方法的通用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstruction of 3D geometry and camera motion from multiple images is a central, long-standing problem in computer vision that has a broad impact across domains such as autonomous driving, embodied agents, AR/VR or photogrammetry. Classical pipelines approach this task using optimization-based explicit geometric modeling and iterative refinement, most notably bundle adjustment, yielding reliable results at the cost of significant runtime overhead. More recently, feed-forward models have narrowed the gap to structure-from-motion (SfM) systems such as COLMAP. A prevalent concept in such models, originating with DUSt3R, is to estimate 3D geometry and relative cameras from image-pairs and subsequently consolidate predictions across multiple views.",

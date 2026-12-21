@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D视频重建",
-  "core": "SAM 3D-Video SAM3D-V将SAM3D转换为在线视频模型，能够从前一帧的可见性中累积信息，从而在线重建每一帧",
+  "task": "3D视频对象重建",
+  "core": "SAM 3D-Video SAM3D-V 每帧仅依赖前一帧的潜变量，通过累积解码的可见性证据，保持已观测部分的形状，让未观测部分自由生成，实现时序一致的3D对象重建",
   "gain": "",
-  "kind": "分析研究"
+  "kind": "新方法"
  },
  "about": {
   "en": "Building on these two observations, we introduce SAM 3D-V, which turns SAM 3D into an online video model, one that reconstructs every frame from the past frames only, by following a simple principle: what the video has already seen should be preserved, and only what remains unseen should be freely generated."
@@ -71,39 +71,39 @@
  },
  "aid": "2612.12129",
  "story": {
-  "task": "3D视频重建",
-  "what": "SAM 3D-Video SAM3D-V将SAM3D转换为在线视频模型，能够从前一帧的可见性中累积信息，从而在线重建每一帧",
-  "claim": "作者认为，单帧重建无法保证视频中物体的形状、纹理和姿态的一致性",
-  "prior": "前人通常通过外部估计器（如单目深度估计或多视图重建模型）来恢复一致性",
-  "gap": "前人方法要么依赖外部估计器来冻结形状，要么仅跟踪姿态，而SAM3D-V通过累积可见性信息来在线重建",
-  "kind": "分析研究",
-  "hook": "在线视频重建无需外部估计器",
+  "task": "3D视频对象重建",
+  "what": "SAM 3D-Video SAM3D-V 每帧仅依赖前一帧的潜变量，通过累积解码的可见性证据，保持已观测部分的形状，让未观测部分自由生成，实现时序一致的3D对象重建",
+  "claim": "作者认为时序一致性并非需要外部估计，而是源于生成器内部对已观测表面的显式建模，形状稳定性自然蕴含姿态稳定性",
+  "prior": "MV-SAM3D 使用深度估计模型（如Depth Anything 3）融合多视角信息，Stream3D 选择关键帧融合，V2M4 通过视图注册跟踪姿态，ReconViaGen 在渲染数据上训练视图权重",
+  "gap": "前人依赖外部估计器重建时序一致性，这些外部模块引入误差且与生成器内部表示脱节，导致形状和姿态不稳定",
+  "kind": "新方法",
+  "hook": "内部可见性决定一致性",
   "how": [
    {
     "h": "warm start",
-    "d": "从前一帧的潜在状态开始"
+    "d": "每帧从上一帧的潜变量开始初始化，利用前帧的内部状态作为起点，避免从零重建"
    },
    {
-    "h": "accumulate visibilit",
-    "d": "累积过去帧的可见性信息"
+    "h": "累积可见性",
+    "d": "在每帧解码过程中，累积从历史帧中推断出的可见性证据，形成对物体各部分是否被观察到的时序记录"
    },
    {
-    "h": "partial forcing",
-    "d": "部分强制形状标记为已观察"
+    "h": "部分约束",
+    "d": "对被证据标记为已观测的形状token进行固定，其余部分允许自由生成，确保形状随时间演进保持一致"
    }
   ],
   "proof": [
    {
-    "h": "Visibility",
-    "d": "预测的可见性优于监督其的几何管道，精度提高"
+    "h": "in-the-wild videos",
+    "d": "在覆盖五十类真实场景视频上，重建对象在连续帧间保持形状和纹理一致性，且姿态稳定，优于现有方法"
    },
    {
-    "h": "Accuracy",
-    "d": "在五十个类别的真实视频上，物体形状和纹理一致，优于现有方法"
+    "h": "ground-truth geometry",
+    "d": "在具有真实几何结构的物体上，重建结果与真实形状高度匹配，证明了内部表示中蕴含的可见性信息有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Single-image 3D generators have become remarkably capable. SAM 3D, built on the two-stage structured latent design of TRELLIS, takes one image, an object mask and a pointmap estimated by MoGe and returns a complete object: a first stage predicts a coarse voxel structure together with the object’s pose, and a second stage fills these voxels with a latent that is decoded into a textured mesh or Gaussian splats. Because the occluded side comes from a learned prior, a single view is enough. However, many objects are not observed once but in video, where every frame reveals another part of them. There, the goal is an online 4D reconstruction: at every frame, one object with one shape and one appearance that becomes more complete as more of it is observed and with a smoother pose trajectory. Applied frame by frame, a single-image generator delivers none of this. Each frame is an independent sample of the prior, so the shape changes, the texture is redrawn, and the orientation flips.",

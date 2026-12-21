@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "几何预测",
-  "core": "LoopVGGT框架，实现无训练的循环推理",
-  "gain": "重建F1从53.79提升到60.43，距离从10.33cm减少到8.88cm",
-  "kind": "分析研究"
+  "task": "多视角几何预测",
+  "core": "LoopVGGT通过循环推理对预训练模型进行几何预测优化，利用阻尼更新机制在保持各模型原计算图的前提下，对连续窗口内的特征进行多次迭代更新",
+  "gain": "VGGT的重建F1从53.79提升至60.43，相机AUC@3从48.19提升至52.20",
+  "kind": "新方法"
  },
  "about": {
   "en": "We investigate training-free looped inference across five geometric foundation models: VGGT, Pi3, Depth Anything 3, MapAnything, and VGGT- Omega."
@@ -75,35 +75,43 @@
  },
  "aid": "2611.38227",
  "story": {
-  "task": "几何预测",
-  "what": "LoopVGGT框架，实现无训练的循环推理",
-  "claim": "作者认为现有的预训练几何模型可以通过无训练循环推理显著提升性能",
-  "prior": "前人通常通过训练几何模型来恢复相机姿态、深度和3D结构",
-  "gap": "前人需要大量数据和计算资源来训练几何模型，而LoopVGGT提出了一种无需重新训练的方法",
-  "kind": "分析研究",
-  "hook": "无训练的循环推理提升几何预测",
+  "task": "多视角几何预测",
+  "what": "LoopVGGT通过循环推理对预训练模型进行几何预测优化，利用阻尼更新机制在保持各模型原计算图的前提下，对连续窗口内的特征进行多次迭代更新",
+  "claim": "",
+  "prior": "前人通常通过端到端训练或微调来优化多视角几何模型，如VGGT、Pi3、Depth Anything 3等模型需大量数据和计算资源",
+  "gap": "前人方法依赖重新训练，无法在不改变模型权重的情况下提升几何预测精度，LoopVGGT通过循环推理解决了这一资源与时间瓶颈",
+  "kind": "新方法",
+  "hook": "无需训练即可提升几何预测",
   "how": [
    {
-    "h": "初始化",
-    "d": "预训练模型初始化，使用冻结权重"
+    "h": "窗口定义",
+    "d": "定义一个连续的形状保持窗口g_s:e，包含从索引s到e的层，其长度为L=e-s+1，前缀和后缀分别对应窗口前后的计算部分"
    },
    {
-    "h": "循环更新",
-    "d": "使用damped更新策略进行循环推理"
+    "h": "阻尼循环更新",
+    "d": "用K次阻尼更新替代单次窗口推理，每次更新基于前一次输出，逐步调整特征以增强几何一致性"
    },
    {
-    "h": "跨视图注意力",
-    "d": "跨视图注意力机制在循环推理中保持不变"
+    "h": "缓存更新机制",
+    "d": "在VGGT中引入双流缓存更新，使循环推理可扩展至包含中间DPT读出层的窗口，保持内部结构的完整性"
    }
   ],
   "proof": [
    {
     "h": "HiRoom",
-    "d": "重建F1从53.79提升到60.43，距离从10.33cm减少到8.88cm"
+    "d": "VGGT的重建F1从53.79提升至60.43，相机AUC@3从48.19提升至52.20，整体距离从10.33降至8.88cm，说明循环推理显著提升重建精度"
+   },
+   {
+    "h": "MapAnything",
+    "d": "所有六项聚合指标均有提升，绝对相对误差减少1.18%，表明循环推理在多视角重建中具有普遍有效性"
+   },
+   {
+    "h": "VGGT-Ω",
+    "d": "所有四项可评估指标均得到提升，验证了该框架在不同模型架构上的通用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-view geometry has increasingly become a feed-forward prediction problem. Given a set of images, pretrained transformers can jointly recover camera poses, depth, and 3D structure without optimizing a scene-specific representation. However, training these reconstruction foundation models requires large-scale datasets and substantial computational resources. This investment motivates the central question of this paper: can we improve the geometric predictions of existing feed-forward models without retraining or fine-tuning them?"

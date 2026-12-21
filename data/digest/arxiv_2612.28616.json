@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "图像对抗防御",
-  "core": "OERG方法，利用奇偶响应几何指导对抗样本修复",
-  "gain": "在三个CLIP后端上，平均鲁棒精度最高，达到84.0%",
+  "task": "测试时对抗防御",
+  "core": "OERG 利用输入图像的对称随机扰动，分解视觉编码器的特征响应为奇偶分量，通过奇偶响应能量差异指导对抗样本检测与修复，无需多视角增强",
+  "gain": "在CIFAR-10上，OERG在DI2-FGSM攻击下达到92.0%的鲁棒准确率，比TTP高49.1个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -82,39 +82,47 @@
  },
  "aid": "2612.28616",
  "story": {
-  "task": "图像对抗防御",
-  "what": "OERG方法，利用奇偶响应几何指导对抗样本修复",
-  "claim": "作者认为局部响应奇偶不平衡指导对抗样本修复",
-  "prior": "前人通常通过随机增强视图来引导对抗样本修复",
-  "gap": "前人方法依赖大量视图，导致推理开销大",
+  "task": "测试时对抗防御",
+  "what": "OERG 利用输入图像的对称随机扰动，分解视觉编码器的特征响应为奇偶分量，通过奇偶响应能量差异指导对抗样本检测与修复，无需多视角增强",
+  "claim": "作者认为对抗样本在视觉编码器中表现出显著的偶响应能量下降，而奇响应能量变化较小，这种局部特征几何的失衡是可被利用的判别依据",
+  "prior": "前人通过大量随机增强视图诱导特征变化来指导对抗修复，如TTP方法依赖多个视角的特征差异进行恢复",
+  "gap": "多视角增强导致推理开销大且响应随机，前人未揭示特征响应中奇偶分量的结构性差异，因而无法高效利用局部几何信息",
   "kind": "新方法",
-  "hook": "利用奇偶响应几何，OERG实现高效对抗防御",
+  "hook": "奇偶响应失衡揭示对抗本质",
   "how": [
    {
-    "h": "探测",
-    "d": "使用对称随机扰动探测输入图像，分解特征响应为奇偶组件"
+    "h": "响应分解",
+    "d": "对输入图像施加成对对称随机扰动，提取视觉编码器在干净与扰动输入下的特征响应，将其分解为奇响应和偶响应两个分量"
    },
    {
-    "h": "修复",
-    "d": "利用偶响应能量引导单步修复，降低17.47ms"
+    "h": "平衡检测",
+    "d": "计算奇偶响应能量的比值，得到奇偶响应平衡分数，用于识别可能被对抗篡改的输入样本"
    },
    {
-    "h": "读取",
-    "d": "通过预测得分轨迹读取修复影响，提高预测精度"
+    "h": "偶响应引导修复",
+    "d": "以偶响应能量作为指导，对输入图像进行单步对抗修复，利用其稳定性提升恢复的可靠性"
+   },
+   {
+    "h": "语义轨迹读取",
+    "d": "根据修复过程中类别得分的变化轨迹，进行外推预测，进一步优化最终分类结果"
    }
   ],
   "proof": [
    {
-    "h": "ViT-B/32",
-    "d": "在三个CLIP后端上，平均鲁棒精度最高，达到84.0%"
+    "h": "CIFAR-10",
+    "d": "在CIFAR-10上，OERG在DI2-FGSM攻击下达到92.0%的鲁棒准确率，比TTP高49.1个百分点，说明其检测能力更强"
    },
    {
-    "h": "AutoAttack",
-    "d": "在两个数据集上，鲁棒精度最高，比TTP高出41.1%"
+    "h": "ImageNet-1K",
+    "d": "在ImageNet-1K上，OERG在AutoAttack攻击下达到92.7%的鲁棒准确率，优于所有对比方法，表明其在复杂攻击下更稳定"
+   },
+   {
+    "h": "ViT-B/16",
+    "d": "在ViT-B/16模型上，OERG推理延迟仅为47.90ms，比TTP低约10.3倍，证明其在效率与性能之间实现了良好平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs), such as CLIP, learn transferable visual representations from large-scale image-text supervision and enable zero-shot recognition across diverse downstream tasks. Despite their strong generalization, these models remain vulnerable to small adversarial perturbations that can significantly disrupt image recognition. Adversarial training provides an effective defense strategy, and robust CLIP fine-tuning methods such as TeCoA and FARE extend this approach to vision-language representations. However, these approaches require additional optimization of pretrained encoders, and some rely on adversarial examples or task-specific supervision, which may limit their applicability when model updates are restricted.",

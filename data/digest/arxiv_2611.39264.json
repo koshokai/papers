@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像去模糊",
-  "core": "联合双像素传感器差分估计和去模糊的统一网络架构CrossDD",
-  "gain": "PSNR从32.72提升到37.23，SSIM从0.947提升到0.974，MAE从0.0130降低到0.0075",
+  "task": "DP disparity估计与失焦去模糊",
+  "core": "CrossDD网络联合估计DP视差图和去模糊图像，通过双向交叉参考机制在递归过程中互为指导，使视差与去模糊相互增强",
+  "gain": "在QPD-Data上，CrossDD将PSNR从32.72提升至37.23，SSIM从0.947提升至0.974",
   "kind": "新方法"
  },
  "about": {
@@ -95,35 +95,43 @@
  },
  "aid": "2611.39264",
  "story": {
-  "task": "图像去模糊",
-  "what": "联合双像素传感器差分估计和去模糊的统一网络架构CrossDD",
-  "claim": "作者认为差分估计和去模糊可以联合处理，提高整体性能",
-  "prior": "前人通常通过立体匹配或学习回归方法进行深度/差分估计，通过双视差图像对进行去模糊",
-  "gap": "前人方法通常将差分估计和去模糊视为独立问题处理，没有充分利用双像素传感器的特性",
+  "task": "DP disparity估计与失焦去模糊",
+  "what": "CrossDD网络联合估计DP视差图和去模糊图像，通过双向交叉参考机制在递归过程中互为指导，使视差与去模糊相互增强",
+  "claim": "作者认为，视差估计与去模糊之间存在互补关系，且彼此的中间结果可作为对方的指导信号，这种双向交互是提升两者性能的关键",
+  "prior": "前人将视差估计和去模糊作为独立任务处理，如DPANet仅做去模糊，现有方法未建立两者之间的动态交互",
+  "gap": "前人方法割裂了视差与去模糊的物理关联，未利用视差提供的模糊量信息来优化去模糊，也未用去模糊后的边缘信息来增强视差边缘检测，导致性能受限",
   "kind": "新方法",
-  "hook": "联合差分估计和去模糊的统一网络",
+  "hook": "视差指导去模糊，去模糊增强视差",
   "how": [
    {
-    "h": "差分估计",
-    "d": "使用双像素传感器的差分信息进行深度/差分估计"
+    "h": "输入处理",
+    "d": "输入左、中、右三张DP图像，以中心图像为参考帧，统一进行后续处理"
    },
    {
-    "h": "去模糊",
-    "d": "通过双视差图像对进行去模糊"
+    "h": "递归迭代",
+    "d": "网络在每一轮迭代中更新视差图和去模糊图像，形成递归结构，持续优化两者状态"
+   },
+   {
+    "h": "CRR模块",
+    "d": "在每次迭代后，CRR模块利用当前视差图引导图像去模糊，同时用去模糊后的图像边界信息来优化视差图，实现双向交互"
    }
   ],
   "proof": [
    {
     "h": "QPD-Data",
-    "d": "PSNR从32.72提升到37.23，SSIM从0.947提升到0.974，MAE从0.0130降低到0.0075"
+    "d": "在QPD-Data上，CrossDD将PSNR从32.72提升至37.23，SSIM从0.947提升至0.974，说明视差引导显著改善去模糊质量"
    },
    {
     "h": "DP5K-Disp",
-    "d": "PSNR从34.63提升到34.85，SSIM从0.954提升到0.955，MAE从0.0128降低到0.0124"
+    "d": "在DP5K-Disp上，CrossDD的视差EPE降至0.064，去模糊MAE从0.0128降至0.0124，表明联合优化在真实场景中有效"
+   },
+   {
+    "h": "DP5K-Disp",
+    "d": "与DDDNet相比，CrossDD在两项任务上均表现更优，证明双向交互机制对联合任务有实质性提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Dual-Pixel (DP) sensors have become widely available in modern cameras and smartphones, where each pixel is split into two sub-aperture views. Compared with conventional image sensors and stereo cameras, DP sensors have the advantage that they capture a DP image pair, i.e., left and right images with disparities, in one shot using a single camera. Since the DP disparity is related to the amount of blur, i.e., the distance from the focus plane of the camera, it can be useful for various computer vision and computational photography applications, such as depth/disparity estimation, defocus deblurring, autofocusing, reflection removal, and raindrop removal.",

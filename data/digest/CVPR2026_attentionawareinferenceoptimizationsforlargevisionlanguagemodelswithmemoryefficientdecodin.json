@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理优化",
-  "core": "AttentionPack框架，优化大模型推理效率",
-  "gain": "内存占用减少5.1倍，推理速度提升74%",
+  "task": "视觉语言模型解码优化",
+  "core": "AttentionPack通过隐式低秩结构压缩多头注意力的键值矩阵，并引入基于token的注意力感知解压机制，将KV缓存大小减少至原大小的5.1倍至8.1倍",
+  "gain": "KV缓存大小减少80%，解码速度提升74%，性能保持不变，说明压缩有效且不影响输出质量",
   "kind": "新方法"
  },
  "about": {
@@ -61,35 +61,39 @@
  },
  "aid": "2603.23914",
  "story": {
-  "task": "视觉语言模型推理优化",
-  "what": "AttentionPack框架，优化大模型推理效率",
-  "claim": "作者认为显著提高大模型推理内存效率",
-  "prior": "使用多头注意力机制进行编码和解码",
-  "gap": "传统方法在长序列任务中内存消耗大，导致推理效率低下",
+  "task": "视觉语言模型解码优化",
+  "what": "AttentionPack通过隐式低秩结构压缩多头注意力的键值矩阵，并引入基于token的注意力感知解压机制，将KV缓存大小减少至原大小的5.1倍至8.1倍",
+  "claim": "作者认为视觉-语言模型的内存瓶颈源于忽视了注意力矩阵的隐式低秩结构，真正有效的优化应基于这一特性进行动态压缩与解压",
+  "prior": "前人通过固定大小缓存或简单剪枝减少KV缓存，但未针对注意力结构中的隐式低秩特性进行建模",
+  "gap": "传统方法无法有效利用注意力矩阵的低秩结构，导致缓存膨胀严重，尤其在长上下文和高分辨率输入下内存开销急剧上升",
   "kind": "新方法",
-  "hook": "显著提高大模型推理内存效率",
+  "hook": "低秩结构压缩，解码更高效",
   "how": [
    {
-    "h": "压缩",
-    "d": "多头注意力矩阵分解，减少存储空间"
+    "h": "多头压缩",
+    "d": "利用键值矩阵的隐式低秩结构，对每个注意力头的键值矩阵进行奇异值分解，保留前k个最大奇异值，压缩存储矩阵维度"
    },
    {
-    "h": "解压缩",
-    "d": "基于注意力机制解压缩，减少延迟"
+    "h": "token感知解压",
+    "d": "在解码时根据当前token的注意力权重动态解压压缩后的键值矩阵，仅恢复关键部分的向量，避免全量加载，降低GPU内存访问延迟"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-1.5-7B",
-    "d": "内存占用减少5.1倍，推理速度提升74%"
+    "h": "LLaVA1.5-7B",
+    "d": "KV缓存大小减少80%，解码速度提升74%，性能保持不变，说明压缩有效且不影响输出质量"
+   },
+   {
+    "h": "VideoLLaVA",
+    "d": "缓存减少88%，解码提速60%，视频问答性能无下降，证明在长序列视频任务中同样有效"
    },
    {
     "h": "QwenVL-Chat-7B",
-    "d": "内存占用减少2.8倍，推理速度提升60%"
+    "d": "缓存减少63%，推理速度提升，批处理吞吐量提高61%，表明在对话场景下具备可扩展性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (VLMs) with billions of parameters trained on vast amounts of multi-modal data have achieved remarkable success across both computer vision and natural language processing domains. These models are reshaping how we interact with AI systems in ways that cannot be achieved solely by language or vision uni-modal models. Currently, a majority of popular large VLMs rely on sequential visual representation, where images are transformed into hundreds or thousands of tokens when feeding them to LLMs along with language prompts.",

@@ -71,47 +71,55 @@
   "cap_zh": "HTTM 设计了时空合并块，这些块共同考虑连续帧中的相邻标记。这种设计利用了时间相干性和空间冗余，以高效地合并标记。在相同的合并比例下，HTTM 将合并成本降低了 4.58 倍。"
  },
  "gist": {
-  "task": "3D场景重建",
-  "core": "HTTM提出了一种训练自由的3D令牌合并方法，用于加速VGGT",
-  "gain": "7倍加速，与FastVGGT相比，使用较小的序列长度（更高的合并比率）",
+  "task": "3D场景重建加速",
+  "core": "HTTM在VGGT的全局注意力层中，按注意力头粒度合并时间序列token，保留各头特征的唯一性，将查询序列长度减少至原长的20%",
+  "gain": "在7Scenes数据集上，与FastVGGT相比，HTTM在相同合并比例下达到可比重建精度，且推理速度提升7倍",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2511.21317",
  "story": {
-  "task": "3D场景重建",
-  "what": "HTTM提出了一种训练自由的3D令牌合并方法，用于加速VGGT",
-  "claim": "作者认为HTTM解决了VGGT的全局注意力层的延迟瓶颈",
-  "prior": "现有合并技术将不同注意力头的令牌合并为相同令牌，这限制了模型的表示能力",
-  "gap": "HTTM通过多注意力头粒度的令牌合并，保留了头级特征令牌的独特性，并利用头部观察到的空间局部性和时间对应性，实现了更高的合并比率和更低的合并成本",
+  "task": "3D场景重建加速",
+  "what": "HTTM在VGGT的全局注意力层中，按注意力头粒度合并时间序列token，保留各头特征的唯一性，将查询序列长度减少至原长的20%",
+  "claim": "作者认为VGGT中不同注意力头之间存在显著的时序相似性，这种头级结构相似性被现有合并方法忽视，导致合并效率低且破坏表征能力",
+  "prior": "现有方法统一跨头合并token，导致输出中token重复，削弱模型表征能力；FastVGGT等方法在长序列上合并开销大，性能下降明显",
+  "gap": "前人方法忽略VGGT在注意力头层面的时序相似性，导致合并后token重复、信息丢失，且合并成本高，无法有效降低推理延迟",
   "kind": "新方法",
-  "hook": "头部级相似性模式的专门令牌合并",
+  "hook": "头级合并，不丢信息还提速",
   "how": [
    {
-    "h": "",
-    "d": "将不同注意力头的令牌合并为多头粒度，保留令牌的独特性"
+    "h": "相似性分析",
+    "d": "计算每个注意力头内token的自余弦相似性矩阵，发现不同头间存在明显的时序对应关系，为头级合并提供依据"
    },
    {
-    "h": "",
-    "d": "利用头部观察到的空间局部性和时间对应性，实现更高的合并比率和更低的合并成本"
+    "h": "头级分组合并",
+    "d": "按头级相似性将时间上相邻的token分组，对每组内token进行合并，保持各头特征的独立性和唯一性"
    },
    {
-    "h": "",
-    "d": "通过块级令牌重排设计，实现更好的延迟性能"
+    "h": "异常值过滤",
+    "d": "引入自适应异常值过滤机制，在全局预算下优先为高密度异常头分配更多过滤资源，提升合并后特征质量"
+   },
+   {
+    "h": "块级重排合并",
+    "d": "对合并后的token进行时间重排，再按块进行合并，降低合并操作的计算复杂度和内存访问开销"
    }
   ],
   "proof": [
    {
-    "h": "NRGBD",
-    "d": "7倍加速，与FastVGGT相比，使用较小的序列长度（更高的合并比率）"
+    "h": "7Scenes",
+    "d": "在7Scenes数据集上，与FastVGGT相比，HTTM在相同合并比例下达到可比重建精度，且推理速度提升7倍"
    },
    {
-    "h": "7Scenes",
-    "d": "与FastVGGT相比，使用较小的序列长度（更高的合并比率）"
+    "h": "NRGBD",
+    "d": "在NRGBD数据集上，HTTM在更短的序列长度下超越FastVGGT，验证了其在保持精度前提下的高效性"
+   },
+   {
+    "h": "FlashAttention",
+    "d": "在1000帧输入下，HTTM比使用FlashAttention的基线VGGT快7倍，且在Bfloat16精度下性能无明显下降"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The Visual Geometry Grounded Transformer (VGGT) is a recently proposed feed-forward transformer model that directly infers all key 3D attributes of a scene from a variable number of views. By this direct inference, VGGT can outperform state-of-the-art methods while avoiding costly visual-geometry post-processing methods, marking an important breakthrough in 3D computer vision.",

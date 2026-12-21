@@ -51,43 +51,51 @@
   }
  ],
  "gist": {
-  "task": "图像分割",
-  "core": "RVLM将图像分割成区域，而不是使用固定的空间网格，从而减少视觉令牌数量",
-  "gain": "在SA-Co Gold任务上，RVLM提高了0.9分，使用了32%更少的视觉令牌",
-  "kind": "分析研究"
+  "task": "视觉语言建模",
+  "core": "RVLM将图像划分为基于视觉外观的区域，将相邻区域内的图像块池化为可变长度的视觉令牌，从而实现内容感知的token化",
+  "gain": "在VQA任务中，RVLM比基线模型提升0.6点的加权平均性能，使用21.5%更少的视觉令牌",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2611.29146",
  "story": {
-  "task": "图像分割",
-  "what": "RVLM将图像分割成区域，而不是使用固定的空间网格，从而减少视觉令牌数量",
-  "claim": "作者认为区域比固定网格更有效地表示图像内容",
-  "prior": "前人通常使用固定的空间网格来标记图像，导致视觉令牌数量与像素面积成正比",
-  "gap": "前人方法在高分辨率图像中使用固定空间池化，导致视觉令牌数量与场景内容无关，浪费了视觉令牌预算",
-  "kind": "分析研究",
-  "hook": "区域替代固定网格，减少视觉令牌数量",
+  "task": "视觉语言建模",
+  "what": "RVLM将图像划分为基于视觉外观的区域，将相邻区域内的图像块池化为可变长度的视觉令牌，从而实现内容感知的token化",
+  "claim": "作者认为视觉令牌的数量应与场景内容相关，而非图像像素面积，区域结构比语义分组更关键",
+  "prior": "前人采用固定空间池化或剪枝合并图像块，固定池化忽略内容，剪枝合并可能破坏空间定位关系",
+  "gap": "固定网格池化导致空闲区域浪费token，且无法适应内容变化；现有内容自适应方法依赖训练学习的分割模型，易受训练影响且不稳定",
+  "kind": "新方法",
+  "hook": "区域代替网格，更少token，更强空间感知",
   "how": [
    {
-    "h": "分割",
-    "d": "使用Felzenszwalb-Huttenlocher分割算法对图像进行区域分割"
+    "h": "区域构建",
+    "d": "使用训练-free的Felzenszwalb-Huttenlocher分割算法，将邻近图像块按视觉外观分组，形成覆盖全图且空间连通的区域"
    },
    {
-    "h": "分配",
-    "d": "将每个ViT分区分配到一个区域，并将区域内分区合并成一个可变长度的视觉令牌序列"
+    "h": "块到区域映射",
+    "d": "每个ViT图像块被分配到一个区域，区域内的图像块被池化为一个视觉令牌，形成可变长度的视觉序列"
    },
    {
-    "h": "解码",
-    "d": "保留分区到区域的映射，通过粗粒度到细粒度解码支持空间精确预测"
+    "h": "粗到精解码",
+    "d": "保留块到区域的映射关系，支持在粗粒度预测基础上进行细粒度空间定位，保持空间精确性"
    }
   ],
   "proof": [
    {
-    "h": "SA-Co Gold",
-    "d": "在SA-Co Gold任务上，RVLM提高了0.9分，使用了32%更少的视觉令牌"
+    "h": "VQA",
+    "d": "在VQA任务中，RVLM比基线模型提升0.6点的加权平均性能，使用21.5%更少的视觉令牌"
+   },
+   {
+    "h": "分割任务",
+    "d": "在分割任务中，性能提升达1.3点，且在nuScenes和Waymo等数据集上表现显著，说明对空间结构敏感任务更有效"
+   },
+   {
+    "h": "高分辨率设置",
+    "d": "在最高分辨率下，视觉令牌减少51.8%，性能提升5.3点，优势在空间需求强的任务中尤为明显"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Tokenizing images into a uniform grid of patches is a standard design choice in Vision-Language Models (VLMs). However, patch tokenization ties token count to pixel count rather than scene content. As a result, a high-resolution image of a single object requires more tokens than a lower-resolution image of a cluttered scene, and the blank margins of a document may consume more tokens than the text, simply because they occupy more area. This content-agnostic allocation wastes the visual token budget and limits the maximum image resolution a patch-based VLM can process within a fixed token budget.",

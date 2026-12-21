@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "基于扩散模型的单目相机标定方法，用于从单张输入图像中估计单目相机内参",
-  "gain": "在四个野外场景中，重建损失显著降低约20%，证明了使用内参进行重建的有效性",
+  "task": "单目相机标定",
+  "core": "DM-Calib 通过引入 Camera Image 表示法，将单张图像条件生成相机内参的任务转化为图像到 Camera Image 的生成问题，从而实现对相机内参的准确估计",
+  "gain": "在四个真实场景中，重建损失（平均相对距离）比基线方法降低约20%，说明引入内参显著提升了3D重建精度",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,43 @@
  },
  "aid": "2411.17240",
  "story": {
-  "task": "3D重建",
-  "what": "基于扩散模型的单目相机标定方法，用于从单张输入图像中估计单目相机内参",
-  "claim": "作者认为，通过利用扩散模型的先验知识，可以解决单目相机标定的泛化问题",
-  "prior": "传统方法依赖于手工艺品知识或受限于有限的训练数据，导致在多样化的现实世界图像中泛化能力差",
-  "gap": "现有方法依赖于多视图标定或固定内参的多张图像，对于稀疏视图或甚至单目设置不适用",
+  "task": "单目相机标定",
+  "what": "DM-Calib 通过引入 Camera Image 表示法，将单张图像条件生成相机内参的任务转化为图像到 Camera Image 的生成问题，从而实现对相机内参的准确估计",
+  "claim": "作者认为，扩散模型隐含的图像内容与相机参数之间的关系，比手工设计的先验知识更能支撑泛化能力强的单目标定方法",
+  "prior": "前人通常采用手工设计的先验（如重力方向、曼哈顿世界约束、人脸先验）或基于单张图像的回归方法，依赖有限数据集训练，导致泛化能力差",
+  "gap": "传统方法因依赖手工先验或训练数据不足，难以在多样化真实场景中保持稳定性能；扩散模型蕴含的图像-参数关联为解决这一问题提供了新路径",
   "kind": "新方法",
-  "hook": "利用扩散模型的先验知识增强3D重建性能",
+  "hook": "扩散模型隐含的图像-参数关系，让单张图就能标定相机",
   "how": [
    {
-    "h": "Camera Image",
-    "d": "一种新的图像表示，用于编码相机内参，与预训练的扩散模型集成"
+    "h": "构建 Camera Image",
+    "d": "设计一种细节保留的彩色图像表示，将相机内参以无损方式编码其中，使其可直接融入扩散模型的生成流程"
    },
    {
-    "h": "I2C模型",
-    "d": "将文本到图像（T2I）扩散模型转换为图像到Camera-Image（I2C）模型，从输入图像生成Camera Image"
+    "h": "重构生成任务",
+    "d": "将相机标定问题转化为从输入图像生成 Camera Image 的条件生成任务，将文本到图像扩散模型改造成图像到 Camera Image 的生成模型"
    },
    {
-    "h": "RANSAC算法",
-    "d": "通过RANSAC算法从Camera Image中提取相机内参"
+    "h": "提取内参",
+    "d": "通过在生成结果上应用 RANSAC 算法，从 Camera Image 中解码出相机内参矩阵 K"
    }
   ],
   "proof": [
    {
-    "h": "Metric3D",
-    "d": "在四个野外场景中，重建损失显著降低约20%，证明了使用内参进行重建的有效性"
+    "h": "in-the-wild scenes",
+    "d": "在四个真实场景中，重建损失（平均相对距离）比基线方法降低约20%，说明引入内参显著提升了3D重建精度"
    },
    {
-    "h": "Unidepth",
-    "d": "在定量结果中，未使用内参的重建存在显著的扭曲和对齐错误，而使用内参的重建表现更好"
+    "h": "metric depth estimation",
+    "d": "在零样本度量深度估计中，DM-Calib 比 Metric3D 提升明显，与 Unidepth 性能相当，证明内参信息对深度估计有关键作用"
+   },
+   {
+    "h": "pose estimation",
+    "d": "在姿态估计中，使用内参的方案显著优于无内参方案，重建结果更准确，无明显畸变或错位"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Camera calibration is a foundational task in 3D computer vision, critical for numerous applications such as camera pose estimation, 3D reconstruction, and zero-shot metric depth estimation. Traditional methods primarily focus on multi-view calibration, typically involving multiple images of fixed intrinsics or multiple images of checkerboard patterns.",

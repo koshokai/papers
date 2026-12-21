@@ -87,47 +87,51 @@
   "cap_zh": "FAWN的示例图。根据最近的观测数据 \\(I_t-P:t\\) 和目标图像 \\(I_g\\)，FAWN的目标条件世界模型预测未来的潜在状态 \\(\\hat{z}_{t+1:t+H}\\)，这些潜在状态被解码为路径点 \\(\\hat{W}_t\\)。机器人只到达第三个预测路径点，然后使用新的观察结果重新规划。紫色圆点标记过去的路径点，蓝色圆点标记当前的位置，橙色圆点标记第 \\(t\\) 步预测的路径点，绿色圆环标记下一步的动作。为了可视化，天花板和近处的墙壁被切掉。"
  },
  "gist": {
-  "task": "图像目标导航",
-  "core": "FAWN直接预测未来目标点，而不需要显式的动作输入或RGB重建",
-  "gain": "在原始基准中，FAWN在 ATE 和 RPE 上最低，比最强世界模型基准 RAE-NWM 提高了约 11 和 30 个百",
-  "kind": "分析研究"
+  "task": "图像目标视觉导航",
+  "core": "FAWN 从未来潜在视觉状态直接预测导航路径点，无需显式动作输入或RGB重建，将视觉动态预测与路径生成直接连接",
+  "gain": "",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.14854",
  "story": {
-  "task": "图像目标导航",
-  "what": "FAWN直接预测未来目标点，而不需要显式的动作输入或RGB重建",
-  "claim": "作者认为FAWN直接利用未来视觉状态预测，避免了昂贵的RGB重建和候选轨迹搜索",
-  "prior": "现有导航世界模型通常依赖于未来视觉生成和候选轨迹评估，引入了显著的计算开销",
-  "gap": "现有方法需要反复模型回滚和候选轨迹评估，引入了显著的计算开销",
-  "kind": "分析研究",
-  "hook": "FAWN直接利用未来视觉状态预测，避免了昂贵的计算开销",
+  "task": "图像目标视觉导航",
+  "what": "FAWN 从未来潜在视觉状态直接预测导航路径点，无需显式动作输入或RGB重建，将视觉动态预测与路径生成直接连接",
+  "claim": "作者认为导航路径的生成应基于对未来视觉状态的预测，而非依赖候选轨迹搜索和反复模拟",
+  "prior": "前人如NWM和RAE-NWM采用模块化方法，通过动作条件的未来视觉生成来模拟候选轨迹，需在推理时反复进行模型回滚和评估",
+  "gap": "传统方法因需反复模拟候选轨迹而计算开销大，且依赖RGB重建和动作输入，FAWN通过直接从潜在状态生成路径点解决了这一效率瓶颈",
+  "kind": "新方法",
+  "hook": "未来状态直接生成路径点",
   "how": [
    {
-    "h": "模型训练",
-    "d": "联合训练使用 waypoint 监督和未来状态预测目标"
+    "h": "目标条件建模",
+    "d": "给定目标图像和历史视觉观测，构建目标条件下的未来潜在表示预测模型，学习在不同视角下目标的潜在演化规律"
+   },
+   {
+    "h": "自回归前向建模",
+    "d": "利用自回归机制预测未来潜在状态序列，不依赖动作输入或RGB重建，仅通过视觉观测的时序演化进行推断"
    },
    {
     "h": "未来对齐解码",
-    "d": "结合空间特征聚合和预测的未来状态时间对齐，从而有效地将未来视觉动态转换为准确的多步导航轨迹"
-   },
-   {
-    "h": "目标条件未来视觉动态学习",
-    "d": "结合目标条件未来视觉动态学习和显式未来状态监督和未来对齐解码"
+    "d": "将预测的未来潜在状态映射到对应路径点，结合空间特征聚合与时间对齐，实现视觉动态到导航路径的直接转换"
    }
   ],
   "proof": [
    {
     "h": "SACSoN",
-    "d": "在原始基准中，FAWN在 ATE 和 RPE 上最低，比最强世界模型基准 RAE-NWM 提高了约 11 和 30 个百分点"
+    "d": "在ATE和RPE指标上均达到最低值，表明路径预测精度优于现有方法，说明潜在状态建模更贴近真实运动"
    },
    {
-    "h": "MP3D",
-    "d": "在零样本闭环导航中，FAWN 在 EgoWalk 数据集上提高了 11 和 30 个百分点，同时运行速度约为 RAE-NWM 的 8,300 倍"
+    "h": "RECON",
+    "d": "在DTW、FDE、ATE和RPE上均表现最优，证明其轨迹生成与真实路径高度一致，路径平滑性与准确性显著提升"
+   },
+   {
+    "h": "EgoWalk",
+    "d": "在未见数据集上实现有效泛化，无需微调即达到接近训练集性能，说明模型具备良好的环境适应能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual navigation is a fundamental capability for autonomous robots operating in unfamiliar environments. In image-goal navigation, a robot aims to reach a target location specified by an RGB goal image, relying on visual observations without access to a pre-built map. However, partial observations, occlusions, and viewpoint changes make it challenging to infer the surrounding spatial structure and determine feasible motions toward the goal.",

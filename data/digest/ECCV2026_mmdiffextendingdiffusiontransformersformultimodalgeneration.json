@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像和视频生成",
-  "core": "MMDiff将冻结的扩散Transformer转换为一个多模态生成系统，同时生成图像和任何组合的密集感知模态",
-  "gain": "78.9%，优于所有先前的合成生成方法，包括DatasetDM、DiffuMask和Dataset Diffusion",
-  "kind": "分析研究"
+  "task": "多模态生成",
+  "core": "MMDiff 将冻结的扩散变换器转化为多模态生成系统，通过轻量解码器头同时生成图像并预测语义分割、深度等密集感知模态",
+  "gain": "在合成数据上达到 78.9% mIoU，优于 DatasetDM（65.9%）",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present MMDiff, a framework that transforms a frozen diffusion transformer into a multi-modal generative system that jointly produces images alongside any combination of dense perceptual modalities using lightweight decoder heads."
@@ -74,35 +74,43 @@
  },
  "aid": "2606.16673",
  "story": {
-  "task": "图像和视频生成",
-  "what": "MMDiff将冻结的扩散Transformer转换为一个多模态生成系统，同时生成图像和任何组合的密集感知模态",
-  "claim": "作者认为感知信息在去噪轨迹中是时间分布的，多时间步特征融合与空间变化的聚合权重是关键",
-  "prior": "现有方法仅在最终去噪潜变量或最后一个去噪时间步提取特征",
-  "gap": "感知信息在生成过程中被丢弃，导致下游应用中的信息重新提取",
-  "kind": "分析研究",
-  "hook": "将感知信息从冻结的扩散Transformer中提取和融合",
+  "task": "多模态生成",
+  "what": "MMDiff 将冻结的扩散变换器转化为多模态生成系统，通过轻量解码器头同时生成图像并预测语义分割、深度等密集感知模态",
+  "claim": "作者认为感知信息在去噪过程中是随时间分布的，而非仅存在于最终输出阶段",
+  "prior": "DatasetDM 和 DiffuMask 从 Stable Diffusion 的 U-Net 最终输出或最后一时刻提取标注；其他方法仅使用最终去噪特征进行提取",
+  "gap": "前人仅提取最终去噪时刻的特征，忽略了去噪过程中丰富的时序感知信息，导致信息丢失和性能受限",
+  "kind": "新方法",
+  "hook": "感知信息在去噪中被时间分布",
   "how": [
    {
-    "h": "初始化",
-    "d": "冻结的扩散Transformer作为生成基础"
+    "h": "特征提取",
+    "d": "在去噪轨迹的多个时间步从扩散变换器中提取中间表示，每个时间步对应不同感知信息的潜在表达"
    },
    {
-    "h": "解码",
-    "d": "使用轻量级解码器头提取和融合去噪过程中的特征"
+    "h": "时序融合",
+    "d": "采用空间可变权重的多时间步特征融合机制，根据位置动态调整各时间步特征的贡献，增强语义一致性"
    },
    {
-    "h": "生成",
-    "d": "生成图像和任何组合的密集感知模态"
+    "h": "概念引导注意力",
+    "d": "利用概念驱动的注意力机制，对关键空间区域进行可解释的引导，提升感知模态的空间准确性"
    }
   ],
   "proof": [
    {
-    "h": "mIoU",
-    "d": "78.9%，优于所有先前的合成生成方法，包括DatasetDM、DiffuMask和Dataset Diffusion"
+    "h": "Semantic Segmentation",
+    "d": "在合成数据上达到 78.9% mIoU，优于 DatasetDM（65.9%）、DiffuMask（54.7%）和 Dataset Diffusion（68.2%）"
+   },
+   {
+    "h": "Salient Object Detection",
+    "d": "在合成数据上表现优于所有现有方法，说明多时间步特征融合提升了关键区域的感知能力"
+   },
+   {
+    "h": "Depth Estimation",
+    "d": "MMDiff 在深度估计任务中达到与 DINOv3 相当的性能，表明冻结扩散特征具有与先进编码器相当的判别能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Image and video generators are often not used solely to generate visual data but also require additional information about the image, such as segmentation or depth, for use in downstream applications. Diffusion transformers process thousands of tokens across dozens of layers and denoising timesteps to generate a single image or video, yet all intermediate representations are discarded once the final content is rendered. Separate task-specific models are then used to extract semantic, geometric, and structural information from the generated pixels, thereby re-extracting information that may already have been computed during generation. Extending diffusion models to predict new perceptual modalities has clear practical value. A model that generates images while simultaneously predicting their semantic labels, depth maps, or saliency masks can, for example, produce annotated training data at scale, thereby eliminating the need for expensive manual annotation. Similarly, such a pipeline is equally valuable for video and 3D generation, where geometric and semantic understanding must be consistent with the generated content. In both settings, the key challenge is the same: how to best extract perceptual information from a frozen generative backbone. Several works have explored this direction. DatasetDM and DiffuMask extract annotations from Stable Diffusion’s U-Net during generation. In parallel, recent methods extend diffusion backbones to jointly predict scene geometry and video. However, all of these approaches extract features from the final denoised latent or the last denoising timestep, discarding all intermediate representations computed during generation. The shift toward transformer-based diffusion models makes this particularly important."

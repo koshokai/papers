@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "文本转图像保护",
-  "core": "Understudy 防止文本生成图像时包含受版权保护的元素",
-  "gain": "IP检测率比最佳基线低2.5到5.5倍，同时保留大部分请求和非IP相关输出",
-  "kind": "分析研究"
+  "task": "文本到图像生成中的IP保护",
+  "core": "Understudy通过参考图像在早期生成阶段审计候选图像，对被拒绝的样本先进行提示重写，再添加图像锚点修复，仅修改必要部分以避免生成受保护的IP",
+  "gain": "在饱和提示上，IP检测率比最佳基线低2.5到5.5倍，整体符合度达84.2%，接近真实参考图像，优于所有基线方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Understudy, a training-free method that prevents text-to-image models from generating a protected IP, such as a copyrighted character, while preserving the rest of the user’s request and IP-unrelated outputs."
@@ -75,31 +75,39 @@
  },
  "aid": "2612.27258",
  "story": {
-  "task": "文本转图像保护",
-  "what": "Understudy 防止文本生成图像时包含受版权保护的元素",
-  "claim": "作者认为现有方法在处理饱和提示时往往无法完全避免生成受版权保护的元素",
-  "prior": "前人通常通过重写提示或概念消融来防止生成受版权保护的元素",
-  "gap": "现有方法在处理饱和提示时，往往无法完全避免生成受版权保护的元素，需要提供替代条件",
-  "kind": "分析研究",
-  "hook": "仅通过参考图像指定受版权保护的元素",
+  "task": "文本到图像生成中的IP保护",
+  "what": "Understudy通过参考图像在早期生成阶段审计候选图像，对被拒绝的样本先进行提示重写，再添加图像锚点修复，仅修改必要部分以避免生成受保护的IP",
+  "claim": "作者认为，仅抑制IP生成不足以避免其出现，必须提供一个明确的替代条件来替代IP内容，且这种替代应最小化对非IP内容的影响",
+  "prior": "前人采用提示重写或概念擦除方法，重写在属性描述型提示中仍可能触发IP，擦除会损害非IP相关输出质量",
+  "gap": "现有方法在属性描述型提示上无法有效避免IP生成，且重写或擦除操作会破坏非IP内容或降低图像质量，因此需要一种仅在必要时干预、并提供替代条件的机制",
+  "kind": "新方法",
+  "hook": "用参考图像审计，只修不改",
   "how": [
    {
-    "h": "审计",
-    "d": "对每个候选图像在早期生成阶段进行审计，与参考图像对比"
+    "h": "早期审计",
+    "d": "在生成早期阶段，将候选图像与少量参考图像对比，判断是否包含受保护IP，仅当图像与参考图像相似时才判定为风险样本"
    },
    {
-    "h": "修复",
-    "d": "仅对被拒绝的候选图像进行修复，先用重写提示，再用图像锚点指定替代图像"
+    "h": "提示重写",
+    "d": "对被拒绝的样本使用LLM重写提示，替换与IP相关的描述，但保留其余内容，防止IP通过属性描述被间接触发"
+   },
+   {
+    "h": "锚点修复",
+    "d": "若重写后仍被拒绝，引入图像锚点，将IP替换为一个具体替代外观，通过锚点引导模型生成符合要求的替代内容"
    }
   ],
   "proof": [
    {
     "h": "FLUX.1-dev",
-    "d": "IP检测率比最佳基线低2.5到5.5倍，同时保留大部分请求和非IP相关输出"
+    "d": "在饱和提示上，IP检测率比最佳基线低2.5到5.5倍，整体符合度达84.2%，接近真实参考图像，优于所有基线方法"
+   },
+   {
+    "h": "饱和提示",
+    "d": "在饱和提示下，仅保留1.5% / 6.1%的IP生成，显著低于所有基线，且图像内容保持高一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent text-to-image models have been widely adopted in real-world applications owing to their high image quality and diversity. These models are trained on web-scale data that may contain copyrighted characters, and can generate such characters even from prompts that only describe their attributes. For example, the two keywords “videogame, plumber” yield Nintendo’s Mario without its name. Users may therefore generate a copyrighted character, which we call a protected IP (intellectual property), without knowing which words evoke it, and cannot safely use the result.",

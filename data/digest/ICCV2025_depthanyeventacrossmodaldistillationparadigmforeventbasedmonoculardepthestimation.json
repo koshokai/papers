@@ -37,39 +37,55 @@
  ],
  "limits": [],
  "gist": {
-  "task": "单目深度估计",
-  "core": "Depth AnyEvent 跨模态蒸馏范式，利用视觉基础模型生成密集的代理标签，用于从事件数据中学习单目深度",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "事件相机单目深度估计",
+  "core": "Depth AnyEvent 跨模态蒸馏范式，利用预训练视觉基础模型生成事件数据的密集代理标签，将帧基深度模型的知识迁移到事件相机上",
+  "gain": "DepthAnyEvent单次推理仅需80MB内存，说明其模型轻量且高效，适合实时应用场景",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2509.15224",
  "story": {
-  "task": "单目深度估计",
-  "what": "Depth AnyEvent 跨模态蒸馏范式，利用视觉基础模型生成密集的代理标签，用于从事件数据中学习单目深度",
-  "claim": "作者认为，跨模态蒸馏能够有效将帧级模型的知识转移到事件域，解决事件相机缺乏密集真实深度标注的问题",
-  "prior": "前人通常使用帧级模型（如DAv2）从RGB帧中提取代理标签来估计单目深度",
-  "gap": "前人方法依赖于密集的真实深度标注，而事件相机缺乏此类标注，限制了深度估计的性能",
-  "kind": "分析研究",
-  "hook": "从事件数据中学习单目深度，无需密集真实深度标注",
+  "task": "事件相机单目深度估计",
+  "what": "Depth AnyEvent 跨模态蒸馏范式，利用预训练视觉基础模型生成事件数据的密集代理标签，将帧基深度模型的知识迁移到事件相机上",
+  "claim": "作者认为事件相机缺乏密集真实深度标注的根本瓶颈并非数据稀缺，而是缺乏高质量的跨模态知识迁移路径",
+  "prior": "前人依赖人工标注的密集深度数据训练事件相机深度模型，如使用E2Depth等方法，但标注成本高且难以获取",
+  "gap": "现有方法因缺乏真实密集深度标注而受限，且无法有效利用帧基模型的丰富先验知识，导致事件相机深度估计性能不足",
+  "kind": "新方法",
+  "hook": "用帧模型教事件模型，反直觉却有效",
   "how": [
    {
-    "h": "对齐帧",
-    "d": "将事件流与RGB帧对齐"
+    "h": "对齐输入",
+    "d": "将事件流与RGB帧在空间上对齐，确保事件数据与视觉信息在时间与位置上匹配，为后续蒸馏提供一致输入"
    },
    {
-    "h": "蒸馏",
-    "d": "利用视觉基础模型的预训练知识，将帧级模型的知识转移到事件级模型"
+    "h": "生成代理标签",
+    "d": "利用预训练的视觉基础模型（VFM）如DAv2对RGB帧进行推理，输出伪深度标签作为事件数据的密集代理标签"
+   },
+   {
+    "h": "知识蒸馏",
+    "d": "将帧基模型（如DAv2）的输出作为教师模型，指导事件基学生模型（如E2Depth）学习深度预测，通过损失函数实现跨模态知识迁移"
+   },
+   {
+    "h": "构建递归架构",
+    "d": "在DAv2基础上设计新型递归结构，引入时间建模能力，使模型能更好地利用事件序列中的时序动态信息进行深度推理"
    }
   ],
   "proof": [
    {
     "h": "DSEC",
-    "d": "在DSEC数据集上训练后的模型在验证集上的结果，优于其他网络"
+    "d": "在DSEC数据集上，DepthAnyEvent在验证集上达到SOTA性能，优于现有事件相机深度模型，说明蒸馏策略有效提升了深度预测精度"
+   },
+   {
+    "h": "DSEC",
+    "d": "DepthAnyEvent-R在DSEC上表现优于DepthAnyEvent，表明引入递归结构能更充分捕捉事件时序动态，提升深度估计能力"
+   },
+   {
+    "h": "推理速度",
+    "d": "DepthAnyEvent单次推理仅需80MB内存，说明其模型轻量且高效，适合实时应用场景"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Depth perception from cameras is paramount for many application fields, such as those concerning the autonomous navigation of agents in complex scenarios or robotic tasks. In these fields, learning-based methods using conventional cameras have obtained compelling results in the last decade. Moreover, this paradigm enabled inferring depth from a single camera, which brings significant advantages compared to multicamera setups in terms of cost, calibration complexity, and physical constraints. Nonetheless, conventional camera systems struggle to provide a prompt and reliable perception of the sensed environment when dealing with highly dynamic scenes resulting from the fast movement of vehicles, drones, robots or in the presence of challenging illumination conditions such as high contrast scenarios, low light, or rapid lighting changes. These limitations are intrinsic to the conventional camera acquisition technology occurring at discrete periodic intervals and with a limited dynamic range, causing motion blur, over/under exposure, and potentially missing critical information between frames. In contrast, the intrinsic ability to capture scene changes as soon as they appear – with microsecond temporal resolution – and the much higher dynamic range made event cameras ideal for coping with the challenging application fields mentioned above. Event cameras only register brightness changes at each pixel independently, offering exceptional temporal resolution and robustness to lighting variations. However, these features come at the cost of meager information content compared to conventional cameras."

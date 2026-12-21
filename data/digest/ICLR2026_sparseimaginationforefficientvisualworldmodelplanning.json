@@ -64,50 +64,50 @@
  },
  "gist": {
   "task": "视觉世界模型规划",
-  "core": "“稀疏想象”的方法，用于提高视觉世界模型规划的计算效率",
-  "gain": "50%丢弃率将每迭代的规划时间从173s减少到82s（52.6%减少），同时保持了性能（表1，2）",
-  "kind": "分析研究"
+  "core": "Sparse Imagination 方法通过在推理阶段对视觉patch特征进行随机丢弃，减少处理的token数量，从而在保持高控制保真度的同时显著提升规划效率",
+  "gain": "50% dropout将每轮规划时间从173s降至82s，减少52.6%，任务成功率仍达70.0%",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2506.01392",
  "story": {
   "task": "视觉世界模型规划",
-  "what": "“稀疏想象”的方法，用于提高视觉世界模型规划的计算效率",
-  "claim": "作者认为稀疏想象显著提高了计算效率，同时保持了任务性能",
-  "prior": "前人通常通过生成图像编码器的视觉潜在片段标记来预测未来的视觉标记",
-  "gap": "前人的方法在处理大量视觉标记时计算成本高，导致规划时间长",
-  "kind": "分析研究",
-  "hook": "通过稀疏想象，显著减少计算复杂性同时保持任务性能",
+  "what": "Sparse Imagination 方法通过在推理阶段对视觉patch特征进行随机丢弃，减少处理的token数量，从而在保持高控制保真度的同时显著提升规划效率",
+  "claim": "作者认为静态重要性度量在动态规划中存在盲区，随机采样因无偏覆盖而更具鲁棒性",
+  "prior": "DINO-WM 使用ViT patch tokens进行未来状态预测，依赖完整token序列模拟，导致计算成本呈二次增长",
+  "gap": "前人方法因依赖完整token序列模拟而产生高昂的二次计算开销，且静态重要性评分无法适应动态环境变化，随机采样被证明在性能上不逊于复杂选择策略",
+  "kind": "新方法",
+  "hook": "随机丢弃优于重要性选择",
   "how": [
    {
-    "h": "预训练图像编码器",
-    "d": "使用预训练的图像编码器 g_phi 生成观察结果的视觉潜在片段标记"
+    "h": "特征编码",
+    "d": "使用预训练的DINO图像编码器将观测图像转换为视觉patch tokens，编码器在训练期间固定，确保视觉表征稳定"
+   },
+   {
+    "h": "世界模型预测",
+    "d": "基于因果Transformer结构的世界模型根据历史观测和动作预测未来token，每个token仅关注先前时间步的token，实现高效序列建模"
    },
    {
     "h": "稀疏想象",
-    "d": "通过随机丢弃视觉标记来减少处理的标记数量"
-   },
-   {
-    "h": "变换器世界模型",
-    "d": "使用变换器世界模型 f_theta 根据历史观察和动作预测未来的潜在标记"
+    "d": "在推理阶段引入随机patch特征丢弃，按设定比例（如10%-50%）随机移除部分视觉tokens，实现动态token数量调整"
    }
   ],
   "proof": [
    {
-    "h": "PushT环境",
-    "d": "50%丢弃率将每迭代的规划时间从173s减少到82s（52.6%减少），同时保持了性能（表1，2）"
+    "h": "PushT",
+    "d": "50% dropout将每轮规划时间从173s降至82s，减少52.6%，任务成功率仍达70.0%，与全patch基线相当"
    },
    {
-    "h": "Granular和Rope场景",
-    "d": "在空间密集场景中，我们的方法在Granular和Rope任务上分别达到了85.0%和76.7%的成功率，而CLS-Token失败（20.0%，36.7%）"
+    "h": "Granular",
+    "d": "在空间需求高的场景中，成功率达到85.0%，远超CLS-Token的20.0%，说明关键空间信息未丢失"
    },
    {
-    "h": "PickPlace和Drawer任务",
-    "d": "在PickPlace和Drawer任务上，50%丢弃率的我们的方法超过了CLS-Token基线（70.0% vs 43.3%）"
+    "h": "PickPlace",
+    "d": "规划延迟从19.1s降至10.4s，性能与全patch一致，证明效率提升不以性能牺牲为代价"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "By “imagining” future trajectories in a learned world model of the environment, agents can perform sophisticated decision making without trial-and-error in the real world. Recent world model advancements for visual control tasks, which necessitate reasoning over high-dimensional image observations, increasingly leverage high-level visual features derived from self-supervised vision models. For example, DINO-WM introduces a world model that predicts future Vision Transformer (ViT) patch tokens (DINO features) instead of pixels or single vector representation, enabling zero-shot planning for diverse tasks. These approaches retain rich spatial tokens, achieving strong generalization on complex control tasks. However, using numerous visual tokens for planning incurs a prohibitive quadratic computational cost, as it requires many simulated rollouts. This raises a crucial question:",

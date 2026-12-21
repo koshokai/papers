@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Shape Recovery",
-  "core": "基于图像去噪器的框架来从模糊的光曲线中恢复人类制造的空间物体的三维凸形形状",
-  "gain": "从0.615增加到0.872，20dB噪声下增加30dB，显著提高",
+  "task": "3D形状恢复",
+  "core": "将光曲线中的扩展高斯图像表示为等距网格上的面积图像，利用插件式交替方向乘子法结合领域适配的DRUNet去噪器重建表面法向信息，再通过尺度不变支持优化生成凸多面体",
+  "gain": "在7个混合曲面和分面形状上，平均凸包交并比（IoU）从0.615提升至0.872，说明形状重建更贴近真实几何",
   "kind": "新方法"
  },
  "about": {
@@ -62,43 +62,47 @@
  },
  "aid": "2611.33520",
  "story": {
-  "task": "3D Shape Recovery",
-  "what": "基于图像去噪器的框架来从模糊的光曲线中恢复人类制造的空间物体的三维凸形形状",
-  "claim": "作者认为去噪器可以有效恢复空间物体的形状",
-  "prior": "传统方法使用非负最小二乘和方向细化来恢复EGI，可能会丢失曲面法线信息",
-  "gap": "传统方法无法保留曲面法线信息，导致曲面形状的恢复不完整",
+  "task": "3D形状恢复",
+  "what": "将光曲线中的扩展高斯图像表示为等距网格上的面积图像，利用插件式交替方向乘子法结合领域适配的DRUNet去噪器重建表面法向信息，再通过尺度不变支持优化生成凸多面体",
+  "claim": "作者认为表面法向信息的丢失是传统方法无法准确恢复曲面形状的根本原因，而面积图像表示能更自然地保留法向分布",
+  "prior": "前人使用非负最小二乘和方向细化方法恢复扩展高斯图像，但这些方法在建模曲面时会丢弃表面法向信息",
+  "gap": "传统方法因有限的法向采样方向与真实法向不一致，导致曲面形状失真；本文通过面积图像表示和去噪先验解决了法向信息缺失的问题",
   "kind": "新方法",
-  "hook": "利用去噪器恢复空间物体形状",
+  "hook": "面积图像保留法向，去噪重建曲面",
   "how": [
    {
-    "h": "去噪",
-    "d": "使用DRUNet去噪器进行图像去噪"
+    "h": "建模光曲线",
+    "d": "将空间物体表面建模为N个三角面组成的网格，通过几何光学近似，将每个面的反射光贡献求和，得到时间步j的归一化亮度"
    },
    {
-    "h": "转换",
-    "d": "将恢复的EGI转换为凸多面体"
+    "h": "表示EGI为面积图像",
+    "d": "将扩展高斯图像（EGI）在等距网格上表示为面积图像，避免了传统法向采样带来的方向偏差"
    },
    {
-    "h": "优化",
-    "d": "使用尺度不变的支持优化进行形状重建"
+    "h": "去噪重建EGI",
+    "d": "采用PnP-ADMM框架，结合领域适配的DRUNet去噪器，在随机旋转坐标系下重建EGI，利用去噪器保留表面法向分布信息"
+   },
+   {
+    "h": "重建凸多面体",
+    "d": "基于重建的面积图像，使用尺度不变支持优化与解析梯度，结合体积归一化，恢复出凸多面体形状"
    }
   ],
   "proof": [
    {
-    "h": "IoU",
-    "d": "从0.615增加到0.872，20dB噪声下增加30dB，显著提高"
+    "h": "七类形状测试",
+    "d": "在7个混合曲面和分面形状上，平均凸包交并比（IoU）从0.615提升至0.872，说明形状重建更贴近真实几何"
    },
    {
     "h": "Hausdorff距离",
-    "d": "从0.198减少到0.050，显著降低"
+    "d": "平均Hausdorff距离从0.198降至0.050，表明重建形状与真实形状的几何偏差显著减小"
    },
    {
     "h": "Chamfer距离",
-    "d": "从0.167减少到0.041，显著降低"
+    "d": "平均Chamfer距离从0.167降至0.041，说明点对点匹配精度明显提升，且六种形状均改善"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Accurate prediction of the orbital and attitude evolution of human-made space objects depends on the fidelity of the dynamical models and the information available to constrain them. Modeling non-gravitational forces and torques, in particular, requires knowledge of an object’s shape, attitude, and surface properties. Uncertainty in these quantities can propagate into trajectory predictions through coupled orbital and attitude dynamics. For cooperative spacecraft, design data and telemetry can provide this information. For uncooperative objects, however, these sources may be unavailable, making external observations necessary.",

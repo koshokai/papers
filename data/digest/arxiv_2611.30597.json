@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "手部运动重建",
-  "core": "ViDiHand2将视频扩散模型的深度估计从直接回归转换为几何约束求解",
-  "gain": "在MPJPE-abs-p上，ViDiHand2将最佳基线WiLoR的误差从56.55mm降低到32.59mm",
+  "task": "3D手部运动重建",
+  "core": "ViDiHand2将视频扩散模型的深度估计从直接回归改为细粒度几何约束求解，通过像素对齐的2D关节与MANO手模型的几何一致性，结合时序观测恢复真实度量深度",
+  "gain": "将最佳基线WiLoR的误差从56.55降至32.59mm，减少42%，说明在检测与定位精度上显著提升",
   "kind": "新方法"
  },
  "about": {
@@ -49,43 +49,47 @@
  },
  "aid": "2611.30597",
  "story": {
-  "task": "手部运动重建",
-  "what": "ViDiHand2将视频扩散模型的深度估计从直接回归转换为几何约束求解",
-  "claim": "作者认为ViDiHand2通过几何约束解决了视频中手部深度估计的挑战",
-  "prior": "ViDiHand和ACE-Ego-Hand使用预训练的视频扩散模型直接从全帧视频中重建手部",
-  "gap": "直接从图像中回归深度会导致深度估计和空间定位在未知相机上表现不佳，且在遮挡和图像边界处手部细节丢失",
+  "task": "3D手部运动重建",
+  "what": "ViDiHand2将视频扩散模型的深度估计从直接回归改为细粒度几何约束求解，通过像素对齐的2D关节与MANO手模型的几何一致性，结合时序观测恢复真实度量深度",
+  "claim": "作者认为，基于外观的深度回归对相机参数敏感且泛化差，真正的关键在于利用手部几何结构建立一致的约束关系",
+  "prior": "前人如ViDiHand和ACE-Ego-Hand直接从全帧视频中回归深度，依赖外观特征，缺乏对几何结构的显式建模",
+  "gap": "外观回归方法在不同相机焦距和未见相机下深度估计误差大，且在遮挡和截断情况下视觉线索不足，导致定位不准确",
   "kind": "新方法",
-  "hook": "几何约束求解提升视频扩散模型在未知相机上的手部深度估计",
+  "hook": "用几何约束替代外观回归",
   "how": [
    {
-    "h": "几何约束求解",
-    "d": "通过像素对齐的2D关节和MANO手的几何结构之间的几何一致性来恢复深度"
+    "h": "细粒度几何提升",
+    "d": "通过像素对齐的2D关节与MANO手模型的几何结构建立约束，将深度估计转化为满足手部结构一致性的求解问题"
    },
    {
-    "h": "时间观察",
-    "d": "利用剪辑内的时空观察来增强深度估计"
+    "h": "剪辑级射线拟合",
+    "d": "在测试相机的射线方向上，利用整个剪辑的时序观测对深度进行联合拟合，增强对遮挡和边界截断的鲁棒性"
    },
    {
-    "h": "适应性融合",
-    "d": "根据局部化置信度自适应地结合几何约束关节和MANO预测"
+    "h": "置信度门控融合",
+    "d": "根据2D关节定位置信度，自适应融合几何提升的关节与MANO预测结果，提升在遮挡和截断场景下的稳定性"
+   },
+   {
+    "h": "VDM增强",
+    "d": "改进视频扩散模型的特征聚合和时序建模能力，生成更准确的每帧2D关节和MANO预测，作为几何约束求解的输入"
    }
   ],
   "proof": [
    {
     "h": "MPJPE-abs-p",
-    "d": "在MPJPE-abs-p上，ViDiHand2将最佳基线WiLoR的误差从56.55mm降低到32.59mm，减少了42%"
+    "d": "将最佳基线WiLoR的误差从56.55降至32.59mm，减少42%，说明在检测与定位精度上显著提升"
    },
    {
-    "h": "MPJPE-abs",
-    "d": "在MPJPE-abs上，ViDiHand2将ACE-Ego-Hand的误差从24.46mm降低到19.62mm，减少了20%"
+    "h": "MPJPE",
+    "d": "在野外场景下，ViDiHand2的Jitter误差从11.17降至1.46mm/frame，表明时序轨迹更平滑，运动更稳定"
    },
    {
-    "h": "Jitter",
-    "d": "在Jitter上，ViDiHand2的误差从11.17mm/frame2降低到1.46mm/frame2，提高了8.82倍"
+    "h": "Tab.6",
+    "d": "在未见相机下，深度拟合方法比深度回归方法表现更好，说明几何约束在跨相机泛化中更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Human videos offer a scalable source of training data for robot manipulation and egocentric world models. Accurate metric 3D hand motion is essential for extracting high-quality supervision from these videos. Egocentric hand motion reconstruction aims to recover the 3D joint positions of both hands in camera coordinates. Detect-then-reconstruct methods first localize hands and then estimate their 3D poses from image crops. Within this paradigm, single-frame approaches lack temporal consistency, while motion-prior-based methods model temporal coherence but remain vulnerable to localization and tracking failures under occlusion. The current state-of-the-art methods ViDiHand and ACE-Ego-Hand instead adapt pretrained video diffusion models (VDMs) to reconstruct hands directly from full-frame videos, eliminating the need for explicit hand detection and enabling recovery of occluded hand motion.",

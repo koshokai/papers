@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D几何感知",
-  "core": "VGGT使用密集的全局注意力块来聚合所有帧的令牌信息，导致计算成本为O(N^2)",
-  "gain": "深度估计和点云重建指标分别提高16.7%和28.1%，同时在1000帧输入上比VGGT快3.2倍",
-  "kind": "分析研究"
+  "task": "多视角3D几何感知",
+  "core": "VGGT-R利用预训练的注册令牌作为跨帧代理，通过限制注意力机制和注册令牌引导的token选择，减少全局注意力开销，同时保持几何性能",
+  "gain": "在7-Scenes数据集上，深度估计和点云重建指标分别提升16.7%和28.1%，说明几何性能未下降且得到增强",
+  "kind": "新方法"
  },
  "about": {
   "en": "Motivated by this finding, we present VGGT-R, a training-free framework that repurposes register tokens to reduce the global attention overhead of VGGT while preserving its geometric performance."
@@ -69,31 +69,35 @@
  },
  "aid": "2612.07812",
  "story": {
-  "task": "3D几何感知",
-  "what": "VGGT使用密集的全局注意力块来聚合所有帧的令牌信息，导致计算成本为O(N^2)",
-  "claim": "作者认为预训练的注册令牌可以作为跨帧代理，用于跨帧信息聚合",
-  "prior": "VGGT使用密集的全局注意力块来聚合所有帧的令牌信息",
-  "gap": "预训练的注册令牌在聚合跨帧信息时，避免了密集的帧内交互",
-  "kind": "分析研究",
-  "hook": "预训练注册令牌作为跨帧代理，减少全局注意力开销",
+  "task": "多视角3D几何感知",
+  "what": "VGGT-R利用预训练的注册令牌作为跨帧代理，通过限制注意力机制和注册令牌引导的token选择，减少全局注意力开销，同时保持几何性能",
+  "claim": "作者认为预训练的注册令牌本就具备跨帧信息聚合能力，其内在作用被忽视，真正高效的推理应基于此机制而非简单剪枝",
+  "prior": "前人通过剪枝或合并图像patch token来降低计算开销，仅保留相机和注册令牌作为被动组件，导致精细视觉与几何线索丢失",
+  "gap": "传统方法因直接剪枝patch token而破坏空间结构和密集预测所需的空间细节，忽视了注册令牌在跨帧信息传递中的内在作用",
+  "kind": "新方法",
+  "hook": "注册令牌是跨帧通信的天然代理",
   "how": [
    {
-    "h": "前端",
-    "d": "采用受限注意力，仅通过注册令牌进行跨帧通信，消除帧内交互，减少注意力计算约99%"
+    "h": "限制注意力",
+    "d": "前端模块采用受限注意力机制，仅通过注册令牌进行跨帧通信，完全消除patch到patch的交互，使注意力计算减少约99%"
    },
    {
-    "h": "后端",
-    "d": "使用注册引导的令牌选择，挑选出有信息的帧键和值，保留所有查询和空间线索进行密集预测"
+    "h": "注册引导token选择",
+    "d": "后端模块利用注册令牌引导选择具有代表性的patch key和value，保留所有query和空间线索，确保密集预测的几何精度"
    }
   ],
   "proof": [
    {
     "h": "7-Scenes",
-    "d": "深度估计和点云重建指标分别提高16.7%和28.1%，同时在1000帧输入上比VGGT快3.2倍"
+    "d": "在7-Scenes数据集上，深度估计和点云重建指标分别提升16.7%和28.1%，说明几何性能未下降且得到增强"
+   },
+   {
+    "h": "VGGT",
+    "d": "相比原始VGGT，在1000帧输入下实现3.2倍速度提升，验证了计算开销显著降低而不牺牲性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent feed-forward 3D foundation models directly predict scene geometry from multi-view images, providing a direct yet powerful alternative to classical reconstruction pipelines. Among recent feed-forward approaches, the state-of-the-art model VGGT uses a multi-layer Transformer architecture to jointly reason over multiple input frames. It represents each frame with kappa patch tokens and five special tokens (i.e. one camera token and four register tokens). Each layer contains a frame attention block that models interactions within each individual frame and a dense and heavy global attention block that aggregates information across all tokens from all frames. It is worth noting that for a standard VGGT input size of 518×518 pixels, each frame is represented by 1,369 patch tokens (i.e., kappa=1,369). For S input frames, the global block processes N=S(kappa+5) tokens and yields O(N2) attention cost. Therefore, this quadratic computational overhead makes the global attention block a critical inference bottleneck for multi-view inputs, hindering the deployment of VGGT-related applications on resource-constrained consumer devices such as smartphones and handheld cameras.",

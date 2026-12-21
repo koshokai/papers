@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "目标图像规划",
-  "core": "QCG学习预测轨迹中剩余步骤的非负权重，用于评估候选动作的进度",
-  "gain": "从76.32%提高到83.52%，相对提高53.80%",
+  "task": "视觉世界模型中的路径规划",
+  "core": "QCG 从记录的轨迹中学习剩余步数的有向估计，通过训练轨迹中的步数目标，为视觉距离和延续成本分配非负权重，使规划过程同时考虑视觉匹配与路径成本",
+  "gain": "在五个像素控制任务中，QCG 达到 93.20±0.40% 的平均成功率，比 RC-aux 高 7.92 个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -50,39 +50,47 @@
  "limits": [],
  "aid": "2612.09709",
  "story": {
-  "task": "目标图像规划",
-  "what": "QCG学习预测轨迹中剩余步骤的非负权重，用于评估候选动作的进度",
-  "claim": "作者认为QCG解决了视觉距离和继续成本之间的相对权重学习问题",
-  "prior": "RC-aux学习预算条件下的可达性，TD-JEPA从轨迹中学习定向时间成本",
-  "gap": "前人方法仅考虑视觉匹配，未考虑到达目标的剩余成本",
+  "task": "视觉世界模型中的路径规划",
+  "what": "QCG 从记录的轨迹中学习剩余步数的有向估计，通过训练轨迹中的步数目标，为视觉距离和延续成本分配非负权重，使规划过程同时考虑视觉匹配与路径成本",
+  "claim": "作者认为视觉匹配与路径成本的相对重要性应由训练数据中的实际轨迹动态决定，而非人为固定或简单相加",
+  "prior": "RC-aux 通过预算条件下的可达性建模，TD-JEPA 学习有向时间成本，但均未解决视觉距离与延续成本在评分中尺度不一致的问题",
+  "gap": "前人方法因直接相加不同量纲的视觉误差与延续成本，导致一个项主导评分；QCG 通过学习权重解决了尺度不匹配带来的误判问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "视觉与路径成本的权重由数据自动学习",
   "how": [
    {
-    "h": "训练数据",
-    "d": "使用图像-动作轨迹进行训练"
+    "h": "构建轨迹数据集",
+    "d": "使用图像-动作轨迹 tau=(o_0:T,a_0:T-1) 构建训练数据，包含真实环境中的视觉状态与动作序列"
    },
    {
-    "h": "预测模型",
-    "d": "学习非负权重，用于视觉距离和继续成本的相对权重"
+    "h": "编码与预测",
+    "d": "图像通过编码器映射为 z_t，动作条件预测器生成从当前状态到未来状态的潜在轨迹 hatz_1:H"
    },
    {
-    "h": "评估方法",
-    "d": "在观察和想象的状态下监督定向头部，通过训练仅校准其相对于视觉术语的贡献"
+    "h": "学习权重",
+    "d": "利用训练轨迹中的步数目标，学习视觉距离与延续成本的非负权重，权重在不同目标和预算下保持不变"
+   },
+   {
+    "h": "规划评分",
+    "d": "在候选动作序列评分中，将视觉距离与加权的延续成本相加，形成综合评分用于路径选择"
    }
   ],
   "proof": [
    {
-    "h": "Cube",
-    "d": "从76.32%提高到83.52%，相对提高53.80%"
+    "h": "Five Tasks",
+    "d": "在五个像素控制任务中，QCG 达到 93.20±0.40% 的平均成功率，比 RC-aux 高 7.92 个百分点，相对提升 9.29%"
    },
    {
     "h": "TwoRoom",
-    "d": "在四个偏移量上保持正的公平收益：+4.32，+27.28，+45.60，+49.44点"
+    "d": "在长目标 TwoRoom 任务中，当所有控制器使用最小视觉成本时，QCG 保持 49.44 点的显著优势"
+   },
+   {
+    "h": "Cube",
+    "d": "Cube 任务中，QCG 成功率从 76.32% 提升至 83.52%，表明其在视觉匹配弱但路径成本高的场景下更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual world models enable goal-directed control by predicting the consequences of actions from image sequences. A planner evaluates candidate action sequences through their predicted states, executes a prefix, and replans from the next observation. Joint-embedding prediction supports this search in latent space; PLDM, LeWM, and Sub-JEPA improve the predictive representations. To reach a goal across a dividing wall, an agent must first approach the doorway and then pass through it. A short prediction horizon may cover only the approach to the doorway. Endpoint similarity can then undervalue this necessary movement because it does not explicitly evaluate the remaining route to the goal.",

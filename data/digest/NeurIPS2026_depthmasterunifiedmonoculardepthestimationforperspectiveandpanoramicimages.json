@@ -79,43 +79,55 @@
   "cap_zh": "DepthMaster enables高真度零样本度量深度估计。我们可视化了从多样输入重建的3D点云。虽然专精模型——如UniDepth针对透视图像，Depth Any Panoramas (DAP)针对全景图——往往难以处理全局几何结构或局部细节，我们的统一DepthMaster在两种相机类型上均能产生更优的3D结构和更清晰的细节。我们在项目页面提供了更多交互式可视化：https://polyu-vclab.github.io/DepthMaster-page。"
  },
  "gist": {
-  "task": "monocular深度估计",
-  "core": "DepthMaster统一处理透视和全景图像的深度估计问题",
-  "gain": "平均AbsRel从5.79降至8.14，显著提升",
+  "task": "单目深度估计",
+  "core": "DepthMaster将视角图像和全景图像分解为重叠的视角补丁，通过虚拟投影相机注入几何先验，使用标准Transformer网络处理，并用对应一致性损失融合补丁",
+  "gain": "在Matterport3D上AbsRel从8.14降至5.79，显著优于专为该数据集训练的UniK3D",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2606.12368",
  "story": {
-  "task": "monocular深度估计",
-  "what": "DepthMaster统一处理透视和全景图像的深度估计问题",
-  "claim": "作者认为DepthMaster解决了透视和全景图像的深度估计难题",
-  "prior": "现有方法通常针对特定相机类型，难以在不同设置下准确估计泛化的度量深度",
-  "gap": "前人方法无法处理透视和全景图像之间的几何差异，且缺乏全景标注数据",
+  "task": "单目深度估计",
+  "what": "DepthMaster将视角图像和全景图像分解为重叠的视角补丁，通过虚拟投影相机注入几何先验，使用标准Transformer网络处理，并用对应一致性损失融合补丁",
+  "claim": "作者认为几何差异的本质是输入空间的拓扑不一致，而非深度模型的表达能力不足",
+  "prior": "前人采用专用网络处理球面畸变，如Depth Any Panoramas（DAP）针对全景图像设计了特定架构，而通用方法则依赖手工调整边界处理模块",
+  "gap": "现有方法因几何拓扑差异导致视角与全景图像无法统一建模，且全景数据稀缺限制了模型泛化能力，专用架构又与标准视角输入不兼容",
   "kind": "新方法",
-  "hook": "统一处理透视和全景图像的深度估计",
+  "hook": "用视角统一几何，破解全景与视角的鸿沟",
   "how": [
    {
-    "h": "分解",
-    "d": "将全景图像分解为重叠的透视区域"
+    "h": "图像标准化",
+    "d": "将任意输入图像（视角或全景）分解为多个重叠的视角补丁，每个补丁具有标准针孔相机的几何结构"
    },
    {
-    "h": "注入几何先验",
-    "d": "引入虚拟投影相机作为几何先验"
+    "h": "注入虚拟相机",
+    "d": "为每个补丁引入虚拟投影相机的布局作为几何先验，构建统一的视角空间表示，避免使用球面拓扑专用操作"
    },
    {
-    "h": "融合",
-    "d": "使用对应一致性损失(CCL)融合这些区域"
+    "h": "Transformer处理",
+    "d": "将标准化后的视角补丁输入标准Transformer网络进行特征提取，保持主干网络与通用架构兼容"
+   },
+   {
+    "h": "CCL融合",
+    "d": "通过对应一致性损失（CCL）在重叠区域施加软约束，确保补丁间几何一致性，同时保留主干网络的纯净性"
    }
   ],
   "proof": [
    {
     "h": "Matterport3D",
-    "d": "平均AbsRel从5.79降至8.14，显著提升"
+    "d": "在Matterport3D上AbsRel从8.14降至5.79，显著优于专为该数据集训练的UniK3D，说明零样本泛化能力强大"
+   },
+   {
+    "h": "DA2",
+    "d": "在尺度不变深度上，AbsRel从6.05降至4.77，delta_1从95.63%提升至96.19%，表明对尺度变化更鲁棒"
+   },
+   {
+    "h": "DA360",
+    "d": "在仿射不变深度上，AbsRel从6.39降至4.58，delta_1从94.53%提升至96.33%，证明对视角变换更稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular depth estimation (MDE), particularly metric depth estimation, is a fundamental task in computer vision, which has wide applications in 3D scene understanding, autonomous navigation, augmented reality, and robotics. In recent years, MDE has achieved remarkable progress, largely driven by deep learning models trained on large-scale, diverse, and high-quality data. State-of-the-art (SOTA) methods have demonstrated impressive zero-shot generalization performance, capable of recovering high-fidelity metric depth from diverse in-the-wild perspective images.",

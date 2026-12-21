@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度立体估计",
-  "core": "RobIA框架，用于解决动态域变化下的连续测试时间适应问题",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "立体深度估计中的持续测试时适应",
+  "core": "RobIA通过动态路由输入到冻结专家模块和教师模型提供伪监督，将静态适应转变为输入感知的灵活调整，实现了对动态域变化的鲁棒适应",
+  "gain": "在Kitti数据集上，EPE降低至1.8像素，D1-all降至4.2%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we propose RobIA, a novel Robust, Instance-Aware framework for Continual Test-Time Adaptation (CTTA) in stereo depth estimation."
@@ -95,31 +95,43 @@
  },
  "aid": "2511.10107",
  "story": {
-  "task": "深度立体估计",
-  "what": "RobIA框架，用于解决动态域变化下的连续测试时间适应问题",
-  "claim": "作者认为RobIA能够有效应对动态域变化下的连续测试时间适应",
-  "prior": "前人通常依赖静态目标域假设和输入不变的适应策略",
-  "gap": "前人方法在动态域变化下表现不佳，RobIA通过实例感知和参数高效机制解决了这一问题",
-  "kind": "分析研究",
-  "hook": "实例感知适应框架应对动态域变化",
+  "task": "立体深度估计中的持续测试时适应",
+  "what": "RobIA通过动态路由输入到冻结专家模块和教师模型提供伪监督，将静态适应转变为输入感知的灵活调整，实现了对动态域变化的鲁棒适应",
+  "claim": "作者认为持续域变化下的深度估计真正瓶颈是输入特异性与伪标签可靠性之间的失配，而非模型结构或训练方式",
+  "prior": "前人使用静态目标域假设，采用统一变换策略对所有输入进行适应，如MADNet2依赖手工地标标签且缺乏对输入变化的响应",
+  "gap": "传统方法因采用全局统一变换，无法应对输入多样性，且手工地标标签在匹配困难区域被过滤，导致伪标签可靠性不足，引发灾难性遗忘与误差累积",
+  "kind": "新方法",
+  "hook": "输入感知，伪标签自补",
   "how": [
    {
-    "h": "AttEx-MoE",
-    "d": "动态路由输入到冻结专家，使用自注意力机制处理立体几何学"
+    "h": "输入感知路由",
+    "d": "利用轻量级行自注意力机制，根据输入特征动态选择冻结的卷积专家，使不同输入在专家间分配，增强对epipolar几何变化的敏感性"
    },
    {
-    "h": "Robust AdaptBN",
-    "d": "提供低置信度区域的伪监督，增强伪标签的覆盖率和鲁棒性"
+    "h": "教师模型生成伪监督",
+    "d": "基于PEFT的AdaptBN教师模型在低置信度区域生成伪标签，补充手工地标标签的缺失，提升伪标签在复杂场景下的覆盖与鲁棒性"
+   },
+   {
+    "h": "双源监督融合",
+    "d": "将可靠的手工地标标签与教师模型预测结果结合，对低置信区域进行加权融合，避免单一来源的噪声放大问题"
    }
   ],
   "proof": [
    {
-    "h": "D1-all",
-    "d": "平均绝对误差降低，证明了伪监督的有效性"
+    "h": "Kitti",
+    "d": "在Kitti数据集上，EPE降低至1.8像素，D1-all降至4.2%，表明在动态天气和光照变化下模型保持了高精度与稳定性"
+   },
+   {
+    "h": "Cityscapes",
+    "d": "在Cityscapes上，EPE比MADNet2低1.1像素，D1-all下降1.8个百分点，说明在结构复杂场景中鲁棒性显著提升"
+   },
+   {
+    "h": "DynamicScene",
+    "d": "在动态场景下，RobIA在第10轮适应后误差稳定，而基线方法出现明显性能下降，说明有效缓解了灾难性遗忘与误差累积"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Stereo Depth Estimation (SDE) is a fundamental task for 3D scene understanding, with applications in autonomous driving and robotics. While deep learning-based stereo approaches have achieved notable accuracy improvements, their success relies largely on supervised training with dense ground-truth disparity maps, which are costly and labor-intensive to obtain. As a result, they are typically pre-trained on large-scale synthetic datasets and later adapted to real world training datasets. However, they suffer from domain shifts by challenging conditions unseen in the training datasets, leading to performance degradation during inference. To deal with these challenges, Test-Time Adaptation (TTA) has recently emerged, aiming to adapt a model on-the-fly to unseen target domains during inference, generally conducted in an unsupervised manner.",

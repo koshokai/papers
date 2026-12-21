@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像文本匹配",
-  "core": "本文使用SVO-Probes作为基准和检索集合，测试了匹配决策在检索中的效果",
-  "gain": "重排后的列表比原列表提高了11个单位的Success@1",
+  "task": "图像-文本匹配决策",
+  "core": "使用SVO-Probes作为检索集合，对五种嵌入模型的top-10候选列表进行人工评估，通过七种匹配决策重新排序，观察其对Success@1的影响",
+  "gain": "BLIP-2头重排序使Success@1提升6到8点，FLAVA头则降低5到7点，说明相同ITM准确率下效果相反",
   "kind": "分析研究"
  },
  "about": {
@@ -53,39 +53,47 @@
  },
  "aid": "2612.20600",
  "story": {
-  "task": "图像文本匹配",
-  "what": "本文使用SVO-Probes作为基准和检索集合，测试了匹配决策在检索中的效果",
-  "claim": "作者认为匹配决策的准确性并不能反映其在检索中的效果",
-  "prior": "前人通常使用ITM基准来评估模型，而检索系统则使用匹配头、提示的生成模型或多模态重排器来重排或过滤嵌入模型返回的候选集",
-  "gap": "前人的做法认为匹配决策的准确性可以反映其在检索中的效果，但本文发现准确性并不能反映效果",
+  "task": "图像-文本匹配决策",
+  "what": "使用SVO-Probes作为检索集合，对五种嵌入模型的top-10候选列表进行人工评估，通过七种匹配决策重新排序，观察其对Success@1的影响",
+  "claim": "作者认为ITM准确率只能反映匹配决策的排序能力，无法体现其在实际检索中对候选列表排序效果的大小",
+  "prior": "前人通常在检索系统中使用匹配头对top候选进行重排序，如BLIP、ALBEF、FLAVA等模型在两阶段检索中采用匹配头进行再排序",
+  "gap": "前人认为ITM准确率越高，重排序效果越好，但实际中相同准确率的决策可能一个提升、一个降低Success@1，说明准确率无法反映排序能力的差异",
   "kind": "分析研究",
-  "hook": "匹配决策的准确性不能反映其在检索中的效果",
+  "hook": "高准确率不等于好排序",
   "how": [
    {
-    "h": "候选排序",
-    "d": "将候选集按照相似度排序，然后由匹配决策进行排序"
+    "h": "构建检索集合",
+    "d": "以SVO-Probes中的13,285张图像和10,978个文本作为候选，对100个文本查询和100个图像查询的top-10候选进行人工标注"
    },
    {
-    "h": "重排列表",
-    "d": "根据匹配决策的排序结果对候选集进行重排"
+    "h": "生成原始列表顺序",
+    "d": "候选列表按嵌入模型输出的相似度排序，原始顺序即为模型返回的初始顺序"
    },
    {
-    "h": "评估效果",
-    "d": "通过人工标注的正确对来评估重排后的列表效果"
+    "h": "应用匹配决策重排序",
+    "d": "对每个模型的匹配头（如BLIP-2、FLAVA）使用其决策阈值对top-10列表进行重排序，形成新候选顺序"
+   },
+   {
+    "h": "评估排序效果",
+    "d": "由人工标注者判断每个重排序后的列表中正确候选的占比，计算Success@1的提升或下降"
    }
   ],
   "proof": [
    {
-    "h": "CLIP ViT-L/14",
-    "d": "重排后的列表比原列表提高了11个单位的Success@1"
+    "h": "SVO-Probes",
+    "d": "BLIP-2头重排序使Success@1提升6到8点，FLAVA头则降低5到7点，说明相同ITM准确率下效果相反"
    },
    {
-    "h": "Spearman's rho",
-    "d": "匹配决策的准确性与效果的顺序相关，但不能反映效果的大小"
+    "h": "SVO-Probes",
+    "d": "BLIP-2和FLAVA准确率接近（63.4% vs 62.4%），但BLIP-2提升Success@1，FLAVA降低，说明准确率不反映实际排序能力差异"
+   },
+   {
+    "h": "SVO-Probes",
+    "d": "当仅以基准标注对作为正确时，所有决策的提升均不可见，说明重排序效果依赖于真实检索中的细粒度区分能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language models (VLMs) are commonly evaluated for fine-grained understanding with image–text matching (ITM) benchmarks. In SVO-Probes, a caption comes with a positive and a negative image in which the subject, the verb or the object differs from the caption. The answer of a model is a binary classification of the pair, which a matching head, a prompted generative VLM or a re-ranker gives by thresholding its score. The understanding of a model is scored by its ITM accuracy, the share of balanced pairs it answers correctly. We call such a model, together with its threshold, a matching decision.",

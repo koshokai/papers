@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D手-物交互重建",
-  "core": "StereoHOI方法，直接从立体视频中恢复3D手-物交互",
-  "gain": "在Quest 3上训练仅需24层模型，优于所有立体基线",
+  "task": "3D手-物交互恢复",
+  "core": "StereoHOI融合单目手先验与立体视差信息，直接预测具有物理量纲的手部关键点和位移，实现metric尺度下的手部重建",
+  "gain": "3D手误差下降43.2%，接触召回率提升至89.6%，说明立体信息有效提升了手部与物体的物理对齐精度",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,47 @@
  },
  "aid": "2612.21135",
  "story": {
-  "task": "3D手-物交互重建",
-  "what": "StereoHOI方法，直接从立体视频中恢复3D手-物交互",
-  "claim": "作者认为立体视觉能直接恢复3D手的精确尺度",
-  "prior": "现有方法主要依赖于单目图像或视频中的RGB观察，缺乏立体尺度，需要昂贵的测试时间优化",
-  "gap": "前人方法无法直接预测手的关键点或推断其对应的立体深度",
+  "task": "3D手-物交互恢复",
+  "what": "StereoHOI融合单目手先验与立体视差信息，直接预测具有物理量纲的手部关键点和位移，实现metric尺度下的手部重建",
+  "claim": "作者认为手部在物理空间中的精确位置不应依赖额外的优化，而应通过融合单目先验与立体视差隐式建模来直接获得",
+  "prior": "前人使用立体深度图进行手部对齐，但因手部纹理缺失导致腕部和关节定位失败，且依赖昂贵的测试时优化",
+  "gap": "现有立体方法仅用于表面深度估计，无法有效定位手部关键点，导致手部与物体在物理空间中无法对齐，交互重建失败",
   "kind": "新方法",
-  "hook": "直接从立体视频中恢复3D手-物交互",
+  "hook": "手部metric无需额外优化",
   "how": [
    {
-    "h": "提取手先验",
-    "d": "从每帧提取手先验，使用冻结的手基础模型"
+    "h": "提取先验",
+    "d": "从左右两个立体视角使用冻结的单目手基础模型提取手部先验，作为后续融合的输入"
    },
    {
-    "h": "跨视图融合",
-    "d": "跨视图融合先验，使用交替跨视图变换器"
+    "h": "交叉注意力融合",
+    "d": "通过交替交叉视图Transformer融合双视角先验，利用视差信息隐式建模立体结构，增强手部关键点的鲁棒性"
    },
    {
-    "h": "预测手关键点",
-    "d": "预测2D手关键点，与相机空间MANO参数和立体尺度一起并行"
+    "h": "双分支解码",
+    "d": "并行预测2D手关键点、相机空间MANO参数和metric位移，通过多任务几何监督联合训练"
+   },
+   {
+    "h": "时空优化",
+    "d": "在视频层面引入spatiotemporal优化，联合优化手轨迹与6D物体姿态，统一置于共享的物理坐标系中"
    }
   ],
   "proof": [
    {
+    "h": "HOT3D",
+    "d": "3D手误差下降43.2%，接触召回率提升至89.6%，说明立体信息有效提升了手部与物体的物理对齐精度"
+   },
+   {
     "h": "SHOW3D",
-    "d": "在Quest 3上训练仅需24层模型，优于所有立体基线"
+    "d": "3D手误差下降48.6%，接触召回率提升至90.0%，验证在真实场景下对交互物理关系的准确恢复能力"
    },
    {
     "h": "Aria",
-    "d": "在Aria上训练，跨摄像头泛化，优于所有基线"
+    "d": "在不同相机设备上优于in-domain方法，证明其具备良好的跨设备泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Wearable cameras on smart glasses and mixed-reality headsets capture human-object interactions directly from an actor’s viewpoint. Such egocentric observations have recently become a compelling data source for learning dexterous robot skills, offering a scalable complement to teleoperated demonstrations for visuomotor policies. Translating raw first-person video into actionable 3D priors, however, requires going beyond isolated hand tracking to reconstruct both the articulated hand and the object in a shared, metric 3D workspace.",

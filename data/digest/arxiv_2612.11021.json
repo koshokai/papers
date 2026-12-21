@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单目深度估计",
-  "core": "MonoManiac提出了一种新的方法，用于消除飞行像素，同时保持表面平滑",
-  "gain": "OursStandalone在四个数据集上均优于DAV3，表明其在边界区域表现更好",
+  "task": "飞像素-free单目度量几何估计",
+  "core": "MonoManiac将单目深度估计重构为结构图预测，通过回归与分类联合任务显式预测几何边界和点间插值关系，从而生成无飞像素的度量深度图",
+  "gain": "在delta_1上优于DAV3和PPD，在AbsRel上优于PPD，说明在边界区域更准确地捕捉深度变化",
   "kind": "新方法"
  },
  "about": {
@@ -83,31 +83,43 @@
  },
  "aid": "2612.11021",
  "story": {
-  "task": "单目深度估计",
-  "what": "MonoManiac提出了一种新的方法，用于消除飞行像素，同时保持表面平滑",
-  "claim": "作者认为MonoManiac解决了飞行像素问题，同时保持了表面平滑",
-  "prior": "前人通常使用像素级回归方法，如MoGe2，来估计深度",
-  "gap": "前人方法通常会产生飞行像素，且难以保持表面平滑",
+  "task": "飞像素-free单目度量几何估计",
+  "what": "MonoManiac将单目深度估计重构为结构图预测，通过回归与分类联合任务显式预测几何边界和点间插值关系，从而生成无飞像素的度量深度图",
+  "claim": "作者认为飞像素问题源于对深度不连续性的错误平滑处理，真正关键在于显式建模几何边界而非依赖像素级回归",
+  "prior": "前人如PPD和MDA通过生成式方法减少飞像素，但会牺牲表面平滑性；MoGe2等像素回归方法虽保持平滑，却仍存在飞像素",
+  "gap": "现有方法要么依赖生成式模型导致推理慢，要么为保持平滑而引入飞像素，缺乏一种既能避免飞像素又不牺牲表面平滑性的度量深度估计方法",
   "kind": "新方法",
-  "hook": "消除飞行像素的同时保持表面平滑",
+  "hook": "显式建模边界，不平滑就无飞像素",
   "how": [
    {
-    "h": "预测结构图",
-    "d": "网络预测一个稀疏的结构图，节点表示深度，边表示表面连接性"
+    "h": "构建结构图",
+    "d": "网络在图像块级别预测稀疏结构图，节点存储深度值，边编码表面连接关系，显式建模深度不连续区域"
    },
    {
-    "h": "表面插值",
-    "d": "通过插值表面来恢复密集的欧几里得深度图"
+    "h": "预测节点归属",
+    "d": "为每个像素分配到最近的图节点，建立像素与结构图节点之间的映射关系"
+   },
+   {
+    "h": "表面插值重建",
+    "d": "基于结构图进行表面插值，生成连续且无飞像素的稠密欧氏深度图，保持几何边界清晰"
    }
   ],
   "proof": [
    {
-    "h": "delta_1",
-    "d": "OursStandalone在四个数据集上均优于DAV3，表明其在边界区域表现更好"
+    "h": "iBims-1",
+    "d": "在delta_1上优于DAV3和PPD，在AbsRel上优于PPD，说明在边界区域更准确地捕捉深度变化"
+   },
+   {
+    "h": "NYU-Depth-V2",
+    "d": "在AbsRel上优于PPD，在CD上优于MDA和DepthPro，表明其在边界重建和表面一致性上更优"
+   },
+   {
+    "h": "DIODE-Indoor",
+    "d": "OursEnhancer在CD指标上排名第一，显著优于MoGe2，证明其能有效抑制飞像素并提升几何精度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular Depth Estimation. Monocular depth estimation aims to recover a depth map from a single image. Recent advances have improved performance on standard depth metrics, high-resolution depth estimation, depth estimation for rare objects, 3D geometry, and generalization across domains. Despite these improvements, a major limitation persists: flying-pixel artifacts.",

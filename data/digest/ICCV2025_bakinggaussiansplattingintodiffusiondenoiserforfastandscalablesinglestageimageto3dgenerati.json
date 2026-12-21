@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D图像生成",
-  "core": "新的单阶段3D扩散模型DiffusionGS，用于从单视角生成或重建3D场景或物体",
-  "gain": "在ABO/GSO数据集上，与最近最好的3D扩散模型DMV3D相比，PSNR提高了2.20 dB",
-  "kind": "分析研究"
+  "task": "单视图图像到3D生成与重建",
+  "core": "DiffusionGS在每个时间步直接输出3D高斯点云，通过单视图输入实现3D一致性，无需2D多视图扩散模型或深度估计器",
+  "gain": "在ABO/GSO数据集上，PSNR提升2.20 dB，FID降至23.25",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we propose a novel single-stage 3D diffusion model, DiffusionGS, for object generation and scene reconstruction from a single view."
@@ -70,43 +70,43 @@
  },
  "aid": "2411.14384",
  "story": {
-  "task": "3D图像生成",
-  "what": "新的单阶段3D扩散模型DiffusionGS，用于从单视角生成或重建3D场景或物体",
-  "claim": "作者认为DiffusionGS能有效保证视图一致性，适用于任何方向的提示视图",
-  "prior": "现有方法主要采用两阶段方法，先生成多视角图像，再进行3D重建；少数方法尝试使用2D渲染损失训练3D扩散模型，但主要依赖于NeRF",
-  "gap": "现有方法无法保证视图一致性，且容易在提示视图方向变化时崩溃；此外，对于大规模场景的处理能力有限",
-  "kind": "分析研究",
-  "hook": "单视角生成3D场景和物体",
+  "task": "单视图图像到3D生成与重建",
+  "what": "DiffusionGS在每个时间步直接输出3D高斯点云，通过单视图输入实现3D一致性，无需2D多视图扩散模型或深度估计器",
+  "claim": "作者认为3D一致性应由3D扩散模型在单视图条件下直接建模，而非依赖2D多视图生成和后续3D重建",
+  "prior": "前人采用两阶段方法，先用2D扩散模型生成多视图图像，再输入3D重建模型；或使用NeRF三平面结构，但渲染耗时且分辨率受限",
+  "gap": "现有方法因缺乏3D一致性约束，在视角变化时易崩溃；且多依赖物体中心数据，难以泛化到大场景，同时3D点云到网格的提取过程成本高且颜色不准确",
+  "kind": "新方法",
+  "hook": "单视图直接生成3D点云，无需多视图或深度估计",
   "how": [
    {
-    "h": "混合训练",
-    "d": "采用场景-物体混合训练策略，从3D物体和场景数据中学习更广泛的先验知识"
+    "h": "场景-物体混合训练",
+    "d": "对每个场景或物体，选取一个视图作为条件，N个噪声视图用于去噪，M个新视图作为监督，使模型同时学习物体和场景的通用先验"
    },
    {
-    "h": "Gaussian点云",
-    "d": "开发基于KD树算法和自适应高斯颜色混合的高效高保真3D点云生成方法GNM"
+    "h": "扩散建模预测",
+    "d": "将干净和噪声视图输入DiffusionGS，模型在每个时间步预测对应位置的3D高斯点云，确保不同视角下的几何一致性"
    },
    {
-    "h": "扩散模型",
-    "d": "在每个时间步直接输出3D高斯点云，以保证视图一致性"
+    "h": "高效点云导出",
+    "d": "基于KD树算法和自适应高斯颜色融合，实现高保真度的点云到网格转换，避免局部几何重建和颜色渗漏问题"
    }
   ],
   "proof": [
    {
-    "h": "PSNR/FID",
-    "d": "在ABO/GSO数据集上，与最近最好的3D扩散模型DMV3D相比，PSNR提高了2.20 dB，FID提高了23.25 dB"
+    "h": "ABO/GSO",
+    "d": "在ABO/GSO数据集上，PSNR提升2.20 dB，FID降至23.25，优于DMV3D和12345++等SOTA方法，证明3D一致性建模有效"
    },
    {
-    "h": "F-score/CLIP相似度",
-    "d": "在几何和纹理测量方面，与CRM相比，PSNR提高了10.78 dB，CLIP相似度提高了7.84 dB"
+    "h": "PhotoNVS",
+    "d": "在PSNR上领先6.32 dB，FID领先12.43，说明直接3D建模比后处理高斯拟合更准确，避免颜色渗漏和几何失真"
    },
    {
-    "h": "PSNR/FID",
-    "d": "与DreamGS相比，PSNR提高了1.34 dB，FID提高了19.16 dB"
+    "h": "Flash3D",
+    "d": "PSNR提升1.34 dB，FID降至19.16，表明单视图3D生成在保真度和效率上均优于现有SOTA方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Image-to-3D task is important and challenging. It aims to reconstruct or generate a 3D representation of scenes or objects given only a single-view image. It has wide applications in AR/VR, film making, robotics, animation, gaming, and so on.",

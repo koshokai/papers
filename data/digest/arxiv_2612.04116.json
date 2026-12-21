@@ -74,47 +74,55 @@
   "cap_zh": "从潜在一致到以结果为导向的预测学习。(a) 传统的潜在匹配监督预测的未来表示通过聚合特征空间损失来完成，而不明确地权衡它们的任务后果。(b) 条件流生成展示了多种候选未来，但多样性本身并不能确定应青睐哪些假设。(c) JudgeJEPA将候选轨迹转化为可观察的证据，并将多模态判断与几何评估结合起来，以产生群体相对质量权重。这些权重指导条件流匹配更新，并将结果层面的反馈传播到JEPA条件下的预测器中。图面板展示了三种学习形式，而不是我们推理管道中的三个单独阶段。"
  },
  "gist": {
-  "task": "物理推理和控制",
-  "core": "JudgeJEPA框架学习从多样未来假设和群体相对反馈中预测隐空间世界的模型",
-  "gain": "ADE从0.0719减少到0.0553，相对V-JEPA 2 + FM提高了16.5%",
+  "task": "latent world",
+  "core": "JudgeJEPA 通过生成多样轨迹假设并由多模态大语言模型评估其物理合理性，将任务结果感知反馈用于优化潜空间预测",
+  "gain": "ADE从0.0719降至0.0553，联合准确率从38.24%提升至59.75%，说明对关键交互的敏感性增强",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.04116",
  "story": {
-  "task": "物理推理和控制",
-  "what": "JudgeJEPA框架学习从多样未来假设和群体相对反馈中预测隐空间世界的模型",
-  "claim": "作者认为，隐空间世界的预测模型应该学习准确预测物理后果",
-  "prior": "传统方法依赖于均匀监督，只关注点对点回归，忽视了物理交互和任务相关动态",
-  "gap": "传统方法在适应预测动态时使用均匀监督，导致学习信号在任务无关的变异性中稀释，忽视了任务相关的动态",
+  "task": "latent world",
+  "what": "JudgeJEPA 通过生成多样轨迹假设并由多模态大语言模型评估其物理合理性，将任务结果感知反馈用于优化潜空间预测",
+  "claim": "作者认为，传统均匀监督忽视了不同空间位置和时间点对任务结果的非均匀影响，真正关键的是预测结果是否带来可观察的物理行为变化",
+  "prior": "前人使用点对点回归损失统一处理时间、空间和特征维度，对接触等关键交互区域的误差不敏感",
+  "gap": "前人方法对任务相关动态的敏感性不足，无法区分哪些预测误差影响最终结果，导致学习信号稀释；本文通过结果感知反馈解决了这一问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "结果驱动，而非像素匹配",
   "how": [
    {
-    "h": "预测未来视觉标记",
-    "d": "JEPA预测器首先估计未来的视觉标记"
+    "h": "生成假设",
+    "d": "JEPA预测未来视觉token后，条件流解码器生成多个运动轨迹假设，覆盖不同可能的未来状态"
    },
    {
-    "h": "生成运动假设",
-    "d": "条件流解码器从这些标记生成多种运动假设"
+    "h": "评估结果",
+    "d": "将各轨迹假设渲染为可视结果，交由多模态大语言模型判断其物理合理性与任务相关性，输出语义判断"
    },
    {
-    "h": "评估观察后果",
-    "d": "观察后果评估器比较这些观察后果"
+    "h": "构建反馈",
+    "d": "引入JudgeGRFO，融合语义判断与几何反馈，构建组间相对偏好，形成可指导优化的反馈信号"
+   },
+   {
+    "h": "迭代优化",
+    "d": "基于组相对偏好进行奖励加权流匹配，反向更新流解码器，再通过条件化影响视觉预测器的训练"
    }
   ],
   "proof": [
    {
     "h": "EgoDex",
-    "d": "ADE从0.0719减少到0.0553，相对V-JEPA 2 + FM提高了16.5%"
+    "d": "ADE从0.0719降至0.0553，联合准确率从38.24%提升至59.75%，说明对关键交互的敏感性增强"
    },
    {
     "h": "Physion",
-    "d": "准确率从79.67%提高到89.42%，ROC-AUC从0.866提高到0.914"
+    "d": "准确率提升至79.67%，ROC-AUC达0.866，优于基线5.75个百分点，体现对物理交互的更好建模能力"
+   },
+   {
+    "h": "Maze",
+    "d": "成功率达到100%，比基线提升16个百分点，最终距离从0.727降至0.461，显示路径规划更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Learning to anticipate how the physical world evolves is a central ingredient of visual reasoning and control. Joint-Embedding Predictive Architectures (JEPAs) have established an appealing route toward this goal: instead of spending model capacity reconstructing unpredictable pixel-level details, they predict future observations in a compact representation space that can retain the structure relevant to visual dynamics. The potential of this approach has grown with scale. V-JEPA 2 learns from over a million hours of internet videos and, after adaptation with fewer than 62 hours of robot interaction videos, supports zero-shot, image-goal-driven manipulation on real robots. Subsequent advances in dense video representations and latent dynamics further demonstrate the versatility of representation-space prediction for physical understanding and planning. These advances establish latent prediction as a powerful foundation, while sharpening a fundamental question: what should a world model learn to predict accurately?",

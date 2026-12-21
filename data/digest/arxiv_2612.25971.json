@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "视频问答",
-  "core": "StreamingWAS框架，用于连续观看视频并选择性地回答问题",
-  "gain": "最高32.4，优于FluxMem",
-  "kind": "分析研究"
+  "task": "主动流视频理解",
+  "core": "StreamingWAS通过选择性存储视觉新帧和轻量级门控机制，在不训练VLM的前提下，积累视觉上下文并决定何时响应查询",
+  "gain": "达到32.4，优于FluxMem等基线，说明在正确性与及时性之间取得更好平衡",
+  "kind": "新方法"
  },
  "about": {
   "en": "To ameliorate this, we introduce StreamingWAS, a training-free framework that leverages frozen vision-language models with a hierarchical memory system to accumulate visual context by explicitly selecting what information to retain over time, combined with a lightweight gating mechanism that determines the optimal moment to answer queries."
@@ -82,39 +82,43 @@
  },
  "aid": "2612.25971",
  "story": {
-  "task": "视频问答",
-  "what": "StreamingWAS框架，用于连续观看视频并选择性地回答问题",
-  "claim": "作者认为，通过选择性地存储视觉证据并仅在必要时触发解码器，可以提高视频问答的正确性和及时性",
-  "prior": "现有工作通过流式表示和交互控制来处理挑战，如FluxMem等模型通过记忆组织和压缩来维持紧凑的视频历史",
-  "gap": "前人方法无法在不额外训练的情况下确定何时直接从查询相关性和累积视觉证据的演变中触发解码器",
-  "kind": "分析研究",
-  "hook": "连续观看并选择性回答",
+  "task": "主动流视频理解",
+  "what": "StreamingWAS通过选择性存储视觉新帧和轻量级门控机制，在不训练VLM的前提下，积累视觉上下文并决定何时响应查询",
+  "claim": "作者认为，响应时机的决策应基于查询相关性和视觉状态变化，而非固定时间步或频繁调用解码器",
+  "prior": "FluxMem通过记忆压缩维持视频历史，Dispider和Em-Garde通过决策模块或指令引导控制响应时机",
+  "gap": "前人方法要么依赖额外训练，要么无法有效判断何时响应，导致响应过早或过晚，且存在冗余解码问题",
+  "kind": "新方法",
+  "hook": "看而不答，答则有据",
   "how": [
    {
-    "h": "帧选择",
-    "d": "TS过滤冗余帧，HM组织保留的视觉令牌"
+    "h": "时间选择",
+    "d": "通过时间选择模块过滤冗余帧，仅保留视觉上新颖的帧进入记忆系统"
    },
    {
-    "h": "记忆层次",
-    "d": "F、C、S尺度上的视觉证据层次组织"
+    "h": "分层记忆",
+    "d": "将保留的视觉token按细粒度（F）、粗粒度（C）和语义（S）层级组织，形成多尺度上下文表示"
    },
    {
-    "h": "触发决策",
-    "d": "基于查询相关性和视觉状态变化的触发决策"
+    "h": "证据触发",
+    "d": "基于当前视觉证据与上一次响应的查询相关性及视觉状态变化，判断是否触发解码器响应"
    }
   ],
   "proof": [
    {
     "h": "PAS@1",
-    "d": "最高32.4，优于FluxMem"
+    "d": "达到32.4，优于FluxMem等基线，说明在正确性与及时性之间取得更好平衡"
    },
    {
     "h": "PAS@m",
-    "d": "最高47.0，优于FluxMem"
+    "d": "达到47.0，表明整体响应质量更优，且响应更贴近事件发生时间"
+   },
+   {
+    "h": "输入token数量",
+    "d": "仅使用2.31M个输入token，比FluxMem少约26倍，说明视觉输入处理更高效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have advanced image and video understanding, yet conventional video question answering typically assumes that the relevant clip is already available when the query is asked. In proactive streaming video understanding, the query may precede the event of interest, requiring the model to decide when the observed prefix provides sufficient evidence to respond. This presents two interrelated challenges: maintaining evolving visual evidence as the video stream progresses within a bounded context, and determining when the visual evidence relevant to the query is sufficient to justify a response. Premature answers are speculative, while delayed responses compromise timeliness. Additionally, repeated redundant responses—whether irrelevant to the query or semantically unchanged—waste computational resources. An effective system must therefore determine both what to process and when to respond.",

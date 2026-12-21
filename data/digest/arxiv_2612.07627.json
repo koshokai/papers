@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉世界建模",
-  "core": "MaskWM 通过对象的实例掩码构建每个跟踪对象的状态，状态包含从掩码计算的显式几何信息和同一掩码内的外观特征",
-  "gain": "MaskWM 在 CLEVRER 上的总体准确率为 91.54%",
+  "task": "物体中心世界建模",
+  "core": "MaskWM 为每个追踪到的物体构建一个状态，其几何信息由物体掩码的矩计算得出，外观特征则从同一掩码中池化获得",
+  "gain": "整体准确率达到91.54%，比最强基线C-JEPA(V)高2.14个百分点，预测问题准确率提升6.97个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -75,39 +75,47 @@
  },
  "aid": "2612.07627",
  "story": {
-  "task": "视觉世界建模",
-  "what": "MaskWM 通过对象的实例掩码构建每个跟踪对象的状态，状态包含从掩码计算的显式几何信息和同一掩码内的外观特征",
-  "claim": "作者认为 MaskWM 通过显式几何信息和外观特征，能更准确地预测对象的运动和交互",
-  "prior": "前人通常使用学习到的槽来表示对象，或者使用学习到的编码器来估计对象的显式几何属性",
-  "gap": "前人方法在多对象场景中难以准确预测每个对象的运动和物理交互，MaskWM 通过从掩码计算几何信息解决了这一问题",
+  "task": "物体中心世界建模",
+  "what": "MaskWM 为每个追踪到的物体构建一个状态，其几何信息由物体掩码的矩计算得出，外观特征则从同一掩码中池化获得",
+  "claim": "作者认为，物体的几何属性应直接从掩码中显式提取，而非依赖隐式学习的槽或粒子状态",
+  "prior": "前人使用学习到的运动估计作为预测槽的输入，或在粒子模型中显式表示位置和尺度，但这些方法难以保证每个物体拥有独立且准确的状态",
+  "gap": "传统方法中物体几何隐式编码，导致状态共享和轨迹预测不准确，尤其在多物体交互场景中难以保持物体间的一致性",
   "kind": "新方法",
-  "hook": "",
+  "hook": "掩码直接导出几何，显式建模更可靠",
   "how": [
    {
-    "h": "构建状态",
-    "d": "将每个跟踪对象的实例掩码链接起来，为每个观察到的帧中的有效跟踪构建一个对象状态（token）"
+    "h": "构建物体状态",
+    "d": "基于冻结分割模型的掩码，在每一帧中链接实例掩码，为每个有效追踪对象生成一个独立的状态令牌"
    },
    {
-    "h": "计算几何",
-    "d": "从对象的掩码计算显式几何信息，包括中心、大小、方向和拉伸"
+    "h": "提取显式几何",
+    "d": "从物体掩码的矩计算中心、大小、方向和拉伸度等5D显式几何属性，作为状态的几何部分"
    },
    {
-    "h": "融合特征",
-    "d": "将从掩码内池化的外观特征与几何信息结合"
+    "h": "融合外观特征",
+    "d": "将同一掩码内提取的外观特征进行池化，与显式几何结合形成完整物体状态"
+   },
+   {
+    "h": "自回归预测",
+    "d": "使用基于Transformer的动态预测器，在不进行图像重建的前提下，自回归地预测每一步几何与外观的变化，并递推更新状态"
    }
   ],
   "proof": [
    {
     "h": "CLEVRER",
-    "d": "MaskWM 在 CLEVRER 上的总体准确率为 91.54%，比最强基线 C-JEPA (V) 高 2.14 个百分点，且在预测问题上高出 6.97 个百分点"
+    "d": "整体准确率达到91.54%，比最强基线C-JEPA(V)高2.14个百分点，预测问题准确率提升6.97个百分点"
    },
    {
     "h": "ComPhy",
-    "d": "MaskWM 在 ComPhy 上的总体准确率为 46.9%，比 C-JEPA (V) 高 2.8 个百分点，且在事实和预测问题上高出 5.7 和 5.1 个百分点"
+    "d": "整体准确率达到46.9%，比C-JEPA(V)高2.8个百分点，在事实和预测问题上分别提升5.7和5.1个百分点"
+   },
+   {
+    "h": "Fig.2(a)",
+    "d": "在每一步都实现了最低的物体中心轨迹误差，显著优于SlotFormer和OCVP-Seq"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual world models aim to predict how a scene evolves from visual observations, supporting physical reasoning and planning. In multi-object scenes, this requires modeling individual object motion and physical interactions such as collisions. Whether a rolling ball strikes a tilted block, for example, depends on their positions, sizes, relative motion, and the block’s orientation. The choice of object representation is therefore central to modeling these dynamics.",

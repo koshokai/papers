@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "手部姿态和头部轨迹",
-  "core": "Anneal统一了单个冻结的Cosmos 3混合变换器模型，预测连续的手部姿态、头部轨迹和动作语言",
-  "gain": "手部姿态精度1.000，3D误差9.19mm，优于所有SLAM基线",
-  "kind": "分析研究"
+  "task": "手部姿态与动作语言联合标注",
+  "core": "Anneal 通过参数高效微调单个冻结的 Cosmos 3 MoT 模型，同时预测双手 3D 姿态、头相机轨迹和每手的动作语言，实现多模态同步输出",
+  "gain": "手帧准确率达到 1.000，3D 姿态误差为 15.33 mm",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Anneal, a unified egocentric video annotator built by parameter-efficient adaptation of a single frozen Cosmos 3 Mixture-of-Transformers (MoT) world model to solve action language, bimanual 3D hand pose, and metric head-camera trajectory at once across monocular and synchronized stereo RGB streams."
@@ -71,39 +71,43 @@
  },
  "aid": "2612.24835",
  "story": {
-  "task": "手部姿态和头部轨迹",
-  "what": "Anneal统一了单个冻结的Cosmos 3混合变换器模型，预测连续的手部姿态、头部轨迹和动作语言",
-  "claim": "作者认为单一模型可以解决手部姿态、头部轨迹和动作语言的同步问题",
-  "prior": "现有方法依赖于独立的手部检测器、SLAM、深度估计器和视觉语言模型，这些方法容易产生遮挡丢失、尺度漂移和跨模态脱节",
-  "gap": "前人方法无法同时预测手部姿态、头部轨迹和动作语言，且容易产生遮挡丢失、尺度漂移和跨模态脱节",
-  "kind": "分析研究",
-  "hook": "单一模型统一手部姿态、头部轨迹和动作语言",
+  "task": "手部姿态与动作语言联合标注",
+  "what": "Anneal 通过参数高效微调单个冻结的 Cosmos 3 MoT 模型，同时预测双手 3D 姿态、头相机轨迹和每手的动作语言，实现多模态同步输出",
+  "claim": "作者认为，手部姿态与动作语言的同步标注根本不需要独立的检测器或分阶段模型，而是可以通过统一的世界模型隐式建模来完成",
+  "prior": "前人使用独立的手部检测器（如 Pavlakos et al. 2024）和 SLAM 管道（如 Yu et al. 2025）分别估计手部姿态与相机位姿，再通过外部深度网络校准尺度，导致遮挡丢失和尺度漂移；现有端到端模型虽联合预测姿态",
+  "gap": "前人方法因依赖帧级检测器导致遮挡下手部丢失，且各模块间存在时序错位和尺度漂移，无法实现三信号的精确同步；本文通过统一世界模型消除了检测环节，实现了隐式填充与时序对齐",
+  "kind": "新方法",
+  "hook": "无需检测，世界模型自建手部与动作",
   "how": [
    {
-    "h": "预训练",
-    "d": "参数高效地适应单个冻结的Cosmos 3混合变换器模型"
-   },
-   {
-    "h": "单向时间上下文",
-    "d": "双向时间上下文提供隐式的遮挡填充，无需手部检测器"
+    "h": "输入处理",
+    "d": "接收单目和同步立体 RGB 视频流，以视频片段为单位进行统一处理，输入至冻结的 Cosmos 3 MoT 模型中"
    },
    {
     "h": "生成塔",
-    "d": "回归连续3D手骨架和度量级相机运动，相机内参进行条件化"
+    "d": "基于相机内参条件，回归连续的 3D 手骨架和指标级头相机运动，输出世界坐标系下的手部姿态与相机轨迹"
+   },
+   {
+    "h": "理解塔",
+    "d": "生成未时序对齐的宏观动作，再通过双槽结构为每只手分配独立的时间线，实现动作语言与手部姿态的时序对齐"
    }
   ],
   "proof": [
    {
     "h": "ARCTIC",
-    "d": "手部姿态精度1.000，3D误差9.19mm，优于所有SLAM基线"
+    "d": "手帧准确率达到 1.000，3D 姿态误差为 15.33 mm，优于 V-JEPA Hand（16.97 mm）和 HaWoR（24.90 mm），说明姿态估计更稳定"
    },
    {
     "h": "HOT3D",
-    "d": "手部姿态精度0.992，3D误差9.19mm，优于所有SLAM基线"
+    "d": "手帧准确率达到 0.992，3D 姿态误差为 15.22 mm，且在所有数据集上达到最低的定向误差，表明姿态对齐更精确"
+   },
+   {
+    "h": "EgoStandard",
+    "d": "3D 姿态误差降至 9.19 mm，是 V-JEPA Hand 的 2.7 倍更优，且在 ARCTIC 和 EgoStandard 上实现最低抖动，说明模型对遮挡和运动模糊鲁棒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Human egocentric video captures dexterous manipulation across kitchens, workshops, laboratories, and retail spaces at a scale that teleoperation cannot match. Turning that footage into supervision usable by manipulation policies demands three synchronized signals on a single clock: continuous bimanual 3D hand articulation, a metric-scale head-camera trajectory that anchors both hands in a common world frame, and temporally grounded action language that separates what each hand does over time.",

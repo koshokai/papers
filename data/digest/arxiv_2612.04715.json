@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Tracking",
-  "core": "4Sight 通过冻结骨干网络和预测头，结合降质条件编码器和特征精炼，对低光视频进行参数高效的适应",
-  "gain": "深度误差减少19%，相对精度提高15.8点",
-  "kind": "分析研究"
+  "task": "4D重建在低光下",
+  "core": "4Sight通过降质条件编码器和特征细化模块，在不修改主干网络的前提下，适应低光视频输入，将4RC模型的跟踪与姿态误差显著降低",
+  "gain": "4Sight将4RC的EPE降低28-45%，在Kubric上APD提升15.8点，说明在动态场景中跟踪精度显著提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "Feed-forward 4D reconstruction remains vulnerable to low light, particularly in 3D tracking."
@@ -83,35 +83,43 @@
  },
  "aid": "2612.04715",
  "story": {
-  "task": "3D Tracking",
-  "what": "4Sight 通过冻结骨干网络和预测头，结合降质条件编码器和特征精炼，对低光视频进行参数高效的适应",
-  "claim": "作者认为低光条件下的3D跟踪和姿态估计具有显著挑战，现有方法难以有效恢复准确的相机姿态和3D轨迹",
-  "prior": "现有方法主要在曝光良好的视频上开发和评估，缺乏对低光条件下的鲁棒性研究",
-  "gap": "前人方法在低光条件下性能严重下降，难以恢复准确的相机姿态和3D轨迹，仅通过增强视觉质量不足以实现稳健的4D重建",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "4D重建在低光下",
+  "what": "4Sight通过降质条件编码器和特征细化模块，在不修改主干网络的前提下，适应低光视频输入，将4RC模型的跟踪与姿态误差显著降低",
+  "claim": "作者认为低光条件下视频质量提升不足以恢复准确的相机位姿和3D轨迹，真正的关键在于模型对退化条件的感知与特征关系的迁移",
+  "prior": "前人采用低光增强后进行4D重建，如先用增强方法提升图像质量，再输入4RC模型进行重建",
+  "gap": "低光增强无法稳定恢复相机位姿和3D轨迹，因为增强过程会引入伪影或失真，破坏几何一致性与运动连续性",
+  "kind": "新方法",
+  "hook": "低光下增强无效，建模退化才有效",
   "how": [
    {
-    "h": "DCE",
-    "d": "集成低秩更新与降质条件特征调制的降质条件编码器"
+    "h": "DCE编码",
+    "d": "引入降质条件编码器，通过低秩更新和退化条件下的特征调制，使模型在输入低光视频时能感知噪声和亮度变化，调整特征表示"
    },
    {
-    "h": "FR",
-    "d": "对预测头读取的特征进行精炼"
+    "h": "FR细化",
+    "d": "在预测头读取特征后，通过特征细化模块进一步优化特征，增强对运动和深度的判别能力，提升轨迹与位姿的稳定性"
+   },
+   {
+    "h": "Clean-Twin蒸馏",
+    "d": "从冻结的干净视频教师模型中蒸馏特征关系、相机几何与3D运动信息，将干净场景中的结构先验迁移到低光场景中，增强模型泛化能力"
    }
   ],
   "proof": [
    {
-    "h": "Sintel",
-    "d": "深度误差减少19%，相对精度提高15.8点"
+    "h": "Kubric",
+    "d": "4Sight将4RC的EPE降低28-45%，在Kubric上APD提升15.8点，说明在动态场景中跟踪精度显著提升"
    },
    {
-    "h": "KITTI",
-    "d": "姿态误差减少27%，相对精度提高27点"
+    "h": "Sintel",
+    "d": "深度AbsRel相对4RC降低19%，表明在低光下对深度估计的鲁棒性增强"
+   },
+   {
+    "h": "Waymo",
+    "d": "4Sight在Waymo上降低姿态误差29%，优于两阶段增强-重建流程，证明直接建模退化比先增强更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recovering scene geometry and motion from video is a fundamental problem in computer vision, supporting applications in robotics, autonomous navigation, immersive technologies, and dynamic scene understanding. Recent feed-forward models have substantially advanced the joint estimation of 3D structure and camera poses directly from images. Building on these advances, methods such as Any4D and 4RC extend reconstruction to dynamic scenes by jointly estimating geometry and 3D motion to recover point trajectories over time. Reliable 4D reconstruction under low-light conditions is particularly relevant to nighttime autonomous navigation and robotic operation in dim environments, where systems must estimate spatial structure and track moving objects despite limited visibility. However, existing models are primarily developed and evaluated on well-exposed videos, leaving their robustness to low-light conditions largely unexplored.",

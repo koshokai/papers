@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "多模态感知",
-  "core": "SPECTRA 是一个立体事件相机驾驶数据集，包含来自两个1280x720事件相机、立体RGB对、32个激光束LiDAR和RTK辅助GNSS/INS的记录",
-  "gain": "在SPECTRA上微调的立体事件网络使立体图错位误差减少了33%，证明了标签适合训练和评估",
+  "task": "立体事件相机驾驶感知",
+  "core": "SPECTRA收录了双1280x720事件相机、立体RGB、32束LiDAR和RTK-GNSS/INS数据，包含26个场景序列，共29,553对立体RGB帧、257亿事件和27,648个深度帧",
+  "gain": "在SPECTRA上微调立体事件网络，其视差误差降低33%，表明包含移动物体的深度标签对事件网络训练具有有效监督作用",
   "kind": "数据集"
  },
  "about": {
@@ -70,39 +70,47 @@
  },
  "aid": "2612.26043",
  "story": {
-  "task": "多模态感知",
-  "what": "SPECTRA 是一个立体事件相机驾驶数据集，包含来自两个1280x720事件相机、立体RGB对、32个激光束LiDAR和RTK辅助GNSS/INS的记录",
-  "claim": "作者认为SPECTRA中的立体事件和密集深度标签适合训练和评估",
-  "prior": "前人通常使用立体事件相机记录驾驶数据，但很少提供密集深度标签和移动物体的标签",
-  "gap": "前人的数据集缺乏密集深度标签和移动物体的标签，这限制了深度网络的训练",
+  "task": "立体事件相机驾驶感知",
+  "what": "SPECTRA收录了双1280x720事件相机、立体RGB、32束LiDAR和RTK-GNSS/INS数据，包含26个场景序列，共29,553对立体RGB帧、257亿事件和27,648个深度帧",
+  "claim": "作者认为，深度标签中保留移动物体比追求高精度静态深度更重要，因为移动物体在RGB和事件流中可见，其深度对监督一致性至关重要",
+  "prior": "DSEC、M3ED和CoSEC提供立体事件或高分辨率事件与LiDAR深度，但未同时包含稠密深度标签中的移动物体、GNSS锚定轨迹以及事件流中记录的曝光触发",
+  "gap": "前人数据缺乏移动物体的稠密深度标签、持续锚定的轨迹以及事件流中记录的曝光触发，导致深度网络训练时无法获得场景动态的监督信号",
   "kind": "数据集",
-  "hook": "立体事件相机驾驶数据集，提供密集深度标签和移动物体",
+  "hook": "移动物体深度比静态精度更重要",
   "how": [
    {
-    "h": "校准",
-    "d": "详细描述了硬件、校准和录制序列的过程"
+    "h": "轨迹生成",
+    "d": "通过RTK-辅助的GNSS/INS系统获取每帧的精确轨迹，轨迹在GNSS中断时仍保持锚定，确保序列间时空对齐"
    },
    {
-    "h": "轨迹",
-    "d": "通过记录的触发器和GPS同步的RGB相机，生成轨迹"
+    "h": "深度标签构建",
+    "d": "将LiDAR连续扫描累积为点云地图，通过姿态插值投影到校准后的左RGB相机帧，生成每帧的深度图"
    },
    {
-    "h": "深度标签",
-    "d": "提供稀疏的地面真实点、填充的密集深度图、支持图、移动物体层和立体对齐的立体图"
+    "h": "移动物体处理",
+    "d": "基于RGB和事件流中的运动检测，提取移动物体区域，生成独立的移动物体层，并用于指导稠密深度图的填充"
+   },
+   {
+    "h": "深度图填充",
+    "d": "利用分割引导的方法，从LiDAR点云中填充稠密深度图，确保移动物体区域有合理深度，避免被滤除或错位"
    }
   ],
   "proof": [
    {
     "h": "RGB深度估计",
-    "d": "在SPECTRA上微调的立体事件网络使立体图错位误差减少了33%，证明了标签适合训练和评估"
+    "d": "在SPECTRA上评估现有方法，发现使用包含移动物体的深度标签训练后，深度估计在动态场景中更准确，尤其在隧道和夜间场景中表现提升"
    },
    {
     "h": "LiDAR里程计",
-    "d": "检查了数据集，验证了现有方法，微调了立体事件网络"
+    "d": "LiDAR里程计在GNSS中断时仍能保持轨迹连续性，说明轨迹锚定有效，且LiDAR点云投影到图像帧的深度一致性良好"
+   },
+   {
+    "h": "立体事件深度估计",
+    "d": "在SPECTRA上微调立体事件网络，其视差误差降低33%，表明包含移动物体的深度标签对事件网络训练具有有效监督作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robust perception is central to robotics and intelligent vehicles (Li et al., 2023). Frame-based cameras remain the default sensor, yet they struggle with fast motion and difficult lighting, and this has driven interest in other sensing modalities. Event cameras are one of them. Each pixel reports brightness changes asynchronously, and the resulting high temporal resolution, low latency and high dynamic range suit precisely the situations in which frames fail.",

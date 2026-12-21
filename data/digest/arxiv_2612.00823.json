@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D模型预测",
-  "core": "Rev3R分析了冻结预测头的输入修正如何影响预测的几何兼容性",
-  "gain": "在额外密集的序列中，MPI-Sintel的深度和点图误差分别减少了84.92%和60.71%",
+  "task": "3D模型输出一致性优化",
+  "core": "Rev3R通过添加有界的输入残差对冻结的预测头进行修正，重新计算其几何输出，将各任务间的3D一致性差异分解为物理位移交互",
+  "gain": "在13个ETH3D场景下，深度-点云交互部分抵消了单个闭合误差增量，说明物理位移交互具有补偿作用",
   "kind": "分析研究"
  },
  "about": {
@@ -62,43 +62,43 @@
  "limits": [],
  "aid": "2612.00823",
  "story": {
-  "task": "3D模型预测",
-  "what": "Rev3R分析了冻结预测头的输入修正如何影响预测的几何兼容性",
-  "claim": "作者认为修正输入可以同时提高预测的准确性和几何兼容性",
-  "prior": "前人通常通过共享坐标框架保持预测输出的一致性",
-  "gap": "前人卡在修正输入后，预测输出在共享世界中的几何兼容性问题上无法保持一致",
+  "task": "3D模型输出一致性优化",
+  "what": "Rev3R通过添加有界的输入残差对冻结的预测头进行修正，重新计算其几何输出，将各任务间的3D一致性差异分解为物理位移交互",
+  "claim": "作者认为，独立优化每个输出任务虽能提升单任务精度，但会破坏共享3D世界的几何一致性，真正的瓶颈在于输出间的物理兼容性",
+  "prior": "TCO利用相机或深度先验和跨视图渲染损失调整共享解码器；Self-Geometry使用图像对应关系和显式几何约束；流式方法调节持久状态更新",
+  "gap": "前人方法在提升单任务精度的同时未考虑输出间的几何兼容性，导致共享世界中各输出描述出现显著矛盾，而Rev3R揭示了这种矛盾的本质并提出几何层面的约束机制",
   "kind": "分析研究",
-  "hook": "Rev3R分离了输入修正对预测几何兼容性的影响",
+  "hook": "独立优化会破坏3D一致性",
   "how": [
    {
-    "h": "输入修正",
-    "d": "添加一个有界残差到预测头的输入，然后通过相同的预测头重新计算几何信息"
+    "h": "构建输入扰动",
+    "d": "在冻结的预测头输入上添加有界残差，确保扰动在物理可执行范围内，避免超出实际场景的位移范围"
    },
    {
-    "h": "搜索优化",
-    "d": "使用预测头的导数搜索任务有效的变化，评估结果的相机-深度-点几何在共享世界框架中"
+    "h": "计算梯度响应",
+    "d": "利用预测头的导数分析输入扰动对相机、深度图和点云预测的敏感性，寻找对各任务性能提升有效的方向"
    },
    {
-    "h": "验证结果",
-    "d": "在十六帧诊断中，独立修正每个任务的误差减少了25.02%至84.81%，但3D封闭RMSE增加了2.63倍。质量受限的精炼将这个比率降低到1.74，同时保留了至少95%的每个增益"
+    "h": "评估几何一致性",
+    "d": "将修正后的相机-深度与点云在统一世界坐标系下进行像素级比对，量化跨输出的3D一致性误差，分析其物理位移交互机制"
    }
   ],
   "proof": [
    {
+    "h": "ETH3D",
+    "d": "在13个ETH3D场景下，深度-点云交互部分抵消了单个闭合误差增量，说明物理位移交互具有补偿作用，验证了几何兼容性存在内在调节机制"
+   },
+   {
+    "h": "NeuralRGBD",
+    "d": "在九个NeuralRGBD场景中，固定相机进行密集优化使表面精度和补全误差下降35.23%和36.76%，而联合相机与密集修正仍接近未修正基线，说明独立修正破坏了几何一致性"
+   },
+   {
     "h": "MPI-Sintel",
-    "d": "在额外密集的序列中，MPI-Sintel的深度和点图误差分别减少了84.92%和60.71%"
-   },
-   {
-    "h": "TUM",
-    "d": "在TUM序列中，深度和点图误差分别减少了90.04%和76.51%"
-   },
-   {
-    "h": "F_rm R",
-    "d": "最大化联合边缘，选择独立于其他头的私人增益47.16/28.22%"
+    "d": "在MPI-Sintel数据集上，深度和点云误差分别降低84.92%和60.71%，但256次更新后随机可行动作的最佳ATE降幅仅为8.33%，远低于最优方向"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Feed-forward 3D foundation models recover camera parameters, depth maps, and point maps from images in a single network. These outputs describe one scene: unprojecting depth with a predicted camera should recover the directly predicted 3D points. A correction should therefore improve task accuracy while keeping these two descriptions of the scene in agreement. Yet independent GT-guided head corrections in Figure 1 reduces all five task errors by 25.02% – 84.81%, while increasing their shared-world disagreement to 2.63×Raw. Each task uses its declared alignment convention; agreement between outputs requires a shared coordinate frame. We call the separately evaluated errors single-output task errors, and the pixel-wise camera–depth versus pointmap discrepancy in one world frame the cross-output 3D consistency error. This divergence motivates our question: how can corrections improve individual predictions and their shared 3D geometry together?",

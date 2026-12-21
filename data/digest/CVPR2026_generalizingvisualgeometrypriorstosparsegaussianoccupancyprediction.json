@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D occupancy predict",
-  "core": "GPOcc框架，利用视觉几何先验（GPs）进行单目占用预测",
-  "gain": "在单目设置下，GPOcc相比前人提高了+9.99 mIoU，同时在流式设置下提高了+11.79 mIoU",
-  "kind": "分析研究"
+  "task": "3D 占据预测",
+  "core": "GPOcc 利用视觉几何先验提取表面点，沿相机射线向内采样生成体素样本，以高斯原语表示并进行概率占据推断",
+  "gain": "在单目设置下mIoU提升至56.19，较EmbodiedOcc++提高+9.99",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present GPOcc, a framework that leverages generalizable visual geometry priors (GPs) for monocular occupancy prediction."
@@ -84,35 +84,47 @@
  },
  "aid": "2602.21552",
  "story": {
-  "task": "3D occupancy predict",
-  "what": "GPOcc框架，利用视觉几何先验（GPs）进行单目占用预测",
-  "claim": "作者认为，利用视觉几何先验可以更有效地进行3D 占用预测",
-  "prior": "现有方法主要依赖于深度先验（如DepthAnything），但对3D线索使用有限，限制了性能和泛化能力",
-  "gap": "前人仅利用表面点进行预测，无法充分建模物体内部，GPOcc通过沿相机射线扩展表面点到内部点来解决这一问题",
-  "kind": "分析研究",
-  "hook": "利用视觉几何先验进行单目占用预测",
+  "task": "3D 占据预测",
+  "what": "GPOcc 利用视觉几何先验提取表面点，沿相机射线向内采样生成体素样本，以高斯原语表示并进行概率占据推断",
+  "claim": "作者认为，仅建模可见表面的几何先验不足以支撑对物体内部结构的准确预测，真正关键的是将表面点扩展至体素内部以捕捉完整空间分布",
+  "prior": "ISO 通过估计深度分布将2D图像特征升维至3D体积并使用3D U-Net预测占据；EmbodiedOcc 随机初始化高斯原语，通过迭代交叉注意力与图像特征交互并投影至图像进行细化",
+  "gap": "前人方法依赖深度先验仅建模可见表面，缺乏对物体内部空间的有效建模，导致在复杂室内场景中占据预测精度不足且泛化能力受限",
+  "kind": "新方法",
+  "hook": "从表面到体素，几何先验真正内化",
   "how": [
    {
-    "h": "射线采样",
-    "d": "将表面点沿相机射线扩展到内部点，每个点及其特征用于预测Gaussian属性"
+    "h": "射线体素采样",
+    "d": "从视觉几何先验预测的表面点出发，沿相机射线向内采样生成体素样本，每个样本携带对应特征用于后续高斯建模"
    },
    {
-    "h": "训练自由增量更新",
-    "d": "设计了一种无需训练的增量更新策略，将帧间Gaussian融合为全局表示"
+    "h": "高斯原语建模",
+    "d": "将采样点作为高斯原语的中心，通过特征融合与属性预测生成具有空间位置、尺度和透明度的高斯分布，用于概率性占据建模"
+   },
+   {
+    "h": "透明度剪枝",
+    "d": "基于预测的透明度对低置信度高斯原语进行剔除，保留高置信度样本以提升预测效率和准确性"
+   },
+   {
+    "h": "增量更新",
+    "d": "设计训练-free 的增量策略，将每帧高斯原语融合进统一的全局表示中，支持连续视频输入下的实时更新与推理"
    }
   ],
   "proof": [
    {
     "h": "Occ-ScanNet",
-    "d": "在单目设置下，GPOcc相比前人提高了+9.99 mIoU，同时在流式设置下提高了+11.79 mIoU"
+    "d": "在单目设置下mIoU提升至56.19，较EmbodiedOcc++提高+9.99，证明几何先验与体素扩展结合能显著增强室内场景占据预测精度"
    },
    {
     "h": "EmbodiedOcc-ScanNet",
-    "d": "在相同深度先验下，GPOcc提高了+6.73 mIoU，并且运行速度提高了2.65倍"
+    "d": "在流式输入设置下mIoU提升至58.97，较前法提升+11.79，验证了增量更新策略在动态场景中的有效性与稳定性"
+   },
+   {
+    "h": "DepthAnything",
+    "d": "在相同深度先验下，mIoU提升6.73，且推理速度提升2.65倍，说明GPOcc在效率与精度之间实现了良好平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embodied AI agents are increasingly expected to acquire accurate and detailed 3D understanding of their surroundings, which is fundamental for reasoning, planning, and interaction in complex environments. In this process, vision plays a central role by providing rich semantic and geometric cues, and recent progress in vision-based 3D scene understanding has been substantial. Among various scene representations, occupancy prediction has gained particular traction by providing a unified and flexible volumetric model of both foreground objects and background structures, serving as a core building block for downstream tasks such as robotic navigation, interactive manipulation, and autonomous driving.",

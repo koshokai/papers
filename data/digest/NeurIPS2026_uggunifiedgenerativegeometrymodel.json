@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "4D场景理解",
-  "core": "UGG模型联合生成和预测4D场景，包括RGB视频和几何表示如深度和相机姿态",
-  "gain": "ATE从0.190降至0.087，优于Geo4D",
-  "kind": "分析研究"
+  "core": "UGG将RGB视频与几何表示（深度、相机位姿）联合建模，通过不同模态和时间的噪声设置，将视觉生成与几何预测统一为同一生成模型中的条件补全任务",
+  "gain": "在单视图设置下PSNR、LPIPS和SSIM均最优，ATE从0.190降至0.087",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce UGG, a unified framework for 4D scene understanding that jointly models RGB video and geometric representations such as depth and camera pose."
@@ -80,38 +80,46 @@
  "aid": "2611.14440",
  "story": {
   "task": "4D场景理解",
-  "what": "UGG模型联合生成和预测4D场景，包括RGB视频和几何表示如深度和相机姿态",
-  "claim": "作者认为统一的生成-预测框架能更全面地理解4D场景",
-  "prior": "现有方法分为直接几何预测的前馈模型和视觉合成的生成模型",
-  "gap": "前人做法分离几何预测和视觉生成，导致生成模型缺乏几何基础，预测模型难以处理稀疏或分布外的观察",
-  "kind": "分析研究",
-  "hook": "统一生成-预测框架提升4D场景理解",
+  "what": "UGG将RGB视频与几何表示（深度、相机位姿）联合建模，通过不同模态和时间的噪声设置，将视觉生成与几何预测统一为同一生成模型中的条件补全任务",
+  "claim": "作者认为视觉生成与几何预测本质上是同一场景模型下的不同条件推断，不应被割裂为独立任务",
+  "prior": "前人采用分离的feedforward模型直接预测几何，或使用生成模型进行视觉合成，但缺乏对几何结构的显式建模，导致生成结果在3D上不一致",
+  "gap": "现有方法将视觉生成与几何预测割裂处理，导致模型在稀疏观测或出分布场景下既无法准确推断几何，又无法生成一致的视觉内容",
+  "kind": "新方法",
+  "hook": "生成与预测是同一模型的两种条件推断",
   "how": [
    {
-    "h": "噪声模式",
-    "d": "为RGB、深度和相机射线模态指定噪声模式，零噪声作为观察，噪声作为缺失目标"
+    "h": "建模联合表示",
+    "d": "构建一个空间对齐的联合生成模型，包含RGB、深度和相机射线模态，将场景的外观、几何和动态统一表示"
    },
    {
-    "h": "联合模型",
-    "d": "将视觉生成和几何预测作为联合生成模型中的条件完成"
+    "h": "设定噪声模式",
+    "d": "为不同模态和时间点设置不同的噪声水平，观测数据作为零噪声上下文，缺失部分作为带噪声的目标，实现条件补全"
    },
    {
-    "h": "测试时间搜索",
-    "d": "在推理时搜索多个4D场景假设，利用观察到的RGB帧提取几何证据以改进几何预测"
+    "h": "支持异构训练",
+    "d": "允许训练数据中模态不完整，不同数据集可混合训练，模型能适应多样化的标注配置"
+   },
+   {
+    "h": "推理时搜索",
+    "d": "在推理阶段对多个可能的4D场景假设进行搜索，利用RGB帧中的几何证据提升几何预测的准确性，无需真实几何标注"
    }
   ],
   "proof": [
    {
     "h": "ScanNet++",
-    "d": "ATE从0.190降至0.087，优于Geo4D"
+    "d": "在单视图设置下PSNR、LPIPS和SSIM均最优，ATE从0.190降至0.087，表明几何预测更准确且运动轨迹更符合真实变化"
    },
    {
     "h": "RealEstate10K",
-    "d": "在两个视图设置下，PSNR、LPIPS和SSIM最佳"
+    "d": "在两视图设置下PSNR、LPIPS和SSIM均达到最高，说明在多视角下模型能更好保持视觉与几何一致性"
+   },
+   {
+    "h": "Sparse Setting",
+    "d": "在仅有一对图像的稀疏设置中，UGG在4个数据集上优于基线，深度Abs Rel和姿态角误差均显著下降"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "For embodied agents to perceive and act intelligently in the physical world, they must understand its 3D structure and predict how it will evolve over time (11, 62, 4). However, visual observations provide only partial 2D projections of the world, each capturing a limited set of viewpoints, visible surfaces, and changes over time. Robust 4D scene understanding therefore requires inferring what is not directly observed, namely the 3D geometry, camera viewpoint, scene appearance from unseen views, and scene evolution.",

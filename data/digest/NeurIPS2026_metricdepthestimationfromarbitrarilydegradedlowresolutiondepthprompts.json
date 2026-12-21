@@ -58,47 +58,55 @@
   "cap_zh": "给定一张RGB图像和一个任意降质的低分辨率深度提示，AdaDS自适应地将中间的嘈杂样本放置在预训练深度扩散先验的高密度区域中，从而实现零样本的精细高分辨率度量深度估计。"
  },
  "gist": {
-  "task": "深度估计",
-  "core": "AdaDS框架，用于从任意降质低分辨率深度提示估计高分辨率深度",
-  "gain": "在原始输入分辨率下，AdaDS比第二好的方法PriorDA在RGB-D-D上提高了7.33%的RMSE",
-  "kind": "分析研究"
+  "task": "metric depth估计",
+  "core": "AdaDS 从图像和任意退化低分辨率深度提示中估计高分辨率度量深度，通过自适应扩散采样将退化提示逐步精炼并注入学习噪声，生成高质量深度图",
+  "gain": "在RMSE上优于PriorDA 7.33%，说明在真实场景下对退化提示的鲁棒性更强",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2602.09510",
  "story": {
-  "task": "深度估计",
-  "what": "AdaDS框架，用于从任意降质低分辨率深度提示估计高分辨率深度",
-  "claim": "作者认为深度提示中的错误会影响深度估计的鲁棒性",
-  "prior": "现有方法通常直接将降质提示映射到深度，导致提示中的错误传播到预测中",
-  "gap": "现有方法在面对复杂和不可预测的降质场景时缺乏鲁棒性",
-  "kind": "分析研究",
-  "hook": "从降质提示中提取高质量深度，提高鲁棒性",
+  "task": "metric depth估计",
+  "what": "AdaDS 从图像和任意退化低分辨率深度提示中估计高分辨率度量深度，通过自适应扩散采样将退化提示逐步精炼并注入学习噪声，生成高质量深度图",
+  "claim": "作者认为退化深度提示的噪声会随扩散过程收敛到各向同性高斯先验，提示内容被逐渐擦除，因此应利用这一收缩特性来选择初始时间步并定位高密度深度分布区域",
+  "prior": "前人直接将退化深度提示映射为深度图，忽略提示中的误差传播，导致在严重或未见过的退化下产生明显伪影",
+  "gap": "传统方法将退化提示视为可靠输入，错误地假设其内容完整，导致误差在推理中累积；AdaDS通过提示精炼和不确定性建模，解决了提示退化下预测鲁棒性差的问题",
+  "kind": "新方法",
+  "hook": "退化提示越差，越能靠先验恢复",
   "how": [
    {
-    "h": "粗略提示精炼",
-    "d": "通过逐步增加噪声，将深度提示转化为高密度区域中的噪声样本，利用预训练的深度扩散模型的强大生成先验进行深度估计"
+    "h": "提示精炼",
+    "d": "对退化深度提示进行粗粒度修正，输出初始深度估计和方差图，量化精炼过程中的不确定性"
    },
    {
-    "h": "噪声注入",
-    "d": "将学习到的噪声注入到中间样本中，使其位于预训练深度扩散模型学习的深度分布的高密度区域，从而提高估计精度"
+    "h": "自适应时间步选择",
+    "d": "根据方差图动态选择起始时间步，使采样点落在高密度深度区域，避免在噪声过强或过弱时进行推理"
    },
    {
-    "h": "去噪",
-    "d": "从中间样本中去噪，生成高质量的深度图，保留细粒度细节并纠正残留误差"
+    "h": "注入学习噪声",
+    "d": "在选定时间步注入学习到的噪声，使中间样本处于预训练扩散模型学习到的高质量深度分布的高密度区域"
+   },
+   {
+    "h": "扩散去噪",
+    "d": "基于预训练的Marigold-LCM去噪器，从噪声样本中恢复出具有细粒度细节和正确几何结构的高分辨率深度图"
    }
   ],
   "proof": [
    {
     "h": "RGB-D-D",
-    "d": "在原始输入分辨率下，AdaDS比第二好的方法PriorDA在RGB-D-D上提高了7.33%的RMSE"
+    "d": "在RMSE上优于PriorDA 7.33%，说明在真实场景下对退化提示的鲁棒性更强"
    },
    {
     "h": "TOFDSR",
-    "d": "在TOFDSR上，AdaDS比第二好的方法C2PD提高了4.15%的RMSE"
+    "d": "在RMSE上优于C2PD 4.15%，表明在ToF传感器退化场景下更稳定"
+   },
+   {
+    "h": "Fig.5",
+    "d": "在任意非整数上采样因子下仍保持性能，证明其对不同上采样策略具有零样本泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular depth estimation is fundamental to 3D perception, yet it remains limited by inherent scale and geometric ambiguities. In practical settings, low-cost range sensors, such as Time-of-Flight (ToF) cameras and structured-light systems, provide coarse but valuable metric depth cues. We investigate prompted metric depth estimation, which estimates high-resolution metric depth from an image and an arbitrarily degraded low-resolution depth prompt. This formulation subsumes conventional depth super-resolution (DSR), which typically treats the low-resolution depth as reliable and focuses on recovering high-frequency details, whereas we regard it as a geometric prompt that may contain substantial errors. By combining RGB semantics with metric cues from depth prompts, this task reduces the cost of acquiring high-quality depth data and benefits downstream applications such as 3D scene reconstruction and embodied reasoning.",

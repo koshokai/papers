@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "密集场景理解",
-  "core": "跨视图模块，用于在多任务学习网络中整合视图间相关性",
-  "gain": "深度估计提高1.57，表面法向估计提高3.09，同时保持与单视图训练的DINOv3相当的性能",
-  "kind": "分析研究"
+  "task": "多任务密集预测",
+  "core": "引入轻量级跨视图模块（CvM），通过构建成本体卷积体，融合多视角间的几何一致性，将3D感知注入多任务联合预测流程中",
+  "gain": "在NYUv2上，深度RMSE从0.3952降至0.3836，分割精度提升1.0，边界检测提升1.5",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose to address this problem by integrating correlations across views, i.e., cost volume, as geometric consistency in the MTL network."
@@ -62,27 +62,47 @@
  },
  "aid": "2511.20646",
  "story": {
-  "task": "密集场景理解",
-  "what": "跨视图模块，用于在多任务学习网络中整合视图间相关性",
-  "claim": "作者认为3D意识对于建模跨任务相关性至关重要",
-  "prior": "当前方法主要在2D图像空间中捕捉跨任务关系，通常导致缺乏3D意识的无结构特征",
-  "gap": "无结构特征空间缺乏明确的机制来建模空间一致性，可能导致噪声的跨任务关系和性能下降",
-  "kind": "分析研究",
-  "hook": "跨视图一致性增强3D意识，提升多任务密集预测性能",
+  "task": "多任务密集预测",
+  "what": "引入轻量级跨视图模块（CvM），通过构建成本体卷积体，融合多视角间的几何一致性，将3D感知注入多任务联合预测流程中",
+  "claim": "作者认为，多任务场景理解中真正的瓶颈是缺乏3D几何一致性，而跨视角的结构相关性才是建模任务间关联的关键基础",
+  "prior": "Liu等人使用任务特定注意力模块，Vandenhende等人和Bruggemann等人设计跨任务注意力模块，但均在2D图像空间建模，导致特征结构松散",
+  "gap": "前人方法仅在2D图像空间建模任务间关系，缺乏对3D几何结构的显式建模，导致特征无序、任务间关联噪声大、性能下降",
+  "kind": "新方法",
+  "hook": "3D一致性才是多任务理解的真正关键",
   "how": [
    {
-    "h": "跨视图模块",
-    "d": "共享跨任务，跨视图交换信息，整合视图间相关性，集成到MTL编码器特征中"
+    "h": "输入多视角图像",
+    "d": "输入RGB图像集合，包含多个视角的同一场景，为后续跨视图特征对齐提供原始数据"
+   },
+   {
+    "h": "构建成本体卷积体",
+    "d": "通过多视角Transformer编码器生成跨视图的特征图，构造成本体卷积体，用于建模不同视角间的几何一致性"
+   },
+   {
+    "h": "共享跨视图模块（CvM）",
+    "d": "CvM作为共享组件嵌入多任务编码器，接收来自各视角的特征，通过空间感知机制提取跨视图相关性并融合至任务特征中"
+   },
+   {
+    "h": "多任务预测输出",
+    "d": "将融合了跨视图相关性的特征输入多任务解码器，分别输出语义分割、深度、边界、表面法向等密集预测结果"
    }
   ],
   "proof": [
    {
     "h": "NYUv2",
-    "d": "深度估计提高1.57，表面法向估计提高3.09，同时保持与单视图训练的DINOv3相当的性能"
+    "d": "在NYUv2上，深度RMSE从0.3952降至0.3836，分割精度提升1.0，边界检测提升1.5，表明3D一致性增强了任务间关联性"
+   },
+   {
+    "h": "PASCAL-Context",
+    "d": "在PASCAL-Context上，CvM在多视角训练下显著提升深度和表面法向估计性能，与单视角基线相比性能提升明显"
+   },
+   {
+    "h": "DINOv3",
+    "d": "DINOv3结合CvM在多视角数据上比单视角基线提升+3.09，深度估计误差减少，验证了跨视图相关性对3D感知的增强作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "One central focus of multi-task learning (MTL) in computer vision is to jointly solve multiple visual tasks within a single network. By sharing the majority of model parameters, MTL models effectively reduce computational cost and memory capacity while exploiting cross-task inductive biases. This multi‑task collaborative framework resonates deeply with a variety of real‑world applications, such as robotic automation, where depth estimation and spatial awareness for obstacle avoidance are combined with semantic segmentation and other scene understanding tasks for object localization.",

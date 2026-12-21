@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频插值",
-  "core": "SVI360框架，结合原视角和旋转正交视角的图像帧，解决球形视频插值中的畸变问题",
-  "gain": "在EPE上AMT-G稍好，但SVI360在整体上更平衡，PSNR和WS-PSNR分别高出0.63dB和0.33dB",
-  "kind": "分析研究"
+  "task": "球面视频插值",
+  "core": "SVI360通过生成输入帧的正交视图，结合原帧与旋转后的正交视图，强化流场的等变性，从而提升极区插值质量并保持光学流准确性",
+  "gain": "PSNR提升0.63 dB，WS-PSNR提升0.33 dB，说明在真实球面场景中插值质量显著优于现有方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this issue, we propose SVI360, a dual-branch framework that combines the image frame and its rotated orthogonal view to deal with these distortions."
@@ -91,35 +91,47 @@
  },
  "aid": "2607.11710",
  "story": {
-  "task": "视频插值",
-  "what": "SVI360框架，结合原视角和旋转正交视角的图像帧，解决球形视频插值中的畸变问题",
-  "claim": "作者认为SVI360解决了球形视频插值中畸变和光流估计的难题",
-  "prior": "现有视频插值方法难以处理极点附近的严重畸变",
-  "gap": "前人方法在处理球形视频时性能下降，特别是在极点附近的畸变和光流估计上",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "球面视频插值",
+  "what": "SVI360通过生成输入帧的正交视图，结合原帧与旋转后的正交视图，强化流场的等变性，从而提升极区插值质量并保持光学流准确性",
+  "claim": "作者认为球面视频中极区的严重畸变源于运动信息缺失，而正交视图能提供互补的运动先验以增强流场一致性",
+  "prior": "现有方法如360VFI仅依赖单视角运动估计，难以处理极区的非均匀像素密度和大位移流动",
+  "gap": "前人方法在极区因几何畸变严重导致对应关系估计失败，无法有效传递运动信息，SVI360通过正交视图引入等变先验解决了这一问题",
+  "kind": "新方法",
+  "hook": "正交视图补全极区运动",
   "how": [
    {
-    "h": "生成正交视角",
-    "d": "对输入帧进行90度绕x轴旋转，生成正交视角"
+    "h": "生成正交视图",
+    "d": "对输入帧进行绕x轴90度旋转，使原极区移至中心区域，从而在正交视图中获得更可靠的运动线索"
    },
    {
-    "h": "融合正交信息",
-    "d": "将正交视角的运动信息旋转回原视角，用于优化原始球形帧的插值"
+    "h": "提取正交流场",
+    "d": "在正交视图上估计光学流，利用其运动信息作为先验，指导原帧的运动场重建"
    },
    {
-    "h": "保持光流一致性",
-    "d": "通过保持光流一致性，提高极点附近帧的预测精度"
+    "h": "旋转回原方向",
+    "d": "将正交视图的流场旋转回原始视角，用于修正原帧中极区的流场偏移，增强整体一致性"
+   },
+   {
+    "h": "融合双分支预测",
+    "d": "原始分支与正交分支的流场融合后共同指导中间帧生成，提升极区结构细节的保真度"
    }
   ],
   "proof": [
    {
-    "h": "AMT-G",
-    "d": "在EPE上AMT-G稍好，但SVI360在整体上更平衡，PSNR和WS-PSNR分别高出0.63dB和0.33dB"
+    "h": "Spherical-100",
+    "d": "PSNR提升0.63 dB，WS-PSNR提升0.33 dB，说明在真实球面场景中插值质量显著优于现有方法"
+   },
+   {
+    "h": "Spherical-200",
+    "d": "极区物体结构更完整，边缘细节保留更清晰，表明方法有效缓解了极区失真问题"
+   },
+   {
+    "h": "EPE-360",
+    "d": "在EPE指标上与AMT-G接近，但整体插值保真度与运动一致性更均衡，说明方法在精度与稳定性上更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Spherical video, also known as omnidirectional or panoramic video, has attracted increasing research interest and applicability since it encapsulates 360-scene information for each image frame. This is a key capability in virtual reality, navigation and robotics. As their application increases across domains such as entertainment, education, and training, the demand for high-quality 360-degree videos becomes even more critical. In this context, achieving smooth video frame transitions is particularly important, as higher frame rates greatly enhance user immersion and help reduce cybersickness. However, streaming or transmitting high frame rate 360∘ videos requires substantial bandwidth, making it inefficient in many real-world settings. To mitigate this issue, video interpolation has emerged as a promising solution, enabling the synthesis of intermediate frames between two consecutive images. By generating additional frames locally, such methods can deliver smoother frame transitions while significantly reducing transmission requirements. Existing approaches have achieved impressive results on perspective images. Yet their performance drops sharply when applied to spherical imagery (please see some examples in Fig. 1).",

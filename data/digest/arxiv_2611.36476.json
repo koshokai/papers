@@ -87,47 +87,51 @@
   "cap_zh": "CamCanvas的概述。对于每一块，画布在每一种命令的姿态下都进行渲染，并在时间步零后放置在噪声目标之后，目标k仅关注于渲染k。解码后的块仅在画布仍然为空的地方写回。"
  },
  "gist": {
-  "task": "相机定位",
-  "core": "CamCanvas解决了视频世界模型在相机返回时无法保持首次访问视角的问题",
-  "gain": "通过命令相机来回并测量帧之间的视角差异，CamCanvas的AUC从0提高到94.7，表明其能够恢复首次访问的视角",
-  "kind": "分析研究"
+  "task": "绝对相机定位",
+  "core": "CamCanvas将模型生成的世界存储为旋转全景图和翻译点云，以第一视角观测记录，每帧根据命令姿态渲染并提供无噪声的视图条件",
+  "gain": "返回AUC从0提升至94.7，表明模型能准确恢复首次访问的视图，与命令姿态一致",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2611.36476",
  "story": {
-  "task": "相机定位",
-  "what": "CamCanvas解决了视频世界模型在相机返回时无法保持首次访问视角的问题",
-  "claim": "作者认为绝对相机定位是视频世界模型的关键缺失",
-  "prior": "当前模型依赖相对相机位置编码和有限注意力窗口",
-  "gap": "模型无法恢复长时间前访问过的位置，因为该位置离开注意力窗口后无法识别",
-  "kind": "分析研究",
-  "hook": "绝对相机定位，恢复首次访问视角",
+  "task": "绝对相机定位",
+  "what": "CamCanvas将模型生成的世界存储为旋转全景图和翻译点云，以第一视角观测记录，每帧根据命令姿态渲染并提供无噪声的视图条件",
+  "claim": "作者认为相机返回时的视图应基于首次访问的原始内容而非运动路径，模型无需从相对位移中推断当前位置",
+  "prior": "现有模型使用相对位姿编码且仅关注有限历史帧，导致远距离跳跃或返回时无法恢复首次访问的视图，如Wan2.2-5B和HY-WorldPlay",
+  "gap": "前人方法因依赖相对位姿和有限注意力窗口，无法识别已访问位置的首次生成内容，导致返回时视图失真，无法实现绝对相机放置",
+  "kind": "新方法",
+  "hook": "返回即重现首次视图",
   "how": [
    {
-    "h": "存储世界",
-    "d": "将模型生成的世界存储在注意力窗口外，作为旋转全景图和移动点云"
+    "h": "存储首次观测",
+    "d": "将每个位置的首次生成世界以旋转全景和翻译点云形式存储，仅保留第一次访问的观测内容，不随路径变化更新"
    },
    {
-    "h": "渲染视图",
-    "d": "为每个位置渲染一次，将结果绑定到当前帧，确保每个帧只读取其自身位置的视图"
+    "h": "渲染视图条件",
+    "d": "对每帧命令姿态，从存储的canvas中渲染对应视角，并作为无噪声条件提供给生成模块，绑定每帧到其自身渲染的视图"
    },
    {
-    "h": "提供视图",
-    "d": "为命令位置提供视图，使模型无需从相对运动中推断相机位置"
+    "h": "绑定帧与视图",
+    "d": "确保每帧仅读取其命令姿态下渲染的视图，防止模型通过路径推断生成内容，保证返回时视图一致性"
    }
   ],
   "proof": [
    {
-    "h": "返回测试",
-    "d": "通过命令相机来回并测量帧之间的视角差异，CamCanvas的AUC从0提高到94.7，表明其能够恢复首次访问的视角"
+    "h": "90deg返回测试",
+    "d": "返回AUC从0提升至94.7，表明模型能准确恢复首次访问的视图，与命令姿态一致"
    },
    {
-    "h": "SANA-WM实验",
-    "d": "在SANA-WM上，PSNR从15.4提高到23.2 dB，LPIPS从0.425降低到0.196，MEt3R从0.253降低到0.118"
+    "h": "真实视频返回测试",
+    "d": "返回AUC从0.5提升至96.2，证明在真实场景中也能实现高保真度的返回视图重建"
+   },
+   {
+    "h": "真实室内场景返回测试",
+    "d": "返回AUC从0提升至96.3，验证在复杂室内环境中绝对定位能力的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video world models are becoming interactive environments, generating the world chunk by chunk as camera commands arrive. Each camera command is a query: “put me at this pose and show me what is there.” People explore in this way, shifting gaze and head in rapid jumps while the world remains stable, and virtual reality offers snap turning and teleportation as standard controls. An interactive world model should meet two requirements: a command places the camera at the requested pose at once, and a place the camera returns to looks as it did.",

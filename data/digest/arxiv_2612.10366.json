@@ -63,43 +63,55 @@
   }
  ],
  "gist": {
-  "task": "交互式视频世界模型",
-  "core": "SemWM将预训练的MiniMax-H3视频基础模型转化为四步交互式视频世界模型",
-  "gain": "在四个降噪步骤下，SemWM-FP优于50步离线MiniMax-H3基线，提高了多动作控制",
-  "kind": "分析研究"
+  "task": "四步流式世界模型构建",
+  "core": "SemWM 在冻结的 MiniMax-H3 模型基础上，构建了四步流式世界模型，通过语义动作库初始化并联合优化注意力 LoRA，实现轻量级交互控制",
+  "gain": "五项 VBench 质量指标保持稳定，多动作准确率提升至 77.74%",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.10366",
  "story": {
-  "task": "交互式视频世界模型",
-  "what": "SemWM将预训练的MiniMax-H3视频基础模型转化为四步交互式视频世界模型",
-  "claim": "作者认为语言引导的动作控制可以有效将预训练的视频模型转化为低数据预算的交互式视频世界模型",
-  "prior": "现有方法通常通过在线因果一致性蒸馏（CD）和自回归分布匹配蒸馏（DMD）来适应长时序推理",
-  "gap": "直接滑动窗口训练无法同时解决因果适应、长时序上下文缓存和几步自回归蒸馏的问题",
-  "kind": "分析研究",
-  "hook": "语言引导的动作控制和分阶段视频世界模型适应",
+  "task": "四步流式世界模型构建",
+  "what": "SemWM 在冻结的 MiniMax-H3 模型基础上，构建了四步流式世界模型，通过语义动作库初始化并联合优化注意力 LoRA，实现轻量级交互控制",
+  "claim": "作者认为，预训练视频模型中的文本跟随能力可以通过语义动作初始化有效转化为键盘控制，无需额外训练专用动作编码器",
+  "prior": "前人如 Matrix-Game 2.0、WorldPlay、LingBot-World 和 SolarWM 依赖大量标注数据和专用控制分支训练，Yume 1.5 和 H3-World 虽复用文本路径，但受限于固定描述或离线双向生成",
+  "gap": "现有方法难以将离线双向模型高效转化为实时流式生成器，且缺乏对语义动作与注意力机制联合优化的探索，导致控制精度和视觉一致性不足",
+  "kind": "新方法",
+  "hook": "语义动作初始化，无需重训练",
   "how": [
    {
-    "h": "初始化动作银行",
-    "d": "从运动描述性句子初始化一个可学习的动作银行，并与注意力LoRA参数联合优化"
+    "h": "语义动作初始化",
+    "d": "从运动描述句子中学习可训练的语义动作库，将其作为初始动作先验，用于引导模型响应用户输入"
    },
    {
-    "h": "因果一致性蒸馏",
-    "d": "通过在线因果一致性蒸馏（CD）来适应因果推理"
+    "h": "联合优化更新",
+    "d": "将语义动作库与注意力 LoRA 参数联合训练，使模型在离线阶段同时学习动作语义与视觉注意力映射关系"
    },
    {
-    "h": "自回归分布匹配蒸馏",
-    "d": "通过自回归分布匹配蒸馏（DMD）来适应几步推理"
+    "h": "分阶段流式适配",
+    "d": "分阶段引入因果注意力、滑动窗口 KV 缓存和首块注意力沉降模块，防止因果方向变化与历史截断同时导致控制失稳"
+   },
+   {
+    "h": "流式蒸馏训练",
+    "d": "采用在线因果一致性蒸馏和自回归分布匹配蒸馏，将离线模型知识迁移到四步流式生成器中，确保动作与视觉输出的连续性"
    }
   ],
   "proof": [
    {
-    "h": "MiniMax-H3",
-    "d": "在四个降噪步骤下，SemWM-FP优于50步离线MiniMax-H3基线，提高了多动作控制、轨迹重放和VBench大部分质量指标"
+    "h": "VBench",
+    "d": "五项 VBench 质量指标保持稳定，多动作准确率提升至 77.74%，关键释放停止率从 53.47% 提升至 84.03%，说明动作控制更精准且响应更及时"
+   },
+   {
+    "h": "多动作控制",
+    "d": "在多动作控制任务中准确率提升 10.06 个百分点，达到 77.74%，表明语义初始化与联合优化显著增强控制鲁棒性"
+   },
+   {
+    "h": "对比实验",
+    "d": "将联合训练的 LoRA 在推理时切换回初始语义库，仍保持 59.38% 的准确率，说明语义初始化具有可迁移性和稳定性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Interactive video world models must respond continuously to user inputs during generation. When a user presses a key, changes direction, or releases a control mid-rollout, subsequent video chunks need to preserve spatiotemporal continuity while altering or halting motion at the right moment. Recent interactive world models such as Matrix-Game 2.0, WorldPlay, LingBot-World, and SolarWM support real-time keyboard or continuous camera-pose control. While these systems enable responsive interactive control, they rely on hundreds of thousands to millions of annotated clips, heavy cluster compute, and often dedicated control branches trained from scratch. To lower the data barrier for action learning, Yume 1.5 and H3-World reuse the text-conditioning pathway of pretrained video backbones, but are still limited to fixed text descriptions or offline bidirectional generation. How to effectively use the pretrained text-following capability of a video foundation model and turn it into accurate keyboard control under a lightweight data budget remains a practical open question.",

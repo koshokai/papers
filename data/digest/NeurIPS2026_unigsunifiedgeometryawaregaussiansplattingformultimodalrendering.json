@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "UniGS，一种统一的几何感知高保真多模态3D重建框架",
-  "gain": "",
+  "task": "多模态3D重建",
+  "core": "UniGS通过射线-椭球相交实现深度渲染，同时渲染RGB图像、深度图、表面法向和语义标签，将Gaussian的旋转与尺度参数纳入可微优化",
+  "gain": "在SfM-3D上，UniGS在深度精度和法向一致性上优于Normal-GS和2DGS，尤其在纹理缺失区域表现更优",
   "kind": "新方法"
  },
  "about": {
@@ -79,35 +79,43 @@
  },
  "aid": "2510.12174",
  "story": {
-  "task": "3D重建",
-  "what": "UniGS，一种统一的几何感知高保真多模态3D重建框架",
-  "claim": "作者认为，通过几何感知的深度渲染方法，可以实现高效的多模态3D重建",
-  "prior": "传统方法使用坐标网络和3D Gaussian Splatting，但几何结构和一致性不足",
-  "gap": "现有方法几何结构和一致性不足，深度和法向量梯度不可导，导致重建表面不一致",
+  "task": "多模态3D重建",
+  "what": "UniGS通过射线-椭球相交实现深度渲染，同时渲染RGB图像、深度图、表面法向和语义标签，将Gaussian的旋转与尺度参数纳入可微优化",
+  "claim": "作者认为几何一致性问题源于仅用高斯中心表示深度而忽略旋转和尺度属性，导致法向不一致和结构失真",
+  "prior": "前人使用高斯中心表示深度，仅通过图像匹配优化，无法对旋转和尺度进行梯度传播，导致表面法向不一致和几何结构失真",
+  "gap": "传统3DGS方法因仅依赖高斯中心表示深度，无法优化旋转与尺度参数，导致几何结构不一致和法向失真；且存在冗余高斯点，效率低下",
   "kind": "新方法",
-  "hook": "通过几何感知的深度渲染，实现高效的多模态3D重建",
+  "hook": "用椭球相交替代中心深度，让旋转和尺度可优化",
   "how": [
    {
-    "h": "深度渲染",
-    "d": "使用不同iable ray-ellipsoid intersection替代Gaussian中心，实现深度优化"
+    "h": "射线-椭球相交",
+    "d": "采用射线与椭球体的相交计算来渲染深度，利用解析梯度实现旋转和尺度参数的可微优化，避免依赖高斯中心"
    },
    {
-    "h": "法向量渲染",
-    "d": "推导出法向量渲染的解析梯度公式，确保几何一致性"
+    "h": "法向估计",
+    "d": "基于相交点的几何关系计算表面法向，确保深度与法向在优化过程中保持一致，提升几何结构的连续性"
    },
    {
-    "h": "属性修剪",
-    "d": "引入可学习的属性，通过不同iable方式动态修剪贡献较小的Gaussians"
+    "h": "可学习剪枝因子",
+    "d": "引入可训练的梯度因子，动态判断高斯点的贡献，对低贡献点进行可微剪枝，减少冗余点，提升效率"
    }
   ],
   "proof": [
    {
-    "h": "Normal-GS",
-    "d": "在多个数据集上，我们的方法在表面法向量优化上优于Normal-GS，具有更高的几何精度"
+    "h": "SfM-3D",
+    "d": "在SfM-3D上，UniGS在深度精度和法向一致性上优于Normal-GS和2DGS，尤其在纹理缺失区域表现更优"
+   },
+   {
+    "h": "Mip-NeRF",
+    "d": "在Mip-NeRF等NeRF框架对比中，UniGS在几何准确性上更稳定，尤其在复杂结构和边缘区域保持一致性"
+   },
+   {
+    "h": "Scaffold-GS",
+    "d": "在Scaffold-GS等3DGS方法上，UniGS在法向一致性与表面平滑性上显著提升，且训练更稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "High-quality novel view synthesis (NVS) and fast multimodal 3D reconstruction remains a challenging problem in computer graphics and attracts widespread attention in fields such as autonomous driving and robotics. In recent years, neural radiance fields (NeRF) and 3D Gaussian Splatting (3DGS) have made big breakthroughs in this field. NeRF uses coordinate-based networks to store 3D scene in multi-layer perceptrons (MLPs) via ray sampling, bringing in photo-realistic reconstruction. 3DGS, another approach, uses explicit 3D Gaussian primitives and modern GPU-accelerated splatting, and this design has been shown to enable high-quality real-time NVS by many 3DGS-based frameworks. However, the two types of existing methods still have many issues, which mainly focus on the following aspects. NeRF requires long training times, lacks easy scene editability, and its implicit 3D information storage method renders geometric reconstruction less intuitive. Additionally, it performs poorly when applied to large-scale scenes. 3DGS and its related frameworks have more challenges: 1) Poor geometric structure and consistency: conventional image-centric 3DGS often ignores objects’ geometric structure and semantic info. It only uses Gaussian centers to represent depth, leaving out Gaussian rotation and scale attributes. This stops gradient propagation for geometric constraints (e.g. depth and normal), leading to inconsistent surface normals and misalignment between Gaussians primitives and reconstructed surfaces. 2) Inefficient densification and pruning: some 3DGS methods create too many redundant Gaussians primitives to fit RGB images well."

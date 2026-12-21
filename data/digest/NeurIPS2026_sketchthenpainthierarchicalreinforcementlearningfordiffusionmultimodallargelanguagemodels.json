@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像生成",
-  "core": "HT-GRPO方法，通过Sketch-Then-Paint训练方案优化dMLLMs",
-  "gain": "在MMaDA上，HT-GRPO提高了整体评分从0.56到0.83，显著优于其他方法",
+  "task": "图像生成中的分层强化学习",
+  "core": "HT-GRPO通过Sketch-Then-Paint三阶段训练方案，将生成过程分为全局、结构和细节优化阶段，并采用提示条件估计器避免未来token污染，使结构token更新更聚焦",
+  "gain": "在MMaDA上整体得分从0.56提升至0.83，显著优于MaskGRPO（0.80）和TraceGRPO（0.79）",
   "kind": "新方法"
  },
  "about": {
@@ -91,39 +91,47 @@
  },
  "aid": "2605.16842",
  "story": {
-  "task": "图像生成",
-  "what": "HT-GRPO方法，通过Sketch-Then-Paint训练方案优化dMLLMs",
-  "claim": "作者认为dMLLMs的生成过程具有内在的层次结构，应直接整合到强化学习策略中",
-  "prior": "现有方法通常忽略dMLLMs的层次结构，仅关注图像级奖励",
-  "gap": "现有方法无法准确计算不同阶段的权重，且忽视了结构和细节生成阶段的差异",
+  "task": "图像生成中的分层强化学习",
+  "what": "HT-GRPO通过Sketch-Then-Paint三阶段训练方案，将生成过程分为全局、结构和细节优化阶段，并采用提示条件估计器避免未来token污染，使结构token更新更聚焦",
+  "claim": "作者认为dMLLM生成过程的层级结构中，早期token定义全局布局、后期token负责局部细节，统一的图像级奖励忽略了不同阶段token的差异性",
+  "prior": "现有方法采用随机遮蔽（如Ma et al. 2025a；Zhao et al. 2025）或统一图像奖励，未区分生成阶段，导致结构信息丢失",
+  "gap": "前人方法因忽略生成过程的层级性，将所有token视为同等重要，导致结构token更新不足，无法有效捕捉全局布局与局部细节的协同关系",
   "kind": "新方法",
-  "hook": "通过层次结构优化dMLLMs的图像生成",
+  "hook": "早期token决定全局，细节不改结构",
   "how": [
    {
-    "h": "Sketch",
-    "d": "将训练过程分为全局、结构和细化三个阶段"
+    "h": "全局阶段",
+    "d": "在生成初期，仅解码关键结构token，构建图像的宏观布局，避免细节干扰"
    },
    {
-    "h": "Paint",
-    "d": "使用提示条件下的估计器防止未来令牌污染"
+    "h": "结构阶段",
+    "d": "在结构稳定后，解码中层结构token，强化物体轮廓与空间关系的准确性"
    },
    {
-    "h": "Credit Assignment",
-    "d": "设计层次信用分配机制，优先分配结构令牌"
+    "h": "细化阶段",
+    "d": "在结构确定后，逐步解码细节token，优化纹理、边缘等局部特征，提升视觉真实感"
+   },
+   {
+    "h": "层级信用分配",
+    "d": "为早期结构token分配更高权重，确保其在策略更新中被优先强化，防止细节过度覆盖全局结构"
    }
   ],
   "proof": [
    {
     "h": "GenEval",
-    "d": "在MMaDA上，HT-GRPO提高了整体评分从0.56到0.83，显著优于其他方法"
+    "d": "在MMaDA上整体得分从0.56提升至0.83，显著优于MaskGRPO（0.80）和TraceGRPO（0.79），说明结构token更新更有效"
    },
    {
     "h": "DPG",
-    "d": "在Lumina-DiMOO上，HT-GRPO提高了整体评分从0.83到0.92，优于其他方法"
+    "d": "在Lumina-DiMOO上整体得分从0.83提升至0.92，超越MaskGRPO（0.88）和TraceGRPO（0.87），验证层级结构对生成质量的提升作用"
+   },
+   {
+    "h": "MMaDA",
+    "d": "HT-GRPO在MMaDA上表现优于TraceGRPO（75.81 vs 74.37），表明结构token的优先更新有效避免了细节干扰"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advancements in text-to-image (T2I) generation, driven by powerful diffusion models Cai et al. (2025); Qin et al. (2025); Wu et al. (2025); Team et al. (2025) and autoregressive (AR) models Wang et al. (2024); Cui et al. (2025); Xin et al. (2025c); Liu et al. (2026a), have achieved significant breakthroughs. This success is largely built upon the scaling of computational resources, model parameters, and training data. Alongside these efforts, the integration of reinforcement learning (RL) Liu et al. (2025); Xue et al. (2025); Geng et al. (2025); Yuan et al. (2025) has also become an essential component. By effectively aligning generation outputs with human preferences (e.g., prompt adherence, aesthetic), RL significantly improves the performance of T2I models. More recently, Diffusion Multi-Modal Large Language Models (dMLLMs) Yang et al. (2025b); Xin et al. (2025b); Shi et al. (2026); Bie et al. (2026); Li et al. (2025); You et al. (2026) have emerged as a significant architectural evolution. By performing parallel iterative denoising over discrete tokens, dMLLMs offer a novel approach to visual generation. This architectural shift naturally requires researchers to design RL strategies specifically tailored for dMLLMs. The generation process of dMLLMs is inherently hierarchical: tokens decoded early shape global layout under high uncertainty, while tokens decoded late refine local details under low uncertainty.",

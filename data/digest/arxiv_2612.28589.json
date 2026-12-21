@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "人形 soccer技能学习",
-  "core": "ReSoccer 通过人类参与的递归改进循环来学习通用的人形足球技能的方法",
-  "gain": "在5.1、16.2和10.1 GPU小时内完成，踢球成功率98.1%，传球成功率98.0%，拦截成功率84.8%",
-  "kind": "分析研究"
+  "task": "人形机器人足球技能学习",
+  "core": "ReSoccer 方法通过人类参与的递归优化循环，在无需动作捕捉数据的情况下，利用历史版本的rollout数据和LLM编码代理设计新技能版本，将技能扩展到全初始条件范围",
+  "gain": "在5.1、16.2和10.1 GPU小时内，分别实现对球的+-80度踢球（98.1%成功）、全向控球（98.0%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose a human-in-the-loop recursive improvement loop built on parallel offline-to-online Q-learning that needs no motion-capture dataset and can converge in a few GPU hours."
@@ -62,39 +62,47 @@
  },
  "aid": "2612.28589",
  "story": {
-  "task": "人形 soccer技能学习",
-  "what": "ReSoccer 通过人类参与的递归改进循环来学习通用的人形足球技能的方法",
-  "claim": "作者认为通过人类参与的递归改进可以高效地学习和扩展人形足球技能",
-  "prior": "通常通过人工捕捉运动数据构建运动先验，或者逐个技能训练然后组合，扩展到所有初始条件通常需要手动和昂贵的工作",
-  "gap": "前人方法需要大量手动设计和训练，且每次改进都需要重新构建适应新知识的机制",
-  "kind": "分析研究",
-  "hook": "无需人工捕捉数据，递归改进可快速学习和扩展人形足球技能",
+  "task": "人形机器人足球技能学习",
+  "what": "ReSoccer 方法通过人类参与的递归优化循环，在无需动作捕捉数据的情况下，利用历史版本的rollout数据和LLM编码代理设计新技能版本，将技能扩展到全初始条件范围",
+  "claim": "作者认为技能扩展中的知识重用成本本应由求解器承担，而非每次重新构建任务机制",
+  "prior": "前人通常基于动作捕捉数据或单独训练的技能，在PPO框架下进行任务和奖励设计，每次技能扩展需重新构建机制，训练成本高达158-192 GPU小时",
+  "gap": "前人做法中每次迭代都从头开始训练，丢失了历史版本的rollout数据，导致知识无法复用；ReSoccer通过继承历史数据实现了知识连续传递，显著降低了训练成本",
+  "kind": "新方法",
+  "hook": "知识复用才是关键，不是从头训练",
   "how": [
    {
-    "h": "版本设计",
-    "d": "基于上一个版本的评估统计、训练曲线和反馈，由LLM编码者提出下一个改进方案"
+    "h": "初始化版本",
+    "d": "每个版本从零权重开始，继承一个步行策略、专家脚本和所有前期版本的rollout数据，作为训练数据输入"
    },
    {
-    "h": "版本训练",
-    "d": "使用所有先前版本和任何先验策略的收集数据进行训练，重新收集环境中的数据"
+    "h": "LLM设计新版本",
+    "d": "LLM编码代理根据前一版本的评估结果、训练曲线、确定性rollout反馈和经验库，提出新的任务分布、奖励函数或随机化策略"
    },
    {
-    "h": "版本继承",
-    "d": "继承先前版本的策略和数据，作为新版本的环境中的数据"
+    "h": "人类反馈机制",
+    "d": "在部分版本上，人类对LLM设计的方案进行评审，双方同意后才采纳变更，记录所有提案及其结果，确保设计过程可控"
+   },
+   {
+    "h": "在线训练与评估",
+    "d": "新版本在真实或仿真环境中进行在线训练，评估其在不同初始条件下的表现，成功后成为父版本，进入下一轮迭代"
    }
   ],
   "proof": [
    {
-    "h": "K1 Booster",
-    "d": "在5.1、16.2和10.1 GPU小时内完成，踢球成功率98.1%，传球成功率98.0%，拦截成功率84.8%"
+    "h": "Booster K1",
+    "d": "在5.1、16.2和10.1 GPU小时内，分别实现对球的+-80度踢球（98.1%成功）、全向控球（98.0%，77.3%含方向变化）和停止滚动球（84.8%）"
    },
    {
-    "h": "PPO",
-    "d": "在新机器人和新技能上，相同最终设计失败，需要44-57%更少的GPU小时"
+    "h": "Unitree G1",
+    "d": "在相同初始策略下，ReSoccer方案以44-57%更少GPU小时达到90%踢球成功率，优于PPO方法"
+   },
+   {
+    "h": "新机器人新技能",
+    "d": "无任何人类反馈时，仅通过阅读经验库的代理即可在新机器人和新任务上以更少GPU小时完成训练"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A humanoid that plays soccer has to make and control contact with a ball while it balances, wherever the ball starts. Learned soccer skills now transfer to real humanoids, each trained with PPO on top of a prior built beforehand: a motion-capture dataset or its latent space, adversarial motion priors, staged curricula, or separately trained skills. Widening a skill to its full range of initial conditions takes many redesigns of task, reward and randomization, and published systems report about 192 GPU hours or 158 hours of distributed training.",

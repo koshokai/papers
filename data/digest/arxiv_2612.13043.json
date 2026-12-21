@@ -71,39 +71,43 @@
   "cap_zh": "RayMem的概述。(a) 每个补丁都存储其来源时间，该时间是其相机发出的射线，而不存储深度信息。(b) 如果某个相机内的记录看起来相同，并且其潜在表示在δ范围内一致，则会丢弃新的补丁。(c) 在第14秒时的真实读取：进入目标视图的记录按方向放置到四个过去的相机中。(d) DiT从[M;X]到[缓存;M;X]进行关注。"
  },
  "gist": {
-  "task": "视频世界模型记忆",
-  "core": "RayMem，一种深度无关的记忆方法，用于视频世界模型",
-  "gain": "在等长度生成视频的回访轨迹上，RayMem的重访一致性最高，PSNR提高1.1dB，超过2D记忆和3D记忆",
+  "task": "视频世界模型记忆机制",
+  "core": "RayMem以射线-像素记录为单位，将每个像素块通过其观测射线地址存储，重复内容通过射线与潜变量一致合并，避免存储冗余",
+  "gain": "在相同生成长度的回访轨迹上，RayMem的回访PSNR比2D记忆高1.1 dB，比3D记忆高2.6 dB",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.13043",
  "story": {
-  "task": "视频世界模型记忆",
-  "what": "RayMem，一种深度无关的记忆方法，用于视频世界模型",
-  "claim": "作者认为RayMem解决了视频世界模型中记忆增长的问题",
-  "prior": "2D和3D记忆通过合并地址来处理重复内容，但RayMem通过精确的射线地址来避免深度估计误差",
-  "gap": "前人记忆方法在处理重复内容时需要合并地址，导致存储空间增加，而RayMem通过精确的射线地址避免了这一问题",
+  "task": "视频世界模型记忆机制",
+  "what": "RayMem以射线-像素记录为单位，将每个像素块通过其观测射线地址存储，重复内容通过射线与潜变量一致合并，避免存储冗余",
+  "claim": "作者认为，记忆增长的根本原因在于对深度估计的依赖，而非内容冗余本身，真正的关键在于地址的几何精确性",
+  "prior": "2D记忆以整帧相机位姿为地址，合并时丢失差异内容；3D记忆以深度估计的3D点为地址，但深度估计误差被写入记忆，导致错误累积",
+  "gap": "前人方法因依赖深度估计或整帧地址，导致存储爆炸或内容失真，无法在保持几何精确性的同时有效控制冗余存储",
   "kind": "新方法",
-  "hook": "深度无关的记忆",
+  "hook": "无深度估计，射线精确对齐",
   "how": [
    {
-    "h": "写入",
-    "d": "新观察与存储记录的射线几乎重合且内容一致时合并"
+    "h": "写入阶段",
+    "d": "每帧的像素块被编码为射线-像素记录，当新观测的射线与已有记录射线接近且潜变量一致时，将新观测合并到已有记录中，重复内容不新增存储"
    },
    {
-    "h": "读取",
-    "d": "读取进入目标相机视场的记录"
+    "h": "读取阶段",
+    "d": "在生成新帧前，检索所有射线进入目标相机视锥的记录，作为上下文输入，确保内容基于真实几何关系而非估计值"
    }
   ],
   "proof": [
    {
     "h": "Wan2.1-1.3B",
-    "d": "在等长度生成视频的回访轨迹上，RayMem的重访一致性最高，PSNR提高1.1dB，超过2D记忆和3D记忆"
+    "d": "在相同生成长度的回访轨迹上，RayMem的回访PSNR比2D记忆高1.1 dB，比3D记忆高2.6 dB，证明其在内容一致性上显著优于传统方法"
+   },
+   {
+    "h": "Matrix-Game 3.5",
+    "d": "在LPIPS和PSNR指标上，RayMem分别优于Matrix-Game 3.5 8.7和13.6点，说明其在避免深度估计误差方面更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video world models simulate how an environment responds to actions by generating the frames an agent would observe, and are promising as game engines and simulators for embodied agents. To generate unbounded videos, most denoise one short block at a time, conditioned on the commanded camera and a window of recent context. This window, however, bounds what the model remembers: a place revisited after it has left the window is regenerated rather than recalled. A persistent world therefore requires a memory of content beyond the window.",

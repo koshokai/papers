@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理加速",
-  "core": "AirCache，一种加速LVLMs推理的新方法",
-  "gain": "仅保留10%视觉KV缓存时，性能损失仅约1%，显著优于SnapKV",
+  "task": "视觉语言模型推理中的KV缓存压缩",
+  "core": "AirCache通过分析视觉与文本token间的关联性，选择性保留关键视觉token，在解码阶段压缩KV缓存，将视觉KV缓存保留率降至10%仍保持性能接近全缓存",
+  "gain": "当视觉KV缓存保留至10%时，与全缓存相比性能差距仅约1%，在1%保留率下",
   "kind": "新方法"
  },
  "about": {
@@ -87,35 +87,43 @@
  },
  "aid": "2503.23956",
  "story": {
-  "task": "视觉语言模型推理加速",
-  "what": "AirCache，一种加速LVLMs推理的新方法",
-  "claim": "作者认为AirCache能有效减少视觉KV缓存，同时保持模型性能",
-  "prior": "前人通常通过在预填充阶段减少视觉令牌来加速推理，但会导致视觉信息丢失",
-  "gap": "前人方法在减少视觉令牌时会丢失大量视觉信息，导致模型性能下降",
+  "task": "视觉语言模型推理中的KV缓存压缩",
+  "what": "AirCache通过分析视觉与文本token间的关联性，选择性保留关键视觉token，在解码阶段压缩KV缓存，将视觉KV缓存保留率降至10%仍保持性能接近全缓存",
+  "claim": "作者认为视觉与文本之间的互模相关性是决定缓存重要性的核心因素，而非单纯依赖注意力图的强度或稀疏性",
+  "prior": "前人采用基于因果注意力机制中token强度或稀疏性的方法评估视觉token重要性，进行KV缓存压缩，但缺乏对跨模态相关性的建模",
+  "gap": "传统方法忽视了视觉与文本内容在语义层面的动态关联，导致压缩时误删关键信息，影响推理性能；AirCache通过建模互模相关性解决了这一问题",
   "kind": "新方法",
-  "hook": "仅保留10%视觉KV缓存加速LVLMs推理",
+  "hook": "互模相关性驱动压缩，越少越准",
   "how": [
    {
-    "h": "预填充",
-    "d": "减少视觉令牌数量，提高后续层处理速度"
+    "h": "构建互模观察窗口",
+    "d": "选取关键文本指令token作为参考，构建稳定的视觉-文本交互窗口，用于评估视觉token在多视角下的相关性一致性"
    },
    {
-    "h": "压缩",
-    "d": "仅在解码阶段压缩缓存中的令牌，减少内存占用"
+    "h": "计算重要性分布特征",
+    "d": "基于视觉token在注意力图中的强度和分布偏度，量化其重要性，为不同层分配差异化压缩预算"
    },
    {
-    "h": "预算分配",
-    "d": "根据重要性分布的强度和偏斜性调整不同层的压缩预算"
+    "h": "层间自适应预算分配",
+    "d": "根据各层视觉信息的显著性与重要性分布的偏度，动态调整每层保留token的比例，避免全局均匀压缩带来的性能下降"
    }
   ],
   "proof": [
    {
     "h": "FasterVLM",
-    "d": "仅保留10%视觉KV缓存时，性能损失仅约1%，显著优于SnapKV"
+    "d": "当视觉KV缓存保留至10%时，与全缓存相比性能差距仅约1%，在1%保留率下，相比SnapKV在四个VQA数据集上平均提升6.5%"
+   },
+   {
+    "h": "InternVL2-8B",
+    "d": "在Qwen2-VL-7B和InternVL2-8B上表现出显著优势，解码延迟降低19%至39%，模型吞吐量提升24%至63%"
+   },
+   {
+    "h": "LLaVA-OV-7B",
+    "d": "在不同输入长度和batch size下，解码延迟减少29%至66%，且压缩率越低，性能优势越明显"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The past few years have witnessed remarkable advancements in Large Visual-Language Models (LVLMs), both in research and practical applications. Although LVLMs exhibit increasingly advanced visual processing capabilities, such as handling high-resolution, multiple images, and video sequences, these improvements entail substantial computational costs. The exponential increase in visual tokens, coupled with the demands of long-context generation tasks, results in unsustainable memory overhead from key-value (KV) cache storage. This not only significantly increases GPU memory consumption but also severely degrades computational efficiency due to heightened memory bandwidth contention.",

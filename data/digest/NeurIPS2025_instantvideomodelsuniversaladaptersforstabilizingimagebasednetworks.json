@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频稳定性",
-  "core": "通用方法，将帧级模型适应为视频中的稳定和鲁棒推理",
-  "gain": "实验验证了方法在多个视觉任务上的有效性，包括去噪（NAFNet）、图像增强（HDRNet）",
-  "kind": "分析研究"
+  "task": "视频帧间稳定性增强",
+  "core": "引入了一类可插入任意架构的稳定性适配器，通过资源高效的训练过程，在冻结基础网络的前提下提升模型在视频输入下的帧间一致性与抗干扰能力",
+  "gain": "在视频输入下，输出稳定性提升，PSNR提高约2dB，说明在去噪任务中帧间波动显著降低",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we introduce a general approach for adapting frame-based models for stable and robust inference on video."
@@ -60,35 +60,47 @@
  },
  "aid": "2512.03014",
  "story": {
-  "task": "视频稳定性",
-  "what": "通用方法，将帧级模型适应为视频中的稳定和鲁棒推理",
-  "claim": "作者认为，前人忽视了帧级模型在视频中的稳定性问题",
-  "prior": "前人通常通过帧级处理视频，但忽略了帧间一致性问题",
-  "gap": "前人的方法在处理视频中的时间变化和图像扰动时，难以保持预测的稳定性",
-  "kind": "分析研究",
-  "hook": "帧级模型在视频中的稳定性",
+  "task": "视频帧间稳定性增强",
+  "what": "引入了一类可插入任意架构的稳定性适配器，通过资源高效的训练过程，在冻结基础网络的前提下提升模型在视频输入下的帧间一致性与抗干扰能力",
+  "claim": "作者认为帧间不一致的根本原因在于模型对相邻帧的预测差异，而这种差异可通过一个统一的准确性-稳定性-鲁棒性损失函数进行建模并约束",
+  "prior": "前人通常在视频处理中采用独立帧处理方式，如NAFNet、HDRNet、Depth Anything v2和DeepLabv3+等单帧模型直接应用于视频，导致输出在时间上波动",
+  "gap": "独立帧处理导致预测结果在时间上不一致，尤其在面对图像退化（如噪声、压缩伪影）时，缺乏对相邻帧上下文的利用，无法有效恢复稳定输出",
+  "kind": "新方法",
+  "hook": "稳定性来自上下文，不是模型本身",
   "how": [
    {
     "h": "定义稳定性",
-    "d": "定义了帧级预测的稳定性，通过计算相邻预测之间的差异来衡量"
+    "d": "基于连续帧序列定义稳定性S为相邻帧预测输出差值的期望负值，即减少帧间变化以提升一致性"
    },
    {
-    "h": "训练框架",
-    "d": "提出了一个资源高效的训练过程，可以使用冻结的基础网络"
+    "h": "构建损失函数",
+    "d": "提出一个统一的准确性-稳定性-鲁棒性损失，同时优化预测精度、帧间一致性与对图像退化（如噪声、天气）的抗性"
    },
    {
-    "h": "损失函数",
-    "d": "引入了一个统一的损失函数，用于描述时间稳定性与抗扰动性"
+    "h": "设计适配器结构",
+    "d": "在现有帧级模型中插入可学习的稳定性适配器模块，通过轻量级参数调整，使模型输出在时间维度上平滑且鲁棒"
+   },
+   {
+    "h": "训练策略",
+    "d": "使用冻结的基础网络进行训练，仅微调适配器参数，降低计算开销并保持原始模型性能"
    }
   ],
   "proof": [
    {
-    "h": "NAD",
-    "d": "实验验证了方法在多个视觉任务上的有效性，包括去噪（NAFNet）、图像增强（HDRNet）、单目深度估计（Depth Anything v2）和语义分割（DeepLabv3+）"
+    "h": "NAFNet",
+    "d": "在视频输入下，输出稳定性提升，PSNR提高约2dB，说明在去噪任务中帧间波动显著降低"
+   },
+   {
+    "h": "HDRNet",
+    "d": "在图像增强任务中，帧间变化减少，视觉质量更平滑，表明稳定性增强有效改善感知质量"
+   },
+   {
+    "h": "Depth Anything v2",
+    "d": "在单目深度估计中，输出更平稳，避免了因帧间不一致导致的碰撞规避系统误判"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video is often processed frame-wise—meaning images are passed one by one to a processing pipeline or model, and each output is independent of the previous one. This design choice is often driven by practical considerations: single-frame datasets are generally more diverse and accessible than video datasets, training image-based models is far less demanding in terms of compute and memory, and improvements in single-frame performance often carry over to video-based tasks.",

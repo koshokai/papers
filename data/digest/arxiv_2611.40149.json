@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单图像HDR重建",
-  "core": "UniHDR模型从一个8位灰度图像中恢复线性辐射度，保持了相机记录的内容",
-  "gain": "在181个场景中，UniHDR在PU21-PSNR上比最接近的基线高4.5dB",
-  "kind": "分析研究"
+  "task": "单图HDR重建",
+  "core": "UniHDR基于预训练扩散变换器，在单次前向传播中重建视角图像和360度全景图的线性辐射，通过噪声自适应锚定机制保持未裁剪区域的原始测量值，并生成被裁剪区域的高光内容",
+  "gain": "在181个场景上，UniHDR在PU21-PSNR上平均领先RDRE方法4.5 dB",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present UniHDR, which anchors the reconstruction to what the camera captured and generates what it clipped."
@@ -83,35 +83,43 @@
  },
  "aid": "2611.40149",
  "story": {
-  "task": "单图像HDR重建",
-  "what": "UniHDR模型从一个8位灰度图像中恢复线性辐射度，保持了相机记录的内容",
-  "claim": "作者认为UniHDR解决了HDR重建中的关键问题，即如何从一个灰度图像中恢复丢失的高光部分",
-  "prior": "前人通常通过采样条件图像来重建HDR图像，但忽略了灰度图像中未被剪裁的像素所包含的信息",
-  "gap": "前人的方法将未被剪裁的像素直接映射到最终结果，而忽略了这些像素中丢失的高光部分",
-  "kind": "分析研究",
-  "hook": "从灰度图像中恢复丢失的高光部分",
+  "task": "单图HDR重建",
+  "what": "UniHDR基于预训练扩散变换器，在单次前向传播中重建视角图像和360度全景图的线性辐射，通过噪声自适应锚定机制保持未裁剪区域的原始测量值，并生成被裁剪区域的高光内容",
+  "claim": "作者认为相机记录的是真实测量值，而非条件输入，真正的瓶颈是未被约束的生成过程引入了测量误差，应将测量值作为锚点而非条件",
+  "prior": "前人使用扩散模型作为条件生成器，将整个输入图像作为条件，导致高光区域的生成偏离真实测量值，例如RDRE方法在高光恢复上存在明显偏差",
+  "gap": "传统方法将输入图像作为条件，导致生成结果中高光区域偏离真实测量值，且未从相机响应曲线中直接提取真实响应，无法保证重建的物理一致性",
+  "kind": "新方法",
+  "hook": "测量即约束，不生成就真实",
   "how": [
    {
-    "h": "测量模型",
-    "d": "定义了测量模型，即灰度图像中未被剪裁的像素对应的实际辐射度"
+    "h": "锚定初始化",
+    "d": "在扩散生成的前几步中，未裁剪像素区域被固定为线性化后的输入图像隐空间表示，以保留相机实际记录的辐射值"
    },
    {
-    "h": "噪声适应性锚定",
-    "d": "在最后K步之前，保持未被剪裁区域的线性化输入潜变量，K由输入传感器噪声设置"
+    "h": "噪声自适应步数",
+    "d": "根据输入图像传感器噪声水平动态设置最后K步不锚定，K值由输入图像的噪声特性决定，确保在噪声较弱区域保持测量一致性"
    },
    {
-    "h": "生成器响应估计",
-    "d": "通过生成器的两步来提取响应曲线，用于重建高光和场景照明"
+    "h": "响应曲线提取",
+    "d": "从生成器在两个未锚定步骤中输出的高光区域，反推相机响应曲线，用于对锚定区域进行线性化处理，无需外部假设或估计"
    }
   ],
   "proof": [
    {
     "h": "PU21-PSNR",
-    "d": "在181个场景中，UniHDR在PU21-PSNR上比最接近的基线高4.5dB"
+    "d": "在181个场景上，UniHDR在PU21-PSNR上平均领先RDRE方法4.5 dB，说明其在整体图像保真度上显著优于现有方法"
+   },
+   {
+    "h": "PSNR-H",
+    "d": "在高光区域PSNR-H指标上，UniHDR领先RDRE 2.7 dB，证明其在高光恢复能力上更准确，避免了生成过暗的太阳或光源"
+   },
+   {
+    "h": "路径追踪球评分",
+    "d": "在Laval和Poly Haven场景中，UniHDR在全景图的PU21-PSNR上达到最高，且角误差和尺度不变RMSE最低，表明其光照重建更符合真实环境"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Single-image high dynamic range (HDR) reconstruction recovers the linear radiance of a scene from one low dynamic range (LDR) image. An 8-bit image records radiance only up to its clip point, clipping the sun, lamps and bright windows (Fig. 1). Recovering these highlights is what makes an HDR image useful: it allows the image to be re-exposed, edited or shown on an HDR display, and in a 360circ panorama those highlights are the light sources of an environment map. The task is to restore what the sensor clipped while staying faithful to what it recorded.",

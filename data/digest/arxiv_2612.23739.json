@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频检索",
-  "core": "REEL训练嵌入模型以增强局部和顺序相似性，同时保持全局相似性接近原始模型",
-  "gain": "VC-ANet和VC-YC2上分别提高17.1和19.2个百分点",
-  "kind": "分析研究"
+  "task": "视频检索中的事件顺序与局部内容匹配",
+  "core": "REEL 训练多模态大语言模型嵌入器，增强局部相似性和事件顺序相似性，同时保持全局相似性分布与原模型一致，并通过轻量级自适应融合机制结合三种相似性",
+  "gain": "在 VideoComp 上，REEL 在 VC-ANet 和 VC-YC2 上分别提升事件顺序判别能力 19.2% 和 ",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose REEL (REtrieval with Event order and Local content), which trains the embedder to strengthen local similarity, sharpen order similarity with negative queries that reorder the same events, and keep the distribution of global similarity close to that of the original embedder."
@@ -67,39 +67,47 @@
  ],
  "aid": "2612.23739",
  "story": {
-  "task": "视频检索",
-  "what": "REEL训练嵌入模型以增强局部和顺序相似性，同时保持全局相似性接近原始模型",
-  "claim": "作者认为局部和顺序相似性互补全局相似性，但单一相似性无法满足所有查询",
-  "prior": "现有工作通过目标监督和多尺度匹配解决事件顺序和局部相关性，但仅针对一种情况",
-  "gap": "全局相似性在训练过程中容易偏离原始模型的行为，缺乏对局部和顺序相似性的明确监督",
-  "kind": "分析研究",
-  "hook": "通过增强局部和顺序相似性，REEL解决了全局相似性不足的问题",
+  "task": "视频检索中的事件顺序与局部内容匹配",
+  "what": "REEL 训练多模态大语言模型嵌入器，增强局部相似性和事件顺序相似性，同时保持全局相似性分布与原模型一致，并通过轻量级自适应融合机制结合三种相似性",
+  "claim": "作者认为全局相似性无法有效区分事件顺序和捕捉局部相关性，而局部与顺序相似性可互补，且原模型因缺乏显式监督导致这两类能力薄弱",
+  "prior": "前人通过目标监督处理事件顺序，或通过多尺度匹配处理局部相关性；也有工作利用隐藏状态进行细粒度匹配，但独立选择最相似视频片段，忽略内容发生顺序",
+  "gap": "现有方法仅针对事件顺序或局部相关性中的一类进行优化，无法同时处理两者；原模型因仅依赖全局相似性训练，导致局部内容匹配和事件顺序判别能力缺失",
+  "kind": "新方法",
+  "hook": "全局相似性失效，局部与顺序才关键",
   "how": [
    {
-    "h": "局部增强",
-    "d": "训练嵌入模型以增强局部相似性"
+    "h": "增强局部相似性",
+    "d": "在检索任务中引入查询和视频片段的隐藏状态表示，通过对比学习提升局部内容匹配的准确性"
    },
    {
-    "h": "顺序强化",
-    "d": "通过负查询重新排列相同事件来强化顺序相似性"
+    "h": "强化顺序相似性",
+    "d": "使用重新排列相同事件的负查询，训练模型对事件顺序变化的敏感性，从而增强顺序判别能力"
    },
    {
-    "h": "分布保持",
-    "d": "通过正则化保持全局相似性接近原始模型"
+    "h": "保持全局分布",
+    "d": "在训练过程中加入正则项，约束全局相似性分布与原始嵌入器一致，防止检索行为发生偏移"
+   },
+   {
+    "h": "自适应融合",
+    "d": "根据查询类型和候选视频特征，动态调整局部、顺序和全局相似性的权重，实现灵活融合"
    }
   ],
   "proof": [
    {
     "h": "VideoComp",
-    "d": "VC-ANet和VC-YC2上分别提高17.1和19.2个百分点"
+    "d": "在 VideoComp 上，REEL 在 VC-ANet 和 VC-YC2 上分别提升事件顺序判别能力 19.2% 和 17.1%，表明其显著增强事件顺序识别能力"
    },
    {
-    "h": "CoM2 mIoU",
-    "d": "在MovieStory101上提高10.7个百分点"
+    "h": "CoM2",
+    "d": "在 CoM2 下游任务中，REEL 提升 mIoU 10.7，说明其在局部内容相关性检索中表现更优，能更好定位视频中的关键时刻"
+   },
+   {
+    "h": "CiA",
+    "d": "在 CiA 数据集上，REEL 在 WeMM-2B 和 WeMM-9B 模型上分别达到 78.9 和 81.9 mAP，优于 TARA-7B 的 70.5"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video retrieval connects natural-language requests to relevant visual evidence, from short clips to moments within long movies. A query may specify event order or describe only local content, rendering it partially relevant to a video. In Fig. 1a, a query about a man paddleboarding and then talking to the camera specifies the order of events. Swapping the two events in the query changes the requested sequence while preserving the event content and keeping the video unchanged. Ignoring event order can make a video appear relevant even when its events unfold in the wrong sequence. In Fig. 1b, a query about a person sitting in a wheelchair describes less than 10% of a video. Ignoring partial relevance can cause a retriever to miss a relevant video when only a brief moment matches the query, leaving that evidence unavailable to downstream video RAG.",

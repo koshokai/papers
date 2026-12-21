@@ -79,47 +79,51 @@
   "cap_zh": "图示概览。面板字母与III节中的部分相对应。稀疏SLAM（A）、密集深度（B）以及适用于开放词汇编码的一般化主干（C）产生可查询的体素图（D），其分数扩散到一个特征门控体素图（右）。通过提议和验证跨阶段信息交换：附着对应关系（橙色箭头）校正深度尺度，而排序门控重访（E）更新姿态图。"
  },
  "gist": {
-  "task": "3D密集语义映射",
-  "core": "无需训练的系统SAGE-Map，用于开放词汇的大规模3D语义映射",
-  "gain": "超过RayFronts和最强的场景优化方法（LESV），在19类和200类词汇上分别提高3和18分",
-  "kind": "分析研究"
+  "task": "开放词汇密集三维语义映射",
+  "core": "SAGE-Map通过语义-几何提案验证机制，在解耦的几何与语义阶段之间实现信息交换，利用视觉语言特征融合语义体素图，同时修正深度尺度并验证闭环几何",
+  "gain": "在ScanNet上，SAGE-Map在19类和200类词汇下分别超越RayFronts和LESV方法",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.17922",
  "story": {
-  "task": "3D密集语义映射",
-  "what": "无需训练的系统SAGE-Map，用于开放词汇的大规模3D语义映射",
-  "claim": "作者认为SAGE-Map通过信息交换解决了几何和语义的分离问题",
-  "prior": "前人通常通过紧密耦合几何和语义来实现3D密集映射，或者保持它们的分离，限制了信息的交换",
-  "gap": "前人的做法在几何估计中容易受到语义线索的忽视，特别是在几何测量不可靠时，如雪或重复的植被",
-  "kind": "分析研究",
-  "hook": "无需训练的开放词汇3D语义映射系统",
+  "task": "开放词汇密集三维语义映射",
+  "what": "SAGE-Map通过语义-几何提案验证机制，在解耦的几何与语义阶段之间实现信息交换，利用视觉语言特征融合语义体素图，同时修正深度尺度并验证闭环几何",
+  "claim": "作者认为几何与语义的解耦并非信息孤岛，关键瓶颈在于缺乏双向反馈机制，语义信息可有效反向指导几何修正，尤其在位姿漂移下提升深度准确性",
+  "prior": "现有方法要么紧密耦合语义与几何，牺牲几何精度和长序列可扩展性；要么完全解耦，仅单向从几何到语义传递信息，导致几何估计在退化场景中失效",
+  "gap": "前人方法因缺乏双向信息交互，几何估计在位姿漂移或重复纹理场景中难以修正，语义信息无法反向提升几何精度，限制了整体映射鲁棒性",
+  "kind": "新方法",
+  "hook": "语义反向修正几何，漂移中更稳",
   "how": [
    {
-    "h": "几何前端",
-    "d": "使用OpenVINS进行视觉-惯性里程计，通过IMU和校准的立体基线保持局部尺度的准确性"
+    "h": "生成语义对应",
+    "d": "基于位姿与深度先验生成像素对应关系，通过语义相似性过滤，用于深度尺度校正，缓解因位姿漂移导致的深度失真"
    },
    {
-    "h": "语义前端",
-    "d": "引入提案-验证机制，通过语义相似性过滤像素对应关系，用于深度校正"
+    "h": "提出重访候选",
+    "d": "基于语义相似性排序，提出潜在重访点，用于闭环几何验证，提升关键帧匹配的准确性与鲁棒性"
    },
    {
-    "h": "闭环验证",
-    "d": "通过语义相似性排名提出回访，用于几何验证"
+    "h": "融合语义特征",
+    "d": "将分段池化与像素级特征融合后进行体素融合，并添加轻量级后处理，保留区域一致性与细粒度物体边界"
    }
   ],
   "proof": [
    {
     "h": "Replica",
-    "d": "ComplIoU提高，优于使用RayFronts和RADSeg密集特征构建的地图"
+    "d": "在Replica数据集上，SAGE-Map在ComplIoU上优于RayFronts和RADSeg的密集特征构建方法，表明语义-几何交互提升了语义映射质量"
    },
    {
     "h": "ScanNet",
-    "d": "超过RayFronts和最强的场景优化方法（LESV），在19类和200类词汇上分别提高3和18分"
+    "d": "在ScanNet上，SAGE-Map在19类和200类词汇下分别超越RayFronts和LESV方法，且在200类词汇下领先EmbodiedSplat达18点"
+   },
+   {
+    "h": "Query-time Diffusion",
+    "d": "查询时扩散处理降低分割噪声，使语义图更清晰，并使RayFronts和RADSeg特征的IoU分别提升2.1和0.9，验证语义后处理对几何验证的正向作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A large-scale 3D semantic map can enable a robot to find “a place to sit” or navigate to “a parked car” (Fig.). Such capabilities require accurate metric geometry to locate and reach objects over long trajectories, together with generalizable semantics to understand open-ended queries. This can be achieved by augmenting 3D reconstructions with vision–language features, which align images with text for open-vocabulary semantics without task-specific training.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D reconstruction",
-  "core": "FlashVGGT通过压缩描述符注意力机制，解决了全自注意力的计算瓶颈",
-  "gain": "",
+  "task": "3D重建",
+  "core": "FlashVGGT将每帧的空间信息压缩为一组描述符令牌，通过图像令牌与描述符集之间的交叉注意力实现全局建模，将全自注意力替换为高效计算的交叉注意力",
+  "gain": "在RealEstate10K上与VGGT性能接近，优于FastVGGT，说明在稀疏视图下保持了高重建精度且更高效",
   "kind": "新方法"
  },
  "about": {
@@ -75,39 +75,43 @@
  },
  "aid": "2512.01540",
  "story": {
-  "task": "3D reconstruction",
-  "what": "FlashVGGT通过压缩描述符注意力机制，解决了全自注意力的计算瓶颈",
-  "claim": "作者认为FlashVGGT通过压缩描述符注意力显著提高了3D重建的效率",
-  "prior": "VGGT使用全自注意力块进行全局和帧级注意力",
-  "gap": "VGGT的全自注意力导致计算复杂度高，且在长序列上难以扩展",
+  "task": "3D重建",
+  "what": "FlashVGGT将每帧的空间信息压缩为一组描述符令牌，通过图像令牌与描述符集之间的交叉注意力实现全局建模，将全自注意力替换为高效计算的交叉注意力",
+  "claim": "作者认为全自注意力在全局建模中是冗余的，大部分注意力权重接近零，实际计算中仅需少量关键描述符即可承载全局上下文",
+  "prior": "前人如VGGT使用全自注意力对所有图像令牌进行全局建模，通过交替注意力块融合帧内和全局上下文，实现高保真3D重建",
+  "gap": "全自注意力导致二次复杂度，计算开销随序列长度平方增长，难以扩展到长序列；且全局注意力权重稀疏，大量计算用于无关令牌对",
   "kind": "新方法",
-  "hook": "压缩描述符注意力显著提高3D重建效率",
+  "hook": "全局注意力是冗余的，关键信息在描述符中",
   "how": [
    {
-    "h": "编码",
-    "d": "使用VGGT的编码阶段"
+    "h": "生成描述符",
+    "d": "从每帧图像中提取关键空间特征，通过轻量级编码器压缩为一组紧凑的描述符令牌，保留帧间关键几何关系"
    },
    {
-    "h": "压缩描述符",
-    "d": "将每个帧的局部信息压缩成紧凑的描述符集"
+    "h": "交叉注意力",
+    "d": "在全局注意力阶段，使用所有图像令牌对描述符集进行交叉注意力计算，替代全自注意力，显著降低计算复杂度"
    },
    {
-    "h": "计算注意力",
-    "d": "通过全集图像令牌与描述符集之间的交叉注意力计算全局注意力"
+    "h": "递归分块推理",
+    "d": "对长序列采用分块递归机制，复用前一区块缓存的描述符，在新块中共享信息，支持在线推理并提升效率"
    }
   ],
   "proof": [
    {
     "h": "RealEstate10K",
-    "d": "性能与VGGT相当，优于FastVGGT"
+    "d": "在RealEstate10K上与VGGT性能接近，优于FastVGGT，说明在稀疏视图下保持了高重建精度且更高效"
    },
    {
     "h": "CO3Dv2",
-    "d": "显著优于其他高效方法，接近原始VGGT"
+    "d": "在CO3Dv2上显著优于FastVGGT和CUT3R，与原始VGGT仅相差微小，证明在密集重建中保持了竞争力"
+   },
+   {
+    "h": "长序列重建",
+    "d": "在超过3000张图像的长序列中仍能稳定运行，验证了方法在扩展性上的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing 3D geometry from multi-view images is a fundamental problem in computer vision. Traditional pipelines such as Structure-from-Motion (SfM) and Multi-View Stereo (MVS) have dominated this task for decades. These methods rely on per-scene, iterative optimization pipelines that include feature detection, matching, triangulation, and bundle adjustment. While often accurate, these pipelines are computationally intensive and fragile, requiring extensive processing and careful tuning for each scene, especially under challenging conditions.",

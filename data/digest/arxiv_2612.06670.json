@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "眼球注视估计",
-  "core": "FOCUS 方法无需目标校准即可估计多视角视频中的眼球注视",
-  "gain": "在AVA-256上，FOCUS比目标校准的EEM方法降低了1.07°，提高了91个子样本",
-  "kind": "分析研究"
+  "task": "多视角注视估计",
+  "core": "FOCUS方法利用多视角图像中的虹膜关键点进行三角化，得到每个眼睛的光学轴，并通过与已知3D锚点的软匹配，拟合出个体的光学到视觉轴偏移，再结合预训练模型进行噪声修正，将无校准的原始数据转化为精确的3D注视点",
+  "gain": "在AVA-256数据集上，FOCUS将原始光学光线误差降低，平均角误差从9.72°降至8.70°",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present FOCUS, a multi-view gaze estimation method that needs no target-based calibration of the recorded subject, which makes it possible to annotate such corpora with gaze after capture."
@@ -74,39 +74,47 @@
  ],
  "aid": "2612.06670",
  "story": {
-  "task": "眼球注视估计",
-  "what": "FOCUS 方法无需目标校准即可估计多视角视频中的眼球注视",
-  "claim": "作者认为FOCUS 方法能够从未标注的多视角视频中自动标注眼球注视",
-  "prior": "传统方法需要目标校准来估计眼球注视",
-  "gap": "缺乏眼球注视标签使得传统方法无法训练和微调",
-  "kind": "分析研究",
-  "hook": "无需目标校准的多视角视频自动标注眼球注视",
+  "task": "多视角注视估计",
+  "what": "FOCUS方法利用多视角图像中的虹膜关键点进行三角化，得到每个眼睛的光学轴，并通过与已知3D锚点的软匹配，拟合出个体的光学到视觉轴偏移，再结合预训练模型进行噪声修正，将无校准的原始数据转化为精确的3D注视点",
+  "claim": "作者认为，虹膜检测得到的光学轴已足够接近真实视线方向，无需依赖目标校准即可通过稳定注视行为与已知3D点的关联来推断个体的视觉方向",
+  "prior": "前人通常需要在拍摄后对被试进行目标校准，通过让被试注视已知点来获取注视标签，例如EEM方法依赖目标校准获取精确注视方向",
+  "gap": "传统方法依赖目标校准，无法复用已有的多视角无标注数据；而虹膜检测虽可提供光学轴，但其与真实视线存在偏差，且缺乏对个体偏移的建模",
+  "kind": "新方法",
+  "hook": "无校准也能做精准注视估计",
   "how": [
    {
-    "h": "三角化",
-    "d": "从瞳孔关键点三角化得到眼睛的测量位置和光学轴"
+    "h": "三角化虹膜点",
+    "d": "从多视角图像中检测虹膜边界，利用相机标定信息对多个视角下的虹膜关键点进行三角化，得到每个眼睛的3D位置和光学轴方向"
    },
    {
-    "h": "估计光学轴",
-    "d": "使用瞳孔关键点估计眼睛的光学轴"
+    "h": "寻找稳定注视运行",
+    "d": "在连续帧中识别出持续时间较长、方向稳定的注视行为，作为潜在的注视候选序列，用于后续与锚点的匹配"
    },
    {
-    "h": "寻找稳定注视",
-    "d": "识别出稳定的注视序列"
+    "h": "拟合偏移参数",
+    "d": "将稳定注视行为与已知3D锚点（如相机中心或校准表面点）进行软匹配，拟合出每个被试的光学轴到视觉轴的偏移角度kappa"
    },
    {
-    "h": "拟合偏移",
-    "d": "使用已知的锚点拟合每个注视的光学轴与视觉轴之间的偏移"
+    "h": "学习修正模型",
+    "d": "基于VR头显的注视数据预训练一个模型，再在36个AVA-256被试上微调，用于对原始三角化光线进行精细化修正，尤其在高注视偏心度下效果更显著"
    }
   ],
   "proof": [
    {
     "h": "AVA-256",
-    "d": "在AVA-256上，FOCUS比目标校准的EEM方法降低了1.07°，提高了91个子样本"
+    "d": "在AVA-256数据集上，FOCUS将原始光学光线误差降低，平均角误差从9.72°降至8.70°，在126个被试中提升124个，显著优于其他基线方法"
+   },
+   {
+    "h": "GazeEval",
+    "d": "在GazeEval数据集上，FOCUS的平均角误差为4.99°，低于GaT–Gaze360的6.64°，表明其在真实场景下具有更优的估计精度"
+   },
+   {
+    "h": "ETH-XGaze",
+    "d": "在ETH-XGaze数据集上，FOCUS的平均角误差比GaT–Gaze360低约1.2°，说明其在动态场景中也具备更强的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Where a person looks reveals what they attend to. Gaze indicates which object a reach is directed toward, which participant a listener is following, and when a speaker is approaching a turn transition. It also drives computational systems directly, from audio- and gaze-conditioned avatar animation to the eye models that make synthesized faces convincing.",

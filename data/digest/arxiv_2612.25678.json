@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "胸部CT报告生成",
-  "core": "小模型设计，用于生成胸部CT报告",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "胸CT报告生成",
+  "core": "一个由小语言模型驱动的系统通过交叉注意力读取细调的3D CT编码器，将图像特征输入语言模型，生成结构化报告",
+  "gain": "在RadMatch基准上，四个小模型（0.1B–0.6B）的显著错误率（sER）与NV-Reason-CT相当",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose a compute-first design in which a small LM reads a fine-tuned 3D CT encoder through cross-attention, trained by supervised fine-tuning and then reinforcement learning (RL) with group relative policy optimization (GRPO)."
@@ -53,35 +53,47 @@
  "limits": [],
  "aid": "2612.25678",
  "story": {
-  "task": "胸部CT报告生成",
-  "what": "小模型设计，用于生成胸部CT报告",
-  "claim": "作者认为小模型也能生成高质量的胸部CT报告",
-  "prior": "使用大型语言模型（如4.2B参数模型NV-Reason-CT）来生成胸部CT报告",
-  "gap": "大型模型在处理胸部CT报告时需要大量的计算资源和时间",
-  "kind": "分析研究",
-  "hook": "小模型也能生成高质量的胸部CT报告",
+  "task": "胸CT报告生成",
+  "what": "一个由小语言模型驱动的系统通过交叉注意力读取细调的3D CT编码器，将图像特征输入语言模型，生成结构化报告",
+  "claim": "作者认为，语言模型的规模并非决定报告质量的关键因素，图像信息的高效编码与语言生成的解耦才是提升效率的核心",
+  "prior": "前人通常将全部图像token直接输入大语言模型序列中，如NV-Reason-CT使用4.2B参数模型处理13824个图像token，耗时97%计算资源",
+  "gap": "大语言模型在处理图像时消耗了绝大部分计算资源，而报告输出仅需约300个token，这种计算浪费导致训练成本高且效率低",
+  "kind": "新方法",
+  "hook": "小模型也能生成高质量报告",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用3D CT编码器进行预训练"
+    "h": "编码输入",
+    "d": "使用SPECTRE 3D CT编码器对原始CT扫描进行特征提取，输出图像语义表示，作为后续语言模型的输入"
    },
    {
-    "h": "微调",
-    "d": "对3D CT编码器进行微调"
+    "h": "交叉注意力",
+    "d": "小语言模型通过交叉注意力机制读取编码器输出的特征图，而非直接处理图像token，实现图像与语言的解耦"
+   },
+   {
+    "h": "监督微调",
+    "d": "在标注报告数据上进行监督微调，使语言模型学习如何根据图像特征生成符合临床规范的报告"
    },
    {
     "h": "强化学习",
-    "d": "使用GRPO进行强化学习"
+    "d": "采用组相对策略优化（GRPO）进行强化学习，优化报告中关键发现的准确性和临床相关性"
    }
   ],
   "proof": [
    {
     "h": "RadMatch",
-    "d": "在RadMatch上测试，所有模型的sER显著降低，CRG得分更高"
+    "d": "在RadMatch基准上，四个小模型（0.1B–0.6B）的显著错误率（sER）与NV-Reason-CT相当，但假阳性发现减少三分之一到一半，说明报告更保守、更少误报"
+   },
+   {
+    "h": "CRG",
+    "d": "所有模型在CRG指标上得分更高，表明其对罕见发现的识别能力更强，报告整体更符合临床实际需求"
+   },
+   {
+    "h": "训练效率",
+    "d": "训练所需GPU小时减少4%到8%，推理速度提升2到12倍，证明该方法在计算成本和速度上显著优于传统方案"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Like general vision-language models, chest CT report generators have grown around ever larger language models (LMs), today of 3B to 70B parameters (Section 2). Most feed the image tokens into the LM sequence, so the LM spends most of its compute on the image before it writes the report. In NV-Reason-CT, a state-of-the-art system with public weights, reading its 13,824 image tokens takes 97% of the compute of its 4.2B LM (Appendix G), and training took 128 H100 GPUs. Yet the output is a structured report of about 300 tokens, which demands clinical precision and fluent report language."

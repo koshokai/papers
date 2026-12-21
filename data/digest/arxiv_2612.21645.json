@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉搜索",
-  "core": "RTP将视觉搜索任务分为两阶段，先召回候选区域，再修剪冗余区域",
-  "gain": "RTP在V*上达到95.3%的准确率，相比HiDe提高12.0个百分点",
-  "kind": "分析研究"
+  "task": "高分辨率图像中的细粒度推理",
+  "core": "RTP方法先通过隐藏状态辅助回忆生成候选区域，再独立评估每个裁剪区域并选择最小集合进行最终解码，将区域发现与裁剪选择解耦",
+  "gain": "在V*数据集上，RTP在所有九种主干模型-基准组合中均优于HiDe，平均提升2.02个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "Fine-grained reasoning in high-resolution images requires multimodal large language models (MLLMs) to locate small, question-relevant regions without overwhelming the final decoder."
@@ -54,35 +54,39 @@
  "limits": [],
  "aid": "2612.21645",
  "story": {
-  "task": "视觉搜索",
-  "what": "RTP将视觉搜索任务分为两阶段，先召回候选区域，再修剪冗余区域",
-  "claim": "作者认为，通过分离候选区域召回和用于回答的候选区域选择，可以解决高分辨率图像中的视觉干扰问题",
-  "prior": "前人通常使用视觉搜索方法来定位候选区域，但没有明确提到如何处理冗余或无关的候选区域",
-  "gap": "前人方法在候选区域召回后，通过固定证据选择候选区域，导致冗余或无关的候选区域干扰最终答案",
-  "kind": "分析研究",
-  "hook": "分离召回和选择候选区域，避免冗余干扰",
+  "task": "高分辨率图像中的细粒度推理",
+  "what": "RTP方法先通过隐藏状态辅助回忆生成候选区域，再独立评估每个裁剪区域并选择最小集合进行最终解码，将区域发现与裁剪选择解耦",
+  "claim": "作者认为视觉搜索中区域召回与裁剪选择之间存在本质矛盾：过度召回会引入冗余内容干扰解码，而过度限制则会遗漏关键证据",
+  "prior": "前人使用统一阈值同时控制候选区域发现和裁剪选择，例如HiDe方法通过固定阈值直接决定区域和输入内容",
+  "gap": "统一阈值控制下，召回更广会带来冗余视觉内容，干扰最终解码，导致准确率下降，从而形成‘召回-干扰悖论’",
+  "kind": "新方法",
+  "hook": "召回越多，干扰越大",
   "how": [
    {
-    "h": "HSAR",
-    "d": "使用角色条件化注意力和多层隐藏状态相似性来召回遗漏的区域"
+    "h": "隐藏状态辅助回忆",
+    "d": "结合角色条件化注意力与多层隐藏状态相似性，从图像中恢复被注意力机制遗漏的、与问题角色相关的候选区域"
    },
    {
-    "h": "PSP",
-    "d": "对每个候选区域进行独立评分，选择满足联合证据标准的最小子集"
+    "h": "后验充分剪枝",
+    "d": "对每个裁剪区域独立评分，基于有限见证模型选择满足联合证据条件的最小裁剪子集，确保关键信息保留且冗余内容被剔除"
    }
   ],
   "proof": [
    {
     "h": "V*",
-    "d": "RTP在V*上达到95.3%的准确率，相比HiDe提高12.0个百分点"
+    "d": "在V*数据集上，RTP在所有九种主干模型-基准组合中均优于HiDe，平均提升2.02个百分点，其中Qwen3-VL-8B达到95.3%准确率，比HiDe高3.7个百分点"
    },
    {
-    "h": "HR-Bench-4K",
-    "d": "RTP在HR-Bench-4K上达到82.8%的准确率，相比HiDe提高5.6个百分点"
+    "h": "HR-Bench",
+    "d": "在HR-Bench-4K和8K上，RTP分别达到82.8%和81.5%准确率，较基线提升5.6和8.9个百分点，表明剪枝有效恢复了答案准确性"
+   },
+   {
+    "h": "ZoomBench",
+    "d": "对HiDe裁剪结果应用PSP剪枝后，InternVL3在ZoomBench上准确率提升至64.4%，说明剪枝能有效去除干扰内容"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "High-resolution questions are often decided by a small object, a subtle attribute, or a relation between distant entities. Multimodal large language models (MLLMs) can struggle to represent such evidence at a usable scale (Guo et al. 2025; Zhang et al. 2026; Luo et al. 2025). Visual-search methods therefore retrieve and enlarge promising regions (Wu and Xie 2024; Zhang et al. 2025a; Li et al. 2025; Shen et al. 2025). When one threshold determines both the candidate regions and the crops used for answering, finding more evidence also changes the answerer’s input.",

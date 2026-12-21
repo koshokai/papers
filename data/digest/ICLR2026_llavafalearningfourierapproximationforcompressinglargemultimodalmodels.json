@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "多模态模型压缩",
-  "core": "新的框架LLaVA-FA，用于通过傅里叶逼近构建高效的多模态模型",
-  "gain": "在仅使用5M训练样本的情况下，2B版本的平均得分达到60.8%",
+  "core": "LLaVA-FA将多模态模型权重在频域进行联合低秩分解与量化，利用傅里叶变换的去相关性和共轭对称性，实现更紧凑且准确的权重表示",
+  "gain": "2B变体在MMBench上平均得分60.8%，优于MoE-LLaVA-2B（55.3%）和Mini-Gemini-2B（",
   "kind": "新方法"
  },
  "about": {
@@ -84,34 +84,46 @@
  "aid": "2602.00135",
  "story": {
   "task": "多模态模型压缩",
-  "what": "新的框架LLaVA-FA，用于通过傅里叶逼近构建高效的多模态模型",
-  "claim": "作者认为，通过联合低秩分解和量化可以在频率域中实现更紧凑且准确的权重表示",
-  "prior": "前人通常通过低秩分解和独立的量化来压缩多模态模型权重，导致最终重构误差增加",
-  "gap": "前人的做法在处理多模态架构中的跨模态冗余时，容易产生叠加的重构误差",
+  "what": "LLaVA-FA将多模态模型权重在频域进行联合低秩分解与量化，利用傅里叶变换的去相关性和共轭对称性，实现更紧凑且准确的权重表示",
+  "claim": "作者认为多模态模型权重中的跨模态冗余本质上是低秩结构，而传统方法将低秩分解与量化独立处理，导致量化噪声在重建中被放大",
+  "prior": "前人如LoRA、LoRD、ASVD、FWSVD、LASER、LQER和ZeroQuant-V2采用独立的低秩分解与量化，未考虑量化噪声对低秩选择的影响",
+  "gap": "独立处理低秩分解和量化会使最终重建误差累积，尤其在存在跨模态冗余的多模态架构中，导致压缩效果不佳",
   "kind": "新方法",
-  "hook": "通过联合低秩分解和量化，实现高效的多模态模型压缩",
+  "hook": "频域联合压缩，精度不降反升",
   "how": [
    {
-    "h": "低秩分解",
-    "d": "将权重矩阵分解为低秩部分和量化部分"
+    "h": "傅里叶编码",
+    "d": "对视觉和文本输入分别通过傅里叶变换编码，将原始权重矩阵转换到频域，利用频域的去相关性降低冗余"
    },
    {
-    "h": "傅里叶逼近",
-    "d": "利用傅里叶变换的去相关性和共轭对称性，实现更紧凑和准确的权重表示"
+    "h": "低秩+量化分解",
+    "d": "在频域中将权重矩阵分解为低秩部分与量化后的残差部分，结合复数矩阵特性进行联合优化"
    },
    {
-    "h": "PolarQuant",
-    "d": "针对复矩阵设计的极坐标量化方法，消除大规模校准数据的需求"
+    "h": "PolarQuant量化",
+    "d": "采用极坐标量化，分别对幅度和相位进行离散化，提升复杂矩阵的量化精度和稳定性"
+   },
+   {
+    "h": "可选对角校准",
+    "d": "引入对角校准方案，用行/列均值近似全赫尔米特矩阵，避免依赖大规模校准数据进行压缩"
    }
   ],
   "proof": [
    {
+    "h": "MMBench",
+    "d": "2B变体在MMBench上平均得分60.8%，优于MoE-LLaVA-2B（55.3%）和Mini-Gemini-2B（57.1%），证明压缩后模型在理解能力上仍保持竞争力"
+   },
+   {
     "h": "SPHINX-Tiny",
-    "d": "在仅使用5M训练样本的情况下，2B版本的平均得分达到60.8%，超过MoE-LLaVA-2B的5.5%和Mini-Gemini-2B的3.7%"
+    "d": "1B变体在SPHINX-Tiny上得分49.4%，与SPHINX-Tiny（49.2%）相当，但训练样本仅5M，说明模型在参数量大幅减少下仍具表现力"
+   },
+   {
+    "h": "推理开销",
+    "d": "DFT/IDFT和PolarQuant操作的延迟贡献不超过TTFT的3.2%，表明额外计算开销可忽略，压缩收益远超成本"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In the past few years, large multimodal models (LMMs) have shown its extraordinary performance on multiple down-stream tasks, such as zero-shot classification, image-text retrival and multimodal dialogue generation. Despite their substantial applications, LMMs are computationally expensive, which limits their broader usage. For instance, the training of LLaVA 70B models necessitates a total of over 800 GPU hours, as calculated based on NVIDIA A100 GPUs. The substantial computational costs of LMMs present ongoing challenges. Aside from training, the inference of LMMs requires significant electricity consumption, which raises concerns about environmentally friendly AI. In light of this, developing efficient LMMs to reduce the memory and computational requirements is becoming crucial to ensure their broad accessibility.",

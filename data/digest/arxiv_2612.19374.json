@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "世界模型中的表示学习",
-  "core": "新的方法来改进世界模型中的表示学习，使其更符合任务空间中的距离",
-  "gain": "在TwoRoom环境中，重塑方法提高了规划成功率从27%提高到88%",
+  "task": "世界模型潜空间几何重塑",
+  "core": "通过任务距离监督重塑潜空间几何，使潜空间距离与任务空间最优路径距离对齐，从而提升规划性能",
+  "gain": "在TwoRoom中，加入任务距离监督后，规划成功率从11%提升至88%，时间顺序约束下提升至90%",
   "kind": "分析研究"
  },
  "about": {
@@ -70,39 +70,43 @@
  ],
  "aid": "2612.19374",
  "story": {
-  "task": "世界模型中的表示学习",
-  "what": "新的方法来改进世界模型中的表示学习，使其更符合任务空间中的距离",
-  "claim": "作者认为，世界模型中的表示学习需要特别的监督来确保表示的几何结构与任务空间中的距离一致",
-  "prior": "前人通常仅评估表示学习的短期预测准确性，而忽略了表示的几何结构",
-  "gap": "前人的表示学习方法未能确保表示在任务空间中的距离与实际路径成本一致",
+  "task": "世界模型潜空间几何重塑",
+  "what": "通过任务距离监督重塑潜空间几何，使潜空间距离与任务空间最优路径距离对齐，从而提升规划性能",
+  "claim": "作者认为潜空间距离与任务空间最优路径距离不一致是规划失败的根本原因，而非表示学习不足",
+  "prior": "前人通过一阶预测准确率训练世界模型，仅用欧氏距离评估规划性能，未对潜空间几何的合理性进行显式监督",
+  "gap": "潜空间距离未能反映任务空间中的最优路径距离，导致规划时候选路径排序错误，尤其在存在障碍物的场景中表现明显",
   "kind": "分析研究",
-  "hook": "重塑世界模型中的表示几何以提高规划成功率",
+  "hook": "潜空间距离失真才是规划失败根源",
   "how": [
    {
-    "h": "重塑几何",
-    "d": "通过优化目标成本来重塑表示的几何结构"
+    "h": "引入任务距离监督",
+    "d": "利用最优路径成本作为监督信号，调整潜空间中状态间的距离，使潜空间距离与任务空间最优路径距离保持一致"
    },
    {
-    "h": "时间顺序",
-    "d": "在记录的轨迹中按时间顺序应用重塑方法"
+    "h": "加入时间顺序约束",
+    "d": "在记录的轨迹中按时间顺序对潜空间状态进行排序，确保动态演化过程的连贯性，增强几何结构的合理性"
    },
    {
-    "h": "视觉训练",
-    "d": "通过视觉训练来评估表示的充分性"
+    "h": "评估表示充分性",
+    "d": "通过恢复任务相关状态变量（如智能体位置）来判断表示是否足够，作为是否需要进一步几何重塑的早期指标"
    }
   ],
   "proof": [
    {
     "h": "TwoRoom",
-    "d": "在TwoRoom环境中，重塑方法提高了规划成功率从27%提高到88%"
+    "d": "在TwoRoom中，加入任务距离监督后，规划成功率从11%提升至88%，时间顺序约束下提升至90%，远高于基础目标函数的27%"
    },
    {
-    "h": "推力基准",
-    "d": "在推力基准上，重塑方法提高了规划成功率从27%提高到37%"
+    "h": "TwoRoom-epoch-2",
+    "d": "训练两轮后，表示已通过充分性测试，但规划成功率仅11%，说明几何重塑是性能提升的关键"
+   },
+   {
+    "h": "PushT",
+    "d": "在PushT上未观察到性能提升，表明该方法在特定环境中的有效性存在局限"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Latent world models encode high-dimensional visual observations into compact representations and predict how these representations evolve under actions. When planning with these models, candidate action sequences are rolled out using the learned dynamics and ranked using the Euclidean distance between the predicted terminal latent state and an encoded goal. The latent representation therefore serves two roles: it provides a compressed state for the dynamics model, and its geometry is used to compare imagined outcomes. Because the planning objective can be changed at deployment time, such models can produce new behaviors without training a new policy for each task, which makes them promising for many applications.",

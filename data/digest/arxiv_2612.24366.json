@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型压缩",
-  "core": "HotSwap-VLM 方法通过动态遮罩技术，保留冷视觉令牌并重新评估其重要性，以减少LLM推理计算",
-  "gain": "在1%预算下，HotSwap-VLM比所有基线高出29.2倍，且在0.5%预算下仍优于所有基线",
+  "task": "视频大语言模型计算预算下的动态视觉令牌重",
+  "core": "HotSwap-VLM构建预LLM阶段的视觉令牌池，并在LLM内部通过动态掩码机制，将冷令牌保留为可重激活的热令牌，根据层间注意力重新评估其重要性，从而在减少计算量的同时维持高准确率",
+  "gain": "在1%计算预算下，HotSwap-VLM保持87.6%的密集模型准确率，优于最佳基线的81.6%",
   "kind": "新方法"
  },
  "about": {
@@ -70,39 +70,47 @@
  },
  "aid": "2612.24366",
  "story": {
-  "task": "视觉语言模型压缩",
-  "what": "HotSwap-VLM 方法通过动态遮罩技术，保留冷视觉令牌并重新评估其重要性，以减少LLM推理计算",
-  "claim": "作者认为，通过动态遮罩，可以在不显著降低准确率的情况下减少计算",
-  "prior": "现有方法要么在预LLM阶段永久删除低注意力视觉令牌，要么在LLM内部使用文本到图像注意力估计令牌的重要性",
-  "gap": "现有方法要么丢弃与问题无关的视觉冗余，要么在浅层解码器中使用文本到图像注意力进行不准确的令牌选择",
+  "task": "视频大语言模型计算预算下的动态视觉令牌重",
+  "what": "HotSwap-VLM构建预LLM阶段的视觉令牌池，并在LLM内部通过动态掩码机制，将冷令牌保留为可重激活的热令牌，根据层间注意力重新评估其重要性，从而在减少计算量的同时维持高准确率",
+  "claim": "作者认为，视觉令牌的重要性应随解码层动态变化，而非在预处理阶段静态判断或在早期层不可逆地移除",
+  "prior": "预LLM方法基于视觉特征和令牌统计去除无关冗余；在LLM内部的方法依赖早期解码层的文本到图像注意力来判断令牌相关性，但存在位置偏差和敏感度不足的问题",
+  "gap": "预LLM方法忽略问题相关性，可能丢弃关键证据；在LLM内部的压缩在浅层剪枝时因注意力不敏感而误删重要信息，导致不可逆的准确率下降",
   "kind": "新方法",
-  "hook": "动态遮罩减少计算而不显著降低准确率",
+  "hook": "动态重激活，冷热切换",
   "how": [
    {
-    "h": "Full",
-    "d": "所有令牌处理以建立上下文，为选择提供基础"
+    "h": "构建预LLM池",
+    "d": "使用位置唯一性（PU）分数筛选具有时间变化性的令牌，并通过余弦相似度过滤去除冗余，形成初始视觉令牌池"
    },
    {
-    "h": "HotSwap",
-    "d": "使用文本到图像注意力分数选择热令牌进行全计算"
+    "h": "Full阶段",
+    "d": "处理所有令牌以建立上下文，为后续选择提供完整视觉信息基础"
    },
    {
-    "h": "Hold",
-    "d": "冷令牌保持可访问作为键和值，并从热令牌更新中获得轻量级更新"
+    "h": "HotSwap阶段",
+    "d": "基于文本到图像注意力分数选择热令牌进行完整计算，其余冷令牌被掩码并保留为键值对，用于后续重激活"
    },
    {
-    "h": "Drop",
-    "d": "冷令牌被删除以减少其关联的FLOPs"
+    "h": "隐藏状态估计",
+    "d": "通过热令牌状态变化推断冷令牌位置的隐藏状态，最小化因移除令牌带来的准确率损失"
    }
   ],
   "proof": [
    {
     "h": "MLVU",
-    "d": "在1%预算下，HotSwap-VLM比所有基线高出29.2倍，且在0.5%预算下仍优于所有基线"
+    "d": "在1%计算预算下，HotSwap-VLM保持87.6%的密集模型准确率，优于最佳基线的81.6%，说明在极端预算下仍能维持高精度"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "在3%预算下，HotSwap-VLM在5%预算时超越所有基线，表明其在低计算量下具备更强的准确率优势"
+   },
+   {
+    "h": "B200",
+    "d": "在0.5%预算下，HotSwap-VLM在1%预算时仍优于所有基线，证明其在极低计算预算下依然保持领先性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (Video-LLMs) support applications ranging from video content analysis to interactive visual assistance. The acceptable latency of these applications varies with the task, interaction requirements, and available computing resources. Tighter budgets demand aggressive reductions in inference computation without substantial accuracy loss. This motivates methods that maintain video understanding accuracy across a wide range of compute budgets, including severely constrained settings. Since visual tokens incur substantial prefill computation and memory overhead, several training-free methods reduce this cost through visual token compression.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像编辑",
-  "core": "StitchEdit，一种通过逐层梯度探针发现深度和编辑目标之间的兼容性结构，然后使用探针引导的训练计划选择性地微调仅在深度和编辑目标兼容的层的方法",
-  "gain": "在150个几何依赖的编辑案例上，StitchEdit在感知质量（LPIPS减少0.03）和几何准确性（DCS提高0.92",
-  "kind": "分析研究"
+  "task": "文本引导图像编辑",
+  "core": "StitchEdit通过轻量级深度去噪适配器激活扩散模型中的几何先验，再利用分层梯度探针指导训练，仅在早期层进行编辑微调，保留深度知识并避免与编辑目标冲突",
+  "gain": "在150个几何依赖编辑任务中，StitchEdit在空间变换、视角改变和遮挡操作上分别降低LPIPS 0.03",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present StitchEdit, which first activates the backbone’s geometric capability via a lightweight depth-denoising adapter, then selectively fine-tunes this adapter for editing using a probe-guided per-layer learning rate schedule that preserves depth knowledge where it helps and prunes it where it conflicts."
@@ -91,39 +91,39 @@
  },
  "aid": "2611.07922",
  "story": {
-  "task": "图像编辑",
-  "what": "StitchEdit，一种通过逐层梯度探针发现深度和编辑目标之间的兼容性结构，然后使用探针引导的训练计划选择性地微调仅在深度和编辑目标兼容的层的方法",
-  "claim": "作者认为深度和编辑目标在早期层中合作，在后期层中冲突，因此需要选择性地微调",
-  "prior": "传统方法是直接训练扩散模型以实现编辑，或者首先激活扩散模型的深度能力然后继续训练编辑",
-  "gap": "深度和编辑目标在后期层中冲突，导致模型无法保持几何一致性",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "文本引导图像编辑",
+  "what": "StitchEdit通过轻量级深度去噪适配器激活扩散模型中的几何先验，再利用分层梯度探针指导训练，仅在早期层进行编辑微调，保留深度知识并避免与编辑目标冲突",
+  "claim": "作者认为深度感知与编辑目标在模型早期层兼容、在晚期层冲突，因此不应全局微调，而应按层选择性保留几何信息",
+  "prior": "前人直接训练扩散模型进行文本引导编辑，或先激活深度能力再训练编辑，但均因编辑梯度覆盖几何知识而导致几何一致性丧失",
+  "gap": "前人方法在微调过程中导致深度先验被编辑梯度破坏，尤其在晚期层出现几何遗忘，无法实现空间一致的编辑",
+  "kind": "新方法",
+  "hook": "编辑与深度在早期兼容，晚期冲突",
   "how": [
    {
-    "h": "深度激活",
-    "d": "引入轻量级深度去噪适配器，激活扩散模型的几何能力"
+    "h": "激活深度能力",
+    "d": "引入轻量级深度去噪适配器，对扩散模型骨干网络进行微调，使其具备深度估计能力"
    },
    {
-    "h": "逐层梯度探针",
-    "d": "通过逐层梯度探针发现深度和编辑目标之间的兼容性结构"
+    "h": "分层梯度探针",
+    "d": "通过计算编辑目标与深度目标在各层的梯度差异，量化两者的兼容性，识别出早期层兼容、晚期层冲突的结构"
    },
    {
     "h": "探针引导微调",
-    "d": "使用探针引导的训练计划选择性地微调仅在深度和编辑目标兼容的层"
+    "d": "根据探针结果动态设置各层学习率，仅在早期层提升编辑性能，晚期层保持低学习率以防止几何知识丢失"
    }
   ],
   "proof": [
    {
     "h": "StitchEditBench",
-    "d": "在150个几何依赖的编辑案例上，StitchEdit在感知质量（LPIPS减少0.03）和几何准确性（DCS提高0.92）上均优于基于指令和深度初始化的基线"
+    "d": "在150个几何依赖编辑任务中，StitchEdit在空间变换、视角改变和遮挡操作上分别降低LPIPS 0.03、0.04、0.02，DCS在视角改变任务中达0.92，显著优于基线"
    },
    {
-    "h": "StitchEditBench",
-    "d": "在几何复杂度较高的编辑（如视角变换）上，StitchEdit的性能优势更加明显，LPIPS减少0.04，DCS提高0.90"
+    "h": "Nano-Banana",
+    "d": "在视角改变任务中，DSC从0.69提升至0.92，说明模型实现了全局深度场的协调变换，具备了真正的几何推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Moving an object closer should make it appear larger. Inserting furniture should respect occlusion boundaries. Changing a viewpoint should transform the entire depth field. These spatial edits are second nature to humans yet remain difficult for text-guided editing models, which manipulate 2D appearance without explicit access to scene geometry. The 3D knowledge required for such edits is already present inside modern diffusion models in latent form. Marigold and follow-up work show that a single diffusion backbone can be turned into a strong depth estimator with minimal adaptation, indicating that scene geometry is already represented internally as a byproduct of large-scale image generation. We build on this premise and ask not whether to use depth, but how to transfer the backbone’s own depth capability toward the editing task.",

@@ -62,43 +62,51 @@
   "cap_zh": "Pipeline概述。给定K，一个2D跟踪器，和一个深度模型，我们在3D中因果地跟踪点。通过世界锚定尺度优化（WASO）将提升的查询轨迹对准一致的世界框架。WASO将每帧注册到一个静态点的地图上，以读取尺度校正。世界地图由第一帧的相机定义，并填充了锚点点（蓝色）和查询点（橙色）的网格。通过PnP和RANSAC在2D轨迹和世界点之间估计相机姿态，动态异常值（红色）被丢弃。将地图深度与预测深度（绿色）进行比较，可以得到帧尺度，应用于该帧中的所有查询。"
  },
  "gist": {
-  "task": "3D点跟踪",
-  "core": "本文通过详细评估，分析了在线3D点跟踪的性能，证明深度估计是主要的误差来源",
-  "gain": "在minival上提高了6.0 AJ点，与最佳离线方法相当",
-  "kind": "分析研究"
+  "task": "在线3D点跟踪",
+  "core": "World Anchored Scale Optimization（WASO），在仅使用当前帧的视频流中，通过锚点注册与深度比值中位数重缩放，实现3D点位置的尺度一致性",
+  "gain": "WASO使提升至17.9 AJ，比原始提升3.5 AJ，说明尺度校正显著缓解了深度漂移问题",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.12897",
  "story": {
-  "task": "3D点跟踪",
-  "what": "本文通过详细评估，分析了在线3D点跟踪的性能，证明深度估计是主要的误差来源",
-  "claim": "作者认为深度估计是3D点跟踪中的主要瓶颈",
-  "prior": "前人通常使用单帧或流式深度模型来实现因果2D跟踪",
-  "gap": "前人方法在时间上累积深度尺度漂移，而单帧深度模型则独立预测深度，缺乏帧间尺度一致性",
-  "kind": "分析研究",
-  "hook": "在线3D点跟踪的成本在于深度估计",
+  "task": "在线3D点跟踪",
+  "what": "World Anchored Scale Optimization（WASO），在仅使用当前帧的视频流中，通过锚点注册与深度比值中位数重缩放，实现3D点位置的尺度一致性",
+  "claim": "作者认为在线3D点跟踪的性能瓶颈在于深度估计的帧间尺度漂移，而非2D跟踪精度",
+  "prior": "前人使用单帧或流式深度模型将2D跟踪结果提升到3D，但未解决帧间尺度不一致问题",
+  "gap": "现有在线方法因深度模型积累尺度漂移导致3D运动重建不连贯，而前人未系统分析深度误差的时序特性",
+  "kind": "新方法",
+  "hook": "深度漂移是在线3D跟踪的主因",
   "how": [
    {
-    "h": "深度估计",
-    "d": "使用单帧或流式深度模型进行2D跟踪"
+    "h": "初始化锚点",
+    "d": "在视频中选取稀疏的锚点网格，其3D位置由静态地图预先定义，作为尺度校准的参考点"
    },
    {
-    "h": "尺度优化",
-    "d": "通过PnP和RANSAC进行尺度注册"
+    "h": "因果注册",
+    "d": "对每个新帧，利用PnP与RANSAC将当前帧中锚点的预测位置与地图位置进行因果对齐，建立帧间几何关系"
    },
    {
-    "h": "尺度调整",
-    "d": "计算预测深度与地图之间的中位数对数比，用于帧间尺度调整"
+    "h": "尺度重缩放",
+    "d": "计算地图深度与预测深度的对数比值中位数，用该值对当前帧的深度预测进行全局尺度修正"
    }
   ],
   "proof": [
    {
-    "h": "TAPVid-3D",
-    "d": "在minival上提高了6.0 AJ点，与最佳离线方法相当"
+    "h": "TAPVid-3D minival",
+    "d": "WASO使提升至17.9 AJ，比原始提升3.5 AJ，说明尺度校正显著缓解了深度漂移问题"
+   },
+   {
+    "h": "Sintel",
+    "d": "在10个组合中性能提升，表明WASO对不同场景和深度模型具有泛化能力"
+   },
+   {
+    "h": "Bonn",
+    "d": "APD和OA均提升，证明尺度一致性改善了点的定位精度和遮挡判断"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robots perceive their environment through a continuous stream of visual observations, from which they must infer changes in the surrounding world to interact with it effectively. Point tracking provides a fundamental means of understanding visual motion by following points across consecutive frames. However, conventional 2D point tracking is limited to the image plane, whereas robots require 3D tracking to reason about the spatial structure and motion of their physical environment. Furthermore, robotic applications depend on causal processing of visual observations, without access to future frames. While existing 3D point trackers achieve strong results, they operate offline and require the full video, whereas current online trackers are restricted to 2D. Our goal is therefore to enable online 3D point tracking.",

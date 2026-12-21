@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "几何重建",
-  "core": "MapSplat将多视图几何预测扩展到部分遮挡表面，实现2.6D重建",
-  "gain": "在ScanNet++V2上训练，测试时在ScanNet++V2、ETH3D和TartanAirV2上实现24%的改进",
-  "kind": "分析研究"
+  "task": "2.6D几何重建",
+  "core": "MapSplat 在现有N视图几何预测器基础上添加轻量级高斯先验头，通过多视图渲染损失预测部分遮挡表面，将2.5D重建扩展为2.6D重建",
+  "gain": "在非共视像素上，相对误差降低61%（0.37 vs 0.95），tau指标提升25倍（22.5% vs 0.9%）",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce MapSplat, an approach for extending feed-forward geometry engines to predict partially-occluded surfaces, or “2.6D” reconstructions."
@@ -82,35 +82,43 @@
  },
  "aid": "2612.25145",
  "story": {
-  "task": "几何重建",
-  "what": "MapSplat将多视图几何预测扩展到部分遮挡表面，实现2.6D重建",
-  "claim": "作者认为，预测3D（高斯）原语可以学习到遮挡几何",
-  "prior": "前人通常通过多阶段管道和特征匹配优化来处理多视图几何",
-  "gap": "前人方法仅预测可见表面，无法处理遮挡几何",
-  "kind": "分析研究",
-  "hook": "仅通过改变监督信号，多视图几何预测器就能扩展到不可见表面",
+  "task": "2.6D几何重建",
+  "what": "MapSplat 在现有N视图几何预测器基础上添加轻量级高斯先验头，通过多视图渲染损失预测部分遮挡表面，将2.5D重建扩展为2.6D重建",
+  "claim": "作者认为仅改变监督信号即可使模型学习隐匿几何，无需修改网络架构或引入复杂查询机制",
+  "prior": "前人方法如MapAnything、VGGT、DepthAnything3通过单次前向传播预测可见表面，仅关注可见区域，无法建模遮挡部分",
+  "gap": "传统方法因仅监督可见表面而无法学习隐匿几何，且后训练易导致几何遗忘，本文通过渲染监督缓解此问题",
+  "kind": "新方法",
+  "hook": "监督信号改变，几何即扩展",
   "how": [
    {
-    "h": "添加高斯预测头",
-    "d": "在现有多视图几何预测器（MapAnything）上添加轻量级高斯预测头"
+    "h": "添加高斯头",
+    "d": "在MapAnything等现有几何预测器上添加轻量级高斯预测头，预测3D高斯先验，而非逐点预测深度"
    },
    {
-    "h": "深度渲染损失",
-    "d": "应用N+K深度渲染损失，通过分裂技术（泼溅）实现"
+    "h": "多视图渲染监督",
+    "d": "使用N个输入视图和K个邻近视图的渲染损失，将高斯先验渲染为深度图，并与真实深度图进行对比训练"
    },
    {
-    "h": "训练策略",
-    "d": "训练时使用N+K深度渲染损失"
+    "h": "避免架构变更",
+    "d": "不引入可学习查询或复杂结构，仅通过渲染损失信号引导模型学习遮挡区域的几何结构"
    }
   ],
   "proof": [
    {
     "h": "ScanNet++V2",
-    "d": "在ScanNet++V2上训练，测试时在ScanNet++V2、ETH3D和TartanAirV2上实现24%的改进"
+    "d": "在非共视像素上，相对误差降低61%（0.37 vs 0.95），tau指标提升25倍（22.5% vs 0.9%），说明模型显著改善了遮挡区域预测"
+   },
+   {
+    "h": "ETH3D",
+    "d": "在非共视区域深度估计中，MapSplat比基线模型表现更优，验证了渲染监督对隐匿几何的有效性"
+   },
+   {
+    "h": "TartanAirV2",
+    "d": "在共视像素上，MapSplat误差与基线相当甚至更优，表明其在可见区域也保持了高质量重建能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-view geometry has been traditionally addressed via multistage pipelines built on feature matching and bundle adjustment optimization. In recent years, it has been revolutionized through data-driven learning, via feed-forward geometry models such as VGGT, DepthAnything3 or MapAnything that predict pointmaps and cameras in a single forward pass. However, such models predict only the surfaces that are visible in their input views: they are fundamentally 2.5D, failing to produce a full 3D reconstruction that includes hidden surfaces.",

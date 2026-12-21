@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "单视图深度估计和视图合成",
-  "core": "新的框架DfD-GS，用于从单视图清晰和模糊图像对中预测3D场景的度量级深度表示",
-  "gain": "在度量相对误差和delta_1方面优于基线，但在RMSE方面更高",
-  "kind": "分析研究"
+  "task": "单视图深度估计与视图合成",
+  "core": "DfD-GS 从单张对焦与失焦图像对中预测出具有物理意义的度量尺度3D高斯场景表示，利用失焦模糊作为深度线索进行全局对齐和局部优化",
+  "gain": "",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose DfD-GS, a feed-forward framework that predicts a metric-scale 3D Gaussian scene representation from a single-view all-in-focus–defocused image pair."
@@ -167,39 +167,47 @@
  },
  "aid": "2611.26072",
  "story": {
-  "task": "单视图深度估计和视图合成",
-  "what": "新的框架DfD-GS，用于从单视图清晰和模糊图像对中预测3D场景的度量级深度表示",
-  "claim": "作者认为，通过利用模糊图像中的深度线索，可以更准确地恢复单视图中的度量级深度",
-  "prior": "前人通常依赖于从大规模数据集中学习的单目度量深度先验，这些先验提供了强的几何估计，但可能会受到尺度模糊和数据集依赖偏差的影响",
-  "gap": "前人的方法在尺度模糊图像对中难以准确恢复度量级深度，因为模糊图像对可以解释为多个尺度和深度配置",
-  "kind": "分析研究",
-  "hook": "利用模糊图像中的深度线索恢复单视图中的度量级深度",
+  "task": "单视图深度估计与视图合成",
+  "what": "DfD-GS 从单张对焦与失焦图像对中预测出具有物理意义的度量尺度3D高斯场景表示，利用失焦模糊作为深度线索进行全局对齐和局部优化",
+  "claim": "作者认为，失焦模糊作为与物理距离直接相关的度量深度线索，能有效约束单视图场景的尺度问题，而传统方法依赖的数据驱动深度先验在场景变化时易失准",
+  "prior": "前人依赖单图像学习的度量深度先验（如Depth Pro、Metric3D v2、MoGe、UniDepth v1/v2、DA3）进行深度估计，通过数据驱动方式重建场景几何",
+  "gap": "传统方法因缺乏物理可解释的尺度约束，导致在不同场景内容、物体尺度或成像条件下的深度估计不稳定，尤其在远距离或复杂结构场景中出现严重尺度偏差",
+  "kind": "新方法",
+  "hook": "失焦模糊是物理尺度线索",
   "how": [
    {
-    "h": "1",
-    "d": "从清晰和模糊图像对中估计深度差异映射"
+    "h": "估计失焦度量视差",
+    "d": "从对焦图像与失焦图像对中提取失焦强度，结合已知对焦点距离，计算出基于失焦模糊的度量视差图，该视差与真实深度物理相关"
    },
    {
-    "h": "2",
-    "d": "使用深度差异映射全局对齐和局部细化单目深度先验"
+    "h": "全局对齐深度先验",
+    "d": "使用失焦视差图对单视图深度先验进行全局对齐，消除因尺度模糊导致的几何偏移，使深度估计更接近真实物理尺度"
    },
    {
-    "h": "3",
-    "d": "预测可见和隐藏的3D高斯分布"
+    "h": "局部细化深度场",
+    "d": "基于多尺度DA3特征图和归一化视差偏移先验，通过U-Net网络预测视差偏移，结合置信图进行局部深度修正，提升细节精度"
+   },
+   {
+    "h": "生成可见与隐藏高斯",
+    "d": "在获得精确度量深度后，预测可见与隐藏的3D高斯分布，实现遮挡感知的视图合成，支持真实场景结构重建"
    }
   ],
   "proof": [
    {
     "h": "WildRGB-D",
-    "d": "在度量相对误差和delta_1方面优于基线，但在RMSE方面更高"
+    "d": "在WildRGB-D上AbsRel更低、LPIPS更小，但RMSE更高，说明在深度估计中引入了更稳定的尺度约束，尽管存在个别深度误差，整体结构更合理"
    },
    {
-    "h": "WildRGB-D",
-    "d": "在模糊设置中，f/2.8产生最强的模糊，而更大的f-numbers可能使深度估计更不可靠"
+    "h": "Booster-Middlebury",
+    "d": "在合成失焦数据集上，DfD-GS在度量深度估计和视图合成中优于单图像基线，表明其在复杂场景下具备更强的几何一致性"
+   },
+   {
+    "h": "真实场景数据集",
+    "d": "在真实数据集上能恢复主要场景结构，说明失焦模糊在真实成像条件下提供了可靠的深度线索，有效缓解了单视图重建的模糊性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Single-view 3D reconstruction and novel view synthesis aim to infer the geometry and appearance of a scene from a single viewpoint. This problem is fundamental to image-based rendering and immersive applications such as augmented reality, virtual reality, and digital twins, where only limited observations are available. Recent methods have addressed single-view novel view synthesis by lifting a monocular image into 3D scene representations, such as layered representations and 3D Gaussians. However, recovering a metrically accurate 3D scene from a single image remains ill-posed because the same image can be explained by multiple scene scales and depth configurations.",

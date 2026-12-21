@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "单目几何恢复",
-  "core": "H-MoGe模型，利用人体尺度线索提升单目几何恢复精度",
-  "gain": "人尺度异常率从41.54%降至2.27%，显著降低",
+  "core": "H-MoGe 利用人体尺度线索作为局部深度参考，通过人-场景交互模块和细节优化模块，将初始深度图修正为更符合物理尺度的精确深度图",
+  "gain": "人类尺度异常率从41.54%降至2.27%，说明H-MoGe显著提升了人体尺度的物理合理性",
   "kind": "新方法"
  },
  "about": {
@@ -72,34 +72,46 @@
  "aid": "2612.03132",
  "story": {
   "task": "单目几何恢复",
-  "what": "H-MoGe模型，利用人体尺度线索提升单目几何恢复精度",
-  "claim": "作者认为人体尺度线索能有效提升单目几何恢复的精度",
-  "prior": "前人通常通过多视角重建获取场景结构和物理尺度，但人体尺度线索常被忽略",
-  "gap": "前人方法受限于缺乏场景物理尺度的监督，人体尺度线索未被充分利用",
+  "what": "H-MoGe 利用人体尺度线索作为局部深度参考，通过人-场景交互模块和细节优化模块，将初始深度图修正为更符合物理尺度的精确深度图",
+  "claim": "作者认为场景的物理尺度缺失是单目几何恢复的核心瓶颈，而人体作为稳定存在的物理参照物，其尺度信息应被系统性地建模并用于指导深度修正",
+  "prior": "前人使用全局尺度因子（如GS）进行场景缩放，但无法保证局部深度结构的合理性，且忽略人体尺度与周围环境的几何一致性",
+  "gap": "传统方法依赖静态场景假设，难以处理含动态人体的场景，且未将人体尺度与周围环境建立结构化关联，导致深度估计在人体区域及周边出现明显尺度异常",
   "kind": "新方法",
-  "hook": "利用人体尺度线索提升单目几何恢复精度",
+  "hook": "人体尺度是场景尺度的锚点",
   "how": [
    {
-    "h": "人体尺度线索提取",
-    "d": "从现成的人体网格重建模型中提取人特定的深度线索"
+    "h": "提取人体网格",
+    "d": "从现成的人体网格恢复模型中获取个体化的人体三维结构，结合相机内参获得该人体在图像中的具体深度值，作为局部物理尺度锚点"
    },
    {
-    "h": "场景-人体交互",
-    "d": "HSI模块将人体尺度线索与周围场景关联"
+    "h": "人-场景交互",
+    "d": "通过HSI模块建立人体尺度与周围场景的几何关系，将人体深度作为约束，推断其周围区域的相对深度分布"
    },
    {
-    "h": "细节精修",
-    "d": "Detail Refinement模块更新初始深度"
+    "h": "细节优化",
+    "d": "Detail Refinement模块基于HSI输出的约束，迭代更新初始深度图，使深度值在人体附近更符合真实物理尺度"
+   },
+   {
+    "h": "一致性损失",
+    "d": "引入Human-Context Affine Coherence（HCAC）损失，确保人体与周围场景在空间变换下保持几何一致性，防止深度漂移"
    }
   ],
   "proof": [
    {
     "h": "OASIS",
-    "d": "人尺度异常率从41.54%降至2.27%，显著降低"
+    "d": "人类尺度异常率从41.54%降至2.27%，说明H-MoGe显著提升了人体尺度的物理合理性"
+   },
+   {
+    "h": "MoGe-3",
+    "d": "平均AbsRel从0.1863降至0.1308，表明在多源数据上H-MoGe在指标上优于基线方法，深度估计更准确"
+   },
+   {
+    "h": "Scene",
+    "d": "场景级AbsRel从0.1855降至0.1307，优于GS方法，说明在非人体区域也实现了更可靠的深度恢复"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recovering metric 3D geometry from a single image requires estimating both scene structure and its physical scale. Recent monocular depth and point-map models recover increasingly detailed geometry across diverse images. Despite this progress, estimating the physical scale of a scene remains difficult, as many scenes lack explicit metric references. People, commonly found in everyday scenes, offer a relatively stable physical reference through their body size and can serve as metric anchors for monocular geometry.",

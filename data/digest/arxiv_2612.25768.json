@@ -8,8 +8,8 @@
  "at": "2026-12-17",
  "gist": {
   "task": "多传感器融合",
-  "core": "Prune to Fuse (P2F)方法，解决多传感器融合问题",
-  "gain": "在RGB-热和RGB-深度数据集上验证了P2F，提高了平均准确率2.66分，优于最佳位置对齐融合基线",
+  "core": "将多传感器融合问题转化为token剪枝问题，通过全局竞争选择关键token，在共享预算下保留模态特异性证据并抑制冗余信息",
+  "gain": "在相同token预算下，P2F比最强的逐位置融合基线提升1.45–2.66点",
   "kind": "新方法"
  },
  "about": {
@@ -72,38 +72,46 @@
  "aid": "2612.25768",
  "story": {
   "task": "多传感器融合",
-  "what": "Prune to Fuse (P2F)方法，解决多传感器融合问题",
-  "claim": "作者认为多传感器融合可以看作一个令牌修剪问题",
-  "prior": "现有方法通常将两个模态的令牌在每个位置融合成一个单一表示",
-  "gap": "固定分配导致模态特定证据被稀释，且在两个传感器都提供信息的位置浪费令牌",
+  "what": "将多传感器融合问题转化为token剪枝问题，通过全局竞争选择关键token，在共享预算下保留模态特异性证据并抑制冗余信息",
+  "claim": "作者认为多传感器融合的真正瓶颈是固定位置融合导致的证据丢失与资源浪费，而非模态间交互不足",
+  "prior": "现有方法在每个位置将RGB与辅助传感器的对应token融合为单一表示，固定分配导致当两个模态都提供有效信息时丢失细节，或在无信息时浪费token",
+  "gap": "前人做法在双模态均有效时丢弃关键细节，在无信息时仍消耗token，且噪声干扰无法被有效抑制，因此无法实现高效、灵活的证据选择",
   "kind": "新方法",
-  "hook": "通过修剪令牌，P2F解决了多传感器融合问题",
+  "hook": "剪枝反而融合更优",
   "how": [
    {
-    "h": "交换线索",
-    "d": "跨模态交互首先在每个位置交换线索，以指导选择并保留丢弃的线索"
+    "h": "跨模态交互",
+    "d": "在编码后交换RGB与辅助传感器token间的互补信息，保留两个模态的原始特征流，为后续选择提供更丰富的上下文"
    },
    {
-    "h": "修剪令牌",
-    "d": "通过两个轻量级头评估令牌的相关性和视觉质量，然后贪婪地选择它们，奖励新覆盖的问题词，自然抑制跨传感器冗余"
+    "h": "视觉质量评估",
+    "d": "通过轻量级头在语言模型前评估每个token的视觉可靠性，识别出噪声或低质量的token进行初步过滤"
    },
    {
-    "h": "选择令牌",
-    "d": "根据问题相关性和视觉质量对令牌进行排序，选择K个令牌，奖励新覆盖的问题词"
+    "h": "文本相关性评估",
+    "d": "在语言模型前四层后，评估每个token对问题的回答相关性，判断其对问题理解的贡献程度"
+   },
+   {
+    "h": "全局选择",
+    "d": "结合视觉质量与文本相关性得分，进行跨传感器和空间位置的全局token选择，仅保留最相关且高质量的K个token进入后续层"
    }
   ],
   "proof": [
    {
-    "h": "SensorVQA",
-    "d": "在RGB-热和RGB-深度数据集上验证了P2F，提高了平均准确率2.66分，优于最佳位置对齐融合基线"
+    "h": "RGB-thermal VQA",
+    "d": "在相同token预算下，P2F比最强的逐位置融合基线提升1.45–2.66点，尤其在需要辅助传感器的问题上提升达8.15点"
    },
    {
-    "h": "零样本测试",
-    "d": "在两个现有基准上进行零样本测试，P2F在参考预算的四分之一时仍保持优势"
+    "h": "DV-500",
+    "d": "在相同预算下，P2F比所有融合方法提升1.60点，表明其在复杂场景下更有效利用传感器信息"
+   },
+   {
+    "h": "SpatialBench",
+    "d": "在相同预算下，P2F比最强融合方法提升2.87点，验证了其在空间理解任务中的优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-sensor systems capture complementary properties of a scene, supporting robust perception under challenging conditions. Thermal cameras can reveal pedestrians in darkness or smoke, while depth sensors directly measure distances to surrounding surfaces. These cues support tasks such as object detection and semantic segmentation. More recently, vision-language models (VLMs) have begun to use multi-sensor inputs for scene understanding tasks such as visual question answering (VQA).",

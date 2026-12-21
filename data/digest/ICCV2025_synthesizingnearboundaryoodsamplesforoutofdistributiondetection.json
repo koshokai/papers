@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "OOD检测",
-  "core": "SynOOD提出一种方法，利用基础模型生成边界附近的假样本，以增强CLIP模型的OOD检测能力",
-  "gain": "在ImageNet基准上达到最先进的性能，参数和运行时间增加很少",
-  "kind": "分析研究"
+  "core": "SynOOD利用多模态大语言模型生成的上下文提示，通过迭代修复过程合成接近边界的真实感OOD样本，并基于OOD分数梯度调整噪声以优化边界对齐，最终用于微调CLIP模型的图像编码器和负标签特征",
+  "gain": "在ImageNet上AUROC提升2.80%，FPR95降低11.13%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we propose SynOOD, a novel approach that harnesses foundation models to generate synthetic, challenging OOD data for fine-tuning CLIP models, thereby enhancing boundary-level discrimination between InD and OOD samples."
@@ -87,38 +87,46 @@
  "aid": "2507.10225",
  "story": {
   "task": "OOD检测",
-  "what": "SynOOD提出一种方法，利用基础模型生成边界附近的假样本，以增强CLIP模型的OOD检测能力",
-  "claim": "作者认为SynOOD能有效识别接近边界的数据样本，提高检测准确率",
-  "prior": "CLIP模型结合文本和视觉信息提高了OOD检测能力，但难以准确识别边界附近的假样本",
-  "gap": "CLIP模型在边界附近的假样本上表现不佳，容易误分类，SynOOD通过生成这些假样本来解决",
-  "kind": "分析研究",
-  "hook": "",
+  "what": "SynOOD利用多模态大语言模型生成的上下文提示，通过迭代修复过程合成接近边界的真实感OOD样本，并基于OOD分数梯度调整噪声以优化边界对齐，最终用于微调CLIP模型的图像编码器和负标签特征",
+  "claim": "作者认为，靠近分布边界的OOD样本在特征空间中与正常样本高度相似，导致现有CLIP方法难以建立明确的语义区分，真正需要的是能生成这类模糊样本的合成机制",
+  "prior": "NegLabel等方法通过引入外部负标签提升检测能力，但缺乏对边界附近视觉相似样本的有效建模，导致对近边界OOD样本的判别能力不足",
+  "gap": "前人方法无法生成真实且具有代表性的边界附近OOD样本，导致微调数据不足，模型难以学习到这些难分类样本的判别特征",
+  "kind": "新方法",
+  "hook": "用语言提示生成边界OOD样本",
   "how": [
    {
-    "h": "迭代生成",
-    "d": "使用基础模型引导的迭代填充过程生成边界附近的假样本"
+    "h": "生成提示",
+    "d": "利用多模态大语言模型（MLLM）生成与潜在OOD样本语义相关的上下文提示，为图像修复提供语义引导"
    },
    {
-    "h": "噪声调整",
-    "d": "根据OOD分数如能量分数调整噪声，以更好地采样边界"
+    "h": "迭代修复",
+    "d": "基于提示进行图像内补全操作，通过多轮迭代逐步生成视觉上接近正常样本但语义上偏离的边界OOD图像"
    },
    {
-    "h": "细调模型",
-    "d": "通过细调CLIP图像编码器和文本编码器的负标签特征来增强边界附近的假样本与负标签的关联"
+    "h": "噪声优化",
+    "d": "根据能量分数等OOD得分的梯度信息动态调整生成图像的噪声水平，使样本更精确地对齐InD与OOD之间的边界区域"
+   },
+   {
+    "h": "微调训练",
+    "d": "使用合成的边界OOD样本对CLIP模型的图像编码器和来自文本编码器的负标签特征进行联合微调，强化模型对边界样本的判别能力"
    }
   ],
   "proof": [
    {
     "h": "ImageNet",
-    "d": "在ImageNet基准上达到最先进的性能，参数和运行时间增加很少，显著提高了AUROC（2.80%）和FPR95（11.13%）"
+    "d": "在ImageNet上AUROC提升2.80%，FPR95降低11.13%，表明在远边界和近边界OOD样本上均显著优于现有方法，尤其在高置信度检测中表现更优"
    },
    {
     "h": "ImageNet",
-    "d": "在远OOD检测中超越了所有方法，特别是在接近OOD检测中超过了MCM和NegLabel"
+    "d": "在近边界OOD检测中优于MCM和NegLabel，说明合成样本有效捕捉了真实世界中难以识别的模糊样本"
+   },
+   {
+    "h": "ImageNet",
+    "d": "分步训练优于联合训练，说明迭代生成与渐进微调有助于提升模型稳定性和检测性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Modern deep neural networks deployed in open-world scenarios inevitably encounter out-of-distribution (OOD) samples, which can pose significant security risks. Accurate identification of OOD data is crucial to mitigate these threats. Traditional vision-based OOD detection methods often rely solely on a single image domain. Recent research in pre-trained visual-language models has demonstrated significant improvements in OOD detection by effectively employing both visual and language information. In particular some CLIP-based methods, such as NegLabel, enhance OOD detection by introducing potential OOD text labels, denoted as negative labels, that lie outside the in-distribution (InD) label space. However, a significant challenge remains in accurately identifying hard OOD samples near the InD/OOD boundary, as these samples often appear visually similar to InD instances, making them difficult to classify using CLIP-based methods directly. CLIP-based methods show that OOD samples situated near the InD/OOD boundary tend to align more closely with InD labels, as images are typically more densely packed in the feature space than labels, limiting the model’s ability to establish clear semantic alignment, this is illustrated in Fig. 1(a). Consequently, this mismatch reduces the reliability of CLIP in detecting boundary OOD samples, particularly those closely resembling the InD distribution.",

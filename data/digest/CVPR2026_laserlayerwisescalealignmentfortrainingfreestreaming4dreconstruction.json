@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频深度估计",
-  "core": "LASER框架，将离线模型转换为流式系统",
-  "gain": "在KITTI数据集上，LASER在delta<1.25精度上表现最佳，超过其离线基线",
-  "kind": "分析研究"
+  "task": "4D重建",
+  "core": "LASER将离线重建模型转化为流式系统，通过跨时间窗口的层间尺度对齐，实现无需重新训练的连续4D场景重建",
+  "gain": "在Bonn数据集上，LASER在delta<1.25精度上达到最高，说明其对尺度变化的鲁棒性优于现有方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose LASER, a training-free framework that converts an offline reconstruction model into a streaming system by aligning predictions across consecutive temporal windows."
@@ -62,39 +62,47 @@
  },
  "aid": "2512.13680",
  "story": {
-  "task": "视频深度估计",
-  "what": "LASER框架，将离线模型转换为流式系统",
-  "claim": "作者认为，通过层间尺度对齐，可以实现无训练的流式重建",
-  "prior": "传统方法依赖于几何设计，而现代方法如VGGT和π^3则通过直接回归点图来处理",
-  "gap": "现有流式方法通常需要重新训练，并且可能无法充分利用离线模型的几何先验",
-  "kind": "分析研究",
-  "hook": "通过层间尺度对齐，实现无训练的流式重建",
+  "task": "4D重建",
+  "what": "LASER将离线重建模型转化为流式系统，通过跨时间窗口的层间尺度对齐，实现无需重新训练的连续4D场景重建",
+  "claim": "作者认为，不同场景层在连续帧间存在尺度不一致的根本原因在于深度层的深度结构错位，而非模型参数或记忆机制的不足",
+  "prior": "前人采用因果注意力或滑动窗口结合相机token池的方法，需大量重训练或引入显式记忆机制来处理流式视频",
+  "gap": "传统方法因层间尺度错位导致对齐失效，且依赖重训练或复杂记忆机制，无法有效利用离线模型的几何先验",
+  "kind": "新方法",
+  "hook": "层间尺度对齐，破解深度错位",
   "how": [
    {
-    "h": "分层尺度对齐",
-    "d": "将深度预测分割成离散层，计算每层的尺度因子，并在相邻窗口和时间戳间传播"
-   },
-   {
     "h": "滑动窗口",
-    "d": "逐帧滑动窗口，冻结离线模型作为骨干网络，预测局部子图和相机姿态"
+    "d": "将视频划分为重叠的时间窗口，每个窗口通过冻结的离线重建模型预测局部点云和相机位姿"
    },
    {
-    "h": "局部注册",
-    "d": "逐步将当前窗口的局部子图注册到全局图中，完成流式4D重建"
+    "h": "层分割",
+    "d": "将深度预测结果按空间结构划分为离散的深度层，以捕捉不同层次的几何特性"
+   },
+   {
+    "h": "层间尺度对齐",
+    "d": "为每层计算跨窗口的尺度因子，通过相似变换对齐相邻窗口中对应层的深度预测，补偿因尺度模糊导致的结构偏移"
+   },
+   {
+    "h": "全局融合",
+    "d": "将对齐后的局部点云与位姿逐步融合至全局地图，完成连续的4D场景重建"
    }
   ],
   "proof": [
    {
-    "h": "Bonner",
-    "d": "在Bonner数据集上，LASER在所有指标中表现最佳，Abs Rel最低"
+    "h": "Bonn",
+    "d": "在Bonn数据集上，LASER在delta<1.25精度上达到最高，说明其对尺度变化的鲁棒性优于现有方法"
    },
    {
     "h": "KITTI",
-    "d": "在KITTI数据集上，LASER在delta<1.25精度上表现最佳，超过其离线基线"
+    "d": "在KITTI上，LASER在相机位姿估计中取得最低Abs Rel，表明其对运动变化的建模更准确"
+   },
+   {
+    "h": "Sintel",
+    "d": "在Sintel数据集上，LASER排名第二，说明其在复杂动态场景中仍保持良好重建一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recovering 3D scene geometry from images has long been a central pursuit in computer vision, with applications ranging from robotic perception to digital cultural preservation. For decades, this problem was addressed through geometry-centric pipelines: Structure-from-Motion (SfM) and Multi-View Stereo (MVS) systems with hand-crated designs. While these classical methods achieve impressive accuracy with careful engineering, they remain sensitive to textureless regions and require known or estimated camera calibration. Recent advent of feed-forward neural approaches have fundamentally changed this landscape. DUSt3R pioneers direct regression of dense pointmaps from uncalibrated image pairs, eliminating the need for explicit correspondence solving. Subsequent work including VGGT and pi3 further handle arbitrary numbers of views, establishing a new paradigm where large-scale transformers trained on diverse data achieve superior reconstruction quality in zero-shot settings.",

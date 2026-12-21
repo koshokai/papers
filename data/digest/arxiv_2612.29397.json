@@ -8,8 +8,8 @@
  "at": "2026-12-18",
  "gist": {
   "task": "长视频强化学习",
-  "core": "EVidRL通过协调计算重用，减少长视频强化学习中的冗余计算",
-  "gain": "在305B规模模型上，实现了2.94倍和2.90倍的端到端速度提升",
+  "core": "EVidRL通过跨阶段执行协调，在训练轨迹、执行引擎和推理副本间复用计算，将共享提示的视频理解任务中的冗余计算降低",
+  "gain": "平均步时间从2706.2秒降至921.2秒，端到端加速达2.94倍，日志步时间从82.69小时降至28.15小时",
   "kind": "新方法"
  },
  "about": {
@@ -46,38 +46,42 @@
  "aid": "2612.29397",
  "story": {
   "task": "长视频强化学习",
-  "what": "EVidRL通过协调计算重用，减少长视频强化学习中的冗余计算",
-  "claim": "作者认为EVidRL解决了长视频中冗余计算的问题",
-  "prior": "现有系统通常将计算工作粒度细化到每个轨迹，导致冗余计算",
-  "gap": "前人未能有效利用不同轨迹间的共享提示，导致冗余计算",
+  "what": "EVidRL通过跨阶段执行协调，在训练轨迹、执行引擎和推理副本间复用计算，将共享提示的视频理解任务中的冗余计算降低",
+  "claim": "作者认为长视频强化学习中提示共享的本质结构为计算复用提供了天然基础，而现有系统未有效利用这一结构",
+  "prior": "前人使用GRPO等分组强化学习算法生成多个共享视觉提示的轨迹，各自独立执行，导致重复计算和资源浪费",
+  "gap": "传统方法在训练和推理阶段重复处理相同视觉上下文，且未在执行引擎间复用视觉特征和KV缓存，造成大量冗余计算",
   "kind": "新方法",
-  "hook": "通过协调计算重用，EVidRL显著加速长视频强化学习",
+  "hook": "共享提示，复用计算",
   "how": [
    {
-    "h": "分布式共享前缀训练",
-    "d": "压缩注意力下共享提示的分布式训练"
+    "h": "DST",
+    "d": "在上下文并行下，对压缩注意力机制进行分布式共享前缀训练，通过共享提示前缀减少视觉上下文的重复处理"
    },
    {
-    "h": "视觉特征重用",
-    "d": "在推演和训练之间转移冻结的视觉特征"
+    "h": "ViTreuse",
+    "d": "在 rollout 和训练阶段之间，将冻结的视觉编码器输出特征识别并转移，实现跨引擎的视觉特征复用"
    },
    {
-    "h": "提示亲和路由",
-    "d": "优化提示亲和的视觉特征和前缀KV缓存重用"
+    "h": "Prompt-affinity routing",
+    "d": "根据提示相似性路由请求，使共享提示的请求在推理中被集中处理，提升KV缓存和视觉特征的复用效率"
    }
   ],
   "proof": [
    {
-    "h": "DeepSeek-V4-Flash-Vi",
-    "d": "在305B规模模型上，实现了2.94倍和2.90倍的端到端速度提升"
+    "h": "Configuration A",
+    "d": "平均步时间从2706.2秒降至921.2秒，端到端加速达2.94倍，日志步时间从82.69小时降至28.15小时，说明整体效率显著提升"
    },
    {
-    "h": "Baseline",
-    "d": "与verl 0.9.1基准相比，实现了最低的调整延迟"
+    "h": "Training stage",
+    "d": "旧对数概率计算和策略更新时间从1967秒降至365秒，降幅达5.39倍，证明训练阶段冗余计算被有效压缩"
+   },
+   {
+    "h": "Figure 8",
+    "d": "DST在不同视觉工作负载中实现5.99至6.75倍的token-row压缩比，表明上下文压缩效果显著"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reinforcement learning (RL) has emerged as an important approach to improving the long-video understanding and reasoning capabilities of vision-language models (VLMs), particularly in tasks such as movie comprehension and video question answering. However, training VLMs on long videos is computationally expensive, as visual contexts can span tens of thousands of tokens. This cost is further amplified by group-based RL algorithms, such as Group Relative Policy Optimization (GRPO), which generate and optimize multiple responses to the same prompt. The resulting trajectories share an identical, potentially lengthy visual context while differing in their generated responses, creating substantial opportunities for computation reuse.",

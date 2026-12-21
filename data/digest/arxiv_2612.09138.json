@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操作",
-  "core": "THING方法将触觉信息转化为冻结政策的视觉令牌空间",
-  "gain": "21个冻结政策的平均成功率为3%，而使用THING后恢复了47%到70%的全视场成功率，平均为59%",
+  "task": "触觉驱动的视觉政策恢复",
+  "core": "THING将主动触觉感知转化为冻结政策的视觉-token空间，通过触觉世界模型和触觉到token渲染器实现任务恢复",
+  "gain": "视觉缺失下所有策略成功率降至0.2%至2.8%，THING恢复47%至70%的全视觉成功率，平均为59%",
   "kind": "新方法"
  },
  "about": {
@@ -89,43 +89,47 @@
  },
  "aid": "2612.09138",
  "story": {
-  "task": "机器人操作",
-  "what": "THING方法将触觉信息转化为冻结政策的视觉令牌空间",
-  "claim": "作者认为冻结政策不需要直接观察物体，仅需匹配视觉编码器的输出",
-  "prior": "触觉信息通常用于定位物体，但未直接用于训练视觉编码器",
-  "gap": "冻结政策在视觉受限场景中失败，因为视觉编码器无法看到物体",
+  "task": "触觉驱动的视觉政策恢复",
+  "what": "THING将主动触觉感知转化为冻结政策的视觉-token空间，通过触觉世界模型和触觉到token渲染器实现任务恢复",
+  "claim": "作者认为，一个在视觉缺失场景下仍能成功执行任务的机器人政策，其本质并不依赖于直接视觉观测，而只需具备与视觉编码器输出一致的token表示",
+  "prior": "前人工作要么保留相机用于物体定位，要么依赖视觉到触觉的生成，要么仅在感知层面估计物体，或训练专用触觉策略",
+  "gap": "前人方法无法在无视觉输入时让已有视觉训练的政策有效利用触觉信息，导致视觉缺失场景下任务失败率极高，且缺乏对政策内部token空间的直接利用",
   "kind": "新方法",
-  "hook": "触觉信息可转化为视觉编码器的输出",
+  "hook": "触觉可生成视觉token",
   "how": [
    {
-    "h": "触觉融合",
-    "d": "将触觉观测融合成物体的信念，包括形状和平面姿态的潜在表示"
+    "h": "选择触点",
+    "d": "触觉世界模型基于预期信息增益选择接触点，直到任务相关物体被识别或触觉预算耗尽"
    },
    {
-    "h": "信息增益",
-    "d": "选择预期信息增益最高的触点"
+    "h": "构建触觉信念",
+    "d": "模型建立每个物体的潜在形状和平面姿态的感知信念，融合接触观测以形成对物体状态的估计"
    },
    {
-    "h": "停止条件",
-    "d": "一旦解决任务相关的物体或触点预算耗尽，停止融合过程"
+    "h": "渲染视觉token",
+    "d": "触觉到token渲染器将最近训练形状的编码器token组合到视觉缺失场景的token上，并进行优化以匹配视觉训练分布"
    },
    {
-    "h": "渲染",
-    "d": "将最近的训练形状的编码令牌复合到视觉受限场景的令牌上，并进行细化"
+    "h": "政策决策",
+    "d": "政策基于渲染后的token执行动作，替代原视觉编码器在无视觉输入时的输出"
    }
   ],
   "proof": [
    {
-    "h": "仿真实验",
-    "d": "21个冻结政策的平均成功率为3%，而使用THING后恢复了47%到70%的全视场成功率，平均为59%"
+    "h": "21个冻结策略",
+    "d": "视觉缺失下所有策略成功率降至0.2%至2.8%，THING恢复47%至70%的全视觉成功率，平均为59%，显著高于视觉缺失水平"
    },
    {
-    "h": "仿真实验",
-    "d": "在40个检索场景中，对于训练对象，THING在35次和25次成功，最强的13个基线分别达到21和8次成功"
+    "h": "训练对象检索",
+    "d": "在40次实验中，THING在训练对象上正确检索35次，在未见实例上正确检索25次，优于所有基线方法"
+   },
+   {
+    "h": "无位置信息场景",
+    "d": "在无物体位置信息下，THING在训练对象和未见实例上分别达到34和27次正确检索，表现优于基线方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In 1688, William Molyneux asked John Locke whether a person born blind, who knew a cube from a sphere by touch, could tell them apart by sight alone once able to see. An answer came three centuries later, when newly sighted children at first failed to match felt shapes to seen ones, yet matched them days later without practice on the task. This result indicates that the correspondence between touch and sight is learned rather than innate, and neuroimaging suggests where the two senses converge. Object-selective regions of the lateral occipital cortex respond to the shape of an object whether it is seen or felt. Together, these findings suggest a modality-independent representation of shape, into which learning maps each sense. Robot manipulation poses the reverse problem, namely whether a policy that learned its object representations from camera images can be conditioned on tactile input instead. Pretrained manipulation policies condition their actions on camera images, so when a drawer front or murky water occludes the task-relevant objects, their visual tokens carry no information about them and their success rates degrade, although the objects remain within reach of the robot. We call this condition vision-denied. Because the policy receives visual information only as the tokens of its vision encoder, we ask whether it needs to observe the objects at all, or only needs tokens that match what the encoder would output if the objects were visible. Prior work on touch for manipulation leaves this question open (Sec. II). Visuo-tactile policies retain the camera to localize objects, vision-to-touch generation requires the camera image, and methods that infer objects from touch either end at a perceptual estimate or train a dedicated policy."

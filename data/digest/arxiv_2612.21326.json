@@ -59,47 +59,51 @@
   "cap_zh": "在相同的轨迹上，我们的方法在相机返回时更忠实于地形和场景布局。列将生成的视图与同一帧的真值对齐；参见第 4.1 节以获取评估细节。"
  },
  "gist": {
-  "task": "视频世界模型",
-  "core": "新的记忆模块，用于学习视频世界模型中的环境结构",
-  "gain": "在 d=2048 的情况下，Mamba-DF 比基线模型在早期阶段保持了更好的质量，且在后期阶段保持了质量；",
-  "kind": "分析研究"
+  "task": "视频世界建模",
+  "core": "引入状态空间记忆分支，通过自监督预测学习视觉历史的紧凑表示，并将其与扩散生成模型的视觉上下文联合适配，使模型能隐式学习环境结构",
+  "gain": "在半数 Stage 2 更新下，模型在 PSNR 和 LPIPS 上优于长期训练的基线，证明记忆效率更高",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.21326",
  "story": {
-  "task": "视频世界模型",
-  "what": "新的记忆模块，用于学习视频世界模型中的环境结构",
-  "claim": "作者认为视频世界模型可以学习一种紧凑的记忆，以捕捉和利用环境中的共享结构",
-  "prior": "现有的视频世界模型依赖于图像视图的直接上下文，但没有专门设计用于紧凑的环境结构",
-  "gap": "现有模型可能受限于Transformer算法的容量，无法有效地处理环境中的共享结构",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视频世界建模",
+  "what": "引入状态空间记忆分支，通过自监督预测学习视觉历史的紧凑表示，并将其与扩散生成模型的视觉上下文联合适配，使模型能隐式学习环境结构",
+  "claim": "作者认为环境的共享结构才是视觉观测之间真正可被利用的共性，而无需显式建模几何或点云",
+  "prior": "WorldMem通过显式存储历史图像和姿态信息进行注意力关联；Long-term spatial 记忆构建持久点云并用渲染结果条件生成，引入特定3D表示和独立重建模型更新",
+  "gap": "前人方法依赖显式几何结构或历史帧存储，缺乏对视觉历史中隐含共享结构的自监督学习，导致记忆表达冗余且难以融入现有架构",
+  "kind": "新方法",
+  "hook": "记忆来自结构，而非图像",
   "how": [
    {
-    "h": "编码",
-    "d": "将帧 x_t 编码为 VAE 编码 z_t = E(x_t)；"
+    "h": "编码输入",
+    "d": "将帧 x_t 编码为 VAE 潜变量 z_t=E(x_t)，并获取 t 到 t+1 的动作 a_t 作为输入序列"
    },
    {
-    "h": "动作",
-    "d": "从 t 到 t+1 的动作 a_t 作为输出；"
+    "h": "状态更新",
+    "d": "Mamba 通过输入依赖的状态空间更新累积输入 u_t，实现对历史视觉信息的递归、自适应记忆积累"
    },
    {
-    "h": "更新",
-    "d": "通过输入依赖的状态空间更新来累积输入 u_t；"
+    "h": "联合适配",
+    "d": "状态空间记忆与扩散生成模型的视觉上下文联合训练，使记忆表示在生成过程中条件化地影响输出"
    }
   ],
   "proof": [
    {
     "h": "OASIS",
-    "d": "在 d=2048 的情况下，Mamba-DF 比基线模型在早期阶段保持了更好的质量，且在后期阶段保持了质量；"
+    "d": "在早期返回阶段，基线模型逐渐失真，而引入记忆的模型保持了地形和布局的可识别性，PSNR 和 LPIPS 提升明显"
    },
    {
-    "h": "表1",
-    "d": "Mamba-DF 在所有任务中都比基线模型表现更好，提高了 PSNR 和 LPIPS；"
+    "h": "Table 2",
+    "d": "在三种任务中，添加状态空间记忆后性能均提升，说明其对不同导航场景具有通用性"
+   },
+   {
+    "h": "Table 3",
+    "d": "在半数 Stage 2 更新下，模型在 PSNR 和 LPIPS 上优于长期训练的基线，证明记忆效率更高"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video world models such as Genie, DIAMOND, and Oasis generate controllable visual environments. To sustain a consistent world as an agent moves, they must relate changing, partial 2D views to a shared environment. Its layout, appearance, and geometry connect observations across time, suggesting that memory can summarize what these views reveal together. Explicit frame context preserves rich visual evidence, but does not itself provide an accumulated representation of this shared structure. How can a world model learn a compact memory of the environment that complements the details in its context frames?",

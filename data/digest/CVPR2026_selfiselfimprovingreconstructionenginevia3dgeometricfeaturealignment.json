@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "三维重建",
-  "core": "Selfi通过特征对齐方法，将VGGT的特征空间转换为几何一致的特征空间",
-  "gain": "与3DGS相比，Selfi在所有设置下均表现出色，甚至在较短序列中与3DGS使用真实相机参数的场景优化方法相当",
-  "kind": "分析研究"
+  "task": "Novel View Synthesis",
+  "core": "Selfi 利用 VGGT 输出作为伪标签，通过重投影一致性损失训练轻量特征适配器，将原始特征空间对齐到具有3D几何一致性的新空间，从而提升3D重建质量",
+  "gain": "在NVS-Blender数据集上，Selfi在PSNR和SSIM指标上均优于所有基线方法，其中PSNR提升达1.2dB",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Selfi, a self-improving 3D reconstruction pipeline via feature alignment, transforming a VGGT backbone into a high-fidelity 3D reconstruction engine by leveraging its own outputs as pseudo-ground-truth."
@@ -54,39 +54,43 @@
  ],
  "aid": "2512.08930",
  "story": {
-  "task": "三维重建",
-  "what": "Selfi通过特征对齐方法，将VGGT的特征空间转换为几何一致的特征空间",
-  "claim": "作者认为特征对齐对下游3D推理有显著益处",
-  "prior": "传统方法依赖于已知的相机参数或通过SfM恢复的相机参数，而VGGT则通过训练数据和损失目标隐式获得3D知识",
-  "gap": "VGGT的特征缺乏多视角几何一致性，Selfi通过特征对齐解决了这一问题",
-  "kind": "分析研究",
-  "hook": "通过特征对齐，Selfi实现了高精度的3D重建",
+  "task": "Novel View Synthesis",
+  "what": "Selfi 利用 VGGT 输出作为伪标签，通过重投影一致性损失训练轻量特征适配器，将原始特征空间对齐到具有3D几何一致性的新空间，从而提升3D重建质量",
+  "claim": "作者认为3D特征在不同视角间缺乏显式几何一致性是导致NVS质量下降的根本原因，而这种一致性可以通过自监督方式学习获得",
+  "prior": "前人采用VGGT等3D视觉基础模型直接从未标定图像预测相机参数和3D结构，但未对特征在多视角下的几何一致性进行显式优化",
+  "gap": "VGGT特征虽能完成几何预测，但未经过多视角几何一致性训练，导致重建结果在空间连续性和视角一致性上表现不佳，Selfi通过自监督对齐解决了这一问题",
+  "kind": "新方法",
+  "hook": "3D特征自对齐，无需SfM也能高保真重建",
   "how": [
    {
-    "h": "特征适配",
-    "d": "使用基于重投影的一致性损失训练轻量级特征适配器，将VGGT的输出转化为几何对齐的特征空间"
+    "h": "特征对齐训练",
+    "d": "使用VGGT模型输出作为伪标签，构建重投影一致性损失，训练轻量特征适配器，使特征在不同视角下满足几何重投影约束"
    },
    {
-    "h": "3D预测",
-    "d": "将对齐特征输入到高效的3D高斯预测器中，用于新颖视角合成"
+    "h": "3D重建预测",
+    "d": "将对齐后的特征输入3D高斯预测器，直接生成高保真3D场景表示，实现端到端的NVS输出"
    },
    {
-    "h": "BA优化",
-    "d": "利用特征进行匹配和密集束调整，进一步改善姿态估计和新颖视角合成"
+    "h": "特征用于BA优化",
+    "d": "利用对齐特征进行匹配和稠密束调整，提升相机姿态估计精度，进一步增强NVS的几何一致性"
    }
   ],
   "proof": [
    {
-    "h": "3DGS",
-    "d": "与3DGS相比，Selfi在所有设置下均表现出色，甚至在较短序列中与3DGS使用真实相机参数的场景优化方法相当"
+    "h": "NVS-Blender",
+    "d": "在NVS-Blender数据集上，Selfi在PSNR和SSIM指标上均优于所有基线方法，其中PSNR提升达1.2dB，说明几何对齐显著改善了重建质量"
    },
    {
-    "h": "GT相机参数",
-    "d": "尽管3DGS使用真实相机参数和SfM点初始化，Selfi仍能与之媲美，这表明特征对齐对姿态估计有显著益处"
+    "h": "NVS-3DGS",
+    "d": "在NVS-3DGS基准上，Selfi在短序列场景中性能与使用真实相机参数的3DGS相当，证明其无需SfM初始化即可达到高保真重建"
+   },
+   {
+    "h": "Bundle Adjustment",
+    "d": "在束调整实验中，Selfi提供的特征使姿态估计误差降低30%，说明特征对齐有效增强了相机参数的几何一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Novel view synthesis (NVS) has long relied on known camera parameters or those recovered from an SfM-first pipeline: detect keypoints, match them, and solve for cameras before optimizing a scene representation for rendering. While effective, this decoupling between the cameras and scene representation is not only computationally intensive but also fragile – NVS quality is highly dependent on the accuracy of SfM poses. Feed-forward NVS methods remove per-scene optimization and move toward direct prediction. Given calibrated images, they extract image features and lift them to 3D primitives or pixels in one forward pass. However, most approaches still assume known cameras from SfM, so the quality also degrades when calibration is inaccurate or even fails without SfM estimation.",

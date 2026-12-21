@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉目标条件下的规划",
-  "core": "紧凑的因子化世界模型CoFa-Plan，用于生成式视觉规划",
-  "gain": "匹配训练的相对减少为4.84%，在固定权重干预下，预测状态解码提高了88.25%的候选成功率，与固定权重干预相比",
-  "kind": "分析研究"
+  "task": "视觉生成规划",
+  "core": "CoFa-Plan将世界模型分解为配置与动态状态，并利用物理校正和动作后果预测构建动作片段，使规划过程更高效且符合物理规律",
+  "gain": "预测状态解码使候选成功从35.25%提升至88.25%，提升53个百分点，说明物理预测状态显著增强路径可行性",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present CoFa-Plan, a factorized world model and generative planner that carries physical corrections and predicted action consequences into subsequent computation."
@@ -62,39 +62,43 @@
  },
  "aid": "2612.24422",
  "story": {
-  "task": "视觉目标条件下的规划",
-  "what": "紧凑的因子化世界模型CoFa-Plan，用于生成式视觉规划",
-  "claim": "作者认为，有效的视觉规划需要一个能够支持目标比较、预测动作后果并直接将提议路线转化为动作的表示方法",
-  "prior": "前人通常使用图像来学习预测表示，用于从图像中提取状态信息",
-  "gap": "前人的做法在预测动作后果和执行动作后状态的调整上存在不足，导致规划性能不佳",
-  "kind": "分析研究",
-  "hook": "紧凑系统在四个环境下的平均成功率为98.43%",
+  "task": "视觉生成规划",
+  "what": "CoFa-Plan将世界模型分解为配置与动态状态，并利用物理校正和动作后果预测构建动作片段，使规划过程更高效且符合物理规律",
+  "claim": "作者认为规划中应使用融合物理校正与动作后果的预测状态，而非原始观测或静态配置",
+  "prior": "前人通常使用原始RGB观测或简单配置状态进行动作生成，如LeFlow通过冻结世界模型进行路径排序，但未显式融合物理修正与动作后果",
+  "gap": "前人方法忽略物理校正与动作后果的联合影响，导致规划路径在动态变化下失准，CoFa-Plan通过状态因子化和预测状态解码解决了这一问题",
+  "kind": "新方法",
+  "hook": "用预测状态做动作生成",
   "how": [
    {
-    "h": "训练",
-    "d": "使用物理标签进行配置、动力学和关系的监督学习"
+    "h": "状态因子化",
+    "d": "将世界模型状态分解为配置、动态和关系三部分，分别学习其物理规律，配置用于目标比较，动态用于动作预测"
    },
    {
-    "h": "部署",
-    "d": "使用RGB观察、目标图像和执行的动作进行规划"
+    "h": "物理校正写回",
+    "d": "在训练中通过物理标签对配置、关系和动态偏移进行联合优化，将校正结果写回状态，使动态记忆与物理一致性保持同步"
    },
    {
-    "h": "修正写回",
-    "d": "保留联合调整的配置、关系和动力学偏移在递归状态中"
+    "h": "预测状态解码",
+    "d": "从上一动作块的预测到达状态出发，生成下一动作块，将目标配置转化为可执行的动作序列，避免重复搜索"
    }
   ],
   "proof": [
    {
-    "h": "Cube",
-    "d": "匹配训练的相对减少为4.84%，在固定权重干预下，预测状态解码提高了88.25%的候选成功率，与固定权重干预相比，预测状态解码降低了10.81%的均方误差"
+    "h": "Reacher",
+    "d": "预测状态解码使候选成功从35.25%提升至88.25%，提升53个百分点，说明物理预测状态显著增强路径可行性"
    },
    {
-    "h": "Reacher",
-    "d": "预测状态解码提高了88.25%的候选成功率，与固定权重干预相比，预测状态解码降低了10.81%的均方误差"
+    "h": "Cube",
+    "d": "联合投影使归一化MSE下降17.86%，表明状态因子化有效降低配置与动态的预测误差"
+   },
+   {
+    "h": "TwoRoom",
+    "d": "联合投影使MSE下降90.87%，说明模型在复杂场景中对物理关系的建模更精确"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A goal image specifies a desired configuration. Reaching it requires a dynamic state: two visually similar arm poses can demand different torques when their velocities differ, and a push depends on both object geometry and the motion that precedes contact. World models learn predictive representations for planning from images. Efficient visual planning therefore needs a representation that supports goal comparison, predicts action consequences, and turns a proposed route into actions without repeatedly solving a large search problem.",

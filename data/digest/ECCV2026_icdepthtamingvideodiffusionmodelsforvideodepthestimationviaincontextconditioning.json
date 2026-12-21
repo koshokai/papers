@@ -83,42 +83,50 @@
  },
  "gist": {
   "task": "视频深度估计",
-  "core": "ICDepth通过在文本到视频扩散Transformer上进行上下文条件化，解决了视频深度估计中的三个核心挑战",
-  "gain": "AbsRel提升16.0%，delta_1提升10.1%，优于第二好的方法",
-  "kind": "分析研究"
+  "core": "ICDepth 利用文本到视频扩散模型的上下文条件机制，通过共享RoPE和单向注意力实现时空对齐，注入DINOv2语义与分辨率先验，将生成模型的时空先验转化为精确的深度预测",
+  "gain": "在Sintel数据集上，AbsRel指标提升16.0%，delta_1提升10.1%",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2607.01677",
  "story": {
   "task": "视频深度估计",
-  "what": "ICDepth通过在文本到视频扩散Transformer上进行上下文条件化，解决了视频深度估计中的三个核心挑战",
-  "claim": "作者认为ICDepth通过上下文条件化，解决了视频深度估计中的时空一致性、几何精度和泛化能力问题",
-  "prior": "现有方法要么在帧间保持一致性时出现时序漂移，要么在泛化能力上受限于大量训练数据",
-  "gap": "上下文条件化方法在生成任务中表现良好，但在密集预测任务中存在挑战",
-  "kind": "分析研究",
-  "hook": "上下文条件化文本到视频扩散模型用于视频深度估计",
+  "what": "ICDepth 利用文本到视频扩散模型的上下文条件机制，通过共享RoPE和单向注意力实现时空对齐，注入DINOv2语义与分辨率先验，将生成模型的时空先验转化为精确的深度预测",
+  "claim": "作者认为视频深度估计的核心瓶颈并非数据量，而是如何在保持生成模型时空先验的同时，有效注入几何精度与时间一致性",
+  "prior": "前人使用判别模型如Video Depth Anything通过局部时间窗口建模，但缺乏长程依赖；生成模型如DepthCrafter和Depth Any Video依赖Stable Video Diffusion",
+  "gap": "判别模型因时间窗口狭窄导致时间漂移，生成模型因条件机制不匹配导致几何精度不足，且两者均难以在动态复杂场景中实现一致性与精度的统一",
+  "kind": "新方法",
+  "hook": "用生成模型做精确深度估计，反直觉但可行",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用预训练的文本到视频扩散Transformer作为基础模型"
+    "h": "共享RoPE对齐",
+    "d": "通过共享RoPE（Rotary Position Embedding）实现帧间位置对齐，确保时间维度上的位置编码一致性，防止因位置偏移导致的时空错位"
    },
    {
-    "h": "上下文条件化",
-    "d": "通过SAND-Attention确保精确的时空对齐和单向注意力防止噪声污染"
+    "h": "单向注意力",
+    "d": "引入单向注意力机制，仅允许从前帧到当前帧的注意力流动，避免噪声在时间维度上的反向传播，防止后续帧污染当前帧预测"
    },
    {
-    "h": "语义和分辨率先验",
-    "d": "通过SRFM注入DINOv2的语义和分辨率先验以增强几何精度"
+    "h": "注入语义先验",
+    "d": "通过SRFM模块注入DINOv2模型的语义特征和分辨率信息，增强对物体边界、结构关系等几何细节的感知能力，提升预测的几何准确性"
    }
   ],
   "proof": [
    {
     "h": "Sintel",
-    "d": "AbsRel提升16.0%，delta_1提升10.1%，优于第二好的方法"
+    "d": "在Sintel数据集上，AbsRel指标提升16.0%，delta_1提升10.1%，说明在动态复杂场景中显著改善了深度图的准确性与一致性"
+   },
+   {
+    "h": "KITTI",
+    "d": "在KITTI数据集上，AbsRel和delta_1均优于现有方法，验证了在真实交通场景中对几何精度和时间一致性的有效提升"
+   },
+   {
+    "h": "Bonn",
+    "d": "在Bonn数据集上，方法在AbsRel和delta_1上均取得最优结果，表明其在多样化场景下具备良好的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular video depth estimation, which predicts a dense depth map for each frame in a video, is a fundamental task in 3D computer vision. It is crucial for many applications, such as AR/VR, autonomous driving, and 3D reconstruction. While recent models like Depth Anything V2 have made great progress in single-image depth estimation, video-based methods face three core challenges. The first is maintaining temporal consistency to ensure the depth maps are stable and flicker-free across frames. The second is effectively leveraging temporal information from adjacent frames to improve the accuracy and robustness of the prediction for the current frame. The third is generalization ability in diverse scenes. Overcoming these challenges, especially in long videos with complex motion, remains a primary goal in this field.",

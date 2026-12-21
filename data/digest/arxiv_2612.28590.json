@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视频交互模拟",
-  "core": "RoboForcing，一种联合训练人类和机器人视频交互的流式动作条件视频世界模型",
-  "gain": "在99个独立案例中，4步蒸馏生成器比40步因果教师在PSNR上中位数提高0.45dB",
+  "task": "action-conditioned",
+  "core": "RoboForcing将人类手部和机器人夹爪的关键点投影到图像平面，统一表示为2D轨迹，并在共享相机几何下联合训练，实现了对人类与机器人交互视频的联合建模",
+  "gain": "在99个跨人类与机器人交互案例中，蒸馏生成器在PSNR上比因果教师模型平均提升0.45 dB，且在63个案例中表现更优",
   "kind": "新方法"
  },
  "about": {
@@ -78,43 +78,47 @@
  },
  "aid": "2612.28590",
  "story": {
-  "task": "视频交互模拟",
-  "what": "RoboForcing，一种联合训练人类和机器人视频交互的流式动作条件视频世界模型",
-  "claim": "作者认为，通过统一的手和机器人抓手关键点投影与相机几何，可以联合学习来自人类和机器人视频",
-  "prior": "前人通常通过直接的行动监督和直接的相机配置来训练模型",
-  "gap": "前人难以学习一个动作条件化的模型，因为行动空间和相机配置不同",
+  "task": "action-conditioned",
+  "what": "RoboForcing将人类手部和机器人夹爪的关键点投影到图像平面，统一表示为2D轨迹，并在共享相机几何下联合训练，实现了对人类与机器人交互视频的联合建模",
+  "claim": "作者认为，不同实体（人类与机器人）的动作空间差异不应成为单一世界模型的障碍，统一的2D关键点表示能有效融合多源动作监督",
+  "prior": "前人通常分别训练人类与机器人动作模型，或使用独立动作空间建模，难以在统一框架下实现跨实体的动作条件预测",
+  "gap": "人类与机器人动作空间差异大，传统方法无法统一建模；同时，高效流式生成与高保真预测之间存在矛盾，导致生成质量与延迟难以兼顾",
   "kind": "新方法",
-  "hook": "统一关键点投影与相机几何，联合学习人类和机器人视频",
+  "hook": "统一动作表示，跨实体高效生成",
   "how": [
    {
-    "h": "",
-    "d": "使用帧级相机姿态将手和抓手关键点投影到图像平面上，形成统一的2D轨迹表示"
+    "h": "统一动作表示",
+    "d": "将人类手部和机器人夹爪的关键点通过每帧相机位姿投影到图像平面，形成统一的2D轨迹，使不同实体的动作在模型中具有相同输入形式"
    },
    {
-    "h": "",
-    "d": "采用混合专家（MoE）扩散Transformer，训练30B总参数和2.9B活动参数的模型"
+    "h": "多视图输入设计",
+    "d": "采用多视角图像拼接的canvas结构，融合不同相机配置下的观测，增强模型对物理交互的感知能力"
    },
    {
-    "h": "",
-    "d": "结合块因果训练与一致性蒸馏，实现高效的流式生成"
+    "h": "三阶段训练",
+    "d": "先训练一个块因果教师模型，再通过一致性蒸馏优化生成器，最后在高保真双向模型上微调生成器，提升生成质量与稳定性"
    },
    {
-    "h": "",
-    "d": "使用更高保真度的双向模型作为目标分布，优化生成器"
+    "h": "流式推理",
+    "d": "结合块因果结构与生成器自回滚优化，实现低延迟、连续的流式视频生成，支持闭环控制场景下的实时响应"
    }
   ],
   "proof": [
    {
-    "h": "Human-Robot交互",
-    "d": "在99个独立案例中，4步蒸馏生成器比40步因果教师在PSNR上中位数提高0.45dB"
+    "h": "99 held-out cases",
+    "d": "在99个跨人类与机器人交互案例中，蒸馏生成器在PSNR上比因果教师模型平均提升0.45 dB，且在63个案例中表现更优，说明其在动态区域和手部区域的预测更准确"
    },
    {
-    "h": "第一人称人类视频",
-    "d": "在第一人称人类视频基准上，RoboForcing比Cosmos3 Nano和Super分别降低67.4%和69.4%的中位手关键点误差"
+    "h": "egocentric human benchmark",
+    "d": "在人类视角视频生成基准上，RoboForcing将手关键点误差分别降低67.4%和69.4%，优于Cosmos3 Nano和Super，证明其对复杂动作的还原能力更强"
+   },
+   {
+    "h": "robot benchmarks",
+    "d": "在机器人基准测试中，Causal-DMD比教师模型提升1.03 dB，其关键点误差稳定在0.045至0.111之间，而Nano和Super在25个案例中超过0.15"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video generation models provide a way to predict the visual consequences of actions, with applications to policy evaluation, planning, and generating training experience. However, building a video world model for these applications requires more than generating realistic videos. For real-world deployment, these models must accurately follow the specified actions and generate future observations with low latency.",

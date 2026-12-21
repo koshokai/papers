@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D室内对象检测",
-  "core": "OpenM3D，一种无需人工标注的多视角室内3D对象检测器",
-  "gain": "精度和召回率显著优于OV-3DET和SAM3D",
+  "task": "开放词汇多视角室内3D目标检测",
+  "core": "OpenM3D利用ImGeoNet模型生成的2D诱导体素特征，结合图嵌入技术构建3D伪框，并通过类无关3D定位损失与体素语义对齐损失实现开放词汇检测，将无标注的多视角图像转化为可分类的3D目标",
+  "gain": "在IoU=0.25和0.5时，OpenM3D的精度均优于OV-3DET和SAM3D，召回率显著高于OV-3DET",
   "kind": "新方法"
  },
  "about": {
@@ -66,35 +66,47 @@
  },
  "aid": "2508.20063",
  "story": {
-  "task": "3D室内对象检测",
-  "what": "OpenM3D，一种无需人工标注的多视角室内3D对象检测器",
-  "claim": "作者认为无需昂贵的3D传感器即可实现高精度的3D对象检测",
-  "prior": "前人通常使用昂贵的3D传感器（如深度相机、立体相机或激光扫描仪）进行3D点云处理",
-  "gap": "前人的方法依赖昂贵的3D传感器，而OpenM3D通过图像和视觉语言模型实现无需人工标注的3D对象检测",
+  "task": "开放词汇多视角室内3D目标检测",
+  "what": "OpenM3D利用ImGeoNet模型生成的2D诱导体素特征，结合图嵌入技术构建3D伪框，并通过类无关3D定位损失与体素语义对齐损失实现开放词汇检测，将无标注的多视角图像转化为可分类的3D目标",
+  "claim": "作者认为开放词汇3D检测的真正瓶颈是高质量3D标注与传感器依赖，而非模型架构本身",
+  "prior": "前人采用基于3D点云的方法进行开放词汇检测，如OV-3DET和SAM3D，依赖高质量3D标注和深度传感器输入",
+  "gap": "现有方法依赖昂贵的3D传感器和人工标注，而OpenM3D通过多视角图像与视觉语言模型结合，实现了无需人工标注、无需3D点云的开放词汇检测，解决了输入成本高和标注难的问题",
   "kind": "新方法",
-  "hook": "无需3D传感器的高精度3D对象检测",
+  "hook": "无标注+多视角+开放词汇",
   "how": [
    {
-    "h": "生成3D伪框",
-    "d": "结合2D分割和图嵌入技术，将2D片段合并为完整的3D片段"
+    "h": "提取2D段落",
+    "d": "使用类无关2D实例分割方法从RGB图像中提取场景中的2D段落，每个段落包含一组像素位置"
    },
    {
-    "h": "训练单阶段检测器",
-    "d": "使用类无关的3D定位损失和语义对齐损失"
+    "h": "生成部分3D段落",
+    "d": "将2D段落通过类无关2D段器映射为部分3D段落，形成初步的3D结构表示"
    },
    {
-    "h": "推理",
-    "d": "仅需多视角图像输入，实现高精度和速度（0.3秒/场景）"
+    "h": "图嵌入融合",
+    "d": "利用图嵌入技术在多视角下融合部分3D段落，通过结构一致性建模形成完整的3D段落，构成伪框"
+   },
+   {
+    "h": "体素语义对齐",
+    "d": "从每个完整3D结构关联的2D段落中采样多样化的CLIP特征，与体素特征对齐，实现开放词汇分类"
    }
   ],
   "proof": [
    {
     "h": "ScanNet200",
-    "d": "精度和召回率显著优于OV-3DET和SAM3D"
+    "d": "在IoU=0.25和0.5时，OpenM3D的精度均优于OV-3DET和SAM3D，召回率显著高于OV-3DET，表明其伪框生成更准确、更完整"
+   },
+   {
+    "h": "ARKitScenes",
+    "d": "在相同IoU阈值下，OpenM3D在精度和召回率上均优于OV-3DET，与SAM3D相当，说明其在真实场景中具有更强鲁棒性"
+   },
+   {
+    "h": "推理速度",
+    "d": "推理仅需0.3秒每场景，比现有方法更快，且在准确率和速度上同时优于两阶段方法，证明其高效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Thanks to the recent breakthrough of Vision-Language Models (VLMs), general representations aligned across the 2D image and free-form-text spaces have become available. These VLMs demonstrate impressive generalization ability to zero-shot object classification tasks. A line of work combines existing class-agnostic 2D object proposals with the zero-shot ability of VLMs to classify 2D object proposals into a large number of object classes. These methods open the door for Open-Vocabulary (OV) 2D object detection and segmentation, handling free-form text descriptions for objects at inference time. For robotics applications, another line of work explores OV 3D indoor scene understanding based on lifting image features from VLMs to 3D. However, all these methods require high-quality 3D point cloud as inputs. This reliance on expensive 3D sensors (e.g., depth cameras, stereo cameras, or laser scanners) is the bottleneck. On the other hand, for fixed-vocabulary, several multi-view image-based methods have achieved significantly improved 3D object detection performance. Unlike point cloud-based methods, image-based methods do not require expensive 3D sensors at inference time.",

@@ -66,47 +66,51 @@
   "cap_zh": "MvFFN将地板计划重建从全局直接预测转化为局部多实例预测：每个锚点列，如全景图中的垂直线所示，预测锚墙及其两个顺时针相邻墙的跨视图掩码。颜色表示不同全景图和装配布局中的对应墙槽/实例。布局链将这些局部预测聚合为全局墙身份、房间级墙序列和度量地板计划布局，从而在下游进行细化。"
  },
  "gist": {
-  "task": "全景布局重建",
-  "core": "MvFFN网络，通过多视图局部墙实例和室内墙连通性预测全景布局",
-  "gain": "MvFFN在5视图和8视图设置下显著优于所有模块化基线，提高精度",
-  "kind": "数据集"
+  "task": "宽基线全景布局重建",
+  "core": "MvFFN基于多视角局部墙实例预测，将每个视角的墙结构仅预测其观测墙及相邻两个顺时针墙，通过确定性聚合生成全局布局与共享坐标",
+  "gain": "MvFFN在墙和节点层面的准确率显著优于所有模块化基线方法，尤其在5视图和8视图设置下均表现更优",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2610.14315",
  "story": {
-  "task": "全景布局重建",
-  "what": "MvFFN网络，通过多视图局部墙实例和室内墙连通性预测全景布局",
-  "claim": "作者认为局部墙实例和连通性预测能有效重建全景布局",
-  "prior": "现有方法通常假设已知相机姿态、要求小视距拍摄或依赖人工干预",
-  "gap": "直接预测全景布局作为单一全局输出困难，且容易累积误差",
-  "kind": "数据集",
-  "hook": "局部墙实例预测重建全景布局",
+  "task": "宽基线全景布局重建",
+  "what": "MvFFN基于多视角局部墙实例预测，将每个视角的墙结构仅预测其观测墙及相邻两个顺时针墙，通过确定性聚合生成全局布局与共享坐标",
+  "claim": "作者认为直接预测完整多房间布局是困难的，而将预测分解为局部墙实例更稳定，能有效避免误差累积",
+  "prior": "前人通常采用模块化方法，先估计相机位姿再预测布局，或依赖已知相机位姿和小基线场景",
+  "gap": "前人方法在无姿态、宽基线条件下难以准确关联跨视角墙实例，导致重复墙、缺失墙和错误连接，MvFFN通过局部预测与聚合解决了这一问题",
+  "kind": "新方法",
+  "hook": "局部预测聚合，胜过全局直接预测",
   "how": [
    {
-    "h": "局部墙实例预测",
-    "d": "每个视图列预测当前墙及其相邻墙的跨视图分配"
+    "h": "局部墙预测",
+    "d": "每个全景列预测当前墙及其顺时针相邻的两个墙，仅关注局部可见结构，不直接输出完整布局"
    },
    {
-    "h": "全局几何预测",
-    "d": "联合预测全局几何结构，考虑姿态不确定性"
+    "h": "多视角聚合",
+    "d": "所有视角的局部预测按空间重叠进行确定性聚合，形成覆盖全局的墙实例分配和房间连接关系"
    },
    {
-    "h": "连通性预测",
-    "d": "通过跨视图几何和语义线索预测墙实例连通性"
+    "h": "布局组装",
+    "d": "通过Layout Chaining（LC）后处理流程，整合局部预测结果，生成具有共享坐标、一致墙身份和连通房间结构的完整布局"
    }
   ],
   "proof": [
    {
-    "h": "ZInD-CrossView",
-    "d": "MvFFN在5视图和8视图设置下显著优于所有模块化基线，提高精度"
+    "h": "ZInD-XV",
+    "d": "MvFFN在墙和节点层面的准确率显著优于所有模块化基线方法，尤其在5视图和8视图设置下均表现更优"
    },
    {
-    "h": "ZInD-CrossView",
-    "d": "MvFFN的密集MOIS预测改善了跨视图墙槽质量，全局布局组装后精度显著提高"
+    "h": "ZInD-XV",
+    "d": "MvFFN的局部预测在跨视角墙实例匹配上比模块化方法更准确，有效恢复了局部房间内的连接关系"
+   },
+   {
+    "h": "CovisPose+GST",
+    "d": "MvFFN在相机位姿估计中降低均值误差、方差和极端失败案例，与CovisPose+GST相当甚至更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing floor plan layouts and camera poses from panoramic images is important for applications such as augmented reality, indoor digital twins, immersive walkthrough generation, and autonomous navigation. Recovering complete multi-room layouts requires multiple views because of occlusions and limited visibility. However, existing methods typically avoid the setting of unposed, wide-baseline panoramas: they assume known camera poses Yue et al. (2023); Avetisyan et al. (2024); Liu et al. (2024), require small-baseline captures Avetisyan et al. (2024), or rely on human-in-the-loop adjustment Cruz et al. (2021); Li et al. (2025). A fully automatic approach for reconstructing layouts and poses from unposed, wide-baseline panoramas would substantially reduce capture and annotation effort and enable broader deployment at scale.",

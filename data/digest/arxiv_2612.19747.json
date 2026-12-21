@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像篡改定位",
-  "core": "ForensicWorld 用于解释图像中的真实编辑痕迹",
-  "gain": "在八个未训练过的语料库上，F_1值达到57.4%，比最强的TruFor",
-  "kind": "分析研究"
+  "core": "ForensicWorld通过一个掩码状态预测器，从可见上下文重建区域的认证痕迹状态，将编辑区域定义为无法由图像其余部分解释的低级痕迹区域",
+  "gain": "F_1达到78.2%，比TruFor、Mesorch和IML-ViT高19.5个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "Finally, we show that a widely used generated-image benchmark confounds file format with label, and give a format-balanced training scheme and a within-format evaluation that avoid the shortcut."
@@ -77,38 +77,46 @@
  "aid": "2612.19747",
  "story": {
   "task": "图像篡改定位",
-  "what": "ForensicWorld 用于解释图像中的真实编辑痕迹",
-  "claim": "作者认为，图像篡改定位模型需要一个明确的图像真实编辑模型",
-  "prior": "前人通常通过直接从像素到掩码的映射来训练篡改定位模型，但这些模型在新编辑、生成器和后处理链上的表现不佳",
-  "gap": "前人模型缺乏对真实编辑痕迹的明确模型，无法解释图像中的真实编辑",
-  "kind": "分析研究",
-  "hook": "残差世界模型提高定位F_1值，同时降低假阳性率",
+  "what": "ForensicWorld通过一个掩码状态预测器，从可见上下文重建区域的认证痕迹状态，将编辑区域定义为无法由图像其余部分解释的低级痕迹区域",
+  "claim": "作者认为图像篡改的本质是低级痕迹与图像上下文不一致，而非编辑操作的直接映射",
+  "prior": "前人方法如TruFor、Mesorch和IML-ViT直接学习从像素到掩码的映射，依赖训练中出现的具体编辑和生成流程",
+  "gap": "前人方法因训练数据受限，无法泛化到新编辑器和生成流程；它们无法建模图像形成过程中的真实痕迹一致性，导致对未见篡改的识别能力差",
+  "kind": "新方法",
+  "hook": "篡改定义来自图像一致性，而非编辑操作",
   "how": [
    {
-    "h": "预测掩码概率",
-    "d": "使用单个跨注意力预测器，仅预测真实目标，输出掩码概率和图像级得分"
+    "h": "掩码状态预测",
+    "d": "预测器接收可见图像上下文，输出该区域在真实成像流程下应具有的低级痕迹状态，目标仅为真实图像的认证痕迹"
    },
    {
-    "h": "生成真实痕迹",
-    "d": "根据上下文生成真实痕迹，包括真实编辑前的图像，如果可以恢复"
+    "h": "残差连接结构",
+    "d": "预测器作为残差分支连接到冻结的DINOv2 ViT-g基础定位器，初始阶段输出一致，训练中仅预测器的输出发生改变"
    },
    {
-    "h": "残差世界模型",
-    "d": "将预测器作为残差附加到冻结的基础级定位模型上，初始化时完全复制基础级模型，任何输出变化都来自训练的世界模型分支"
+    "h": "多流融合",
+    "d": "本地化器融合LoRA微调的DINOv2 ViT-g与八个伪造痕迹流，输入为可见图像，输出为篡改掩码概率和图像级得分"
+   },
+   {
+    "h": "训练数据构建",
+    "d": "在可恢复的原始图像、生成修复对和真实人工编辑上进行格式平衡采样，确保训练数据涵盖真实成像过程"
    }
   ],
   "proof": [
    {
-    "h": "像素级F_1",
-    "d": "在八个未训练过的语料库上，F_1值达到57.4%，比最强的TruFor、Mesorch和IMLViT高出13.9个百分点，比COVERAGE、Columbia"
+    "h": "COVERAGE",
+    "d": "F_1达到78.2%，比TruFor、Mesorch和IML-ViT高19.5个百分点，证明在未见数据集上具备更强泛化能力"
    },
    {
-    "h": "COVERAGE",
-    "d": "在COVERAGE语料库上，F_1值达到78.2%，比最强的定位模型低38%，但代价是测试标准F_1值下降1.6个百分点"
+    "h": "NIST16",
+    "d": "F_1达到78.2%，在未见数据集上显著优于所有基线方法，说明模型对新编辑流程具有鲁棒性"
+   },
+   {
+    "h": "Authentic Image Benchmark",
+    "d": "在真实图像上，残差世界模型将误报率从62.0%降至38.4%，比微调基础定位器更有效降低误报"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Generative editing has made local image manipulation cheap, photorealistic and diverse. Localizers that combine semantic content with residual noise, compression artifacts and camera fingerprints perform well on the corpora they are trained on, yet transfer poorly to new editors, generators and post-processing chains. All of them learn a direct map from pixels to a mask. Camera-fingerprint components such as Noiseprint++ model authentic traces, but not whether a region is consistent with the rest of its image, and whatever these localizers know about authentic image formation remains entangled with the particular edits seen in training.",

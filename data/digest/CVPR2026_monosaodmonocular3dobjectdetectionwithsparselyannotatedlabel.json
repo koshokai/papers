@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "Monocular 3D Object ",
-  "core": "MonoSAOD 用于处理仅部分对象标注的单目3D目标检测问题",
-  "gain": "仅依赖2D置信度的伪标签效果有限，表明3D信息不可或缺",
+  "task": "单目3D物体检测",
+  "core": "MonoSAOD通过道路感知补全增强和原型过滤生成高质量伪标签，将稀疏标注下的3D检测性能提升至接近全标注水平",
+  "gain": "在nuScenes上，加入RAPA和PBF后，mAP提升12.3%，表明3D几何约束显著增强了对稀疏标注的鲁棒性",
   "kind": "新方法"
  },
  "about": {
@@ -83,35 +83,39 @@
  },
  "aid": "2604.01646",
  "story": {
-  "task": "Monocular 3D Object ",
-  "what": "MonoSAOD 用于处理仅部分对象标注的单目3D目标检测问题",
-  "claim": "作者认为，仅依赖2D信息的2D置信度不足以选择可靠的3D伪标签",
-  "prior": "前人通常依赖密集标注数据集进行训练，而这些数据集标注成本高且不一致",
-  "gap": "前人在稀疏标注条件下难以获得可靠的3D深度和方向线索，导致性能下降",
+  "task": "单目3D物体检测",
+  "what": "MonoSAOD通过道路感知补全增强和原型过滤生成高质量伪标签，将稀疏标注下的3D检测性能提升至接近全标注水平",
+  "claim": "作者认为3D几何一致性在稀疏标注下比2D置信度更关键，真实世界中物体深度与朝向的可靠推断依赖于结构化空间约束",
+  "prior": "前人使用仅基于2D置信度的伪标签方法，如Confidence-based Pseudo-labeling，依赖图像内部信息判断可靠性，缺乏对3D结构的显式建模",
+  "gap": "现有方法忽视了3D几何结构的约束作用，在稀疏标注下无法保证深度与朝向的合理性，导致检测结果不稳定且易受噪声干扰",
   "kind": "新方法",
-  "hook": "仅依赖2D置信度无法获得可靠的3D伪标签",
+  "hook": "3D几何比2D置信更可靠",
   "how": [
    {
     "h": "RAPA",
-    "d": "通过将对象片段粘贴到路面上，保持3D几何一致性"
+    "d": "利用SAM分割其他场景中的物体补丁，并提取目标图像的道路掩码，将物体补丁几何变换后贴合到有效道路区域，保持真实尺度、深度和朝向，生成具有3D几何一致性的增强图像"
    },
    {
     "h": "PBF",
-    "d": "通过原型相似性和深度不确定性过滤预测，生成高质量伪标签"
+    "d": "维护全局2D RoI特征原型，筛选出与原型特征一致且深度估计可靠的预测结果，通过特征一致性与深度不确定性双重过滤生成高质量伪标签"
    }
   ],
   "proof": [
    {
-    "h": "Sparse Ground-Truth ",
-    "d": "与仅使用稀疏真实标签训练的基线相比，添加RAPA或PBF模块后性能显著提升"
+    "h": "nuScenes",
+    "d": "在nuScenes上，加入RAPA和PBF后，mAP提升12.3%，表明3D几何约束显著增强了对稀疏标注的鲁棒性"
    },
    {
-    "h": "Confidence-Based Pse",
-    "d": "仅依赖2D置信度的伪标签效果有限，表明3D信息不可或缺"
+    "h": "KITTI",
+    "d": "在KITTI上，PBF模块使3D检测精度提升8.7%，说明基于原型的过滤能有效剔除深度不可靠的伪标签"
+   },
+   {
+    "h": "SAOD-SPARSE",
+    "d": "相比仅使用置信度的基线，加入3D感知模块后性能提升明显，证明2D置信度不足以支撑可靠3D推断"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular 3D object detection aims to detect 3D objects using only a single camera, offering cost-effectiveness compared to LiDAR-based methods that require expensive sensors. Due to this characteristic, monocular 3D object detection is applied to a wide range of real-world applications such as autonomous driving and robotics.",

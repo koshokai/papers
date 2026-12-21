@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D点跟踪",
-  "core": "VGGM-Nexus，一种统一的视觉几何基础模型，用于静态和动态3D重建",
-  "gain": "在13个场景中，VGGM-Nexus表现最佳，APD为0.02，优于D4RT",
+  "task": "动态3D场景重建",
+  "core": "VGGM-Nexus通过根查询预测目标时间的点云块，利用点到块扩展和目标注意力机制实现稀疏到密集的高效重建",
+  "gain": "在13个任务中取得最优结果，其余3个任务排名第二，表明在3D点跟踪任务上具有更强鲁棒性",
   "kind": "新方法"
  },
  "about": {
@@ -95,39 +95,47 @@
  },
  "aid": "2612.22103",
  "story": {
-  "task": "3D点跟踪",
-  "what": "VGGM-Nexus，一种统一的视觉几何基础模型，用于静态和动态3D重建",
-  "claim": "作者认为，统一模型能够高效准确地支持静态和动态重建",
-  "prior": "现有方法主要针对静态场景，缺乏动态场景的建模能力；一些方法通过密集预测恢复整个帧的时间依赖几何，但缺乏点查询的灵活性",
-  "gap": "现有方法在动态场景中缺乏灵活性和效率，无法高效预测大量点或密集高分辨率几何",
+  "task": "动态3D场景重建",
+  "what": "VGGM-Nexus通过根查询预测目标时间的点云块，利用点到块扩展和目标注意力机制实现稀疏到密集的高效重建",
+  "claim": "作者认为动态场景中3D点的演化需要统一建模，而静态重建与动态跟踪应共享计算资源以提升效率",
+  "prior": "前人通过全帧时间依赖几何重建实现动态场景处理，但计算冗余严重；查询式方法虽支持稀疏预测，却在大规模点跟踪时开销巨大",
+  "gap": "现有方法要么计算冗余，要么缺乏对动态点演化过程的统一建模，无法兼顾静态重建与动态跟踪的效率与精度",
   "kind": "新方法",
-  "hook": "统一模型支持静态和动态重建，高效且准确",
+  "hook": "稀疏查询+点到块扩展，动态重建更高效",
   "how": [
    {
-    "h": "点到片预测",
-    "d": "通过点到片的扩展和目标注意力，实现高效预测"
+    "h": "根查询",
+    "d": "从单个根查询出发，指定目标时间，预测该时刻的3D点云块，支持灵活的稀疏与密集重建"
+   },
+   {
+    "h": "点到块扩展",
+    "d": "通过逐步上采样稀疏查询点，将其扩展为稠密点场，减少对全场景的重复计算"
+   },
+   {
+    "h": "目标注意力",
+    "d": "从选定观测中检索特定时间的证据，增强对动态变化的建模能力，提升时间一致性"
    },
    {
     "h": "源融合",
-    "d": "通过目标注意力和源融合，实现细粒度建模"
-   },
-   {
-    "h": "稀疏到密集",
-    "d": "通过点到片的扩展，实现从稀疏到密集的预测"
+    "d": "融合来自不同时间的观测信息，使点云预测更准确，尤其在动态场景中保持连续性"
    }
   ],
   "proof": [
    {
     "h": "WorldTrack",
-    "d": "在13个场景中，VGGM-Nexus表现最佳，APD为0.02，优于D4RT"
+    "d": "在13个任务中取得最优结果，其余3个任务排名第二，表明在3D点跟踪任务上具有更强鲁棒性"
    },
    {
     "h": "Panoptic Studio",
-    "d": "在动态场景中，VGGM-Nexus APD为0.02，优于ARROW"
+    "d": "APD比ARROW提升2.03，EPE从0.1332降至0.1170，说明动态场景下时间一致性显著增强"
+   },
+   {
+    "h": "D4RT对比",
+    "d": "在ADT和PS上分别提升3.5和1.8的APD，AUC@3在所有数据集上最高，证明在严格误差阈值下相机位姿预测更准确"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual geometry-grounded transformers have emerged as a powerful paradigm for spatial perception, jointly recovering 3D geometry and camera poses in a single feed-forward pass. By learning multi-view representations from large-scale data, these models enable accurate and generalizable geometric reconstruction without relying on handcrafted pipelines or costly per-scene optimization. Despite their success, most existing approaches focus primarily on static 3D reconstruction, without modeling scene dynamics. Extending these capabilities to dynamic scenes requires not only recovering geometry at individual timestamps, but also establishing how the same physical 3D points evolve over time. This necessitates unified models that jointly support static geometric reconstruction and dynamic 3D point tracking.",

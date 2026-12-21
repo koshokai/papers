@@ -71,47 +71,51 @@
   "cap_zh": "虚拟矩形在线矩形化。所提出的框架包括半稠密匹配器、求解器-aware估计器和虚拟立体部署模块。匹配器将左图 \\(I_l\\) 和右图 \\(I_r\\) 作为输入，输出对应关系。求解器-aware估计器采样并评分用于矩形化假设，预测对应关系可靠性，并求解预部署矩形化仿射变换。虚拟相机-aware适配器然后预测共享的矩形化相机 \\(K^*\\)，并使用 \\(K^*\\) 部署最终的仿射变换 \\(H^*_l, H^*_r\\) 进行立体匹配。"
  },
  "gist": {
-  "task": "立体匹配",
-  "core": "新的在线立体校正方法VirtualRect，用于解决实际部署中由于相机移动、机械漂移等原因导致的图像对齐问题",
-  "gain": "垂直流误差降低17%，证明了方法的有效性",
-  "kind": "分析研究"
+  "task": "在线立体校正",
+  "core": "VirtualRect 接收校准后的立体图像对，输出校正后的图像和用于深度计算的虚拟相机参数，通过图像全局仿射行为监督与几何一致性约束，使校正图像与相机参数来自同一几何模型",
+  "gain": "垂直流误差降低17%，说明图像整体对齐更稳定，有效缓解了因变形导致的匹配失败",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2611.10518",
  "story": {
-  "task": "立体匹配",
-  "what": "新的在线立体校正方法VirtualRect，用于解决实际部署中由于相机移动、机械漂移等原因导致的图像对齐问题",
-  "claim": "作者认为在线立体匹配需要校正图像对齐问题，而不仅仅是对齐图像行",
-  "prior": "前人主要优化图像行对齐，但实际部署中仍存在图像变形问题",
-  "gap": "前人方法无法解决图像变形问题，导致立体匹配效果不佳",
-  "kind": "分析研究",
-  "hook": "虚拟相机校正解决实际部署中的图像对齐问题",
+  "task": "在线立体校正",
+  "what": "VirtualRect 接收校准后的立体图像对，输出校正后的图像和用于深度计算的虚拟相机参数，通过图像全局仿射行为监督与几何一致性约束，使校正图像与相机参数来自同一几何模型",
+  "claim": "作者认为，仅保证匹配点行对齐不足以支持可靠部署，图像整体变形和尺度不一致才是影响立体匹配性能的关键瓶颈",
+  "prior": "前人方法主要优化行对齐，通过点对点对应残差使左右视图的同景点落在同一行，但未考虑图像整体变形对匹配的破坏",
+  "gap": "行对齐虽必要，但会导致图像区域被裁剪、出现空洞、物体拉伸或尺度不均，破坏立体匹配的可靠性；因此需要引入全局图像变形一致性监督",
+  "kind": "新方法",
+  "hook": "行对齐不够，全局变形才是关键",
   "how": [
    {
-    "h": "输入",
-    "d": "输入一个已校准的立体图像对"
+    "h": "全局仿射监督",
+    "d": "通过比较预测的仿射变换对图像宽高锚点网格的映射结果，与由相机位姿推导出的参考仿射变换进行对比，监督图像整体变形行为"
    },
    {
-    "h": "处理",
-    "d": "通过监督图像映射行为，估计虚拟相机并结合图像全局监督"
+    "h": "匹配残差约束求解",
+    "d": "使用半稠密匹配器提供对应点和外观置信度，通过RANSAC选出共识集，并基于预测残差风险对观测值进行校准，提升几何可靠性"
    },
    {
-    "h": "输出",
-    "d": "输出校正后的图像和虚拟相机参数"
+    "h": "虚拟相机预测",
+    "d": "在最终求解后，预测一个共享的虚拟相机参数，用于统一左右图像的深度计算，确保图像形成与深度恢复几何一致"
    }
   ],
   "proof": [
    {
     "h": "Carla-Flowguided",
-    "d": "垂直流误差降低17%，证明了方法的有效性"
+    "d": "垂直流误差降低17%，说明图像整体对齐更稳定，有效缓解了因变形导致的匹配失败"
    },
    {
     "h": "Semi-Truck Highway",
-    "d": "垂直流误差降低7%，证明了方法的有效性"
+    "d": "垂直流误差降低7%，表明在复杂道路场景下，图像变形控制更鲁棒，匹配稳定性提升"
+   },
+   {
+    "h": "Monster++",
+    "d": "深度MAE降低30%，在不同匹配器上均表现提升，证明方法对下游匹配的泛化能力更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Online stereo rectification addresses a practical failure mode in stereo depth. Stereo matchers assume that the left and right images are well rectified: the same 3D scene point should appear on the same image row in both images, so matching can be reduced to horizontal disparity search. This assumption usually comes from offline calibration. In real deployments, however, vibration, temperature changes, mechanical stress, or long-term structural deformation can shift the cameras away from their calibrated geometry. Once this happens, standard stereo matching becomes unreliable, and depth estimation degrades in systems such as mobile robots, smart glasses, and vehicle-mounted wide-baseline stereo systems. Online rectification is therefore needed to recover usable rectified image pairs during operation.",

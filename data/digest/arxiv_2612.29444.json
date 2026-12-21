@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视频世界模型加速",
-  "core": "DARC控制器通过预测和反馈机制，利用每个新的神经评估两次，一次作为预测输出，一次作为反馈修正",
-  "gain": "59-70%的能源节省，2.4-3.0倍的加速",
+  "task": "视频世界模型边缘加速",
+  "core": "DARC利用每次新鲜评估作为锚点预测完整输出，并将其误差反馈用于校准预测器，实现无额外神经评估的高效重锚",
+  "gain": "达到2.47×速度提升，CamMCrel为-0.020，优于所有方法，说明轨迹一致性更强",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,47 @@
  },
  "aid": "2612.29444",
  "story": {
-  "task": "视频世界模型加速",
-  "what": "DARC控制器通过预测和反馈机制，利用每个新的神经评估两次，一次作为预测输出，一次作为反馈修正",
-  "claim": "作者认为DARC解决了由于重复计算带来的模型性能下降问题",
-  "prior": "Diffusion和流模型通过反复运行神经网络来更新时空潜变量；自回归模型则重复在视频片段间沿同一轨迹进行采样",
-  "gap": "前人通过缓存技术减少重复计算，但无法精确预测和修正因缓存带来的偏差，导致模型性能下降",
+  "task": "视频世界模型边缘加速",
+  "what": "DARC利用每次新鲜评估作为锚点预测完整输出，并将其误差反馈用于校准预测器，实现无额外神经评估的高效重锚",
+  "claim": "作者认为模型轨迹的误差在被跳过时不可观测，真正需要的是对预测偏差的动态反馈而非静态缓存",
+  "prior": "前人采用完全输出缓存，用历史输出替代部分神经评估，但预测误差会改变后续轨迹，导致一致性下降",
+  "gap": "前人缓存方法因无法观测跳过步骤的误差，导致轨迹漂移和视觉不一致，DARC通过反馈机制解决了误差累积与轨迹失真问题",
   "kind": "新方法",
-  "hook": "通过反馈修正，DARC解决了缓存带来的偏差问题",
+  "hook": "跳过评估不等于失真，反馈才是关键",
   "how": [
    {
-    "h": "预测",
-    "d": "使用最近的缓存状态和时间步几何，通过潜变量和时间步几何预测完整的模型输出"
+    "h": "锚点选择",
+    "d": "在每个采样节点判断是否进行新鲜评估，若评估则作为锚点，否则使用预测输出作为替代"
    },
    {
-    "h": "校准",
-    "d": "在线调整预测器，从前一次调用的预测误差中校准"
+    "h": "预测建模",
+    "d": "基于当前潜态和时间步几何结构，构建潜态-时间状态预测器，用于生成完整输出的初步估计"
    },
    {
-    "h": "重锚",
-    "d": "一旦累积的暴露表明进一步预测不可靠，重新锚定"
+    "h": "误差校准",
+    "d": "利用每次被跳过的评估与预测结果之间的误差，实时校准预测器，提升预测准确性"
+   },
+   {
+    "h": "动态重锚",
+    "d": "当累积的预测暴露表明后续预测可靠性下降时，触发重新锚定，恢复真实评估以维持轨迹一致性"
    }
   ],
   "proof": [
    {
-    "h": "Jetson AGX Thor",
-    "d": "59-70%的能源节省，2.4-3.0倍的加速"
+    "h": "MiniWorld",
+    "d": "达到2.47×速度提升，CamMCrel为-0.020，优于所有方法，说明轨迹一致性更强"
    },
    {
-    "h": "五种GPU平台",
-    "d": "3.8倍的加速，接近参考质量"
+    "h": "SANA-Bench",
+    "d": "运行2.29×更快，相机精度最高，重访增益最大，证明在复杂场景下仍保持高质量"
+   },
+   {
+    "h": "Jetson AGX Thor",
+    "d": "在边缘设备上实现2.4-3.0×加速，能耗降低59-70%，验证了低功耗高效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video world models generate visual futures conditioned on observations, text, camera motion, or actions (Zhu and others, 2026; Ali and others, 2025). Their usefulness depends on whether these generated videos remain consistent with the input conditions, e.g., a camera trajectory should produce the requested viewpoint changes, and revisiting a location should reveal a consistent scene. However, generating these future videos is computationally expensive. Diffusion and flow models repeatedly evaluate a neural network to update a spatiotemporal latent, while autoregressive based models repeat the sampling process across successive video chunks. A practical approach to accelerate such models must reduce this cost while preserving visual quality and fidelity to conditioning.",

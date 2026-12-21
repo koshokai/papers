@@ -70,47 +70,55 @@
   "cap_zh": "ADEPT 的整体框架。一个点集标记器将原始读数编码为提示标记，这些标记在无提示图像分支的特征上进行精炼。生成分支通过证据记忆一步预测噪声中的深度，并通过像素级精炼恢复细节。提示和图像分支只展示了它们的四个层级中的三个。"
  },
  "gist": {
-  "task": "深度估计",
-  "core": "ADEPT是一种像素空间扩散模型，用于从任意深度提示生成精确的深度图",
-  "gain": "与最强竞争对手相比，MAE降低了36%，提高了鲁棒性",
+  "task": "生成深度图",
+  "core": "ADEPT 从任意深度提示生成高保真度的度量深度图，通过点集分词器编码原始读数，利用独立图像分支验证提示内容，并借助预训练像素空间图像生成器与证据记忆机制生成深度",
+  "gain": "MAE 降低 36%，优于所有基线，说明提示验证显著提升深度精度",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.21774",
  "story": {
-  "task": "深度估计",
-  "what": "ADEPT是一种像素空间扩散模型，用于从任意深度提示生成精确的深度图",
-  "claim": "作者认为ADEPT解决了深度提示的多种问题，提供了一种新的方法",
-  "prior": "现有方法要么将深度提示与图像特征纠缠，要么将其作为硬约束，导致错误读数无法独立验证",
-  "gap": "深度提示通常不完整且可能包含错误，现有方法难以同时满足鲁棒性、高保真度和低延迟的要求",
+  "task": "生成深度图",
+  "what": "ADEPT 从任意深度提示生成高保真度的度量深度图，通过点集分词器编码原始读数，利用独立图像分支验证提示内容，并借助预训练像素空间图像生成器与证据记忆机制生成深度",
+  "claim": "作者认为深度提示中的错误不应被直接传播，而应被独立验证，真正的深度生成应基于图像与提示的相互校验而非直接约束",
+  "prior": "现有方法将深度提示与图像特征耦合，要么将其作为硬约束直接传播，要么通过预填充稀疏提示生成密集图，导致错误扩散和边界平滑",
+  "gap": "前人方法因直接融合提示与图像特征，导致错误读数被传播，且过度平滑边界，无法实现鲁棒性、高保真与低延迟的统一",
   "kind": "新方法",
-  "hook": "单步推理保持低延迟，实现六项基准的最优性能",
+  "hook": "提示不被约束，只被验证",
   "how": [
    {
-    "h": "编码",
-    "d": "使用点集标记器编码任意密度和布局的原始读数"
+    "h": "点集分词",
+    "d": "将任意密度和布局的原始深度读数以点集形式编码，不进行预填充，保留原始提示的稀疏性与真实性"
    },
    {
-    "h": "验证",
-    "d": "通过证据记忆验证生成器与独立图像特征的对比"
+    "h": "证据记忆",
+    "d": "构建一个证据记忆模块，图像分支独立生成特征，与提示分词进行比对，形成一致性判断，确保提示仅作为证据而非约束"
    },
    {
-    "h": "修复",
-    "d": "轻量级像素级修复器恢复因分割而丢失的细节"
+    "h": "像素生成",
+    "d": "使用预训练的像素空间图像生成器，基于验证后的提示与图像特征联合查询证据记忆，生成初始深度图"
+   },
+   {
+    "h": "像素级细化",
+    "d": "通过轻量级像素级细化模块恢复因分块处理丢失的细节，提升深度边界清晰度和整体视觉保真度"
    }
   ],
   "proof": [
    {
     "h": "ETH3D",
-    "d": "与最强竞争对手相比，MAE降低了36%，提高了鲁棒性"
+    "d": "MAE 降低 36%，优于所有基线，说明提示验证显著提升深度精度"
+   },
+   {
+    "h": "HAMMER",
+    "d": "MAE 降低 33%，在多配置中保持最低误差，表明方法对提示变化具有鲁棒性"
    },
    {
     "h": "Middlebury",
-    "d": "与第二好的LingBot-Depth相比，MAE降低了26%，提高了精度"
+    "d": "相比第二优方法 LingBot-Depth，MAE 降低 26%，证明深度边界更清晰、更真实"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Metric depth estimation is fundamental to robotics, autonomous driving, and 3D reconstruction. Despite the remarkable progress of monocular foundation models, estimating metric depth from a single image remains ill-posed due to inherent scale and geometric ambiguities. Meanwhile, range sensors such as LiDAR, time-of-flight cameras, and stereo rigs have become increasingly prevalent. Although often sparse or incomplete, their measurements provide valuable metric references absent from images. This complementarity motivates prompted depth estimation, which fuses dense image cues with such measurements, termed the depth prompt, to produce accurate metric depth, with great potential for real-world applications.",

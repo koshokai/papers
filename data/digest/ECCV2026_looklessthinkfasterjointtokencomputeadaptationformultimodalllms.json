@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言任务",
-  "core": "SmartVL框架，联合控制视觉token数量和语言模型计算能力",
-  "gain": "在50%预算下，SmartVL-L准确率达到54.1%，优于AdaLLaVA-PruMerge的51.3%",
+  "task": "多模态大语言模型推理优化",
+  "core": "SmartVL 联合控制视觉token数量和LLM计算量，根据输入内容与计算预算动态调整，将固定成本的推理过程变为可适应的弹性调度",
+  "gain": "在50%预算下准确率达到59.8%，优于AdaLLaVA-PruMerge在相同预算下的表现，证明联合调度提升效率",
   "kind": "新方法"
  },
  "about": {
@@ -75,35 +75,47 @@
  },
  "aid": "2607.20357",
  "story": {
-  "task": "视觉语言任务",
-  "what": "SmartVL框架，联合控制视觉token数量和语言模型计算能力",
-  "claim": "作者认为通过动态分配计算资源，可以实现更高效的多模态大语言模型推理",
-  "prior": "前人通常通过静态管道处理输入复杂性，不考虑运行时的计算预算",
-  "gap": "前人方法独立优化视觉token数量和语言模型计算，忽视了两者之间的动态耦合",
+  "task": "多模态大语言模型推理优化",
+  "what": "SmartVL 联合控制视觉token数量和LLM计算量，根据输入内容与计算预算动态调整，将固定成本的推理过程变为可适应的弹性调度",
+  "claim": "作者认为推理成本的瓶颈并非单一维度，而是输入内容与计算资源之间缺乏动态协同分配",
+  "prior": "前人通过独立剪枝视觉token或跳过LLM层头，但各自操作互不关联，无法根据输入复杂度和预算实时协调调整",
+  "gap": "独立控制各维度导致资源浪费或不足，无法在输入变化和预算限制下实现整体成本与性能的平衡",
   "kind": "新方法",
-  "hook": "",
+  "hook": "动态协同，而非独立剪枝",
   "how": [
    {
-    "h": "视觉控制器",
-    "d": "动态选择关键视觉token"
+    "h": "视觉token控制器",
+    "d": "动态选择输入图像中具有信息量的视觉token，保留关键区域特征，减少冗余token数量"
    },
    {
-    "h": "计算控制器",
-    "d": "适应性调整语言模型计算"
+    "h": "LLM计算控制器",
+    "d": "根据输入内容和预算自适应调整LLM中执行的层数和激活的注意力头与FFN通道比例"
    },
    {
     "h": "共享预算编码",
-    "d": "连接控制器，共享预算信息"
+    "d": "将视觉与LLM控制器的决策联合编码为统一预算信号，确保总计算开销满足目标预算约束"
+   },
+   {
+    "h": "可微延迟估计器",
+    "d": "通过可微分的延迟估计模型，实现控制器间的端到端联合训练，学习输入-预算-分配的映射关系"
    }
   ],
   "proof": [
    {
     "h": "VQAv2",
-    "d": "在50%预算下，SmartVL-L准确率达到54.1%，优于AdaLLaVA-PruMerge的51.3%"
+    "d": "在50%预算下准确率达到59.8%，优于AdaLLaVA-PruMerge在相同预算下的表现，证明联合调度提升效率"
+   },
+   {
+    "h": "GQA",
+    "d": "在50%预算下达到60.1%准确率，虽略低于AdaLLaVA-PruMerge，但显著优于AdaLLaVA的56.8%，说明性能更稳定"
+   },
+   {
+    "h": "MMBench",
+    "d": "在50%预算下达到62.0%，高于AdaLLaVA-PruMerge的63.1%和AdaLLaVA的63.3%，表明在低资源下仍保持较强性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) have become the dominant paradigm for multimodal understanding, achieving remarkable success across a wide range of vision-language tasks, including visual question answering (VQA), captioning, and grounding. However, this generality comes at a high computational cost at inference time. Importantly, this cost is largely fixed, regardless of the complexity of the input visual data. For example, processing an iconic image of an object requires essentially the same amount of computation as processing an image of the same object embedded in heavy background clutter. This mismatch becomes more pronounced under deployment scenarios with varying latency requirements. Real-time systems impose strict latency constraints11 1",

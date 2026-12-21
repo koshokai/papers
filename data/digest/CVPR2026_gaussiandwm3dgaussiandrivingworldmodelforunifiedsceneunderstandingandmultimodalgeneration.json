@@ -66,47 +66,43 @@
   "cap_zh": "系统概述。我们提出了一种统一的3D高斯世界模型框架，该框架同时支持场景理解和场景生成。首先，我们使用场景编码器将语言信息与3D高斯对齐，从而获得增强的语言-3D高斯表示。然后，设计了一个高斯投影器将3D高斯标记、2D图像标记和文本标记对齐到统一的潜在空间中。随后，应用任务感知的混合采样策略来选择当前查询中最相关的3D高斯标记，这些标记随后被输入到LLM中。LLM生成文本答案和高阶语言特征，这些特征能够封装世界知识，后者随后用于指导多模态场景生成。"
  },
  "gist": {
-  "task": "驾驶场景理解与生成",
-  "core": "GaussianDWM框架，支持3D场景理解与生成",
-  "gain": "平均性能提升显著，相对优势13.6%，证明3D高斯场景表示的重要性",
+  "task": "3D场景理解与多模态生成",
+  "core": "GaussianDWM采用3D高斯场表示3D场景，将文本特征嵌入每个高斯素体，实现视觉与语言信息的早期对齐，并通过任务感知的语言引导采样生成紧凑的3D令牌，用于指导多模态生成",
+  "gain": "在NuInteract数据集上，GaussianDWM在RDP、2D VG、3D VG和规划任务上均取得最优表现",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2512.23180",
  "story": {
-  "task": "驾驶场景理解与生成",
-  "what": "GaussianDWM框架，支持3D场景理解与生成",
-  "claim": "作者认为GaussianDWM能有效增强LLM理解3D空间信息的能力",
-  "prior": "现有DWM仅生成条件于输入数据，无法解释或推理驾驶环境",
-  "gap": "现有方法仅通过点云或BEV特征表示3D空间信息，无法准确对齐文本信息与3D场景",
+  "task": "3D场景理解与多模态生成",
+  "what": "GaussianDWM采用3D高斯场表示3D场景，将文本特征嵌入每个高斯素体，实现视觉与语言信息的早期对齐，并通过任务感知的语言引导采样生成紧凑的3D令牌，用于指导多模态生成",
+  "claim": "作者认为3D场景理解与多模态生成的真正瓶颈在于文本与3D空间信息的对齐不充分，而非生成能力本身",
+  "prior": "HERMES和UniFuture使用BEV/深度特征表示空间信息，仅实现特征级对齐，无法准确融合文本与3D场景",
+  "gap": "前人方法因依赖BEV特征导致文本与3D空间信息对齐不准确，无法支持有效的情境推理和生成，GaussianDWM通过3D高斯场实现更精细的模态对齐，解决了对齐精度不足的问题",
   "kind": "新方法",
-  "hook": "3D高斯场景表示增强LLM理解3D空间信息能力",
+  "hook": "3D高斯场让文本真正‘看见’空间",
   "how": [
    {
-    "h": "世界分词",
-    "d": "引入3D高斯场景表示的分词模块"
+    "h": "世界分词器",
+    "d": "将输入图像和查询文本分别编码为视觉和语言特征，将3D高斯素体作为可学习的视觉令牌，每个素体携带语义信息，实现文本与3D空间的初步对齐"
    },
    {
     "h": "场景理解",
-    "d": "设计语言引导采样策略，去除冗余3D高斯，注入准确紧凑的3D标记"
+    "d": "通过3D高斯场结构解析场景几何与语义，利用语言引导的采样策略去除冗余高斯素体，提取关键3D令牌并投影到语言模型输入中，增强对3D环境的可解释性"
    },
    {
     "h": "多模态生成",
-    "d": "设计双条件多模态生成模型，结合世界知识高阶特征与图像低阶特征"
+    "d": "设计双条件生成框架，将高阶语言特征（来自世界知识）与低阶图像特征（来自输入图像）联合作为条件，共同指导图像、文本和3D场景的联合生成"
    }
   ],
   "proof": [
    {
     "h": "NuInteract",
-    "d": "平均性能提升显著，相对优势13.6%，证明3D高斯场景表示的重要性"
-   },
-   {
-    "h": "NuInteract",
-    "d": "在RDP、2D VG、3D VG、规划任务上均达到SOTA，证明3D高斯场景表示的有效性"
+    "d": "在NuInteract数据集上，GaussianDWM在RDP、2D VG、3D VG和规划任务上均取得最优表现，平均指标比前法提升13.6%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Driving World Model (DWM) have become essential for autonomous driving for their ability to predict future scene generation. These models predict environmental changes and synthesize simulation data for risk forecasting, route optimization, and corner case training. Most existing approaches achieve this by predicting modalities such as images and point clouds, which represent the visual and geometric properties of the environment. While these DWMs excel at forecasting how the environment may evolve, they are difficult to interpret, describe, or query, and cannot easily provide contextual information (e.g., visual question answering or scene description). With the rapid progress of Large-Language Models and Vision-Language Models (VLMs), remarkable advancements have been achieved in general vision tasks by leveraging world knowledge and causal reasoning. This highlights the potential of combining the scene understanding capability of VLMs with the generative power of DWMs as a promising future direction. Notably, pioneering efforts such as HERMES and UniFuture have first achieved the unification of scene generation and understanding for autonomous driving world models. They adopts BEV/Depth features to represent spatial information, aligns them with the text space, and incorporates them into the generative model. However, this BEV-based scene representation only achieves feature-level alignment between textual and spatial inputs, which is not sufficiently accurate. To overcome this limitation, we propose a novel 3DGS-based scene representation that unifies scene understanding and generation.",

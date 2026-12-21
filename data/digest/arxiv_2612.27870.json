@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "室内导航",
-  "core": "NavLWM，一种任务导向的潜世界模型，用于评估候选动作序列中的距离成本和障碍风险",
-  "gain": "学习和规划时使用距离成本提高了到达成功率从40.5%到62.5%",
-  "kind": "分析研究"
+  "task": "室内迷宫导航",
+  "core": "NavLWM模型联合学习视觉动态、剩余地理距离和阻塞运动风险，通过显式成本评估想象的动作序列，将到达成功率从40.5%提升至71.0%",
+  "gain": "加入距离成本后到达成功率从40.5%提升至62.5%，进一步引入阻塞预测成本后提升至71.0%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce NavLWM, a task-directed latent world model with a joint-embedding predictive architecture (JEPA)."
@@ -78,39 +78,43 @@
  },
  "aid": "2612.27870",
  "story": {
-  "task": "室内导航",
-  "what": "NavLWM，一种任务导向的潜世界模型，用于评估候选动作序列中的距离成本和障碍风险",
-  "claim": "作者认为距离成本能更准确地评估导航过程中的进展",
-  "prior": "传统方法依赖于目标相似性来评估候选轨迹，但忽略了剩余距离和障碍风险",
-  "gap": "距离成本可以纠正目标相似性导致的轨迹误判，提高导航成功率",
-  "kind": "分析研究",
-  "hook": "距离成本能纠正目标相似性导致的轨迹误判",
+  "task": "室内迷宫导航",
+  "what": "NavLWM模型联合学习视觉动态、剩余地理距离和阻塞运动风险，通过显式成本评估想象的动作序列，将到达成功率从40.5%提升至71.0%",
+  "claim": "作者认为在部分观测环境中，仅依赖视觉相似性来评估规划路径会误判进展，真正的导航进展应由剩余距离等显式成本驱动",
+  "prior": "前人使用视觉相似性作为路径评估指标，例如DINO-WM通过目标图像与中间视图的相似度判断是否接近目标",
+  "gap": "视觉相似性成本在路径终点为中间视图时会误判剩余距离，导致规划路径错误；显式距离成本能更准确反映真实进展",
+  "kind": "新方法",
+  "hook": "相似性误判，距离才是真相",
   "how": [
    {
-    "h": "学习距离成本",
-    "d": "联合学习剩余距离和目标相似性，用于评估候选轨迹"
+    "h": "编码输入",
+    "d": "RGB图像经224×224尺寸调整和ImageNet归一化后，送入冻结的DINOv2-S/14编码器，生成16×16空间token"
    },
    {
-    "h": "学习障碍风险",
-    "d": "学习障碍风险，用于评估候选轨迹"
+    "h": "联合嵌入学习",
+    "d": "通过联合嵌入预测架构（JEPA），模型同时学习视觉动态、剩余地理距离和阻塞运动风险的联合嵌入表示"
    },
    {
-    "h": "结合使用",
-    "d": "在动作选择时结合使用距离和障碍风险"
+    "h": "显式成本计算",
+    "d": "在规划阶段，模型使用剩余距离成本和阻塞风险成本对候选动作序列进行评分，以指导动作选择"
    }
   ],
   "proof": [
    {
-    "h": "200 Gibson 副本",
-    "d": "学习和规划时使用距离成本提高了到达成功率从40.5%到62.5%"
+    "h": "Gibson-200",
+    "d": "加入距离成本后到达成功率从40.5%提升至62.5%，进一步引入阻塞预测成本后提升至71.0%，阻塞动作率从35.4%降至17.8%"
    },
    {
-    "h": "碰撞避免",
-    "d": "使用碰撞避免候选池后，成功率从52.0%提高到71.0%"
+    "h": "RFSG政策",
+    "d": "距离评分策略使终点后悔值从0.778m降至0.474m，整体成功率提升至52.0%，而联合训练达到71.0%"
+   },
+   {
+    "h": "训练消融",
+    "d": "单独学习距离成本或仅在规划中使用距离成本均无法达到联合训练效果，说明联合学习与规划结合至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robots navigating indoor environments observe their surroundings through local first-person views. In image-goal navigation, the destination is specified by another image, and reaching it may require traversing doorways, corridors, and intermediate rooms whose connectivity is only partly observed. We call this setting navigation inside the maze (Fig. 1(a)). The agent must evaluate actions using its available visual history, the goal image, and experience acquired during training. In top-down navigation benchmarks such as Two-Rooms and the visual PointMaze adaptation used by DINO-WM, the observation exposes the maze layout, including walls and passages, providing an outside-the-maze setting. Inside the maze, the route unfolds through successive local views.",

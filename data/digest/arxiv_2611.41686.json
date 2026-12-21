@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动态3D几何",
-  "core": "EvSync4D框架同步并校准了事件相机和RGB相机的记录，解决了事件和RGB图像之间的时序和校准问题",
-  "gain": "在校准静态 rigs 上，稀疏事件对应校正了单目深度先验的尺度和局部误差",
-  "kind": "分析研究"
+  "task": "事件-RGB相机动态3D几何校准",
+  "core": "EvSync4D框架从独立记录的事件与RGB流中校准配对，通过交叉运动相关性恢复时间偏移，并联合视几何优化事件相机内参和外参，实现无共享触发器或时钟的精确对齐",
+  "gain": "MoGe模型的AbsRel从0.222降至0.038，DA3模型从0.636降至0.442，说明深度估计精度显著提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present EvSync4D, a framework that calibrates such a pair from an ordinary moving checkerboard, without a shared trigger or clock, and uses calibrated events to refine the metric geometry of moving objects."
@@ -79,39 +79,43 @@
  },
  "aid": "2611.41686",
  "story": {
-  "task": "动态3D几何",
-  "what": "EvSync4D框架同步并校准了事件相机和RGB相机的记录，解决了事件和RGB图像之间的时序和校准问题",
-  "claim": "作者认为事件和RGB图像可以独立校准并同步，从而精确重建动态物体的3D几何",
-  "prior": "前人通常使用同步的事件和RGB图像来重建3D几何，但EvSync4D通过普通打印的方格来校准",
-  "gap": "前人无法解决事件和RGB图像之间的时序和校准问题，EvSync4D通过普通方格来解决这一问题",
-  "kind": "分析研究",
-  "hook": "无需共享触发或时钟，事件相机和RGB相机可以独立校准并同步",
+  "task": "事件-RGB相机动态3D几何校准",
+  "what": "EvSync4D框架从独立记录的事件与RGB流中校准配对，通过交叉运动相关性恢复时间偏移，并联合视几何优化事件相机内参和外参，实现无共享触发器或时钟的精确对齐",
+  "claim": "作者认为动态3D几何重建的瓶颈在于缺乏统一的时间轴和空间坐标系，而事件与RGB流的异步性与稀疏性本可被结构化运动约束所替代",
+  "prior": "前人依赖混合传感器或预先同步校准的设备，假设时间对齐或共享像素，或依赖事件图像中的角点检测与强度重建来建立对应",
+  "gap": "现有方法因缺乏共享时钟和像素，无法处理独立记录的事件-RGB对；且依赖事件强度重建或目标检测，导致对移动物体的几何约束不足",
+  "kind": "新方法",
+  "hook": "无触发无时钟，事件与RGB自对齐",
   "how": [
    {
-    "h": "校准偏移",
-    "d": "通过交叉模态运动相关性恢复记录偏移，并与共轭几何体联合优化到帧级精度"
+    "h": "恢复时间偏移",
+    "d": "通过关联RGB与事件流中的跨模态运动，联合视几何估计时间偏移，精度达到亚帧级别，误差从初始的8.45ms降至3.86ms"
    },
    {
-    "h": "板位预测",
-    "d": "RGB视图中的板位预测方格运动，通过投影线联合估计事件相机内参和畸变、度量外参以及剩余偏移，无需事件视图中的角点检测、强度重建或任务特定训练"
+    "h": "估计事件内参",
+    "d": "利用RGB视角下打印棋盘的运动姿态预测移动网格，将原始事件与投影线对齐，联合估计事件相机内参、畸变和残差偏移，无需事件图像中的角点检测或强度重建"
    },
    {
-    "h": "深度先验校正",
-    "d": "稀疏事件对应校正了单目深度先验的尺度和局部误差，预训练的RGB轨迹、事件视图一致性以及局部形状保留正则化时间上的移动物体几何"
+    "h": "校正深度先验",
+    "d": "在静态装置上，使用稀疏事件对应关系修正单目深度先验的尺度与局部误差，同时通过预训练RGB轨迹和事件视图一致性保持移动物体的几何连续性"
    }
   ],
   "proof": [
    {
-    "h": "静态校准",
-    "d": "在校准静态 rigs 上，稀疏事件对应校正了单目深度先验的尺度和局部误差，结果表明 AbsRel 从 0.222 降至 0.038，DA3 从 0.636 降至 0.442"
+    "h": "Synthetic Data",
+    "d": "MoGe模型的AbsRel从0.222降至0.038，DA3模型从0.636降至0.442，说明深度估计精度显著提升"
    },
    {
-    "h": "上采样",
-    "d": "上采样结果表明，AbsRel 从 0.222 降至 0.038，DA3 从 0.636 降至 0.442，证明了方法的有效性"
+    "h": "Real Data",
+    "d": "配对轨迹得分误差从8.45ms降至0.40ms，残差偏移缺失时投影误差从1.18px增至6.09px，平移误差从2.24mm增至51.34mm，证明时间对齐精度对几何精度至关重要"
+   },
+   {
+    "h": "Error Analysis",
+    "d": "若不使用棋盘在事件窗口内的运动，残差偏移不可观测，误差上升至9.51px和120.31mm，表明运动信息对校准稳定性有关键作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recovering the metric 3D geometry of moving objects from RGB video remains challenging. Geometry foundation models such as Depth Anything 3 (Lin et al.,) and MoGe-3 provide strong depth priors, but a single RGB viewpoint leaves ambiguity in metric scale and in the relation between object depth and motion. Motion blur further weakens the image cues needed to recover local shape. An event camera at a second viewpoint offers complementary measurements: cross-view correspondences constrain depth through the calibrated baseline, while asynchronous brightness changes with microsecond timestamps capture motion during and between RGB exposures. Using these measurements to refine dense RGB geometry requires a common metric coordinate frame and time axis.",

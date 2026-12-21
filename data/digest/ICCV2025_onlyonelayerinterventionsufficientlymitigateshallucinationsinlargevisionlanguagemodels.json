@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型幻觉缓解",
-  "core": "ONLY方法通过单层干预显著减少视觉语言模型的幻觉",
-  "gain": "在最大生成令牌数64下，仅比VCD和M3ID低2.20%和1.70%",
-  "kind": "分析研究"
+  "task": "缓解视觉语言模型幻觉",
+  "core": "ONLY通过在解码过程中插入一个Transformer层，利用文本到视觉熵比选择性放大关键文本信息，将原始输出转化为更准确的文本响应",
+  "gain": "在LLaVA-1.5上准确率比VCD高2.20%，比M3ID高1.70%，说明仅一次查询即可显著提升输出准确性",
+  "kind": "新方法"
  },
  "about": {
   "en": "To overcome this limitation, we propose ONLY, a training-free decoding approach that requires only a single query and a one-layer intervention during decoding, enabling efficient real-time deployment."
@@ -74,39 +74,47 @@
  },
  "aid": "2507.00898",
  "story": {
-  "task": "视觉语言模型幻觉缓解",
-  "what": "ONLY方法通过单层干预显著减少视觉语言模型的幻觉",
-  "claim": "作者认为ONLY方法能有效减少视觉语言模型的幻觉，无需额外训练",
-  "prior": "对比解码方法需要多次查询，仅适用于实时应用",
-  "gap": "现有方法需要多次查询，无法满足实时应用需求",
-  "kind": "分析研究",
-  "hook": "ONLY单层干预显著减少幻觉，适用于实时应用",
+  "task": "缓解视觉语言模型幻觉",
+  "what": "ONLY通过在解码过程中插入一个Transformer层，利用文本到视觉熵比选择性放大关键文本信息，将原始输出转化为更准确的文本响应",
+  "claim": "作者认为幻觉的根本源于语言输出与视觉输入之间的信息失配，而非模型训练数据偏差或复杂解码机制",
+  "prior": "前人采用对比解码方法，通过生成扰动输入并对比原输出与扰动输出来抑制幻觉，如VCD、M3ID、HALC等方法",
+  "gap": "对比解码需要多次查询模型，导致响应延迟严重，无法满足实时应用需求；而现有方法未解决单次查询下高效抑制幻觉的问题",
+  "kind": "新方法",
+  "hook": "单层干预即可有效抑制幻觉",
   "how": [
    {
-    "h": "文本增强",
-    "d": "使用文本到视觉熵比选择性激活注意力头"
+    "h": "插入一层",
+    "d": "在解码阶段插入一个额外的单层Transformer层，用于增强文本生成过程中的视觉-语言对齐"
    },
    {
-    "h": "适应性解码",
-    "d": "与原始输出同时解码，对比或协作解码"
+    "h": "计算熵比",
+    "d": "为每个token计算文本到视觉熵比，识别语言输出中与图像内容高度相关的关键信息"
    },
    {
-    "h": "实验验证",
-    "d": "在MS-COCO和CHAIRS数据集上验证，幻觉率显著降低"
+    "h": "激活注意力",
+    "d": "选择性激活高语言偏置的注意力头，放大与视觉输入一致的文本信息，抑制不相关或虚构内容"
+   },
+   {
+    "h": "融合输出",
+    "d": "将增强后的文本输出与原始输出进行协同解码，生成更准确且无幻觉的最终响应"
    }
   ],
   "proof": [
    {
-    "h": "MS-COCO",
-    "d": "在最大生成令牌数64下，仅比VCD和M3ID低2.20%和1.70%"
+    "h": "MS-COCO (Random)",
+    "d": "在LLaVA-1.5上准确率比VCD高2.20%，比M3ID高1.70%，说明仅一次查询即可显著提升输出准确性"
+   },
+   {
+    "h": "MS-COCO (Adversarial)",
+    "d": "在对抗性设置下仍优于VCD和M3ID，准确率提升达2.23%和1.17%，表明方法对复杂干扰具有鲁棒性"
    },
    {
     "h": "CHAIRS",
-    "d": "在最大生成令牌数128下，仅比VCD和M3ID低2.23%和1.17%"
+    "d": "在CHAIRS和CHAIRI基准上，幻觉率显著下降，说明方法有效抑制了与图像不符的虚构内容"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in large vision-language models (LVLMs), which expand the capabilities of large language models (LLMs) to visual understanding and reasoning, have demonstrated exceptional performance across various vision-language tasks, such as object detection, segmentation, and image captioning. However, a persistent challenge with current LVLMs is their tendency to generate hallucinated content, where the generated responses do not align accurately with the actual image input. This can significantly impact the reliability of LVLMs in real-world applications where precise visual interpretation is essential. Therefore, addressing hallucinations in LVLMs is crucial to ensuring their safe and effective deployment in critical domains.",

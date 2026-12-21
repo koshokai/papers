@@ -54,43 +54,43 @@
  ],
  "limits": [],
  "gist": {
-  "task": "3D重建",
-  "core": "AVGGT模型对全局注意力模块进行了细致分析，揭示了早期、中期和后期全局层的作用",
-  "gain": "在10帧序列上，我们的方法比原始模型快20%左右，且精度保持不变",
-  "kind": "分析研究"
+  "task": "3D多视图推理加速",
+  "core": "AVGGT将早期全局注意力层转换为帧注意力，并通过保留对角线和均值填充的方式对全局注意力进行采样，从而大幅降低计算开销",
+  "gain": "在DTU数据集上，方法在100帧时提速2x，300帧时达4-5x，800帧时达8-10x，精度与原模型相当",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2512.02541",
  "story": {
-  "task": "3D重建",
-  "what": "AVGGT模型对全局注意力模块进行了细致分析，揭示了早期、中期和后期全局层的作用",
-  "claim": "作者认为全局注意力是3D重建的关键，但其计算成本高",
-  "prior": "VGGT和π^3模型依赖全局自注意力，但缺乏对全局注意力如何促进多视图推理的系统分析",
-  "gap": "前人认为全局自注意力有效，但其计算成本高，且未明确指出全局自注意力在不同层的作用",
-  "kind": "分析研究",
-  "hook": "通过细致分析，AVGGT提出训练自由的加速策略",
+  "task": "3D多视图推理加速",
+  "what": "AVGGT将早期全局注意力层转换为帧注意力，并通过保留对角线和均值填充的方式对全局注意力进行采样，从而大幅降低计算开销",
+  "claim": "作者认为全局注意力在多视图推理中并非均匀发挥作用，早期层实际不形成有效对应，其核心功能应由帧注意力替代",
+  "prior": "前人采用VGGT和π³模型中的交替全局-帧注意力结构，认为全局注意力对多视图对齐至关重要，且依赖其进行跨视图推理",
+  "gap": "前人未系统分析全局注意力各层的作用，误将全局注意力视为整体有效，导致计算冗余；本文发现早期层无实际对应，可被帧注意力替代，从而实现高效加速",
+  "kind": "新方法",
+  "hook": "早期全局注意力是冗余的",
   "how": [
    {
-    "h": "Global-to-Frame转换",
-    "d": "将早期全局层转换为帧注意力"
+    "h": "全局转帧",
+    "d": "将VGGT和π³中早期的全局注意力层替换为帧注意力，保留输入帧的局部结构信息，避免无效的跨视图匹配"
    },
    {
-    "h": "全局注意力子采样",
-    "d": "通过子采样K/V对patch令牌进行全局注意力，保持所有查询和特殊令牌"
+    "h": "注意力采样",
+    "d": "在剩余中后期全局注意力层中，对K/V矩阵按patch token进行采样，保持对角线元素和特殊token，确保关键信息不丢失"
    }
   ],
   "proof": [
    {
-    "h": "RealEstate10K",
-    "d": "在10帧序列上，我们的方法比原始模型快20%左右，且精度保持不变"
+    "h": "DTU",
+    "d": "在DTU数据集上，方法在100帧时提速2x，300帧时达4-5x，800帧时达8-10x，精度与原模型相当，且在密集视图下仍稳定"
    },
    {
-    "h": "DTU",
-    "d": "点图估计结果表明，我们的方法在短序列上保持了速度提升，且精度没有损失"
+    "h": "RealEstate10K",
+    "d": "在RealEstate10K上，尽管序列短，方法仍保持微小但一致的加速，而其他基线模型因额外计算反而更慢"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In the field of 3D vision, many fundamental tasks have been extensively studied over the years, including 3D reconstruction, depth estimation, pose estimation, and point tracking. These tasks are crucial for various real-world applications, such as autonomous driving and AR/VR. Classical pipelines like COLMAP detect and match keypoints with descriptors such as SIFT to build explicit cross-view correspondences, but often fail in weakly textured regions. DUSt3R, built on CroCo, learns cross-view correlations via cross-attention and directly predicts dense 3D point maps from two images with strong generalization. However, it only outputs point maps, so pose estimation still falls back to classical pipelines, and extending to multi-view settings requires expensive global alignment. VGGT integrates multiple tasks in a single transformer with heads for depth, point maps, pose, and tracking, and accepts many input images. An ablation over attention schemes shows that global self-attention outperforms cross-attention, and that alternating global self-attention with frame self-attention yields the best results. This design has influenced subsequent models, including pi3 and MapAnything, which also adopt global self-attention to model multi-view correlations.",

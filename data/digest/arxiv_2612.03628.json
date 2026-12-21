@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "点跟踪",
-  "core": "EDMTracker，首个基于事件的密集3D任意点跟踪框架",
-  "gain": "70.2 AJ，80.1 deltax_avg，92.5 OA，优于ETAP",
+  "task": "dense 3D point",
+  "core": "EDMTracker利用事件流和单目深度先验，通过Mamba风格的序列建模和坐标投影全局混合器，实现了任意点的密集3D轨迹估计",
+  "gain": "在TAPVid上达到70.2 AJ、80.1 deltax_avg和92.5 OA，优于SpatialTracker",
   "kind": "新方法"
  },
  "about": {
@@ -57,35 +57,43 @@
  },
  "aid": "2612.03628",
  "story": {
-  "task": "点跟踪",
-  "what": "EDMTracker，首个基于事件的密集3D任意点跟踪框架",
-  "claim": "作者认为，基于事件的密集3D点跟踪能克服现有方法的局限",
-  "prior": "现有方法通常局限于短距离，或在长序列中计算成本高",
-  "gap": "前人方法在长序列中难以处理快速运动和稀疏事件",
+  "task": "dense 3D point",
+  "what": "EDMTracker利用事件流和单目深度先验，通过Mamba风格的序列建模和坐标投影全局混合器，实现了任意点的密集3D轨迹估计",
+  "claim": "作者认为，传统基于注意力的时空交互在长序列中因二次复杂度而不可扩展，真正的瓶颈是缺乏高效且全局的时序建模能力",
+  "prior": "前人使用光学流、场景流或基于注意力的点跟踪方法，依赖短程交互和注意力机制进行轨迹精修，导致计算开销大且难以处理长序列中的稀疏异步事件",
+  "gap": "现有方法因依赖注意力机制导致时间复杂度高，无法有效建模长序列中的连续运动；同时缺乏对全局空间上下文的融合，难以应对快速运动和稀疏事件",
   "kind": "新方法",
-  "hook": "首个基于事件的密集3D任意点跟踪框架",
+  "hook": "用Mamba替代注意力，实现事件流中高效长程追踪",
   "how": [
    {
     "h": "事件表示",
-    "d": "事件流按结构化张量表示"
+    "d": "将事件相机输出的异步事件流表示为 (x_k, y_k, t_k, p_k)，并组织为结构化张量，便于后续建模与序列处理"
    },
    {
-    "h": "时空建模",
-    "d": "使用Mamba式序列建模进行高效时空建模"
+    "h": "时序建模",
+    "d": "采用Mamba风格的序列建模替代注意力机制，以线性复杂度建模事件时间序列，提升长序列中运动状态的连续性建模效率"
    },
    {
-    "h": "全局通信",
-    "d": "采用坐标投影全局混合器进行空间通信"
+    "h": "全局混合",
+    "d": "引入坐标投影全局混合器，在空间维度上实现密集轨迹间的跨区域通信，增强对稀疏、异步事件的感知与一致性维护"
+   },
+   {
+    "h": "扫描策略",
+    "d": "采用混合扫描策略，平衡局部邻域与远距离运动信息的传播，提升事件流中长程运动的可追踪性"
    }
   ],
   "proof": [
    {
     "h": "TAPVid",
-    "d": "70.2 AJ，80.1 deltax_avg，92.5 OA，优于ETAP"
+    "d": "在TAPVid上达到70.2 AJ、80.1 deltax_avg和92.5 OA，优于SpatialTracker、SceneTracker、DELTA及ETAP"
+   },
+   {
+    "h": "EventKubric3D",
+    "d": "在合成数据集上显著优于E-DELTA和E2VID+DELTA，提升AJ+3.6、APD3D+3.4、OA+4.6，验证了原生事件输入在3D轨迹重建中的优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Point tracking with event cameras has recently attracted growing interest, because the sensor’s high temporal resolution and high dynamic range let it handle the rapid motion and challenging illumination that blur or saturate conventional frame-based cameras. By asynchronously recording per-pixel intensity changes rather than full frames, event cameras provide motion cues that suit applications such as robotics, action recognition, and long-range motion analysis. The broader goal, however, is to recover not just sparse correspondences but dense, long-range 3D trajectories, which remains challenging under occlusion, fast motion, and difficult illumination.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动态场景重建",
-  "core": "一次性预测所有4D重建所需信息的网络U4DR",
-  "gain": "在八个测试集上，U4DR的平均绝对相对深度误差最低（0.175），优于最强竞争对手（0.253）",
+  "task": "4D场景重建",
+  "core": "U4DR从单目视频中一次性预测所有4D重建内容：像素级深度、视射线、相机内参与位姿、光流和运动物体掩码，所有输出共享同一世界坐标系",
+  "gain": "在8个测试集上，U4DR的平均绝对相对深度误差为0.175，低于DA3的0.253，说明其深度预测更精确",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,47 @@
  ],
  "aid": "2612.01487",
  "story": {
-  "task": "动态场景重建",
-  "what": "一次性预测所有4D重建所需信息的网络U4DR",
-  "claim": "作者认为U4DR解决了动态场景重建的复杂性",
-  "prior": "前人通常使用结构从运动、单目网络、光流网络和分割网络分别处理相机姿态、深度、运动和物体",
-  "gap": "前人方法需要多个系统和多次训练，且无法处理动态物体和多帧信息交换",
+  "task": "4D场景重建",
+  "what": "U4DR从单目视频中一次性预测所有4D重建内容：像素级深度、视射线、相机内参与位姿、光流和运动物体掩码，所有输出共享同一世界坐标系",
+  "claim": "作者认为动态场景中相机位姿与深度本应一致，不应由独立系统分别求解，而应通过统一的射线表示自然推导",
+  "prior": "前人使用结构从运动方法求解相机位姿，用单目深度网络预测深度，用光流网络估计运动，用分割网络识别物体，各系统输出需人工对齐",
+  "gap": "前人方法因系统割裂导致深度与位姿不一致，且多帧处理依赖softmax注意力，计算成本随帧数增长，难以实现端到端一致重建",
   "kind": "新方法",
-  "hook": "一次性预测所有4D重建信息的单一网络",
+  "hook": "深度与位姿由射线自然推导",
   "how": [
    {
-    "h": "编码",
-    "d": "使用DINOv3编码器冻结参数，共享用于所有帧的解码器"
+    "h": "共享编码器",
+    "d": "输入视频帧经DINOv3编码器提取特征，所有帧共享同一特征表示，避免多任务间特征不一致"
    },
    {
-    "h": "解码",
-    "d": "共享解码器生成所有输出，包括深度、相机姿态、光流和物体遮罩"
+    "h": "统一射线表示",
+    "d": "深度与视射线直接预测，相机位姿由射线在世界坐标系中的几何关系闭合推导，保证深度与位姿内在一致"
    },
    {
-    "h": "状态交换",
-    "d": "使用状态空间层交换帧间信息，而非softmax注意力"
+    "h": "状态空间层",
+    "d": "帧间信息通过状态空间层传递，不使用softmax注意力，避免计算复杂度随帧数线性增长，支持长视频连续推理"
+   },
+   {
+    "h": "混合监督训练",
+    "d": "在18个数据集上混合训练，每个数据集仅监督其具备的标签，损失权重由梯度范数自动平衡，无需人工设计任务权重"
    }
   ],
   "proof": [
    {
-    "h": "深度误差",
-    "d": "在八个测试集上，U4DR的平均绝对相对深度误差最低（0.175），优于最强竞争对手（0.253）"
+    "h": "Depth-Anything-3",
+    "d": "在8个测试集上，U4DR的平均绝对相对深度误差为0.175，低于DA3的0.253，说明其深度预测更精确"
    },
    {
-    "h": "点云精度",
-    "d": "U4DR生成的点云最准确，优于其他方法"
+    "h": "Any4D",
+    "d": "U4DR生成的点云更准确，优于Any4D在多个数据集上的表现，表明其几何一致性更强"
+   },
+   {
+    "h": "D4RT",
+    "d": "U4DR在点云精度上优于D4RT的公开实现，说明其对动态场景的建模更鲁棒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A 4D reconstruction of a video answers three questions for every frame: where the visible surfaces are (metric depth), where the camera is (intrinsics and pose in one world frame), and what moves (optical flow, which pixels belong to moving objects, and what those objects are). These questions are usually answered by separate systems — structure-from-motion for the cameras, a monocular network for depth, a flow network for motion, and a segmentation network for objects — each trained on its own data with its own conventions. Their outputs then have to be reconciled: a depth map in one scale, a pose in another, and a flow field that disagrees with both. Figure 1 shows the alternative we pursue: one network that answers all three questions in one pass.",

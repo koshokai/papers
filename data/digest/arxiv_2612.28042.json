@@ -8,9 +8,9 @@
  "at": "2026-12-18",
  "gist": {
   "task": "医学视觉问答",
-  "core": "Head Importance Score (HIS)，直接量化每个注意力头对答案生成的重要性",
-  "gain": "在SLAKE上，与基线相比，HIS显著提高了开放性问题和封闭性问题的性能，分别提高了+2.56和+1.97",
-  "kind": "分析研究"
+  "core": "Head Importance Score（HIS）量化每个注意力头在不同输入下的重要性，Head Gate Router 根据HIS动态调节各头输出，使输入特定的关键头贡献增强",
+  "gain": "在SLAKE数据集上，相比基线模型，HIS干预使开放性问题性能提升1.31（HuatuoGPT-Vision）",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this gap, we propose the Head Importance Score (HIS), which directly quantifies each head’s input-specific importance for answer generation, and build a fine-tuning framework upon it."
@@ -79,38 +79,42 @@
  "aid": "2612.28042",
  "story": {
   "task": "医学视觉问答",
-  "what": "Head Importance Score (HIS)，直接量化每个注意力头对答案生成的重要性",
-  "claim": "作者认为通过量化每个注意力头对答案生成的重要性，可以指导模型适应不同的输入",
-  "prior": "前人通过固定的关键注意力头来指导模型，忽略了每个输入的独特需求",
-  "gap": "前人方法无法识别和利用每个输入中重要的注意力头，导致模型泛化能力不足",
-  "kind": "分析研究",
-  "hook": "量化每个注意力头对答案生成的重要性，指导模型适应不同的输入",
+  "what": "Head Importance Score（HIS）量化每个注意力头在不同输入下的重要性，Head Gate Router 根据HIS动态调节各头输出，使输入特定的关键头贡献增强",
+  "claim": "作者认为，不同输入对模型所需的知识不同，因此注意力头的重要性应随输入动态变化，而非固定使用同一组头",
+  "prior": "前人固定选择少数注意力头进行训练，认为这些头对所有输入都重要，如Wang et al. (2025) 和 Zhang et al. (2024) 的方法",
+  "gap": "固定注意力头无法适应医学视觉问答中不同成像模态、器官和问题类型的差异需求，导致模型无法有效利用输入特定的医学知识",
+  "kind": "新方法",
+  "hook": "输入不同，头重要性不同",
   "how": [
    {
-    "h": "头重要性量化",
-    "d": "提出Head Importance Score (HIS)，量化每个注意力头对答案生成的重要性"
+    "h": "计算HIS",
+    "d": "在每个答案词位置上，通过分析隐藏状态和答案生成相关性，直接量化每个注意力头对答案生成的输入特定重要性"
    },
    {
-    "h": "头门控路由器",
-    "d": "训练头门控路由器，预测每个注意力头的重要性，并根据HIS调整输出"
+    "h": "训练Head Gate Router",
+    "d": "使用HIS作为训练信号，训练一个轻量级的Head Gate Router模型，从隐藏状态中预测各注意力头的重要性分数"
    },
    {
-    "h": "干预分析",
-    "d": "验证HIS能够可靠地识别出重要的注意力头"
+    "h": "动态调节输出",
+    "d": "Head Gate Router输出权重，放大重要头的输出，抑制不重要的头，使模型在不同输入下聚焦于关键注意力头"
    }
   ],
   "proof": [
    {
     "h": "SLAKE",
-    "d": "在SLAKE上，与基线相比，HIS显著提高了开放性问题和封闭性问题的性能，分别提高了+2.56和+1.97"
+    "d": "在SLAKE数据集上，相比基线模型，HIS干预使开放性问题性能提升1.31（HuatuoGPT-Vision），闭合性问题提升1.60（LLaVA-Med-1.5）"
    },
    {
     "h": "VQA-RAD",
-    "d": "在VQA-RAD上，与基线相比，HIS显著提高了开放性问题的性能，提高了+2.56"
+    "d": "在VQA-RAD数据集上，HIS干预使开放性问题性能提升2.56，闭合性问题提升1.97，而其他模糊信号提升不足0.12，说明HIS能有效引导模型生成更准确答案"
+   },
+   {
+    "h": "Table 4",
+    "d": "三阶段训练均在两种问题类型上达到最优性能，表明HIS与动态头调节机制协同作用，提升了模型在复杂医学场景下的适应能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (LVLMs) have shown strong capabilities across a wide range of multimodal tasks, based on broad knowledge acquired from large-scale data. Fine-tuning has become the standard approach for adapting LVLMs to downstream tasks such as visual question answering (VQA) and image captioning, where they achieve strong performance. However, the internal mechanisms of these models are not fully understood (Basile et al. 2025; Wang et al. 2025), making it challenging to fine-tune them to effectively leverage their broad knowledge for a target task (Li et al. 2024; Shen et al. 2024).",

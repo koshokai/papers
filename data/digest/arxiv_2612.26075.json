@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "视频理解",
-  "core": "StreamDuo框架，结合历史片段的紧凑描述和最近的视频帧，以提高实时感知和历史回忆",
-  "gain": "StreamDuo-4B（不使用OPSD）达到69.73%的OVO平均值",
-  "kind": "分析研究"
+  "task": "Streaming视频理解",
+  "core": "StreamDuo将历史视频流分解为紧凑的剪辑标题和原始近期帧，通过互补的自蒸馏框架融合两者，实现对过去事件语义与当前视觉细节的联合建模",
+  "gain": "在4B和8B模型上，StreamDuo无OPSD版本相比SimpleStream在Backward Tracing分别提",
+  "kind": "新方法"
  },
  "about": {
   "en": "To harmonize past and present, we introduce StreamDuo, a complementary on-policy self-distillation framework for streaming video understanding."
@@ -67,35 +67,47 @@
  },
  "aid": "2612.26075",
  "story": {
-  "task": "视频理解",
-  "what": "StreamDuo框架，结合历史片段的紧凑描述和最近的视频帧，以提高实时感知和历史回忆",
-  "claim": "作者认为互补输入表示可以自然地提供两个方向的信息，用于自我提升",
-  "prior": "现有方法依赖于压缩和检索历史信息",
-  "gap": "历史记忆保留了长期回忆，但干扰了实时感知，而仅使用最近的帧可以匹配复杂的记忆系统",
-  "kind": "分析研究",
-  "hook": "互补输入表示防止跨时间干扰，提高实时感知和历史回忆",
+  "task": "Streaming视频理解",
+  "what": "StreamDuo将历史视频流分解为紧凑的剪辑标题和原始近期帧，通过互补的自蒸馏框架融合两者，实现对过去事件语义与当前视觉细节的联合建模",
+  "claim": "作者认为过去与现在的信息存在本质冲突，单纯保留历史记忆会干扰实时感知，而互补输入能同时提供独立且无干扰的感知线索",
+  "prior": "SimpleStream仅使用最近几帧作为输入，OASIS和Qwen3-VL等方法通过压缩历史信息或持久记忆结构来保留历史上下文",
+  "gap": "前人方法在历史记忆与实时感知之间存在权衡，历史信息压缩会稀释当前视觉细节，导致实时感知下降；而仅依赖近期帧又丢失长程事件语义",
+  "kind": "新方法",
+  "hook": "历史与现实互不干扰",
   "how": [
    {
     "h": "分解输入",
-    "d": "将流输入分解为互补的历史描述和最近的帧"
+    "d": "将视频流划分为两部分：基于每段视频剪辑生成的紧凑语义标题作为历史输入，原始最近几帧作为实时输入"
    },
    {
-    "h": "引导学生",
-    "d": "利用证据驱动的路由和自监督学习将专门的历史和实时教师的指导传递给统一的学生"
+    "h": "构建教师",
+    "d": "构造两个教师模型：历史教师基于紧凑标题进行过去事件的显式回忆，实时教师基于原始帧专注于当前视觉细节的感知"
    },
    {
-    "h": "实验验证",
-    "d": "在OVO-Bench和StreamingBench上，StreamDuo显著优于最近帧基线、流内存模型和在线视频代理"
+    "h": "证据路由",
+    "d": "根据当前查询类型动态路由注意力，将不同输入引导至对应教师，使学生模型从互补视角获得监督信号"
+   },
+   {
+    "h": "自蒸馏训练",
+    "d": "通过在线策略更新（OPSD）将历史教师和实时教师的指导蒸馏到统一的学生模型中，实现双向知识迁移"
    }
   ],
   "proof": [
    {
     "h": "OVO-Bench",
-    "d": "StreamDuo-4B（不使用OPSD）达到69.73%的OVO平均值，超过8B模型大小的OASIS和Qwen3-VL-8B SimpleStream，提高了4.04和6.73点"
+    "d": "在4B和8B模型上，StreamDuo无OPSD版本相比SimpleStream在Backward Tracing分别提升4.04和6.73点"
+   },
+   {
+    "h": "StreamingBench",
+    "d": "StreamDuo-4B（无OPSD）在OVO Avg.达到69.73%，优于OASIS-8B和Qwen3-VL-8B的SimpleStream在同等模型规模下"
+   },
+   {
+    "h": "OPSD增强",
+    "d": "引入OPSD后，Backward Tracing在4B和8B上分别再提升5.25和5.70点，总增益达9.29和12.43点，显著超越SimpleStream"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Advances in multimodal large language models (MLLMs) have substantially expanded the scope of video understanding. With large-scale pretraining and instruction tuning, recent models can track temporal events and reason over long videos. This progress enables real-time applications such as driving assistance, live commentary, and interactive visual assistants. Unlike offline video analysis, these tasks require streaming video understanding (SVU), where a model must respond on the fly to incoming frames and maintain both real-time perception and historical recall.",

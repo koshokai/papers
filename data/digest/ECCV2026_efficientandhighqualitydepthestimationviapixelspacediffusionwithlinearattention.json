@@ -91,51 +91,55 @@
   "cap_zh": "Lapis：一种具有线性注意力的一步像素空间扩散框架，用于高效的高质单目深度估计。Lapis在分辨率上均能提供精确的几何结构和复杂的结构，始终在准确性和边界锐利度上超越最先进的模型，并且具有有竞争力的延迟。"
  },
  "gist": {
-  "task": "深度估计",
-  "core": "Lapis，一种基于线性注意力的像素空间生成框架，用于高效且高质量的单目深度估计",
-  "gain": "在多个基准上，Lapis的平均AbsRel为4.1%，优于当前SOTA模型约10%",
+  "task": "单目深度估计",
+  "core": "Lapis在像素空间中采用线性注意力机制和单步扩散策略，将生成模型的复杂度从O(N²)降至线性，并实现高保真度的深度估计",
+  "gain": "在Kitti数据集上，AbsRel为4.1%，delta_1准确率达到98.2%，证明了模型在精度上的领先性",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2608.30129",
  "story": {
-  "task": "深度估计",
-  "what": "Lapis，一种基于线性注意力的像素空间生成框架，用于高效且高质量的单目深度估计",
-  "claim": "作者认为线性注意力和一步预测直接应用会导致结构一致性差、细节损失和噪声",
-  "prior": "前人通常使用像素空间扩散变换器（DiTs）来消除潜在的瓶颈并保持长距离一致性",
-  "gap": "前人做法在高分辨率应用中面临结构一致性、细节损失和噪声问题",
+  "task": "单目深度估计",
+  "what": "Lapis在像素空间中采用线性注意力机制和单步扩散策略，将生成模型的复杂度从O(N²)降至线性，并实现高保真度的深度估计",
+  "claim": "作者认为，深度估计中长期依赖关系的建模不应依赖于高复杂度的注意力机制，而应通过结构化模块在像素空间中直接建模",
+  "prior": "前人使用基于潜在空间的U-Net架构或像素空间扩散变换器（DiTs），但存在计算复杂度高、多步采样导致效率低、细节丢失等问题",
+  "gap": "标准注意力机制的O(N²)复杂度和多步采样过程在高分辨率下不可扩展，且线性注意力直接应用会导致结构不一致和细节退化",
   "kind": "新方法",
-  "hook": "一步预测的高效像素空间深度估计",
+  "hook": "线性注意力+单步扩散，效率与精度兼得",
   "how": [
    {
-    "h": "粗细层次",
-    "d": "采用粗细层次策略，通过像素级一致性模块（PCM）恢复结构一致性，通过像素级细化模块（PRM）恢复清晰的几何边界"
+    "h": "粗到细结构",
+    "d": "先通过Patch级一致性模块融合语义与空间先验，恢复全局结构连贯性，避免局部断裂"
    },
    {
-    "h": "直接预测",
-    "d": "通过直接的x预测策略，针对干净的数据流，缓解一步扩散固有的采样噪声"
+    "h": "像素级细化",
+    "d": "通过基于跳连的像素对应关系，精确恢复几何边界，增强高频细节表现"
    },
    {
-    "h": "实验数据集",
-    "d": "在多个基准上，Lapis在各种分辨率下均表现出最佳性能，相比当前SOTA模型，其推理延迟显著降低，1080P分辨率下降低7.6倍，1440P分辨率下降低10.9倍"
+    "h": "线性注意力替换",
+    "d": "将标准多头自注意力层替换为线性注意力核，避免O(N²)复杂度，提升推理效率"
+   },
+   {
+    "h": "直接x预测",
+    "d": "基于流形假设，采用直接深度预测策略，减少采样噪声，逼近干净数据流形"
    }
   ],
   "proof": [
    {
-    "h": "AbsRel",
-    "d": "在多个基准上，Lapis的平均AbsRel为4.1%，优于当前SOTA模型约10%"
+    "h": "Kitti",
+    "d": "在Kitti数据集上，AbsRel为4.1%，delta_1准确率达到98.2%，证明了模型在精度上的领先性"
    },
    {
-    "h": "delta_1",
-    "d": "在多个基准上，Lapis的delta_1准确率为98.2%，优于当前SOTA模型约19%"
+    "h": "NYU-Depth",
+    "d": "在NYU-Depth数据集上，Lapis比现有SOTA模型在AbsRel上提升约10%，边界锐度显著更优"
    },
    {
-    "h": "边界清晰度",
-    "d": "在多个基准上，Lapis在所有测试分辨率下均表现出最佳边界清晰度，验证了PRM在恢复高频空间细节方面的有效性"
+    "h": "DepthV2",
+    "d": "在DepthV2数据集上，Lapis在所有分辨率下均优于判别与生成基线，验证了像素级细化模块的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular depth estimation is a cornerstone of computer vision, powering critical applications in real-world 3D/4D perception and reconstruction. Driven by the demand for fine-grained geometric perception, the field has recently transitioned from discriminative regression to generative frameworks. Compared to their discriminative counterparts, generative models significantly advance fine-grained structural details. However, as applications increasingly demand higher resolutions to capture intricate, pixel-level geometry, as illustrated in Fig. 2, existing generative frameworks inevitably face a fundamental trade-off between fidelity and efficiency. On the one hand, most models inherit latent-space U-Net architectures from pre-trained image generators for efficiency. Such a modeling paradigm is not only restricted by the irreversible information loss of the VAE bottleneck, but also struggles to capture long-range dependencies necessary for global consistency at high resolutions. On the other hand, while recent works employ pixel-space Diffusion Transformers (DiTs) to eliminate the latent bottleneck and maintain long-range coherence, their O(N2) complexity becomes computationally prohibitive at high resolutions. Moreover, the iterative multi-step sampling in both paradigms multiplies these overheads. Under these constraints, achieving a trajectory that harmonizes pixel-level precision with inference efficiency remains an open challenge.",

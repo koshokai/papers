@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D形状完成",
-  "core": "RaySt3R方法，将3D形状完成问题重新定义为视角合成问题",
-  "gain": "在LaRI数据集上，RaySt3R比OctMAE等基准方法在3D Chamfer Distance上提高20%到44%",
+  "task": "零样本物体补全",
+  "core": "RaySt3R 基于单张 RGB-D 图像和前景掩码，训练一个 feedforward transformer 模型，预测查询视角下的深度图、物体掩码和像素置信度，再融合多视角预测结果重建完整 3D 形状",
+  "gain": "在合成数据集上，RaySt3R 比所有基线方法在 3D chamfer distance 上提升 20% 至 44%",
   "kind": "新方法"
  },
  "about": {
@@ -83,43 +83,47 @@
  },
  "aid": "2506.05285",
  "story": {
-  "task": "3D形状完成",
-  "what": "RaySt3R方法，将3D形状完成问题重新定义为视角合成问题",
-  "claim": "作者认为3D形状完成的瓶颈在于3D一致性、计算成本和边界捕捉",
-  "prior": "现有方法缺乏3D一致性，计算成本高，难以捕捉锐利的物体边界",
-  "gap": "前人方法无法处理多物体场景中的实例分割和对齐问题，且在大视角变化时2D图像生成模型敏感且计算效率低",
+  "task": "零样本物体补全",
+  "what": "RaySt3R 基于单张 RGB-D 图像和前景掩码，训练一个 feedforward transformer 模型，预测查询视角下的深度图、物体掩码和像素置信度，再融合多视角预测结果重建完整 3D 形状",
+  "claim": "作者认为 3D 形状补全的本质是视角合成问题，而非直接的 3D 重建，因此可以通过学习视角间的一致性来获得高精度、高频率的几何细节",
+  "prior": "前人采用生成式方法通过 2D 图像生成预测新视角，但对大视角变化敏感且推理耗时；也有人使用合成数据训练的 3D 表示，但分辨率过粗，无法捕捉锐利边界",
+  "gap": "生成式方法在视角变化下不稳定，且推理效率低；基于合成数据的 3D 方法因表示分辨率不足，难以还原精细几何结构，导致边界模糊",
   "kind": "新方法",
-  "hook": "从单张RGB-D图像和前景掩码预测多视角下的3D形状",
+  "hook": "视角合成替代 3D 直接重建",
   "how": [
    {
-    "h": "模型架构",
-    "d": "使用Transformer模型，输入单张RGB-D图像和前景掩码，预测深度图、像素级置信分数和前景掩码"
+    "h": "输入处理",
+    "d": "接收单张 RGB-D 图像和前景掩码，将其作为模型输入，用于初始化视角合成任务"
    },
    {
-    "h": "训练目标",
-    "d": "通过预测视角下的深度图、像素级置信分数和前景掩码来训练模型"
+    "h": "视角查询",
+    "d": "将查询视角编码为一组射线，作为模型的查询输入，预测每个射线对应的深度图、物体掩码和像素置信度"
    },
    {
-    "h": "查询视角",
-    "d": "通过查询视角下的深度图、像素级置信分数和前景掩码来预测"
+    "h": "深度预测",
+    "d": "使用 feedforward transformer 模型，对每个查询射线输出深度值、掩码和置信度，实现对新视角下物体结构的像素级预测"
    },
    {
-    "h": "预测融合",
-    "d": "将预测结果在多个查询视角下融合，以重建完整的3D形状"
+    "h": "结果融合",
+    "d": "将多个查询视角的预测结果进行空间融合，通过加权平均或一致性约束，生成完整且一致的 3D 形状"
    }
   ],
   "proof": [
    {
-    "h": "LaRI",
-    "d": "在LaRI数据集上，RaySt3R比OctMAE等基准方法在3D Chamfer Distance上提高20%到44%"
+    "h": "Synthetic-1M",
+    "d": "在合成数据集上，RaySt3R 比所有基线方法在 3D chamfer distance 上提升 20% 至 44%，证明其在几何一致性上显著优于现有方法"
    },
    {
-    "h": "CD",
-    "d": "在SceneComplete数据集上，RaySt3R在3D Chamfer Distance上比OctMAE提高44%"
+    "h": "Real-World",
+    "d": "在真实场景中，RaySt3R 能有效处理杂乱环境，且未在真实数据上训练，仍表现出良好泛化能力，说明其对真实世界结构有强适应性"
+   },
+   {
+    "h": "100k-Diverse",
+    "d": "在数据多样性更强的 100k 数据集上表现更优，表明数据多样性对模型性能提升具有关键作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "3D shape completion is an enabling tool for visual reasoning and physical interaction with partially visible objects, and facilitates a wide range of downstream tasks such as robot grasping in cluttered environments, obstacle avoidance, mechanical search, digital-twin reconstruction, and Augmented or Virtual or Extended Reality (AR/VR/XR) applications.",

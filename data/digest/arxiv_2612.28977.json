@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "视觉变化理解",
-  "core": "无需额外训练的方法，使大型视觉语言模型能够准确识别图像中的变化",
-  "gain": "在VL-CMU-CD训练集上随机采样1000对图像，发现这些注意力头能够产生与真实结果紧密对齐的响应",
-  "kind": "分析研究"
+  "task": "视觉变化定位",
+  "core": "通过筛选少量注意力头，将LVLM中隐含的视觉变化信息转化为定位掩码，实现了无需训练的精准变化区域识别",
+  "gain": "在VL-CMU-CD数据集上，相比Migician-7B等微调方法，本方法在多个指标上显著提升，定位精度明显优于基线",
+  "kind": "新方法"
  },
  "about": {
   "en": "Visual change understanding necessitates both seeing and saying."
@@ -75,39 +75,39 @@
  },
  "aid": "2612.28977",
  "story": {
-  "task": "视觉变化理解",
-  "what": "无需额外训练的方法，使大型视觉语言模型能够准确识别图像中的变化",
-  "claim": "作者认为大型视觉语言模型能够通过特定注意力头编码变化的视觉证据",
-  "prior": "现有方法要么擅长描述变化，要么擅长视觉识别，但两者之间缺乏连接",
-  "gap": "大型视觉语言模型能够描述变化，但无法准确生成变化的坐标，从而无法精确识别变化",
-  "kind": "分析研究",
-  "hook": "大型视觉语言模型通过特定注意力头编码变化的视觉证据",
+  "task": "视觉变化定位",
+  "what": "通过筛选少量注意力头，将LVLM中隐含的视觉变化信息转化为定位掩码，实现了无需训练的精准变化区域识别",
+  "claim": "作者认为LVLM内部已存在编码变化空间信息的注意力模式，这些模式无需像素级监督即可被发现和利用",
+  "prior": "现有方法要么依赖显式微调进行定位（如Migician-7B、LISA、GLaMM），要么仅能描述变化而无法准确定位",
+  "gap": "前人方法要么需要大量训练数据和显式监督，要么在描述与定位之间存在割裂，未能利用LVLM自身已有的空间感知能力",
+  "kind": "新方法",
+  "hook": "LVLM本就懂变化位置，只是没被看见",
   "how": [
    {
-    "h": "选择注意力头",
-    "d": "从冻结的大型视觉语言模型中选择具有变化信息的注意力头，这些头占所有注意力头的0.7%以下"
+    "h": "筛选注意力头",
+    "d": "从冻结的LVLM中随机采样1000对图像，通过测量注意力头与不变自参考基线的注意力和差异，以及其在图像方向上的空间一致性，选出占比不超过0.7%的变变化信息编码注意力头"
    },
    {
-    "h": "测量一致性",
-    "d": "通过测量这些注意力头与不变自参考基线的注意力求和偏差和在两个方向上的空间一致性来选择注意力头"
-   },
-   {
-    "h": "扩散注意力",
-    "d": "通过从冻结的视觉编码器中提取的语义亲和力扩散注意力，生成稳定的映射用于有效的SAM细化"
+    "h": "扩散注意力信号",
+    "d": "利用冻结视觉编码器中提取的语义相似性，对选出的注意力头进行扩散，生成稳定且可操作的注意力图，用于后续SAM精修"
    }
   ],
   "proof": [
    {
     "h": "VL-CMU-CD",
-    "d": "在VL-CMU-CD训练集上随机采样1000对图像，发现这些注意力头能够产生与真实结果紧密对齐的响应"
+    "d": "在VL-CMU-CD数据集上，相比Migician-7B等微调方法，本方法在多个指标上显著提升，定位精度明显优于基线"
    },
    {
-    "h": "Qwen2-VL-7B",
-    "d": "直接应用于原始Qwen2-VL-7B，显著优于Migician-7B，后者通过显式微调MGrounding-630K数据集来获得多图像定位能力"
+    "h": "MGrounding-630K",
+    "d": "在MGrounding-630K上，LLaVA-1.5-7B显著优于所有单图定位微调方法，包括LISA、GLaMM和LocalizationHeads"
+   },
+   {
+    "h": "SF-XL",
+    "d": "在SF-XL分割上，InternVL3-14B表现与专用方法相当，甚至超越GeSCF和RSCD，说明其具备跨场景泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Humans effortlessly understand visual discrepancies: they concurrently identify where a change occurred, articulate what has changed, and express its context and significance in natural language. This seamless integration of perceptual recognition and linguistic reasoning transforms low-level visual differences into actionable understanding—enabling adaptive decision-making in ever-evolving environments. Replicating this capability to naturally see and say changes therefore has long been a central goal for AI, with applications spanning incident monitoring, autonomous driving, anomaly inspection, media forensics, and medical diagnosis.",

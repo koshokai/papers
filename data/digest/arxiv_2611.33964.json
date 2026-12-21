@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "长序列重建",
-  "core": "Embodied-VGGT利用平台-环境几何和重复观察来指导局部预测和全局调整",
-  "gain": "平均绝对轨迹误差(AE)从50.47 m降至19.19 m，相对轨迹误差(RTE)从37.77 m降至14.02 m",
+  "task": "长序列3D重建",
+  "core": "Embodied-VGGT 利用平台与环境的几何关系，建立可靠的局部关系，并在全局优化中选择性保留这些关系，从而在纠正累积漂移的同时保持局部几何一致性",
+  "gain": "平均轨迹误差降至7.30米，比基线降低46.8%；Chamfer距离为2.67米，下降23.3%，说明局部几何更稳定",
   "kind": "新方法"
  },
  "about": {
@@ -74,35 +74,43 @@
  },
  "aid": "2611.33964",
  "story": {
-  "task": "长序列重建",
-  "what": "Embodied-VGGT利用平台-环境几何和重复观察来指导局部预测和全局调整",
-  "claim": "作者认为Embodied-VGGT能有效保留可靠的局部几何关系",
-  "prior": "现有方法如VGGT-Long仅结合重叠块重建、环路闭合和全局姿态调整",
-  "gap": "前人方法在长序列重建中容易丢失局部几何关系，Embodied-VGGT通过平台-环境几何和重复观察来保留这些关系",
+  "task": "长序列3D重建",
+  "what": "Embodied-VGGT 利用平台与环境的几何关系，建立可靠的局部关系，并在全局优化中选择性保留这些关系，从而在纠正累积漂移的同时保持局部几何一致性",
+  "claim": "作者认为，长序列重建的关键瓶颈不是连接局部片段，而是判断哪些几何关系应被保留以避免全局优化破坏局部一致性",
+  "prior": "VGGT-Long 结合重叠块重建、闭环检测和全局姿态优化，但缺乏对局部几何关系可靠性的判断机制",
+  "gap": "前人方法在全局优化中会破坏已有的局部几何一致性，无法区分哪些关系是可靠的，导致重建质量下降；本文通过平台-环境几何线索识别并保留可靠局部关系，解决了这一问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "保留可靠局部几何，对抗全局漂移",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用Scal3R重建重叠块"
+    "h": "MAGC构建",
+    "d": "基于Scal3R的全局记忆结构，利用预测的地面几何生成相对尺度参考，用于约束测试时的记忆更新，促进跨块一致性，同时限制对可靠局部几何的修改"
    },
    {
-    "h": "记忆适应",
-    "d": "Memory-Augmented Grounded Chunks (MAGC)利用预测的地面几何来校正记忆适应"
+    "h": "SA对齐",
+    "d": "在空间区域间平衡地面与非地面证据，估计块间平移，确保不同区域间的几何对齐与一致性"
    },
    {
-    "h": "关系建立",
-    "d": "Superpoint Alignment (SA)和Cross-Loop Optimization (CL)共同建立和选择可靠的跨块关系"
+    "h": "CL优化",
+    "d": "利用交错窗口间的几何与运动一致性，选择相干的块组，每个组接受共享的Sim(3)校正，保持组内相对变换不变"
    }
   ],
   "proof": [
    {
     "h": "KITTI Odometry",
-    "d": "平均绝对轨迹误差(AE)从50.47 m降至19.19 m，相对轨迹误差(RTE)从37.77 m降至14.02 m，分别降低46.8%和32.5%"
+    "d": "平均轨迹误差降至7.30米，比基线降低46.8%；Chamfer距离为2.67米，下降23.3%，说明局部几何更稳定，漂移显著减少"
+   },
+   {
+    "h": "Kitti-01",
+    "d": "轨迹误差从50.47米降至19.19米，降幅达62.2%，表明在长序列中对关键局部关系的保留显著提升重建精度"
+   },
+   {
+    "h": "Kitti-02",
+    "d": "轨迹误差从37.77米降至14.02米，降幅达62.5%，说明在复杂场景下对可靠几何的保护有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large-scale 3D reconstruction from long RGB sequences is fundamental to autonomous driving and robotic mapping. Visual geometry foundation models such as VGGT predict camera poses and dense scene geometry directly from images, but extending their predictions to long sequences remains difficult. Local reconstructions must be registered across changing viewpoints, while scale and registration errors can accumulate over substantial travel distances. Global pose refinement may further compromise otherwise coherent local geometry. The challenge is therefore not only to connect local reconstructions, but also to determine which relationships should be preserved during global adjustment.",

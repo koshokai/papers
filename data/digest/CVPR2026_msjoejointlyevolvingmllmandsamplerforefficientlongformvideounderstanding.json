@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "长视频问答",
-  "core": "MSJoE 同时优化多模态语言模型和轻量级帧采样器，用于高效理解长视频",
-  "gain": "在32帧预算下，MSJoE比基模型提高6.7分，比最强基线TSPO提高1.1分",
+  "task": "长视频理解",
+  "core": "MSJoE联合演化MLLM与轻量级关键帧采样器，通过问题推理生成多视角查询，利用CLIP计算查询与帧的相似性矩阵，由采样器预测采样权重，选择关键帧输入MLLM进行答案生成",
+  "gain": "在VideoMME上达到+8.0准确率提升，优于基线模型，说明关键帧选择显著增强理解能力",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,47 @@
  },
  "aid": "2602.22932",
  "story": {
-  "task": "长视频问答",
-  "what": "MSJoE 同时优化多模态语言模型和轻量级帧采样器，用于高效理解长视频",
-  "claim": "作者认为，只需少量关键帧就能回答长视频的问题",
-  "prior": "传统方法依赖于帧间的相似性来定位相关片段，但缺乏明确的视觉线索",
-  "gap": "现有方法难以高效选择关键帧，因为大部分帧在视觉上相似或与问题无关",
+  "task": "长视频理解",
+  "what": "MSJoE联合演化MLLM与轻量级关键帧采样器，通过问题推理生成多视角查询，利用CLIP计算查询与帧的相似性矩阵，由采样器预测采样权重，选择关键帧输入MLLM进行答案生成",
+  "claim": "作者认为，长视频中真正对回答有帮助的关键帧仅占少数，且单一问题不足以覆盖所有视觉视角，需通过分解问题获取更全面的视觉线索",
+  "prior": "前人采用固定均匀采样策略，或直接用问题查询CLIP模型获取帧相似度，再通过简单top-k选择关键帧",
+  "gap": "问题本身缺乏明确视觉线索导致CLIP检索不可靠；帧相似度得分不能直接等同于采样权重，简单top-k易选中冗余帧，造成信息浪费",
   "kind": "新方法",
-  "hook": "联合进化模型和采样器，高效选择关键帧",
+  "hook": "问题分解才是关键",
   "how": [
    {
-    "h": "推理",
-    "d": "推理出多个问题，描述视频中的不同视觉视角"
+    "h": "问题分解",
+    "d": "从原始问题推理出多个描述不同视觉视角的子查询，以覆盖更全面的场景信息"
    },
    {
-    "h": "相似性矩阵",
-    "d": "使用冻结的CLIP模型计算问题与帧之间的相似性矩阵"
+    "h": "相似性建模",
+    "d": "将每个子查询与视频帧通过冻结CLIP模型计算相似度，构建查询-帧相似性矩阵"
    },
    {
-    "h": "采样预测",
-    "d": "轻量级采样器预测帧采样权重，选择关键帧"
+    "h": "权重预测",
+    "d": "轻量级采样器基于相似性矩阵预测每个帧的采样权重，用于后续关键帧选择"
+   },
+   {
+    "h": "联合优化",
+    "d": "MLLM与采样器通过强化学习联合训练，实现查询推理、帧采样与内容理解的协同进化"
    }
   ],
   "proof": [
    {
     "h": "VideoMME",
-    "d": "在32帧预算下，MSJoE比基模型提高6.7分，比最强基线TSPO提高1.1分"
+    "d": "在VideoMME上达到+8.0准确率提升，优于基线模型，说明关键帧选择显著增强理解能力"
    },
    {
     "h": "LongVideoBench",
-    "d": "在64帧预算下，MSJoE比基模型提高8.0分，比最强基线TSPO提高1.1分"
+    "d": "在LongVideoBench上平均提升+8.0点，验证了在复杂长视频场景下关键帧选择的有效性"
+   },
+   {
+    "h": "MLVU",
+    "d": "在MLVU上比最强基线TSPO高出+1.1点，表明方法在真实问答任务中具备更强泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent progress in multimodal large language models (MLLMs) has enabled strong performance in video understanding tasks such as captioning, reasoning, and question answering. However, when the video gets longer, their efficiency and accuracy degrade rapidly: The visual context length scales linearly with duration, while attention computation grows quadratically, making traditional dense uniform sampling inefficient. Furthermore, a question could involve multiple events in a video, while dense uniform sampling strategy is unlovable to overlook key events.",

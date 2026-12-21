@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "视频编码",
-  "core": "Selective Deep Processing (SDP) 方法，只对部分视频帧应用更深的编码器层",
-  "gain": "SSv2识别准确率提高0.76个百分点，但计算量减少40%",
-  "kind": "分析研究"
+  "task": "视频编码效率优化",
+  "core": "Selective Deep Processing 方法仅对具有高时间变化性的token应用深层编码块，将深层特征仅传递给选定token，其余位置用浅层特征替代，从而降低计算量",
+  "gain": "在SDP下，SSv2准确率下降0.78个百分点，但模型FLOPs减少40%，表明计算优化未显著牺牲识别性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study token selection, feature construction, and readout training using Selective Deep Processing (SDP), a simple baseline that applies deeper encoder layers only to selected tokens."
@@ -58,39 +58,47 @@
  "limits": [],
  "aid": "2612.26345",
  "story": {
-  "task": "视频编码",
-  "what": "Selective Deep Processing (SDP) 方法，只对部分视频帧应用更深的编码器层",
-  "claim": "作者认为视频编码中可以更高效地减少计算量",
-  "prior": "前人通常对所有视频帧进行相同的深度编码",
-  "gap": "前人没有研究如何选择哪些视频帧应用更深的编码器层",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视频编码效率优化",
+  "what": "Selective Deep Processing 方法仅对具有高时间变化性的token应用深层编码块，将深层特征仅传递给选定token，其余位置用浅层特征替代，从而降低计算量",
+  "claim": "作者认为视频中静态或缓慢变化区域的冗余编码是可被有效省略的，关键在于下游任务对特征的依赖性而非编码深度本身",
+  "prior": "前人通常对所有token进行统一深层编码，如VideoMAE和V-JEPA采用全序列密集编码，认为所有帧都需同等处理",
+  "gap": "前人未区分不同token的时间变化特性，导致大量冗余计算；本工作通过选择性编码揭示了可省略的静态区域，且不同任务对保留特征的敏感度不同",
+  "kind": "新方法",
+  "hook": "静态区域可省，动态才关键",
   "how": [
    {
-    "h": "选择",
-    "d": "优先选择变化较大的帧应用更深的编码器层"
+    "h": "选择token",
+    "d": "优先选择时间变化较大的token，基于帧间差异度量进行动态选择，静态或缓慢变化区域被排除在深层编码之外"
    },
    {
-    "h": "编码",
-    "d": "只对选择的帧应用更深的编码器层，其余帧使用浅层编码"
+    "h": "浅层编码",
+    "d": "对未被选中的token仅进行浅层编码，生成基础特征，用于后续填充或下游任务输入"
    },
    {
-    "h": "读取",
-    "d": "训练读取头使用保留的特征，或使用替代特征完成未选帧的编码"
+    "h": "深层编码",
+    "d": "仅对选定token应用深层transformer块，提取高阶语义特征，保留关键动态信息"
+   },
+   {
+    "h": "特征输出",
+    "d": "下游模块接收两种输入：一是仅保留的深层特征，二是用浅层特征填充的完整网格，以评估不同特征供给方式的效果"
    }
   ],
   "proof": [
    {
     "h": "SSv2",
-    "d": "SSv2识别准确率提高0.76个百分点，但计算量减少40%"
+    "d": "在SDP下，SSv2准确率下降0.78个百分点，但模型FLOPs减少40%，表明计算优化未显著牺牲识别性能"
+   },
+   {
+    "h": "ScanNet",
+    "d": "在75% token移除时，注意力头仅从保留特征预测完整深度图，但深度误差比密集编码高9-18%，说明静态区域缺失影响几何精度"
    },
    {
     "h": "DAVIS",
-    "d": "DAVIS J&F得分提高4.56分，但计算量减少55%"
+    "d": "特征变化选择比随机选择在mask传播上得分高4.56点，表明任务对特征变化敏感性不同，特征动态性更利于语义保持"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video representation models provide transferable features for action recognition, scene geometry estimation, and object tracking. These models tokenize videos into spatial patches or spatiotemporal tubelets and process them through deep transformer blocks. Static and rapidly changing regions typically receive the same depth of encoding. Static or slowly changing content offers opportunities to reduce computation, but which features can be skipped depends on the downstream task.",

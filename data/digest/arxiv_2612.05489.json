@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉编码",
-  "core": "揭示了HViTs中因填充下采样而产生的角点异常现象",
-  "gain": "通过双填充注册法(DPR)和信息值读取(IVR)改善了PVTv2-B2-NoSN的mIoU，且IVR+DPR的性能最佳",
+  "task": "理解并缓解层级视觉Transformer",
+  "core": "论文发现层级视觉Transformer在使用填充下采样时，会持续在图像左上角形成高范数token，并提出Dual-Padding Register和Informative Value Readout两种无需训练的干预方法",
+  "gain": "在ADE20K上，DPR使角落token从空间特征图中脱离，显著提升了空间表示的可解释性，且线性探针分类准确率保持稳定",
   "kind": "分析研究"
  },
  "about": {
@@ -62,35 +62,47 @@
  ],
  "aid": "2612.05489",
  "story": {
-  "task": "视觉编码",
-  "what": "揭示了HViTs中因填充下采样而产生的角点异常现象",
-  "claim": "作者认为角点异常是HViTs中的一个独特现象，需要特别关注",
-  "prior": "前人通常通过去除高范数异常来处理ViTs中的异常现象",
-  "gap": "前人未发现HViTs中的角点异常现象，且未解释其产生的原因",
+  "task": "理解并缓解层级视觉Transformer",
+  "what": "论文发现层级视觉Transformer在使用填充下采样时，会持续在图像左上角形成高范数token，并提出Dual-Padding Register和Informative Value Readout两种无需训练的干预方法",
+  "claim": "作者认为层级视觉Transformer中高范数token的持久化并非源于全局信息编码，而是由不对称填充引发的空间响应偏差导致的角落特征形成与注意力选择共同作用的结果",
+  "prior": "前人研究关注平铺ViT中的高范数异常token，通过引入学习注册token或模型修复手段进行缓解，但未系统分析层级结构中因填充操作引发的角落沉底行为",
+  "gap": "前人未揭示层级视觉Transformer中因不对称填充导致的角落特征形成机制，也未发现该角落token作为持久注意力沉底的形成路径，从而无法有效抑制其对空间表示的干扰",
   "kind": "分析研究",
-  "hook": "HViTs中的角点异常是独立但相关的现象",
+  "hook": "角落沉底源于填充不对称，非全局信息编码",
   "how": [
    {
-    "h": "特征提取",
-    "d": "从最后一层提取特征，未进行归一化"
+    "h": "特征形成",
+    "d": "不对称填充暴露使卷积层对边界区域产生敏感响应，导致左上角位置的特征在多层下采样中被持续激活并逐步放大，形成共享的角落特征"
    },
    {
-    "h": "异常检测",
-    "d": "通过可视化token的L2范数来观察空间行为"
+    "h": "注意力选择",
+    "d": "模型通过学习的查询偏置（query bias）将该角落特征作为稳定的目标，持续分配注意力，使其成为持久的注意力沉底"
    },
    {
-    "h": "量化分析",
-    "d": "量化角点异常的相对范数强度和空间一致性"
+    "h": "机制分离",
+    "d": "Dual-Padding Register通过分离角落特征与空间特征，切断其与空间结构的直接关联，防止角落特征被误认为是有效语义信息"
+   },
+   {
+    "h": "读出依赖",
+    "d": "Informative Value Readout使注意力读出过程依赖输入图像内容，避免固定选择角落特征，提升对真实语义区域的响应能力"
    }
   ],
   "proof": [
    {
-    "h": "PVTv2",
-    "d": "通过双填充注册法(DPR)和信息值读取(IVR)改善了PVTv2-B2-NoSN的mIoU，且IVR+DPR的性能最佳"
+    "h": "ADE20K",
+    "d": "在ADE20K上，DPR使角落token从空间特征图中脱离，显著提升了空间表示的可解释性，且线性探针分类准确率保持稳定"
+   },
+   {
+    "h": "PVTv2-B2-NoSN",
+    "d": "在PVTv2-B2-NoSN中，DPR+IVR组合使mIoU提升，表明角落沉底被有效抑制，同时语义类别的区分度增强"
+   },
+   {
+    "h": "FastVLM",
+    "d": "在FastVLM中，DPR+IVR组合显著改善了密集预测性能，验证了其在实际视觉任务中的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "High-norm outlier tokens and attention sinks have received growing attention in plain Vision Transformers (ViTs), where they can introduce artifacts in feature and attention maps. These outliers often emerge at image-dependent locations and can encode global image information despite weak local semantics. Darcet et al. introduced learned register tokens to separate such representations from image patches, inspiring subsequent approaches based on feature denoising, model repair, and improved register design. More recently, Jiang et al. traced high-norm outliers to sparse register neurons and showed that register-like behavior can be induced at test time without retraining. Together, these studies have substantially advanced current understanding and mitigation of high-norm artifacts in plain ViTs.",

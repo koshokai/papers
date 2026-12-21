@@ -54,47 +54,55 @@
   "cap_zh": "SpaceDrive框架。除了基础的视觉-语言模型（VLM），一个冻结的深度估计器从周边视图图像中预测密集的度量深度，这些深度被投影到3D坐标，并由一个通用的相对位置（PE）编码器编码，以增强视觉标记中的空间线索。文本提示中的BEV坐标由相同的PE编码器编码，取代了原始坐标标记，并由PE指示符（〈IND〉）先行。在输出阶段，识别的PE通过PE解码器获得最终坐标用于轨迹规划。"
  },
  "gist": {
-  "task": "自动驾驶",
-  "core": "新的空间感知框架SpaceDrive，用于增强基于视觉语言模型的自动驾驶系统",
-  "gain": "在nuScenes数据集上达到SOTA性能，L2损失减少0.18",
+  "task": "空间感知驾驶规划",
+  "core": "SpaceDrive将3D空间信息以显式位置编码形式注入VLM架构，将多视角深度估计、历史状态和文本提示中的3D坐标作为位置编码，与2D视觉token融合，替代数字分量作为输入与输出",
+  "gain": "在Bench2Drive闭环基准上获得78.02的Driving Score和55.11%的成功率",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2512.10719",
  "story": {
-  "task": "自动驾驶",
-  "what": "新的空间感知框架SpaceDrive，用于增强基于视觉语言模型的自动驾驶系统",
-  "claim": "作者认为SpaceDrive能够显著提升自动驾驶系统的空间理解能力",
-  "prior": "前人通常通过自然语言处理和图像识别来完成自动驾驶任务，缺乏对3D空间关系的理解",
-  "gap": "前人方法在处理3D几何测量和距离估计方面存在困难，导致场景描述模糊或错误",
+  "task": "空间感知驾驶规划",
+  "what": "SpaceDrive将3D空间信息以显式位置编码形式注入VLM架构，将多视角深度估计、历史状态和文本提示中的3D坐标作为位置编码，与2D视觉token融合，替代数字分量作为输入与输出",
+  "claim": "作者认为3D空间关系的理解本质是位置感知，而非数字逐位处理，语言模型对数值的逐位分类忽略了位置间依赖性",
+  "prior": "前人使用任务特定嵌入或语言模型直接生成数字序列作为路径点，依赖2D语义推理，缺乏对3D几何关系的建模",
+  "gap": "现有VLM方法因缺乏3D数据预训练，无法准确关联3D坐标与物体，且数字处理被误当作独立分量，导致空间推理模糊、轨迹规划失准",
   "kind": "新方法",
-  "hook": "通过3D位置编码增强空间理解，显著提升自动驾驶安全性",
+  "hook": "用3D位置编码替代数字分量，让VLM真正“看见”空间",
   "how": [
    {
-    "h": "编码",
-    "d": "使用视觉编码器处理图像，语言模型将其投影到语义空间"
+    "h": "视觉编码",
+    "d": "输入图像由视觉编码器编码，经投影器对齐至语言模型的语义空间"
    },
    {
     "h": "深度估计",
-    "d": "通过深度估计器获取绝对深度，转换为3D位置编码"
+    "d": "通过深度估计器获取绝对深度，转换为3D位置编码，由通用位置编码器生成"
    },
    {
-    "h": "叠加",
-    "d": "将视觉编码和3D位置编码元素级叠加，生成空间感知的视觉编码"
+    "h": "空间融合",
+    "d": "将3D位置编码与2D视觉token按元素相加，形成具备空间感知能力的视觉token作为VLM输入"
+   },
+   {
+    "h": "文本输入",
+    "d": "文本提示作为自然语言输入，与空间增强的视觉token一同送入VLM进行联合推理"
    }
   ],
   "proof": [
    {
     "h": "nuScenes",
-    "d": "在nuScenes数据集上达到SOTA性能，L2损失减少0.18"
+    "d": "在nuScenes数据集上实现开环性能最优，各项指标均超越现有VLM方法，表明空间感知显著提升规划精度"
    },
    {
     "h": "Bench2Drive",
-    "d": "在Bench2Drive上获得第二好的驾驶评分78.02，成功率为55.11%"
+    "d": "在Bench2Drive闭环基准上获得78.02的Driving Score和55.11%的成功率，为VLM方法中第二佳，证明空间理解增强驾驶安全性"
+   },
+   {
+    "h": "OmniDrive",
+    "d": "在碰撞率（-1.91%）和交叉率（-0.38%）上优于其代码基OmniDrive，验证显式注入3D空间信息的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large-scale pre-trained VLMs are known for their vast knowledge bases and strong reasoning capabilities. Leveraging VLMs to assist or replace traditional end-to-end (E2E) autonomous driving (AD) systems has therefore emerged as a prominent trend recently. These systems typically reformulate AD functions into natural language, and flexibly perform scene understanding, motion prediction and trajectory planning based on semantic information extracted from images. Compared to fixed modular designs, VLM-based E2E models promise to achieve superior generalization, addressing increasingly complex and dynamic driving scenarios.",

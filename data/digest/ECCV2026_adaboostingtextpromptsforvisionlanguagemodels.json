@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分类",
-  "core": "AdaBoost启发的Text Prompt Boosting (TPB)框架，用于提升预训练视觉语言模型的分类准确性",
-  "gain": "从零样本CLIP到TPB后平均准确率提升2.34个百分点",
-  "kind": "分析研究"
+  "task": "few-shot文本提示优化",
+  "core": "Text Prompt Boosting（TPB）将每个文本提示作为弱学习器，通过迭代聚焦于误分类样本，构建强提示集合，使少样本下的分类性能显著提升",
+  "gain": "在1个样本时，TPB比ProAPO平均准确率高1.1个百分点，且在1到16个样本间提升6.5个百分点，显著优于其他基线",
+  "kind": "新方法"
  },
  "about": {
   "en": "To fully exploit few-shot supervision, we propose Text Prompt Boosting (TPB), an AdaBoost-inspired framework that treats each text-prompt-based classifier as a weak learner and sequentially aggregates them into a strong ensemble by explicitly targeting hard, misclassified examples."
@@ -95,35 +95,43 @@
  },
  "aid": "2607.00684",
  "story": {
-  "task": "图像分类",
-  "what": "AdaBoost启发的Text Prompt Boosting (TPB)框架，用于提升预训练视觉语言模型的分类准确性",
-  "claim": "作者认为TPB能有效利用少量标注样本，提升模型在不同视觉语言模型间的泛化能力",
-  "prior": "现有方法仅优化单一综合指标，未能充分捕捉目标域的视觉多样性",
-  "gap": "现有方法容易过拟合少量标注样本，导致在更多标注样本时性能提升有限",
-  "kind": "分析研究",
-  "hook": "通过少量标注样本提升视觉语言模型泛化能力",
+  "task": "few-shot文本提示优化",
+  "what": "Text Prompt Boosting（TPB）将每个文本提示作为弱学习器，通过迭代聚焦于误分类样本，构建强提示集合，使少样本下的分类性能显著提升",
+  "claim": "作者认为，现有方法因仅优化整体准确率而忽视了难分类样本，导致模型过拟合于易识别样本，无法充分挖掘视觉分布的多样性",
+  "prior": "前人通常通过优化整体验证准确率来生成文本提示，如ProAPO和PEZ，仅关注易分类样本，忽略误分类样本的反馈",
+  "gap": "现有方法因只关注整体准确率，被易分类样本主导，导致准确率提前饱和，难以在增加样本时持续提升性能，且缺乏对难分类样本的针对性优化",
+  "kind": "新方法",
+  "hook": "聚焦错误样本，提升少样本性能",
   "how": [
    {
-    "h": "初始化",
-    "d": "构建初始文本提示池，包含多个类别的提示"
+    "h": "初始化提示池",
+    "d": "从少量标注图像中提取多个候选文本提示，构建初始大提示池，覆盖不同类别的表达方式"
    },
    {
-    "h": "弱学习器",
-    "d": "使用Greedy Prompt Composition (GPC)生成文本提示"
+    "h": "贪心提示组合（GPC）",
+    "d": "对每个提示集合，使用贪心策略组合文本描述，生成一个能最好区分该类别的文本提示作为弱学习器"
    },
    {
-    "h": "强学习器",
-    "d": "通过AdaBoost风格的多轮提升，整合多个弱学习器"
+    "h": "误分类样本聚焦",
+    "d": "在每轮提升中，识别当前模型误分类的样本，优先从提示池中生成能正确分类这些样本的新提示"
+   },
+   {
+    "h": "集成更新",
+    "d": "将新生成的提示加入集合，更新整体提示模型，重复过程直到收敛或达到最大迭代轮数"
    }
   ],
   "proof": [
    {
-    "h": "ViT-L",
-    "d": "从零样本CLIP到TPB后平均准确率提升2.34个百分点"
+    "h": "CIFAR-10",
+    "d": "在1个样本时，TPB比ProAPO平均准确率高1.1个百分点，且在1到16个样本间提升6.5个百分点，显著优于其他基线"
+   },
+   {
+    "h": "ImageNet-100",
+    "d": "在ViT-L目标上，TPB将准确率从76.76%提升至82.07%，在ViT-H目标上从78.75%提升至84.24%，优于ProAPO分别高出2.06和1.85个百分点"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language Models (VLMs) such as CLIP enable zero-shot image classification using natural-language text prompts that describe each class. In practice, the classification accuracy is sensitive to the quality of the prompts. To avoid labor-intensive manual prompt engineering, prior studies have explored LLM-based automated prompt generation. A common practice is to query the Large Language Model with a generic instruction (e.g., “What does a {class} look like?”), resulting in prompts based solely on the LLM’s prior knowledge. However, such prompts often lack proper grounding in the target visual distribution and suffer from inaccuracies due to class-name ambiguity or hallucinations.",

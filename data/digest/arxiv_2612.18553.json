@@ -66,47 +66,51 @@
   "cap_zh": "(a) AntiUAV3D的现实世界代表性样本。(b) 传统的几何深度估计使用名义物体高度H，而所提出的角度感知公式使用相机垂直物理高度H_rot来考虑无人机滚转和俯仰的变化。(c) 几何深度误差比较。"
  },
  "gist": {
-  "task": "3D UAV Detection",
-  "core": "AntiUAV3D构建了一个包含154,480个真实世界帧和600,000个模拟帧的大型基准，用于评估和比较单目3D无人机检测方法",
-  "gain": "3D AP提高9.83点，定位误差减少1.91m，优于最新方法",
+  "task": "单目3D无人机检测",
+  "core": "AntiUAV3D构建了包含15万真实帧和60万模拟帧的大规模基准，提供精确的3D边界框与6自由度姿态，覆盖多样场景、尺度、光照和天气条件",
+  "gain": "在真实场景测试集上，MonoUAV3D将3D AP提升9.83点，定位误差减少1.91米",
   "kind": "基准评测"
  },
  "gv": 1,
  "aid": "2612.18553",
  "story": {
-  "task": "3D UAV Detection",
-  "what": "AntiUAV3D构建了一个包含154,480个真实世界帧和600,000个模拟帧的大型基准，用于评估和比较单目3D无人机检测方法",
-  "claim": "作者认为AntiUAV3D解决了单目3D无人机检测中深度估计的挑战",
-  "prior": "现有数据集主要关注2D检测和跟踪，而3D注释在规模和场景多样性上有限，限制了检测器的训练和统一评估",
-  "gap": "前人通常仅关注2D检测和跟踪，而AntiUAV3D提供了包含3D注释的真实世界和模拟帧，覆盖了多样化的无人机类别、距离、尺度、方向、背景、光照和天气条件",
+  "task": "单目3D无人机检测",
+  "what": "AntiUAV3D构建了包含15万真实帧和60万模拟帧的大规模基准，提供精确的3D边界框与6自由度姿态，覆盖多样场景、尺度、光照和天气条件",
+  "claim": "作者认为，无人机作为小而远的空中目标，其深度估计的困难源于视角投影与姿态变化导致的几何失配，而非单纯依赖视觉特征",
+  "prior": "前人主要依赖2D检测或自动驾驶场景下的3D检测方法，使用几何投影、关键点或Transformer查询估计3D属性，但缺乏对无人机远距离、小尺度和任意姿态的深度建模",
+  "gap": "现有数据集多只提供2D框或场景单一，缺乏真实复杂场景下的3D标注；前人方法未充分考虑无人机在视角投影下的几何失配，导致深度估计在远距离和任意姿态下严重偏差",
   "kind": "基准评测",
-  "hook": "首个包含3D注释的大型单目3D无人机检测基准",
+  "hook": "旋转感知深度修正",
   "how": [
    {
-    "h": "数据预处理",
-    "d": "使用RTK辅助的154,480个真实世界帧和600,000个模拟帧，生成3D边界框和6-DoF姿态"
+    "h": "特征提取",
+    "d": "输入RGB图像，通过主干网络提取多尺度特征，用于后续3D检测和深度预测"
    },
    {
-    "h": "深度预测",
-    "d": "通过RAD模块估计物体深度，结合3D尺寸和姿态信息，使用局部对象特征和几何深度不确定性进行预测"
+    "h": "2D-3D编码",
+    "d": "结合视觉编码器、辅助深度预测器和级联的2D与3D解码器，生成具有深度感知的3D查询"
    },
    {
-    "h": "检测框架",
-    "d": "采用基于查询的单目3D检测框架，结合视觉编码器、辅助深度预测器和多级2D和3D检测器"
+    "h": "RAD模块",
+    "d": "基于预测的3D尺寸和俯仰-横滚姿态，计算相机垂直物理高度，通过透视投影获得几何深度，并利用局部特征与几何深度不确定性预测残差修正"
    }
   ],
   "proof": [
    {
     "h": "AntiUAV3D-real",
-    "d": "3D AP提高9.83点，定位误差减少1.91m，优于最新方法"
+    "d": "在真实场景测试集上，MonoUAV3D将3D AP提升9.83点，定位误差减少1.91米，表明旋转感知深度模块显著改善了远距离小目标的深度估计"
    },
    {
-    "h": "AntiUAV3D-real",
-    "d": "在0-100m、100-200m、200-300m范围内，3D AP分别为50.06、41.45、6.72，UDS分别为58.29、54.66、32.16"
+    "h": "AntiUAV3D-sim",
+    "d": "在模拟数据集上预训练后，3D AP达41.62，UDS达53.87，说明模拟数据有助于提升模型在复杂场景下的泛化能力"
+   },
+   {
+    "h": "0–100m",
+    "d": "在0–100米范围内3D AP达50.06，表明模型在近距场景中表现稳定，尤其在高精度定位上优于现有方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The rapid proliferation of unmanned aerial vehicles (UAVs) has created an increasing demand for reliable anti-UAV perception in airspace security, critical-infrastructure protection, and low-altitude traffic management. Existing vision-based studies mainly focus on UAV detection and tracking from RGB or infrared observations. In contrast to 2D detection, monocular 3D detection estimates the 3D location, physical size, and three-dimensional orientation of an airborne object, providing essential information for distance assessment, motion analysis, and subsequent interception. Despite the low cost, flexible deployment, and passive sensing capability of monocular cameras, monocular 3D UAV detection remains underexplored.",

@@ -71,43 +71,51 @@
   "cap_zh": "基于动作的片段分割机制。该机制利用嵌入式动作对视频进行分割，确保每个片段包含一个独特的语义单元。它将流分割成短片段进行主动操作（例如显著的运动或末端执行器状态变化）和长片段进行微妙的移动动态。"
  },
  "gist": {
-  "task": "视频生成",
-  "core": "LongScape 是一种混合框架，结合了内块扩散去噪和外块自回归因果生成",
-  "gain": "在 LIBERO 数据集上，LongScape 在 PSNR、LPIPS",
+  "task": "长时域具身世界模型视频生成",
+  "core": "LongScape将视频按机器人动作的语义上下文分割成可变长度的块，每个块内用扩散模型去噪，块间用自回归方法生成，实现长时域稳定高质量视频输出",
+  "gain": "在PSNR、LPIPS、SSIM和FVD上平均提升8.6%，优于CogVideoX",
   "kind": "新方法"
  },
  "gv": 1,
  "aid": "2509.21790",
  "story": {
-  "task": "视频生成",
-  "what": "LongScape 是一种混合框架，结合了内块扩散去噪和外块自回归因果生成",
-  "claim": "作者认为 LongScape 能够稳定生成长时间视频",
-  "prior": "现有方法通常依赖固定长度的块来分割语义连续的动作或混淆不同的运动模式",
-  "gap": "现有方法缺乏明确的因果结构，导致长时间滚动时出现时间漂移，同时自回归方法在视觉细节上妥协",
+  "task": "长时域具身世界模型视频生成",
+  "what": "LongScape将视频按机器人动作的语义上下文分割成可变长度的块，每个块内用扩散模型去噪，块间用自回归方法生成，实现长时域稳定高质量视频输出",
+  "claim": "作者认为长时域视频生成的真正瓶颈在于动作语义的完整性断裂，而非生成机制本身",
+  "prior": "现有方法采用固定长度分块，将连续动作或不同运动模式（如移动与操作）合并为一个块，导致语义断裂，影响跨块预测的因果一致性",
+  "gap": "固定长度分块无法捕捉动作的语义完整性，将不同运动模式混为一谈，造成块间过渡不连贯，破坏长时域时间一致性",
   "kind": "新方法",
-  "hook": "基于动作上下文的动态块分割和专家激活的 LongScape",
+  "hook": "语义对齐分块，让视频块像动作一样自然衔接",
   "how": [
    {
-    "h": "chunk 分割",
-    "d": "基于动作语义上下文进行动态分割，以保持动作的连续性和动态性"
+    "h": "动作引导分块",
+    "d": "根据机器人动作的语义先验，将连续的交互事件（如拿起物体、移动、放置）作为分块边界，确保每个视频块包含一个完整的动作语义单元"
    },
    {
-    "h": "专家激活",
-    "d": "动态路由器根据生成块激活专门的专家，以产生高质量且过渡连贯的视频"
+    "h": "块内去噪",
+    "d": "在每个视频块内部，使用扩散模型进行去噪，恢复高细节的视觉内容，保持局部视觉质量"
+   },
+   {
+    "h": "块间生成",
+    "d": "在块间采用自回归方法，基于前一视频块的语义和视觉内容，预测下一个块的初始状态，保证因果结构和时间连贯性"
+   },
+   {
+    "h": "上下文感知专家混合",
+    "d": "引入Context-aware Mixture-of-Experts（CMoE）框架，根据当前块的语义动态激活对应专家，不同专家专精于特定动作或场景，提升生成质量与过渡平滑度"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在 LIBERO 数据集上，LongScape 在 PSNR、LPIPS、SSIM 和 FVD 四个指标上平均相对提升 8.6%"
+    "d": "在PSNR、LPIPS、SSIM和FVD上平均提升8.6%，优于CogVideoX，说明语义对齐分块显著提升视觉质量和一致性"
    },
    {
-    "h": "AGIBOT-World",
-    "d": "在 AGIBOT-World 数据集上，LongScape 在 PSNR 和 LPIPS 指标上平均相对提升 5.8%"
+    "h": "LIBERO测试集",
+    "d": "专家路由分类准确率达到91.4%，表明CMoE能有效识别并激活匹配当前语义的专家，实现动态适配"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video-based world models have become a prominent research direction in embodied intelligence. By learning environmental dynamics from embodied video data, these models function as powerful synthetic data engines capable of generating large-scale simulated experience to train downstream embodied policy models (such as VLA), thereby alleviating the data scarcity problem in embodied learning. However, current world models are predominantly limited to generating only very short video clips. For more long-horizon embodied tasks in the real world, these models struggle to provide stable generation quality, posing a major challenge to their practical deployment.",

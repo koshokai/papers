@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人抓取",
-  "core": "DEWM模型，分离相机灵敏度和物理运动，避免因相机灵敏度变化导致的预测误差",
-  "gain": "在100Hz验证集上，DEWM的预测误差为6.84cm，显著低于外部基准的6.13cm",
-  "kind": "数据集"
+  "task": "事件相机世界模型中的物理动态解耦",
+  "core": "DEWM将事件流拆分为动态状态z_t和相机阈值因子u_t，仅用实际触发像素计数，并在预测时移除u_t，使轨迹预测独立于相机设置",
+  "gain": "位置误差降至6.84厘米，比基线低2.3-3.4倍，未见阈值漂移降至0.29厘米",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce EventManip, a manipulation benchmark pairing five contrast thresholds across identical 100 and 1600 Hz robot motions alongside shared-history counterfactual action branches, and propose the Disentangled Event World Model (DEWM)."
@@ -73,39 +73,47 @@
  },
  "aid": "2612.09639",
  "story": {
-  "task": "机器人抓取",
-  "what": "DEWM模型，分离相机灵敏度和物理运动，避免因相机灵敏度变化导致的预测误差",
-  "claim": "作者认为DEWM模型能有效解决因相机灵敏度变化导致的预测误差问题",
-  "prior": "现有模型要么将相机灵敏度与物理运动混为一谈，要么完全忽略相机灵敏度",
-  "gap": "现有模型在相机灵敏度变化时预测误差大，DEWM通过分离相机灵敏度和物理运动来解决这一问题",
-  "kind": "数据集",
-  "hook": "分离相机灵敏度，避免因灵敏度变化导致的预测误差",
+  "task": "事件相机世界模型中的物理动态解耦",
+  "what": "DEWM将事件流拆分为动态状态z_t和相机阈值因子u_t，仅用实际触发像素计数，并在预测时移除u_t，使轨迹预测独立于相机设置",
+  "claim": "作者认为事件计数的变化源于相机阈值而非物体运动，因此物理运动状态应与相机参数解耦",
+  "prior": "DreamerV3-DR、SPR、EST+Voxel、Denoised-MDP等模型将相机敏感度与运动状态耦合，导致阈值变化时轨迹漂移；JEPA+VICReg等模型放弃重建，导致无法跟踪移动物体",
+  "gap": "前人方法要么将相机阈值误认为运动变化，导致在未知阈值下漂移；要么完全放弃重建，失去对物体运动的跟踪能力",
+  "kind": "新方法",
+  "hook": "相机阈值不等于运动速度",
   "how": [
    {
-    "h": "事件分离",
-    "d": "将事件流和机器人动作作为训练数据，忽略相机灵敏度因素"
+    "h": "解耦观测",
+    "d": "将事件输入拆分为动态状态z_t和相机阈值因子u_t，其中z_t编码物体运动，u_t编码相机敏感度"
    },
    {
-    "h": "预测分离",
-    "d": "在预测阶段，忽略相机灵敏度因素，仅基于物理状态进行预测"
+    "h": "训练时交换阈值",
+    "d": "在训练中通过交换不同阈值下的事件计数，使模型在解码时学习到运动状态与阈值无关"
    },
    {
-    "h": "阈值适应",
-    "d": "通过调整相机灵敏度，使模型适应不同阈值下的事件流"
+    "h": "预测时移除u_t",
+    "d": "在预测和规划阶段丢弃u_t，仅依赖z_t演化，确保未来轨迹不依赖相机设置"
+   },
+   {
+    "h": "分离距离与方向",
+    "d": "将运动距离与方向解耦，分别建模，避免臂运动产生的事件干扰真实位移预测"
    }
   ],
   "proof": [
    {
     "h": "100Hz-Val",
-    "d": "在100Hz验证集上，DEWM的预测误差为6.84cm，显著低于外部基准的6.13cm"
+    "d": "位置误差降至6.84厘米，比基线低2.3-3.4倍，未见阈值漂移降至0.29厘米"
    },
    {
     "h": "100Hz-Test",
-    "d": "在100Hz测试集上，DEWM的预测误差为6.13cm，显著低于外部基准的6.25cm"
+    "d": "位置误差为6.13厘米，比基线低2.3-3.4倍，未见阈值漂移显著减少"
+   },
+   {
+    "h": "EVIMO2真实流",
+    "d": "事件稀疏化和噪声漂移降至1.31-1.67厘米，潜变量漂移仅0.3%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Action-conditioned world models enable robotic planning by predicting how physical scenes evolve from recent observations and candidate control sequences. For rapid, contact-rich manipulation, event cameras are particularly attractive: each pixel asynchronously triggers events whenever local log-intensity changes by ±C, providing microsecond temporal resolution and over 120 dB dynamic range without motion blur.",

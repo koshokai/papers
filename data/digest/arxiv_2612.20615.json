@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频压缩",
-  "core": "ResGraft结合了两阶段残差写入归一化和选择性嫁接，用于压缩视频序列中的视觉标记",
-  "gain": "ResGraft在LongVideoBench上比所有压缩基线少使用21.3%的视觉标记层",
+  "task": "长视频MLLM视觉token压缩",
+  "core": "ResGraft通过两阶段残差写入归因和兼容性门控的兄弟克隆嫁接，将视觉token压缩与冻结解码器的早期空间聚合和中层语义收敛对齐，实现冗余消除的同时保留细粒度视觉证据",
+  "gain": "在LongVideoBench上达到所有压缩基线最高平均准确率",
   "kind": "新方法"
  },
  "about": {
@@ -74,43 +74,39 @@
  },
  "aid": "2612.20615",
  "story": {
-  "task": "视频压缩",
-  "what": "ResGraft结合了两阶段残差写入归一化和选择性嫁接，用于压缩视频序列中的视觉标记",
-  "claim": "作者认为ResGraft解决了视觉标记压缩中的深度时间权衡和截取标记处理权衡问题",
-  "prior": "现有方法要么在解码器入口处进行剪枝，要么在更深层的层中进行剪枝，剪枝时要么丢弃早期视觉线索，要么保留整个序列中的数百万参数",
-  "gap": "前人方法在剪枝时要么丢弃早期视觉线索，要么保留整个序列中的数百万参数，这导致剪枝后的模型在保留视觉细节和语言先验方面存在困难",
+  "task": "长视频MLLM视觉token压缩",
+  "what": "ResGraft通过两阶段残差写入归因和兼容性门控的兄弟克隆嫁接，将视觉token压缩与冻结解码器的早期空间聚合和中层语义收敛对齐，实现冗余消除的同时保留细粒度视觉证据",
+  "claim": "作者认为视觉token压缩的关键瓶颈在于压缩时机与保留内容的耦合矛盾，真正的关键不是简单删减，而是利用解码器动态表示演化来区分必要证据与冗余信息",
+  "prior": "早期在解码器入口进行剪枝（Kim et al., 2026; Fan et al., 2026; Tang et al., 2026; Li et al., 2026; Zhu et al., 2026）会丢失早期视觉证据",
+  "gap": "前人方法在剪枝时机上存在证据丢失或干扰传播风险，在保留内容上无法区分关键细粒度线索与冗余兄弟token，导致推理忠实性下降",
   "kind": "新方法",
-  "hook": "统一框架解决深度时间权衡和截取标记处理权衡问题",
+  "hook": "压缩不删细节，而是学会识别细节",
   "how": [
    {
-    "h": "预计算输出投影Gram归一化",
-    "d": "通过预计算输出投影Gram归一化来评估每个视觉标记的重要性，使用直接偏好优化（DPO）进行校准，通过方差膨胀因子（VIF）门进行保护"
+    "h": "残差写入归因",
+    "d": "基于预计算的输出投影Gram归因，通过紧凑反事实直接偏好优化（DPO）校准，为每个token打分，衡量其在解码器输出中的贡献，结合方差膨胀因子（VIF）门控控制噪声影响"
    },
    {
-    "h": "兼容性门",
-    "d": "应用兼容性门来选择性地嫁接兄弟标记，确保保留的视觉线索与背景无关"
-   },
-   {
-    "h": "兼容性嫁接",
-    "d": "在每阶段应用兼容性嫁接，每阶段耗时不到1毫秒"
+    "h": "兼容性门控嫁接",
+    "d": "对视觉上相似的兄弟token进行兼容性判断，仅当其细粒度特征与保留token互补且不引入干扰时，才进行选择性克隆嫁接，确保关键细节不被丢失"
    }
   ],
   "proof": [
    {
     "h": "LongVideoBench",
-    "d": "ResGraft在LongVideoBench上比所有压缩基线少使用21.3%的视觉标记层，比GlimpsePrune少使用42.2%"
+    "d": "在LongVideoBench上达到所有压缩基线最高平均准确率，比GlimpsePrune减少42.2%的视觉token层数，说明压缩不牺牲推理质量"
    },
    {
     "h": "Video-MME",
-    "d": "ResGraft在Video-MME上比所有压缩基线少使用42.2%的视觉标记层，比GlimpsePrune少使用42.2%"
+    "d": "在Video-MME上实现与GlimpsePrune相当的准确率，同时减少42.2%的视觉token层数，验证了方法在多模态理解中的有效性"
    },
    {
-    "h": "MLVU",
-    "d": "ResGraft在MLVU上比所有压缩基线少使用42.2%的视觉标记层，比GlimpsePrune少使用42.2%"
+    "h": "EventHallusion",
+    "d": "在EventHallusion上达到34.77%的描述准确率，表明细粒度视觉证据被有效保留，支持了对关键事件的忠实推理"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Long-video MLLMs such as Qwen3-VL (Bai et al., 2025), LLaVA-Video (Zhang et al., 2025b), and InternVL2.5 (Chen et al., 2024) feed thousands of visual tokens per clip into the language decoder, making prefill compute and memory bandwidth the primary serving bottlenecks. While video streams carry heavy spatiotemporal redundancy, pruning them safely is delicate: stripping away background clutter must not erase the brief motions and fine local cues that support targeted reasoning and keep open-ended descriptions faithful to the scene.",

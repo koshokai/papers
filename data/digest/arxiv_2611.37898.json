@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "全景图像拼接",
-  "core": "AnyStitch框架，用于处理大视场角图像拼接问题",
-  "gain": "在两个数据集上，AnyStitch在SIQS指标上优于其他方法（9.40/9.71 vs 8.00/7.88）",
+  "task": "大视场图像拼接",
+  "core": "AnyStitch将多张具有大视差的输入图像作为参考，通过生成式模型生成无缝全景图，避免了传统2D变形带来的伪影",
+  "gain": "在SIQS指标上，AnyStitch得分9.40/9.71，显著优于SRStitcher的8.00/7.88",
   "kind": "新方法"
  },
  "about": {
@@ -70,39 +70,39 @@
  },
  "aid": "2611.37898",
  "story": {
-  "task": "全景图像拼接",
-  "what": "AnyStitch框架，用于处理大视场角图像拼接问题",
-  "claim": "作者认为AnyStitch能有效处理大视场角图像拼接问题",
-  "prior": "传统方法仅适用于小视场角，大视场角时容易产生拼接错误",
-  "gap": "传统方法无法处理大视场角图像拼接中的几何变形问题",
+  "task": "大视场图像拼接",
+  "what": "AnyStitch将多张具有大视差的输入图像作为参考，通过生成式模型生成无缝全景图，避免了传统2D变形带来的伪影",
+  "claim": "作者认为大视差场景下的几何对齐本质是3D结构重建问题，而非2D像素空间的仿射变换",
+  "prior": "前人采用‘变形-融合’两阶段方法，通过仿射变换或光流对齐图像，但对大视差场景失效，因无法建模深层3D结构",
+  "gap": "传统方法受限于2D几何变换，无法处理大视差下重叠区域的3D结构混淆，导致拼接出现鬼影、接缝和结构撕裂",
   "kind": "新方法",
-  "hook": "处理大视场角图像拼接的新方法",
+  "hook": "大视差下用生成模型做拼接",
   "how": [
    {
-    "h": "建模",
-    "d": "使用3D重建模型估计每个输入图像的相机姿态和深度图"
+    "h": "建模3D结构",
+    "d": "基于3D前馈模型估计每张输入图像的相机姿态与深度图，建立输入与全景之间的准确几何关系"
    },
    {
-    "h": "生成",
-    "d": "利用3D投影模型生成参考图像，建立输入图像与全景图像之间的几何关系"
+    "h": "引入HPRoPE编码",
+    "d": "采用分层投影旋转位置编码（HPRoPE）增强模型对3D空间位置的感知能力，提升几何关系的准确性"
    },
    {
-    "h": "自回归生成",
-    "d": "设计空间自回归生成策略，生成具有视觉一致性的全景图像"
+    "h": "空间自回归生成",
+    "d": "设计空间自回归策略，根据输入数量动态调整输出分辨率，确保生成全景在不同尺度下视觉连贯"
    }
   ],
   "proof": [
    {
-    "h": "全景图像质量",
-    "d": "在两个数据集上，AnyStitch在SIQS指标上优于其他方法（9.40/9.71 vs 8.00/7.88），表明其在处理大视场角图像拼接时表现更好"
+    "h": "SIQS",
+    "d": "在SIQS指标上，AnyStitch得分9.40/9.71，显著优于SRStitcher的8.00/7.88，说明结构失真更少、内容保真度更高"
    },
    {
-    "h": "结构一致性",
-    "d": "在图10中，AnyStitch在与GES-GSP的比较中表现更好，尤其是在相机移动和视场角增加的情况下"
+    "h": "GES-GSP",
+    "d": "在包含大相机位移的三个场景中，AnyStitch在视觉一致性上优于GES-GSP，尤其在复杂动态场景中表现更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "How to capture an image with a wide field-of-view (FOV) that exceeds the camera capability has always been a fundamental problem in computer vision. To achieve this, many image stitching techniques are proposed to merge multiple inputs into a large seamless panorama. Typically, these methods follow a two-stage paradigm. They first warp the input images using homographies or optical flow, and then fuse the aligned images to form the final panorama. Despite all recent advances, these 2D warping paradigms are intrinsically limited to scenes with small parallax. Once large parallax occurs, even when there are still substantial overlapping regions between the input views, previous methods fail severely, as shown in the top scene of Fig. 1.",

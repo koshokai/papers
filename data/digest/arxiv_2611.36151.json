@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "相对姿态估计",
-  "core": "轻量级的相对姿态回归模型VGGT-$μ$，用于处理大量图像",
-  "gain": "在MegaDepth上达到与基准相同的精度，同时提高了AUC@3°",
-  "kind": "分析研究"
+  "task": "相对位姿估计",
+  "core": "VGGT-μ将feed-forward重建模型转化为轻量级相对位姿回归模型，通过低分辨率输入、参数共享和移除深度头，实现对数千帧图像的高效位姿预测",
+  "gain": "在MegaDepth上AUC@3circ达到与基线相当的水平，且在无序场景中表现更稳定，说明位姿估计鲁棒性增强",
+  "kind": "新方法"
  },
  "about": {
   "en": "Thus, we propose VGGT- mu, a lightweight recurrent model that replaces feed-forward reconstruction with feed-forward pose regression, scaling to thousands of images thanks to low-resolution input, low parameter count, and no depth prediction."
@@ -74,39 +74,47 @@
  ],
  "aid": "2611.36151",
  "story": {
-  "task": "相对姿态估计",
-  "what": "轻量级的相对姿态回归模型VGGT-$μ$，用于处理大量图像",
-  "claim": "作者认为相对姿态回归比全视图重建更适用于许多应用",
-  "prior": "传统方法是通过寻找稀疏匹配然后进行稳健几何估计（如RANSAC）来获取相对姿态",
-  "gap": "全视图重建模型在运行时间和内存消耗上随输入图像数量的增加而迅速增长",
-  "kind": "分析研究",
-  "hook": "轻量级模型在大规模图像序列上达到与全视图重建模型相似的精度",
+  "task": "相对位姿估计",
+  "what": "VGGT-μ将feed-forward重建模型转化为轻量级相对位姿回归模型，通过低分辨率输入、参数共享和移除深度头，实现对数千帧图像的高效位姿预测",
+  "claim": "作者认为，多视图相对位姿估计的核心瓶颈并非模型精度，而是计算复杂度与内存消耗，尤其在长序列中全局注意力导致可扩展性严重受限",
+  "prior": "前人使用DUSt3R和Reloc3r将重建模型适配为相对位姿估计器，但这些方法在长序列中仍面临内存溢出和推理速度慢的问题",
+  "gap": "传统feed-forward重建模型在长序列中因全局注意力和深度预测导致运行时间与内存消耗急剧上升，无法满足实际应用对实时性和可扩展性的需求",
+  "kind": "新方法",
+  "hook": "低分辨率下准确位姿回归",
   "how": [
    {
-    "h": "输入分辨率",
-    "d": "使用低分辨率输入以减少VRAM使用"
+    "h": "低分辨率输入",
+    "d": "输入图像分辨率降低，使得模型在保持位姿精度的同时显著减少计算量和内存占用，验证了低分辨率足以支持准确位姿回归"
    },
    {
-    "h": "参数量",
-    "d": "通过共享权重和删除深度头来减少参数量"
+    "h": "参数共享",
+    "d": "在Transformer块间共享权重，减少模型参数总量，使整体参数量降至120M，有效降低存储开销和推理延迟"
    },
    {
-    "h": "注意力机制",
-    "d": "设计低分辨率操作以减少全局注意力的计算负担"
+    "h": "移除深度头",
+    "d": "删除深度图预测分支，避免冗余计算，专注于位姿回归任务，提升推理效率并降低内存需求"
+   },
+   {
+    "h": "相对位姿回归",
+    "d": "基于相对位姿回归框架，直接预测相邻图像间的旋转和平移，支持无序图像集合的位姿估计，并输出信息矩阵用于不确定性建模"
    }
   ],
   "proof": [
    {
     "h": "MegaDepth",
-    "d": "在MegaDepth上达到与基准相同的精度，同时提高了AUC@3°"
+    "d": "在MegaDepth上AUC@3circ达到与基线相当的水平，且在无序场景中表现更稳定，说明位姿估计鲁棒性增强"
    },
    {
-    "h": "GLOMAP",
-    "d": "比GLOMAP快约4倍，且在峰值GPU内存使用上更少"
+    "h": "1000帧基准",
+    "d": "在1000帧输入下，比最快基线快20倍，且AUC@3circ高出至少12点，证明其在长序列中的准确性和效率优势"
+   },
+   {
+    "h": "VGGT-Ω",
+    "d": "在1500帧输入中，VGGT-μ仅用4秒和9GiB VRAM完成，而VGGT-Ω因内存不足无法运行，说明其在可扩展性上具有根本性突破"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Relative pose estimation has applications in autonomous driving, augmented reality, robot navigation, and visual localization. Traditionally, relative poses are obtained by finding sparse matches followed by robust geometric estimation (e.g. RANSAC). In recent years, this pipeline has been augmented by more and more learning-based components. Beginning with DUSt3R, feed-forward reconstruction methods now directly estimate the 3D scene geometry using a neural network, and scaling these models has culminated in the current flagship, VGGT- Omega. While the model yields accurate results, using it to estimate multi-view relative poses is often excessive and scales poorly in runtime and memory for long sequences. This motivates the need for smaller, purpose-built relative pose estimators that retain the robust priors of VGGT- Omega.",

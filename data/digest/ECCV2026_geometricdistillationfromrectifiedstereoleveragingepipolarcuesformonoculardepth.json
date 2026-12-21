@@ -74,47 +74,55 @@
   "cap_zh": "ScanNet++.的三维场景重建。左图是使用单视图（SV）和多视图（MV）方法在多帧连续视图中累积的点云的定性比较。右图是使用测试集上的F1分数（↑）和 Chamfer距离（↓）的定量评估。ED表示本文提出的EpiDistill方法。"
  },
  "gist": {
-  "task": "深度估计",
-  "core": "从修正立体图像中提取几何先验的方法，用于单目深度估计",
-  "gain": "与UniDepthV2相比，A.Rel指标提高44.7%，优于所有基准",
-  "kind": "分析研究"
+  "task": "单目深度估计",
+  "core": "EpiDistill方法利用Rectified Stereo Tokens，在训练阶段提取多视图几何一致性先验，将多视图模型中的尺度感知几何先验蒸馏到单目模型中，使单目预测保持几何一致性",
+  "gain": "在DIODE数据集上，UniDepthV2 + EpiDistill相比原始UniDepthV2在A.Rel",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2607.15600",
  "story": {
-  "task": "深度估计",
-  "what": "从修正立体图像中提取几何先验的方法，用于单目深度估计",
-  "claim": "作者认为单目深度模型可以通过转移多视角几何先验来改善深度估计",
-  "prior": "早期方法通过相机内参解耦焦距与深度预测；近期方法直接回归相机内参与深度",
-  "gap": "单目模型在单视图推理时，由于缺乏多视图输入，几何注意力结构坍塌，导致几何一致性丧失",
-  "kind": "分析研究",
-  "hook": "单目深度模型通过转移多视图几何先验，显著改善深度估计",
+  "task": "单目深度估计",
+  "what": "EpiDistill方法利用Rectified Stereo Tokens，在训练阶段提取多视图几何一致性先验，将多视图模型中的尺度感知几何先验蒸馏到单目模型中，使单目预测保持几何一致性",
+  "claim": "作者认为深度估计中的尺度模糊问题源于训练与推理中几何约束的断裂，而非模型能力不足",
+  "prior": "前人通过相机内参回归或直接使用内参来缓解尺度问题，但多视图模型在单目推理时因缺乏跨视图输入导致几何注意力退化，性能显著下降",
+  "gap": "多视图模型在单目推理时因缺少跨视图输入，其跨视图注意力退化为自注意力，导致训练中学习的尺度感知几何先验丢失，出现严重尺度错位",
+  "kind": "新方法",
+  "hook": "单目推理中保留多视图几何先验",
   "how": [
    {
-    "h": "训练",
-    "d": "利用多视图图像集提取几何一致的尺度先验"
+    "h": "提取空间令牌",
+    "d": "在多视图图像上，使用冻结的ViT编码器提取每个视图的密集空间令牌，并通过共享帧注意力层进行初步对齐"
    },
    {
-    "h": "推理",
-    "d": "通过共享帧注意力层处理多视图图像的密集空间标记"
+    "h": "应用极线注意力",
+    "d": "在跨视图间应用极线注意力，显式学习多视图几何对应关系，从而解决尺度模糊问题，建立一致的深度尺度"
    },
    {
-    "h": "推理",
-    "d": "应用修正立体注意力，学习多视图几何对应关系，解决尺度模糊"
+    "h": "蒸馏几何先验",
+    "d": "将训练阶段学到的几何一致信息以令牌级方式蒸馏到单目模型中，作为几何锚点保留尺度感知能力"
+   },
+   {
+    "h": "构建直视立体结构",
+    "d": "通过直视立体设置生成Rectified Stereo Tokens，作为单目推理中的几何锚点，防止跨视图注意力结构坍塌"
    }
   ],
   "proof": [
    {
     "h": "DIODE",
-    "d": "与UniDepthV2相比，A.Rel指标提高44.7%，优于所有基准"
+    "d": "在DIODE数据集上，UniDepthV2 + EpiDistill相比原始UniDepthV2在A.Rel指标上提升44.7%，达到整体排名第三，优于依赖GT内参的SOTA模型"
+   },
+   {
+    "h": "ETH3D",
+    "d": "在ETH3D数据集上，EpiDistill显著提升单目模型的尺度一致性，重建点云对齐性明显改善，验证了几何先验的有效性"
    },
    {
     "h": "Booster",
-    "d": "稳定提升DepthPro和UniDepthV2的性能"
+    "d": "在Booster数据集上，EpiDistill对DepthPro和UniDepthV2均带来稳定性能提升，表明方法具有模型无关性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Monocular depth foundation models have demonstrated remarkable generalization capabilities across diverse environments. Despite being trained on massive datasets, these models inherently struggle to perceive the correct depth scale, a fundamental challenge in metric depth estimation. To resolve this scale ambiguity, early methods leveraged camera intrinsics at inference time to disentangle focal length from depth predictions. Recent approaches have relaxed this constraint by directly regressing camera intrinsics alongside depth, relying on large-scale datasets to implicitly learn the correlation between the two.",

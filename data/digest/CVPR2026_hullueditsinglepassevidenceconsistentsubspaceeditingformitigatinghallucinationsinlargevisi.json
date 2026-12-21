@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉幻觉缓解",
-  "core": "HulluEdit框架，实现单次推理的视觉证据一致的子空间编辑",
-  "gain": "Accuracy和F1得分最高，显著降低幻觉率",
+  "task": "缓解视觉幻觉",
+  "core": "HulluEdit对模型隐藏状态进行正交分解，将视觉证据、冲突先验和残余不确定性分离，选择性抑制幻觉信号，不干扰视觉接地",
+  "gain": "在POPE基准上，HulluEdit在所有18个评估设置中均取得最高准确率和F1分数，尤其在对抗性分割中表现突出",
   "kind": "新方法"
  },
  "about": {
@@ -90,39 +90,43 @@
  },
  "aid": "2602.22727",
  "story": {
-  "task": "视觉幻觉缓解",
-  "what": "HulluEdit框架，实现单次推理的视觉证据一致的子空间编辑",
-  "claim": "作者认为HulluEdit能有效减少视觉幻觉，同时保留视觉证据",
-  "prior": "现有方法要么需要昂贵的参考模型和多次推理，要么应用静态编辑会抑制真实视觉证据",
-  "gap": "现有方法难以平衡效率和准确性，且缺乏可靠的解耦机制和细粒度的视觉证据与语言先验之间的控制",
+  "task": "缓解视觉幻觉",
+  "what": "HulluEdit对模型隐藏状态进行正交分解，将视觉证据、冲突先验和残余不确定性分离，选择性抑制幻觉信号，不干扰视觉接地",
+  "claim": "作者认为视觉证据与语言先验之间的真实竞争关系应通过正交解耦来显式建模，而非通过全局或静态的编辑方式处理",
+  "prior": "Contrastive Decoding需要参考模型和多次前向传播，静态子空间编辑缺乏token级适应性且可能抑制真实视觉证据",
+  "gap": "前人方法要么依赖昂贵的参考模型和多轮推理，要么采用静态编辑导致无法细粒度控制语言先验与视觉证据的平衡，缺乏对真实视觉内容的保护",
   "kind": "新方法",
-  "hook": "单次推理的视觉证据一致的子空间编辑框架",
+  "hook": "正交解耦，既抑幻又保真",
   "how": [
    {
-    "h": "分解",
-    "d": "将模型隐藏状态分解为视觉证据、冲突先验和剩余不确定性三个子空间"
+    "h": "提取视觉特征",
+    "d": "从锚定的Transformer中间层提取视觉特征，并在解码过程中维持动态文本缓存"
    },
    {
-    "h": "选择性编辑",
-    "d": "针对子空间进行选择性编辑，以抑制幻觉而保留视觉证据"
+    "h": "正交分解隐藏状态",
+    "d": "将隐藏状态分解为视觉证据子空间、冲突先验子空间和残余不确定性子空间，实现三者解耦"
    },
    {
-    "h": "在线加权SVD",
-    "d": "在线加权奇异值分解，实现子空间的动态调整"
+    "h": "在线加权SVD编辑",
+    "d": "通过在线加权奇异值分解对先验子空间进行自适应编辑，抑制幻觉信号而不影响视觉证据部分"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-1.5",
-    "d": "Accuracy和F1得分最高，显著降低幻觉率"
+    "h": "POPE",
+    "d": "在POPE基准上，HulluEdit在所有18个评估设置中均取得最高准确率和F1分数，尤其在对抗性分割中表现突出，说明对强语言先验的抑制有效"
    },
    {
-    "h": "mPLUG-Owl2",
-    "d": "显著提高存在性、位置和颜色识别，减少计数"
+    "h": "LLaVA-1.5",
+    "d": "在LLaVA-1.5上，存在性识别提升+13.33，位置识别提升+22.23，颜色识别提升+7.22，计数识别下降-13.33，表明对幻觉的抑制更精准"
+   },
+   {
+    "h": "MME",
+    "d": "在MME上保持高通用能力，说明视觉接地未被破坏，方法在保留真实视觉内容的同时有效抑制幻觉"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (LVLMs) have become the standard foundation models for image captioning, visual question answering, and assistive interaction. However, they remain vulnerable to object hallucination — the phenomenon of stating non-existent objects, attributes, or quantities when provided with an image. As illustrated in Figure 1(a), such hallucinations often arise when strong language priors override weak or ambiguous visual evidence, leading to a misalignment between the generated text and the actual image content.",

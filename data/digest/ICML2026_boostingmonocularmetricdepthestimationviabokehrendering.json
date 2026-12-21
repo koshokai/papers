@@ -63,47 +63,47 @@
   "cap_zh": "BokehDepth架构。(a) 第一阶段的bokeh生成增强了预训练的I2I模型，如FLUX。1-Kontext，添加了一个bokeh跨注意力适配器，该适配器接受一个标量bokeh强度K，并从单一清晰图像生成校准的多强度bokeh堆栈。(b) 第二阶段的bokeh堆栈融合将Divided Space Focus (DSF)注意力插入到ViT编码器中，并使用FiLM条件注入bokeh堆栈沿失焦轴，然后将聚合的层次特征喂给一个未改变的DPT解码器来预测度量深度。"
  },
  "gist": {
-  "task": "monocular metric dep",
-  "core": "BokehDepth框架，利用合成的深度模糊信号提升单目深度估计的准确性",
-  "gain": "在跨域零样本单目深度估计中，BokehDepth方法在AbsRel和delta_1上表现最佳，优于强基线",
-  "kind": "分析研究"
+  "task": "单目度量深度估计",
+  "core": "BokehDepth 通过物理建模生成无深度输入的合成散焦图像栈，将其作为几何信号注入现有深度模型编码器中，使模型在不依赖深度图的情况下利用散焦信息提升深度预测",
+  "gain": "在零样本跨域场景中，BokehDepth在AbsRel和delta_1指标上优于或持平强基线",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2512.12425",
  "story": {
-  "task": "monocular metric dep",
-  "what": "BokehDepth框架，利用合成的深度模糊信号提升单目深度估计的准确性",
-  "claim": "作者认为深度模糊信号能有效提升单目深度估计的几何一致性",
-  "prior": "现有方法依赖于深度或立体图来指导深度模糊的生成，导致视觉质量受限",
-  "gap": "深度模糊信号能提供几何信息，但现有方法通常依赖于深度估计，导致几何一致性差",
-  "kind": "分析研究",
-  "hook": "利用深度模糊信号提升单目深度估计的几何一致性",
+  "task": "单目度量深度估计",
+  "what": "BokehDepth 通过物理建模生成无深度输入的合成散焦图像栈，将其作为几何信号注入现有深度模型编码器中，使模型在不依赖深度图的情况下利用散焦信息提升深度预测",
+  "claim": "作者认为深度估计与散焦渲染之间存在本质的光学互惠关系，散焦可作为独立于外观的几何先验信号，无需依赖精确的深度图即可提供结构信息",
+  "prior": "现有方法中，生成式扩散模型缺乏一致的度量尺度，而前馈深度模型在纹理缺失或远距离区域表现不佳，因这些区域的散焦差异本可提供几何线索",
+  "gap": "传统深度估计依赖噪声深度图导致视觉伪影，且散焦信息未被有效利用；前人方法要么依赖深度输入，要么忽略散焦在几何模糊中的潜在信息价值",
+  "kind": "新方法",
+  "hook": "散焦不是噪声，是几何信号",
   "how": [
    {
-    "h": "生成",
-    "d": "使用FLUX-Kontext生成器，基于薄透镜圈上点（CoC）模型，生成一致的深度模糊堆栈"
+    "h": "生成散焦栈",
+    "d": "基于FLUX.1-Kontext架构，利用薄透镜圈差模型将光学参数映射为统一标量K，建立模糊半径与视差偏移的线性关系r≈K·Δdisp，生成物理一致的无深度输入散焦图像栈"
    },
    {
-    "h": "融合",
-    "d": "将深度模糊堆栈融合到深度估计框架的编码器中，保持解码器架构不变"
+    "h": "注入几何信号",
+    "d": "在深度模型编码器中插入轻量级散焦感知模块，将生成的散焦图像栈作为额外输入，提取与散焦强度相关的几何特征，增强对纹理缺失区域的感知能力"
    }
   ],
   "proof": [
    {
-    "h": "PSNR和SSIM",
-    "d": "在真实照片上，BokehDepth方法在PSNR和SSIM上均显著优于基线，且LPIPS和DISTS显著更低"
+    "h": "real photos",
+    "d": "PSNR和SSIM显著提升，LPIPS和DISTS明显降低，说明合成散焦图像在视觉保真度上优于依赖深度图的渲染方法"
    },
    {
-    "h": "AbsRel和delta_1",
-    "d": "在跨域零样本单目深度估计中，BokehDepth方法在AbsRel和delta_1上表现最佳，优于强基线"
+    "h": "Table 2",
+    "d": "在零样本跨域场景中，BokehDepth在AbsRel和delta_1指标上优于或持平强基线，表明其能提升基础深度模型的泛化能力"
    },
    {
-    "h": "NYUv2基准",
-    "d": "在NYUv2基准上，BokehDepth达到单目深度估计器的最佳误差水平"
+    "h": "NYUv2",
+    "d": "在域内基准上达到当前最优的度量误差水平，证明其在真实场景下对深度精度的提升具有显著效果"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Bokeh is a lens-originated optical effect that describes the aesthetic quality of out-of-focus regions, which often helps emphasize in-focus subjects by softly blurring distracting details. monocular metric depth estimation aims to predict the depth of each pixel relative to the camera from a single RGB image to recover the scene’s 3D geometry with scale. monocular metric depth estimation and bokeh synthesis are intrinsically linked by the lens imaging geometry. Accurate depth maps enable physically consistent and controllable bokeh rendering, and defocus cues from bokeh supply informative signals that help resolve geometric ambiguities in depth prediction.",

@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型决策",
-  "core": "QK和OV干预，分离注意力读取和写入路径，揭示了证据选择和答案形成的不同群体",
+  "task": "时间顺序决策",
+  "core": "通过构造反事实视频对，分离注意力头的读取（QK）与写入（OV）路径，揭示了证据定位与答案形成两个独立阶段",
   "gain": "",
   "kind": "分析研究"
  },
@@ -74,35 +74,47 @@
  },
  "aid": "2612.20531",
  "story": {
-  "task": "视觉语言模型决策",
-  "what": "QK和OV干预，分离注意力读取和写入路径，揭示了证据选择和答案形成的不同群体",
-  "claim": "作者认为视觉语言模型的决策过程分为两阶段：首先定位事件，然后形成最终答案",
-  "prior": "现有方法主要关注注意力权重，忽略读取和写入路径的分离",
-  "gap": "现有方法未能解释为何模型能正确读取事件但仍做出错误决策，即证据如何转化为最终答案",
+  "task": "时间顺序决策",
+  "what": "通过构造反事实视频对，分离注意力头的读取（QK）与写入（OV）路径，揭示了证据定位与答案形成两个独立阶段",
+  "claim": "作者认为模型在时间顺序判断中，先定位证据再形成答案，而非仅依赖是否关注到正确帧",
+  "prior": "前人通过检查注意力权重、移除查询到视频token的掩码或剪枝整个注意力头来定位时间信息，但将注意力头视为单一单元，混淆了证据选择与答案生成过程",
+  "gap": "前人方法将注意力头视为整体，无法区分模型如何从观察到的帧中提取证据并转化为最终决策，导致无法解释为何模型能关注到正确事件却仍做出错误判断",
   "kind": "分析研究",
-  "hook": "视觉语言模型的决策过程分为两阶段：先定位事件，再形成答案",
+  "hook": "看对了，仍答错",
   "how": [
    {
-    "h": "QK读取",
-    "d": "干预每个注意力头的查询-键读取路径"
+    "h": "构造反事实对",
+    "d": "构造时间顺序反转但帧采样相同的视频对，保持帧内容一致，仅改变时间顺序，用于测试模型在不同顺序下的决策行为"
    },
    {
-    "h": "OV写入",
-    "d": "干预每个注意力头的输出值写入路径"
+    "h": "分离QK读取",
+    "d": "对每个注意力头独立干预其查询-键（QK）读取路径，在反事实视频中反转时间顺序，观察模型是否仍关注到正确事件"
    },
    {
-    "h": "视频配对",
-    "d": "构造反向时间顺序的视频对，保持相同帧"
+    "h": "分离OV写入",
+    "d": "对每个注意力头独立干预其输出-值（OV）写入路径，控制其在答案位置写入的内容，观察答案是否被正确修改"
+   },
+   {
+    "h": "冻结选择",
+    "d": "在评估阶段冻结所有帧选择，确保模型只在已知的帧上进行决策，避免选择偏差影响结果"
    }
   ],
   "proof": [
    {
     "h": "TVBench",
-    "d": "正确答案在反向视频对中变化，验证了证据选择和答案形成的不同群体"
+    "d": "当QK路径被扰动时，模型在正确事件被关注后仍选择错误答案；而恢复写入路径后，正确答案的置信度显著提升，说明写入过程对最终决策有决定性作用"
+   },
+   {
+    "h": "TempCompass",
+    "d": "在OV路径被注入错误信息时，模型即使正确读取了早期事件，也错误地选择了后续事件，表明答案形成依赖于写入内容而非读取位置"
+   },
+   {
+    "h": "TVBench",
+    "d": "固定写入方向后，模型在新视频上的决策与原始顺序一致，说明写入路径具有稳定的时间传递能力，且不依赖于原始顺序"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models increasingly make decisions about how events unfold: which action happened first, whether one event caused another, and what step comes next in a procedure. Such reasoning supports video search, question answering, and embodied agents. Unlike static recognition, temporal judgment requires a model both to locate relevant events across frames and to turn their ordering into an answer. Yet how a model carries out this transition from temporal evidence to a final decision remains poorly understood.",

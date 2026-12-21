@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D表面重建",
-  "core": "新的3D Gaussian Splatting表面重建方法，通过三角化角度选择邻近视图并使用双边权重窗口",
-  "gain": "权重窗口比种子噪声增加0.023，且在ScanNet++上成本较低",
-  "kind": "分析研究"
+  "task": "3DGS 表面重建",
+  "core": "基于三角化角度选择邻视图并采用双侧加权窗口的匹配方法，将渲染深度中的三角化角度和纹理强度用于视图选择与patch比较，使深度约束更准确",
+  "gain": "在15k帧后使用更宽基线视图，深度准确度提升，且双侧加权带来0.023的性能增益，说明三角化选择有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose to adapt both to the evolving Gaussian geometry."
@@ -57,35 +57,43 @@
  "limits": [],
  "aid": "2612.08286",
  "story": {
-  "task": "3D表面重建",
-  "what": "新的3D Gaussian Splatting表面重建方法，通过三角化角度选择邻近视图并使用双边权重窗口",
-  "claim": "作者认为，通过适应MVS的视图选择和加权窗口，可以提高3D Gaussian Splatting表面重建的准确性",
-  "prior": "MVS使用相机姿态选择邻近视图并比较小的、未加权的像素块",
-  "gap": "视图选择仅依赖于相机姿态，未考虑三角化角度；未加权的像素块无法区分正确的深度和错误的深度",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "3DGS 表面重建",
+  "what": "基于三角化角度选择邻视图并采用双侧加权窗口的匹配方法，将渲染深度中的三角化角度和纹理强度用于视图选择与patch比较，使深度约束更准确",
+  "claim": "作者认为深度约束的瓶颈在于视图选择的基线长度和patch比较对纹理的敏感性，而非几何模型本身",
+  "prior": "PGSR 使用相机距离和视角角度选择邻视图，用小且无权的patch进行交叉相关，无法有效约束路径上短基线和无纹理区域的深度",
+  "gap": "前人方法在路径上相邻视图短基线导致深度约束弱，且在无纹理表面因patch过小无法区分正确与错误深度，因此缺乏对动态几何演化过程的适应",
+  "kind": "新方法",
+  "hook": "用三角化角度选视图，不靠距离选邻居",
   "how": [
    {
-    "h": "三角化角度选择",
-    "d": "选择三角化角度最大的邻近视图"
+    "h": "三角化选视图",
+    "d": "根据渲染深度上视图光线形成的三角化角度选择邻视图，优先选择能形成大角度三角化组合的视图，以增强深度约束"
    },
    {
-    "h": "双边权重窗口",
-    "d": "使用颜色加权的窗口，窗口大小随几何体形成而缩小"
+    "h": "双侧加权比较",
+    "d": "使用宽双侧窗口比较patch，融合弱纹理信息而不跨越强度边缘，待几何稳定后缩小窗口以恢复曲面细节"
+   },
+   {
+    "h": "动态窗口缩小",
+    "d": "在几何结构形成后（如15k帧）自动缩小双侧窗口，平衡纹理融合与细节恢复，避免过度平滑"
    }
   ],
   "proof": [
    {
     "h": "Tanks and Temples",
-    "d": "权重窗口比种子噪声增加0.023，且在ScanNet++上成本较低"
+    "d": "在15k帧后使用更宽基线视图，深度准确度提升，且双侧加权带来0.023的性能增益，说明三角化选择有效"
    },
    {
     "h": "ScanNet++",
-    "d": "窗口大小为15×15时，成本较低，是两个数据集之间的最佳折衷"
+    "d": "双侧加权在ScanNet++上增益小于种子扩散，且动态窗口缩小在该数据集上成本低，说明方法在不同场景下有平衡性"
+   },
+   {
+    "h": "DTU",
+    "d": "在无单目先验下，方法在DTU上重建表面精度最高，证明其对复杂场景的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In 3D Gaussian Splatting, many configurations of the Gaussians reproduce the same training images, so the Gaussians need not lie on the surface of the scene. Surface reconstruction methods built on 3D Gaussian Splatting thus add geometric regularization. The most accurate of them use the multi-view loss of Multi-View Stereo, which PGSR brought to 3D Gaussian Splatting. This loss compares patches of each view with their projection into neighbor views through the rendered surface, using the Normalized Cross-Correlation.",

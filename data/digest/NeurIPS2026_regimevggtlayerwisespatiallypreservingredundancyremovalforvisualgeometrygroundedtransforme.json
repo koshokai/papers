@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D场景重建",
-  "core": "RegimeVGGT，通过层间功能区分，减少VGGT的计算冗余",
-  "gain": "在匹配重建质量下，RegimeVGGT比优化过的VGGT*快6.7倍，证明了其有效性",
+  "task": "视觉几何有依据的变换器压缩",
+  "core": "RegimeVGGT 根据层间功能差异，对模型进行分带压缩，在空间和token维度分别采用选择性保护机制，保留关键几何与边缘信息",
+  "gain": "在1000帧数据上，相比内存优化版VGGT*，RegimeVGGT实现6.7倍加速，重建质量保持一致",
   "kind": "新方法"
  },
  "about": {
@@ -62,35 +62,35 @@
  },
  "aid": "2606.18439",
  "story": {
-  "task": "3D场景重建",
-  "what": "RegimeVGGT，通过层间功能区分，减少VGGT的计算冗余",
-  "claim": "作者认为前人忽视了层间功能差异对压缩设计的影响",
-  "prior": "现有训练自由加速器利用token、帧或注意力冗余",
-  "gap": "VGGT的跨帧注意力限制了其可扩展性，且前人未充分考虑层间功能差异",
+  "task": "视觉几何有依据的变换器压缩",
+  "what": "RegimeVGGT 根据层间功能差异，对模型进行分带压缩，在空间和token维度分别采用选择性保护机制，保留关键几何与边缘信息",
+  "claim": "作者认为模型不同层具有不同的功能角色，浅层缺乏跨视图结构，中层主导跨视图对齐，深层对密集几何诊断敏感度低但仍需跨帧注意力用于相机位姿估计",
+  "prior": "FastVGGT 在所有24层上均匀合并token，S-VGGT 将帧划分为独立子场景，AVGGT 在剩余层中均匀子采样K/V空间网格",
+  "gap": "前人方法未区分层间功能差异，缺乏对各层功能角色的分析，导致压缩策略缺乏针对性，无法有效保留关键几何与位姿信息",
   "kind": "新方法",
-  "hook": "通过层间功能区分，减少VGGT冗余",
+  "hook": "分层功能指导压缩，不损精度",
   "how": [
    {
-    "h": "分层",
-    "d": "将24层划分为浅层、中层和深层，针对不同层的功能特性进行压缩"
+    "h": "功能分带识别",
+    "d": "通过谱分析、探针和因果分析，将VGGT模型划分为三个功能带：浅层无跨视图结构，中层负责跨视图对齐，深层对几何诊断不敏感但需跨帧注意力进行位姿估计"
    },
    {
-    "h": "分层",
-    "d": "浅层保护几何和边缘显著的token，中层保留跨帧空间覆盖和相机姿态估计关键路径"
+    "h": "空间选择性保护",
+    "d": "在中层和深层，采用相移空间网格、参考帧锚点和未压缩的相机/注册token，保护关键空间覆盖，确保位姿估计路径完整"
    },
    {
-    "h": "分层",
-    "d": "深层通过相移空间网格、参考帧锚点和未压缩的相机/注册token保持跨帧空间覆盖"
+    "h": "关键token保护",
+    "d": "基于显著性引导的带状合并，保留几何和边缘显著token，防止结构信息在压缩中丢失"
    }
   ],
   "proof": [
    {
     "h": "ScanNet-50",
-    "d": "在匹配重建质量下，RegimeVGGT比优化过的VGGT*快6.7倍，证明了其有效性"
+    "d": "在1000帧数据上，相比内存优化版VGGT*，RegimeVGGT实现6.7倍加速，重建质量保持一致，证明分层功能感知压缩有效保留几何结构"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recovering the 3D structure of a scene from multi-view images is fundamental to autonomous driving, robotics, and augmented reality, all of which demand efficient, end-to-end inference pipelines. Traditional multi-stage pipelines such as COLMAP involve feature matching, camera estimation, and dense reconstruction, with substantial computational demands at large scale. Recent feed-forward models, pioneered by DUSt3R and extended by subsequent works, regress dense 3D geometry directly from uncalibrated images using pairwise, parallel multi-view, or recurrent architectures.",

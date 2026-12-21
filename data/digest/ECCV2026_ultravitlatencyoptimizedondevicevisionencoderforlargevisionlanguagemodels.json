@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像编码",
-  "core": "UltraViT，一种专门为边缘设备优化的视觉编码器",
-  "gain": "在DocVQA任务上，UltraViT比FastVLM高出5.1%，同时速度更快",
+  "task": "on-device vision",
+  "core": "UltraViT设计了一个金字塔结构的视觉编码器，通过在宏块层面异构集成和适配不同空间混合模块，将传统单一空间混合器的均匀设计转变为更符合边缘设备延迟需求的策略",
+  "gain": "在TextVQA上取得+6.0%的准确率提升，说明异构混合结构在复杂视觉理解任务中更有效",
   "kind": "新方法"
  },
  "about": {
@@ -70,35 +70,43 @@
  },
  "aid": "2607.23373",
  "story": {
-  "task": "图像编码",
-  "what": "UltraViT，一种专门为边缘设备优化的视觉编码器",
-  "claim": "作者认为，视觉编码器是LVLM部署瓶颈的关键部分",
-  "prior": "前人通常通过减少视觉上下文长度或使用更轻量的语言模型来压缩LVLM",
-  "gap": "前人忽视了视觉编码器的设计，通常将其作为计算密集型的固定特征提取器",
+  "task": "on-device vision",
+  "what": "UltraViT设计了一个金字塔结构的视觉编码器，通过在宏块层面异构集成和适配不同空间混合模块，将传统单一空间混合器的均匀设计转变为更符合边缘设备延迟需求的策略",
+  "claim": "作者认为，视觉编码器在边缘设备上的延迟瓶颈源于对统一空间混合模块的盲目使用，而非视觉上下文长度或语言模型规模",
+  "prior": "前人通常采用统一的空间混合器（如稀疏注意力或深度可分离卷积）在整个网络中重复使用，或与标准注意力结合，忽视了不同分辨率图像在边缘设备上的实际延迟差异",
+  "gap": "现有方法将视觉编码器视为固定且计算密集的特征提取器，未针对边缘设备的延迟特性进行专门设计，导致在高分辨率图像处理中效率低下且无法满足实时性要求",
   "kind": "新方法",
-  "hook": "为边缘设备优化的高效视觉编码器",
+  "hook": "异构混合，延迟为王",
   "how": [
    {
-    "h": "金字塔架构",
-    "d": "设计一个金字塔结构，将宏块级的空间混洗策略集成和适应"
+    "h": "构建金字塔结构",
+    "d": "在多尺度层级上设计不同分辨率的视觉编码路径，低层保留细节，高层聚合语义，适应不同输入尺寸下的计算需求"
    },
    {
-    "h": "两阶段生成预训练",
-    "d": "通过密集蒸馏培养丰富的空间特征，然后直接从容量混合的冻结LLM中获得生成监督"
+    "h": "异构空间混合",
+    "d": "在宏块层面动态选择不同空间混合模块（如稀疏注意力、深度可分离卷积），根据位置和分辨率自适应组合，避免全局统一结构带来的冗余计算"
+   },
+   {
+    "h": "两阶段预训练",
+    "d": "先通过密集蒸馏生成丰富的空间特征，再利用冻结的容量混合大语言模型提供直接生成监督，增强对高层语义的建模能力"
    }
   ],
   "proof": [
    {
-    "h": "DocVQA",
-    "d": "在DocVQA任务上，UltraViT比FastVLM高出5.1%，同时速度更快"
+    "h": "TextVQA",
+    "d": "在TextVQA上取得+6.0%的准确率提升，说明异构混合结构在复杂视觉理解任务中更有效，且在保持低延迟的同时提升了语义对齐能力"
    },
    {
-    "h": "TextVQA",
-    "d": "在TextVQA任务上，UltraViT比FastVLM高出6.0%，同时速度更快"
+    "h": "DocVQA",
+    "d": "在DocVQA上获得+5.1%的增益，表明UltraViT在文档类结构化内容理解中具备更强的特征表达能力，优于FastVLM"
+   },
+   {
+    "h": "ChartQA",
+    "d": "在ChartQA上提升+6.2%，证明其在图表理解等高难度任务中实现了更精准的视觉-语言对齐，且推理速度比FastVLM快近1.7倍"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The recent proliferation of Large Vision-Language Models (LVLMs) has driven unprecedented advancements across a broad spectrum of multimodal tasks. However, these models are characterized by massive parameter counts and immense computational footprints, fundamentally hindering their deployment on resource-constrained mobile and edge devices. To mitigate these high inference costs, prior efforts targeting efficient LVLMs have predominantly focused on two strategies: aggressively reducing the length of the visual context via token sparsification or compression, and/or coupling lighter language models with more computationally efficient cross-modal interaction mechanisms. However, with a few exceptions (i.e., FastVLM), existing literature largely overlooks the vision encoder architecture itself, despite the fact that relying on heavyweight models like CLIP-ViT-L or SigLIP-400M as fixed feature extractors creates a severe computational bottleneck, especially for the processing of higher-resolution images and video.",

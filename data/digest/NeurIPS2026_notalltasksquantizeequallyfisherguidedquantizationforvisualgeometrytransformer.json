@@ -67,47 +67,51 @@
   "cap_zh": "FGQ 在 4 位量化下有效保留了点图重建的精确度，超越了之前的 state-of-the-art 模型 QuantVGGT（VGGT）。"
  },
  "gist": {
-  "task": "3D几何重建",
-  "core": "针对3D几何重建模型的量化方法，考虑任务间差异性",
-  "gain": "FGQ将平均完整度误差从0.085降低到0.059，同时提高平均准确度从0.053到0.048",
-  "kind": "数据集"
+  "task": "3D视觉几何重建",
+  "core": "FGQ利用Fisher信息矩阵量化各任务、块和通道的敏感度，将其融入可学习仿射变换中，使校准过程更关注对量化误差敏感的关键部分",
+  "gain": "平均完整度从0.085降至0.059，平均精度从0.053提升至0.048，说明FGQ有效保留了关键几何特征",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2605.15828",
  "story": {
-  "task": "3D几何重建",
-  "what": "针对3D几何重建模型的量化方法，考虑任务间差异性",
-  "claim": "作者认为量化方法应考虑任务间的敏感性差异",
-  "prior": "现有量化方法主要关注激活分布的离散性和校准数据集的构建",
-  "gap": "现有量化方法忽略了不同任务间敏感性差异，导致敏感任务性能下降",
-  "kind": "数据集",
-  "hook": "量化方法需考虑任务间敏感性差异",
+  "task": "3D视觉几何重建",
+  "what": "FGQ利用Fisher信息矩阵量化各任务、块和通道的敏感度，将其融入可学习仿射变换中，使校准过程更关注对量化误差敏感的关键部分",
+  "claim": "作者认为不同任务在模型中具有不同的敏感性，统一校准会过度保留不敏感任务而损害敏感任务的精度",
+  "prior": "现有PTQ方法主要处理激活分布的长尾问题和构建多样化的校准数据集，忽视了多任务架构下各组件对不同任务的差异化敏感性",
+  "gap": "前人将所有任务同等对待，导致对量化误差敏感的任务被削弱，而对误差不敏感的任务被过度保留，从而破坏了关键几何信息的完整性",
+  "kind": "新方法",
+  "hook": "多任务敏感度不同，校准需因任务而异",
   "how": [
    {
-    "h": "量化敏感性量化",
-    "d": "使用对角Fisher信息矩阵量化任务、块、通道间的敏感性"
+    "h": "计算Fisher矩阵",
+    "d": "通过输入图像的梯度信息构建每个任务、每个块和每个通道的对角Fisher信息矩阵，量化其对量化误差的敏感程度"
    },
    {
-    "h": "学习变换融合",
-    "d": "将量化敏感性融入学习变换目标，指导量化过程"
+    "h": "构建敏感度权重",
+    "d": "将Fisher矩阵的对角元素作为敏感度权重，用于指导可学习仿射变换中各通道和块的校准强度分配"
+   },
+   {
+    "h": "优化仿射变换",
+    "d": "在校准阶段，以敏感度加权的损失函数优化可学习仿射变换参数，使关键通道和块获得更强的保护"
    }
   ],
   "proof": [
    {
     "h": "7-Scenes",
-    "d": "FGQ将平均完整度误差从0.085降低到0.059，同时提高平均准确度从0.053到0.048"
+    "d": "平均完整度从0.085降至0.059，平均精度从0.053提升至0.048，说明FGQ有效保留了关键几何特征"
    },
    {
     "h": "ETH3D",
-    "d": "FGQ将平均准确度从0.312提高到0.275，平均完整度从0.305提高到0.279"
+    "d": "平均精度从0.312提升至0.275，平均完整度从0.305降至0.279，表明FGQ在复杂场景下更稳定地保持了重建质量"
    },
    {
     "h": "KITTI Mono",
-    "d": "FGQ在KITTI Mono上达到最佳AbsRel、SqRel和阈值准确度"
+    "d": "在W4A4设置下，FGQ获得最佳AbsRel、SqRel和阈值精度，说明其在深度估计任务中更鲁棒"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Feed-forward 3D reconstruction methods, represented by Visual Geometry Grounded Transformer (VGGT), have achieved significant progress by jointly predicting depth, camera poses, and point maps in a single forward pass. They have been widely adopted in downstream applications such as spatial reasoning, robotics, and autonomous driving. However, their billion-scale parameters introduce prohibitive computation and memory overhead during inference, limiting real-time processing and on-device deployment.",

@@ -62,47 +62,55 @@
   "cap_zh": "反转冰箱和床的位置，会改变机器人从同一客厅视角的路线（左图，ProcTHOR家399）。两张厨房视频（右图）共享一个几何代理，其帧指示机器人移动时抓手、锅和火源的位置。在帧627时，当仅交换那个时钟时，线圈仍然在测量的火源下方发光。"
  },
  "gist": {
-  "task": "室内导航与物体操作",
-  "core": "ST-CWM模型使用一个限定的任务规格来选择机器人控制，条件化视频生成，并审计完成的视频",
-  "gain": "所有5个信号历史记录在23/24任务中，而直接选择在13/24任务中",
-  "kind": "分析研究"
+  "task": "机器人任务执行与视频渲染",
+  "core": "ST-CWM 使用一个受限的任务规范选择机器人控制，条件生成冻结视频，并审计最终视频，将空间与时间约束绑定到场景实体上",
+  "gain": "在24个锅具姿态中，23/24双访问任务成功，而直接选择方法仅成功5/24，说明时序约束显著提升任务完成率",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.10326",
  "story": {
-  "task": "室内导航与物体操作",
-  "what": "ST-CWM模型使用一个限定的任务规格来选择机器人控制，条件化视频生成，并审计完成的视频",
-  "claim": "作者认为ST-CWM解决了在物理和视觉层面上验证机器人行为的问题",
-  "prior": "前人通常通过直接选择任务来生成机器人行为的视频",
-  "gap": "直接选择任务可能导致误导性的演示，因为渲染可能改变事件",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "机器人任务执行与视频渲染",
+  "what": "ST-CWM 使用一个受限的任务规范选择机器人控制，条件生成冻结视频，并审计最终视频，将空间与时间约束绑定到场景实体上",
+  "claim": "作者认为任务中时间事件的因果关系不能仅靠最终状态判断，必须通过时间线索和事件时序来维持动作与反应的对应",
+  "prior": "NavCWM 解耦路径规划与视频合成，但无法在渲染过程中保持事件时序的物理一致性，导致动作与视觉表现脱节",
+  "gap": "前人方法在渲染时忽略时间事件的时序依赖，导致物理上正确的轨迹在视觉上被误读，尤其在关键状态变化（如加热、冷却）上出现因果错乱",
+  "kind": "新方法",
+  "hook": "时序绑定才是真实动作的钥匙",
   "how": [
    {
-    "h": "解析指令",
-    "d": "将指令解析为限定规格"
+    "h": "绑定谓词",
+    "d": "将逻辑谓词绑定到场景实体，如灶具的加热状态，确保控制搜索过程中的时序条件被显式满足"
    },
    {
-    "h": "控制搜索",
-    "d": "在控制搜索期间检查时间条款"
+    "h": "时序检查",
+    "d": "在控制搜索阶段检查时间约束，例如在指定时间点前必须完成某个动作，确保计划符合任务规则"
    },
    {
-    "h": "执行记录",
-    "d": "在执行期间记录事件时钟"
+    "h": "记录事件时钟",
+    "d": "在执行过程中记录事件发生的时间戳，用于后续视频生成时对关键状态的精确对齐"
+   },
+   {
+    "h": "空间时序裁剪",
+    "d": "在视频生成阶段，限制可见表面的时空潜在单元，防止渲染过程引入虚假的时序变化"
    }
   ],
   "proof": [
    {
-    "h": "24个导航布局",
-    "d": "所有5个信号历史记录在23/24任务中，而直接选择在13/24任务中"
+    "h": "厨房场景",
+    "d": "在24个锅具姿态中，23/24双访问任务成功，而直接选择方法仅成功5/24，说明时序约束显著提升任务完成率"
    },
    {
-    "h": "24个厨房锅具",
-    "d": "所有24个单次访问任务和23/24个双次访问任务成功，而5/24个双次访问任务在复现中失败"
+    "h": "灶具冷却实验",
+    "d": "在44个成功计划中，仅1/44的视频因活动时间文本优于热态文本，说明渲染时序与真实事件无净增益"
+   },
+   {
+    "h": "时序一致性测试",
+    "d": "请求冷却时间偏移1秒，实际冷却延迟22至26帧，平均绝对误差1.33帧，表明时序对齐精度高，接近真实物理时序"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Ask a kitchen robot to place a moka pot on a burner before switching on the heat, then return it to the table. Now change before to after. Under either rule, the episode begins from the same view and ends with the pot on the table beside a lit burner. Comparing initial and final frames cannot reveal which instruction the robot obeyed; that distinction lives around ignition. Worse, even when simulated motion is held fixed, changing when the burner visibly glows or cools alters the rule a viewer sees (Fig. 1, right). If rendering makes the coil glow too early, a trajectory that physically obeyed after depicts before (Fig. 2).",

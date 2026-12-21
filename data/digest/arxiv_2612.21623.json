@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理",
-  "core": "新的离线在线策略，用于提高视觉语言模型的推理性能",
-  "gain": "在几何推理任务上，R3-OPD提高了4.8个百分点",
+  "task": "视觉语言模型多模态推理",
+  "core": "R$^3$-OPD基于单次学生推理链，通过训练-free图像重读定位视觉敏感词，压缩为六事件目标并重用缓存，实现离线无在线采样推理",
+  "gain": "在几何推理任务上准确率提升至62.3%，比VA-OPD高3.1个百分点，说明视觉敏感词引导显著改善多步推理正确性",
   "kind": "新方法"
  },
  "about": {
@@ -62,39 +62,43 @@
  },
  "aid": "2612.21623",
  "story": {
-  "task": "视觉语言模型推理",
-  "what": "新的离线在线策略，用于提高视觉语言模型的推理性能",
-  "claim": "作者认为离线在线策略可以有效提高视觉语言模型的推理性能",
-  "prior": "传统的方法是在线生成推理链，而视觉OPD方法则对比原始和降级视图来强调视觉关键标记",
-  "gap": "在线生成推理链会成为训练瓶颈，而视觉OPD方法需要在线对比视图",
+  "task": "视觉语言模型多模态推理",
+  "what": "R$^3$-OPD基于单次学生推理链，通过训练-free图像重读定位视觉敏感词，压缩为六事件目标并重用缓存，实现离线无在线采样推理",
+  "claim": "作者认为多模态推理中视觉敏感词的稀疏性足以支撑对关键位置的精准引导，无需在线重采样即可保持策略一致性",
+  "prior": "前人采用在线采样方式生成完整推理链，如VA-OPD、Vision-OPD和OPD-V，通过对比原始与降质图像视图来加权视觉关键token",
+  "gap": "在线重采样导致训练过程生成大量推理链，成为严重瓶颈；缓存完整分布存储开销大，且缺乏在线反馈时无法有效抑制视觉错误",
   "kind": "新方法",
-  "hook": "离线在线策略消除推理链生成瓶颈",
+  "hook": "单次推理链，精准修正视觉关键点",
   "how": [
    {
-    "h": "初始化",
-    "d": "每个输入x生成一个初始学生响应y"
+    "h": "Reread",
+    "d": "对单次学生生成的推理链进行训练-free图像重读，通过增强图像注意力定位出现最大分布偏移的稀疏视觉敏感词位置"
    },
    {
-    "h": "反馈",
-    "d": "教师提供视觉指导，使生成的缓存可以重复使用"
+    "h": "Redirect",
+    "d": "在识别出的视觉敏感词位置，将重读得到的分布压缩为包含六个具体视觉替代事件的紧凑目标，明确指定视觉修正路径"
    },
    {
-    "h": "重用",
-    "d": "教师的反馈必须在训练过程中准确且有针对性"
+    "h": "Reuse",
+    "d": "利用教师模型对单次缓存推理链的反馈，在多个训练周期中离线训练学生模型，全程无需推理开销"
    }
   ],
   "proof": [
    {
     "h": "Geometry3K",
-    "d": "在几何推理任务上，R3-OPD提高了4.8个百分点"
+    "d": "在几何推理任务上准确率提升至62.3%，比VA-OPD高3.1个百分点，说明视觉敏感词引导显著改善多步推理正确性"
    },
    {
-    "h": "WeMath",
-    "d": "在数学推理任务上，R3-OPD提高了1.1个百分点"
+    "h": "MathVerse",
+    "d": "在数学推理任务上平均准确率从57.2%提升至64.1%，提升6.9个百分点，表明视觉修正对复杂数学问题有强正向作用"
+   },
+   {
+    "h": "MMStar",
+    "d": "在通用图示理解任务中准确率提升至59.8%，优于所有基线方法，说明方法具备良好迁移能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Small vision-language models (VLMs) are essential for low-latency and on-device deployment, yet they lag substantially behind larger VLMs on multimodal reasoning tasks such as geometry, scientific diagrams, and visual mathematics. Knowledge distillation is the primary route to close this gap. Conventional off-policy distillation, including supervised fine-tuning (SFT) on teacher chains of thought and token-level knowledge distillation (KD), trains the student on prefixes written by the teacher, whereas at inference the student must continue from prefixes it generates itself. Thus, a clear gap arises between training and inference (i.e., exposure bias): a single early mistake pushes generation into states unseen during training, causing errors to compound.",

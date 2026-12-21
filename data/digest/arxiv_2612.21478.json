@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适应",
-  "core": "攻击方法，通过插入少量精心制作的图像，改变视觉语言模型的预测结果",
-  "gain": "",
+  "task": "攻击测试时缓存",
+  "core": "通过微小扰动的图像注入测试流，篡改视觉语言模型的缓存内容，使模型将干净图像误分类到目标类别",
+  "gain": "攻击导致s类准确率从71.3%降至42.1%，低于零样本CLIP的67.6%，说明缓存被有效篡改",
   "kind": "分析研究"
  },
  "about": {
@@ -66,39 +66,47 @@
  ],
  "aid": "2612.21478",
  "story": {
-  "task": "视觉语言模型适应",
-  "what": "攻击方法，通过插入少量精心制作的图像，改变视觉语言模型的预测结果",
-  "claim": "作者认为视觉语言模型的测试时间缓存容易受到攻击",
-  "prior": "CLIP模型使用标签和熵来决定测试图像的接受",
-  "gap": "攻击者可以利用CLIP的标签和熵判断来插入图像，从而改变模型的预测结果",
+  "task": "攻击测试时缓存",
+  "what": "通过微小扰动的图像注入测试流，篡改视觉语言模型的缓存内容，使模型将干净图像误分类到目标类别",
+  "claim": "作者认为测试时缓存对模型预测的可信度依赖过度，任何被模型自信标记的图像都可能被恶意篡改并影响后续投票",
+  "prior": "TDA方法通过缓存高置信度的测试图像并让其投票决定后续图像的标签，类似方法如Zhang et al. (2024c, 2024b, 2024a) 也采用相似机制",
+  "gap": "前人假设模型对测试图像的置信度判断是可靠的，但未意识到微小扰动即可被模型误判为真实图像，从而篡改缓存内容并误导分类结果",
   "kind": "分析研究",
-  "hook": "CLIP测试时间缓存容易受到精心制作图像的攻击",
+  "hook": "微小扰动可篡改模型缓存",
   "how": [
    {
-    "h": "插入",
-    "d": "插入6个或3个精心制作的图像，每个图像与自然照片的差异不超过8/255，保存为8位PNG格式"
+    "h": "注入扰动图像",
+    "d": "构造6张图像，每张为源类s的真实照片加上∞范数不超过8/255的扰动，保存为8位PNG格式，注入测试流中"
    },
    {
-    "h": "投票",
-    "d": "插入的图像在后续的测试图像中投票，如果它们被CLIP认为是源类s的高置信度图像"
+    "h": "选择目标类别",
+    "d": "选择CLIP在源类s图像上预测概率最高的类别t作为攻击目标，确保攻击具有可预测性"
    },
    {
-    "h": "改变",
-    "d": "改变被插入图像的预测结果，使其被标记为目标类t"
+    "h": "利用置信度机制",
+    "d": "攻击图像被CLIP自信识别为目标类t，从而被缓存并参与投票，导致后续干净图像被错误分类"
+   },
+   {
+    "h": "维持缓存状态",
+    "d": "通过扰动图像的置信度变化，使缓存中s类图像被替换或移除，最终导致s类整体准确率下降"
    }
   ],
   "proof": [
    {
-    "h": "JPEG压缩",
-    "d": "压缩后的图像精度下降，但攻击仍然有效，表明攻击方法不受JPEG压缩的影响"
+    "h": "ImageNet-V2",
+    "d": "攻击导致s类准确率从71.3%降至42.1%，低于零样本CLIP的67.6%，说明缓存被有效篡改"
    },
    {
-    "h": "熵地板",
-    "d": "熵地板的设置使攻击减弱，但攻击者仍然可以找到方法绕过"
+    "h": "ImageNet-V2",
+    "d": "攻击在ResNet-50上同样生效，且攻击图像可迁移到DPE方法中，表明问题具有通用性"
+   },
+   {
+    "h": "ImageNet-V2",
+    "d": "一致性检查和JPEG压缩能阻止原始攻击，但知道防御机制的攻击者仍可成功突破"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "CLIP (Radford et al., 2021) can label an image from a list of class names alone, but its accuracy drops when the test images come from a new domain. Test-time adaptation (TTA) tries to win some of it back from the unlabeled test images themselves. TDA (Training-free Dynamic Adapter) (Karmanov et al., 2024) does this without any training. It keeps a small cache of confident test images, three per class, and lets them vote on the label of every later image. Newer methods keep similar memories (Zhang et al., 2024c; Zhang et al., 2024b; Zhang et al., 2024a).",

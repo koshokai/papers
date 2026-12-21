@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D形状重建",
-  "core": "新的单帧投影光谱重建方法，用于从单张图像中恢复三维形状",
-  "gain": "7.4%的可信像素误差超过5mm，其中3/4位于相干区域，邻居一致性测试无法检测",
+  "task": "错误检测",
+  "core": "DiCE模型基于正确深度-图像对训练，构建了条件扩散模型，用于无标签检测单次拍摄轮廓投影中的深度错误",
+  "gain": "在未见过的物体上，DiCE检测到的错误像素比监督预测器多，AUROC达0.98，且在错误类型上更全面",
   "kind": "分析研究"
  },
  "about": {
@@ -74,35 +74,47 @@
  ],
  "aid": "2612.05368",
  "story": {
-  "task": "3D形状重建",
-  "what": "新的单帧投影光谱重建方法，用于从单张图像中恢复三维形状",
-  "claim": "作者认为单帧方法可以准确恢复三维形状，但需要额外的检测和校正机制",
-  "prior": "传统方法是相位移投影（PSP），需要多次投影和相位解卷",
-  "gap": "单帧方法由于相位顺序的不确定性导致精度下降，且现有方法难以检测和校正这些错误",
+  "task": "错误检测",
+  "what": "DiCE模型基于正确深度-图像对训练，构建了条件扩散模型，用于无标签检测单次拍摄轮廓投影中的深度错误",
+  "claim": "作者认为深度错误的本质是相位成本函数的错误极小值，而非网络预测偏差，且错误在局部区域具有相干性",
+  "prior": "前人使用 fringe-quality 映射、匹配器统计、回归器不确定性及监督式错误预测器检测错误，依赖真实标签或误差范围进行训练",
+  "gap": "前人方法依赖标签或误差范围，无法在未见场景下泛化；且未识别出错误源于相位成本函数的错误极小值，也未发现错误在相干区域的聚集特性",
   "kind": "分析研究",
-  "hook": "单帧方法虽准确但需额外检测和校正",
+  "hook": "错误源于相位极小值，非预测偏差",
   "how": [
    {
-    "h": "预训练",
-    "d": "深度学习网络预测粗略深度和四组叠加相位"
+    "h": "构建相位成本函数",
+    "d": "对四个叠加的相位载波进行相位解缠，计算每个像素的四载波相位成本，识别其局部极小值作为潜在错误点"
    },
    {
-    "h": "匹配",
-    "d": "射线级匹配将预测的深度和相位结合起来"
+    "h": "定义错误源",
+    "d": "发现错误像素通常位于相位成本函数的错误极小值，距离真实深度10-35毫米，且多出现在连续的相干区域"
    },
    {
-    "h": "校正",
-    "d": "从网络的三角化投影坐标开始匹配，而不是粗略深度"
+    "h": "改进匹配起点",
+    "d": "将匹配器的初始值从网络粗略深度改为三角化投影坐标，避免从错误深度出发，减少约三分之一的错误"
+   },
+   {
+    "h": "训练DiCE模型",
+    "d": "仅使用正确图像-深度对训练条件扩散模型，预测每个像素的深度置信度，形成无标签的错误检测输出"
    }
   ],
   "proof": [
    {
-    "h": "真实扫描",
-    "d": "7.4%的可信像素误差超过5mm，其中3/4位于相干区域，邻居一致性测试无法检测"
+    "h": "unseen_objects",
+    "d": "在未见过的物体上，DiCE检测到的错误像素比监督预测器多，AUROC达0.98，且在错误类型上更全面，能发现前人模型未覆盖的错误模式"
+   },
+   {
+    "h": "calibration_change",
+    "d": "当校准物体改变时，DiCE保持了符合置信风险目标的覆盖率，达到其他检测器的1.6倍，是唯一满足该目标的无标签方法"
+   },
+   {
+    "h": "second_scanner",
+    "d": "在第二台失败的扫描仪上，DiCE标记的错误像素数量是最佳无标签预测器的三倍，显示其更强的鲁棒性与泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Fringe projection profilometry (FPP) reconstructs the 3D shape of an object from the deformation of a projected fringe pattern. Because a single projector-camera pair reaches sub-millimetre accuracy over a large field of view without touching the part, FPP is a standard tool for full-field inspection. The classical way to reach this accuracy is phase-shift profilometry (PSP): several phase-shifted patterns are projected in sequence, the wrapped phase is computed per pixel, and the phase is unwrapped with additional patterns of other frequencies (temporal phase unwrapping). The price is acquisition time. Every additional frame is an opportunity for the object or the sensor to move, which limits PSP on production lines, handheld devices and dynamic scenes. Single-shot methods remove this limitation by recovering depth from one image. Fourier-transform profilometry was an early example; since 2019, single-shot deep-learning structured light profilometry (SS-DL-SLP) trains a neural network to map one fringe image directly to depth or to intermediate phase quantities. These networks reach high accuracy on their training distribution, and their behaviour depends on the dataset and on the projected pattern itself. Studies with simulated sensors have also shown that a network that regresses depth directly tends to rely on the shape and context of the object rather than on the fringes, a shortcut that predicting the phase first reduces. A single wrapped phase, however, is periodic, so the fringe order remains unknown and must come from elsewhere. The system studied in this paper is PG-MCPM, a hybrid single-shot pipeline from earlier work by the same authors.",

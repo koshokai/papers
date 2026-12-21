@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "图像-文本检索",
-  "core": "新的图像-文本检索框架HierGeo",
-  "gain": "在七个EO基准上零样本分类准确率提高3.49个百分点，超过预训练的SigLIP2",
+  "task": "地物图像-文本检索",
+  "core": "HierGeo结合地理标注数据，先按查询中的地点过滤图像，再进行语义相似度排序，将无位置标签的图像通过学习的路由模块预测位置，从而提升检索准确性",
+  "gain": "在23,470个带地点约束的查询上，先过滤再排序的策略达到0.59-0.66 nDCG@10",
   "kind": "新方法"
  },
  "about": {
@@ -97,35 +97,47 @@
  },
  "aid": "2612.29418",
  "story": {
-  "task": "图像-文本检索",
-  "what": "新的图像-文本检索框架HierGeo",
-  "claim": "作者认为，通过解决地点约束问题，可以显著提高图像-文本检索的性能",
-  "prior": "前人通常使用固定规则或语言模型生成短的、通常描述类别典型内容的描述性文本",
-  "gap": "现有数据集通常不包含地点信息，且现有模型在处理地点约束的查询时表现不佳",
+  "task": "地物图像-文本检索",
+  "what": "HierGeo结合地理标注数据，先按查询中的地点过滤图像，再进行语义相似度排序，将无位置标签的图像通过学习的路由模块预测位置，从而提升检索准确性",
+  "claim": "作者认为，图像-文本检索中真正影响精度的不是语义相似度，而是查询中提到的地理位置是否被正确匹配",
+  "prior": "前人直接对整个图像库进行语义相似度排序，忽略查询中提到的具体地点，如国家或城市",
+  "gap": "现有方法缺乏地理位置信息的显式标注，且在处理包含地点约束的查询时，无法有效分离位置与语义信息，导致检索结果偏离实际需求",
   "kind": "新方法",
-  "hook": "解决地点约束显著提高EO图像-文本检索",
+  "hook": "先地点后语义，比直接匹配更准",
   "how": [
    {
-    "h": "数据收集",
-    "d": "结合公开的卫星图像和全球POI数据"
+    "h": "数据构建",
+    "d": "融合公开卫星影像与 crowdsourced 点位兴趣数据，构建包含类别、可见属性、城市和国家的464,553个图像-文本对，每个图像明确标注其地理位置"
    },
    {
-    "h": "地点解析",
-    "d": "在语义排名之前解决地点约束"
+    "h": "位置过滤",
+    "d": "在语义排序前，先根据查询中提到的国家或城市，从图像库中筛选出匹配地理位置的候选图像，仅保留与查询地点一致的图像进行后续排序"
    },
    {
-    "h": "模型训练",
-    "d": "使用改进的CLIP模型进行微调"
+    "h": "语义排序",
+    "d": "对经过位置过滤后的图像，基于图像与文本的语义相似度进行最终排名，实现精准的跨模态匹配"
+   },
+   {
+    "h": "位置预测",
+    "d": "当图像无位置标签时，使用学习到的路由模块从图像嵌入中预测其地理位置，恢复因缺少位置信息而损失的检索性能"
    }
   ],
   "proof": [
    {
-    "h": "HierGeo-Train",
-    "d": "在七个EO基准上零样本分类准确率提高3.49个百分点，超过预训练的SigLIP2"
+    "h": "HierGeo-Bench",
+    "d": "在23,470个带地点约束的查询上，先过滤再排序的策略达到0.59-0.66 nDCG@10，远优于直接在全库中排序的0.184 nDCG@10，说明位置约束显著提升检索精度"
+   },
+   {
+    "h": "EO Benchmarks",
+    "d": "SigLIP2-(Ours)在七个地球观测基准上将零样本分类准确率提升3.49个百分点，证明地理信息增强对模型泛化能力有实质性帮助"
+   },
+   {
+    "h": "无标签图像",
+    "d": "在无位置标签图像上，学习的路由模块能恢复70-80%的国家过滤带来的性能增益，表明位置预测有效弥补了数据缺失"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Earth observation (EO) imagery is widely used for environmental monitoring, infrastructure assessment, land-use analysis, and climate change mitigation. As the volume and diversity of EO data continue to grow, there is an increasing need for models that can capture a broad range of visual concepts in satellite imagery. Vision-language models such as CLIP Radford et al. and ALIGN Jia et al. have demonstrated that representations learned from large-scale image-text pairs can transfer effectively across a range of visual tasks. Building on this approach, several domain-specific models have been developed for EO, including RemoteCLIP Liu et al., SkyCLIP Wang et al., and GeoRSCLIP Zhang et al.. These models have shown strong performance on standard zero-shot classification and cross-modal retrieval benchmarks. Despite this progress, existing benchmarks do not address a common practical scenario: an analyst searching for satellite imagery of a particular category within a specific country or city. Supporting such place-constrained queries requires not only training data that records the geographic location of each image, but also a retrieval procedure that accounts for the place specified in the query.",

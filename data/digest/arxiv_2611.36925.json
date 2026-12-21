@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "三维重建和视角合成",
-  "core": "NBGS方法，解决窄基线场景下3DGS的几何限制",
-  "gain": "PSNR达到32.01 dB，超出最强外部基准Mip-Splat 1.38 dB",
-  "kind": "分析研究"
+  "task": "窄基线3DGS重建",
+  "core": "NBGS用场景深度替代相机范围表示场景尺度，将稀疏反深度估计建模为正态分布，并以这些分布指导光线监督，通过分布的近侧边界动态确定每帧的近平面",
+  "gain": "PSNR达到32.01 dB，优于Mip-Splating的30.63 dB，说明在弱视差下重建质量显著提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose the Narrow-Baseline 3DGS (NBGS)."
@@ -70,35 +70,43 @@
  ],
  "aid": "2611.36925",
  "story": {
-  "task": "三维重建和视角合成",
-  "what": "NBGS方法，解决窄基线场景下3DGS的几何限制",
-  "claim": "作者认为窄基线场景下3DGS的几何限制是主要瓶颈",
-  "prior": "标准3DGS依赖于固定近平面阈值和相机极径控制",
-  "gap": "窄基线场景下，相机极径弱化导致深度估计严重不精确，固定近平面阈值无法适应场景尺度",
-  "kind": "分析研究",
-  "hook": "用深度代替相机极径防止窄基线场景下3DGS坍塌",
+  "task": "窄基线3DGS重建",
+  "what": "NBGS用场景深度替代相机范围表示场景尺度，将稀疏反深度估计建模为正态分布，并以这些分布指导光线监督，通过分布的近侧边界动态确定每帧的近平面",
+  "claim": "作者认为窄基线场景下几何不确定性源于标准3DGS对场景尺度和相机范围的固定假设，真正的瓶颈是重建框架对尺度变化的不适应性",
+  "prior": "标准3DGS使用相机范围剪裁场景，固定近平面阈值，对稀疏深度估计直接作为精确值进行监督",
+  "gap": "相机范围与场景尺度严重不匹配导致场景坍缩，固定近平面引发模糊和混叠，稀疏深度估计的不确定性被错误当作精确值，导致几何错误",
+  "kind": "新方法",
+  "hook": "用深度代替相机范围防坍缩",
   "how": [
    {
-    "h": "尺度表示",
-    "d": "用深度代替相机极径来防止重建坍塌"
+    "h": "建模深度尺度",
+    "d": "用场景深度的中位数代替相机范围来表征场景尺度，防止因尺度失配导致的重建坍缩"
    },
    {
-    "h": "分布建模",
-    "d": "将稀疏逆深度估计建模为正态分布，这些分布引导射线监督"
+    "h": "分布监督",
+    "d": "将每个稀疏反深度估计建模为正态分布，这些分布作为软监督指导光线传播，使几何优化更鲁棒"
    },
    {
-    "h": "阈值调整",
-    "d": "基于分布的近平面阈值确定相机的近平面，以消除模糊和伪影"
+    "h": "动态近平面",
+    "d": "由深度分布的近侧边界决定每帧的近平面，避免固定阈值带来的模糊和混叠问题"
    }
   ],
   "proof": [
    {
-    "h": "iPhone小动剪辑",
-    "d": "PSNR达到32.01 dB，超出最强外部基准Mip-Splat 1.38 dB"
+    "h": "small_motion_clip",
+    "d": "PSNR达到32.01 dB，优于Mip-Splating的30.63 dB，说明在弱视差下重建质量显著提升"
+   },
+   {
+    "h": "iphone_clip",
+    "d": "δ₁.₂₅准确率达到72.5%，比Mip-Splating高1.1%，表明在真实窄基线数据上几何一致性更强"
+   },
+   {
+    "h": "block_mochi",
+    "d": "平均深度AbsRel为0.214，低于Mip-Splating的0.253，说明深度估计更接近真实值"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "3D Gaussian Splatting (3DGS) has emerged as a powerful representation for photorealistic 3D reconstruction and novel-view synthesis. Despite its success, 3DGS remains vulnerable to a fundamental geometric limit: narrow-baseline reconstruction. When camera translations become small relative to scene depth, multi-view observations provide increasingly weak parallax, making depth estimation severely ill-conditioned. This difficulty is not simply a consequence of having too few images. Even densely sampled views can provide little additional geometric information when their camera centers are tightly clustered. As the baseline-to-depth ratio approaches zero, small correspondence or camera-pose errors can induce large depth errors, challenging the geometric foundations on which 3D reconstruction depends.",

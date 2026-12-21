@@ -62,43 +62,47 @@
   "cap_zh": "每个重叠编辑器都保持自己的库存样本。三台前摄像头的第一帧，如图6所示进行拼接。平均共享我们的采样器和种子，因此它的库存是我们的；SyncTweedies的库存是其自己的同步管道，同步开关关闭。除了重叠之外，平均会重复其库存样本；SyncTweedies会保留大部分库存布局，并且在某些方面偏离平均（校园左侧的摄像头）。我们的，不同于库存的图像，如图6所示。"
  },
  "gist": {
-  "task": "多摄像头视频生成",
-  "core": "Rig Attention RigAttn方法通过共享注意力机制，使单摄像头模型在多摄像头设置下生成连贯场景",
-  "gain": "在nuScenes上，RigAttn的跨视图误差最低（MEt3R 0.306），优于所有其他方法",
-  "kind": "分析研究"
+  "task": "多相机视频生成",
+  "core": "Rig Attention RigAttn通过将相机标定作为输入，让每个相机独立运行冻结模型，并在自注意力中读取邻近相机的token，将其空间位置重新映射到自身帧中，实现跨视图一致性",
+  "gain": "MEt3R交叉视图误差降至0.306，显著低于Stock方法的0.552，且KPM4匹配率提升至0.638",
+  "kind": "新方法"
  },
  "gv": 1,
  "aid": "2612.14551",
  "story": {
-  "task": "多摄像头视频生成",
-  "what": "Rig Attention RigAttn方法通过共享注意力机制，使单摄像头模型在多摄像头设置下生成连贯场景",
-  "claim": "作者认为RigAttn解决了共享注意力在RoPE框架下无法处理多摄像头视图一致性的问题",
-  "prior": "现有方法要么依赖同步模块，要么通过像素重叠进行像素级编辑",
-  "gap": "共享注意力在多摄像头设置下导致视图间内容复制，RigAttn通过相机校准信息重新定位共享注意力",
-  "kind": "分析研究",
-  "hook": "冻结单视图模型在多摄像头设置下生成连贯场景",
+  "task": "多相机视频生成",
+  "what": "Rig Attention RigAttn通过将相机标定作为输入，让每个相机独立运行冻结模型，并在自注意力中读取邻近相机的token，将其空间位置重新映射到自身帧中，实现跨视图一致性",
+  "claim": "作者认为，RoPE位置编码导致邻近相机视图直接覆盖，使得共享注意力机制失效，真正需要的是基于相机标定的几何投影来重建视图间关系",
+  "prior": "全景方法将所有视图合并为一个全景图再切分，导致单视图质量下降；重叠编辑方法仅在视图重叠区域对齐，当视图无重叠时失效；共享注意力方法在RoPE模型中因位置冲突导致视图复制",
+  "gap": "前人方法在无像素重叠的视图间无法建立一致性，共享注意力因RoPE位置冲突导致视图内容直接覆盖，无法形成真实场景",
+  "kind": "新方法",
+  "hook": "相机标定驱动视图对齐",
   "how": [
    {
-    "h": "初始化",
-    "d": "每个相机运行自己的冻结视频扩散变换器，初始化自己的高斯噪声"
+    "h": "建模相机标定",
+    "d": "假设所有相机共享一个光学中心，每个像素的内容由其光线方向唯一确定，相机间相对位置通过标定信息建模"
    },
    {
-    "h": "注意力机制",
-    "d": "每个相机的自注意力机制也读取邻近相机的键和值，重新定位它们在当前相机视图中的位置"
+    "h": "独立生成视图",
+    "d": "每个相机运行独立的冻结视频扩散模型，初始化独立噪声并单独去噪，保持每个视图的原始提示条件"
    },
    {
-    "h": "视图一致性",
-    "d": "每个视图保持自己的提示或条件，即使相机共享像素，视图仍保持连贯性"
+    "h": "投影邻近token",
+    "d": "在自注意力阶段，邻近相机的key和value被投影到当前相机帧中对应的位置，其RoPE位置根据光线方向重新分配，延伸至帧外"
    }
   ],
   "proof": [
    {
     "h": "nuScenes",
-    "d": "在nuScenes上，RigAttn的跨视图误差最低（MEt3R 0.306），优于所有其他方法，同时保持了较高的保真度（FID 38.4）"
+    "d": "MEt3R交叉视图误差降至0.306，显著低于Stock方法的0.552，且KPM4匹配率提升至0.638，说明视图一致性显著增强"
+   },
+   {
+    "h": "FID",
+    "d": "FID为38.4，略高于基线模型的31.7，表明在保持单视图质量的同时实现了跨视图一致性，代价可控"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A driving simulator must show the same street to every camera on the car at once; an immersive video must hold together as the viewer turns around; a live event is covered by several cameras filming the same moment. Each of these calls for a camera rig: a set of cameras with known intrinsics and relative poses that film one scene at the same time. Text-to-video models generate high-quality clips, but they have no notion of a rig: run separately for each camera, even with a shared prompt, they yield unrelated scenes. Fine-tuning them for multi-camera generation requires synchronized multi-camera footage, which is scarce and specific to the rig that recorded it. We therefore ask whether a frozen single-view model can, without any training, generate a set of rig-consistent videos .",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-17",
  "gist": {
-  "task": "全景摄影",
-  "core": "Lorikeet 将 13 项全景任务统一在单个框架中，无需任务特定的输出头或适配器",
-  "gain": "降低 12.4% 相对值",
-  "kind": "数据集"
+  "task": "全景摄影与感知编辑",
+  "core": "Lorikeet将13项全景任务统一在ERP画布上，通过提示引导生成和视图一致的文本生成，支持双鱼眼原始输入与ERP输入，无需任务专用输出头",
+  "gain": "在自建测试集上FID、LPIPS、DISTS分别降低12.4%、53.5%、64.5%，说明生成质量显著优于现有方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Lorikeet, which incorporates panoramic photography tasks like stitching, and further bridges panoramic perception and editing, making it the first multimodal model to unify 13 tasks in the panoramic community."
@@ -86,39 +86,43 @@
  },
  "aid": "2612.26249",
  "story": {
-  "task": "全景摄影",
-  "what": "Lorikeet 将 13 项全景任务统一在单个框架中，无需任务特定的输出头或适配器",
-  "claim": "作者认为Lorikeet 是第一个将 13 项全景任务统一的多模态模型",
-  "prior": "现有方法通常先将双鱼眼图像缝合为等心投影（ERP）全景图，再由独立的网络处理连续性和几何失真",
-  "gap": "现有方法分割为多个模型，分别学习 ERP 图像中的连续性和失真",
-  "kind": "数据集",
-  "hook": "第一个统一全景摄影、感知和编辑的多模态模型",
+  "task": "全景摄影与感知编辑",
+  "what": "Lorikeet将13项全景任务统一在ERP画布上，通过提示引导生成和视图一致的文本生成，支持双鱼眼原始输入与ERP输入，无需任务专用输出头",
+  "claim": "作者认为全景任务的本质瓶颈是输入格式割裂与多任务独立建模，真正的统一应基于共享空间表示而非分步处理",
+  "prior": "MTPano使用共享编码器预测深度、法线和语义，但输入固定为ERP；Canvas360支持生成类任务，但缺乏对全景理解的建模",
+  "gap": "前人方法依赖拼接后的ERP输入，导致几何连续性与畸变信息丢失，且任务间缺乏共享表示，无法实现端到端的统一建模",
+  "kind": "新方法",
+  "hook": "原生双鱼眼直入，无需拼接",
   "how": [
    {
-    "h": "生成",
-    "d": "在 ERP 画布上进行条件生成，共享扩散模型"
+    "h": "共享画布生成",
+    "d": "所有任务在ERP画布上进行条件生成，使用统一扩散模型，无需为不同任务设计专用输出头"
    },
    {
-    "h": "文本生成",
-    "d": "使用大型语言模型（LLM）提供提示表示，生成场景描述"
+    "h": "提示引导生成",
+    "d": "大语言模型根据任务提示生成场景描述，并将提示与可学习查询结合，通过连接器映射为扩散模型的条件输入"
+   },
+   {
+    "h": "双输入分支",
+    "d": "分别接收双鱼眼原始图像和ERP全景图作为空间条件，保持对相机原生输入的兼容性"
    }
   ],
   "proof": [
    {
-    "h": "FID",
-    "d": "降低 12.4% 相对值"
+    "h": "自建测试集",
+    "d": "在自建测试集上FID、LPIPS、DISTS分别降低12.4%、53.5%、64.5%，说明生成质量显著优于现有方法"
    },
    {
-    "h": "LPIPS",
-    "d": "降低 53.5% 相对值"
+    "h": "ERP ensembling",
+    "d": "在ERP上进行集成生成，指标优于DAP基线2.30点，且平均角误差比MTPano降低18.2%，低于11.25°精度提升27.4%"
    },
    {
-    "h": "DISTS",
-    "d": "降低 64.5% 相对值"
+    "h": "mBO与mIoUpt",
+    "d": "Lorikeet在所有全景mBO变体中表现最佳，gen2seg获得最高mIoUpt，表明分割匹配质量更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Panoramic images capture the full surroundings, providing a natural representation for spatial intelligence. As consumer-grade dual-fisheye cameras from manufacturers such as DJI and Insta360 make panoramic capture increasingly accessible, there is a growing need for panoramic models that directly process their native dual-fisheye outputs. However, existing panoramic vision methods typically first stitch dual-fisheye images into an equirectangular projection (ERP) panorama, which is then processed by separate task-specific networks for super-resolution, depth estimation, surface normal prediction, instance segmentation, and panoramic editing. This fragmented pipeline requires multiple models to independently learn continuity and distortion in ERP images.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉令牌减少",
-  "core": "PriorCorrected Token Reduction (PriorTR)方法，用于减少视觉令牌数量",
-  "gain": "在紧致预算（K=64）下，PriorTR比FastV高出4.6平均准确率点，证明了PriorTR识别更多与指令相关的令牌",
+  "task": "视觉token剪枝",
+  "core": "PriorTR通过引入空指令token分离模型固有先验与任务条件注意力，计算每个视觉token对任务相关信息的增量贡献，从而实现更精准的剪枝",
+  "gain": "在K=64（89%剪枝）时，比FastV平均准确率高4.6点，说明在极端预算下更有效识别任务相关token",
   "kind": "新方法"
  },
  "about": {
@@ -78,35 +78,43 @@
  },
  "aid": "2606.24156",
  "story": {
-  "task": "视觉令牌减少",
-  "what": "PriorCorrected Token Reduction (PriorTR)方法，用于减少视觉令牌数量",
-  "claim": "作者认为PriorTR解决了模型诱导的先验对视觉令牌选择的影响问题",
-  "prior": "现有方法通过排名文本-视觉注意力分数来减少视觉令牌",
-  "gap": "现有方法依赖于模型诱导的先验，导致某些任务无关的区域被保留，而与指令相关的证据被抑制",
+  "task": "视觉token剪枝",
+  "what": "PriorTR通过引入空指令token分离模型固有先验与任务条件注意力，计算每个视觉token对任务相关信息的增量贡献，从而实现更精准的剪枝",
+  "claim": "作者认为模型在无指令时会固有地关注某些无关区域，这种先验会扭曲任务相关性判断，真正需要的是任务引入的额外语义信息",
+  "prior": "现有方法通过文本-视觉注意力分数排序进行剪枝，依赖绝对注意力值作为相关性代理，忽视了模型固有的先验偏好",
+  "gap": "前人方法因未区分模型固有先验与任务条件信息，导致任务相关区域被误判为无关而被剪除，尤其在极端剪枝下性能显著下降",
   "kind": "新方法",
-  "hook": "",
+  "hook": "剪枝不看注意力，要看增量信息",
   "how": [
    {
-    "h": "引入空令牌",
-    "d": "作为指令无关的探针引入空令牌，用于对比模型诱导的先验和任务相关注意力分布"
+    "h": "引入空token探针",
+    "d": "在注意力块中插入一个无指令的空token作为探针，用于观测模型在无任务引导下的注意力分布，从而提取模型固有的先验注意力模式"
    },
    {
-    "h": "单向前传播",
-    "d": "在单个前向传播过程中估计模型诱导的先验和任务相关后验，避免重复传播"
+    "h": "分离先验与后验注意力",
+    "d": "将空token获得的注意力分布定义为模型先验，任务指令下的注意力分布定义为后验，通过两者差值衡量每个视觉token对任务相关性的新增贡献"
    },
    {
-    "h": "对比分析",
-    "d": "通过对比模型诱导的先验和任务相关注意力分布，计算每个视觉令牌提供的额外可用信息"
+    "h": "构建相对重要性评分",
+    "d": "基于增量贡献计算每个视觉token的相对重要性得分，以该得分替代原始注意力值作为剪枝依据，确保保留任务相关证据"
    }
   ],
   "proof": [
    {
-    "h": "FastV",
-    "d": "在紧致预算（K=64）下，PriorTR比FastV高出4.6平均准确率点，证明了PriorTR识别更多与指令相关的令牌"
+    "h": "GPT",
+    "d": "在K=64（89%剪枝）时，比FastV平均准确率高4.6点，说明在极端预算下更有效识别任务相关token"
+   },
+   {
+    "h": "Gemini",
+    "d": "PriorTR+Merging在41.6%准确率下超越未剪枝基准，表明剪枝后仍能保留关键信息并提升性能"
+   },
+   {
+    "h": "2048视频token压缩",
+    "d": "将2048个视频token压缩至194个（超90%减少），在L=2层仍保持接近未压缩的性能，验证了方法在高剪枝下的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) extend large language models (LLMs) with visual perception, enabling instruction following over images for tasks such as visual question answering, reasoning, and interactive assistants. A common design converts an image into a long sequence of visual tokens that are fused with text tokens and processed by an LLM. While effective, this token-heavy interface makes inference expensive. The cost becomes especially pronounced for high-resolution images and videos. Consequently, reducing the number of visual tokens during inference has become a practical solution to accelerate MLLMs.",

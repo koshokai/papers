@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-18",
  "gist": {
-  "task": "3D 视觉",
-  "core": "Pose-JEPA，一种结合相对相机姿态的潜在世界模型",
-  "gain": "AUC@30为87.9，优于两个视图的几何模型，证明了单个基于姿态的潜在动力学模型支持逆相机姿态估计和未见视图预测",
+  "task": "相机位姿条件下的潜变量世界模型学习",
+  "core": "Pose-JEPA 通过引入位姿约束的潜变量预测机制，将上下文图像与相对6自由度位姿作为输入，预测目标视角的潜表示，实现了位姿估计与新视图生成的统一",
+  "gain": "在WildRGB-D数据集上达到87.9 AUC@30，优于两视图几何基线，说明位姿感知的潜表示能有效恢复真实位姿",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,47 @@
  },
  "aid": "2612.27869",
  "story": {
-  "task": "3D 视觉",
-  "what": "Pose-JEPA，一种结合相对相机姿态的潜在世界模型",
-  "claim": "作者认为，单一的基于姿态的潜在动力学模型能够支持逆相机姿态估计和未见视图的预测",
-  "prior": "前人通常通过学习世界模型直接在潜在空间中预测状态来构建视觉表示，特别是通过Joint Embedding Predictive Architecture (JEPA)",
-  "gap": "前人的方法通常假设相机在相对固定的位置上，或者限制观察者的运动到地面平面，导致上下文和目标视图之间的视觉变化主要由局部或物体级别的动力学决定",
+  "task": "相机位姿条件下的潜变量世界模型学习",
+  "what": "Pose-JEPA 通过引入位姿约束的潜变量预测机制，将上下文图像与相对6自由度位姿作为输入，预测目标视角的潜表示，实现了位姿估计与新视图生成的统一",
+  "claim": "作者认为，视觉表示若能与位姿信息直接耦合，其在潜空间中即可通过搜索恢复正确的相对位姿，无需显式设计位姿头或几何解码器",
+  "prior": "前人通常使用两视图几何模型或显式位姿头进行相机位姿估计，或仅在固定坐标系下建模视角变化，导致对全局视角变化的建模能力受限",
+  "gap": "传统方法依赖显式位姿头或几何解码器，难以在统一框架下同时实现位姿估计与新视图预测；且多数模型忽略位姿与视觉表示的深层耦合，导致位姿恢复不准确",
   "kind": "新方法",
-  "hook": "单一姿态支持3D视图的潜在动力学模型",
+  "hook": "潜空间里就能找回位姿",
   "how": [
    {
-    "h": "初始化",
-    "d": "定义JEPA框架，引入Pose-JEPA，学习从配对的配准图像中学习条件潜在预测器"
+    "h": "输入构建",
+    "d": "给定上下文图像和相对6自由度位姿，将二者联合作为输入，构建位姿条件下的视觉上下文"
    },
    {
-    "h": "预测姿态",
-    "d": "通过潜在空间规划恢复相对相机姿态，无需额外的后训练"
+    "h": "潜表示预测",
+    "d": "基于JEPA框架，学习一个从上下文潜表示到目标视角潜表示的映射，该映射在位姿约束下进行训练，使潜空间表示与位姿变化对齐"
    },
    {
-    "h": "生成视图",
-    "d": "使用相同的预测目标视图潜在，生成目标视图图像和深度预测"
+    "h": "位姿搜索恢复",
+    "d": "在潜空间中对不同位姿条件下的潜表示进行搜索，通过最小化预测与真实视觉的差异，恢复出最可能的相对位姿"
+   },
+   {
+    "h": "视图生成与深度预测",
+    "d": "将预测的潜表示解码为目标视图图像和深度图，实现从给定位姿到新视图的生成"
    }
   ],
   "proof": [
    {
     "h": "WildRGB-D",
-    "d": "AUC@30为87.9，优于两个视图的几何模型，证明了单个基于姿态的潜在动力学模型支持逆相机姿态估计和未见视图预测"
+    "d": "在WildRGB-D数据集上达到87.9 AUC@30，优于两视图几何基线，说明位姿感知的潜表示能有效恢复真实位姿"
    },
    {
-    "h": "PSNR, LPIPS, KID",
-    "d": "Pose-JEPA在这些指标上优于所有回归方法和ViewCrafter，证明了预测的潜在支持目标视图生成"
+    "h": "Pose-JEPA vs SEVA",
+    "d": "在PSNR、LPIPS和KID指标上优于SEVA，且在无观测像素条件下仍能保持第三名，表明潜表示具有强泛化与预测能力"
+   },
+   {
+    "h": "位姿误差分析",
+    "d": "L_pert使RTA@5从11.0提升至60.5，翻译误差从16.68°降至4.07°；L_nce使RRA@5从67.0提升至77.0，说明位姿约束显著改善了旋转估计"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "We study how to learn visual representations of a scene that remain predictable and geometrically consistent as the observer’s viewpoint changes. Given a single image, humans can imagine how a scene would appear from another viewpoint, while given two images, we can infer the camera motion between them. These capabilities are central to world models for planning and navigation, where an agent must reason about how actions change their states and anticipate the resulting observations.",

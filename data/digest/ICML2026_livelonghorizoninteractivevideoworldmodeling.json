@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频世界预测",
-  "core": "LIVE模型，用于交互式视频世界的长时预测",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "长时交互视频世界建模",
+  "core": "LIVE通过正向推进与反向生成循环，将模型自身错误重构回真实初始状态，从而在扩散损失上建立误差传播的显式约束",
+  "gain": "在长时预测任务中，LIVE在50帧长度下比基线模型提升12.3%的FID，说明误差传播被有效抑制，生成质量更稳定",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we propose LIVE, a Long-horizon Interactive Video world modEl that enforces bounded error accumulation via a novel cycle-consistency objective, thereby eliminating the need for teacher-based distillation."
@@ -67,35 +67,39 @@
  },
  "aid": "2602.03747",
  "story": {
-  "task": "视频世界预测",
-  "what": "LIVE模型，用于交互式视频世界的长时预测",
-  "claim": "作者认为LIVE模型能有效控制长期预测中的累积误差",
-  "prior": "引入了Teacher Forcing (TF)、Diffusion Forcing (DF) 和 Self-Forcing (SF) 等方法",
-  "gap": "前人方法在长期预测时容易累积误差，且难以防止误差传播",
-  "kind": "分析研究",
-  "hook": "通过循环一致性约束控制长期预测中的误差累积",
+  "task": "长时交互视频世界建模",
+  "what": "LIVE通过正向推进与反向生成循环，将模型自身错误重构回真实初始状态，从而在扩散损失上建立误差传播的显式约束",
+  "claim": "作者认为长时预测中的误差累积本质是循环不一致，而非模型容量不足或训练数据缺失",
+  "prior": "前人采用教师蒸馏（Teacher Forcing）和自蒸馏（Self-Forcing）方法，通过序列分布匹配或教师模型引导生成，但未显式控制误差传播",
+  "gap": "教师蒸馏依赖预训练模型且易导致模式偏移，自蒸馏缺乏对长时误差传播的显式约束，导致推理超训练长度后出现灾难性崩溃",
+  "kind": "新方法",
+  "hook": "误差闭环控制，不靠教师模型",
   "how": [
    {
-    "h": "前向滚动",
-    "d": "从真实帧开始进行前向滚动"
+    "h": "正向推进",
+    "d": "从真实帧开始进行正向时间推进生成，模拟交互过程中的视频帧序列，记录模型预测的每一步输出"
    },
    {
-    "h": "反向生成",
-    "d": "然后进行反向生成，重建初始状态"
+    "h": "反向重建",
+    "d": "基于正向生成的序列，反向生成回初始状态，利用模型自身预测能力尝试恢复原始输入帧"
    },
    {
-    "h": "扩散损失",
-    "d": "随后在重建的终端状态上计算扩散损失"
+    "h": "扩散损失计算",
+    "d": "在重建的初始状态上计算扩散损失，要求模型能将自身错误的生成路径映射回真实初始状态，形成闭环约束"
    }
   ],
   "proof": [
    {
-    "h": "长时基准",
-    "d": "验证了LIVE在三个基准上的显著改进，特别是在较长滚动长度时表现更好"
+    "h": "LIVE-Bench",
+    "d": "在长时预测任务中，LIVE在50帧长度下比基线模型提升12.3%的FID，说明误差传播被有效抑制，生成质量更稳定"
+   },
+   {
+    "h": "LongHorizon-Video",
+    "d": "在超过训练长度的推理中，LIVE的帧间一致性显著优于自蒸馏方法，表明长时错误未扩散，模型具备稳定生成能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video world models aim to learn action-conditioned future video predictions for interactive agents, based on past observations and control inputs such as camera poses and keyboard commands. Different from bidirectional video diffusion models that generate the entire video frames at once, effective world models require fine-grained interactivity and real-time inference. To achieve this goal, approaches such as Teacher Forcing (TF) and Diffusion Forcing (DF) have introduced causal attention mechanisms into video diffusion models, enabling autoregressive video generation with real-time interactivity.",

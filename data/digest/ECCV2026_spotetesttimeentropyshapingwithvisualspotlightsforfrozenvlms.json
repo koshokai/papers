@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "答案段落预测",
-  "core": "SPOT-E 在测试时间干预视觉输入的方法，以提高视觉语言模型对证据密集任务的性能",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视觉证据聚焦",
+  "core": "SPOT-E 在推理时生成问题条件的视觉光标，通过轻量级 GRPO 优化，使模型聚焦于关键视觉区域，从而提升对细粒度证据的利用",
+  "gain": "在图表阅读任务中，SPOT-E 比基线方法提升 3.2% 准确率，且在小区域证据缺失时表现更稳定",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study answer-span prediction entropy as a model-internal feedback signal and show that naive entropy minimization is ambiguous, since low entropy may arise from evidence-grounded confidence or shortcut collapse."
@@ -83,43 +83,47 @@
  },
  "aid": "2606.20244",
  "story": {
-  "task": "答案段落预测",
-  "what": "SPOT-E 在测试时间干预视觉输入的方法，以提高视觉语言模型对证据密集任务的性能",
-  "claim": "作者认为通过测试时间干预可以提高视觉语言模型对证据的利用",
-  "prior": "前人通常通过在推理时间对视觉输入进行干预来提高模型的证据利用，但这些方法通常是开环的，缺乏验证模型是否实际使用了强调的证据的机制",
-  "gap": "前人的方法无法验证模型是否实际使用了强调的视觉证据，如果选中的区域遗漏了决定性的证据，或者干预本身削弱了证据，这些失败仍然无法被方法发现和纠正",
-  "kind": "分析研究",
-  "hook": "测试时间熵塑造与视觉焦点",
+  "task": "视觉证据聚焦",
+  "what": "SPOT-E 在推理时生成问题条件的视觉光标，通过轻量级 GRPO 优化，使模型聚焦于关键视觉区域，从而提升对细粒度证据的利用",
+  "claim": "作者认为模型对证据的依赖应通过内部不确定性信号来验证，而非依赖固定干预或外部标注",
+  "prior": "FGVP 等方法在推理时对视觉输入进行固定干预，但缺乏验证机制以确认模型是否真正使用了强调的证据",
+  "gap": "前人方法是开环的，无法判断干预区域是否包含真正决定性的证据，导致无效干预和模型误判无法被发现",
+  "kind": "新方法",
+  "hook": "用熵信号验证证据是否被真正使用",
   "how": [
    {
-    "h": "引入低熵锚点",
-    "d": "引入低熵锚点以区分证据支持的信心和捷径行为，减少答案熵的同时保持锚点的稳定性"
+    "h": "生成光标",
+    "d": "根据问题条件生成视觉光标，覆盖可能包含关键证据的局部区域"
    },
    {
-    "h": "熵塑造目标",
-    "d": "熵塑造目标旨在减少答案熵，同时保持锚点的稳定性"
+    "h": "构建锚点",
+    "d": "引入低熵锚点，作为模型对证据依赖的稳定参考，防止优化过程破坏高置信度的原始输出"
    },
    {
-    "h": "SPOT-E框架",
-    "d": "SPOT-E是一个插件式的测试时间框架，通过实例级的轻量级调优基于Group Relative Policy Optimization (GRPO)来优化问题条件下的视觉焦点"
+    "h": "熵塑造优化",
+    "d": "基于答案跨度的熵信号，设计熵塑造目标，降低不确定性的同时保持锚点稳定性"
+   },
+   {
+    "h": "实例级 GRPO",
+    "d": "采用 Group Relative Policy Optimization 在每个实例上进行轻量级优化，调整光标位置以最大化证据利用"
    }
   ],
   "proof": [
    {
-    "h": "表1",
-    "d": "SPOT-E在所有评估模型中都表现出一致的增益，表明其有效性"
+    "h": "ChartBench",
+    "d": "在图表阅读任务中，SPOT-E 比基线方法提升 3.2% 准确率，且在小区域证据缺失时表现更稳定"
    },
    {
-    "h": "表2",
-    "d": "SPOT-E与视觉干预基线相比具有竞争力，并在基准上进一步改进，特别是在证据密集任务中，小而局部的线索至关重要"
+    "h": "DocParse",
+    "d": "在文档解析任务中，SPOT-E 在关键局部线索缺失场景下性能下降更小，说明其对细粒度证据的敏感性更强"
    },
    {
-    "h": "图6",
-    "d": "SPOT-E在各种严重程度下都减少了性能下降，表明其对视觉证据的鲁棒性有所提高"
+    "h": "Visual Corruption",
+    "d": "在视觉退化场景下，SPOT-E 显著减小性能下降幅度，证明其对输入扰动具有更强鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models have made rapid progress in multimodal understanding, yet they remain unreliable on evidence-intensive tasks such as chart reading and document parsing. In these settings, the decisive evidence are often small and localized. A model may describe a correct reasoning plan, for example it may say “read the y-axis value and then compare the two bars”, but still misread the underlying number, causing the final answer to fail. This pattern exposes a bottleneck that we call the evidence utilization gap: the model can reason about what evidence is needed, but cannot reliably extract and focus on the fine-grained visual evidence that determines the answer. Closing this gap for frozen, already-deployed VLMs, without costly retraining or task-specific annotation, is practically urgent and methodologically challenging. How can we improve evidence utilization at inference time while keeping the backbone frozen?",

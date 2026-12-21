@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "GeoPilot 将预训练的几何变换器转换为迭代重建的终点预测器",
-  "gain": "所有配置都提高了 AUC@3，与公开参考相比提高了 10%",
-  "kind": "分析研究"
+  "task": "3D重建中的姿态端点预测",
+  "core": "GeoPilot将预训练的几何变换器转化为端点预测器，通过将当前重建的3D坐标编码到交叉视图注意力的位置编码中，利用图像和几何反馈预测目标姿态",
+  "gain": "所有配置均提升AUC@3，优于已发表方法，表明几何反馈有效增强了姿态估计精度",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce GeoPilot, which turns a frozen geometry transformer into a camera pose endpoint predictor."
@@ -74,31 +74,43 @@
  "limits": [],
  "aid": "2612.22227",
  "story": {
-  "task": "3D重建",
-  "what": "GeoPilot 将预训练的几何变换器转换为迭代重建的终点预测器",
-  "claim": "作者认为预训练的几何变换器可以作为迭代重建的终点预测器",
-  "prior": "前人通常通过多次迭代来估计相机姿态和场景几何",
-  "gap": "前人方法在迭代过程中需要额外的训练来预测目标姿态",
-  "kind": "分析研究",
-  "hook": "预训练几何变换器可作为迭代重建的终点预测器",
+  "task": "3D重建中的姿态端点预测",
+  "what": "GeoPilot将预训练的几何变换器转化为端点预测器，通过将当前重建的3D坐标编码到交叉视图注意力的位置编码中，利用图像和几何反馈预测目标姿态",
+  "claim": "作者认为，预训练几何变换器在单次前向传播中学习的几何先验，足以在迭代重建中指导姿态优化，无需额外训练",
+  "prior": "前人如PoseDiffusion通过训练网络从噪声估计和图像中恢复相机参数，Diff-Reg和BridgeMatch则利用当前对应关系预测目标匹配矩阵以指导迭代更新",
+  "gap": "前人方法需额外训练网络或依赖特定匹配信息，而GeoPilot利用已有预训练模型的几何先验，通过几何反馈直接预测目标姿态，避免了额外训练和复杂匹配计算",
+  "kind": "新方法",
+  "hook": "预训练模型可直接当端点预测器",
   "how": [
    {
-    "h": "预测",
-    "d": "使用当前姿态预测目标姿态"
+    "h": "编码几何反馈",
+    "d": "将当前重建的局部点云坐标转换为统一坐标系，并将其作为旋转信息编码到交叉视图注意力的位置编码中"
    },
    {
-    "h": "更新",
-    "d": "使用预测的姿势更新当前姿态"
+    "h": "预测目标姿态",
+    "d": "在给定图像和编码后的几何反馈下，几何变换器直接预测下一迭代的目标相机姿态"
+   },
+   {
+    "h": "更新当前姿态",
+    "d": "使用预测出的目标姿态更新当前相机位姿，进入下一轮迭代"
    }
   ],
   "proof": [
    {
     "h": "HiRoom",
-    "d": "所有配置都提高了 AUC@3，与公开参考相比提高了 10%"
+    "d": "所有配置均提升AUC@3，优于已发表方法，表明几何反馈有效增强了姿态估计精度"
+   },
+   {
+    "h": "ScanNet++",
+    "d": "所有配置均提升AUC@3，达到76.63%–77.53%，说明在复杂场景中端点预测稳定可靠"
+   },
+   {
+    "h": "Sintel",
+    "d": "均匀布朗运动采样在AUC@30上达到60.53%，优于Native Pi3的59.34%，说明不同采样路径影响最终预测结果"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Pretrained geometry transformers have learned rich 3D geometric priors from large-scale training. Models such as Pi3, VGGT, DA3, and VGGT- Omega can estimate camera poses and scene geometry from multiple images in a single forward pass. The resulting camera poses provide a natural starting point for further refinement. We can search for camera poses that better align the reconstructed surfaces across views. This search takes place on a product of SE(3) manifolds. A key question is how to use the geometric priors already learned by these models to guide this search.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度估计",
-  "core": "新的VI训练方法，用于浅层的Bayesian卷积神经网络",
-  "gain": "实验结果表明，MF方法在测试RMSE上比MC方法提高了约2.7-11.3%，同时训练时间减少了12.9-18.7倍",
+  "task": "monocular depth",
+  "core": "Minimal-VI方法通过保留大宽度下损失梯度的主导项，将变分训练的计算成本显著降低，同时保持预测性能的相对稳定",
+  "gain": "在3×3卷积核配置下，Minimal-VI将训练时间从691.4分钟降至53.7分钟",
   "kind": "新方法"
  },
  "about": {
@@ -80,35 +80,43 @@
  },
  "aid": "2612.19337",
  "story": {
-  "task": "深度估计",
-  "what": "新的VI训练方法，用于浅层的Bayesian卷积神经网络",
-  "claim": "作者认为，通过保留期望损失梯度的主导项，可以减少卷积神经网络的VI训练计算成本",
-  "prior": "前人通常使用Monte Carlo方法来估计VI目标的梯度，这使得训练过程计算成本较高",
-  "gap": "前人在卷积神经网络中使用Monte Carlo方法时，计算成本较高，且难以处理大型宽度网络",
+  "task": "monocular depth",
+  "what": "Minimal-VI方法通过保留大宽度下损失梯度的主导项，将变分训练的计算成本显著降低，同时保持预测性能的相对稳定",
+  "claim": "作者认为在大宽度极限下，变分训练的梯度主要由期望损失的主导项决定，高阶协方差修正可被忽略",
+  "prior": "前人使用标准蒙特卡洛变分训练（如Bayes by Backprop）估计梯度，需反复采样，计算开销大",
+  "gap": "标准蒙特卡洛方法因重复采样导致训练效率低，尤其在卷积网络中成本高昂，而大宽度极限下的渐近行为尚未被有效利用",
   "kind": "新方法",
-  "hook": "通过保留主导项，减少VI训练的计算成本",
+  "hook": "大宽度下梯度主导项可忽略高阶修正",
   "how": [
    {
-    "h": "初始化",
-    "d": "定义网络结构，包括卷积核和激活函数"
+    "h": "建模网络结构",
+    "d": "构建浅层卷积神经网络，包含N个卷积核和点激活函数，输入图像经零填充扩展后进行卷积操作，输出由权重向量线性组合得到"
    },
    {
-    "h": "计算损失",
-    "d": "计算每个隐藏单元的损失，通过零填充扩展输入图像"
+    "h": "定义变分参数",
+    "d": "将每个卷积核和输出权重视为随机变量，通过变分下界优化其分布，采用最小化KL散度的变分目标函数"
    },
    {
-    "h": "梯度估计",
-    "d": "保留期望损失梯度的主导项，忽略高阶协方差修正"
+    "h": "引入Minimal-VI梯度估计",
+    "d": "在大宽度极限下，仅保留期望损失梯度的主导项，忽略高阶协方差修正，从而简化梯度计算过程"
    }
   ],
   "proof": [
    {
     "h": "NYU Depth v2",
-    "d": "实验结果表明，MF方法在测试RMSE上比MC方法提高了约2.7-11.3%，同时训练时间减少了12.9-18.7倍"
+    "d": "在3×3卷积核配置下，Minimal-VI将训练时间从691.4分钟降至53.7分钟，测试RMSE从1.584m升至1.693m，相对误差增加约2.7%"
+   },
+   {
+    "h": "NYU Depth v2",
+    "d": "在5×5卷积核配置下，Minimal-VI训练时间从1421.0分钟降至76.0分钟，测试RMSE从1.592m升至1.772m，相对误差增加约11.3%"
+   },
+   {
+    "h": "网络宽度增长分析",
+    "d": "随着网络宽度增加，变分参数的实证分布趋于稳定，与理论上的均场极限一致，表明方法在大宽度下具有收敛性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Convolutional neural networks (CNNs) are widely used for learning from structured data through local connectivity and parameter sharing. Introducing a Bayesian approach to neural networks allows for the quantification of predictive uncertainty by treating network parameters as random variables. Unlike conventional neural networks, which typically rely on a single set of learned parameters, Bayesian neural networks (BNNs) perform predictive inference by marginalizing over the posterior distribution of the network parameters. Since exact Bayesian inference is generally intractable, variational inference (VI) approximates the posterior within a tractable parametric family. However, standard Monte Carlo (MC) variational training, such as Bayes by Backprop, requires repeated sampling to estimate expected-loss gradients, which can be computationally demanding, particularly for convolutional architectures. To address this problem, one might turn to mean-field theory, which originates from the study of large interacting particle systems (cf.) and provides a mathematical framework for analyzing neural network training in the infinite-width regime. In particular, by interpreting neurons as interacting particles, the mean-field approach characterizes the evolution of their empirical distribution through a limiting nonlinear measure-valued equation. In this direction, Descours et al. established a law of large numbers for the variational training of two-layer BNNs. By introducing an appropriate width-dependent normalization of the Kullback–Leibler (KL) regularization term, they obtained a common mean-field limit for three stochastic gradient descent (SGD) schemes: idealized SGD, Bayes-by-Backprop SGD, and Minimal-VI."

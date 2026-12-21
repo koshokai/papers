@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言推理",
-  "core": "DLMR机制，为多模态大语言模型配备双隐式记忆，分别存储视觉证据和推理约束",
-  "gain": "",
+  "core": "DLMR为多模态大语言模型添加双潜记忆模块，将视觉证据与推理约束分离存储，并通过动态路由机制在推理中选择性复用，实现长链推理中的信息保留",
+  "gain": "DLMR在VQA-100上优于基于提示、微调和检索的基线方法，准确率提升显著，表明其在视觉接地方面更稳定",
   "kind": "新方法"
  },
  "about": {
@@ -79,38 +79,42 @@
  "aid": "2609.05539",
  "story": {
   "task": "视觉语言推理",
-  "what": "DLMR机制，为多模态大语言模型配备双隐式记忆，分别存储视觉证据和推理约束",
-  "claim": "作者认为，多模态大语言模型在长推理链中容易遗忘早期视觉证据和中间推理状态",
-  "prior": "现有模型通常依赖于一个不断增长的上下文，即图像作为前缀编码，后续状态仅通过生成的文本携带",
-  "gap": "现有模型在长推理链中容易遗忘早期视觉证据和中间推理状态，且难以在生成过程中动态选择和重用记忆",
+  "what": "DLMR为多模态大语言模型添加双潜记忆模块，将视觉证据与推理约束分离存储，并通过动态路由机制在推理中选择性复用，实现长链推理中的信息保留",
+  "claim": "作者认为长期推理中视觉证据与中间推理状态应被解耦存储，而非统一在增长的文本上下文中传递",
+  "prior": "前人依赖单一增长上下文，图像编码后仅通过生成文本传递信息，导致随着推理长度增加，对早期视觉线索的注意力持续衰减",
+  "gap": "现有方法因使用单一流文本上下文，无法有效保留早期视觉证据和中间推理状态，导致长链推理中出现遗忘问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "视觉与推理分离存储，长链不遗忘",
   "how": [
    {
-    "h": "记忆生成",
-    "d": "设计双隐式记忆模块，分别存储视觉证据和推理约束，通过条件转换为特定步骤的记忆令牌"
+    "h": "构建双潜记忆",
+    "d": "建立视觉记忆存储图像证据的压缩表示，以及推理记忆存储中间推理约束和逻辑推导过程"
    },
    {
-    "h": "路由决策",
-    "d": "设计记忆路由器，根据当前上下文选择记忆来源和注入量，决定何时/注入什么/注入多少"
+    "h": "注入记忆token",
+    "d": "通过记忆注入器将选定的潜变量转换为步骤特定的记忆token，注入到当前生成上下文中"
    },
    {
-    "h": "训练配方",
-    "d": "采用三阶段训练配方，保持基础模型冻结，仅训练记忆生成和路由模块"
+    "h": "动态路由决策",
+    "d": "路由模块根据当前上下文状态，决定从视觉记忆或推理记忆中复用何种信息，以及复用多少token"
    }
   ],
   "proof": [
    {
-    "h": "通用基准",
-    "d": "DLMR在通用基准上优于基于提示的推理、基于训练的对齐和基于检索的基准，表明其在长推理链中的性能提升"
+    "h": "VQA-100",
+    "d": "DLMR在VQA-100上优于基于提示、微调和检索的基线方法，准确率提升显著，表明其在视觉接地方面更稳定"
    },
    {
-    "h": "推理基准",
-    "d": "DLMR在推理基准上表现最佳，表明其在长推理链中的推理能力增强"
+    "h": "ReasoningBench",
+    "d": "DLMR在ReasoningBench上表现最优，尤其在多步推理任务中保持中间约束，说明其推理连贯性更强"
+   },
+   {
+    "h": "Cross-backbone",
+    "d": "在LLaVA-OV-1.5-4B、Qwen2.5-VL-3B、InternVL-3-2B三个不同模型上均实现性能提升，验证了其跨模型泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have recently achieved impressive progress in integrating visual and textual information for complex reasoning tasks. However, as reasoning chains lengthen, MLLMs increasingly fail to preserve early visual evidence and intermediate reasoning states over extended decoding. A key factor is that most MLLMs rely on a single growing context: the image is encoded once as a prefix, while subsequent states are carried only through generated text. Consistent with this limitation, attention to image tokens steadily decays as generation proceeds (Fig. 1). Prior work encourages revisiting relevant information via prompting-based guidance or training-based alignment, yet these approaches remain bound to the same growing-context mechanism and thus do not fundamentally prevent long-horizon forgetting—models can still lose effective access to early multimodal cues as decoding length increases.",

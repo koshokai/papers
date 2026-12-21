@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建和新颖视角合成",
-  "core": "PivotSplat 几何准确的单前向步3DGS方法，用于处理密集未配准图像",
-  "gain": "在DL3DV上，PivotSplat显著优于现有SOTA方法，提高了RGB-D视图合成的准确性",
+  "task": "3D场景重建与新视图合成",
+  "core": "PivotSplat从密集无标定图像中直接预测3D高斯素体，利用冻结视觉基础模型获取相机参数、深度图和图像块token，再通过相似性融合策略合并冗余token，最终解码出几何与外观分离的3D场景",
+  "gain": "在Replica数据集上，PivotSplat在保持精度前提下将素体数量减少105，深度合成准确率显著优于SOTA方法",
   "kind": "新方法"
  },
  "about": {
@@ -107,39 +107,43 @@
  },
  "aid": "2612.23577",
  "story": {
-  "task": "3D重建和新颖视角合成",
-  "what": "PivotSplat 几何准确的单前向步3DGS方法，用于处理密集未配准图像",
-  "claim": "作者认为，密集未配准图像的3D重建和新颖视角合成可以通过几何准确的方法实现",
-  "prior": "前人通常使用密集未配准图像直接预测像素级别的3D Gaussians，导致跨视图不一致和计算/存储成本增加",
-  "gap": "前人方法无法处理密集未配准图像，导致跨视图不一致和计算/存储成本增加",
+  "task": "3D场景重建与新视图合成",
+  "what": "PivotSplat从密集无标定图像中直接预测3D高斯素体，利用冻结视觉基础模型获取相机参数、深度图和图像块token，再通过相似性融合策略合并冗余token，最终解码出几何与外观分离的3D场景",
+  "claim": "作者认为，密集输入下3D场景的几何准确性瓶颈在于跨视图token的不一致与冗余，而非原始像素级素体生成",
+  "prior": "早期方法假设已知相机参数，近期方法扩展至无标定输入，但普遍采用每像素预测素体，导致跨视图错位和素体数量线性增长",
+  "gap": "前人方法因每像素生成素体导致跨视图不一致和素体数量随输入视图线性增长，难以保持几何准确性且占用大量计算资源",
   "kind": "新方法",
-  "hook": "几何准确的单前向步3DGS方法处理密集未配准图像",
+  "hook": "密集视图下用相似性融合替代冗余素体",
   "how": [
    {
-    "h": "冻结视觉基础模型",
-    "d": "使用冻结的视觉基础模型作为骨干，预测每个视图的相机参数、深度图和补丁令牌，然后将它们投影到3D令牌"
+    "h": "预测3D特征",
+    "d": "使用冻结的视觉基础模型（VFM）从N张无标定图像中预测每视图的相机参数、深度图和图像块token"
    },
    {
-    "h": "相似性合并策略",
-    "d": "采用训练自由的相似性合并策略，聚合视图中的冗余令牌，使3D令牌数量适应场景内容"
+    "h": "3D投影与融合",
+    "d": "将图像块token通过相机参数反投影到3D空间，基于特征相似性和空间距离在体素内合并冗余token，实现素体数量自适应缩放"
    },
    {
-    "h": "几何-外观解耦Gaussians解码器",
-    "d": "设计了一个几何-外观解耦的Gaussians解码器，将几何令牌注入外观解码器"
+    "h": "解码几何外观",
+    "d": "采用几何与外观解耦的高斯解码器，将几何token注入外观解码过程，共享层间权重并支持推理时动态调整注意力层数"
    }
   ],
   "proof": [
    {
-    "h": "DL3DV",
-    "d": "在DL3DV上，PivotSplat显著优于现有SOTA方法，提高了RGB-D视图合成的准确性"
+    "h": "Replica",
+    "d": "在Replica数据集上，PivotSplat在保持精度前提下将素体数量减少105，深度合成准确率显著优于SOTA方法"
+   },
+   {
+    "h": "TUM",
+    "d": "在TUM数据集上，随着注意力层数增加，几何与外观精度提升，6层以下性能下降明显，8层后趋于稳定"
    },
    {
     "h": "DL3DV",
-    "d": "在DL3DV上，增加注意力层提高了几何和外观的准确性"
+    "d": "在DL3DV数据集上，合并比例低于50%对精度影响微小，但显著提升效率；引入空间衰减后RGB和深度合成精度均明显提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing 3D scenes from multiple images and synthesizing novel views are longstanding problems in computer vision and graphics. 3D Gaussian Splatting (3DGS) has become a widely used scene representation that models scenes with explicit 3D Gaussian primitives and synthesizes novel views in real time. It relies on accurate camera poses and initialization from a sparse point cloud, followed by per-scene optimization that takes tens of minutes. 3D visual foundation models (VFMs) learn strong geometric priors from large-scale data. They jointly predict 3D attributes from an arbitrary number of uncalibrated images in a single forward pass. Feed-forward 3DGS methods reconstruct scenes by directly regressing Gaussian primitive parameters from input images. Early methods assumed known camera parameters. Recent methods extend feed-forward 3DGS to unposed inputs.",

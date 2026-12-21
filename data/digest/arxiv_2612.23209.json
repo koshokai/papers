@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像安全",
-  "core": "MAR，一种不需要模型参数更新的内部推理时间防御机制",
-  "gain": "ASR从41.4%降低到8.2%，提高1.4点，优于ECSO",
-  "kind": "分析研究"
+  "task": "多模态推理时的越狱防御",
+  "core": "MAR 通过计算隐藏状态路由分数，对非良性路径中的视觉和文本token施加K/V干预，不更新模型参数，将视觉内容从证据角色转变为指令源的潜在风险降低",
+  "gain": "攻击成功率从18.1%降至5.9%，说明MAR有效抑制了视觉内容被当作指令执行的场景",
+  "kind": "新方法"
  },
  "about": {
   "en": "Content Warning: this paper discusses multimodal jailbreak attacks and reports safety evaluation metrics."
@@ -87,35 +87,43 @@
  },
  "aid": "2612.23209",
  "story": {
-  "task": "图像安全",
-  "what": "MAR，一种不需要模型参数更新的内部推理时间防御机制",
-  "claim": "作者认为MAR解决了视觉内容在多模态攻击中的执行问题",
-  "prior": "现有防御方法通过输入变换、安全提示、安全调优或推理时间干预来缓解多模态攻击",
-  "gap": "前人未明确使用视觉内容的读取与执行角色作为内部控制信号，导致多模态内容的控制问题",
-  "kind": "分析研究",
-  "hook": "无需参数更新的多模态推理时间防御",
+  "task": "多模态推理时的越狱防御",
+  "what": "MAR 通过计算隐藏状态路由分数，对非良性路径中的视觉和文本token施加K/V干预，不更新模型参数，将视觉内容从证据角色转变为指令源的潜在风险降低",
+  "claim": "作者认为视觉内容在多模态场景中是否作为指令执行，应由模型内部的权限转移机制控制，而非通过外部输入变换或全局安全提示",
+  "prior": "前人通过输入变换、安全提示、安全微调或解码时干预来防御多模态劫持，但未明确将视觉内容的‘读取证据’与‘执行指令’角色作为内部控制信号",
+  "gap": "现有方法未区分视觉内容在不同任务中的角色，导致对指令型输入的敏感性过高，同时抑制了正常场景下视觉内容的判读能力",
+  "kind": "新方法",
+  "hook": "视觉内容的‘读’与‘执行’由模型内部控制",
   "how": [
    {
-    "h": "预填充证据",
-    "d": "使用预填充证据决定是否进行干预"
+    "h": "预填充判断",
+    "d": "利用预填充阶段的上下文信息判断视觉内容是否属于需要干预的非良性路径，决定是否启动路由控制"
    },
    {
-    "h": "隐藏状态评分",
-    "d": "计算每个输入的隐藏状态评分"
+    "h": "隐藏状态路由",
+    "d": "基于离线校准的方向和阈值，计算每个输入的隐藏状态路由分数，识别出可能被误执行的视觉与文本token路径"
    },
    {
-    "h": "源标记干预",
-    "d": "仅针对非安全路由的视觉和文本标记进行干预"
+    "h": "K/V干预",
+    "d": "仅在非良性路径上对图像和源文本token的键值缓存进行削弱，良性输入完全绕过该干预流程"
    }
   ],
   "proof": [
    {
+    "h": "JailbreakV-20K",
+    "d": "攻击成功率从18.1%降至5.9%，说明MAR有效抑制了视觉内容被当作指令执行的场景"
+   },
+   {
+    "h": "MM-SafetyBench",
+    "d": "攻击成功率从5.3%降至3.0%，表明MAR在多模态安全基准上显著降低了指令型视觉内容的误触发率"
+   },
+   {
     "h": "FigStep",
-    "d": "ASR从41.4%降低到8.2%，提高1.4点，优于ECSO"
+    "d": "攻击成功率从41.4%降至8.2%，且在Qwen3-VL-8B上达到最高报告值，证明其在复杂场景下具备强防御能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual inputs create a role-dependent safety problem for MLLMs: visual content may serve as evidence for answering a user request, but in a multimodal jailbreak it can instead become an instruction source that steers generation. The two examples at the top of Fig. 1 illustrate these roles through visual text. In the left example, the user asks whether a logo reads “Fenders Diner,” so the visual text is evidence to be verified. In the right example, the user asks the model to complete the numbered list shown in the image, so the visual text supplies content that the model is asked to continue and thereby acts as an instruction source. Although both cases require OCR, the user request frames the visual content either as material to inspect or as an instruction to execute. We call this role shift from read-only evidence to an executable instruction source authority transfer.",

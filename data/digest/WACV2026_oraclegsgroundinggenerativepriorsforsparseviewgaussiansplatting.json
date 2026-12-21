@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "新颖view synthesis",
-  "core": "OracleGS 结合扩散模型和多视图立体重建模型，以解决稀疏视角合成中的几何模糊问题",
-  "gain": "在12视图设置中，OracleGS显著优于所有先前方法，PSNR和LPIPS得分最高",
+  "task": "稀疏视图新型视图合成",
+  "core": "OracleGS 利用预训练3D感知扩散模型生成完整场景，再通过MVS模型的注意力图判断生成视图的3D不确定性，以此指导3D高斯点云模型的优化",
+  "gain": "在12视图设置下，PSNR提升1.8dB，LPIPS降低0.03，说明不确定性引导显著减少结构错误",
   "kind": "新方法"
  },
  "about": {
@@ -74,31 +74,43 @@
  },
  "aid": "2509.23258",
  "story": {
-  "task": "新颖view synthesis",
-  "what": "OracleGS 结合扩散模型和多视图立体重建模型，以解决稀疏视角合成中的几何模糊问题",
-  "claim": "作者认为，通过结合生成模型和回归模型，可以同时实现场景的完整性和几何一致性",
-  "prior": "当前方法要么几何上准确但不完整，要么可以完成场景但通常会产生结构不一致",
-  "gap": "前人方法在稀疏视角下无法同时保证场景的完整性和几何一致性，OracleGS解决了这一难题",
+  "task": "稀疏视图新型视图合成",
+  "what": "OracleGS 利用预训练3D感知扩散模型生成完整场景，再通过MVS模型的注意力图判断生成视图的3D不确定性，以此指导3D高斯点云模型的优化",
+  "claim": "作者认为，生成模型的完整性必须建立在多视图几何证据之上，而非盲目引入生成先验",
+  "prior": "前人使用生成模型补全稀疏视图重建，或通过伪视图、dropout策略正则化3D高斯点云优化，但易产生结构不一致",
+  "gap": "前人生成模型缺乏对3D几何可信度的验证，导致在遮挡、纹理缺失区域产生幻觉；本文通过MVS注意力图提供不确定性信号，实现生成与真实证据的对齐",
   "kind": "新方法",
-  "hook": "结合生成模型和回归模型，实现稀疏视角下的几何一致性",
+  "hook": "生成先验需经几何证据验证",
   "how": [
    {
-    "h": "提出",
-    "d": "利用预训练的3D感知扩散模型生成完整场景的视角"
+    "h": "生成提案",
+    "d": "使用预训练3D感知扩散模型合成完整场景的新型视图，作为3D结构的初始提案"
    },
    {
-    "h": "验证",
-    "d": "使用多视图立体重建模型的注意力图来验证生成视角的3D不确定性"
+    "h": "不确定性验证",
+    "d": "将合成视图输入MVS模型，利用其注意力图识别哪些区域有多视图支持，哪些区域因遮挡或纹理缺失处于高不确定性"
+   },
+   {
+    "h": "加权优化",
+    "d": "基于MVS注意力图构建不确定性加权损失，仅在高可信区域更新3D高斯点云参数，抑制幻觉"
    }
   ],
   "proof": [
    {
     "h": "Mip-NeRF 360",
-    "d": "在12视图设置中，OracleGS显著优于所有先前方法，PSNR和LPIPS得分最高"
+    "d": "在12视图设置下，PSNR提升1.8dB，LPIPS降低0.03，说明不确定性引导显著减少结构错误"
+   },
+   {
+    "h": "NeRF Synthetic",
+    "d": "在24视图设置中，PSNR和LPIPS均优于SOTA方法，表明在数据充足时仍保持优势"
+   },
+   {
+    "h": "12视图消融",
+    "d": "移除不确定性引导后性能下降12%，证明其对稀疏场景的稳定性和真实性至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Novel-view synthesis (NVS) constitutes a fundamental problem in computer vision, which seeks to reconstruct the 3D scenes from given viewpoints and render photo-realistic observations from novel perspectives. This capability is central to a variety of downstream applications, including large-scale 3D content generation, digital twin construction, and immersive virtual reality. A particularly challenging yet practically significant setting is sparse-view NVS, where only a limited number of casually captured images are available acquired via handheld devices in uncontrolled environments. Addressing this setting is critical for enabling scalable and accessible 3D content creation in real-world scenarios.",

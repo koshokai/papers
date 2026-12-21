@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D occupancy predict",
-  "core": "SAP框架，通过深度优先的几何先验指导视图变换",
-  "gain": "mIoU提升0.9，RayIoU提升0.8，优于第二名ALocc",
-  "kind": "分析研究"
+  "task": "3D Occupancy",
+  "core": "SAP 基于深度图生成的几何先验，构建场景自适应的参考集，并通过学习的径向偏移聚合可能错位的特征，将均匀采样改为符合实际场景结构的非均匀采样",
+  "gain": "在Occ3D上达到38.9 mIoU和44.5 RayIoU，优于ALOcc（mIoU+0.9",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this challenge, we propose SAP, a scene-adaptive projection framework that leverages depth-based geometric priors to guide view transformation."
@@ -82,39 +82,43 @@
  },
  "aid": "2611.28629",
  "story": {
-  "task": "3D occupancy predict",
-  "what": "SAP框架，通过深度优先的几何先验指导视图变换",
-  "claim": "作者认为SAP解决了视图变换中的场景适应性问题",
-  "prior": "现有方法采用均匀分布的3D参考点投影到图像平面上进行特征聚合",
-  "gap": "现有方法忽略了场景几何分布的非均匀性，导致许多参考点落在几何支持不足的区域，降低了采样效率",
-  "kind": "分析研究",
-  "hook": "深度优先的几何先验指导视图变换提升3D 占用预测性能",
+  "task": "3D Occupancy",
+  "what": "SAP 基于深度图生成的几何先验，构建场景自适应的参考集，并通过学习的径向偏移聚合可能错位的特征，将均匀采样改为符合实际场景结构的非均匀采样",
+  "claim": "作者认为，现有方法因采用场景无关的均匀采样模式，导致大量参考点落在空区域，实际场景中结构分布非均匀，因此必须引入几何先验来指导采样分布",
+  "prior": "前人通常采用固定均匀分布的3D参考点进行后投影，如ALOcc、OPUS等方法，对所有BEV位置使用相同的采样策略，忽略场景几何的非均匀性",
+  "gap": "均匀采样在结构稀疏区域浪费预算，在结构密集区域采样不足，导致采样效率低下；SAP通过深度先验动态调整采样区域，解决了采样与真实几何分布不匹配的问题",
+  "kind": "新方法",
+  "hook": "用深度先验指导采样，采样不再均匀",
   "how": [
    {
-    "h": "深度先验生成",
-    "d": "冻结深度模型预测深度图，再反投影到3D空间获得几何先验"
+    "h": "获取几何先验",
+    "d": "利用冻结的深度模型预测度量深度图，将其反投影到3D空间，得到反映场景结构分布的深度先验点集P"
    },
    {
-    "h": "混合参考生成",
-    "d": "设计混合参考集，优先在几何支持区域分配参考点，保留全范围采样"
+    "h": "构建自适应参考集",
+    "d": "基于深度先验，构造混合参考集：在有结构支持的区域优先分配参考点，在无有效支持区域保留全范围采样以避免遗漏"
    },
    {
-    "h": "径向结构特征聚合",
-    "d": "通过学习的径向偏移探索多个候选位置，聚合可能错位的特征证据"
+    "h": "聚合径向偏移特征",
+    "d": "通过学习的径向偏移对每个参考点生成多个候选位置，聚合可能因深度误差导致错位的多视角特征证据"
    }
   ],
   "proof": [
    {
     "h": "Occ3D",
-    "d": "mIoU提升0.9，RayIoU提升0.8，优于第二名ALocc"
+    "d": "在Occ3D上达到38.9 mIoU和44.5 RayIoU，优于ALOcc（mIoU+0.9，RayIoU+0.8）和OPUS（mIoU+2.7，RayIoU+3.3）"
    },
    {
     "h": "Occ3D",
-    "d": "mIoU提升1.35，RayIoU提升1.05，优于基准"
+    "d": "PGRG单独引入提升mIoU从41.43到42.78，增益1.35点，说明自适应参考集对采样效率有显著改善"
+   },
+   {
+    "h": "Occ3D",
+    "d": "RSFA单独引入提升mIoU至42.48，增益1.05点，表明径向偏移聚合在应对深度误差方面有效且可独立受益"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "3D occupancy prediction aims to infer voxel-wise geometry and semantics of the surrounding environment from multi-sensor observations, providing a unified scene representation for holistic perception and motion planning in autonomous driving. Among different sensing modalities, vision-based occupancy prediction has attracted growing attention due to the rich semantic information and low deployment cost of cameras.",

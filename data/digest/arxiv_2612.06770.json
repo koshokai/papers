@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "像素级分割",
-  "core": "AffineUp提出了一种新的特征上采样方法，结合了原网格特征、跨尺度特征和密度匹配的局部图像特征",
-  "gain": "在ADE20K上，与最强基线相比，mIoU提高了1.24个百分点，PCK@0.01从4.78%提高到6.72%",
+  "task": "特征上采样",
+  "core": "AffineUp 结合原网格、跨尺度和密度匹配的局部裁剪特征构建训练监督，并通过轻量级有界仿射重建头从粗粒度特征中恢复高分辨率特征",
+  "gain": "mIoU 提升1.24个百分点，PCK@0.01从4.78%提升至6.72%，说明边界细节更清晰，语义一致性增强",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,39 @@
  },
  "aid": "2612.06770",
  "story": {
-  "task": "像素级分割",
-  "what": "AffineUp提出了一种新的特征上采样方法，结合了原网格特征、跨尺度特征和密度匹配的局部图像特征",
-  "claim": "作者认为现有的自监督上采样方法在训练监督的构建和特征重建上存在根本性限制",
-  "prior": "现有方法如FeatUp、LoftUp、JAFAR和AnyUp通过多视图一致性、外部类别无关掩码和自我蒸馏来构建训练目标",
-  "gap": "这些方法无法提供全局上下文和局部空间细节，且无法突破凸包限制",
+  "task": "特征上采样",
+  "what": "AffineUp 结合原网格、跨尺度和密度匹配的局部裁剪特征构建训练监督，并通过轻量级有界仿射重建头从粗粒度特征中恢复高分辨率特征",
+  "claim": "作者认为训练监督的构造方式和特征重建的数学约束共同决定了上采样结果的语义边界清晰度",
+  "prior": "FeatUp 通过多视图一致性约束，LoftUp 依赖外部掩码先验，JAFAR 在低分辨率下监督并假设可泛化，AnyUp 从局部高分辨率裁剪获取直接监督",
+  "gap": "局部裁剪特征破坏全局注意力上下文，且主流重建方法受限于非负单位权重插值，导致上采样特征被限制在源特征的凸包内，模糊了语义边界",
   "kind": "新方法",
-  "hook": "有界仿射重建突破了凸包限制",
+  "hook": "有界仿射突破凸包限制",
   "how": [
    {
-    "h": "混合监督",
-    "d": "结合原网格、跨尺度和密度匹配的局部图像特征，形成密集的训练目标"
+    "h": "构建混合监督",
+    "d": "融合来自冻结主干网络的原网格特征、跨尺度特征和密度匹配的局部裁剪特征，形成兼具全局上下文与局部空间细节的训练目标"
    },
    {
-    "h": "上采样头",
-    "d": "引入轻量级的有界仿射重建头，从粗特征重建目标，同时保留原值通道"
+    "h": "设计有界仿射重建",
+    "d": "引入轻量级有界仿射重建头，通过正负注意力分支对同一冻结值token进行双分支操作，将非负插值扩展为有界仿射组合，突破凸包限制"
    }
   ],
   "proof": [
    {
     "h": "ADE20K",
-    "d": "在ADE20K上，与最强基线相比，mIoU提高了1.24个百分点，PCK@0.01从4.78%提高到6.72%"
+    "d": "mIoU 提升1.24个百分点，PCK@0.01从4.78%提升至6.72%，说明边界细节更清晰，语义一致性增强"
    },
    {
-    "h": "SigLIP",
-    "d": "在SigLIP上，与最强基线相比，ADE20K mIoU提高了2.20个百分点，COCO mIoU提高了1.01个百分点"
+    "h": "COCO",
+    "d": "mIoU 提升1.01个百分点，表明在视觉对应任务中也显著改善了细粒度结构识别能力"
    },
    {
     "h": "DeiT",
-    "d": "在DeiT上，与最强基线相比，深度结果最佳，分割结果第二"
+    "d": "深度估计绝对RMSE从0.4622m降至0.4337m，且分割结果优于基线，证明上采样质量对下游任务有直接正向影响"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision foundation models (VFMs), such as DINOv2, CLIP, SigLIP 2, and MAE, learn rich, transferable visual representations that support a wide range of downstream tasks, including semantic segmentation, monocular depth estimation, and visual correspondence. Vision Transformers (ViTs) are a common backbone for VFMs. These pretrained models are often used as frozen feature extractors for downstream tasks. However, their patch-based outputs form coarse feature grids that lack the spatial resolution needed for pixel-level prediction, limiting detail at object boundaries and fine structures. To bridge this resolution gap without fine-tuning the backbone, learnable feature upsamplers such as FeatUp, LoftUp, JAFAR, and AnyUp have been proposed to reconstruct dense feature maps from coarse tokens.",
