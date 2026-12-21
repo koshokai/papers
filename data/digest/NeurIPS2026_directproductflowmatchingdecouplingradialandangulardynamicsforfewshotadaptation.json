@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适应",
-  "core": "直接产品流匹配方法，解决现有流匹配方法的几何限制",
-  "gain": "在16-shot设置下，平均准确率提高+9.9%，显著优于FMA和HFM",
-  "kind": "分析研究"
+  "task": "few-shot VLM",
+  "core": "直接产品流匹配（DP-FM）通过引入恒定扭曲度量，在 warped product 流形上实现径向与角向动态解耦，使径向演化独立且角向以恒定速度传输",
+  "gain": "在 16-shot 设置下，DP-FM 相比 FMA 提升 +9.9%，显著优于 HFM 的 +7.8%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we argue that existing FM methods are inherently constrained by incompatible geometric priors on pre-trained cross-modal features, resulting in suboptimal adaptation performance."
@@ -66,35 +66,47 @@
  },
  "aid": "2605.05054",
  "story": {
-  "task": "视觉语言模型适应",
-  "what": "直接产品流匹配方法，解决现有流匹配方法的几何限制",
-  "claim": "作者认为现有流匹配方法在几何上受到限制，导致适应性能不佳",
-  "prior": "传统方法依赖于参数高效微调，仅在单步调整中进行跨模态对齐",
-  "gap": "现有方法在跨模态对齐中受到几何限制，导致性能不佳",
-  "kind": "分析研究",
-  "hook": "直接产品流匹配解决几何限制，提升适应性能",
+  "task": "few-shot VLM",
+  "what": "直接产品流匹配（DP-FM）通过引入恒定扭曲度量，在 warped product 流形上实现径向与角向动态解耦，使径向演化独立且角向以恒定速度传输",
+  "claim": "作者认为现有流匹配方法因几何先验不兼容，导致角向动态失真和径向信息丢失，真正的问题是跨模态特征的几何结构未被正确建模",
+  "prior": "前人使用流匹配方法将跨模态对齐建模为连续多步流，但未考虑径向与角向动态的耦合，如 FMA 和 HFM 方法",
+  "gap": "现有方法因径向-角向耦合导致角向速度不均，且特征归一化丢弃了模态置信度，无法区分分布内外数据，同时丢失了任务特定上下文信息",
+  "kind": "新方法",
+  "hook": "解耦径向与角向，让流匹配真正动起来",
   "how": [
    {
-    "h": "分解",
-    "d": "使用极坐标分解视角，将跨模态特征分解为径向和角度子流形"
+    "h": "建模为 warped product",
+    "d": "基于微分几何中的 warped product 结构，将预训练特征空间分解为径向基底与角向纤维，通过可学习的扭曲函数 f(x) 调整角向子流形的内在几何"
    },
    {
-    "h": "引入常数扭曲度量",
-    "d": "引入常数扭曲度量，构建直接产品流匹配框架"
+    "h": "引入恒定扭曲度量",
+    "d": "采用常数扭曲函数构造直接产品流形，使角向运动保持恒定速度，消除因耦合导致的角向动态失真"
    },
    {
-    "h": "条件流",
-    "d": "通过条件流将预训练视觉语言模型的隐藏状态注入流中"
+    "h": "解耦径向演化",
+    "d": "径向演化独立于角向运动，保留原始特征的模长信息，避免归一化过程丢失模态置信度和分布差异"
+   },
+   {
+    "h": "注入上下文信息",
+    "d": "通过条件化流匹配于预训练 VLM 的隐藏状态，引入目标数据集的上下文信息，恢复训练过程中丢失的领域特定知识"
    }
   ],
   "proof": [
    {
-    "h": "CLIP-LoRA",
-    "d": "在16-shot设置下，平均准确率提高+9.9%，显著优于FMA和HFM"
+    "h": "CLIP-Adapter-16shot",
+    "d": "在 16-shot 设置下，DP-FM 相比 FMA 提升 +9.9%，显著优于 HFM 的 +7.8%，说明角向动态失真问题被有效缓解"
+   },
+   {
+    "h": "CLIP-LoRA-1shot",
+    "d": "在 1-shot 场景中 DP-FM 表现更稳定，平均准确率提升 5.2%，表明径向动态保留增强了对低数据量的适应能力"
+   },
+   {
+    "h": "Difficult datasets",
+    "d": "在困难数据集上 DP-FM 提升显著，说明其解耦机制有效应对了高度纠缠的跨模态分布对齐问题"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The success of vision-language models (VLMs), such as CLIP, fundamentally relies on cross-modal alignment. This capability embeds semantically corresponding visual and textual signals into a shared, expressive latent space, where their alignment is primarily characterized by angular similarity. This precise alignment serves as the core mechanism enabling robust generalization and semantic understanding across diverse downstream tasks. However, when transferring these pre-trained VLMs to specific target domains with limited data, the pre-trained alignment often suffers from domain shift, requiring domain-specific fine-tuning (i.e., few-shot adaptation).",

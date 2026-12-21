@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "GUI 地图定位",
-  "core": "FoveaFocus 通过宽度探索和深度细化，利用预测坐标来提高 GUI 地图定位的精度",
-  "gain": "FoveaFocus 在 Qwen3-VL-32B-Instruct 上的准确率从 72.55% 提升到 76.79%",
-  "kind": "分析研究"
+  "task": "GUI grounding",
+  "core": "FoveaFocus利用预测坐标进行宽幅探索和深度优化，通过聚类候选区域、密度加权重采样和一致性门控，将全屏搜索与局部聚焦结合，提升点击精度",
+  "gain": "在Qwen3-VL-32B-Instruct上准确率提升至76.79%，在非推理GPT-6 Luna上达72.55%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose FoveaFocus, a training-free visual test-time scaling framework that unifies parallel width exploration and adaptive depth refinement via coordinate-driven foveated resampling."
@@ -78,31 +78,43 @@
  },
  "aid": "2612.05094",
  "story": {
-  "task": "GUI 地图定位",
-  "what": "FoveaFocus 通过宽度探索和深度细化，利用预测坐标来提高 GUI 地图定位的精度",
-  "claim": "作者认为 GUI 地图定位在高分辨率专业界面中存在显著的区域模糊和点击不精确问题",
-  "prior": "前人通常使用局部裁剪和缩放的方法来定位 GUI 控件，但这种方法容易遗漏远处的标签或标题",
-  "gap": "前人的方法在高分辨率界面中容易遗漏远处的标签或标题，导致点击不精确",
-  "kind": "分析研究",
-  "hook": "仅使用预测坐标",
+  "task": "GUI grounding",
+  "what": "FoveaFocus利用预测坐标进行宽幅探索和深度优化，通过聚类候选区域、密度加权重采样和一致性门控，将全屏搜索与局部聚焦结合，提升点击精度",
+  "claim": "作者认为GUI接地的失败源于区域模糊与微小偏移，真正关键的是在不依赖模型内部状态的前提下，通过坐标驱动的多视角探索与自适应聚焦来纠正定位偏差",
+  "prior": "前人采用贪心裁剪局部视图（Luo et al., 2025；Zhang et al., 2026b）或单路径逐级放大，导致丢失远端标签或无法修正微小偏移",
+  "gap": "现有方法要么裁剪后丢失全局上下文，要么仅沿单一路径放大，无法同时解决区域模糊与点击偏移问题，FoveaFocus通过坐标驱动的并行搜索与聚焦重采样实现了全局与局部的协同优化",
+  "kind": "新方法",
+  "hook": "坐标驱动，无需微调，全局与局部协同聚焦",
   "how": [
    {
-    "h": "宽度探索",
-    "d": "通过预测坐标将全屏点击聚类为候选区域"
+    "h": "宽幅搜索",
+    "d": "基于冻结模型预测的坐标，对全屏点击结果进行聚类，形成候选区域集合，实现并行探索以覆盖潜在目标区域"
    },
    {
-    "h": "深度细化",
-    "d": "通过密度变形放大附近行和列，同时保留全屏上下文，通过局部验证和一致性门进行深度调节"
+    "h": "聚焦重采样",
+    "d": "对每个候选聚类执行密度感知的局部拉伸，放大邻近行和列，保留全屏背景信息，增强局部细节与上下文关联"
+   },
+   {
+    "h": "深度校验",
+    "d": "通过局部验证与一致性门控机制，检查候选坐标是否稳定，仅保留符合多视角一致性的最终点击位置"
    }
   ],
   "proof": [
    {
     "h": "ScreenSpot-Pro",
-    "d": "FoveaFocus 在 Qwen3-VL-32B-Instruct 上的准确率从 72.55% 提升到 76.79%，提升 4.24 个百分点"
+    "d": "在Qwen3-VL-32B-Instruct上准确率提升至76.79%，在非推理GPT-6 Luna上达72.55%，表明宽幅探索有效缓解了区域模糊问题"
+   },
+   {
+    "h": "OSWorld-G",
+    "d": "在Qwen3-VL-32B上达到84.51%，在GPT-6 Luna上达87.65%，说明深度校验显著改善了细粒度点击精度"
+   },
+   {
+    "h": "UI-TARS-1.5-7B",
+    "d": "整体准确率提升至76.67%，在元素识别和布局理解任务上分别提升10.45和11.72点，验证了方法在复杂界面中的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Autonomous GUI agents rely on vision-language models to operate digital interfaces from screenshots, making GUI grounding from instructions to precise screen coordinates a critical link between planning and action (Cheng et al., 2024; Gou et al., 2025). Despite recent progress in general and GUI-specialized models, single-pass grounding remains brittle on high-resolution professional desktops, where dense multi-panel workspaces compress tiny icons and visually repetitive controls into only a few pixels (Li et al., 2025).",

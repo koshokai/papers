@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "CodecSelect在视频解码阶段进行帧选择，减少冗余帧",
-  "gain": "CodecSelect在TempCompass上保持了64%的帧数，且每查询的延迟减少了36%",
-  "kind": "分析研究"
+  "task": "视频帧选择",
+  "core": "CodecSelect 利用压缩比特流中的残差能量和内块比两个信号，在解码时直接判断帧的视觉变化，从而选择保留关键帧，无需经过视觉主干网络处理",
+  "gain": "在TempCompass上，CodecSelect保持64%的帧数量，准确率与密集采样相当，推理延迟降低36%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we posit that selection should take place before the LMM or any other model processes the video, i.e., at decoding time."
@@ -75,35 +75,43 @@
  },
  "aid": "2611.36681",
  "story": {
-  "task": "视频理解",
-  "what": "CodecSelect在视频解码阶段进行帧选择，减少冗余帧",
-  "claim": "作者认为选择应在解码阶段进行，以减少冗余帧",
-  "prior": "前人通常使用固定帧率采样，且依赖于视觉编码器对每个候选帧进行编码",
-  "gap": "前人方法需要对每个候选帧进行编码，导致冗余帧的选择过程引入了额外的计算和时间开销",
-  "kind": "分析研究",
-  "hook": "CodecSelect在解码阶段进行帧选择",
+  "task": "视频帧选择",
+  "what": "CodecSelect 利用压缩比特流中的残差能量和内块比两个信号，在解码时直接判断帧的视觉变化，从而选择保留关键帧，无需经过视觉主干网络处理",
+  "claim": "作者认为帧选择应发生在解码阶段而非编码后处理，因为内容变化信息已在压缩过程中被编码并存储，无需额外视觉模型计算",
+  "prior": "前人采用基于嵌入的帧选择方法，需将所有候选帧通过CLIP、SigLIP或DINOv2等视觉主干网络编码后进行搜索筛选，导致额外计算开销",
+  "gap": "现有嵌入式选择方法需要对每个候选帧进行视觉编码，引入显著的处理开销，甚至抵消了节省的时间；而解码阶段的帧选择可直接利用压缩比特流中的已有信息，避免重复计算",
+  "kind": "新方法",
+  "hook": "解码时选帧，零神经网络开销",
   "how": [
    {
-    "h": "残差能量",
-    "d": "使用残差能量作为视觉新颖性的代理，标记编码器已经识别的变化"
+    "h": "读取残差能量",
+    "d": "在解码每个帧时，读取编码器存储的残差能量，该值反映帧间差异程度，能量越高表示内容变化越明显"
    },
    {
-    "h": "内块比",
-    "d": "使用内块比作为视觉新颖性的代理，标记编码器已经识别的变化"
+    "h": "读取内块比",
+    "d": "读取内块比，即帧内预测块的占比，比例越高说明帧内结构变化大，内容更动态，用于辅助判断帧的视觉新颖性"
+   },
+   {
+    "h": "应用选择规则",
+    "d": "根据残差能量和内块比设定阈值，当两者均高于阈值时保留该帧，否则丢弃，形成最终帧集，无需神经网络参与"
    }
   ],
   "proof": [
    {
     "h": "TempCompass",
-    "d": "CodecSelect在TempCompass上保持了64%的帧数，且每查询的延迟减少了36%"
+    "d": "在TempCompass上，CodecSelect保持64%的帧数量，准确率与密集采样相当，推理延迟降低36%"
    },
    {
     "h": "TVBench",
-    "d": "CodecSelect在TVBench上保持了64%的帧数，且每查询的延迟减少了36%"
+    "d": "在TVBench上，CodecSelect比密集采样快14%到16%，准确率一致，验证了其在长视频场景下的效率优势"
+   },
+   {
+    "h": "Gemma-4",
+    "d": "Gemma-4在TempCompass和TVBench上表现更优，Spearman相关系数达0.89，说明选择策略与视频语义对齐良好"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Understanding temporal dynamics in videos requires capturing fine-grained motion and state changes over time. To preserve temporal continuity, leading Large Multimodal Models (LMMs), such as Gemini and the Qwen series, rely on fixed-rate sampling (e.g., 1 or 2 FPS), which provides denser coverage than traditional sparse strategies. However, sampling frames at a constant rate regardless of content introduces substantial redundancy, as consecutive frames often convey near-identical semantics. Every redundant frame still adds visual tokens that the LMM must encode and attend to, so redundancy directly increases memory, compute, and latency.",

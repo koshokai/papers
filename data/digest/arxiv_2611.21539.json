@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "跨图像匹配",
-  "core": "论文研究了视觉语言模型在跨图像匹配任务中的表现，特别是形状匹配、点对应和语义对应",
-  "gain": "仅训练这些注意力头恢复25-28点的准确性，与随机或注意力匹配的注意力头相比，最多7个点的准确性损失",
+  "core": "论文发现VLM在跨图像匹配中存在两个失败点：精确复制的匹配结果被正确计算但未被输出，语义对应关系存在于视觉token中却未被有效传递至答案位置",
+  "gain": "在SPair-71k上，仅训练关键注意力头使准确率提升25至28个点，且该提升可迁移到HPatches和BLINK数据集",
   "kind": "分析研究"
  },
  "about": {
@@ -37,34 +37,46 @@
  "aid": "2611.21539",
  "story": {
   "task": "跨图像匹配",
-  "what": "论文研究了视觉语言模型在跨图像匹配任务中的表现，特别是形状匹配、点对应和语义对应",
-  "claim": "作者认为视觉语言模型在跨图像匹配任务中常因信息丢失而表现不佳",
-  "prior": "前人通常通过直接读取视觉编码器的输出来完成点、形状或对象的匹配任务",
-  "gap": "视觉语言模型在跨图像匹配任务中常丢失信息，即使在隐藏状态中可以解码匹配",
+  "what": "论文发现VLM在跨图像匹配中存在两个失败点：精确复制的匹配结果被正确计算但未被输出，语义对应关系存在于视觉token中却未被有效传递至答案位置",
+  "claim": "作者认为VLM的失败并非源于视觉编码缺陷，而是因为模型内部的注意力机制未能正确传递和利用跨图像的语义或几何对应信息",
+  "prior": "前人通过直接读取视觉编码器输出或使用注意力增强策略进行跨图像匹配，但这些方法在精确复制和语义对应任务上仍表现不佳",
+  "gap": "前人方法未能识别出匹配结果在注意力机制中被正确计算却未被输出的问题，且忽略了语义对应信息在视觉token中存在但未被有效传递至答案位置的关键瓶颈",
   "kind": "分析研究",
-  "hook": "只训练少量注意力头即可显著提高跨图像匹配的准确性",
+  "hook": "匹配结果被算出却未被用上",
   "how": [
    {
-    "h": "输入匹配探针",
-    "d": "将输入图像与模型的输出进行比较，以确定模型是否正确匹配了点、形状或对象"
+    "h": "输入探针对比",
+    "d": "设计四选一问题，图像1含参考点ref，图像2含四个候选点A-D，其中仅一个与ref对应，通过对比输入与模型输出判断匹配是否被正确计算"
    },
    {
-    "h": "固定注意力分配",
-    "d": "通过重新分配注意力，去除最多32个点的准确性损失，与随机或注意力匹配的注意力头相比，最多7个点的准确性损失"
+    "h": "注意力头分析",
+    "d": "追踪16到32个注意力头中，第二图像的token对第一图像的注意力分布，发现其在精确复制和语义匹配中均存在注意力分配不均的问题"
    },
    {
-    "h": "只训练特定注意力头",
-    "d": "仅训练这些注意力头（占参数的0.02%），在SPair-71k上恢复25-28点的准确性，同时转移至HPatches和BLINK"
+    "h": "关键头重训练",
+    "d": "仅训练0.02%参数的特定注意力头，这些头在精确复制和语义匹配中表现出更强的判别能力，显著提升匹配准确率"
+   },
+   {
+    "h": "LoRA适配器对比",
+    "d": "引入未约束的LoRA适配器，发现其最终收敛于相同的关键注意力头，表明这些头在提升性能中起核心作用"
    }
   ],
   "proof": [
    {
-    "h": "Syn-squiggle",
-    "d": "仅训练这些注意力头恢复25-28点的准确性，与随机或注意力匹配的注意力头相比，最多7个点的准确性损失"
+    "h": "SPair-71k",
+    "d": "在SPair-71k上，仅训练关键注意力头使准确率提升25至28个点，且该提升可迁移到HPatches和BLINK数据集"
+   },
+   {
+    "h": "HPatches",
+    "d": "在HPatches点对应任务中，关键头训练带来显著提升，且该效果在未参与训练的数据集上保持稳定"
+   },
+   {
+    "h": "BLINK",
+    "d": "在BLINK语义对应任务中，Qwen3-VL-8B模型在未训练数据上表现提升，且与随机头训练相比，关键头训练在置信区间内显著优于随机设置"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language models (VLMs) answer open-ended questions about images, yet remain unreliable when a task requires matching a point, a shape, or an object across two images (Fu et al., 2024). Many such failures do not originate in the vision encoder. VLMs underperform direct readouts of their own encoders on vision-centric tasks (Fu et al., 2025); image value tokens inside the language model support semantic correspondence zero-shot even when the model’s answer is wrong (Liu et al., 2025); counting fails even when numerical information remains linearly separable (Pang et al., 2026); and visual evidence can be encoded about as strongly when the answer is wrong as when it is right (Nooralahzadeh et al., 2026). VLMs often see more than they say.",

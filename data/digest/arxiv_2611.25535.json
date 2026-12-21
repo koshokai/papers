@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态对话中的幻觉抑制",
-  "core": "SGTD框架，通过历史答案支持估计和三元解码协调预测",
-  "gain": "SGTD比RVD提高15.72%幻觉，提高7.30%事实",
-  "kind": "分析研究"
+  "task": "幻觉抑制",
+  "core": "SGTD通过估计历史回答的视觉支持，识别低支持内容，并在解码时针对性削弱其影响，融合全历史预测与视觉证据生成更可靠回答",
+  "gain": "Hallu.降低15.72%，Fact.提升7.30%，优于RVD在所有模型上，说明有效抑制幻觉且保留事实性",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this trade-off, we introduce Support-Guided Triadic Decoding (SGTD), a training-free framework that selectively controls the influence of unreliable history and fuses complementary predictions during decoding."
@@ -78,39 +78,47 @@
  },
  "aid": "2611.25535",
  "story": {
-  "task": "多模态对话中的幻觉抑制",
-  "what": "SGTD框架，通过历史答案支持估计和三元解码协调预测",
-  "claim": "作者认为SGTD能有效抑制幻觉同时保留有用的历史信息",
-  "prior": "现有方法通过全局调整对话历史影响生成来改善视觉一致性",
-  "gap": "现有方法难以在不削弱有用信息的情况下抑制误导性历史",
-  "kind": "分析研究",
-  "hook": "通过视觉支持估计控制历史幻觉",
+  "task": "幻觉抑制",
+  "what": "SGTD通过估计历史回答的视觉支持，识别低支持内容，并在解码时针对性削弱其影响，融合全历史预测与视觉证据生成更可靠回答",
+  "claim": "作者认为历史对话中可靠与不可靠内容应被区分对待，而非整体削弱历史影响",
+  "prior": "RVD使用JS散度调整全历史与无历史视觉logits权重，CAVR通过层间不确定性刷新视觉表示并融合预测，但均未区分可靠与不可靠内容",
+  "gap": "前人方法对历史内容一视同仁，导致可靠上下文被削弱；SGTD通过支持估计实现对不可靠内容的精准抑制，保留了有用对话信息",
+  "kind": "新方法",
+  "hook": "区分可靠与不可靠历史，精准抑制幻觉",
   "how": [
    {
-    "h": "历史答案支持估计",
-    "d": "评估历史答案对匹配类型替代的视觉支持"
+    "h": "视觉支持估计",
+    "d": "基于类型匹配的替代回答，计算历史回答的视觉支持度，识别低支持内容可能误导后续生成"
    },
    {
     "h": "注意力干预",
-    "d": "削弱误导性内容的影响，保留周围对话"
+    "d": "针对低支持内容减弱其注意力权重，同时保留周围对话上下文，生成支持优化后的预测"
    },
    {
     "h": "三元解码",
-    "d": "结合全历史预测和无答案视觉证据"
+    "d": "将支持优化后的历史预测与全历史预测及无答案视觉证据融合，形成综合输出"
+   },
+   {
+    "h": "支持自适应约束",
+    "d": "根据视觉一致性和历史支持度过滤低可信度token，提升输出合理性"
    }
   ],
   "proof": [
    {
     "h": "MMHalSnowball",
-    "d": "SGTD比RVD提高15.72%幻觉，提高7.30%事实"
+    "d": "Hallu.降低15.72%，Fact.提升7.30%，优于RVD在所有模型上，说明有效抑制幻觉且保留事实性"
    },
    {
     "h": "VisDiaHalBench",
-    "d": "SGTD比RVD提高39.68%幻觉，提高4.08%事实"
+    "d": "Hallu.降低17.48%，Fact.提升8.15%，在事实性与幻觉控制上均优于RVD，验证方法有效性"
+   },
+   {
+    "h": "MMHalSnowball",
+    "d": "移除支持优化分支导致幻觉下降23.95%，说明该模块对抑制幻觉至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In multimodal multi-turn settings, previous dialogue helps large vision-language models (LVLMs) resolve follow-up questions and maintain coherence. Their value, however, depends on the reliability of the accumulated context. As shown in Fig. 1 (a), a hallucinated answer carried into the dialogue history can override contradictory visual evidence and distort a later response. A reliable dialogue system should therefore place greater weight on well-supported history while reducing the influence of unreliable content on subsequent generation.",

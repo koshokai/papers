@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉生成",
-  "core": "MixGRPO将SDE和ODE混合使用，优化GRPO训练效率",
-  "gain": "训练时间从291.284s减少到150.839s，优化效率提升",
+  "task": "视觉生成中的偏好对齐",
+  "core": "MixGRPO结合SDE与ODE采样，在滑动窗口内使用SDE进行采样和GRPO优化，窗口外使用ODE采样，将优化限制在动态时间区间内，从而降低计算开销并提升收敛速度",
+  "gain": "MixGRPO在完成一个轮前已实现强偏好对齐，仅用9600个prompt，说明早期阶段即具备良好性能",
   "kind": "新方法"
  },
  "about": {
@@ -75,27 +75,43 @@
  },
  "aid": "2507.21802",
  "story": {
-  "task": "视觉生成",
-  "what": "MixGRPO将SDE和ODE混合使用，优化GRPO训练效率",
-  "claim": "作者认为MixGRPO解决了GRPO训练中的计算效率和优化效率问题",
-  "prior": "DanceGRPO使用全步长SDE采样，计算效率低下",
-  "gap": "DanceGRPO的全步长SDE采样导致计算效率低下，优化效率也不高",
+  "task": "视觉生成中的偏好对齐",
+  "what": "MixGRPO结合SDE与ODE采样，在滑动窗口内使用SDE进行采样和GRPO优化，窗口外使用ODE采样，将优化限制在动态时间区间内，从而降低计算开销并提升收敛速度",
+  "claim": "作者认为，GRPO优化中对完整轨迹的全时步采样是低效的，关键更新应聚焦于局部时间窗口而非全局过程",
+  "prior": "Flow-GRPO和DanceGRPO采用全时步SDE采样，通过完整轨迹采样计算策略比，进行全局优化",
+  "gap": "全轨迹采样导致计算开销大且更新信号冲突，早期步强调全局结构、晚期步关注细节，造成优化分散和低效",
   "kind": "新方法",
-  "hook": "混合ODE-SDE优化流模型的GRPO训练",
+  "hook": "局部优化胜过全局采样",
   "how": [
    {
-    "h": "滑动窗口",
-    "d": "仅在滑动窗口内使用SDE采样和GRPO优化，窗口外使用ODE采样"
+    "h": "滑动窗口设计",
+    "d": "在动态滑动窗口内使用SDE采样和GRPO优化，窗口外采用ODE采样，将优化过程限制在局部时间区间，减少全轨迹采样需求"
+   },
+   {
+    "h": "局部优化聚焦",
+    "d": "仅对窗口内的时步进行梯度更新，使早期步的全局结构探索与晚期步的细节优化不冲突，提升更新效率"
+   },
+   {
+    "h": "支持高阶求解器",
+    "d": "窗口外的ODE采样可使用高阶求解器加速，进一步提升采样效率而不影响优化质量"
    }
   ],
   "proof": [
    {
-    "h": "MixGRPO",
-    "d": "训练时间从291.284s减少到150.839s，优化效率提升"
+    "h": "103700 prompts训练集",
+    "d": "MixGRPO在完成一个轮前已实现强偏好对齐，仅用9600个prompt，说明早期阶段即具备良好性能"
+   },
+   {
+    "h": "Table 2",
+    "d": "在域内和域外指标上，MixGRPO均优于DanceGRPO和FLUX基线，证明其在偏好对齐上的有效性"
+   },
+   {
+    "h": "MixGRPO-Flash",
+    "d": "训练时间从291.284s降至83.278s，比DanceGRPO快约71.5%，说明效率显著提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in vision generation have demonstrated that probability flow models can achieve improved performance by incorporating Reinforcement Learning from Human Feedback (RLHF) strategies during the post-training stage to maximize rewards. Specifically, methods based on Group Relative Policy Optimization (GRPO), have recently been studied, achieving optimal alignment with human preferences.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Sketch to 3D Mode",
-  "core": "Scribe3D直接将VR手绘转化为3D模型，无需训练和2D转换",
-  "gain": "Scribe3D在400个手绘样本上达到71.3，显著优于训练模型（p=0.005）",
-  "kind": "分析研究"
+  "task": "VR sketch to 3D part",
+  "core": "Scribe3D 将VR手绘草图的3D坐标输入大语言模型，生成可在Blender中执行的命名部件3D建模程序，实现从3D草图到可编辑3D零件的直接转换",
+  "gain": "在400个手绘草图上F-score达到71.3，显著优于训练模型的69.8（p=0.005）",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that a minimal representation lets a general-purpose model stay in 3D instead: the 3D strokes enter a large language model (LLM) as coordinates in a normalized metric frame (line drawings of the strokes are attached by default but can be dropped without loss), and the LLM returns a Blender program that builds the object as separately named 3D parts in that same frame, so the result appears where, and at the size, the user drew it, can be checked against the strokes without ground truth, and can be edited one part at a time; these properties follow from the shared frame and the program’s named parts rather than from a registration or segmentation step."
@@ -62,39 +62,43 @@
  ],
  "aid": "2611.39576",
  "story": {
-  "task": "3D Sketch to 3D Mode",
-  "what": "Scribe3D直接将VR手绘转化为3D模型，无需训练和2D转换",
-  "claim": "作者认为，直接处理3D手绘坐标能生成与手绘一致的3D模型",
-  "prior": "现有方法通过2D转换将手绘转化为3D模型",
-  "gap": "前人方法丢弃了手绘的深度和位置信息，需要重新恢复",
-  "kind": "分析研究",
-  "hook": "无需2D转换，直接生成3D模型",
+  "task": "VR sketch to 3D part",
+  "what": "Scribe3D 将VR手绘草图的3D坐标输入大语言模型，生成可在Blender中执行的命名部件3D建模程序，实现从3D草图到可编辑3D零件的直接转换",
+  "claim": "作者认为，3D草图的原始坐标信息比2D图像或文本描述更充分，足以让通用大语言模型生成与训练模型相当的3D部件结构",
+  "prior": "现有方法要么依赖训练的3D-3D扩散模型，需要配对数据且输出无部件结构；要么通过2D图像中转，先渲染草图成图像，再经图像生成模型重建3D，丢失深度和空间位置信息",
+  "gap": "前人方法因依赖2D中转或训练数据，丢失了VR草图的深度与空间放置信息，且无法实现可编辑的部件结构，而Scribe3D直接在3D坐标上建模，保留了关键空间属性并支持逐部件编辑",
+  "kind": "新方法",
+  "hook": "3D坐标直接驱动LLM，无需2D中转",
   "how": [
    {
-    "h": "坐标输入",
-    "d": "将手绘坐标写入语言模型"
+    "h": "输入坐标",
+    "d": "将VR草图中的每条3D线段表示为3D空间中的坐标点，以标准化度量框架记录，不经过图像渲染或2D处理"
    },
    {
-    "h": "生成模型",
-    "d": "语言模型生成Blender程序构建3D模型"
+    "h": "生成程序",
+    "d": "将坐标序列和对象名称作为输入，提交给通用大语言模型（LLM），要求其输出一个Blender可执行的程序，该程序在原始坐标框架内构建命名部件"
    },
    {
-    "h": "注册与验证",
-    "d": "模型注册到手绘，可验证和编辑"
+    "h": "执行建模",
+    "d": "在Blender中运行生成的程序，构建出与原始草图空间对齐的3D部件集合，每个部件有明确名称和几何结构"
    }
   ],
   "proof": [
    {
-    "h": "F-score",
-    "d": "Scribe3D在400个手绘样本上达到71.3，显著优于训练模型（p=0.005）"
+    "h": "VRSketch2Shape",
+    "d": "在400个手绘草图上F-score达到71.3，显著优于训练模型的69.8（p=0.005），且在未使用数据的320个草图上，严格遵循坐标提示的变体达到74.1，优于69.5"
    },
    {
-    "h": "Chamfer距离",
-    "d": "Scribe3D在320个未训练样本上达到74.1，优于训练模型（p=0.005）"
+    "h": "cabinets",
+    "d": "在柜类对象上Scribe3D表现较差，平均损失11.6分，但整体仍优于训练模型在对齐后的F-score，说明其在复杂结构上存在挑战但未完全失效"
+   },
+   {
+    "h": "aligned Chamfer",
+    "d": "对齐后训练模型在平均 Chamfer 距离上更优（4.07 vs 4.48，p=0.03），但Scribe3D在非柜类对象上表现更稳定，且在部分类别如飞机、桌子上显著优于训练模型"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Sketching in virtual reality lets a designer draw directly in 3D: strokes have depth, the drawing can be inspected from any side, and the result is a set of 3D polylines rather than a projection. Turning such a sketch into a usable 3D shape is the goal of a line of work on VR sketch-based retrieval and modeling. The current state of the art, VRSketch2Shape, trains a sketch-conditioned latent diffusion model and reaches an F-score of 69.8 on a benchmark of 400 hand-drawn VR sketches.",

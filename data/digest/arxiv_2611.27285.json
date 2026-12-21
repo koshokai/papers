@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像修复",
-  "core": "SIR-Agent的图像修复代理，它通过技能库来存储修复策略知识，同时保持MLLM参数不变",
-  "gain": "在七组任务中，SIR-Agent的PSNR最高，比最强基线高1.92-11.07 dB",
+  "core": "SIR-Agent通过可扩展的技能库存储修复策略知识，利用递归自我改进机制动态演化技能库，将修复过程中的工具调用与反馈用于技能优化",
+  "gain": "在14个修复基准上，SIR-Agent在PSNR和SSIM上均达到最高值，优于所有基线方法",
   "kind": "新方法"
  },
  "about": {
@@ -75,38 +75,46 @@
  "aid": "2611.27285",
  "story": {
   "task": "图像修复",
-  "what": "SIR-Agent的图像修复代理，它通过技能库来存储修复策略知识，同时保持MLLM参数不变",
-  "claim": "作者认为SIR-Agent能够高效地进化技能库，从而适应新的图像修复任务",
-  "prior": "现有的图像修复代理通常依赖于微调MLLM参数来适应新的任务，导致遗忘图像修复知识",
-  "gap": "前人方法依赖于在线规划，无法适应复杂输入，且无法处理多种降质同时出现的情况",
+  "what": "SIR-Agent通过可扩展的技能库存储修复策略知识，利用递归自我改进机制动态演化技能库，将修复过程中的工具调用与反馈用于技能优化",
+  "claim": "作者认为真正的瓶颈在于IR知识的动态演化机制，而非模型参数更新或策略存储方式",
+  "prior": "现有方法要么依赖模型参数微调导致知识遗忘，要么在外部记忆中显式存储策略但需每次图像输入时重新规划",
+  "gap": "前人方法因参数微调引发灾难性遗忘，或在线规划开销大，无法高效适应新任务，SIR-Agent通过技能库与反馈驱动的自进化解决了这一问题",
   "kind": "新方法",
-  "hook": "无需微调MLLM参数，SIR-Agent能高效适应新任务",
+  "hook": "技能可进化，不微调模型",
   "how": [
    {
-    "h": "技能库构建",
-    "d": "从修复轨迹中构建初始技能库"
+    "h": "初始化技能库",
+    "d": "从历史修复轨迹中提取工具调用序列，构建初始技能库，每个技能包含适用条件、操作顺序和工具配置"
    },
    {
-    "h": "技能选择",
-    "d": "MLLM根据观察到的降质条件选择合适的技能"
+    "h": "技能选择与执行",
+    "d": "MLLM根据图像退化特征匹配技能库中满足适用条件的技能，按顺序调用配置工具执行修复操作"
    },
    {
-    "h": "技能执行",
-    "d": "按照技能中指定的顺序调用配置好的工具，生成修复图像"
+    "h": "链反馈分析",
+    "d": "利用修复过程中的中间图像和工具调用记录，分析链路中表现弱的操作，识别潜在改进点"
+   },
+   {
+    "h": "技能修订与兼容性评估",
+    "d": "对弱操作进行修订，通过与已知任务的兼容性判断，决定是否替换原技能或独立新增"
    }
   ],
   "proof": [
    {
-    "h": "PSNR",
-    "d": "在七组任务中，SIR-Agent的PSNR最高，比最强基线高1.92-11.07 dB"
+    "h": "14 IR基准",
+    "d": "在14个修复基准上，SIR-Agent在PSNR和SSIM上均达到最高值，优于所有基线方法，PSNR提升范围为1.92–12.84 dB"
    },
    {
-    "h": "SSIM",
-    "d": "在六组单降质任务中，SIR-Agent比最强基线高7.95 dB PSNR和0.21 SSIM"
+    "h": "deshadow",
+    "d": "相比AgenticIR，PSNR提升9.38 dB，表明在复杂退化场景下修复能力显著增强"
+   },
+   {
+    "h": "dedusting",
+    "d": "在未见任务中PSNR提升达12.84 dB，验证了其对新任务的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Real-world images often contain multiple interacting degradations, making image restoration (IR) a problem of coordinating restoration operations. Task-specific restoration models have improved restoration for individual degradations, while all-in-one models support multiple restoration tasks within a shared network. For complex inputs, restoration quality also depends on which tools are selected, their execution order, and their configurations, since each operation changes the image presented to subsequent tools. Multimodal large language model (MLLM)-driven IR agents address these decisions by perceiving degradation and invoking appropriate tools, allowing the restoration process to adapt to the input. Their effectiveness therefore depends on restoration strategy knowledge: when an operation is useful, how it interacts with other operations, and how the knowledge can guide future tasks.",

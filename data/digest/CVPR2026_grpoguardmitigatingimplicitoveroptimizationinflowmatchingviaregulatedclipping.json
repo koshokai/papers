@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像生成",
-  "core": "GRPO-Guard通过调节重要性比分布和梯度重加权防止过度优化",
+  "task": "缓解流匹配模型中的隐式过优化",
+  "core": "GRPO-Guard通过比值归一化和梯度重加权，修复了重要比值分布的左偏与步间不一致，使PPO裁剪机制能有效约束有害更新",
   "gain": "",
-  "kind": "分析研究"
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this issue, we introduce GRPO-Guard, a simple yet effective enhancement to existing GRPO frameworks."
@@ -57,31 +57,35 @@
  ],
  "aid": "2510.22319",
  "story": {
-  "task": "图像生成",
-  "what": "GRPO-Guard通过调节重要性比分布和梯度重加权防止过度优化",
-  "claim": "作者认为GRPO标准剪裁机制容易导致过度优化",
-  "prior": "前人使用重要性比剪裁来约束过自信的正负梯度",
-  "gap": "重要性比分布左偏且不一致，导致正优势样本无法进入剪裁区域，过自信的正更新无法约束",
-  "kind": "分析研究",
-  "hook": "防止过度优化，保持生成质量",
+  "task": "缓解流匹配模型中的隐式过优化",
+  "what": "GRPO-Guard通过比值归一化和梯度重加权，修复了重要比值分布的左偏与步间不一致，使PPO裁剪机制能有效约束有害更新",
+  "claim": "作者认为隐式过优化的根本原因在于重要比值分布系统性左移且步间方差不一致，导致正优势样本无法进入裁剪区域",
+  "prior": "前人使用标准GRPO框架中的重要比值裁剪机制，依赖固定阈值约束正梯度更新",
+  "gap": "重要比值分布左移且步间方差不一致，使正优势样本无法进入裁剪区域，导致过优化持续发生且生成质量下降",
+  "kind": "新方法",
+  "hook": "比值左移才是过优化根源",
   "how": [
    {
     "h": "比值归一化",
-    "d": "恢复平衡和步进一致的重要性比，确保PPO剪裁正确约束有害更新"
+    "d": "对重要比值进行归一化处理，使其均值恢复至1附近，且在不同时间步间保持一致，确保裁剪机制在各步中均匀激活"
    },
    {
     "h": "梯度重加权",
-    "d": "平衡噪声条件下的策略梯度，防止特定步进区域的过度更新"
+    "d": "根据噪声条件对策略梯度进行重加权，平衡不同时间步的更新强度，防止高噪声步更新过弱、低噪声步更新过强"
    }
   ],
   "proof": [
    {
     "h": "SD3.5M",
-    "d": "显著减少过度优化，保持或提高生成质量"
+    "d": "代理奖励持续上升，图像保真度和文本提示对齐度保持稳定，说明过优化被有效抑制"
+   },
+   {
+    "h": "Flux.1-dev",
+    "d": "在多个代理任务中，生成质量未下降，甚至优于基线，证明方法在实际任务中有效稳定训练"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in flow-based diffusion models have led to remarkable progress in visual generation. State-of-the-art models such as Stable Diffusion 3.5 (SD3.5), Flux, and Qwen-Image achieve outstanding image synthesis quality, while Wan2.1 and Kling extend this success to video generation. Building on the success of Group Relative Policy Optimization (GRPO) in large language models, recent works such as Flow-GRPO and DanceGRPO apply GRPO-style reinforcement learning to diffusion models, yielding notable improvements in aesthetic quality, instruction following, and text rendering.",

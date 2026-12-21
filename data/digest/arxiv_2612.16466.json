@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "场景图生成",
-  "core": "OmniSG是一个不需要训练的场景图解析器，能够生成图像、视频和3D场景的场景图，同时也能处理文本输入",
-  "gain": "在图像上，OmniSG找到最多的正确三元组，比直接生成的图像多1.8倍，比三元组优先生成的图像多6.4倍",
-  "kind": "分析研究"
+  "task": "场景图解析",
+  "core": "OmniSG通过节点优先策略先发现并实例化对象，再预测关系，将图像、视频和3D场景中的对象实例化并建立持久身份",
+  "gain": "在VG150上，OmniSG生成的三元组数量比直接生成方法多1.8倍，说明其在对象覆盖上显著优于传统单步生成方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present OmniSG, a training-free parser that produces grounded, open-vocabulary scene graphs for images, videos, and 3D scenes, and also accepts text and RGB-D input."
@@ -91,35 +91,47 @@
  },
  "aid": "2612.16466",
  "story": {
-  "task": "场景图生成",
-  "what": "OmniSG是一个不需要训练的场景图解析器，能够生成图像、视频和3D场景的场景图，同时也能处理文本输入",
-  "claim": "作者认为，单一的视觉语言模型（VLM）可以作为开放词汇场景图解析器的基础，无需针对特定任务进行训练",
-  "prior": "现有方法通常针对单个模态（如图像、视频或3D场景）进行训练，且使用固定的词汇表",
-  "gap": "直接使用VLM生成场景图时，容易遗漏非显著对象，且预测的独立帧或视图缺乏持久的实例身份",
-  "kind": "分析研究",
-  "hook": "单一VLM可以解析图像、视频和3D场景的开放词汇场景图",
+  "task": "场景图解析",
+  "what": "OmniSG通过节点优先策略先发现并实例化对象，再预测关系，将图像、视频和3D场景中的对象实例化并建立持久身份",
+  "claim": "作者认为开放词汇场景图生成的关键瓶颈是对象发现与实例化之间的脱节，导致关系预测缺乏可追溯性和准确性",
+  "prior": "现有方法采用三步法直接生成场景图，如PVSG和USG在单模态下生成场景图，但依赖固定词汇表且无法保持跨帧或跨视角的实例一致性",
+  "gap": "前人方法在直接生成时遗漏大量对象，对象定位随数量增长退化，且缺乏跨帧或跨视角的实例持久性，无法支持开放词汇和多模态场景图生成",
+  "kind": "新方法",
+  "hook": "先实例化，再建关系",
   "how": [
    {
-    "h": "图像核心",
-    "d": "使用VLM识别对象，使用分割模型将对象实例化，并预测候选对之间的关系"
+    "h": "对象发现",
+    "d": "使用视觉语言模型（VLM）从输入中识别出所有潜在对象，不依赖预定义词汇表，输出为候选对象列表"
    },
    {
-    "h": "视频和3D场景",
-    "d": "在关键帧和渲染视图上重用图像核心，并将结果关联到轨道和3D实例"
+    "h": "实例定位",
+    "d": "通过分割模型对每个候选对象进行空间定位，生成唯一且可追溯的实例掩码，实现对象的物理空间锚定"
+   },
+   {
+    "h": "关系预测",
+    "d": "VLM基于已定位的实例，逐对判断对象间关系，确保每条关系连接的是具体可识别的实例，而非抽象描述"
+   },
+   {
+    "h": "跨模态扩展",
+    "d": "视频和3D场景复用图像核心流程，在关键帧或渲染视图上执行，通过关联生成时间或视角上的实例轨迹与3D实例"
    }
   ],
   "proof": [
    {
     "h": "VG150",
-    "d": "在图像上，OmniSG找到最多的正确三元组，比直接生成的图像多1.8倍，比三元组优先生成的图像多6.4倍"
+    "d": "在VG150上，OmniSG生成的三元组数量比直接生成方法多1.8倍，说明其在对象覆盖上显著优于传统单步生成方法"
    },
    {
     "h": "PVSG",
-    "d": "在视频上，OmniSG找到最多的正确三元组，比直接生成的视频多6.4倍"
+    "d": "在PVSG视频数据上，OmniSG生成的三元组数量比直接生成方法多6.4倍，表明其在视频场景中有效提升了对象发现与持久性"
+   },
+   {
+    "h": "3DSSG",
+    "d": "在3DSSG上，OmniSG通过实例关联实现了跨视角的持续对象识别，验证了其在3D场景中的实例一致性能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Scene graphs represent a scene as object instances and their relations (Fig. 1), and support visual question answering, image captioning, and robot planning. Most scene graph generation methods, however, are trained on predefined object and predicate vocabularies and cannot represent concepts outside them. They are also developed separately for images, videos, and 3D scenes, so each modality requires its own parser. USG unifies parsing across modalities, but its vocabulary remains bounded by the scene graph annotations used for training.",

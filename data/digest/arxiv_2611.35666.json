@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频搜索",
-  "core": "包含8603个视频的722个查询，测试了将查询分解为多个约束和直接查看视频帧的效果",
-  "gain": "S1的评分优于S0，S1的评分比S0的评分高出约0.10 nDCG@10，但S1和S0在帧上的评分相当",
+  "task": "多约束视频检索",
+  "core": "论文对比了完整查询与分约束查询的检索效果，发现完整查询判断优于分约束判断；在帧上验证时，完整查询与分约束表现相当",
+  "gain": "完整查询判断在nDCG@10上比分约束评分高出0.10，且在不同查询长度下均保持优势，说明整体判断优于局部拆分",
   "kind": "数据集"
  },
  "about": {
@@ -62,39 +62,47 @@
  ],
  "aid": "2611.35666",
  "story": {
-  "task": "视频搜索",
-  "what": "包含8603个视频的722个查询，测试了将查询分解为多个约束和直接查看视频帧的效果",
-  "claim": "作者认为直接查看视频帧比分解查询更有效",
-  "prior": "前人通常将查询分解为多个约束，然后进行搜索",
-  "gap": "前人发现分解查询在检索阶段会损害第一阶段的检索效果",
+  "task": "多约束视频检索",
+  "what": "论文对比了完整查询与分约束查询的检索效果，发现完整查询判断优于分约束判断；在帧上验证时，完整查询与分约束表现相当",
+  "claim": "作者认为，描述中缺失的关键细节导致分约束检索失效，而完整查询的判断能更准确捕捉多条件匹配的本质",
+  "prior": "前人通常将查询拆分为多个独立条件进行检索，或在候选视频上分别验证每个约束条件，依赖描述文本判断匹配",
+  "gap": "前人做法因依赖描述文本而遗漏关键细节，导致多约束下误判频发；完整查询判断能更好捕捉整体匹配性，但未被充分验证",
   "kind": "数据集",
-  "hook": "直接查看视频帧比分解查询更有效",
+  "hook": "完整查询优于分约束，细节在整体中才被看见",
   "how": [
    {
-    "h": "S0",
-    "d": "一次搜索整个查询，S1一次搜索每个约束"
+    "h": "构建查询集",
+    "d": "构建包含722个LLM生成并人工校验的查询，覆盖8603个视频，每个查询添加一个新约束，包含硬负样本，形成嵌套查询结构"
    },
    {
-    "h": "S1",
-    "d": "将查询分解为多个约束，一次搜索每个约束"
+    "h": "设置检索策略",
+    "d": "S0采用完整查询一次检索，S1将查询拆分为多个约束分别检索，比较两种方式在候选集上的排序效果"
    },
    {
-    "h": "S0",
-    "d": "直接搜索整个查询"
+    "h": "验证方式对比",
+    "d": "在完整查询下，使用LLM对视频整体匹配进行判断；在分约束下，对每个约束单独评分并取平均，对比其在nDCG@10上的表现"
+   },
+   {
+    "h": "帧验证分析",
+    "d": "对描述重排器输出的前10候选视频，仅在接近匹配的案例上验证帧内容，分析其对最终排序的提升作用"
    }
   ],
   "proof": [
    {
-    "h": "nDCG@10",
-    "d": "S1的评分优于S0，S1的评分比S0的评分高出约0.10 nDCG@10，但S1和S0在帧上的评分相当"
+    "h": "8603视频集",
+    "d": "完整查询判断在nDCG@10上比分约束评分高出0.10，且在不同查询长度下均保持优势，说明整体判断优于局部拆分"
    },
    {
-    "h": "nDCG@10",
-    "d": "使用描述的重排对视频帧进行重排增加了0.08 nDCG@10，但需要近9倍的输入令牌数"
+    "h": "722查询集",
+    "d": "基于2B交叉编码器的重排器在读取完整查询后，性能接近LLM的提升，恢复了约75%的LLM优势，证明完整查询信息具有强判别力"
+   },
+   {
+    "h": "帧重排实验",
+    "d": "仅对重排器前10候选视频的接近匹配案例进行帧验证，nDCG@10提升0.08，但输入token成本增加近9倍，说明帧验证有边际收益但代价高"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video platforms are searched by what is visibly present, and queries can combine several conditions, such as an object, a setting and an action. Commonly, a vision-language model (VLM) writes a description of each video offline from sampled frames and a text embedder indexes the descriptions; other systems embed the video directly or fuse several indexes. A description index runs on ordinary text search and keeps reranking cheap: a 44-word description costs a reranker about 40 times fewer tokens than the video’s frames. Written before any query is known, however, a description may omit details a query depends on (Finding 5.1 and Appendix G measure what is missing; Section 7 notes what we do not separate). A single search may then rank a video meeting three of four criteria above one meeting all four, as for “a woman in a red apron stands by a sign reading ‘OPEN’ in a brightly lit bakery”; image-text embedders, though they match text to images directly, fail similarly when a query combines several specific constraints. To mitigate this, a system built on such an index could split the query into one check per condition, judge the whole query with a stronger reranker, or pay to read the frames of its top candidates. We investigate: RQ1: where should decomposition act, at retrieval or at verification, when the description a verifier reads may lack the needed detail? RQ2: does verifying against the frames beat verifying against the description, and how does the gap change with the number of constraints k and with video length? RQ3: what share of the frame gain does a trigger on the description reranker’s score margin keep at each share of queries it sends to frames?"

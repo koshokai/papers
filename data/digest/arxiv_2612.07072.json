@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动态面部表情识别",
-  "core": "RACR框架，用于生成可靠的软标签",
+  "task": "动态表情识别中的软标签修正",
+  "core": "RACR 使用 MLLM 生成初始情感分布，再通过两个独立的 MLLM 批判者从正确性与分布质量两个角度评估标注风险，根据风险值优先选择需人工复核的样本进行修订",
   "gain": "",
   "kind": "新方法"
  },
@@ -83,35 +83,47 @@
  },
  "aid": "2612.07072",
  "story": {
-  "task": "动态面部表情识别",
-  "what": "RACR框架，用于生成可靠的软标签",
-  "claim": "作者认为软标签能更准确地捕捉面部表情的不确定性",
-  "prior": "传统上使用硬标签，硬标签无法捕捉面部表情的模糊性",
-  "gap": "软标签需要人工标注，成本高；自动标注可能降低标签的可靠性",
+  "task": "动态表情识别中的软标签修正",
+  "what": "RACR 使用 MLLM 生成初始情感分布，再通过两个独立的 MLLM 批判者从正确性与分布质量两个角度评估标注风险，根据风险值优先选择需人工复核的样本进行修订",
+  "claim": "作者认为标注可靠性的真实瓶颈在于硬标签的错误而非软标签的分布失真，硬标签错误更能有效指导软标签的修正",
+  "prior": "前人使用 MLLM 自动生成软标签，或直接采用硬标签进行训练，缺乏对标注风险的系统性评估和人工干预机制",
+  "gap": "自动标注易受错误硬标签影响，导致软标签失真；前人未建立风险评估机制来识别并优先处理高风险样本，浪费人工标注资源",
   "kind": "新方法",
-  "hook": "利用有限的人力资源提高软标签的可靠性",
+  "hook": "硬标签错误比分布失真更关键",
   "how": [
    {
     "h": "生成初始分布",
-    "d": "使用MLLM生成初始情感分布"
+    "d": "利用 MLLM 对视频序列进行语义理解，输出每个样本的情感概率分布作为初始软标签"
    },
    {
-    "h": "风险评估",
-    "d": "两个独立的MLLM批评者评估标注风险"
+    "h": "评估硬标签风险",
+    "d": "一个 MLLM 批判者检查硬标签是否与情感分布一致，若存在明显矛盾则判定为高风险"
    },
    {
-    "h": "人工审查",
-    "d": "根据风险估计优先审查潜在不准确样本"
+    "h": "评估分布质量风险",
+    "d": "另一个 MLLM 批判者评估软标签分布的合理性，如是否过于集中或缺乏多样性，判断其分布质量风险"
+   },
+   {
+    "h": "优先人工复核",
+    "d": "综合两个风险评分，将风险最高的样本标记为需人工复核，以有限人力聚焦于最可能出错的案例"
    }
   ],
   "proof": [
    {
     "h": "DFEW",
-    "d": "单批评者策略优于多批评者策略，硬标签风险更有效"
+    "d": "硬标签风险在识别错误标注上的准确率高于分布风险，表明硬标签错误更直接关联软标签失真"
+   },
+   {
+    "h": "FERV39K",
+    "d": "多批判者策略比单批判者更有效识别高风险样本，提升人工复核的精准性"
+   },
+   {
+    "h": "MAFW",
+    "d": "基于硬标签风险的修正策略在最终软标签一致性上优于基于分布质量的风险策略"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Dynamic Facial Expression Recognition (DFER) aims to recognize human emotions from facial video sequences by capturing both spatial appearance and temporal expression dynamics. As an important component of affective computing, DFER has broad applications in human-computer interaction, intelligent education, healthcare, and behavioral analysis. Compared with static facial expression recognition, DFER requires models to capture subtle facial movements and their temporal evolution, making it particularly challenging in unconstrained environments. Factors such as illumination variations, head pose changes, occlusions, and individual differences further complicate emotion recognition. Moreover, facial expressions are often ambiguous, subtle, or mixed, making it difficult to assign a single categorical label to each video. Consequently, the reliability of annotations has become an important factor affecting the development of robust DFER systems.",

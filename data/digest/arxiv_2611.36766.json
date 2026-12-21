@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适应",
-  "core": "新的测试时间强化学习方法，通过结合答案的频率和一个学习的判别器来改进视觉识别性能",
-  "gain": "在六个分布转移上，与未适应的模型相比，开放性识别准确率降低了5个分布转移，平均提高了17.4点",
-  "kind": "分析研究"
+  "task": "开放问答视觉识别",
+  "core": "基于预训练视觉判官的测试时强化学习方法，将答案频率与判官评分结合，替代多数投票奖励机制，提升模型在开放问答场景下的识别准确率",
+  "gain": "在ImageNet-R上，Qwen模型准确率从41.6%提升至58.6%，说明判官引导的奖励显著优于多数投票",
+  "kind": "新方法"
  },
  "about": {
   "en": "Test-time reinforcement learning (RL) adapts a vision-language model (VLM) to a new distribution using only unlabeled questions, typically by rewarding the answer that most of the model’s samples agree on."
@@ -66,35 +66,47 @@
  },
  "aid": "2611.36766",
  "story": {
-  "task": "视觉语言模型适应",
-  "what": "新的测试时间强化学习方法，通过结合答案的频率和一个学习的判别器来改进视觉识别性能",
-  "claim": "作者认为测试时间强化学习中的多数投票奖励方法会导致错误答案被强化",
-  "prior": "多数投票奖励方法，即根据模型样本中多数答案来奖励答案",
-  "gap": "多数投票奖励方法在开放性问题上会导致正确答案被错误答案击败，从而降低模型性能",
-  "kind": "分析研究",
-  "hook": "判别器比多数投票更可靠地奖励测试时间强化学习",
+  "task": "开放问答视觉识别",
+  "what": "基于预训练视觉判官的测试时强化学习方法，将答案频率与判官评分结合，替代多数投票奖励机制，提升模型在开放问答场景下的识别准确率",
+  "claim": "作者认为，模型自身采样答案的多数一致性无法可靠反映正确性，因为高频错误可能被强化而正确答案被抑制",
+  "prior": "前人使用多数投票或采样频率作为奖励，例如TTRV在多选题中有效，但对开放问答场景下错误答案的强化问题未被解决",
+  "gap": "多数投票奖励在开放问答中会放大错误答案的频率，导致正确答案被压制；现有方法未引入外部判别能力来验证答案的正确性",
+  "kind": "新方法",
+  "hook": "判官比投票更懂正确答案",
   "how": [
    {
-    "h": "判别器训练",
-    "d": "使用一个冻结的视觉语言模型的LoRA适配器来检查每个候选答案与图像和问题的匹配度"
+    "h": "生成候选答案",
+    "d": "给定图像和问题，使用预训练VLM生成多个候选回答，作为后续评估的输入"
    },
    {
-    "h": "奖励计算",
-    "d": "将答案的频率与判别器的评分结合起来，作为奖励"
+    "h": "构建判官模型",
+    "d": "在源数据上训练一个LoRA适配器作为视觉判官，用于评估每个候选答案是否符合图像与问题的语义一致性"
    },
    {
-    "h": "模型更新",
-    "d": "根据奖励更新模型"
+    "h": "构造复合奖励",
+    "d": "对每个候选答案，将其采样频率与判官评分相乘，作为最终的强化学习奖励信号，替代单纯多数投票"
+   },
+   {
+    "h": "执行强化更新",
+    "d": "使用GRPO算法，根据复合奖励信号更新模型参数，使模型在测试时更倾向于生成正确答案"
    }
   ],
   "proof": [
    {
-    "h": "Qwen2.5-VL-7B",
-    "d": "在六个分布转移上，与未适应的模型相比，开放性识别准确率降低了5个分布转移，平均提高了17.4点"
+    "h": "ImageNet-R",
+    "d": "在ImageNet-R上，Qwen模型准确率从41.6%提升至58.6%，说明判官引导的奖励显著优于多数投票"
+   },
+   {
+    "h": "ChartQA",
+    "d": "在ChartQA上，Qwen准确率提升15.9点，达到85.9%，表明判官机制有效抑制了错误答案的传播"
+   },
+   {
+    "h": "VizWiz",
+    "d": "在未见过的VizWiz基准上，Qwen准确率提升2.9点，证明判官奖励具有泛化能力，无需在目标数据上训练"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) are trained once and then used on data their developers never saw: sketches and paintings instead of photos, book covers and scientific plots instead of natural scenes, blurry photos taken by blind users. Labels for such data are rarely available, but unlabeled questions are: a deployed model sees them every day. Test-time reinforcement learning (RL) uses them to adapt the model. For each unlabeled question, the model samples several answers, a reward scores them, and the model is updated with GRPO toward the high-reward answers. Without labels, the standard reward is consensus: TTRL rewards answers that match the majority of the samples, and TTRV rewards each answer by how often it was sampled. TTRV reports substantial gains on object recognition, evaluated as multiple choice, where the model selects one of four supplied labels. The success of such adaptation depends on whether agreement among the model’s own answers provides a reliable reward.",

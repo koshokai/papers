@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "RAMP框架，用于系统性评估多模态大语言模型",
-  "gain": "在500个POPE问题上，类型读取比裸读取降低了20.2个百分点",
+  "task": "多模态评估中的读出协议分析",
+  "core": "RAMP 框架通过对比直接是/否token logits、表面形式分数和类型化A/B接口，在固定模型检查点下分析视觉问题响应的读出协议差异，揭示不同读出方式对个体问题正确性的影响",
+  "gain": "SmolVLM-256M在类型化接口下准确率下降20.2个百分点，TinyLLaVA-1.1B下降16.4个百分点",
   "kind": "分析研究"
  },
  "about": {
@@ -75,39 +75,47 @@
  },
  "aid": "2611.20653",
  "story": {
-  "task": "视觉问答",
-  "what": "RAMP框架，用于系统性评估多模态大语言模型",
-  "claim": "作者认为答案读取是多模态评估的重要组成部分",
-  "prior": "原始视觉问答基准引入了开放性问题和多选答案格式，后续基准扩展了评估范围",
-  "gap": "不同的读取配置可以报告几乎相同的准确性，但成功在不同示例上",
+  "task": "多模态评估中的读出协议分析",
+  "what": "RAMP 框架通过对比直接是/否token logits、表面形式分数和类型化A/B接口，在固定模型检查点下分析视觉问题响应的读出协议差异，揭示不同读出方式对个体问题正确性的影响",
+  "claim": "作者认为评估结果的差异并非源于模型能力变化，而是由答案读出协议的转换方式直接引发的个体决策变化所导致",
+  "prior": "前人通常采用将模型输出转为离散答案的统一协议进行评估，如直接使用表面形式的多选或是/否回答，忽略读出方式对具体判断的影响",
+  "gap": "前人评估中未区分不同读出协议对个体问题正确性的影响，导致看似一致的准确率掩盖了深层决策变化，且缺乏可复现的分析方法",
   "kind": "分析研究",
-  "hook": "答案读取影响多模态评估准确性",
+  "hook": "读出协议改，答案变",
   "how": [
    {
-    "h": "直接标记",
-    "d": "直接使用模型输出中的标记"
+    "h": "定义协议",
+    "d": "明确三种读出协议：直接是/否token logits、表面形式分数、类型化A/B选项，所有评估在相同模型检查点和视觉问题配对下进行"
    },
    {
-    "h": "表面得分",
-    "d": "使用模型输出中的表面得分"
+    "h": "控制变量",
+    "d": "保持模型检查点、视觉问题配对、数据成员身份一致，仅改变读出协议，确保比较的公平性与可复现性"
    },
    {
-    "h": "类型或反转",
-    "d": "使用类型或反转的选项"
+    "h": "记录决策",
+    "d": "对每个协议下的输出进行逐项记录，包括第一token决策和最终答案，用于后续的正确性转换分析"
+   },
+   {
+    "h": "分析变化",
+    "d": "统计每种协议下个体问题的正确性转变，识别正确变错误或错误变正确的案例，揭示协议转换带来的敏感性"
    }
   ],
   "proof": [
    {
     "h": "POPE",
-    "d": "在500个POPE问题上，类型读取比裸读取降低了20.2个百分点"
+    "d": "SmolVLM-256M在类型化接口下准确率下降20.2个百分点，TinyLLaVA-1.1B下降16.4个百分点，Qwen2.5-VL-3B上升1.8个百分点"
    },
    {
     "h": "ChartQA",
-    "d": "在79个ChartQA二元问题上，类型读取比裸读取增加了1.8个百分点"
+    "d": "在79个问题中，SmolVLM-500M的正确性发生反转，尽管整体准确率仅提升1.0点，表明协议变化可导致个体决策翻转"
+   },
+   {
+    "h": "独立回放",
+    "d": "独立离线回放能精确复现16,140个第一token决策，与原始记录完全一致，验证了读出协议变化的可复现性和稳定性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have become a common foundation for image-grounded dialogue and visual question answering. Visual instruction tuning equips language models with flexible image-conditioned response interfaces. The original visual question answering benchmark introduced open-ended and multiple-choice answer formats. Subsequent benchmarks have expanded evaluation toward compositional understanding, object hallucination, chart reasoning, and specialized multimodal knowledge.",

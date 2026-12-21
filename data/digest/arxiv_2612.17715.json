@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D object detection",
-  "core": "AnnoAnything3D 通过视觉语言模型验证、几何感知恢复和轨迹精炼，解决了零样本2D预测到3D标注的转换问题",
-  "gain": "51.0 mAP@0.25，比零样本Zoo3D高出14.7点",
-  "kind": "分析研究"
+  "task": "3D对象自动标注",
+  "core": "AnnoAnything3D利用视觉语言模型筛选2D预测结果，通过几何感知重建和轨迹平滑生成3D边界框，将零样本2D检测转化为可靠3D标注",
+  "gain": "在ScanNet上达到51.0 mAP@0.25，比零样本Zoo3D高14.7点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present AnnoAnything3D, a framework that addresses each failure at its source."
@@ -70,39 +70,47 @@
  },
  "aid": "2612.17715",
  "story": {
-  "task": "3D object detection",
-  "what": "AnnoAnything3D 通过视觉语言模型验证、几何感知恢复和轨迹精炼，解决了零样本2D预测到3D标注的转换问题",
-  "claim": "作者认为零样本2D预测可以可靠地转化为3D标注",
-  "prior": "现有方法依赖于人工标注的3D框，无法扩展到新类别和领域",
-  "gap": "零样本2D预测的标签不可靠，存在背景误检、细粒度混淆等问题，且3D化过程中引入几何噪声",
-  "kind": "分析研究",
-  "hook": "零样本2D预测到3D标注",
+  "task": "3D对象自动标注",
+  "what": "AnnoAnything3D利用视觉语言模型筛选2D预测结果，通过几何感知重建和轨迹平滑生成3D边界框，将零样本2D检测转化为可靠3D标注",
+  "claim": "作者认为零样本2D预测的语义错误和几何噪声是3D标注失效的根本原因，必须在升维前进行语义校验并结合几何信息修正",
+  "prior": "前人直接将2D检测结果升维到3D，如Zoo3D和AutoExpert，未对语义错误和几何噪声进行过滤或修正",
+  "gap": "零样本2D预测存在背景误检、细粒度混淆和几何噪声，导致升维后3D框出现错误归属和抖动，AnnoAnything3D通过校验和几何修复解决了这些问题",
+  "kind": "新方法",
+  "hook": "用2D视觉模型生成可靠3D标签",
   "how": [
    {
-    "h": "验证",
-    "d": "视觉语言模型保留、重新标记或拒绝低置信候选，保留高置信候选"
+    "h": "语义验证",
+    "d": "使用选择性视觉语言模型对2D预测进行可信度评估，保留高置信度预测，对低置信度候选进行重标或拒绝，防止背景误检和细粒度混淆进入3D标注"
    },
    {
-    "h": "恢复",
-    "d": "通过密度聚类去除背景点，从相邻帧中提取静态点，平滑化时间上的框"
+    "h": "几何去噪",
+    "d": "通过点云密度聚类去除背景点，利用邻帧静态点补充部分可见物体的点云，提升点云完整性和空间一致性"
    },
    {
-    "h": "融合",
-    "d": "将每个对象的框在时间上融合和平滑"
+    "h": "轨迹平滑",
+    "d": "对每个物体的连续帧边界框进行融合与平滑，减少因单帧误检或遮挡导致的框抖动，增强时间一致性"
+   },
+   {
+    "h": "姿态估计",
+    "d": "基于视觉预测的偏航角作为先验，用于约束3D边界框的朝向拟合，即使仅一个表面可见也能推断出物体方向"
    }
   ],
   "proof": [
    {
     "h": "ScanNet",
-    "d": "51.0 mAP@0.25，比零样本Zoo3D高出14.7点"
+    "d": "在ScanNet上达到51.0 mAP@0.25，比零样本Zoo3D高14.7点，说明语义校验和几何修复显著提升细粒度类别检测能力"
    },
    {
     "h": "Waymo",
-    "d": "32.0 mAP，比最强基线高出3.7 mAP"
+    "d": "在Waymo上将最强基线的车辆3D AP从32.0提升至约64.0，表明轨迹平滑和几何去噪有效缓解了帧间抖动问题"
+   },
+   {
+    "h": "UAV",
+    "d": "在CARLA-Air合成UAV数据集上将3D AP从30.6提升至59.2，验证了方法在稀疏可见场景下的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "3D object detection provides the semantic and spatial understanding required by autonomous driving, indoor robotics, and aerial perception. Fully supervised methods have achieved substantial progress through human-annotated 3D bounding boxes, but extending this supervision across categories and domains remains costly. Self-supervised approaches exploit learning signals derived from observations or automatically generated targets, while semi-supervised methods combine labeled and unlabeled data to reduce annotation requirements. More recently, foundation models have enabled zero-shot transfer of broad visual knowledge, opening a path toward recognizing objects beyond task-specific training vocabularies. These advances motivate a central question: how can zero-shot 2D predictions become reliable 3D labels for any category in any domain, without any 3D annotation?",

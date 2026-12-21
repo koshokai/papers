@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "医疗推理",
-  "core": "新的数据选择策略DIQ，用于提高视觉语言模型在医疗领域的推理能力",
-  "gain": "使用1%的数据时，DIQ的AvgA从40.54提升到42.78，比LESS方法的1%数据提升了+2.24",
-  "kind": "分析研究"
+  "core": "Difficulty-Influence Quadrant (DIQ) 数据选择策略，通过联合评估样本的推理难度和优化影响力，优先选取高难度高影响的样本，使 VLM 在极少细调数据下实现高效医疗推理",
+  "gain": "DIQ 在 1% 和 10% 数据下分别将 AvgA 提升至 42.78 和 44.04，优于全数据训练",
+  "kind": "新方法"
  },
  "about": {
   "en": "Based on this observation, we propose a data selection strategy, Difficulty-Influence Quadrant (DIQ), which prioritizes samples in the ”high-difficulty-high-influence” quadrant to balance complex clinical reasoning with substantial gradient influence."
@@ -84,38 +84,46 @@
  "aid": "2508.01450",
  "story": {
   "task": "医疗推理",
-  "what": "新的数据选择策略DIQ，用于提高视觉语言模型在医疗领域的推理能力",
-  "claim": "作者认为DIQ能够通过选择具有高难度和高优化影响的样本，实现高效的医疗推理",
-  "prior": "现有方法依赖于未过滤的文本数据集，这些数据集包含冗余和低质量样本，导致计算成本高且性能不佳",
-  "gap": "前人数据选择方法仅考虑样本的难度，而忽视了样本的优化影响，导致选择的样本质量不高或过于复杂",
-  "kind": "分析研究",
-  "hook": "通过梯度影响选择医疗推理样本，实现高效训练",
+  "what": "Difficulty-Influence Quadrant (DIQ) 数据选择策略，通过联合评估样本的推理难度和优化影响力，优先选取高难度高影响的样本，使 VLM 在极少细调数据下实现高效医疗推理",
+  "claim": "作者认为，单纯依赖推理难度或优化梯度无法有效平衡临床推理复杂性与训练稳定性，真正关键的是同时考虑样本的内在复杂性和其对模型参数更新的驱动作用",
+  "prior": "前人通过难度阈值筛选或多轮验证去除简单样本，如 ReasonMed 使用多代理验证筛选 37 万条链式思维样本，但仅基于知识或推理复杂度进行一维筛选，忽略样本对训练过程的实际影响",
+  "gap": "前人方法要么选择过于简单的样本导致推理浅层化，要么选择过难或噪声样本导致训练不稳定，未考虑样本在训练中对参数更新的实际贡献，因而无法实现高效且高质量的医疗推理",
+  "kind": "新方法",
+  "hook": "高难高影响样本才是真关键",
   "how": [
    {
-    "h": "计算难度",
-    "d": "根据样本的推理复杂性计算难度分数"
+    "h": "计算难度得分",
+    "d": "基于模型无关的推理复杂度指标，量化每个样本在临床推理中的内在难度，涵盖知识密度与推理链长度等维度"
    },
    {
-    "h": "计算影响",
-    "d": "通过梯度内积计算影响分数"
+    "h": "计算影响得分",
+    "d": "利用梯度内积构建 Dot 指标，衡量样本在训练中对验证损失的潜在降低作用，反映其优化影响力"
    },
    {
-    "h": "数据分区",
-    "d": "将样本分为四个象限，优先选择高难度高影响象限的样本"
+    "h": "划分四象限",
+    "d": "将样本按难度和影响得分映射到二维空间，划分为四个象限，优先保留高难度且高影响的样本，确保数据集兼具复杂性和训练驱动力"
+   },
+   {
+    "h": "控制保留比例",
+    "d": "根据目标保留率 r 动态裁剪数据，确保最终数据集在规模上大幅缩减的同时，维持关键推理能力"
    }
   ],
   "proof": [
    {
-    "h": "Huato",
-    "d": "使用1%的数据时，DIQ的AvgA从40.54提升到42.78，比LESS方法的1%数据提升了+2.24"
+    "h": "Huatuo",
+    "d": "DIQ 在 1% 和 10% 数据下分别将 AvgA 提升至 42.78 和 44.04，优于全数据训练，说明在极小数据下仍能实现高质量推理"
    },
    {
     "h": "FineMed",
-    "d": "使用10%的数据时，DIQ的AvgS从38.57提升到41.46，比全数据训练提升了+15.62"
+    "d": "DIQ 在 1% 数据下将 AvgS 提升 15.62，从 42.52 到 58.14，显著超越全数据训练，证明其在数据稀缺时具备更强推理能力"
+   },
+   {
+    "h": "Huatuo",
+    "d": "DIQ 在 10% 数据下将 AvgS 提升 3.34，从 54.77 到 58.11，表明其在中等数据量下优于全数据训练，体现高效性与稳定性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Language Models (LLMs), which serve as the core reasoning engines for modern Vision-Language Models (VLMs), have achieved notable success in reasoning-intensive tasks such as mathematics and programming. Inspired by this progress, the medical community is exploring these foundation models for high-stakes scenarios such as clinical diagnosis and treatment planning, and the prospect of language backbones that emulates clinician cognitive processes is transforming the landscape of healthcare services, especially in multimodal applications. However, current models still face significant challenges in synthesizing incomplete and ambiguous clinical information (often derived from complex visual findings) into reliable decisions.",

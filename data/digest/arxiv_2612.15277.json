@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操纵",
-  "core": "Steer-S1结合视觉语言模型和世界动作模型，通过外部视觉语言模型指导机器人执行精确动作",
-  "gain": "在RoboDojo上，使用外部视觉语言模型指导Steer-S1，任务成功率达到34.24%",
+  "task": "机器人操作控制",
+  "core": "Steer-S1通过可引导预训练学习独立操作能力，并能接收外部VLM指令进行动作生成，将任务指令转化为精确的机器人动作",
+  "gain": "在随机场景下，VLM引导使成功率从55.60%提升至69.40%，提升13.8个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -103,35 +103,47 @@
  },
  "aid": "2612.15277",
  "story": {
-  "task": "机器人操纵",
-  "what": "Steer-S1结合视觉语言模型和世界动作模型，通过外部视觉语言模型指导机器人执行精确动作",
-  "claim": "作者认为，通过外部视觉语言模型指导，世界动作模型可以高效执行机器人操作并适应新任务",
-  "prior": "前人通常使用学习的动作先验来执行机器人操作，但难以泛化到新任务",
-  "gap": "前人的方法在新任务上表现不佳，Steer-S1通过外部视觉语言模型指导，解决了这一问题",
+  "task": "机器人操作控制",
+  "what": "Steer-S1通过可引导预训练学习独立操作能力，并能接收外部VLM指令进行动作生成，将任务指令转化为精确的机器人动作",
+  "claim": "作者认为机器人操作中高效执行与任务理解的矛盾并非源于模型能力不足，而是缺乏对指导信号与动作执行之间动态关联的建模",
+  "prior": "前人使用世界动作模型（WAMs）或视觉语言动作模型（VLAs）通过学习动作先验实现高效控制，但难以在新任务中泛化；直接使用VLM进行控制则动作精度低、延迟高、成本昂贵",
+  "gap": "传统WAM预训练缺乏对任务指令与动作执行路径的对齐，导致在新任务中无法有效利用VLM的推理能力，而直接VLM控制又牺牲了执行效率",
   "kind": "新方法",
-  "hook": "",
+  "hook": "用VLM指导，效率提升22倍",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用6500小时的SteerData进行大规模预训练，将机器人演示与子任务指令、目标框和2D末端执行器轨迹对齐"
+    "h": "构建SteerData",
+    "d": "构建包含6500小时机器人演示的SteerData数据集，对齐子任务指令、目标框和2D末端执行器轨迹，实现指令与动作的语义与空间对齐"
    },
    {
-    "h": "引导进展建模",
-    "d": "引入引导进展建模（GPM），预测行动和未来视觉状态，捕捉场景动态和引导目标的进展"
+    "h": "引入GPM模块",
+    "d": "通过联合预测动作和未来视觉状态，建模场景动态变化，使模型能感知并跟踪指导目标的进展过程"
    },
    {
-    "h": "指导掩码",
-    "d": "通过指导掩码进行大规模预训练，增强模型的鲁棒性"
+    "h": "实施指导掩码预训练",
+    "d": "在预训练中对部分指导信息进行掩码，迫使模型从机器人演示中学习如何根据外部指令生成动作，增强泛化能力"
+   },
+   {
+    "h": "增强空间引导",
+    "d": "训练后期引入空间引导信息，提升模型在复杂场景下的鲁棒性与对目标位置的感知精度"
    }
   ],
   "proof": [
    {
+    "h": "RoboTwin 2.0",
+    "d": "在随机场景下，VLM引导使成功率从55.60%提升至69.40%，提升13.8个百分点，说明指导显著增强在分布外场景下的泛化能力"
+   },
+   {
     "h": "RoboDojo",
-    "d": "在RoboDojo上，使用外部视觉语言模型指导Steer-S1，任务成功率达到34.24%，比直接视觉语言模型控制方法高34.24%"
+    "d": "在RoboDojo上，使用VLM引导时，Steer-S1的成功率优于直接VLM控制，且VLM token消耗减少96%以上，运行时间降低22倍"
+   },
+   {
+    "h": "Table 3",
+    "d": "在清洁与扰动场景中，仅使用任务指令时，Steer-S1在所有任务上均优于基线模型，表明其具备更强的鲁棒性和任务适应性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "General-purpose vision-language models (VLMs) and embodied models offer complementary capabilities for robot control. Frontier VLMs can interpret complex instructions and plan across diverse tasks, but using them for direct control suffers from limited action precision, high latency, and API cost. Embodied models, including world-action models (WAMs) and vision-language-action models (VLAs), learn action priors from robot data that enable fine-grained control, yet their ability to generalize to unfamiliar settings remains limited. How can we pretrain a world-action model that manipulates efficiently on its own and can use VLM guidance when a task calls for broader understanding or reasoning?"

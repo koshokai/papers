@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "机器人异常检测",
-  "core": "RC-NF模型，用于实时监测机器人异常行为",
-  "gain": "在三种不同类型的机器人异常上，RC-NF在AUC和AP上均优于前人方法，平均提升约8%和10.0%",
-  "kind": "分析研究"
+  "core": "RC-NF模型通过条件归一化流建模机器人状态与物体轨迹的联合分布，仅需正样本训练，在推理时基于概率密度计算异常分数",
+  "gain": "在所有异常类型上，RC-NF平均比现有方法提升8% AUC和10.0% AP，显著优于VLM基线在空间错位上的表现",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this issue, we propose Robot-Conditioned Normalizing Flow (RC-NF), a real-time monitoring model for robotic anomaly detection and intervention that ensures the robot’s state and the object’s motion trajectory align with the task."
@@ -71,34 +71,42 @@
  "aid": "2603.11106",
  "story": {
   "task": "机器人异常检测",
-  "what": "RC-NF模型，用于实时监测机器人异常行为",
-  "claim": "作者认为RC-NF模型能有效监测机器人在动态环境中的异常行为",
-  "prior": "前人通常通过手动定义预条件或枚举异常情况来检测机器人异常",
-  "gap": "前人方法在动态环境中表现不佳，RC-NF通过条件正则化流解决了这一问题",
-  "kind": "分析研究",
-  "hook": "实时监测机器人动态环境中的异常行为",
+  "what": "RC-NF模型通过条件归一化流建模机器人状态与物体轨迹的联合分布，仅需正样本训练，在推理时基于概率密度计算异常分数",
+  "claim": "作者认为真实世界中机器人任务的异常本质是状态与物体运动轨迹分布的偏离，而非特定行为模式的出现",
+  "prior": "前人将故障检测建模为机器人状态分类问题，依赖手动定义的异常条件或穷举异常场景，难以应对复杂多变的操纵场景",
+  "gap": "传统方法因依赖预设条件或多步推理导致泛化能力差、响应延迟高，无法有效捕捉动态环境中状态与轨迹的分布偏离",
+  "kind": "新方法",
+  "hook": "异常是分布偏离，不是行为模式",
   "how": [
    {
-    "h": "初始化",
-    "d": "训练仅使用成功演示数据，不使用标注数据"
+    "h": "建模联合分布",
+    "d": "使用归一化流建立机器人状态与物体运动轨迹的联合分布与简单分布之间的可逆映射，实现复杂分布的概率密度估计"
    },
    {
-    "h": "计算概率密度",
-    "d": "在推理时，通过概率密度函数计算异常得分"
+    "h": "注入任务感知条件",
+    "d": "引入RCPQNet中的仿射耦合层，将任务感知的机器人状态作为条件输入到归一化流中，使模型学习任务相关的正常行为模式"
    },
    {
-    "h": "实时监测",
-    "d": "实时监控机器人状态和物体轨迹的联合分布是否与正常任务执行一致"
+    "h": "计算异常分数",
+    "d": "在推理阶段，通过计算当前状态与轨迹在归一化流中概率密度的值，得到异常得分，密度越低表示越偏离正常行为"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-Anomaly-10",
-    "d": "在三种不同类型的机器人异常上，RC-NF在AUC和AP上均优于前人方法，平均提升约8%和10.0%"
+    "d": "在所有异常类型上，RC-NF平均比现有方法提升8% AUC和10.0% AP，显著优于VLM基线在空间错位上的表现"
+   },
+   {
+    "h": "Gripper Open",
+    "d": "VLM在该任务上表现良好，AUC和AP均高于0.7，说明其对简单动作异常敏感，但对复杂空间对齐不鲁棒"
+   },
+   {
+    "h": "Spatial Misalignment",
+    "d": "VLM在该场景下AUC降至0.5，AP降至0.4，表明其难以将视觉语义与空间推理对齐，凸显RC-NF在分布建模上的优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "With the development of Vision-Language Models (VLM), Vision-Language-Action (VLA) models are capable of performing an increasing variety of manipulation tasks from natural-language prompts. These VLA models are typically trained through imitation learning on expert demonstration data, and map high-level task prompts to low-level control actions. However, despite their impressive performance, VLA models often struggle when deployed in dynamic real-world environments, where Out-of-Distribution (OOD) scenarios occur frequently and can significantly degrade performance. As a result, VLA models require an accurate runtime monitoring system to determine whether the robot’s execution remains consistent with the intended task in OOD situations.",

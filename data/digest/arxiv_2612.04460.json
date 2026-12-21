@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶场景约束验证",
-  "core": "ConVeRT 结合视觉语言模型和强化学习的驾驶策略优化方法",
-  "gain": "在CARLA环境中，强化学习模型在雨天和夜间的表现优于未使用约束的模型，平均驾驶速度提高了约10%",
-  "kind": "分析研究"
+  "task": "天气感知驾驶策略微调",
+  "core": "ConVeRT方法利用冻结的VLM从nuScenes帧中提取场景依赖的驾驶约束，经规则验证器筛选后，用于指导RL规划器在CARLA中微调，仅规划器在部署时运行",
+  "gain": "在Town05场景中，受VLM约束的规划器在测试阶段红灯违规率降至38%，低于未约束组",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-language models (VLMs) can reason about driving scenes but are too slow for a control loop, while reinforcement learning (RL) planners run in real time with safety thresholds set by hand."
@@ -82,39 +82,43 @@
  },
  "aid": "2612.04460",
  "story": {
-  "task": "驾驶场景约束验证",
-  "what": "ConVeRT 结合视觉语言模型和强化学习的驾驶策略优化方法",
-  "claim": "作者认为视觉语言模型可以提出场景相关的驾驶约束，强化学习可以优化这些约束下的驾驶策略",
-  "prior": "传统方法依赖于手动设定的安全阈值和规则",
-  "gap": "现有方法缺乏对场景和天气变化的适应性，导致在复杂环境下的驾驶性能不佳",
-  "kind": "分析研究",
-  "hook": "视觉语言模型和强化学习结合，实现天气和场景适应的驾驶策略优化",
+  "task": "天气感知驾驶策略微调",
+  "what": "ConVeRT方法利用冻结的VLM从nuScenes帧中提取场景依赖的驾驶约束，经规则验证器筛选后，用于指导RL规划器在CARLA中微调，仅规划器在部署时运行",
+  "claim": "作者认为驾驶安全的设定应基于场景和天气动态变化，而非固定的手工设计阈值",
+  "prior": "前人使用Roach、Think2Drive和CaRL等RL规划器，通过固定的手工设定奖励项和惩罚阈值来保证安全，这些阈值在不同天气和场景下保持不变",
+  "gap": "手工设定的安全阈值缺乏对天气和场景变化的响应能力，导致在雨天或夜间等复杂条件下安全性能下降，ConVeRT通过VLM动态生成约束解决了这一问题",
+  "kind": "新方法",
+  "hook": "VLM动态设限，安全随场景变",
   "how": [
    {
-    "h": "offline",
-    "d": "视觉语言模型提出场景相关的约束，并设置阈值；规则验证器筛选这些约束，剔除不符合安全标准的约束"
+    "h": "VLM提案",
+    "d": "冻结的VLM读取nuScenes帧，从预定义的六类约束（速度、碰撞时间、车头间距等）中选择适用约束并设置阈值"
    },
    {
-    "h": "fine-tuning",
-    "d": "强化学习模型在CARLA环境中进行训练，使用从视觉语言模型中提取的约束作为成本，通过PPO-Lagrangian方法进行优化"
+    "h": "规则验证",
+    "d": "规则验证器检查提案是否低于安全底线、缺少必要约束、在雨夜比晴天更宽松，或违反简化的一秒检查，不合格提案被剔除"
    },
    {
-    "h": "deployment",
-    "d": "在部署时，仅使用优化后的强化学习模型进行驾驶决策，视觉语言模型和规则验证器不再参与"
+    "h": "约束微调",
+    "d": "在CARLA中，每一步训练时检索最接近当前场景的通过验证的约束，将其转化为PPO-Lagrangian中的成本项，用于指导规划器学习"
    }
   ],
   "proof": [
    {
-    "h": "CARLA",
-    "d": "在CARLA环境中，强化学习模型在雨天和夜间的表现优于未使用约束的模型，平均驾驶速度提高了约10%"
+    "h": "Town05",
+    "d": "在Town05场景中，受VLM约束的规划器在测试阶段红灯违规率降至38%，低于未约束组，且碰撞率更低（0.15 vs 0.29 每公里）"
    },
    {
-    "h": "nuScenes",
-    "d": "验证器在筛选约束时，能够有效剔除不符合安全标准的约束，提高了模型的安全性"
+    "h": "多场景对比",
+    "d": "在所有天气条件下，VLM约束组的碰撞率显著低于手工规则组，且在低阈值下驾驶速度更慢但安全性更高"
+   },
+   {
+    "h": "天气输入控制",
+    "d": "当所有组都加入天气输入到策略网络中时，VLM优势消失，说明其效果并非来自VLM判断本身，而是来自动态约束的场景适应性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) can describe driving scenes, point out hazards and suggest appropriate behavior, but they are large and slow. DriveVLM pairs its VLM with a conventional planner because the VLM has limited spatial reasoning and high computational cost. Even when a VLM guides a controller, it runs asynchronously and at a lower rate than the control loop, so its guidance can lag behind changes in the scene. RL planners make the opposite trade-off. They are fast but have no language-based reasoning about the scene. Roach, Think2Drive and CaRL run a far smaller network at every step and are among the strongest planners in the CARLA simulator. What they treat as safe, however, is set by hand through reward terms and fixed penalty thresholds, and these choices stay the same in every scene and weather. Safe RL for driving has also often relied on hand-designed rules and costs.",

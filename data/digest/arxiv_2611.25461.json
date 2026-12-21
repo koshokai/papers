@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "长时机器人操作",
-  "core": "ActMem 解决了记忆和感知在机器人操作中的分离问题，使模型既能推理当前子任务，又能保持推理过程中形成的记忆链",
-  "gain": "ActMem 在 MIKASA-Robo 上的平均成功率为 73.8%",
-  "kind": "分析研究"
+  "task": "长时程机器人操作",
+  "core": "ActMem 从时间戳交互历史中推断当前子任务，将推理出的隐状态作为潜记忆链式思维（Latent Memory CoT）来条件化动作专家，同时通过感知注意力直接关注当前视图",
+  "gain": "任务成功率71.1%，完成率80.8%，比SimpleMemVLA高7.5和8.7个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-Language-Action (VLA) models have shown promising results in real-world long-horizon manipulation, where memory plays a crucial role."
@@ -78,35 +78,47 @@
  },
  "aid": "2611.25461",
  "story": {
-  "task": "长时机器人操作",
-  "what": "ActMem 解决了记忆和感知在机器人操作中的分离问题，使模型既能推理当前子任务，又能保持推理过程中形成的记忆链",
-  "claim": "作者认为ActMem 通过分离记忆推理和感知，实现了更有效的机器人操作",
-  "prior": "现有记忆增强的 VLA 模型要么不考虑过去观察的含义，要么在共享上下文中推理整个历史，导致当前感知被挤出",
-  "gap": "前人方法要么将当前视图保持不变，要么在共享上下文中存储过去观察，导致当前感知与历史信息竞争",
-  "kind": "分析研究",
-  "hook": "分离记忆推理与感知，实现更有效的机器人操作",
+  "task": "长时程机器人操作",
+  "what": "ActMem 从时间戳交互历史中推断当前子任务，将推理出的隐状态作为潜记忆链式思维（Latent Memory CoT）来条件化动作专家，同时通过感知注意力直接关注当前视图",
+  "claim": "作者认为记忆推理应关注历史事件的隐含含义而非原始观测，感知决策应独立于记忆推理过程",
+  "prior": "MemoryVLA、MEM、MemER 等方法存储过去观测但由动作模块自行推断含义；SimpleMemVLA 等方法在共享上下文中同时处理历史与当前视图，导致感知细节被历史信息淹没",
+  "gap": "前人要么仅存储观测而不推理其含义，要么在共享上下文中让历史信息挤占当前感知细节，无法实现记忆推理与感知决策的解耦",
+  "kind": "新方法",
+  "hook": "记忆推理不看画面，只看关系",
   "how": [
    {
-    "h": "推理当前子任务",
-    "d": "基于时间戳的历史，模型推理当前子任务，保持推理过程中形成的记忆链"
+    "h": "子任务推理",
+    "d": "基于时间戳交互历史，利用预训练视觉语言模型推断当前子任务，其隐状态被保留为潜记忆链式思维（Latent Memory CoT）"
    },
    {
-    "h": "保持记忆链",
-    "d": "记忆链作为条件，指导动作专家，保持推理过程中形成的记忆链"
+    "h": "记忆条件化",
+    "d": "将潜记忆链式思维作为条件输入传递给动作专家，用于指导基于历史推断的决策"
    },
    {
     "h": "感知注意力",
-    "d": "感知注意力让专家直接关注当前视图，保持推理过程中形成的记忆链"
+    "d": "动作专家在生成动作时直接关注当前视觉输入，确保动作与当前环境感知对齐"
+   },
+   {
+    "h": "高效推理",
+    "d": "通过复用连续决策中的中间计算，实现长历史下的快速推理而不改变输出"
    }
   ],
   "proof": [
    {
+    "h": "RoboMemArena",
+    "d": "任务成功率71.1%，完成率80.8%，比SimpleMemVLA高7.5和8.7个百分点，尤其在遮挡和序列任务中提升显著"
+   },
+   {
     "h": "MIKASA-Robo",
-    "d": "ActMem 在 MIKASA-Robo 上的平均成功率为 73.8%，比 SimpleMemVLA 高 2.4 个百分点"
+    "d": "平均成功率73.8%，在拦截和记住颜色任务中分别达到85%和67%，优于基线方法"
+   },
+   {
+    "h": "exogenous/endogenous",
+    "d": "在外部、内部及无痕迹记忆任务中平均成功率达68.8%，比最强记忆增强VLA高10个百分点"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have become a leading approach to generalist robot manipulation and have begun to tackle long-horizon tasks in the real world. Most of them, however, process each frame in isolation, treating the current observation as the full state of the task. This assumption breaks once the scene no longer bears a trace of what has happened: after a block is hidden under a cup, that cup looks like any other, yet the correct action has changed. Which subgoals are complete, or where an occluded object lies, cannot be read from the current frame.",

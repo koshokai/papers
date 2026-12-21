@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型测试时间适应",
-  "core": "R2-VLA框架，通过不确定性预测指导自主行动和请求专家帮助，满足用户指定的任务成功率要求",
-  "gain": "在所有背板-任务套件组合中，R2-VLA均优于对应的RICL基线，平均任务成功率提高9.2-11.2个百分点",
+  "task": "测试时适应",
+  "core": "R2-VLA 基于检索到的专家演示学习行动不确定性，决定自主执行或请求专家帮助，将任务成功率与用户指定的风险要求对齐",
+  "gain": "在 pi_0-FAST 设置中，R2-VLA 达成 78.9% 成功率，虽略低于 80.0% 目标",
   "kind": "新方法"
  },
  "about": {
@@ -83,35 +83,43 @@
  },
  "aid": "2611.26438",
  "story": {
-  "task": "视觉语言动作模型测试时间适应",
-  "what": "R2-VLA框架，通过不确定性预测指导自主行动和请求专家帮助，满足用户指定的任务成功率要求",
-  "claim": "作者认为通过风险控制实现可靠测试时间适应",
-  "prior": "依赖视觉相似性选择相关演示",
-  "gap": "即使相关演示行为上相关，VLA也可能无法成功完成任务，R2-VLA解决了这一问题",
+  "task": "测试时适应",
+  "what": "R2-VLA 基于检索到的专家演示学习行动不确定性，决定自主执行或请求专家帮助，将任务成功率与用户指定的风险要求对齐",
+  "claim": "作者认为任务成功的关键不在于检索到多少相关演示，而在于是否在不确定性高时主动请求专家干预以保障成功率",
+  "prior": "RICL 依赖视觉相似性检索专家演示，将当前观测与缓冲区中的历史观测匹配，作为上下文输入",
+  "gap": "前人仅依赖视觉相似性选择演示，忽略了行为不确定性，导致即使演示相关，任务仍可能失败；R2-VLA 通过不确定性预测解决了这一可靠性问题",
   "kind": "新方法",
-  "hook": "通过风险控制实现可靠测试时间适应",
+  "hook": "不确定性驱动决策，而非相似性检索",
   "how": [
    {
-    "h": "不确定性预测",
-    "d": "学习不确定性预测模型，估计基于检索演示的预测动作的不确定性"
+    "h": "构建不确定性预测器",
+    "d": "学习一个预测器，估计给定检索演示下 VLA 预测动作的不确定性，用于判断是否需要请求专家帮助"
    },
    {
-    "h": "阈值校准",
-    "d": "根据任务结果校准不确定性阈值，以满足用户指定的任务失败风险要求"
+    "h": "校准风险阈值",
+    "d": "根据实际任务结果动态调整不确定性阈值，确保在用户指定的风险水平下达成任务成功率目标"
    },
    {
-    "h": "持续适应",
-    "d": "持续整合专家修正，改进未来适应，同时保持任务级别的风险保证"
+    "h": "持续集成专家修正",
+    "d": "将专家对错误动作的修正持续加入检索记忆，提升未来适应性能，同时保持任务失败风险的约束"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-Object",
-    "d": "在所有背板-任务套件组合中，R2-VLA均优于对应的RICL基线，平均任务成功率提高9.2-11.2个百分点"
+    "d": "在 pi_0-FAST 设置中，R2-VLA 达成 78.9% 成功率，虽略低于 80.0% 目标，但整体上实现了任务成功率提升，且在多数场景达到目标"
+   },
+   {
+    "h": "LIBERO-Action",
+    "d": "在多个任务组合中，R2-VLA 任务成功率比 RICL 基线提升 9.2--11.2 个百分点，且在 11/12 场景中达到用户设定的成功率目标"
+   },
+   {
+    "h": "LIBERO-Interaction",
+    "d": "在相同专家请求预算下，R2-VLA 以更少的专家请求实现了更高的任务成功率，说明其不确定性控制机制更高效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in vision-language-action (VLA) models have enabled a single policy to perform a broad range of robotic manipulation tasks, highlighting their potential as general-purpose robotic control policies. However, even strong pre-trained VLAs often require substantial fine-tuning or retraining to maintain reliable performance under distribution shifts, such as new environments, unseen objects, or novel task instructions, limiting their ability to rapidly adapt at deployment time. In contrast, Large Language Models (LLMs) can adapt to new tasks at inference time through in-context learning (ICL): given only a small number of input-output demonstrations as context, an LLM can adjust its behavior without updating its model parameters. Inspired by this paradigm, recent work such as RICL introduces in-context adaptation to pre-trained VLAs. Specifically, RICL maintains a compact retrieval buffer of expert demonstrations and, at each decision step, retrieves demonstrations relevant to the current observation as additional context for the VLA policy, enabling effective adaptation to previously unseen deployment conditions without parameter updates.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "部分定位",
-  "core": "新的部分定位基准和训练自由的方法，要求模型不仅定位可视化的部分，还要在部分不可视时进行拒绝",
-  "gain": "SAMTok的正点预测准确率提高10.25个百分点，PU拒绝准确率提高5.88个百分点",
+  "task": "部分定位与拒绝",
+  "core": "PAGER方法基于注意力对应关系进行点定位，并结合LVLM的Yes/No对数边际与候选级别的视觉证据，实现对可视觉定位部分的精准定位或明确拒绝",
+  "gain": "在PartCan-Matched上，PAGER相比POP+Margin Gate正向定位准确率提升10.25个百分点",
   "kind": "基准评测"
  },
  "about": {
@@ -74,35 +74,39 @@
  },
  "aid": "2612.16058",
  "story": {
-  "task": "部分定位",
-  "what": "新的部分定位基准和训练自由的方法，要求模型不仅定位可视化的部分，还要在部分不可视时进行拒绝",
-  "claim": "作者认为部分定位和拒绝是独立且重要的任务，不应混为一谈",
-  "prior": "现有部分定位基准主要评估可定位部分，忽略了部分不可视的情况",
-  "gap": "部分不可视时，现有方法无法准确拒绝，导致部分定位和拒绝之间存在显著差距",
+  "task": "部分定位与拒绝",
+  "what": "PAGER方法基于注意力对应关系进行点定位，并结合LVLM的Yes/No对数边际与候选级别的视觉证据，实现对可视觉定位部分的精准定位或明确拒绝",
+  "claim": "作者认为真正困难的不是物体是否存在，而是当物体存在时其特定部分是否可被视觉定位，且这种判断需要显式建模",
+  "prior": "现有方法多在物体可见时强制输出定位点，如POP方法始终预测位置；拒绝感知方法则聚焦于物体级接地，未联合实现精确部分定位与可接地性感知",
+  "gap": "前人方法忽视了部分级不可见情况的显式评估，导致无法区分物体缺失与部分不可见，且缺乏对可接地性进行建模的机制",
   "kind": "基准评测",
-  "hook": "区分对象不存在和部分不可视的拒绝",
+  "hook": "拒绝比定位更难",
   "how": [
    {
-    "h": "候选选择",
-    "d": "限制候选图像中只包含一个标注的查询对象实例，且父对象的边界框至少有32像素长边"
+    "h": "输入构建",
+    "d": "给定目标图像I_t、对象-部分查询q=(o,p)和带标注点p_s的支持图像I_s，PAGER接收查询与视觉上下文进行推理"
    },
    {
-    "h": "点预测",
-    "d": "PAGER允许在部分不可视时拒绝，预测目标点或None"
+    "h": "定位与拒绝决策",
+    "d": "利用注意力对应机制在支持图像中寻找与查询部分相关的候选点，结合LVLM的Yes/No对数边际与候选点的视觉一致性判断是否应输出点或拒绝"
    },
    {
-    "h": "证据结合",
-    "d": "结合候选图像中的视觉证据进行部分定位决策"
+    "h": "候选证据融合",
+    "d": "将候选点的视觉证据与模型的置信度联合评估，当视觉证据不足时触发拒绝机制，实现对部分不可见的敏感识别"
    }
   ],
   "proof": [
    {
     "h": "PartCan-Matched",
-    "d": "SAMTok的正点预测准确率提高10.25个百分点，PU拒绝准确率提高5.88个百分点"
+    "d": "在PartCan-Matched上，PAGER相比POP+Margin Gate正向定位准确率提升10.25个百分点，组合指定位与拒绝得分提升5.88个百分点"
+   },
+   {
+    "h": "PartCan-Matched",
+    "d": "SAMTok模型在该数据集上对部分不可见情况的拒绝率与物体缺失情况存在53.25个百分点的显著差距，说明模型难以区分真实不可见与物体缺失"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Fine-grained visual understanding often requires going beyond object recognition to accurately localize individual object parts. For instance, a robot grasping a mug by its handle must locate the handle rather than simply detect the mug. Part grounding addresses this need by identifying the spatial locations of object parts specified through natural language queries (Fig. 1).",

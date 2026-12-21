@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多轮视觉推理",
-  "core": "RegionReasoner，一种强化学习框架，用于多轮视觉推理",
-  "gain": "在RefCOCO+上，RegionReasoner-7B比VisionReasoner-7B高出5.9点",
-  "kind": "分析研究"
+  "task": "多轮区域接地视觉推理",
+  "core": "RegionReasoner通过多轮交互和显式引用区域框，将推理过程与视觉区域绑定，使每一步输出都基于前一轮的参考框，从而实现迭代中稳定的区域感知",
+  "gain": "在RefCOCO+上，RegionReasoner-7B比VisionReasoner-7B提升5.9个点",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this limitation, we introduce a new multi-round visual reasoning benchmark with training and test sets spanning both detection and segmentation tasks, enabling systematic evaluation under iterative reasoning scenarios."
@@ -65,39 +65,47 @@
  },
  "aid": "2602.03733",
  "story": {
-  "task": "多轮视觉推理",
-  "what": "RegionReasoner，一种强化学习框架，用于多轮视觉推理",
-  "claim": "作者认为多轮推理比单轮推理更有效，且需要明确引用之前的推理步骤",
-  "prior": "前人通常采用单一步骤或文本推理方法，缺乏迭代推理能力",
-  "gap": "前人方法在迭代推理中容易出现参考引用不明确和语义漂移的问题",
-  "kind": "分析研究",
-  "hook": "明确引用的多轮推理框架",
+  "task": "多轮区域接地视觉推理",
+  "what": "RegionReasoner通过多轮交互和显式引用区域框，将推理过程与视觉区域绑定，使每一步输出都基于前一轮的参考框，从而实现迭代中稳定的区域感知",
+  "claim": "作者认为真正的推理瓶颈在于缺乏对前一轮区域引用的显式约束，而非单纯依赖最终输出的准确性",
+  "prior": "VisionReasoner通过结构化标签和几何奖励实现单轮接地，SegLLM通过多轮对话式交互提升指称分割性能，但两者均未在推理链中强制引用区域",
+  "gap": "前人方法在多轮推理中缺乏对区域引用的显式要求，导致参考传播脆弱、错误累积严重，且推理轨迹与全局语义脱节",
+  "kind": "新方法",
+  "hook": "多轮推理靠引用区域，不是靠猜",
   "how": [
    {
-    "h": "初始化",
-    "d": "初始化对话记忆，包括先前定位的区域或文本上下文"
+    "h": "初始化记忆",
+    "d": "模型初始时接收图像和第一轮查询，生成初始预测结果，并将对应区域框作为记忆存储，用于后续轮次的参考"
    },
    {
-    "h": "推理",
-    "d": "根据对话记忆和当前查询生成推理输出，引用先前的参考框"
+    "h": "生成推理轨迹",
+    "d": "每轮根据历史记忆和当前查询生成预测输出，输出必须包含对前一轮区域框的显式引用，确保推理过程可追溯且与视觉区域对齐"
    },
    {
-    "h": "奖励",
-    "d": "结合语境一致性奖励和语义对齐奖励，确保推理步骤的语义一致性"
+    "h": "更新记忆与传播",
+    "d": "将当前预测的区域框加入记忆池，作为下一轮查询的参考输入，实现区域信息在多轮间的持续传播与迭代修正"
+   },
+   {
+    "h": "奖励优化",
+    "d": "结合区域引用一致性与全局-局部语义对齐的结构化奖励，确保推理轨迹在空间和语义上保持连贯，防止语义漂移"
    }
   ],
   "proof": [
    {
     "h": "RefCOCO+",
-    "d": "在RefCOCO+上，RegionReasoner-7B比VisionReasoner-7B高出5.9点"
+    "d": "在RefCOCO+上，RegionReasoner-7B比VisionReasoner-7B提升5.9个点，且在R5/R6/R7轮次分别领先5.6/11.8/17.7个点"
    },
    {
     "h": "RefCOCOg",
-    "d": "在RefCOCOg上，RegionReasoner-7B比Seg-Zero-7B高出7.1点"
+    "d": "在RefCOCOg上，RegionReasoner-7B比VisionReasoner-7B提升4.6个点，且在多轮中持续领先，表明其对区域引用的显式约束有效抑制了错误传播"
+   },
+   {
+    "h": "Seg-Zero-7B",
+    "d": "在RefCOCO+和RefCOCOg上分别领先7.6和7.1个点，说明其在复杂指称分割任务中具备更强的多轮推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in large Vision-Language Models have led to remarkable progress in multimodal reasoning tasks. Leading systems such as OpenAI GPT-4o/GPT-o1, Gemini-2.5 (Gemini Team et al., 2023), DeepSeek and VL-Rethinker have achieved state-of-the-art results on benchmarks including MathVista, MMMU, and MEGA-Bench. These methods follow a common paradigm: they first process multimodal inputs, extract textual cues, and then perform chain-of-thought reasoning exclusively in the text space. Within the vision community, two particularly relevant lines have pushed the field forward. VisionReasoner showed that structured perception–reasoning with explicit output tags and reward shaping (e.g., format and geometric rewards) yields robust single-turn grounding and interpretable trajectories. SegLLM demonstrated that multi-round interaction is beneficial for challenging referring segmentation, organizing dialogue-style supervision and evaluation across turns.",

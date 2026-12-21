@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频中物体运动理解",
-  "core": "ORDO框架通过依赖帧顺序的监督训练视频大语言模型",
-  "gain": "提高了4.9分，显著性差异显著",
+  "task": "细粒度视频动作理解",
+  "core": "ORDO通过构造顺序依赖的监督数据，使模型在训练中必须依赖帧顺序才能区分动作变化，将静态帧信息与帧序信息解耦",
+  "gain": "在Qwen3.5-9B上准确率提升+21.7点，Molmo2-8B上提升+17.3点",
   "kind": "新方法"
  },
  "about": {
@@ -70,39 +70,43 @@
  },
  "aid": "2611.28097",
  "story": {
-  "task": "视频中物体运动理解",
-  "what": "ORDO框架通过依赖帧顺序的监督训练视频大语言模型",
-  "claim": "作者认为视频大语言模型需要依赖帧顺序来理解物体运动",
-  "prior": "现有方法通过合成运动片段、顺序预训练任务或比较有序和扰动帧的奖励进行训练",
-  "gap": "现有方法无法保证从丢弃顺序后帧无法恢复标签，因此模型可以利用静态线索拟合数据而无需学习帧顺序",
+  "task": "细粒度视频动作理解",
+  "what": "ORDO通过构造顺序依赖的监督数据，使模型在训练中必须依赖帧顺序才能区分动作变化，将静态帧信息与帧序信息解耦",
+  "claim": "作者认为，当前视频大语言模型对细粒度运动的理解不足，是因为训练标签在无序帧下仍可被静态特征预测，从而模型未真正学习到帧顺序的重要性",
+  "prior": "前人使用合成运动片段、重排帧顺序的预训练任务或基于扰动帧的奖励机制，但这些方法中标签在丢弃帧顺序后仍可从静态帧中恢复，模型可仅依赖静态特征拟合",
+  "gap": "前人方法未强制要求标签在无序帧下无法从静态帧中恢复，导致模型无法真正学习帧顺序的判别作用，因此无法掌握细粒度运动变化",
   "kind": "新方法",
-  "hook": "通过依赖帧顺序的监督训练视频大语言模型",
+  "hook": "帧无序则标签不可分",
   "how": [
    {
-    "h": "时间反转配对",
-    "d": "每个片段在播放反转时有对应的标签"
+    "h": "构造顺序依赖标签",
+    "d": "通过时间反转配对、空间范围匹配和均匀时间间隔覆盖三种方式，生成在无序帧下无法从静态帧中区分的标签，确保模型必须依赖帧顺序"
    },
    {
-    "h": "匹配空间范围",
-    "d": "没有对应标签的片段具有相同的轨迹端点和路径"
+    "h": "设计运动原语课程",
+    "d": "将三种构造组合成六步运动原语的程序化课程，逐步引导模型从简单到复杂学习顺序依赖的运动模式"
    },
    {
-    "h": "均匀间隔覆盖",
-    "d": "去除重复运动的计数，保留位置"
+    "h": "训练低秩适配器",
+    "d": "在答案级目标上训练语言模型的低秩适配器，并通过自蒸馏回放机制在真实视频上进行强化学习"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-9B",
-    "d": "提高了4.9分，显著性差异显著"
+    "h": "TOMATO",
+    "d": "在Qwen3.5-9B上准确率提升+21.7点，Molmo2-8B上提升+17.3点，表明模型在需要帧顺序的复杂运动判断中显著进步"
    },
    {
-    "h": "Qwen3-VL-8B",
-    "d": "提高了5.1分，显著性差异显著"
+    "h": "TVBench",
+    "d": "在所有模型上均提升性能，说明ORDO对多种细粒度动作理解任务均有效"
+   },
+   {
+    "h": "TempCompass",
+    "d": "在除一个Molmo2种子外的所有模型上提升，表明方法对连续时间动作理解具有普遍适用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (video LLMs) now answer a wide range of questions about real videos, but questions about how things move remain difficult. On the velocity and frequency questions of TOMATO, the three recent models we study reach 15.7%, 32.4% and 30.5%, against 24.4% expected from guessing, and rotation questions fare little better at 23.4 to 25.2% against 20.0%. A single frame cannot convey fine-grained motion, so these numbers indicate that current models make limited use of frame order. In the example of Fig. 1, all three base models describe an accelerating car as moving at constant speed.",

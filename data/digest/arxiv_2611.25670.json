@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理",
-  "core": "QL-VLM框架，结合低精度量化和多模态潜伏推理，减少推理步骤和执行成本",
-  "gain": "4位QL-VLM在Qwen2-VL-2B-Instruct上达到90.43%准确率，比基线提高40.33%",
-  "kind": "分析研究"
+  "task": "高效视觉语言模型的隐式推理",
+  "core": "QL-VLM通过动态感知量化和蒸馏，在保持推理准确性的前提下，将视觉语言模型的连续思维过程压缩为4比特表示，显著降低存储与计算开销",
+  "gain": "在4比特下达到90.43%准确率，比全精度隐式推理高10.46%，且比特运算减少16.64倍，延迟降低6.40倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "Efficient chain-of-thought (CoT) reasoning in vision-language models (VLMs) requires reducing both intermediate reasoning steps and their execution cost."
@@ -61,31 +61,35 @@
  },
  "aid": "2611.25670",
  "story": {
-  "task": "视觉语言模型推理",
-  "what": "QL-VLM框架，结合低精度量化和多模态潜伏推理，减少推理步骤和执行成本",
-  "claim": "作者认为低精度量化可以有效减少推理成本，同时保持推理准确性",
-  "prior": "前人通常通过减少推理步骤和降低模型精度来减少推理成本",
-  "gap": "直接量化导致推理准确性严重下降，特别是4位权重和激活值",
-  "kind": "分析研究",
-  "hook": "低精度量化和潜伏推理结合减少推理成本",
+  "task": "高效视觉语言模型的隐式推理",
+  "what": "QL-VLM通过动态感知量化和蒸馏，在保持推理准确性的前提下，将视觉语言模型的连续思维过程压缩为4比特表示，显著降低存储与计算开销",
+  "claim": "作者认为，连续思维错误的预测影响具有方向性，关键信息存在于信息检索阶段而非重建准确性中",
+  "prior": "前人采用显式链式思维或全精度隐式思维，通过剪枝或简化推理步骤减少长度，但每步仍执行全精度模型，导致计算成本高",
+  "gap": "直接量化会严重损害推理准确性，尤其是4比特权重和激活值；前人忽视了信息检索阶段的结构敏感性，未能在低精度下保持推理一致性",
+  "kind": "新方法",
+  "hook": "量化不伤推理，关键在旋转键结构",
   "how": [
    {
-    "h": "DGQ",
-    "d": "使用非均匀码本，保留旋转键结构，减轻量化引起的视觉语言信息检索失真"
+    "h": "动态引导量化",
+    "d": "采用非均匀码本对旋转键进行量化，保留旋转键结构，缓解量化引起的视觉语言信息检索失真"
    },
    {
-    "h": "DPD",
-    "d": "将连续思想、潜伏查询读出和预测与全精度教师对齐，通过后续低精度推理保持预测一致性"
+    "h": "动态保持蒸馏",
+    "d": "将连续思维、潜变量查询读出和预测与全精度教师模型对齐，通过后续低精度推理维持预测一致性"
    }
   ],
   "proof": [
    {
     "h": "ScienceQA-IMG",
-    "d": "4位QL-VLM在Qwen2-VL-2B-Instruct上达到90.43%准确率，比基线提高40.33%，减少16.64倍的位操作数和6.40倍的测量延迟"
+    "d": "在4比特下达到90.43%准确率，比全精度隐式推理高10.46%，且比特运算减少16.64倍，延迟降低6.40倍"
+   },
+   {
+    "h": "A-OKVQA",
+    "d": "在2B模型上从34.10%提升至82.49%，比传统4比特基线提升21.37至48.39个百分点"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal chain-of-thought (CoT) enables vision-language models (VLMs) to integrate visual evidence and textual knowledge through intermediate rationales, at an inference cost that grows along two axes. The first is the number of decoding steps: on MMStar, explicit CoT with Qwen3-VL-8B spends 7.24 s generating 142.1 reasoning tokens against 0.47 s encoding the input, and thinking-style models further push output to several thousand tokens per example (about 4.4K for Kimi-VL-Thinking-2506). The second is the cost per step: each token or thought requires a forward pass through a multi-billion-parameter backbone whose weights, activations, and attention history are stored and read at full precision. Efficient deployment must reduce both.",

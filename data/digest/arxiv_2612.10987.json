@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多变量时间序列异常检测",
-  "core": "TRACE提出了一种无需训练的框架，用于多变量时间序列异常检测和根因解释",
-  "gain": "在TSB-AD-M上达到0.436 VUS-PR，比多模态方法的最好结果高出0.082",
-  "kind": "分析研究"
+  "task": "多变量时间序列异常检测与根因解释",
+  "core": "TRACE将多变量时间序列的联合状态渲染为单张图像，通过依赖感知的轨迹排列，将变量间关系转化为几何结构，实现无需训练的异常检测与根因解释",
+  "gain": "在TSB-AD-M上达到0.436 VUS-PR，优于MMPAD和细调版MLL4TS，表明依赖感知渲染显著提升检测性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present TRACE, a training-free framework for multivariate time-series anomaly detection and root-cause explanation."
@@ -74,39 +74,43 @@
  },
  "aid": "2612.10987",
  "story": {
-  "task": "多变量时间序列异常检测",
-  "what": "TRACE提出了一种无需训练的框架，用于多变量时间序列异常检测和根因解释",
-  "claim": "作者认为TRACE能够从正常参考数据中检测异常，并提供变量级别的偏差证据",
-  "prior": "现有方法独立处理变量或使用固定的通道级渲染，忽略了变量间的联合结构",
-  "gap": "现有方法难以保留变量间的联合关系，导致检测和解释耦合在一起",
-  "kind": "分析研究",
-  "hook": "无需训练的视觉框架实现准确的异常检测和可行动因解释",
+  "task": "多变量时间序列异常检测与根因解释",
+  "what": "TRACE将多变量时间序列的联合状态渲染为单张图像，通过依赖感知的轨迹排列，将变量间关系转化为几何结构，实现无需训练的异常检测与根因解释",
+  "claim": "作者认为，多变量异常的本质是变量间的联合行为偏离，而非单个变量的异常，因此关键在于显式建模变量间的依赖关系",
+  "prior": "现有方法将各变量独立渲染为线图或通道堆叠图，无法显式表达变量间的联合关系，导致关系性异常难以被检测",
+  "gap": "前人方法因缺乏对变量间依赖关系的显式建模，导致关系性异常被掩盖，且无法有效分离异常检测与根因解释任务",
+  "kind": "新方法",
+  "hook": "依赖关系才是异常的根源",
   "how": [
    {
-    "h": "渲染",
-    "d": "每个时间点成为变量的轨迹，按依赖关系排序，形成一个单一的图像"
+    "h": "依赖感知渲染",
+    "d": "按变量依赖关系对变量排序，每个时间点生成一条跨变量轨迹，形成窗口的联合状态图像，显式暴露变量间的交互结构"
    },
    {
-    "h": "检测",
-    "d": "比较渲染与正常参考模式，无需任务特定训练或编码适应"
+    "h": "冻结视觉编码器检测",
+    "d": "使用预训练的冻结视觉编码器，将异常窗口的渲染图像与正常参考模式对比，通过相似性得分判断是否异常，无需任务特定训练"
    },
    {
-    "h": "解释",
-    "d": "通过视觉和变量级别的偏差证据，使用冻结的视觉-语言模型进行排名"
+    "h": "视觉语言模型解释",
+    "d": "对检测到的异常窗口，与最接近的正常参考进行对比，输入冻结的视觉语言模型，获取变量层面的偏差证据，用于排序可能的根因变量"
    }
   ],
   "proof": [
    {
     "h": "TSB-AD-M",
-    "d": "在TSB-AD-M上达到0.436 VUS-PR，比多模态方法的最好结果高出0.082"
+    "d": "在TSB-AD-M上达到0.436 VUS-PR，优于MMPAD和细调版MLL4TS，表明依赖感知渲染显著提升检测性能"
    },
    {
-    "h": "SWaT",
-    "d": "在SWaT上，TRACE的根因识别与训练过的模型相当"
+    "h": "MSDS",
+    "d": "在MSDS上R@3达到0.961，优于传统渲染方式，说明联合结构建模在复杂场景下更有效"
+   },
+   {
+    "h": "Sensor域",
+    "d": "在Sensor域中，轨迹渲染比原顺序提升0.054，比线图渲染提升0.021，表明关系主导区域中结构建模优势明显"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In multivariate monitoring systems, an anomaly alarm is useful only when it is both accurate and actionable. When an alarm goes off in a water treatment plant, an operator faces two questions in immediate succession: is this a real anomaly, and which of the interacting sensors or actuators is responsible? An accurate alarm without an answer to the second question still leaves the operator searching manually through correlated signals under time pressure, coupling detection and root-cause explanation in practice even though the two are rarely addressed by a single framework.",

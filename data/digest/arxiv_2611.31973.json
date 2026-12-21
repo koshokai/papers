@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体计数和定位",
-  "core": "Visual Thinking 结合视觉语言模型和段落分割模型，用于精确检测和定位难以发现的物体",
-  "gain": "与SAM 3相比，Visual Thinking在FSCD-147上的计数均绝对误差（MAE）减少约18",
-  "kind": "分析研究"
+  "task": "物体计数与定位",
+  "core": "Visual Thinking结合视觉语言模型与SAM 3，通过迭代主动感知循环，利用VLM提出短名词短语候选，SAM 3据此检测对象，跨迭代关联检测结果并更新置信度，最终实现对小、遮挡或难识别物体的精准计数与定位",
+  "gain": "MAE从33.47降至14.78，AP提升超12，说明在复杂场景下对小目标和遮挡物的识别能力显著增强",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Visual Thinking, a training-free framework that combines a vision-language model with Segment Anything Model 3 (SAM 3) through an iterative active perception loop."
@@ -48,39 +48,47 @@
  },
  "aid": "2611.31973",
  "story": {
-  "task": "物体计数和定位",
-  "what": "Visual Thinking 结合视觉语言模型和段落分割模型，用于精确检测和定位难以发现的物体",
-  "claim": "作者认为视觉思考解决了难以发现物体的精确检测和定位问题",
-  "prior": "传统方法依赖于文本提示，难以处理小、遮挡或描述不清晰的物体",
-  "gap": "现有方法在处理小、遮挡或描述不清晰的物体时表现不佳，难以精确检测和定位",
-  "kind": "分析研究",
-  "hook": "无需训练的视觉思考框架改进了物体计数和定位",
+  "task": "物体计数与定位",
+  "what": "Visual Thinking结合视觉语言模型与SAM 3，通过迭代主动感知循环，利用VLM提出短名词短语候选，SAM 3据此检测对象，跨迭代关联检测结果并更新置信度，最终实现对小、遮挡或难识别物体的精准计数与定位",
+  "claim": "作者认为，物体检测的真正瓶颈在于对场景上下文和目标属性的深层理解，而非单纯的检测精度，这种理解应由视觉语言模型在迭代中动态生成",
+  "prior": "前人使用SAM 3进行零样本检测，如CountSE、T2ICount依赖监督学习，SAM 3本身在小目标或遮挡场景下仍存在显著误差",
+  "gap": "前人方法缺乏对目标上下文的动态理解，无法有效发现被原提示遗漏的小目标或遮挡物体，且重复检测与新目标区分困难",
+  "kind": "新方法",
+  "hook": "用语言理解驱动检测，无需训练",
   "how": [
    {
-    "h": "迭代感知循环",
-    "d": "模型通过迭代提出短语，SAM 3使用这些短语检测图像中的物体"
+    "h": "提出候选",
+    "d": "VLM基于图像、候选裁剪区域和历史信息生成短名词短语作为检测提示"
    },
    {
-    "h": "语义匹配",
-    "d": "控制器根据原提示和提议之间的嵌入相似性、熵基验证优先级和提议的新颖性来排名提议"
+    "h": "筛选提示",
+    "d": "控制器根据原始提示与候选的嵌入相似度、提示熵和新颖性对候选短语进行优先级排序"
    },
    {
-    "h": "图像分割",
-    "d": "SAM 3使用提示检测图像中的物体，并将迭代中的检测结果关联起来，更新每个物体的置信分数"
+    "h": "检测对象",
+    "d": "SAM 3使用排序后的提示在图像中检测对象，生成候选边界框或掩码"
+   },
+   {
+    "h": "更新置信",
+    "d": "将跨迭代的检测结果按加权平均融合，窄提示检测结果赋予更高权重，提升对象置信度"
    }
   ],
   "proof": [
    {
-    "h": "CARPK",
-    "d": "与SAM 3相比，Visual Thinking在FSCD-147上的计数均绝对误差（MAE）减少约18，与CARPK上的减少约8"
+    "h": "FSCD-147",
+    "d": "MAE从33.47降至14.78，AP提升超12，说明在复杂场景下对小目标和遮挡物的识别能力显著增强"
    },
    {
-    "h": "Claude Opus 5.5",
-    "d": "与Claude相比，Visual Thinking在FSCD-147上的平均精度（AP）提高超过12"
+    "h": "CARPK",
+    "d": "MAE下降约8，AP提升明显，验证了在真实场景中对遮挡和小目标的鲁棒性"
+   },
+   {
+    "h": "OmniCount (Fruits)",
+    "d": "在水果类目标上实现更准确的计数与定位，优于SAM 3的零样本表现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent developments in vision foundation models (VFMs) have made zero-shot object detection possible across diverse images and object categories. Models such as SAM 3 and Grounded SAM 2 support text-guided detection and segmentation of the objects without additional task-specific fine-tuning. Despite their strong performance for clearly visible or standard objects, small, occluded and unusual objects remain challenging. Detailed text prompts can introduce further difficulties. SAM 3’s concept-prompt interface, for example, is designed around short noun phrases, while identifying the intended objects may require interpreting diverse attributes, and scene context.",

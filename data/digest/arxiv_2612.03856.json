@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像和视频生成",
-  "core": "AutoCache使用大型语言模型搜索代理自动设计图像和视频生成的缓存策略",
-  "gain": "单策略AutoCache结果实现3.14倍速度提升，优于所有四个基线",
+  "task": "图像与视频生成中的缓存策略设计",
+  "core": "AutoCache利用大语言模型搜索代理自动发现缓存策略，从采样状态提取信号并决定是否复用缓存残差，从而减少全骨干网络评估次数",
+  "gain": "在PSNR上从25.60提升至29.43，LPIPS从0.095降至0.070，证明在保持高保真度的同时显著降低延迟",
   "kind": "新方法"
  },
  "about": {
@@ -58,35 +58,47 @@
  "limits": [],
  "aid": "2612.03856",
  "story": {
-  "task": "图像和视频生成",
-  "what": "AutoCache使用大型语言模型搜索代理自动设计图像和视频生成的缓存策略",
-  "claim": "作者认为自动设计缓存策略可以显著提高生成性能",
-  "prior": "前人通常使用手动设计的信号和决策规则来确定何时缓存计算",
-  "gap": "前人的方法需要专业知识开发，且难以适应不同的生成任务",
+  "task": "图像与视频生成中的缓存策略设计",
+  "what": "AutoCache利用大语言模型搜索代理自动发现缓存策略，从采样状态提取信号并决定是否复用缓存残差，从而减少全骨干网络评估次数",
+  "claim": "作者认为，缓存决策的有效性不依赖于人工设计的规则，而应由模型自主探索采样状态中的动态信号来判断复用时机",
+  "prior": "现有方法依赖手工设计的信号和决策规则，如MagCache、SeaCache等，通过固定阈值或简单逻辑判断是否复用缓存",
+  "gap": "手工设计的缓存策略难以适应不同生成任务的动态变化，且缺乏对采样过程中状态演化的感知能力，导致复用决策不准确",
   "kind": "新方法",
-  "hook": "自动设计缓存策略，显著提高生成性能",
+  "hook": "LLM自主设计缓存策略，无需人工干预",
   "how": [
    {
     "h": "信号提取",
-    "d": "从采样状态中提取信号"
+    "d": "从当前采样状态中提取可量化的特征信号，如中间层激活值、噪声水平或梯度信息，作为决策依据"
    },
    {
-    "h": "决策规则",
-    "d": "决定是否计算完整的基础网络或使用缓存的残差"
+    "h": "决策规则设计",
+    "d": "基于提取的信号构建决策函数，判断是否需要刷新骨干网络或直接复用缓存残差，实现动态决策"
    },
    {
-    "h": "搜索策略",
-    "d": "通过反复提议和评估来搜索策略"
+    "h": "策略搜索",
+    "d": "通过LLM代理反复提出候选策略，将其在固定开发集上评估，根据质量、成本和执行结果反馈迭代优化"
+   },
+   {
+    "h": "策略部署",
+    "d": "最终选定的策略直接嵌入采样流程中运行，无需额外调用LLM，实现端到端高效推理"
    }
   ],
   "proof": [
    {
     "h": "Qwen-Image-2.1",
-    "d": "单策略AutoCache结果实现3.14倍速度提升，优于所有四个基线"
+    "d": "在PSNR上从25.60提升至29.43，LPIPS从0.095降至0.070，证明在保持高保真度的同时显著降低延迟，达到3.14×加速"
+   },
+   {
+    "h": "FLUX3-Image-Klein-Base",
+    "d": "PSNR从31.92提升至32.80，SSIM从0.971提升至0.978，实现1.99×加速，优于SeaCache在保真度和速度上的表现"
+   },
+   {
+    "h": "Wan2.1-T2V-1.3B",
+    "d": "在视频生成任务中实现速度提升与保真度改善的平衡，验证策略在多模态生成中的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Diffusion and flow-matching models generate images and videos through repeated neural-network evaluations. For Transformer-based generators, repeatedly evaluating the backbone incurs substantial inference cost. Feature caching reduces this cost by reusing computations across sampling steps without updating the backbone weights. Its effectiveness depends on deciding when a previous computation remains useful and when the backbone must refresh it.",

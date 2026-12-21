@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "对象级语义匹配",
-  "core": "新的优化方法，从失败中学习，提高对象级语义匹配的性能",
-  "gain": "单对象设置下，我们的方法在测试集上达到61.11 gIoU，比Seg-R1高出7.78点",
+  "task": "物体级定位",
+  "core": "GroupRevision方法通过生成一组修订候选响应，探索更优的定位结果，将失败尝试转化为可学习的反馈信号",
+  "gain": "在测试集上达到61.11 gIoU，优于Seg-R1 7.78点，说明在分割任务中提升了定位精度",
   "kind": "新方法"
  },
  "about": {
@@ -66,39 +66,47 @@
  },
  "aid": "2605.15951",
  "story": {
-  "task": "对象级语义匹配",
-  "what": "新的优化方法，从失败中学习，提高对象级语义匹配的性能",
-  "claim": "作者认为当前方法在处理复杂场景时缺乏足够的学习信号",
-  "prior": "现有方法主要基于GRPO，只在响应级别分配奖励，对于挑战性场景中的失败响应，学习信号不足",
-  "gap": "前人方法在处理复杂场景时卡在所有候选响应都失败的情况下，缺乏有效的学习信号，导致难以学习这些困难案例",
+  "task": "物体级定位",
+  "what": "GroupRevision方法通过生成一组修订候选响应，探索更优的定位结果，将失败尝试转化为可学习的反馈信号",
+  "claim": "作者认为失败的尝试本身应被视为有价值的反馈，而非学习过程中的无意义终点",
+  "prior": "前人基于GRPO的方法仅在最终响应上分配奖励，导致在复杂场景中所有响应失败时缺乏训练信号",
+  "gap": "GRPO的稀疏奖励设计使得在挑战性场景中所有响应失败时无法获得有效学习信号，从而导致硬案例无法被学习",
   "kind": "新方法",
-  "hook": "从失败中学习，解锁复杂场景中的训练信号",
+  "hook": "失败是反馈，不是终点",
   "how": [
    {
-    "h": "初始化响应",
-    "d": "从数据集中随机选择一个样本作为初始响应"
+    "h": "采样初始响应",
+    "d": "从数据集中采样一个样本 (x,q,y)，生成初始响应作为起点"
    },
    {
-    "h": "生成修订响应",
-    "d": "生成一组修订响应来探索更好的语义匹配结果"
+    "h": "生成修订候选",
+    "d": "基于初始响应生成一组修订候选，探索更准确的物体定位路径"
    },
    {
-    "h": "奖励整合",
-    "d": "量化每个候选响应相对于初始尝试的改进，并将其转化为有用的奖励信号"
+    "h": "量化改进程度",
+    "d": "通过计算每个候选响应相对于初始响应的改进程度，构建改进量度"
+   },
+   {
+    "h": "构建反馈信号",
+    "d": "将改进量转化为强化学习中的塑造信号，用于调整奖励和优势估计"
    }
   ],
   "proof": [
    {
     "h": "ReasonSeg",
-    "d": "单对象设置下，我们的方法在测试集上达到61.11 gIoU，比Seg-R1高出7.78点"
+    "d": "在测试集上达到61.11 gIoU，优于Seg-R1 7.78点，说明在分割任务中提升了定位精度"
+   },
+   {
+    "h": "VisionReasoner",
+    "d": "在计数任务中平均准确率提升至79.97%，比VisionReasoner高5.64%，证明在复杂场景中更稳定"
    },
    {
     "h": "REC",
-    "d": "多对象设置下，我们的方法在两个数据集上平均准确率达到79.97%，比VisionReasoner高出5.64%"
+    "d": "在REC任务中整体Acc@0.5达到85.80%，超越VisionReasoner 1.0个百分点，验证了在推理与定位结合任务中的优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision–Language Models (LVLMs) have made significant advances in multimodal reasoning. From open-ended scene summarisation to content-based retrieval, they have demonstrated strong performance in general image understanding. Yet, when questions target specific objects within an image, such as their location, LVLMs often struggle to ground answers precisely. This reveals a broader limitation: current models fail to fully exploit the object-level grounding signals present in the scene, rather than general visual reasoning. As a result, in tasks such as embodied navigation, robotic manipulation, and clinical imaging, where both reasoning and object-level grounding are required, current LVLMs still fall short in delivering reliable performance.",

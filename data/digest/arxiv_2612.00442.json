@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D-LLM解题",
-  "core": "通过强化学习改进3D-LLM在无法解题问题上的回避策略，同时保持可解问题的准确性",
-  "gain": "ShapeLLM的GIW529双精度从起始检查点开始时保持在2.0%，而经过微调的检查点时保持在53.0%",
+  "task": "3D-LLM abstention",
+  "core": "通过相同组相对策略优化（GRPO）更新，使3D-LLM在无法回答的问题上选择不作答，且保留对可解答问题的准确率",
+  "gain": "ShapeLLM从发布版起始的裸提示下双精度仅2.0%，而已微调起始的裸提示下达53.0%",
   "kind": "分析研究"
  },
  "about": {
@@ -53,35 +53,43 @@
  "limits": [],
  "aid": "2612.00442",
  "story": {
-  "task": "3D-LLM解题",
-  "what": "通过强化学习改进3D-LLM在无法解题问题上的回避策略，同时保持可解问题的准确性",
-  "claim": "作者认为3D-LLM在回避无法解题问题上需要额外的引导",
-  "prior": "前人通常通过监督微调来训练3D-LLM回避无法解题的问题",
-  "gap": "前人做法在无法解题问题上效果不佳，且未明确指出如何引导模型回避",
+  "task": "3D-LLM abstention",
+  "what": "通过相同组相对策略优化（GRPO）更新，使3D-LLM在无法回答的问题上选择不作答，且保留对可解答问题的准确率",
+  "claim": "作者认为模型是否能有效 abstain 取决于初始检查点的训练历史，而非单纯的奖励信号设计",
+  "prior": "前人通过监督微调在无解问题上训练模型放弃回答，但该过程可能损害对可解答问题的准确率",
+  "gap": "前人方法在提升不作答能力的同时导致可解答问题的准确率下降，本文发现初始检查点的训练状态直接影响是否能实现双精度平衡",
   "kind": "分析研究",
-  "hook": "起始检查点对3D-LLM回避无法解题问题至关重要",
+  "hook": "起始检查点决定是否能真正不作答",
   "how": [
    {
-    "h": "起始检查点",
-    "d": "使用相同的强化学习策略和奖励机制，从不同的起始检查点开始训练模型"
+    "h": "配对提示",
+    "d": "每个点云配对12个提示，包括可解的多选题和四种无解类型：AAD移除正确选项、IASD替换为无答案选项、IVQD询问点云不支持的内容、开放性问题无选项"
    },
    {
-    "h": "提示词",
-    "d": "为每个点云配对12个提示词，包括标准提示词、四类无法解题提示词和额外的指令提示词"
+    "h": "统一更新",
+    "d": "所有实验使用相同的组相对策略优化（GRPO）和奖励函数，仅改变起始检查点：一个为发布版模型，一个为已微调的模型"
    },
    {
-    "h": "",
-    "d": "使用相同的开放权重裁判对模型和人类的回答进行评分"
+    "h": "显式提示",
+    "d": "在提示中加入明确的‘可不作答’指令，如‘没有正确答案’，以测试其对不作答行为的诱导效果"
    }
   ],
   "proof": [
    {
     "h": "GIW529",
-    "d": "ShapeLLM的GIW529双精度从起始检查点开始时保持在2.0%，而经过微调的检查点时保持在53.0%，表明需要额外的引导"
+    "d": "ShapeLLM从发布版起始的裸提示下双精度仅2.0%，而已微调起始的裸提示下达53.0%，说明初始训练状态显著影响不作答能力"
+   },
+   {
+    "h": "3D-FRONT",
+    "d": "加入‘可不作答’指令后，发布版模型的双精度提升至与可解问题准确率相当，表明显式提示可有效激活不作答机制"
+   },
+   {
+    "h": "Crops3D",
+    "d": "微调后模型在裸提示下已具备高不作答率，且未影响可解问题的准确率，说明训练历史与不作答能力正相关"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Point-cloud large language models (3D-LLMs) answer questions about objects or entire scenes. Contemporary models fail when the question should not be answered or cannot be answered. Any option can be wrong, the question can name an object not in the point cloud, or the request can be open-ended and still lack support from the point cloud geometry. In those cases, a fluent guess is a wrong answer with false confidence. Figure 1 shows one point cloud with a solvable prompt, an AAD prompt, and the same group update from two checkpoints.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉重聚焦",
-  "core": "VisRef框架，通过动态重新注入视觉信息来改进多模态推理模型的测试时间扩展",
-  "gain": "VisRef在MathVision上比标准推理提高了11.2%，且在MM-Star上比标准推理提高了5.9%",
-  "kind": "分析研究"
+  "task": "视觉推理中的测试时扩展",
+  "core": "VisRef 在测试阶段动态重新注入与推理上下文语义相关的视觉token，将模型对视觉信息的依赖从初始处理后逐渐稀释的状态中恢复，提升多模态推理的视觉定位能力",
+  "gain": "在标准思考模式下性能下降0.6%，VisRef提升5.9%，说明视觉重聚焦有效抑制了文本主导导致的视觉幻觉",
+  "kind": "新方法"
  },
  "about": {
   "en": "To leverage the benefits of test-time compute without additional RL fine-tuning, we propose VisRef, a visually grounded test-time scaling framework."
@@ -71,39 +71,43 @@
  },
  "aid": "2603.00207",
  "story": {
-  "task": "视觉重聚焦",
-  "what": "VisRef框架，通过动态重新注入视觉信息来改进多模态推理模型的测试时间扩展",
-  "claim": "作者认为，通过在推理过程中主动引导推理过程，可以解决视觉信息逐渐被忽略的问题",
-  "prior": "前人通常通过扩展推理时间中的文本推理来扩展视觉信息，但会导致视觉信息逐渐稀释，影响模型对视觉令牌的关注",
-  "gap": "前人方法在视觉令牌逐渐稀释后，模型越来越依赖文本先验，导致视觉推理能力下降",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视觉推理中的测试时扩展",
+  "what": "VisRef 在测试阶段动态重新注入与推理上下文语义相关的视觉token，将模型对视觉信息的依赖从初始处理后逐渐稀释的状态中恢复，提升多模态推理的视觉定位能力",
+  "claim": "作者认为视觉信息的持续相关性比单纯延长文本推理更重要，模型应通过反馈机制在推理中主动回归视觉内容以维持真实感知与抽象思考的耦合",
+  "prior": "前人使用强化学习进行微调，训练模型在推理中自主决定何时回看视觉输入，或设计显式视觉重聚焦机制来缓解视觉信息稀释问题",
+  "gap": "强化学习方法计算成本高、需大量数据和策略优化，而现有方法缺乏在测试阶段无需训练即可实现视觉重聚焦的机制，导致视觉信息在推理中被持续稀释",
+  "kind": "新方法",
+  "hook": "测试时重聚焦，不训练也能看见图像",
   "how": [
    {
-    "h": "重新注入视觉信息",
-    "d": "动态重新注入与当前推理相关且多样化的视觉令牌，以保持视觉信息的连贯性"
+    "h": "初始化",
+    "d": "从图像中提取一个语义相关且全局代表性的视觉token子集（coreset），用于后续推理过程中的动态注入"
    },
    {
-    "h": "视觉引导",
-    "d": "通过引导推理过程，使模型在需要时返回检查视觉细节，以保持视觉信息的连贯性"
+    "h": "评估相关性",
+    "d": "在每一步推理中，计算当前文本推理上下文与视觉token子集的语义对齐度，判断是否需要重新注入视觉信息"
    },
    {
-    "h": "测试时间适应性",
-    "d": "在测试时间不进行额外的强化学习微调，实现视觉重聚焦的自适应性"
+    "h": "动态注入",
+    "d": "当相关性下降或推理出现不确定性时，将选定的视觉token重新注入到推理上下文中，以增强视觉与文本推理的耦合"
    }
   ],
   "proof": [
    {
+    "h": "MathVista-testmini",
+    "d": "在标准思考模式下性能下降0.6%，VisRef提升5.9%，说明视觉重聚焦有效抑制了文本主导导致的视觉幻觉"
+   },
+   {
     "h": "MathVision",
-    "d": "VisRef在MathVision上比标准推理提高了11.2%，且在MM-Star上比标准推理提高了5.9%，展示了其有效性"
+    "d": "相比文本自反思提升11.2%，VisRef在文本自反思基础上额外提升4.5%，表明其在复杂视觉任务中更稳定地维持视觉接地"
    },
    {
     "h": "MM-Star",
-    "d": "VisRef在MM-Star上比标准推理提高了5.9%，且在MathVision上比标准推理提高了4.5%，展示了其额外优势"
+    "d": "在Qwen-3-VL-8B模型上，VisRef相较标准思考提升5.9%，显著优于仅依赖文本推理的策略，证明其在高视觉依赖场景中更可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multi-modal Large Reasoning Models (MLRMs) have demonstrated remarkable capabilities by extending Chain-of-Thought reasoning to vision-language reasoning tasks. By generating explicit thinking traces before producing final answers, these models achieve strong performance on benchmarks requiring mathematical reasoning, scientific problem-solving, and general multi-modal understanding. However, a critical limitation emerges: for several vision-critical tasks, as these models generate longer reasoning traces, their attention to visual information progressively diminishes. Visual tokens become increasingly diluted in the expanding context window, causing the model to rely more on textual priors rather than grounding its reasoning in actual image content.",

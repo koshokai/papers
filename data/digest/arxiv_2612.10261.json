@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频语言模型视觉标记压缩",
-  "core": "MassVID 方法通过量化视觉标记并保持质量，解决了标记数量过多导致的注意力成本问题",
-  "gain": "在10%保留率下，MassVID 保持了97.6%的相对准确性，同时减少了94.7 TFLOPs的预填充成本",
-  "kind": "分析研究"
+  "task": "视频视觉令牌压缩",
+  "core": "MassVID将视频帧中的视觉令牌按第一层键值空间距离分组，每个组以中心点形式交付，并将组大小的对数加入注意力分数，从而在不改变模型权重的情况下实现压缩",
+  "gain": "在保留率25%时平均得分最高，10%保留率下相对准确率达97.6%，优于所有现有方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "On this identity we build MassVID, a training-free compressor in which every visual token is counted."
@@ -95,35 +95,43 @@
  },
  "aid": "2612.10261",
  "story": {
-  "task": "视频语言模型视觉标记压缩",
-  "what": "MassVID 方法通过量化视觉标记并保持质量，解决了标记数量过多导致的注意力成本问题",
-  "claim": "作者认为MassVID 通过量化视觉标记并保持质量，可以有效减少注意力成本",
-  "prior": "现有方法主要通过选择代表标记来压缩标记数量",
-  "gap": "现有方法无法区分每个标记在视频中的重要性，MassVID 通过量化标记解决了这一问题",
-  "kind": "分析研究",
-  "hook": "量化标记并保持质量，有效减少注意力成本",
+  "task": "视频视觉令牌压缩",
+  "what": "MassVID将视频帧中的视觉令牌按第一层键值空间距离分组，每个组以中心点形式交付，并将组大小的对数加入注意力分数，从而在不改变模型权重的情况下实现压缩",
+  "claim": "作者认为，多个共享键值的令牌在注意力机制中等价于一个令牌，其注意力分数应增加对数倍数，而非每个令牌独立计数",
+  "prior": "现有训练-free压缩方法将令牌替换为单个令牌，但未保留其代表的视频量，导致语言模型无法感知每个令牌的实际信息量",
+  "gap": "前人方法在压缩过程中丢失了令牌的聚合信息，语言模型无法知道每个交付令牌代表多少原始视频内容，从而无法真实还原视频语义",
+  "kind": "新方法",
+  "hook": "每个令牌都代表视频量，不是1:1",
   "how": [
    {
-    "h": "量化",
-    "d": "将帧量化为组，每组作为一组标记交付"
+    "h": "分组建模",
+    "d": "在语言模型第一层键值空间中测量帧内视觉令牌的距离，将相似令牌聚合成组，每组由其几何中心代表"
    },
    {
     "h": "预算分配",
-    "d": "使用曲线预算分配（CBA）分配预算"
+    "d": "采用曲线预算分配（CBA）方法，根据各帧的边际压缩成本平滑分配压缩预算，确保各帧压缩效率均衡"
    },
    {
-    "h": "注意力修正",
-    "d": "添加组大小的对数到注意力分数"
+    "h": "质量传递",
+    "d": "通过Mass-Preserving Delivery（MPD）机制，将每组的大小对数加到其注意力分数中，使模型在推理时感知到该组所代表的原始视频量"
    }
   ],
   "proof": [
    {
-    "h": "Qwen2.5-VL-7B",
-    "d": "在10%保留率下，MassVID 保持了97.6%的相对准确性，同时减少了94.7 TFLOPs的预填充成本"
+    "h": "Qwen2.5-VL",
+    "d": "在保留率25%时平均得分最高，10%保留率下相对准确率达97.6%，优于所有现有方法"
+   },
+   {
+    "h": "Qwen3-VL",
+    "d": "在10%保留率下相对准确率达97.5%，且在所有保留率下均取得最佳平均得分"
+   },
+   {
+    "h": "prefill成本",
+    "d": "10%保留率下预填充成本从94.7 TFLOPs降至8.1 TFLOPs，推理速度提升2.7倍，TTFT提升1.5倍"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (Video-LLMs) can answer open-ended questions about what happens in a video, and they are increasingly used in settings where a model must watch before it acts, such as embodied agents. To read a video, a Video-LLM samples frames, turns each frame into hundreds of visual tokens, and places them before the question. The visual input therefore grows with both the number of frames and the resolution of each frame: 64 frames already amount to about 10,800 visual tokens in LLaVA-Video, while the question takes only a few dozen tokens. The language model must prefill all of these tokens before it generates the first word of an answer, and the attention cost of prefill grows quadratically with the sequence length: doubling the frames roughly quadruples it. To keep this cost manageable, Video-LLMs usually run with few frames, at the risk of missing the moment that matters.",

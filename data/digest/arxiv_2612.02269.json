@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "语音视频模型幻觉缓解",
-  "core": "MSD框架，选择合适的模态条件以避免模态条件不匹配导致的幻觉",
-  "gain": "与Full-AV基准相比，提高12.2分，与VCD相比提高4.4分",
-  "kind": "分析研究"
+  "task": "音频视觉LLM幻觉抑制",
+  "core": "MSD在冻结模型上选择最简充分的模态条件，通过信念估计和风险规则避免不安全的模态削减，最终输出更可靠的答案",
+  "gain": "在CMM上，MSD相比Full-AV基线提升12.2点（VideoLLaMA2.1-7B-AV）",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Minimum-Sufficient Decoding (MSD), a training-free framework that chooses the modality condition supplied to the final answer-generation pass of a single frozen model."
@@ -87,39 +87,47 @@
  },
  "aid": "2612.02269",
  "story": {
-  "task": "语音视频模型幻觉缓解",
-  "what": "MSD框架，选择合适的模态条件以避免模态条件不匹配导致的幻觉",
-  "claim": "作者认为固定模态条件策略无法同时避免模态条件过宽和过窄导致的幻觉",
-  "prior": "现有方法主要通过重新校准答案分布来缓解幻觉",
-  "gap": "固定模态条件策略无法同时避免模态条件过宽和过窄导致的幻觉",
-  "kind": "分析研究",
-  "hook": "选择合适的模态条件以避免幻觉",
+  "task": "音频视觉LLM幻觉抑制",
+  "what": "MSD在冻结模型上选择最简充分的模态条件，通过信念估计和风险规则避免不安全的模态削减，最终输出更可靠的答案",
+  "claim": "作者认为模态条件应根据问题动态调整，固定使用联合模态输入会引入冗余干扰，而过度削减则会丢失关键模态关系",
+  "prior": "前人通过视觉对比解码（VCD）或音频-视觉对比解码（AVCD）调整答案分布来缓解幻觉，但这些方法在不同模型上表现不稳定且易导致性能下降",
+  "gap": "固定使用联合模态输入会带来冗余干扰，过度削减又会丢失模态间关系，现有方法无法同时避免这两种问题，且缺乏对问题具体模态需求的动态判断",
+  "kind": "新方法",
+  "hook": "动态选模态，不一刀切",
   "how": [
    {
-    "h": "需求推理",
-    "d": "估计模型对问题所需模态条件的信念"
+    "h": "信念估计",
+    "d": "模型根据问题内容推断其对音频或视频模态的依赖程度，形成对模态需求的置信分布"
    },
    {
     "h": "风险仲裁",
-    "d": "决定是否允许模态条件的减少，并强制保持联合条件"
+    "d": "判断是否可安全削减模态，若存在模态关系依赖则保留联合输入，防止因削减导致答案缺失"
    },
    {
     "h": "条件选择",
-    "d": "从音频、视频和联合候选条件中选择一个近似最小充分条件"
+    "d": "在可安全削减的前提下，从音频-only、视频-only和联合输入中选择最简充分的条件组合"
    },
    {
     "h": "条件拒绝",
-    "d": "拒绝模型无法可靠支持的音频候选条件"
+    "d": "剔除那些模型无法可靠支持的音频-only输入，确保生成过程的稳定性与准确性"
    }
   ],
   "proof": [
    {
     "h": "CMM",
-    "d": "与Full-AV基准相比，提高12.2分，与VCD相比提高4.4分"
+    "d": "在CMM上，MSD相比Full-AV基线提升12.2点（VideoLLaMA2.1-7B-AV）"
+   },
+   {
+    "h": "AVHBench",
+    "d": "在AVHBench上，MSD提升9.2点（Qwen2.5-Omni-7B），优于Full-AV基线，表明其在复杂联合问题上更可靠"
+   },
+   {
+    "h": "MAD",
+    "d": "在MAD方法上，MSD在CMM和AVHBench上分别提升4.4~6.3点，证明其在主流基线之上具备更强鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) support unified reasoning over visual scenes, acoustic events, and their cross-modal relationships. Standard inference nevertheless supplies the complete audio-visual input to every question, regardless of which modalities the question actually needs. This fixed policy implicitly assumes that an additional modality is always beneficial, or at least harmless. In practice, a frozen MLLM may not reliably ignore an irrelevant modality: a salient object in the video can override the sound that is present, while an acoustic prior can induce content that is absent from the visual stream. The joint audio-visual condition is therefore not uniformly the most reliable basis for generation. Input handling also raises privacy and security concerns in computer-use agents.",

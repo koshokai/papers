@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "抓取",
-  "core": "ReasonGrasp 结合视觉语言模型和几何抓取生成的多阶段框架，用于任务导向式抓取",
-  "gain": "最终成功率为87.50%，优于两阶段基线的65%",
-  "kind": "分析研究"
+  "task": "任务导向抓取",
+  "core": "ReasonGrasp框架通过四阶段流程，先用VLM评估场景可行性并规划预抓取，再用开放词汇分割生成目标抓取候选，将候选叠加到图像中实现语义推理的物理定位，最后用CNN预测剩余候选的物理稳定性",
+  "gain": "在88个离线实例和124次独立物理实验中，系统达到90%的感知成功率和82%的物理执行成功率",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-Language Models (VLMs) offer advanced semantic reasoning for task-oriented robotic grasping but frequently fail in physical execution due to spatial and mechanical hallucinations."
@@ -78,43 +78,47 @@
  },
  "aid": "2612.16436",
  "story": {
-  "task": "抓取",
-  "what": "ReasonGrasp 结合视觉语言模型和几何抓取生成的多阶段框架，用于任务导向式抓取",
-  "claim": "作者认为视觉语言模型结合几何抓取生成，能够克服物理执行中的空间和机械幻觉",
-  "prior": "传统方法依赖于几何学上的可行性和直接目标选择",
-  "gap": "传统方法在物理执行中经常失败，因为存在空间和机械幻觉",
-  "kind": "分析研究",
-  "hook": "结合视觉语言模型和几何抓取生成，克服物理执行中的幻觉",
+  "task": "任务导向抓取",
+  "what": "ReasonGrasp框架通过四阶段流程，先用VLM评估场景可行性并规划预抓取，再用开放词汇分割生成目标抓取候选，将候选叠加到图像中实现语义推理的物理定位，最后用CNN预测剩余候选的物理稳定性",
+  "claim": "作者认为仅依赖几何逻辑的抓取策略会忽视上下文安全约束，真正关键的是在语义层面动态识别并覆盖物理危险场景",
+  "prior": "前人采用直接几何抓取策略，如基于物体形状的简单抓取，或两阶段VLM直接回归空间参数，忽略任务上下文和安全约束",
+  "gap": "前人方法在面对如热焊枪等存在隐性危险的物体时，误判金属杆为可传递抓取，未考虑温度风险；本文通过引入语义推理与物理候选绑定，解决了安全约束缺失的问题",
+  "kind": "新方法",
+  "hook": "语义推理覆盖几何幻觉",
   "how": [
    {
     "h": "场景可行性评估",
-    "d": "评估场景是否允许执行目标抓取操作"
+    "d": "首先使用Vision-Language Model分析用户指令与场景，判断是否需要执行预抓取操作，如需则规划中间步骤以确保最终任务安全可行"
    },
    {
-    "h": "几何抓取候选生成",
-    "d": "使用自然语言命令生成抓取候选"
+    "h": "目标分割与候选生成",
+    "d": "通过开放词汇分割模型识别目标物体，并基于其几何结构生成多个可能的抓取位置，形成可执行的抓取候选集"
    },
    {
-    "h": "物理稳定性预测",
-    "d": "预测剩余候选的物理稳定性"
+    "h": "语义推理与候选筛选",
+    "d": "将生成的抓取候选叠加到原始图像上，第二阶段VLM在物理可执行选项中进行语义推理，结合任务需求、安全约束和物理属性选择最优抓取方案"
    },
    {
-    "h": "任务导向式规划",
-    "d": "规划预抓取操作"
+    "h": "稳定性预测",
+    "d": "使用卷积神经网络对剩余候选抓取位置进行物理稳定性评估，输出最稳定的抓取方案以确保实际执行安全可靠"
    }
   ],
   "proof": [
    {
-    "h": "Final Success Rate",
-    "d": "最终成功率为87.50%，优于两阶段基线的65%"
+    "h": "6-DOF Delta平台",
+    "d": "在88个离线实例和124次独立物理实验中，系统达到90%的感知成功率和82%的物理执行成功率，复杂场景下感知成功率达87.5%，执行率达83.33%"
    },
    {
-    "h": "物理稳定性预测",
-    "d": "预测的物理稳定性候选成功率高，确保执行稳定性"
+    "h": "复杂约束场景",
+    "d": "在需要约束感知和预抓取操作的场景中，系统保持91.67%的感知成功率和83.33%的物理执行率，显著优于仅依赖几何逻辑的基线方法"
+   },
+   {
+    "h": "两阶段VLM基线",
+    "d": "两阶段VLM基线在最终成功率上为72.5%，低于ReasonGrasp的87.50%，说明分阶段推理更有效避免了空间和机械幻觉"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The successful integration of autonomous robotic systems into human-centric environments is fundamentally predicated upon the capability of these platforms to interact with everyday objects safely and purposefully. While significant potential for the execution of diverse household and industrial operations, such as part assembly or kitchenware cleaning, is unlocked by endowing robots with near-human-level tool manipulation capabilities, operating within dynamic and unstructured spaces remains a formidable challenge. As a foundational skill, autonomous agents must initially grasp tools in a configurationally compatible manner before executing specific downstream goals, a process formally defined as task-oriented grasping (TOG). If task-incompatible grasping strategies are executed, the success of subsequent manipulation operations is inevitably compromised. Furthermore, executing geometrically valid but contextually inappropriate grasps introduces severe physical risks to human operators. Fig. 1 illustrates this fundamental limitation. In standard task-oriented grasping (Direct TOG), a system relies entirely on geometric affordances; it correctly grasps a screwdriver by the handle for tool use and by the shaft for a human handover. However, when confronted with a soldering iron, geometric logic fails. A purely geometric system identifies the metal shaft as a valid handover grasp, ignoring the extreme thermal hazard. To ensure safe execution in open-world environments, robotic agents require advanced semantic reasoning (TOG with reasoning) to dynamically override geometrically valid candidates based on implicit contextual constraints such as object temperature and human safety."

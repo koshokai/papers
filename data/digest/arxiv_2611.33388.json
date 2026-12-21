@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像-文本修复边界测量",
-  "core": "通过合成的模糊、噪声和低光图像，追踪哪些干净的图像状态可以修复视觉编码器中的错误答案",
-  "gain": "在MMBench上，修复的边界可以提前预测模型的性能，与GQA的差距为4.02层",
+  "task": "图像-token修复边界测量",
+  "core": "通过回填图像token值来测试修复效果，发现有序token修复比随机顺序更有效，且修复在模型特定层停止",
+  "gain": "在MMBench上，有序token修复在12到23层内恢复半数修复效果，而随机顺序需4到15倍更多token",
   "kind": "分析研究"
  },
  "about": {
@@ -73,31 +73,47 @@
  },
  "aid": "2611.33388",
  "story": {
-  "task": "图像-文本修复边界测量",
-  "what": "通过合成的模糊、噪声和低光图像，追踪哪些干净的图像状态可以修复视觉编码器中的错误答案",
-  "claim": "作者认为图像修复的边界可以提前预测模型的性能",
-  "prior": "前人通常通过合成的模糊、噪声和低光图像来测试模型的性能",
-  "gap": "前人通常认为图像修复的边界是固定的，而本文发现修复的边界可以提前预测模型的性能",
+  "task": "图像-token修复边界测量",
+  "what": "通过回填图像token值来测试修复效果，发现有序token修复比随机顺序更有效，且修复在模型特定层停止",
+  "claim": "作者认为图像修复的边界由模型内部注意力机制的特定层决定，而非全局图像特征的连续性",
+  "prior": "前人通过整体图像增强或全局去噪来修复模型错误，如使用GAN去模糊或噪声抑制",
+  "gap": "前人方法未区分修复在模型内部的精确位置，无法识别关键修复层，本文通过token顺序和层间差异揭示了修复的边界机制",
   "kind": "分析研究",
-  "hook": "图像修复边界可以提前预测模型性能",
+  "hook": "修复边界在模型层内，非全局连续",
   "how": [
    {
-    "h": "测量",
-    "d": "通过合成的模糊、噪声和低光图像，追踪哪些干净的图像状态可以修复视觉编码器中的错误答案"
+    "h": "输入退化图像",
+    "d": "将退化图像输入视觉编码器，提取其特征表示"
    },
    {
-    "h": "预测",
-    "d": "通过匹配的反向干预，预测模型在哪个层会失效"
+    "h": "回填token值",
+    "d": "从干净图像中提取对应token值，按有序或随机顺序回填到退化图像的编码器输出中"
+   },
+   {
+    "h": "测试答案恢复",
+    "d": "通过语言模型输出判断是否恢复正确答案，评估修复有效性"
+   },
+   {
+    "h": "反向干预验证",
+    "d": "在语言模型侧回填文本token，发现其效果与图像token修复在代数上等价，说明二者冗余"
    }
   ],
   "proof": [
    {
     "h": "MMBench",
-    "d": "在MMBench上，修复的边界可以提前预测模型的性能，与GQA的差距为4.02层"
+    "d": "在MMBench上，有序token修复在12到23层内恢复半数修复效果，而随机顺序需4到15倍更多token，说明顺序性显著提升修复效率"
+   },
+   {
+    "h": "Gemma MMBench",
+    "d": "Gemma MMBench在注意力到修复点之间存在显著差距，而Gemma GQA无此差距，表明修复边界与任务类型相关"
+   },
+   {
+    "h": "Restormer",
+    "d": "Restormer在两个模型上提供非oracle一致性检查，验证了修复边界在模型内部的可预测性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A blurred, noisy, or poorly lit photograph makes a vision-language model answer a question it would have got right on the clean image. Accuracy says how far the answer falls. We take the same question, keep the degraded photo, and put selected image tokens back to the values they had on the clean photo. If the answer returns, the damage can still be repaired at that spot. Repair means restoring those tokens inside the model."

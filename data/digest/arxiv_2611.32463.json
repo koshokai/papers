@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉感知",
-  "core": "CaptionOPD方法，利用多方面描述提示来替代区域特定的问题回答，使模型在全图像上学习区域内的各种视觉细节",
-  "gain": "提高了平均分数，比基线模型高出7.61分，改善了所有五个QA基线",
-  "kind": "分析研究"
+  "task": "细粒度视觉感知",
+  "core": "CaptionOPD用固定的一组图像无关的描述提示替代定制问题，通过多方面区域描述对全图学生进行监督，将区域卷积的细节学习转化为自洽的视觉描述",
+  "gain": "在Qwen3.5-4B模型上，所有基于QA的OPD方法得分低于基线模型，而CaptionOPD提升明显",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we study how to turn unlabeled images into broad visual supervision through multi-aspect self-description and privileged-view distillation, and propose CaptionOPD, which replaces tailored questions with a fixed set of image-agnostic caption prompts, ranging from general descriptions to focused captions of parts, colors, counts, text, and layout."
@@ -65,35 +65,43 @@
  },
  "aid": "2611.32463",
  "story": {
-  "task": "视觉感知",
-  "what": "CaptionOPD方法，利用多方面描述提示来替代区域特定的问题回答，使模型在全图像上学习区域内的各种视觉细节",
-  "claim": "作者认为，通过多方面描述提示，可以避免依赖于特定问题的监督，从而更全面地学习视觉细节",
-  "prior": "前人通常通过为每个区域编写特定的问题-答案对来监督模型，这些问题-答案对通常需要复杂的合成管道来生成",
-  "gap": "前人的做法依赖于特定的问题，导致模型只被监督到它所问的问题，而其他区域的视觉元素则未被监督",
-  "kind": "分析研究",
-  "hook": "无需问题-答案注释，CaptionOPD即能提升视觉感知",
+  "task": "细粒度视觉感知",
+  "what": "CaptionOPD用固定的一组图像无关的描述提示替代定制问题，通过多方面区域描述对全图学生进行监督，将区域卷积的细节学习转化为自洽的视觉描述",
+  "claim": "作者认为，视觉理解的瓶颈并非细节识别能力，而是监督方式对目标存在的预设和对视觉元素的片面覆盖",
+  "prior": "前人通过为每个区域设计专属问题-答案对进行监督，例如ZwZ方法依赖区域特定的问答对来指导学生模型学习",
+  "gap": "前人方法需为每个区域手工设计问题，成本高且难以扩展；且所有区域回答相同问题，导致其他视觉元素未被监督；问题本身假设目标存在，导致学生在目标缺失时仍产生错误回答",
+  "kind": "新方法",
+  "hook": "无问题即有监督",
   "how": [
    {
-    "h": "生成提示",
-    "d": "使用区域边界引导的生成来监督未标记的全图像"
+    "h": "多方面提示设计",
+    "d": "为每个区域设置不同类型的固定描述模板，包括整体描述、部分、颜色、数量、文本和布局等，使不同提示复盖区域的多种视觉属性"
    },
    {
-    "h": "多方面描述",
-    "d": "为每个区域的滚动提供多样化的、图像无关的描述提示"
+    "h": "框引导生成",
+    "d": "利用区域边界框引导模型生成描述，使学生在未标记的全图上学习如何基于可见内容进行视觉表达，无需依赖预设目标"
    },
    {
-    "h": "自教师",
-    "d": "使用模型自身作为区域视图教师"
+    "h": "自教师蒸馏",
+    "d": "使用模型自身在裁剪区域上的输出作为教师，通过区域描述的多样性实现对全图学生在多维度细节上的监督"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-4B",
-    "d": "提高了平均分数，比基线模型高出7.61分，改善了所有五个QA基线"
+    "h": "TreeBench",
+    "d": "在Qwen3.5-4B模型上，所有基于QA的OPD方法得分低于基线模型，而CaptionOPD提升明显，说明其在细粒度感知中更稳健"
+   },
+   {
+    "h": "ZoomGainBench",
+    "d": "在ZoomGainBench上提升4.74分，表明模型在处理长描述指向小目标的场景中具备更强的泛化与理解能力"
+   },
+   {
+    "h": "GeneralBench",
+    "d": "在八个通用感知基准中，手动生成方法使平均得分从69.51提升至70.93，其中七项提升，说明细粒度学习未损害整体视觉理解能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Fine-grained visual perception requires Vision-Language Models (VLMs) to locate and interpret subtle visual evidence in complex scenes, often involving high-resolution images (Shen et al. (2026); Wei et al. (2026); Wu & Xie (2023); Wang et al. (2025b); Zhang et al. (2024); Wang et al. (2025a); Lai et al. (2025)). While leading VLMs (Google DeepMind (2025); OpenAI et al. (2024); Bai et al. (2025a); Team et al. (2026); Team (2026)) perform strongly on general visual understanding and reasoning (Liu et al. (2024b); Yue et al. (2024); Lu et al. (2024); Fu et al. (2023)), they still struggle with fine-grained perception in complex, high-resolution scenes. To bridge this gap, several methods enable models to zoom in on relevant regions at test time, either training-free (Shen et al. (2025); Zhang et al. (2025a)), or by training the model to search and crop regions (Wu & Xie (2023); Zheng et al. (2026)). Yet, these cropping-then-zooming operations adds considerable inference latency. ZwZ (Wei et al. (2026)) therefore moves zooming into training data construction, and the model is trained to answer the constructed question on the full image, so that it perceives details in a single forward pass without tool-call."

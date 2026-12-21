@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "空间推理",
-  "core": "Gemini 3.8 Flash通过提供3D场景列表显著提高了对视频中空间问题的回答准确性",
-  "gain": "VLM在去除无需视频信息的问题后，仍能获得6.3分的额外收益，表明3D几何信息的重要性",
+  "task": "VLM空间推理",
+  "core": "基于视频的物体中心3D表示，通过现成的重建与分割模型生成物体标签和重力对齐的3D边界框，将原始视频帧转化为包含物体及其几何信息的文本列表",
+  "gain": "在去偏数据集上获得6.3个百分点的提升，且优于微调模型，说明提升来自真实几何信息而非问答依赖，而非学习问题中的捷径",
   "kind": "分析研究"
  },
  "about": {
@@ -66,39 +66,47 @@
  ],
  "aid": "2611.38360",
  "story": {
-  "task": "空间推理",
-  "what": "Gemini 3.8 Flash通过提供3D场景列表显著提高了对视频中空间问题的回答准确性",
-  "claim": "作者认为3D几何信息对VLM的空间推理至关重要",
-  "prior": "现有VLM通常通过微调来提高空间推理能力，但这种方法并不能完全解决空间推理问题",
-  "gap": "VLM在推理空间问题时依赖于视频中的信息，而3D几何信息的缺失会导致错误",
+  "task": "VLM空间推理",
+  "what": "基于视频的物体中心3D表示，通过现成的重建与分割模型生成物体标签和重力对齐的3D边界框，将原始视频帧转化为包含物体及其几何信息的文本列表",
+  "claim": "作者认为VLM空间推理的关键不在于从视频中自推几何，而在于拥有完整且准确的物体列表，尤其是覆盖所有可能被提问的对象",
+  "prior": "前人通过微调VLM在空间问答数据上训练，或使用现有3D感知系统（如SpatialLM）输出的重建结果，但这些方法在VLM准确率提升上效果有限",
+  "gap": "现有3D感知系统仅关注检测精度和重建质量，而忽视了VLM对完整物体覆盖和几何准确性的实际需求；且传统检测指标无法反映哪些错误真正影响空间推理",
   "kind": "分析研究",
-  "hook": "3D几何信息对VLM的空间推理至关重要",
+  "hook": "完整覆盖比精准检测更重要",
   "how": [
    {
-    "h": "重建",
-    "d": "使用RGB帧和未校准的相机参数，选择每秒最清晰的两帧作为输入"
+    "h": "选帧",
+    "d": "从视频中选取每秒最清晰的两个帧，图像集则使用全部图像，以保证关键视角覆盖"
    },
    {
-    "h": "分割",
-    "d": "应用预训练的分割模型，将场景分割成多个对象，并为每个对象生成3D边界框"
+    "h": "检测",
+    "d": "使用现成的物体检测模型对每帧进行实例分割，获得每个物体的类别和位置信息"
+   },
+   {
+    "h": "重建",
+    "d": "利用现成的3D重建模型对检测到的物体进行空间重建，生成重力对齐的3D边界框，保持物体间相对位置关系"
    },
    {
     "h": "关联",
-    "d": "将来自不同视图的对象关联起来，保持场景中的几何关系"
+    "d": "将不同视角下的物体检测结果进行关联，确保不同帧中同一物体被正确匹配，避免误合并或遗漏"
    }
   ],
   "proof": [
    {
     "h": "VSI-Bench-Debiased",
-    "d": "VLM在去除无需视频信息的问题后，仍能获得6.3分的额外收益，表明3D几何信息的重要性"
+    "d": "在去偏数据集上获得6.3个百分点的提升，且优于微调模型，说明提升来自真实几何信息而非问答依赖，而非学习问题中的捷径"
    },
    {
     "h": "MindCube-Tiny",
-    "d": "图像本身已提供92.4%的准确率，表明3D几何信息对提升准确性的影响有限"
+    "d": "仅获得1.9个百分点提升，表明在已有高准确率场景下，额外几何信息边际收益有限，验证了完整覆盖的重要性"
+   },
+   {
+    "h": "Qwen3-VL",
+    "d": "未获得明显提升，说明其内部机制对3D列表依赖较弱，而其他模型显著受益，凸显了不同VLM对几何信息敏感度的差异"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Suppose a vision-language model (VLM) watches a video of a room and is asked how far the lamp is from the window (Fig. 1). To answer, it must find both objects and work out where they are in 3D. Current VLMs often struggle with such questions. One approach is to fine-tune them on spatial question-answering data. Some of the strongest models on VSI-Bench are trained on questions generated from the benchmark’s source datasets. Some questions can be answered without seeing the video. When those questions are removed in VSI-Bench-Debiased, fine-tuned models lose about a tenth of their accuracy. This suggests that they may learn shortcuts from the questions instead of relying fully on the scene.",

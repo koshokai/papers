@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型的决策",
-  "core": "研究了十一种开放模型在八个架构中的图像和文本信息整合过程，特别是当图像与模型预期不符时，模型如何决定答案",
-  "gain": "",
+  "task": "视觉语言模型信念决策",
+  "core": "研究了视觉语言模型在图像与先验冲突时如何决定相信图像还是先验，发现模型同时权衡图像清晰度与先验强度，并揭示矛盾对象在内部网络中的传播路径",
+  "gain": "移除写入答案的少数注意力头后，模型完全依赖先验，但增强这些头仅使12%到33%的图像案例恢复图像依赖",
   "kind": "分析研究"
  },
  "about": {
@@ -57,35 +57,47 @@
  },
  "aid": "2611.36891",
  "story": {
-  "task": "视觉语言模型的决策",
-  "what": "研究了十一种开放模型在八个架构中的图像和文本信息整合过程，特别是当图像与模型预期不符时，模型如何决定答案",
-  "claim": "作者认为视觉语言模型在冲突时会权衡图像的清晰度和先验的强度，两者独立贡献",
-  "prior": "模型通常会根据先验知识给出答案，而不会完全依赖图像信息",
-  "gap": "当图像与先验知识冲突时，模型倾向于依赖先验知识而非图像信息，这导致了所谓的先验覆盖现象",
+  "task": "视觉语言模型信念决策",
+  "what": "研究了视觉语言模型在图像与先验冲突时如何决定相信图像还是先验，发现模型同时权衡图像清晰度与先验强度，并揭示矛盾对象在内部网络中的传播路径",
+  "claim": "作者认为模型在图像与先验冲突时并非简单选择其一，而是独立权衡图像的清晰度与先验的强度，决策过程源于对图像中特定对象的感知",
+  "prior": "前人认为模型在图像矛盾时直接忽略图像，或认为先验主导决策，但未明确其权衡机制或内部决策路径",
+  "gap": "前人未揭示模型如何具体判断图像与先验的冲突强度，也未发现矛盾对象在模型内部的传播路径及其对决策的影响",
   "kind": "分析研究",
-  "hook": "视觉语言模型在冲突时依赖先验知识而非图像信息",
+  "hook": "矛盾对象决定信念",
   "how": [
    {
-    "h": "输入处理",
-    "d": "模型对输入图像进行处理，包括图像的清晰度和先验强度的权衡"
+    "h": "模糊图像",
+    "d": "通过模糊图像降低图像清晰度，发现无论先验强弱，模型对图像的依赖均下降"
    },
    {
-    "h": "信息提取",
-    "d": "模型从图像中提取信息，并将其与先验知识进行比较"
+    "h": "破坏矛盾对象",
+    "d": "仅破坏图像中与先验矛盾的对象，可改变模型决策，而同等面积其他区域的退化无影响"
    },
    {
-    "h": "答案生成",
-    "d": "模型将提取的信息写入答案位置，最终给出答案"
+    "h": "恢复矛盾对象",
+    "d": "在模糊图像上恢复矛盾对象，可显著提升模型对图像的依赖"
+   },
+   {
+    "h": "网络路径追踪",
+    "d": "矛盾对象的证据从图像token传递至答案位置，位于网络后半段，由少数特定注意力头写入最终输出"
    }
   ],
   "proof": [
    {
-    "h": "NeXT模型",
-    "d": "在图像与先验冲突时，模型倾向于依赖先验知识，而非图像信息，且图像的清晰度和先验强度对决策有独立影响"
+    "h": "Fig.1 赤鹰场景",
+    "d": "当图像显示鹰而非预期的鹦鹉时，模型在图像模糊或矛盾对象被破坏后，更倾向于回答先验，说明图像清晰度和对象矛盾性影响决策"
+   },
+   {
+    "h": "NeXT–1.5 等模型",
+    "d": "在不同架构中，图像清晰度与先验强度独立贡献，表明决策机制具有普遍性"
+   },
+   {
+    "h": "注意力头移除实验",
+    "d": "移除写入答案的少数注意力头后，模型完全依赖先验，但增强这些头仅使12%到33%的图像案例恢复图像依赖，说明路径关键但非唯一"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) are now used in applications that range from medical imaging and document reading to robotics and autonomous driving. In these settings the cases that matter most are often the unexpected ones, such as an abnormal finding in a scan or an unusual obstacle on the road, yet an unexpected image is exactly what a VLM is most likely to misreport. When an image contradicts what a model expects to see, the model often answers from its expectation and ignores the image. When asked what sits on the shoulder of the pirate in Fig. 1, a model that expects a parrot may answer that it is a parrot even though the image shows an eagle. The answer is fluent either way, so a user cannot tell that the image was set aside. A model that reports what is typical in place of what is present cannot be trusted to notice an anomaly, an error or a deliberate alteration.",

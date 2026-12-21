@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "并验证了视频问答基准的四个准则，以确保问题的正确性和答案的可验证性",
-  "gain": "训练了一个视频问答模型（VidCheck）来自动检测有问题的样本",
+  "task": "视频问答基准审计",
+  "core": "基于格里ce四准则对视频问答样本的正确性、证据需求和回答方式展开审计，识别出标注错误、多解、无解及无需视频理解的样本",
+  "gain": "20%至50%以上样本在至少一个维度上存在缺陷，表明基准样本质量严重不足，影响模型比较的公平性",
   "kind": "基准评测"
  },
  "about": {
@@ -53,39 +53,47 @@
  },
  "aid": "2612.02628",
  "story": {
-  "task": "视频问答",
-  "what": "并验证了视频问答基准的四个准则，以确保问题的正确性和答案的可验证性",
-  "claim": "作者认为视频问答基准的质量直接影响模型能力的评估",
-  "prior": "前人通常通过视频提供证据、问题和选项来设计视频问答问题，但未明确指出答案的正确性和所需证据",
-  "gap": "前人设计的视频问答问题可能存在答案错误、多答案、无正确答案或无需视频理解的情况",
+  "task": "视频问答基准审计",
+  "what": "基于格里ce四准则对视频问答样本的正确性、证据需求和回答方式展开审计，识别出标注错误、多解、无解及无需视频理解的样本",
+  "claim": "作者认为视频问答基准的可靠性依赖于问题与答案是否符合合作沟通的逻辑原则，而非单纯依赖模型得分",
+  "prior": "前人通过观察模型在单帧或文本线索下作答来发现视频理解能力不足，但未系统性地评估基准样本本身的质量",
+  "gap": "现有基准中大量样本存在答案错误、多解、无正确答案或可从文本或单帧推断，导致模型排名失真且微小性能差异被掩盖",
   "kind": "基准评测",
-  "hook": "视频问答基准的质量影响模型排名",
+  "hook": "基准本身有缺陷，排名可能造假",
   "how": [
    {
-    "h": "定义准则",
-    "d": "借鉴哲学家H. Grice的四条准则，确保问题的正确性、答案的正确性和所需证据的充分性"
+    "h": "定义审计准则",
+    "d": "依据格里ce四准则，将视频-问题-选项-答案四元组划分为四个维度：数量（是否提供足够证据）、质量（答案是否正确）、关系（是否相关）、方式（是否多解）"
    },
    {
-    "h": "标注样本",
-    "d": "使用六名标注员对广泛使用的视频问答基准进行样本标注，每个样本进行两次独立标注"
+    "h": "标注样本缺陷",
+    "d": "六名标注者对六个主流VideoQA基准中的样本进行双独立标注，再经评审者裁定，判断每个样本在四个维度上是否符合标准"
    },
    {
-    "h": "审查与验证",
-    "d": "通过审查和最终审查确定每个样本的最终状态，发现20%至超过50%的样本至少在一条准则上存在问题"
+    "h": "构建清洁子集",
+    "d": "根据审计结果剔除存在缺陷的样本，形成高质量、可验证的清洁子集用于重新评估模型性能"
+   },
+   {
+    "h": "训练VidCheck模型",
+    "d": "在审计标注数据上微调VLM，使其能自动识别问题样本中的缺陷，提升对异常样本的检测能力"
    }
   ],
   "proof": [
    {
-    "h": "重新评估模型",
-    "d": "重新评估领先模型在清洁子集上的表现，发现排行榜排名可能发生改变"
+    "h": "VideoQA",
+    "d": "20%至50%以上样本在至少一个维度上存在缺陷，表明基准样本质量严重不足，影响模型比较的公平性"
    },
    {
-    "h": "训练模型",
-    "d": "训练了一个视频问答模型（VidCheck）来自动检测有问题的样本，检测准确度从随机水平提高到0.77-0.91 AUROC"
+    "h": "Clean-VideoQA",
+    "d": "重新评估后，领先模型的排名发生变动，说明原始排名可能被低质量样本扭曲"
+   },
+   {
+    "h": "VidCheck",
+    "d": "在多个检查项上达到0.77至0.91的AUROC，表明模型能有效自动识别问题样本"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision-language models (VLMs) support applications ranging from multimodal assistants to robotic systems and agents that interact with visual environments. Evaluating their ability to understand events and actions is therefore increasingly important. Video question answering (VideoQA) has become a standard instrument for measuring video understanding in VLMs. VLM releases, from small open models to large frontier systems, routinely report accuracy on these benchmarks as evidence of progress. The benchmarks have accordingly taken on the role of ground truth: a model that scores higher is understood to see more.",

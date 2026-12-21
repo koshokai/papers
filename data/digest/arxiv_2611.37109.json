@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "长时机器人操纵",
-  "core": "TEEM使用子任务链接的目标和证据描述来指导视觉证据的采样，以支持视觉信息在后续动作中仍有效",
-  "gain": "在LIBERO-Long上，TEEM提高了成功率从90.0%到91.8%",
+  "task": "长时程机器人操作",
+  "core": "TEEM利用子任务关联目标引导视觉证据采样，将任务相关视觉信息按事件节点存储并在线选择，使早期关键观测可被后续动作访问",
+  "gain": "在Long-10上平均成功率从90.0%提升至91.8%，在Long-90子集上从93.4%提升至94.2%",
   "kind": "新方法"
  },
  "about": {
@@ -82,33 +82,58 @@
   "cap_zh": "TEEM 通过任务导向的证据聚焦来聚焦目标记忆。(a) 早期证据可能在后期决策之前消失，因此相同的当前观察可能需要不同的行动。(b) 关于层次任务组织和任务依赖性注意力的认知发现启发了使用子任务链接的目标来引导证据获取。(c) TEEM 在初始化时构建一个有序的目标子任务，使用运动和视觉线索选择稀疏的RGB证据，并提供给现有的原生记忆路径。"
  },
  "story": {
-  "task": "长时机器人操纵",
-  "what": "TEEM使用子任务链接的目标和证据描述来指导视觉证据的采样，以支持视觉信息在后续动作中仍有效",
-  "claim": "作者认为TEEM解决了长时机器人操纵中记忆的难题",
-  "prior": "前人通常依赖于视觉线索，这些线索可能在后续动作需要时消失",
-  "gap": "前人的方法依赖于视觉线索，这些线索可能在后续动作需要时消失，而TEEM通过子任务链接的目标和证据描述来指导视觉证据的采样",
+  "task": "长时程机器人操作",
+  "what": "TEEM利用子任务关联目标引导视觉证据采样，将任务相关视觉信息按事件节点存储并在线选择，使早期关键观测可被后续动作访问",
+  "claim": "作者认为长时程操作中任务目标的动态演化才是视觉记忆的关键，而非单纯依赖当前视野的连续性",
+  "prior": "前人使用VLA模型直接依赖当前视觉输入，或通过重复调用视觉语言模型提取信息，导致关键早期证据丢失",
+  "gap": "现有方法无法有效保留和访问早期任务相关的视觉证据，尤其在动作依赖历史信息的非马尔可夫场景中表现不足",
   "kind": "新方法",
-  "hook": "",
+  "hook": "目标引导记忆，而非视野连续",
   "how": [
    {
-    "h": "初始化",
-    "d": "将指令组织成有序的子任务链接的目标和证据描述"
+    "h": "目标规划",
+    "d": "在初始化阶段，视觉语言规划器将指令分解为有序的子任务，并为每个子任务设定目标区域和对应的证据描述"
    },
    {
-    "h": "执行时",
-    "d": "使用运动突出度P、目标条件视觉质量Q和时间稳定性S来选择代表性的RGB观察"
+    "h": "事件检测",
+    "d": "通过运动显著性P识别接近减速到稳定状态的时刻，作为潜在事件节点的候选点"
+   },
+   {
+    "h": "质量评估",
+    "d": "基于当前目标区域的视觉质量Q评估目标区域的可见性，优先保留高相关性区域的观测"
+   },
+   {
+    "h": "时间稳定选择",
+    "d": "利用时间稳定性S从候选观测中选择最具代表性的RGB帧，为每个计划节点保存一个稳定、可复现的视觉记录"
    }
   ],
   "proof": [
    {
-    "h": "MemoryVLA",
-    "d": "在LIBERO-Long上，TEEM提高了成功率从90.0%到91.8%，在Long-10上和Long-90子集中从93.4%提高到94.2%"
+    "h": "LIBERO-Long",
+    "d": "在Long-10上平均成功率从90.0%提升至91.8%，在Long-90子集上从93.4%提升至94.2%，其中Pan on Stove任务成功率从72%提升至78%"
    },
    {
-    "h": "EventVLA",
-    "d": "在RoboTwin-MeM上，TEEM的平均成功率为86.0%，而EventVLA为77.1%"
+    "h": "RoboTwin-MeM",
+    "d": "在RoboTwin-MeM上平均成功率从77.1%提升至86.0%，显著优于EventVLA基线方法"
+   },
+   {
+    "h": "DOBOT CR5V",
+    "d": "在DOBOT CR5V上使用5π₀.₅策略时，任务成功率显著提升，表明TEEM在真实物理机器人上具备有效性"
    }
   ]
  },
- "sv": 1
+ "sv": 2,
+ "aid": "2611.37109",
+ "ctx": {
+  "intro": [
+   "Vision-language-action (VLA) models have made remarkable progress in robotic manipulation, mapping visual observations and language instructions to increasingly general-purpose robot behaviors. However, long-horizon manipulation remains challenging because a later action may depend on task-relevant information that is no longer visible in the current scene. For example, a robot may need to identify an object from a cue briefly revealed beneath a cover, reproduce a demonstrated order of visiting locations, or stop pressing a button after a prescribed number of presses. We study this non-Markovian setting, in which the current policy input alone may not determine the correct next action: earlier observations and actions can remain necessary to select the appropriate continuation.",
+   "Building on this perspective, we introduce TEEM (Task-Guided Event Evidence Memory), a cognition-inspired external memory module that implements task-guided evidence focusing. As illustrated in Fig. 1, TEEM comprises task-guided evidence planning and event-driven evidence sampling, connected through subtask-linked targets. Given a task-family specification, the instruction, and the initial observation, planning associates subtasks with targets and organizes the events to be retained. These targets then guide lightweight evidence sampling during execution, without repeated semantic VLM calls. Sampling follows two principles: target importance prioritizes observations relevant to the current subtask’s target, using physical event cues to identify candidate moments and target-region quality and temporal stability to select representative observations; target sparsity consolidates repeated views of the same event into one record while preserving distinct task-relevant occurrences."
+  ],
+  "exp": [
+   "In this section, we evaluate TEEM as a task-guided evidence-sampling module for long-horizon manipulation through four questions: Q1: Can TEEM capture task-relevant keyframes and improve long-horizon task success?",
+   "It also improves Mug from 80% to 86%, where successful completion requires placing the mug and then closing the microwave.",
+   "On the selected Long-90 subset, the average success rate rises from 93.4% to 94.2%, including a 6-point gain on Pan on Stove (Kitchen 3), from 72% to 78%.",
+   "The benefit is clearer when important evidence appears early: for Pan (K.3), the median selected evidence timestep is 93 in a median 250-step trajectory, and TEEM improves success from 72% to 78%."
+  ]
+ }
 }

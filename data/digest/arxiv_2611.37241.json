@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频生成",
-  "core": "GraphSteer方法，通过场景图指导视频生成，满足多个对象之间的关系",
-  "gain": "T2V-CompBench空间得分从0.545提升到0.631，多关系边准确率从0.225提升到0.392",
+  "task": "视频生成中的多关系引导",
+  "core": "GraphSteer将文本提示转化为场景图，通过跨注意力图直接评分所有空间关系，并以联合损失指导视频生成过程，无需预先定义布局",
+  "gain": "空间得分从0.545提升至0.631，多关系每边准确率从0.225提升至0.392，说明关系正确性显著增强",
   "kind": "新方法"
  },
  "about": {
@@ -62,39 +62,43 @@
  },
  "aid": "2611.37241",
  "story": {
-  "task": "视频生成",
-  "what": "GraphSteer方法，通过场景图指导视频生成，满足多个对象之间的关系",
-  "claim": "作者认为GraphSteer解决了多关系生成的难题",
-  "prior": "现有方法使用基于框的指导来强制满足期望的关系，需要预先定义场景布局",
-  "gap": "前人方法依赖固定的布局，不适应复杂场景，且难以评估单个关系失败或整体关系是否满足",
+  "task": "视频生成中的多关系引导",
+  "what": "GraphSteer将文本提示转化为场景图，通过跨注意力图直接评分所有空间关系，并以联合损失指导视频生成过程，无需预先定义布局",
+  "claim": "作者认为，多对象间空间关系的正确表达不应依赖固定布局或外部规划器，而应由生成过程本身动态优化",
+  "prior": "前人使用布局规划器先确定物体位置，再将空间关系转化为固定边界框，通过优化注意力或编辑注意力图来实现生成",
+  "gap": "现有方法依赖预先定义的布局，无法适应生成结果的实际变化，导致关系冲突且无法保证多关系联合成立",
   "kind": "新方法",
-  "hook": "无需预定义布局，直接指导生成",
+  "hook": "无需布局，关系自优化",
   "how": [
    {
     "h": "构建场景图",
-    "d": "将文本提示转换为场景图，节点为对象，边描述它们的空间关系"
+    "d": "从文本提示中提取实体和空间关系，构建有向图G=(V,E)，节点为物体，边表示其空间关系"
    },
    {
-    "h": "设计评分模块",
-    "d": "直接从交叉注意力中评分所有关系，通过单一联合损失优化所有关系"
+    "h": "设计图评分模块",
+    "d": "利用跨注意力图直接计算每条边的得分，通过学习到的Graph Scorer Module评估关系的准确性"
    },
    {
-    "h": "引入多关系提示",
-    "d": "使用多关系提示和基于对齐的偏好评分"
+    "h": "联合损失引导生成",
+    "d": "将所有边的得分合并为单一联合损失，在去噪早期阶段用于指导潜在变量更新，不改变生成器权重"
    }
   ],
   "proof": [
    {
+    "h": "T2V-CompBench",
+    "d": "空间得分从0.545提升至0.631，多关系每边准确率从0.225提升至0.392，说明关系正确性显著增强"
+   },
+   {
     "h": "CogVideoX-5b",
-    "d": "T2V-CompBench空间得分从0.545提升到0.631，多关系边准确率从0.225提升到0.392"
+    "d": "在所有方法中取得最高多关系准确率和物体计数，证明其在复杂场景下更可靠地满足联合关系"
    },
    {
     "h": "Wan2.2-A14B",
-    "d": "零样本迁移，保持了所有关系和对象计数，未降低数值性"
+    "d": "零样本迁移下保持数值稳定性，未降低数值指标，说明方法具有良好的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Text-to-video (T2V) diffusion models can now create sharp and temporally coherent clips, but they still frequently fail in spatial arrangements. For example, an object might land on the wrong side of another object, or it might not appear at all (Fig. 1). Established benchmarks measure these failures, which occur even more often when a prompt includes several objects with multiple relations that must hold simultaneously.",

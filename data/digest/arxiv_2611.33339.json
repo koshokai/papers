@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频事件定位",
-  "core": "Temporal Weight Surgery方法，修复视频事件定位中的错误",
-  "gain": "最大编辑改进了7.9 mIoU，显著提升，优于随机编辑",
+  "task": "视频时间定位",
+  "core": "TWS 使用通用 LLM 分析模型权重和激活，定位时间错误的根源，仅修复出错部分，不依赖梯度更新",
+  "gain": "最大编辑使 mIoU 提升至 7.9，在 1,215 个未见问题上表现更优，说明修复具有泛化能力",
   "kind": "分析研究"
  },
  "about": {
@@ -78,35 +78,43 @@
  },
  "aid": "2611.33339",
  "story": {
-  "task": "视频事件定位",
-  "what": "Temporal Weight Surgery方法，修复视频事件定位中的错误",
-  "claim": "作者认为模型在时间表达上容易出错，但可以通过诊断和修复来改进",
-  "prior": "前人通常通过训练模型来改进时间定位的准确性",
-  "gap": "前人方法无法准确诊断模型在时间表达上的错误，导致修复效果不佳",
+  "task": "视频时间定位",
+  "what": "TWS 使用通用 LLM 分析模型权重和激活，定位时间错误的根源，仅修复出错部分，不依赖梯度更新",
+  "claim": "作者认为时间错误的根源在答案中显性暴露，且不同错误类型需要针对性修复，而非统一规则处理",
+  "prior": "前人通过统一规则（如将秒转为分钟）进行修正，或依赖整体时间调整策略",
+  "gap": "统一规则可能引入新错误，且无法区分是定位错误还是表达错误，导致修复无效或不鲁棒",
   "kind": "分析研究",
-  "hook": "通过局部修改修复视频事件定位中的时间错误",
+  "hook": "答案暴露错误，修复精准定位",
   "how": [
    {
-    "h": "诊断",
-    "d": "分析模型的权重和激活，找出错误发生的位置"
+    "h": "诊断错误类型",
+    "d": "通过分析模型回答与真实时间的差异，识别出具体错误模式，如时间数字缺失或单位混淆"
    },
    {
-    "h": "修复",
-    "d": "在错误发生的位置进行局部修改"
+    "h": "定位错误层",
+    "d": "使用 LLM 检查模型权重和激活，追踪错误出现在哪个神经网络层，例如在 TimeLens-8B 中定位到一个 MLP 层"
    },
    {
-    "h": "验证",
-    "d": "使用独立的验证集验证修复效果"
+    "h": "执行精准修复",
+    "d": "在诊断出的层上直接修改权重或激活，仅修复错误部分，不改变其他结构或推理路径"
    }
   ],
   "proof": [
    {
     "h": "TimeLens-8B",
-    "d": "最大编辑改进了7.9 mIoU，显著提升，优于随机编辑"
+    "d": "最大编辑使 mIoU 提升至 7.9，在 1,215 个未见问题上表现更优，说明修复具有泛化能力"
+   },
+   {
+    "h": "Qwen3-VL-8B",
+    "d": "修复单位错误后 mIoU 从 13.1 提升至 19.2，且优于基于相同诊断的标准化修正方法"
+   },
+   {
+    "h": "Qwen3-VL-2B",
+    "d": "标准引导方法在 Qwen3-VL-2B 上提升仅 0.56（不显著），表明 TWS 修复更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Temporal video grounding asks a model to return the start and end times of an event described by a text query. A wrong interval can reflect an error in locating the event or in writing its time. For an event near 12 minutes, an answer of “12.0 - 13.0 seconds” places the interval near the beginning of the video. The numbers alone do not reveal whether the model looked in the wrong place or expressed minutes as seconds. These causes call for different repairs.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型解释",
-  "core": "通过提供主入口和深层解码层不同版本的图像，研究模型在不同条件下的表现",
-  "gain": "",
+  "task": "视觉语言模型输入路径作用分析",
+  "core": "通过向主路径和深层解码层注入不同属性的图像版本，观察模型在冲突场景下的响应差异，揭示各路径对答案生成的贡献程度",
+  "gain": "Qwen3-VL-8B和32B在主路径退化时，深层路径恢复使GQA准确率分别恢复48点和8点",
   "kind": "分析研究"
  },
  "about": {
@@ -75,35 +75,47 @@
  ],
  "aid": "2611.25713",
  "story": {
-  "task": "视觉语言模型解释",
-  "what": "通过提供主入口和深层解码层不同版本的图像，研究模型在不同条件下的表现",
-  "claim": "作者认为模型在不同条件下的表现取决于深层解码层的视觉令牌",
-  "prior": "标准评估方法仅使用同一图像测试所有视觉注入点，无法确定模型如何在不同点之间分配工作",
-  "gap": "模型在不同条件下的表现无法通过架构或同一图像的准确性来确定，需要在每个检查点上诊断以确定每个点的作用",
+  "task": "视觉语言模型输入路径作用分析",
+  "what": "通过向主路径和深层解码层注入不同属性的图像版本，观察模型在冲突场景下的响应差异，揭示各路径对答案生成的贡献程度",
+  "claim": "作者认为模型对输入路径的依赖不能从架构设计或同图准确率推断，必须通过具体干预实验诊断每个路径的可裁剪性",
+  "prior": "前人通过完全移除DeepStack风格特征或修补已混合的隐藏状态来分析路径作用，无法区分路径在冲突中的主导性与在退化输入下的恢复能力",
+  "gap": "前人方法无法分离路径在冲突中的主导作用与在输入退化时的恢复能力，且忽视了不同模型对路径冗余性的差异，导致无法指导实际压缩与剪枝",
   "kind": "分析研究",
-  "hook": "模型在不同条件下的表现取决于深层解码层的视觉令牌",
+  "hook": "路径主导≠可裁剪，模型差异决定恢复能力",
   "how": [
    {
-    "h": "主入口",
-    "d": "提供具有不同属性（如颜色）的图像版本"
+    "h": "构造冲突输入",
+    "d": "为同一图像的同一物体设置不同属性（如颜色）的版本，分别注入主路径和深层路径，形成主路径与深层路径输入不一致的场景"
    },
    {
-    "h": "深层解码层",
-    "d": "提供具有不同视觉质量（如清晰度、模糊或降采样）的图像版本"
+    "h": "评估响应差异",
+    "d": "通过提问该物体的颜色或空间属性，观察模型输出概率分布的变化，判断是主路径还是深层路径主导答案生成"
    },
    {
-    "h": "主入口和深层解码层",
-    "d": "提供具有不同属性和视觉质量的图像版本"
+    "h": "测试退化恢复",
+    "d": "当主路径输入退化时，保持深层路径输入清晰，观察模型在GQA任务上的准确率恢复程度，评估深层路径的修复能力"
+   },
+   {
+    "h": "分析冗余性",
+    "d": "在多模型上测试当某一路径被关闭时，模型在GQA任务上的属性损失，判断该路径是否可被安全裁剪而不显著影响性能"
    }
   ],
   "proof": [
    {
-    "h": "G_D",
-    "d": "在所有四个模型中，属性和空间问题的G_D值超过零，表明每个模型的增益都大于清洁主入口的增益"
+    "h": "GQA",
+    "d": "Qwen3-VL-8B和32B在主路径退化时，深层路径恢复使GQA准确率分别恢复48点和8点，表明深层路径恢复能力存在显著模型差异"
+   },
+   {
+    "h": "DocVQA",
+    "d": "当主路径和深层路径均退化时，Qwen3-VL-8B和32B在180像素边长图像上分别损失0.52和0.46 ANLS，且G_D始终低于0.03，说明主路径是关键限制因素"
+   },
+   {
+    "h": "Qwen8/32",
+    "d": "在不同输入条件下，Qwen8/32未表现出可归因于路径角色的编码增益，表明路径作用在实际任务中不显著"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Standard evaluations of multi-entry vision-language models present the same image to every visual injection point, leaving it unclear how a trained model divides work across them. Following DeepStack, architectures such as Qwen3-VL and Granite Vision inject visual tokens at the language-model input (main entry, or main) and again at deeper decoder layers (later entries, or later). These interfaces carry different representations: in original DeepStack (DeepStack-L-Vicuna-7B, DeepStack below), the later entries supply higher-resolution spatial crops, whereas in Qwen3-VL they carry intermediate vision-encoder features. Benchmark gains show that adding multi-depth injection improves overall performance, but not what role each entry plays at inference.",

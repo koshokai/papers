@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频语言模型压缩",
-  "core": "Q-Evidence，一种在线下因果探针，用于识别视频语言模型预测所需的最小视觉令牌子集",
-  "gain": "在LLaVA-Video-7B上，单阶段MatryoVid在1%预算下恢复95%的准确率，加速预填充6.4倍-10.7倍",
-  "kind": "分析研究"
+  "task": "视频大语言模型压缩",
+  "core": "Q-Evidence通过离线掩码优化，在冻结的视频大语言模型上识别出每个查询所需的最小视觉token子集，将所需token比例从20%降至约1%。MatryoVid将Q-Evidence蒸馏为TokGate",
+  "gain": "在1%预算下，MatryoVid在8个基准中恢复最高达95%的平均准确率，显著优于现有预语言模型方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "Using Q-Evidence, an offline causal mask probe on frozen Video-LLMs, we show that ~1% of query-specific tokens suffice for 96.1% accuracy, while surplus tokens are often unnecessary, and removing them can even correct errors."
@@ -71,35 +71,39 @@
  },
  "aid": "2612.08420",
  "story": {
-  "task": "视频语言模型压缩",
-  "what": "Q-Evidence，一种在线下因果探针，用于识别视频语言模型预测所需的最小视觉令牌子集",
-  "claim": "作者认为视频语言模型只需约1%的视觉令牌即可回答问题，其余令牌通常是冗余的",
-  "prior": "现有压缩方法在极端预算下（<= 1%-2%）崩溃，预填充成本高",
-  "gap": "现有方法未能识别出驱动模型预测的关键视觉令牌，导致在极端预算下性能下降",
-  "kind": "分析研究",
-  "hook": "只需1%的视觉令牌即可回答视频语言模型问题",
+  "task": "视频大语言模型压缩",
+  "what": "Q-Evidence通过离线掩码优化，在冻结的视频大语言模型上识别出每个查询所需的最小视觉token子集，将所需token比例从20%降至约1%。MatryoVid将Q-Evidence蒸馏为TokGate",
+  "claim": "作者认为视频大语言模型在极端预算下性能下降并非因为预算不足，而是现有方法保留了无关的冗余token，真正关键的视觉线索仅占约1%",
+  "prior": "前人采用预语言模型启发式方法（如浅层特征匹配）或在语言模型内部进行剪枝，依赖端到端答案损失、注意力蒸馏或稀疏强化学习等间接监督，难以精准识别关键token",
+  "gap": "现有方法在极端预算（≤1%-2%）下准确率急剧下降，是因为它们无法区分关键与冗余token，错误保留了大量无用视觉信息，导致模型推理失效",
+  "kind": "新方法",
+  "hook": "1% token即可支撑95%准确率",
   "how": [
    {
-    "h": "分层推理",
-    "d": "通过逐层推理，逐个评估每个令牌对模型预测的影响"
+    "h": "构建Q-Evidence",
+    "d": "在冻结的视频大语言模型上进行离线掩码优化，通过因果探针找到对查询回答起决定性作用的最小视觉token子集，验证其在不同模型和基准上的有效性"
    },
    {
-    "h": "矩阵乘法",
-    "d": "使用矩阵乘法和融合注意力，一次性处理所有令牌，无需聚类或图/DP合并"
+    "h": "蒸馏Q-Evidence",
+    "d": "利用Matryoshka学习将Q-Evidence掩码蒸馏为TokGate，使模型能够学习到token重要性排序，无需重新训练即可适应不同查询"
    },
    {
-    "h": "动态预算",
-    "d": "根据查询预算动态调整模型，实现动态预填充加速"
+    "h": "执行token选择",
+    "d": "在单次并行GPU矩阵乘法中完成所有token的评分，通过TokGate对每个查询进行动态预算分配，结合轻量级头部实现查询自适应"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-Video-7B",
-    "d": "在LLaVA-Video-7B上，单阶段MatryoVid在1%预算下恢复95%的准确率，加速预填充6.4倍-10.7倍"
+    "h": "LLaVA-OV-7B",
+    "d": "在1%预算下，MatryoVid在8个基准中恢复最高达95%的平均准确率，显著优于现有预语言模型方法，证明关键token可支撑高精度推理"
+   },
+   {
+    "h": "全token模型",
+    "d": "在动态查询预算下，MatryoVid在16.3% token时达到100.6%准确率，与全token模型相当，说明其能有效匹配完整模型性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (Video-LLMs) are widely used to answer diverse user queries, ranging from fine-grained spatiotemporal reasoning to understanding hour-long videos and egocentric recordings. However, as video duration or frame rate increases, the number of visual tokens ( N) easily reaches tens of thousands, causing a severe O(N2) prefill bottleneck. Although retaining ~20% of tokens largely preserves accuracy, it still leaves thousands of tokens entering the LLM. Cutting this down to mere dozens requires extreme token budgets ( ≤1%--2% retention), where the accuracy of existing methods drops sharply (1).",

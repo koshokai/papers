@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型攻击",
-  "core": "新的对象纹理攻击方法PhaseTex，用于跨模型的视觉语言动作模型攻击",
-  "gain": "在LIBERO上，PhaseTex达到95.4%任务失败率，MV-PhaseTex达到97.8%；相比之下",
-  "kind": "分析研究"
+  "task": "物体纹理攻击",
+  "core": "PhaseTex 通过相位分层采样和相位条件化目标，在多视角下优化物体纹理，使其在不同操作阶段破坏机器人行为，同时通过动作像素偏差增强连续动作与输入像素的偏离",
+  "gain": "PhaseTex 在 OpenVLA 上达到 95.4% 的任务失败率，MV-PhaseTex 达到 97.8%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce PhaseTex, a phase-guided object-texture attack optimized on a white-box surrogate for black-box transfer across VLA models, grounding texture optimization in the behaviors required for task completion."
@@ -83,39 +83,47 @@
  },
  "aid": "2612.12638",
  "story": {
-  "task": "视觉语言动作模型攻击",
-  "what": "新的对象纹理攻击方法PhaseTex，用于跨模型的视觉语言动作模型攻击",
-  "claim": "作者认为PhaseTex能够有效跨模型攻击视觉语言动作模型",
-  "prior": "现有攻击方法主要优化动作或特征偏差来破坏源模型，但其在跨模型测试中的有效性较低",
-  "gap": "现有方法在跨模型测试中效果不佳，PhaseTex通过优化行为所需的纹理来解决这一问题",
-  "kind": "分析研究",
-  "hook": "PhaseTex通过相位引导优化跨模型视觉语言动作模型攻击",
+  "task": "物体纹理攻击",
+  "what": "PhaseTex 通过相位分层采样和相位条件化目标，在多视角下优化物体纹理，使其在不同操作阶段破坏机器人行为，同时通过动作像素偏差增强连续动作与输入像素的偏离",
+  "claim": "作者认为操作阶段的动态行为需求才是纹理攻击有效性的核心，而非静态表面特征或单一视角下的扰动",
+  "prior": "前人使用 Tex3D 基于渲染管道优化物体表面，依赖固定阶段或单一相机视角进行攻击，缺乏对操作阶段变化的建模",
+  "gap": "现有方法未考虑操作阶段的动态行为需求，导致攻击在跨模型迁移时失效；且单一视角优化无法覆盖多相机观测下的视觉投影差异",
+  "kind": "新方法",
+  "hook": "攻击需匹配操作阶段，而非表面特征",
   "how": [
    {
-    "h": "采样",
-    "d": "采用相位分层采样"
+    "h": "相位分层采样",
+    "d": "根据操作阶段（如接近、抓取、携带、放置）划分关键行为帧，对每个阶段独立采样纹理，确保攻击在不同阶段具有行为相关性"
    },
    {
-    "h": "目标",
-    "d": "采用相位条件化目标来破坏抓取、搬运和放置行为"
+    "h": "相位条件化目标",
+    "d": "在每个操作阶段设置对应的行为目标，如抓取阶段抑制握紧，放置阶段干扰释放，使纹理扰动与任务行为强关联"
    },
    {
-    "h": "动作像素偏差",
-    "d": "引入动作像素偏差(APD)以增加连续动作和输入像素的偏差"
+    "h": "动作像素偏差（APD）",
+    "d": "联合优化连续动作指令与输入图像像素的偏差，提升对动作空间和视觉输入的扰动强度，增强对源模型的破坏能力"
+   },
+   {
+    "h": "多视角联合优化",
+    "d": "在 MV-PhaseTex 中，通过冻结的代理模型对配对的外部相机和腕部相机观测联合优化共享纹理，确保纹理在不同视角下保持一致且有效"
    }
   ],
   "proof": [
    {
-    "h": "LIBERO",
-    "d": "在LIBERO上，PhaseTex达到95.4%任务失败率，MV-PhaseTex达到97.8%；相比之下，Tex3D为70.6%"
+    "h": "LIBERO-Spatial",
+    "d": "PhaseTex 在 OpenVLA 上达到 95.4% 的任务失败率，MV-PhaseTex 达到 97.8%，显著优于 Tex3D 的 70.6%"
    },
    {
-    "h": "LIBERO-Spatial",
-    "d": "在LIBERO-Spatial上，PhaseTex在OpenVLA中的目标失败率为95.4%，MV-PhaseTex为97.8%；相比之下，Tex3D为70.6%"
+    "h": "pi_0",
+    "d": "PhaseTex 在 Object 和 Goal 上优于 MV-PhaseTex，表明在源模型上行为破坏能力与攻击阶段匹配密切相关"
+   },
+   {
+    "h": "OFT",
+    "d": "在 OFT Goal 任务上，PhaseTex 提升 10.4 个百分点，说明相位目标对特定阶段行为的破坏具有显著增强作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models connect visual perception and language understanding to robot control, enabling manipulation from natural-language instructions. This connection exposes robot behavior to adversarial appearance changes that alter control commands and disrupt execution. Transferable attacks extend this threat to policies unavailable during optimization, motivating object textures that remain effective across changing manipulation states and observations.",

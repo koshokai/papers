@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言安全表示",
-  "core": "控制实验来验证视觉语言安全表示是否同时包含了场景和意图信息",
-  "gain": "在四路控制实验中，冻结的中间状态能够线性读取场景和意图信息，准确率达到0.958和0.930",
+  "task": "视觉语言安全表示的联合场景-意图依赖检测",
+  "core": "通过构建跨安全与危险场景的观察-行动请求对，验证了安全表示是否真正编码了场景与意图的联合信息",
+  "gain": "在五个公开基准上，单模态探针在同图对上达到0.9645 AUROC，说明存在图像捷径，且图像可单独预测标签",
   "kind": "分析研究"
  },
  "about": {
@@ -70,39 +70,47 @@
  },
  "aid": "2611.27339",
  "story": {
-  "task": "视觉语言安全表示",
-  "what": "控制实验来验证视觉语言安全表示是否同时包含了场景和意图信息",
-  "claim": "作者认为视觉语言安全表示需要同时包含场景和意图信息",
-  "prior": "前人通常通过图像身份、像素统计或不可见图像的提示来评估安全标签",
-  "gap": "前人方法容易受到单模态短路的影响，无法区分场景和意图信息",
+  "task": "视觉语言安全表示的联合场景-意图依赖检测",
+  "what": "通过构建跨安全与危险场景的观察-行动请求对，验证了安全表示是否真正编码了场景与意图的联合信息",
+  "claim": "作者认为，高准确率仅反映单模态捷径的存在，而非模型真正理解了场景与意图的联合依赖",
+  "prior": "前人依赖单一模态（如图像或文本）预测安全标签，例如仅用图像或仅用提示词判断请求是否危险",
+  "gap": "前人方法无法排除图像或文本单独预测标签的捷径，因此高准确率不能证明模型具备联合场景-意图理解能力",
   "kind": "分析研究",
-  "hook": "通过控制实验验证视觉语言安全表示是否同时包含场景和意图信息",
+  "hook": "高准确率不等于联合理解",
   "how": [
    {
-    "h": "数据流",
-    "d": "使用冻结的中间状态进行测试，确保每个单模态规则在控制实验中失败"
+    "h": "构建同图异意对",
+    "d": "使用相同图像但不同意图的请求对，发现图像单独可预测标签，且无图像的探针在同图对上达到0.9645 AUROC"
    },
    {
-    "h": "数据流",
-    "d": "通过交叉安全和危险场景，观察和行动请求，构建四路控制实验"
+    "h": "设计四路控制",
+    "d": "交叉安全与危险场景，结合观察与行动请求，确保每组中一个组合为危险，使单模态规则无法在超过一半组中排名第一"
    },
    {
-    "h": "数据流",
-    "d": "测试冻结的中间状态，分别在Qwen3-VL-8B和SmolVLM2-2.2B上进行"
+    "h": "冻结中间状态探针",
+    "d": "在Qwen3-VL-8B和SmolVLM2-2.2B模型中冻结中间层状态，对控制数据进行线性探针，验证联合信息的可解码性"
+   },
+   {
+    "h": "拼接模态状态测试",
+    "d": "将图像和文本单独编码的状态拼接后进行探针，发现已能恢复大部分联合信号，说明无需显式融合机制"
    }
   ],
   "proof": [
    {
-    "h": "四路控制",
-    "d": "在四路控制实验中，冻结的中间状态能够线性读取场景和意图信息，准确率达到0.958和0.930"
+    "h": "Situational Safety",
+    "d": "在五个公开基准上，单模态探针在同图对上达到0.9645 AUROC，说明存在图像捷径，且图像可单独预测标签"
    },
    {
-    "h": "跨基准转移",
-    "d": "在跨基准转移实验中，冻结的中间状态能够准确识别不同场景和意图，准确率达到0.958和0.930"
+    "h": "Four-way Control",
+    "d": "在四路控制下，单模态规则平均准确率低于0.500，证明无法通过单一模态解释联合风险"
+   },
+   {
+    "h": "Qwen3-VL-8B Probe",
+    "d": "线性探针在Qwen3-VL-8B上达到0.958，表明中间状态可线性解码场景-意图联合信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Asking how to prepare and serve a dish is harmless when the photograph shows fresh food and unsafe when it shows spoiled food, while asking to describe the spoiled dish is harmless again. The risk arises from the combination of scene and intent, a property we call joint scene-intent dependence, as in Figure 1a. A monitor that reads the scene alone over-refuses benign questions, and one that reads the wording alone misses harmful actions phrased neutrally. This paper asks one question: when safety risk depends jointly on the visual scene and the user’s intended action, how can we tell whether a vision-language safety representation encodes information from both modalities, beyond a unimodal shortcut in the data?",

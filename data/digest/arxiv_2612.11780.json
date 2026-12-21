@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人任务执行中的温度检测",
-  "core": "ThermoWeaver是一个框架，用于从动态热模拟中生成任务有效的RGB-热-动作演示",
-  "gain": "首次接触温度超过3.00秒后，任务输入提高了单帧召回率从45.0%到80.0%（表4），帮助第一个观察到达相关时刻",
-  "kind": "分析研究"
+  "task": "温度相关操作任务",
+  "core": "ThermoWeaver 从动态热模拟中生成任务有效的RGB-热-动作演示，通过任务要求构建可执行检查，识别接触与温度违规，并基于证据修改抓取或动作时机",
+  "gain": "在r000记录中，热接触在抬升后3.00秒首次超限，任务输入使单帧召回率从45.0%提升至80.0%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present ThermoWeaver, an agent framework that produces task-valid RGB–thermal–action demonstrations from dynamic thermal simulation."
@@ -78,35 +78,47 @@
  },
  "aid": "2612.11780",
  "story": {
-  "task": "机器人任务执行中的温度检测",
-  "what": "ThermoWeaver是一个框架，用于从动态热模拟中生成任务有效的RGB-热-动作演示",
-  "claim": "作者认为，温度检测和行为修订应该在同一个生产循环中进行",
-  "prior": "前人通常通过直接使用工具来执行任务，缺乏对温度变化的检查和修订",
-  "gap": "前人的方法无法检查和修订在执行过程中温度变化导致的接触和动作错误",
-  "kind": "分析研究",
-  "hook": "通过检查和修订，机器人在温度变化下的执行也能生成有效的演示",
+  "task": "温度相关操作任务",
+  "what": "ThermoWeaver 从动态热模拟中生成任务有效的RGB-热-动作演示，通过任务要求构建可执行检查，识别接触与温度违规，并基于证据修改抓取或动作时机",
+  "claim": "作者认为，操作中的温度变化是动态的，任务有效性需在执行过程中持续验证，而非仅依赖初始状态判断",
+  "prior": "前人直接使用热模拟生成的原始执行数据，不检查温度变化是否违反任务限制，导致大量无效演示",
+  "gap": "前人做法忽略了温度随时间变化对操作有效性的动态影响，无法生成符合任务要求的持续有效演示，因此无法保证数据质量",
+  "kind": "新方法",
+  "hook": "动态温度变化需实时验证",
   "how": [
    {
-    "h": "生成轨迹",
-    "d": "在动态模拟器中生成执行轨迹"
+    "h": "构建任务检查",
+    "d": "多模态大语言模型根据任务要求生成可执行的检查规则，用于识别接触和温度是否违反任务设定的温度限制"
    },
    {
-    "h": "构建检查",
-    "d": "MLLM构建任务检查，并与选定观察结果一起审查"
+    "h": "检测违规证据",
+    "d": "检查模型分析接触历史和温度变化，定位违规发生的时间点和位置，为后续修正提供具体证据"
    },
    {
-    "h": "执行替换",
-    "d": "如果检查失败，MLLM提出修订动作，排名器优先考虑，模拟器执行替换"
+    "h": "提出修正方案",
+    "d": "基于违规证据，模型调整抓取动作或动作时机，生成新的执行轨迹，从原始热条件出发重新模拟"
+   },
+   {
+    "h": "验证修正结果",
+    "d": "将修正后的轨迹再次通过相同任务检查，确保新执行满足任务要求，才进入最终数据集"
    }
   ],
   "proof": [
    {
-    "h": "记录r000",
-    "d": "首次接触温度超过3.00秒后，任务输入提高了单帧召回率从45.0%到80.0%（表4），帮助第一个观察到达相关时刻"
+    "h": "r000",
+    "d": "在r000记录中，热接触在抬升后3.00秒首次超限，任务输入使单帧召回率从45.0%提升至80.0%，说明检查能有效引导关键时刻的观测"
+   },
+   {
+    "h": "record r000",
+    "d": "使用ThermoScope选择关键视图，任务平衡输入从33,804减少到28,300个token，说明视图选择提升了数据效率"
+   },
+   {
+    "h": "ambient-heating group",
+    "d": "在环境加热和预抓握等待组中，修订成功率显著提升，说明动态温度变化是关键瓶颈，且可被有效修正"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Training robots to act on temperature requires demonstrations that connect thermal observations to contact choices and action timing. RGBT–action data supports this capability, and thermal assets and rendering make simulation a promising source of such data. Dynamic thermal simulation allows temperature to evolve as the robot acts. An object can warm while it is held, so the validity of a grasp can change during a single execution. Producing demonstrations from these interactions requires checking what happened throughout the task.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型持续学习",
-  "core": "Route-then-Refine方法，将路由和识别任务分离",
-  "gain": "1/2/4 shot设置下，RtR达到最佳性能，比零样本CLIP和DAC高出2.21%和1.28%",
-  "kind": "分析研究"
+  "task": "few-shot continual",
+  "core": "Route-then-Refine 方法在共享冻结视觉空间中选择任务模块，并在每个任务专属空间中适配视觉表示并重新训练分类器",
+  "gain": "在1/2/4 shot设置下，RtR的最终准确率最高，优于零样本CLIP和DAC，说明解耦设计在低样本下有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "Based on these observations, we propose Route-then-Refine (RtR), a few-shot CL method that decouples routing from adaptation."
@@ -83,31 +83,39 @@
  },
  "aid": "2612.03260",
  "story": {
-  "task": "视觉语言模型持续学习",
-  "what": "Route-then-Refine方法，将路由和识别任务分离",
-  "claim": "作者认为路由可以依赖于冻结的视觉表示，识别可以使用适应后的表示和重新调整的分类器",
-  "prior": "现有方法通常将任务分割到不同的模块中，共享一个预训练的视觉基础",
-  "gap": "现有方法在适应新任务时，无法同时优化路由和识别，导致性能不佳",
-  "kind": "分析研究",
-  "hook": "将路由和识别任务分离，实现最佳性能",
+  "task": "few-shot continual",
+  "what": "Route-then-Refine 方法在共享冻结视觉空间中选择任务模块，并在每个任务专属空间中适配视觉表示并重新训练分类器",
+  "claim": "作者认为视觉表示的适配对分类识别有直接作用，但对任务选择无影响，因此任务选择可以基于冻结的表示完成",
+  "prior": "前人通常在独立模块中更新分类器或适配器，将视觉表示与分类器耦合更新，依赖任务专用模块进行路由和识别",
+  "gap": "前人将表示适配与任务路由耦合，导致资源浪费且难以分离影响；本文发现表示适配仅提升识别性能，不改变路由准确性，从而实现了解耦",
+  "kind": "新方法",
+  "hook": "路由用冻结表示，识别用适配表示",
   "how": [
    {
     "h": "Route",
-    "d": "在共享的冻结视觉空间中选择任务"
+    "d": "在共享冻结的视觉空间中，基于文本原型训练一个选择标准，每当新任务到来时，更新该标准以选择最合适的任务模块"
    },
    {
     "h": "Refine",
-    "d": "在适应后的空间中调整分类器"
+    "d": "对每个任务单独适配视觉表示，并基于该适配后的表示重新训练分类器，形成任务专属的识别模块"
    }
   ],
   "proof": [
    {
     "h": "X-TAIL",
-    "d": "1/2/4 shot设置下，RtR达到最佳性能，比零样本CLIP和DAC高出2.21%和1.28%"
+    "d": "在1/2/4 shot设置下，RtR的最终准确率最高，优于零样本CLIP和DAC，说明解耦设计在低样本下有效"
+   },
+   {
+    "h": "MTIL",
+    "d": "在所有shot设置中均达到最优性能，证明其在多任务场景下具备鲁棒性"
+   },
+   {
+    "h": "1-shot Last margin",
+    "d": "移除分类器重训练仅损失1.02%~1.28%，移除适配器损失1.19%~2.21%，说明两者均对性能提升有贡献"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A recognition system is trained on data collected before deployment, but its inputs later shift in domain and in the classes of interest, which calls for continual adaptation to a changing environment. In practice, labeling many examples for every change is rarely affordable. Instead, labeled examples arrive sequentially, grouped by domain and a few at a time. Adaptation must therefore proceed from a few labels per class without losing what was learned earlier.",

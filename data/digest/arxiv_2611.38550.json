@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像提示重写",
-  "core": "Subtext 方法将重写器整合到文本编码器中，以减少部署时的计算开销",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "文本提示重写",
+  "core": "Subtext将提示重写功能蒸馏到文本编码器中，通过微调编码器使原始提示直接诱导出重写提示的去噪轨迹，同时引入集合匹配损失以增强推理类提示的表达能力",
+  "gain": "在八个细节扩展基准上，Subtext恢复了93%的重写器性能，显著优于仅使用速度匹配的方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Subtext, which distills the rewriter into the T2I model’s text encoder: with the image generator frozen, the encoder is finetuned so that the plain prompt induces the denoising trajectory of the rewritten prompt."
@@ -69,39 +69,43 @@
  },
  "aid": "2611.38550",
  "story": {
-  "task": "图像提示重写",
-  "what": "Subtext 方法将重写器整合到文本编码器中，以减少部署时的计算开销",
-  "claim": "作者认为，通过将重写器整合到文本编码器中，可以显著减少部署时的计算开销",
-  "prior": "前人通常使用文本编码器来预测图像生成过程中的噪声，而重写器则负责改进提示",
-  "gap": "前人的方法在处理需要更多细节的提示（如扩展提示）时效果良好，但在处理需要推理的提示时效果不佳",
-  "kind": "分析研究",
-  "hook": "将重写器整合到文本编码器中，减少部署时的计算开销",
+  "task": "文本提示重写",
+  "what": "Subtext将提示重写功能蒸馏到文本编码器中，通过微调编码器使原始提示直接诱导出重写提示的去噪轨迹，同时引入集合匹配损失以增强推理类提示的表达能力",
+  "claim": "作者认为，提示中隐含的推理内容无法仅靠去噪轨迹的匹配来捕捉，必须通过显式学习重写中新增词汇的分布来建模其语义扩展",
+  "prior": "前人通过训练独立的LLM重写器提升提示语义对齐，或使用去噪速度匹配（velocity matching）将重写效果蒸馏到生成模型中",
+  "gap": "仅靠去噪速度匹配无法有效建模重写中新增的推理内容，导致在需要推理的提示上性能不足，且重写器在部署时带来额外计算开销",
+  "kind": "新方法",
+  "hook": "推理提示不靠速度，靠新增词",
   "how": [
    {
-    "h": "冻结图像生成器",
-    "d": "将图像生成器冻结，只训练文本编码器"
+    "h": "冻结生成器",
+    "d": "保持图像生成器不变，仅对文本编码器进行微调，使其在接收到原始提示时能模拟重写提示的去噪路径"
    },
    {
-    "h": "文本编码器微调",
-    "d": "微调文本编码器，使其能够模仿重写器的改进提示过程"
+    "h": "速度匹配损失",
+    "d": "在训练中使用去噪速度匹配，使编码器输出的去噪轨迹与重写提示的轨迹一致，提升对细节扩展类提示的响应"
    },
    {
-    "h": "匹配速度",
-    "d": "使用速度匹配损失，使文本编码器的预测速度与重写器一致"
+    "h": "集合匹配损失",
+    "d": "在编码器的填充位置引入集合匹配损失，将编码器输出的填充词向量拉向重写器实际添加的词汇，增强对推理类提示的语义覆盖"
    }
   ],
   "proof": [
    {
-    "h": "SD3.5-Medium",
-    "d": "在八个扩展提示基准上，微调的文本编码器与重写器保持一致，且在五个推理提示基准上，微调的文本编码器恢复了两倍于仅速度匹配损失的推理收益，而无需额外的部署时计算"
+    "h": "Elaboration-Bench",
+    "d": "在八个细节扩展基准上，Subtext恢复了93%的重写器性能，显著优于仅使用速度匹配的方法"
    },
    {
-    "h": "FLUX.2-klein",
-    "d": "在两个推理提示基准上，微调的文本编码器显著提高了提示质量，并且在推理基准上击败了仅速度匹配的重写方法"
+    "h": "Reasoning-Bench",
+    "d": "在五个推理基准上，Subtext恢复的推理性能是速度匹配方法的两倍，达到20%的重写器性能，证明其在推理建模上有效"
+   },
+   {
+    "h": "SD3.5-Large",
+    "d": "在SD3.5-Large模型上，Subtext在推理类提示上保持了与重写器相近的性能，且无需重新训练即可迁移"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Modern text-to-image (T2I) models based on diffusion and flow matching produce detailed, high-fidelity images from short natural-language prompts (Black Forest Labs, 2024; Wu et al., 2025; Qwen Team, 2026a), and are increasingly reliable at depicting what a prompt states, such as objects, attributes, counts, and spatial relations, especially when the prompt spells out its requirements in detail. However, they struggle far more to understand and render what a prompt implies. If the prompt contains an idiom, asks about the consequence of an event, or describes an object only by its use, the model must infer content that the prompt never explicitly names (Figure 1). Recent benchmarks on reasoning and world knowledge in T2I generation document this gap.",

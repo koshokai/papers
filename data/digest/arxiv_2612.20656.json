@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "材料识别",
-  "core": "LiteScenePhys框架，用于单视角室内图像中的细粒度材料识别",
-  "gain": "50.71% Material ID，比零样本Qwen3-VL-2B高出33.54个百分点",
-  "kind": "数据集"
+  "task": "细粒度材料识别",
+  "core": "LiteScenePhys 通过微调 Qwen3-VL-2B 模型，为每个可见物体部件预测材料标识，并结合材料目录检索物理属性，将单张室内图像中的部件与材料建立显式层级关系",
+  "gain": "在ScenePart-MP数据集上，材料ID准确率达到50.71%，优于零样本Qwen3-VL-2B的17.17%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these issues, we propose LiteScenePhys, a lightweight framework, and construct ScenePart-MP (Scene-level Part Material Properties Dataset), a 2D indoor dataset that maps visible object parts to fine-grained materials and traceable mechanical reference properties (density, Young’s modulus, and Poisson’s ratio)."
@@ -75,39 +75,43 @@
  },
  "aid": "2612.20656",
  "story": {
-  "task": "材料识别",
-  "what": "LiteScenePhys框架，用于单视角室内图像中的细粒度材料识别",
-  "claim": "作者认为现有方法无法提供细粒度的物体部分层次结构",
-  "prior": "现有方法大多提供粗粒度的类别或无约束的文本描述，缺乏细粒度的物体部分层次结构",
-  "gap": "现有方法无法处理细粒度的物体部分层次结构，且依赖于大型模型或闭源API，导致高成本、慢推理和部署困难",
-  "kind": "数据集",
-  "hook": "单视角室内图像中的细粒度材料识别",
+  "task": "细粒度材料识别",
+  "what": "LiteScenePhys 通过微调 Qwen3-VL-2B 模型，为每个可见物体部件预测材料标识，并结合材料目录检索物理属性，将单张室内图像中的部件与材料建立显式层级关系",
+  "claim": "作者认为，真实场景中物体由多材料部件构成，仅靠粗粒度分类无法满足物理交互需求，真正的关键在于建立可追溯的物体-部件层级结构",
+  "prior": "前人方法多输出宽泛类别或无结构的文本描述，如基于大模型的视觉语言模型直接生成材料标签，缺乏对物体部件层级的显式建模",
+  "gap": "前人方法缺乏对物体部件层级的结构化表达，且依赖大型闭源模型，导致部署困难、推理延迟高，无法支持轻量级本地应用",
+  "kind": "新方法",
+  "hook": "部件层级材料识别，轻量部署",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用Qwen3-VL-2B进行部分级别的材料识别和物体质量估计"
+    "h": "材料预测",
+    "d": "对输入图像中的每个可见部件区域，使用Qwen3-VL-2B的材料分支预测材料标识，输出细粒度材料类别"
    },
    {
-    "h": "适应",
-    "d": "使用任务适配器分别处理材料分支和质量分支"
+    "h": "属性检索",
+    "d": "根据预测的材料标识，从预定义的材料目录中检索对应的物理属性，如密度、杨氏模量和泊松比"
    },
    {
-    "h": "训练",
-    "d": "在质量训练期间，材料适配器提供初始化，使用材料样本进行重放"
+    "h": "质量估计",
+    "d": "通过独立的质量分支直接回归整个物体的质量，基于图像信息进行端到端预测"
    }
   ],
   "proof": [
    {
-    "h": "Material ID",
-    "d": "50.71% Material ID，比零样本Qwen3-VL-2B高出33.54个百分点"
+    "h": "ScenePart-MP",
+    "d": "在ScenePart-MP数据集上，材料ID准确率达到50.71%，优于零样本Qwen3-VL-2B的17.17%，说明部件级材料识别能力显著提升"
    },
    {
-    "h": "Part Macro-F1",
-    "d": "Part Macro-F1为0.2754，比零样本Qwen3-VL-2B高出40.94个百分点"
+    "h": "ScenePart-MP",
+    "d": "材料mIoU达到0.1503，部分宏F1为0.2754，表明模型在部件级识别上具备良好的结构化输出能力"
+   },
+   {
+    "h": "ScenePart-MP",
+    "d": "移除部件信息后，材料ID准确率从42.03%降至23.19%，家庭准确率从82.61%降至44.93%，说明部件信息对材料识别至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "With the rapid development of embodied AI and robotic manipulation, vision systems need to understand not only what objects are and where they are located, but also their physical properties. Without accurate perception of physical cues such as material composition, robots may adopt improper grasping strategies, and virtual interactions may suffer from physical distortion. In real indoor environments, most objects consist of parts made of different materials (e.g., a wooden tabletop and steel-tube legs). Therefore, reliably inferring materials and physical properties from visual observations has become an important problem in scene understanding.",

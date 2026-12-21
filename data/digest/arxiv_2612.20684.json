@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "地球观测",
-  "core": "TerraWorld 是一个基于条件生成的地球观测基础模型，用于处理稀疏到连续的地球观测",
-  "gain": "与最强竞争结果相比，TerraWorld 减少了 64.77%，在 SAR 到光学生成任务中",
-  "kind": "分析研究"
+  "task": "地球观测图像生成",
+  "core": "TerraWorld 基于真实参考影像和目标观测状态，将稀疏到连续的地球观测任务建模为条件观测估计，通过两阶段持续预训练建立地球观测先验",
+  "gain": "FID从63.7993降至32.2943，下降64.77%，说明生成图像在分布上更接近真实数据，地理结构更一致",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose TerraWorld, an observation-state-driven generative foundation model that approaches sparse-to-continuous Earth observation as conditional target observation estimation."
@@ -98,39 +98,47 @@
  },
  "aid": "2612.20684",
  "story": {
-  "task": "地球观测",
-  "what": "TerraWorld 是一个基于条件生成的地球观测基础模型，用于处理稀疏到连续的地球观测",
-  "claim": "作者认为 TerraWorld 能有效解决地球观测数据的时空细节和传感器观测的不足",
-  "prior": "前人通常通过单独的任务来处理地球观测数据的不完整问题，如时间插值、季节转换、超分辨率和图像修复",
-  "gap": "前人的方法无法统一处理时空和跨模态的生成任务，且缺乏对目标观测状态的明确指定",
-  "kind": "分析研究",
-  "hook": "统一框架解决时空和跨模态的地球观测生成问题",
+  "task": "地球观测图像生成",
+  "what": "TerraWorld 基于真实参考影像和目标观测状态，将稀疏到连续的地球观测任务建模为条件观测估计，通过两阶段持续预训练建立地球观测先验",
+  "claim": "作者认为地球观测数据的不完整性本质上是地理场景在时间、空间和传感器模态上的缺失，真正的瓶颈是缺乏对真实地理证据的约束性建模",
+  "prior": "前人通过独立任务处理时间插值、空间恢复和模态转换，使用专用架构，缺乏统一框架对真实地理证据的约束",
+  "gap": "现有方法未将不同观测任务统一建模，且未充分结合真实参考影像中的地理约束来指导生成过程，导致生成结果缺乏地理一致性",
+  "kind": "新方法",
+  "hook": "用真实地理证据约束生成，反直觉地提升一致性",
   "how": [
    {
-    "h": "预训练",
-    "d": "两阶段持续预训练，共 3,002,337 个图像-文本样本，强调光学遥感图像，引入 SAR 和 NIR 观测"
+    "h": "两阶段预训练",
+    "d": "第一阶段在光学遥感图像上进行预训练，第二阶段引入SAR和NIR观测，建立涵盖多模态的地球观测先验知识"
    },
    {
-    "h": "适应",
-    "d": "使用 698,582 个条件样本，包括 1,488,619 张图像，以模型观察状态的过渡"
+    "h": "状态转移调节",
+    "d": "通过观察状态转换调节机制（OSTM），将参考影像中的地理证据适配到目标观测状态，实现跨时间、空间和传感器的平滑过渡"
    },
    {
-    "h": "控制",
-    "d": "通过 GLoR-Control 确保生成与参考图像中的地理证据保持一致，通过 OSTM 适应目标状态"
+    "h": "全局-局部检索控制",
+    "d": "利用全局-局部观测检索控制（GLoR-Control）从参考影像中锚定稳定地理特征，确保生成结果与真实地理结构一致"
+   },
+   {
+    "h": "残差引导重建",
+    "d": "在采样阶段引入参考信息残差引导（RIRG），通过空间加权的参考信息指导场景重建，增强细节连贯性"
    }
   ],
   "proof": [
    {
-    "h": "FID",
-    "d": "与最强竞争结果相比，TerraWorld 减少了 64.77%，在 SAR 到光学生成任务中"
+    "h": "SAR-to-optical",
+    "d": "FID从63.7993降至32.2943，下降64.77%，说明生成图像在分布上更接近真实数据，地理结构更一致"
    },
    {
-    "h": "LPIPS",
-    "d": "与 DiffusionSat 相比，TerraWorld 提高了 33.69%"
+    "h": "temporal interpolation",
+    "d": "FID降至44.33，LPIPS降至0.3889，表明时间插值生成结果在视觉和语义上更真实，细节更完整"
+   },
+   {
+    "h": "super-resolution",
+    "d": "在8倍超分辨率下PSNR提升1.50 dB，说明空间细节恢复能力显著增强，纹理更自然"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Earth observation (EO) provides essential imagery for environmental monitoring, resource exploration, and disaster response. Each EO image provides a discrete observation of the continuously evolving Earth system under a specific acquisition time, spatial scale, and sensor configuration. Consequently, EO data are inherently incomplete across three dimensions. Limited revisit frequencies leave temporal changes between acquisitions unrecorded; finite spatial resolution and cloud occlusion cause the loss of fine structures or local observations; and different imaging mechanisms make simultaneous optical, infrared, and synthetic aperture radar (SAR) observations difficult to obtain.",

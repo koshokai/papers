@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "文本到图像蒸馏",
-  "core": "比较了十种提示池，从粗略的类别到精细的子类型，以及验证目标与随机抽取的教师图像对比",
-  "gain": "验证器比随机抽取的教师图像提高了5.7分，使学生超过教师的单个图像，并提高了GenEval",
+  "core": "对比了十种提示池和验证目标的策略，发现验证目标比优化提示更关键，细粒度提示定位优于粗粒度分配，但验证器存在盲区",
+  "gain": "验证目标比原始生成图像提升5.7分，使学生模型超越教师单次生成表现",
   "kind": "分析研究"
  },
  "about": {
@@ -62,42 +62,42 @@
  "aid": "2611.35665",
  "story": {
   "task": "文本到图像蒸馏",
-  "what": "比较了十种提示池，从粗略的类别到精细的子类型，以及验证目标与随机抽取的教师图像对比",
-  "claim": "作者认为验证目标比随机抽取的教师图像更能提高学生的表现",
-  "prior": "使用自动验证器筛选提示和目标，同时改变目标和预算",
-  "gap": "验证器可能错过教师的错误，导致学生在物理接触和垂直偏移上表现不佳",
+  "what": "对比了十种提示池和验证目标的策略，发现验证目标比优化提示更关键，细粒度提示定位优于粗粒度分配，但验证器存在盲区",
+  "claim": "作者认为在文本到图像蒸馏中，选择可信的教师图像比选择练习的提示更重要，且验证器自身可能引入错误",
+  "prior": "前人通过弱类别或对象概念分配提示，或重写失败示例，并使用奖励模型、检测器或视觉语言模型过滤生成图像",
+  "gap": "前人同时调整提示和目标选择，未明确二者相对重要性；验证器可能误判物理接触等关键场景，导致错误传播",
   "kind": "分析研究",
-  "hook": "验证器可能错过教师的错误，导致学生表现不佳",
+  "hook": "验证目标比优化提示更重要",
   "how": [
    {
-    "h": "提示池",
-    "d": "比较了十种提示池，从粗略的类别到精细的子类型"
+    "h": "构建提示池",
+    "d": "从粗粒度配额到细粒度子类型定向，构建十种不同提示集合用于对比"
    },
    {
-    "h": "验证目标",
-    "d": "验证目标比随机抽取的教师图像更能提高学生的表现"
+    "h": "对比目标可信度",
+    "d": "将验证过的教师图像与原始生成图像在相同提示下对比，评估验证对目标质量的影响"
    },
    {
-    "h": "验证器",
-    "d": "验证器可能错过教师的错误，导致学生在物理接触和垂直偏移上表现不佳"
+    "h": "分析验证器盲区",
+    "d": "观察验证器对“on top of”类图像的误接受情况，分析其对学生产生的接触准确性下降影响"
    }
   ],
   "proof": [
    {
-    "h": "SD3.5-Medium",
-    "d": "验证器比随机抽取的教师图像提高了5.7分，使学生超过教师的单个图像，并提高了GenEval、GenEval 2和T2I-CompBench的平均值"
+    "h": "GenEval",
+    "d": "验证目标比原始生成图像提升5.7分，使学生模型超越教师单次生成表现，且GenEval2和T2I-CompBench均值提升"
    },
    {
-    "h": "Sana学生",
-    "d": "细粒度的子类型比粗略的类别提高了3分，但保持在随机提示的约1分之内"
+    "h": "细粒度提示",
+    "d": "细粒度提示定位比粗粒度分配高3分，主要在尾部子类型上表现更好，但与类别匹配的随机提示差距仅约1分"
    },
    {
-    "h": "Qwen-Image教师",
-    "d": "验证器的盲点导致学生在物理接触和垂直偏移上表现不佳，学生接触准确度下降13.8分"
+    "h": "接触准确性",
+    "d": "当验证器误接受“on top of”图像时，学生接触准确率下降最高达13.8分，但使用分割检测器-VLM验证器可恢复5.7分"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reinforcement learning (RL) against programmatic rewards has made text-to-image models far more reliable at counting and placing objects: Flow-GRPO reports a GenEval score of 95% for SD3.5-Medium, up from 63%. Running RL for every new model is costly, and a cheaper route is supervised fine-tuning (SFT) on generated images that pass an automated check, as DreamSync does with its own VLM-filtered samples. Applied to the images of an RL-tuned teacher, this recipe distills the teacher’s skills into a student. It rests on two data choices: what to practice (which prompts to assemble) and what to trust (which teacher images to keep as targets).",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适应",
-  "core": "引入ActDiff诊断，测试窄领域微调对模型的影响",
-  "gain": "在BIOMED上，微调模型在泛化评估中的敏感性差距为0.323±0.036 nats，比基础模型低20%",
+  "task": "视觉语言模型领域微调",
+  "core": "ActDiff 方法通过差分基线与微调模型在退化图像下的隐藏状态，揭示了微调过程中产生的输入无关的隐藏状态偏移，该偏移在空白和噪声输入下依然显著",
+  "gain": "在BIOMED数据集上，微调模型在图像被破坏时的扰动差距为0.323±0.036 nats",
   "kind": "分析研究"
  },
  "about": {
@@ -72,35 +72,43 @@
  },
  "aid": "2611.39855",
  "story": {
-  "task": "视觉语言模型适应",
-  "what": "引入ActDiff诊断，测试窄领域微调对模型的影响",
-  "claim": "作者认为窄领域微调安装了一个持久的领域先验",
-  "prior": "窄领域微调通过删除预训练知识和模态偏见来实现",
-  "gap": "窄领域微调导致模型在输入外的泛化能力下降",
+  "task": "视觉语言模型领域微调",
+  "what": "ActDiff 方法通过差分基线与微调模型在退化图像下的隐藏状态，揭示了微调过程中产生的输入无关的隐藏状态偏移，该偏移在空白和噪声输入下依然显著",
+  "claim": "作者认为视觉语言模型在狭窄领域微调后出现的专家式表现并非源于视觉感知能力增强，而是由于隐藏状态中形成了一个输入无关的领域先验偏移",
+  "prior": "前人将性能下降归因于权重层面的遗忘、表征坍塌或语言骨干中的模态偏置，认为问题在于模型知识的丢失或表示失真",
+  "gap": "前人认为微调导致模型遗忘视觉信息，但实际观察到模型在无图像输入时仍保持领域风格输出，说明问题根源在于隐藏状态中形成了稳定的、与输入无关的领域先验，而非视觉感知能力减弱",
   "kind": "分析研究",
-  "hook": "窄领域微调安装了一个持久的领域先验",
+  "hook": "微调让模型变‘专家’，却失了‘看图’能力",
   "how": [
    {
-    "h": "降噪",
-    "d": "输入降噪处理，如文本、空白、纯高斯噪声"
+    "h": "构建差分诊断",
+    "d": "使用ActDiff方法，在逐步退化的图像输入（如打乱、纯文本、空白、高斯噪声）下计算基线模型与微调模型隐藏状态的差值，以检测微调引入的输入无关偏移"
    },
    {
-    "h": "差异",
-    "d": "计算基础模型和微调模型隐藏状态的差异"
+    "h": "定位偏移特征",
+    "d": "发现该偏移在深层隐藏层中集中，且在空白和噪声输入下依然保持稳定，表明其与具体视觉输入无关，具有输入无关性"
    },
    {
-    "h": "验证",
-    "d": "验证差异是否随输入降噪而减弱"
+    "h": "干预推理过程",
+    "d": "在推理阶段通过减去该输入无关的隐藏状态偏移，恢复模型对图像的敏感性，从而缓解领域风格输出与视觉证据脱节的问题"
    }
   ],
   "proof": [
    {
     "h": "BIOMED",
-    "d": "在BIOMED上，微调模型在泛化评估中的敏感性差距为0.323±0.036 nats，比基础模型低20%"
+    "d": "在BIOMED数据集上，微调模型在图像被破坏时的扰动差距为0.323±0.036 nats，表明模型对视觉输入的敏感性下降，且该差距在空白输入下依然存在"
+   },
+   {
+    "h": "BIOMED",
+    "d": "在BIOMED上，减去隐藏状态偏移后，恢复了54%的MMStar准确率下降，且呈现明显的峰值-崩溃剂量响应，而随机和错误领域控制组未表现出此特征"
+   },
+   {
+    "h": "Food",
+    "d": "在Food数据集上，加入第一矩正则化后，模型NLL从0.872降至0.589，同时图像敏感性提升，表明先验偏移被有效抑制"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models are routinely adapted to specialised settings—biomedicine, document understanding, remote sensing—through narrow domain finetuning. The narrow task scores improve, but the adapted model becomes less reliable on inputs outside the finetuning distribution: it produces fluent domain prose that is only loosely anchored to the actual image. Existing accounts attribute this drift to weight-level mechanisms—erased pretrained knowledge, representation collapse, modality bias in the language backbone—and accordingly treat mitigation as a data-mixing or distillation problem.",

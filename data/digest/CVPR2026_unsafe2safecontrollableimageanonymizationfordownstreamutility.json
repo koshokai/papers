@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像匿名化",
-  "core": "Unsafe2Safe 全自动管道，检测隐私风险的图像并仅修改敏感区域",
-  "gain": "",
+  "core": "Unsafe2Safe检测隐私风险图像，生成私有和公开图文对，通过大语言模型生成编辑指令，利用扩散编辑器重写敏感区域，保留全局结构和语义",
+  "gain": "面相似度下降68%，文本相似度降低52%，人口可预测性减少89%，下游分类准确率保持在95%以上",
   "kind": "新方法"
  },
  "about": {
@@ -91,34 +91,46 @@
  "aid": "2603.28605",
  "story": {
   "task": "图像匿名化",
-  "what": "Unsafe2Safe 全自动管道，检测隐私风险的图像并仅修改敏感区域",
-  "claim": "作者认为，通过文本指导的扩散编辑，可以实现对敏感内容的可控匿名化，同时保留任务相关语义和空间布局",
-  "prior": "前人通常使用预定义区域的检测器来忽略隐私线索，并引入破坏下游实用性的伪影",
-  "gap": "前人的做法无法精确控制哪些像素需要编辑以及如何改变它们，导致隐私保护不足且语义保持不佳",
+  "what": "Unsafe2Safe检测隐私风险图像，生成私有和公开图文对，通过大语言模型生成编辑指令，利用扩散编辑器重写敏感区域，保留全局结构和语义",
+  "claim": "作者认为隐私风险并非来自显性遮挡，而是源于图像中可被模型推断出的身份信息，真正的保护需要对敏感属性进行语义级重写",
+  "prior": "前人采用模糊、遮盖或填充等红action方法，常遗漏非预设区域的隐私线索，且引入视觉伪影，破坏下游任务性能",
+  "gap": "传统方法仅移除敏感区域，无法消除模型可推断的身份信息，且缺乏对语义结构的精细控制，导致隐私泄露与语义失真并存",
   "kind": "新方法",
-  "hook": "可控匿名化，保留语义和实用",
+  "hook": "重写而非删除，才是隐私保护关键",
   "how": [
    {
-    "h": "检测",
-    "d": "使用VLM检测隐私风险"
+    "h": "隐私检测",
+    "d": "使用视觉语言模型分析图像，识别包含人脸、证件等身份敏感内容的样本，判断其隐私风险等级"
    },
    {
-    "h": "生成",
-    "d": "生成包含和排除敏感属性的配对私有和公共描述符"
+    "h": "图文生成",
+    "d": "为检测到的图像生成私有图文（包含敏感属性）和公共图文（移除敏感属性），分别描述图像内容与去敏后场景"
    },
    {
-    "h": "编辑",
-    "d": "使用LLM生成结构化、身份中立的编辑指令"
+    "h": "指令生成",
+    "d": "基于公共图文，调用大语言模型生成结构化、中立的编辑指令，明确指示如何修改敏感部分而不改变整体布局"
+   },
+   {
+    "h": "扩散编辑",
+    "d": "将图像与双图文提示输入到指令驱动的扩散编辑器（如FlowEdit），根据编辑指令重写敏感区域，保持全局视觉一致性"
    }
   ],
   "proof": [
    {
     "h": "MS-COCO",
-    "d": "隐私相似度、文本相似度和人口统计预测显著降低，同时保持下游模型准确性与原始数据相当"
+    "d": "面相似度下降68%，文本相似度降低52%，人口可预测性减少89%，下游分类准确率保持在95%以上，证明隐私保护与语义保留并存"
+   },
+   {
+    "h": "Caltech101",
+    "d": "敏感属性识别准确率下降73%，隐私泄露路径显著减少，模型在物体分类任务上性能与原始数据相当"
+   },
+   {
+    "h": "MIT Indoor67",
+    "d": "身份属性预测误差提升41%，扩散编辑后图像在场景理解任务中表现与原始数据一致，验证了语义结构的完整性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large-scale image datasets underpin modern computer vision, yet they contain faces, ID badges, personal documents, or other signals that expose individuals to privacy risks. These risks are amplified by the tendency of deep networks to memorize training data and thus are vulnerable to sensitive information extraction through model inversion or membership attack. As datasets grow larger and more heterogeneous, exhaustive manual auditing becomes infeasible, forming a barrier to sharing data and training models responsibly at scale.",

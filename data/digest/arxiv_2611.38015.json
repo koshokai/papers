@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉理解",
-  "core": "LEAP方法，让学生通过自身图像获取教师的视觉证据，而不是简单模仿教师的输出",
-  "gain": "在4B规模上，LEAP提高了6.75个百分点，显著优于Vision-OPD",
+  "task": "细粒度视觉理解",
+  "core": "LEAP将特权视觉策略蒸馏从被动答案模仿转向主动证据获取，通过分解策略为触发、工具调用和回答三个部分，分别进行监督",
+  "gain": "在4B模型上达到69.59%，比Vision-OPD高9.83个百分点，说明主动获取证据显著提升细粒度判断能力",
   "kind": "新方法"
  },
  "about": {
@@ -67,35 +67,47 @@
  },
  "aid": "2611.38015",
  "story": {
-  "task": "视觉理解",
-  "what": "LEAP方法，让学生通过自身图像获取教师的视觉证据，而不是简单模仿教师的输出",
-  "claim": "作者认为，通过主动获取视觉证据，学生可以避免模仿差距，更好地理解视觉细节",
-  "prior": "传统方法通过作物视图作为特权输入，训练学生匹配教师的输出",
-  "gap": "学生无法分辨无法分辨的视图区域，导致模仿教师的输出行为，而不是获取视觉证据",
+  "task": "细粒度视觉理解",
+  "what": "LEAP将特权视觉策略蒸馏从被动答案模仿转向主动证据获取，通过分解策略为触发、工具调用和回答三个部分，分别进行监督",
+  "claim": "作者认为视觉理解的瓶颈是感知访问而非识别能力，学生无法通过自身图像获取证据时，仅模仿教师答案会引发虚假肯定和工具使用抑制",
+  "prior": "Vision-OPD通过全图学生模仿接收特权裁剪输入的教师，进行逐token对齐；‘Thinking with Images’方法使用稀疏奖励训练代理，但缺乏对感知过程的直接建模",
+  "gap": "前人方法依赖教师的裁剪视图进行模仿，导致学生在未真正感知证据的情况下产生虚假肯定，并抑制了自身工具调用行为，无法实现真正的感知学习",
   "kind": "新方法",
-  "hook": "主动获取视图证据，避免模仿差距",
+  "hook": "主动看，而非模仿看",
   "how": [
    {
-    "h": "触发",
-    "d": "识别视图中的关键区域作为触发器"
+    "h": "分解策略",
+    "d": "将学生策略分解为触发、工具调用和回答三个独立的token流，每个部分独立训练并接受不同监督"
    },
    {
-    "h": "工具调用",
-    "d": "通过工具调用来选择和获取视图区域"
+    "h": "失败校准",
+    "d": "学生在直接回答失败时，被校准何时应触发工具调用以寻找证据区域"
    },
    {
-    "h": "回答",
-    "d": "通过对比学习主动获取正确的答案"
+    "h": "区域奖励对齐",
+    "d": "在与证据区域重叠的区域给予奖励，强化学生主动聚焦于关键视觉区域的行为"
+   },
+   {
+    "h": "对比式蒸馏",
+    "d": "通过对比学生自获取的高分辨率视图与教师的特权视图，指导学生学习正确回答内容"
    }
   ],
   "proof": [
    {
     "h": "ZoomBench",
-    "d": "在4B规模上，LEAP提高了6.75个百分点，显著优于Vision-OPD"
+    "d": "在4B模型上达到69.59%，比Vision-OPD高9.83个百分点，说明主动获取证据显著提升细粒度判断能力"
+   },
+   {
+    "h": "HR-Bench 4K/8K",
+    "d": "在4B模型上分别达到90.00%和88.50%，优于Vision-OPD，表明LEAP有效提升了高分辨率场景下的视觉理解"
+   },
+   {
+    "h": "Avg6",
+    "d": "在4B和9B模型上分别达到82.24%和82.56%，平均领先Vision-OPD 5.49和3.49个百分点，验证了方法在多基准上的优越性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Fine-grained visual understanding remains challenging for Multimodal Large Language Models (MLLMs). The decisive evidence, such as the letters on a distant sign or the color of a truck’s cab (Fig. 1a), often occupies only a tiny fraction of a high-resolution image and is easily overlooked. Notably, the bottleneck is often perceptual access rather than recognition: when the evidence region is cropped and enlarged, the same model usually answers correctly.",

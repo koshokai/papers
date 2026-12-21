@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像生成",
-  "core": "新的方法Swap-Pair，用于解决多模态判别器在选择候选图像时的候选集敏感性问题",
-  "gain": "Swap-Pair方法在HPSv2.1基准测试中胜过基线模型11.4个百分点",
-  "kind": "分析研究"
+  "task": "图像生成奖励建模",
+  "core": "Swap-Pair方法在每对图像间双向比较，淘汰被其他图像击败且击败所有对手的候选，其余图像按胜场排序，避免引入第三张图像导致的判断偏移",
+  "gain": "Swap-Pair在HPSv2.1基准上获得更高的PickScore，优于点状和列表式判断方式，说明其生成质量更优",
+  "kind": "新方法"
  },
  "about": {
   "en": "To pick better samples and train better generative models with the same judge, we propose Swap-Pair, which keeps the direct comparison of listwise judging but never shows the judge a third image."
@@ -70,39 +70,43 @@
  ],
  "aid": "2611.38264",
  "story": {
-  "task": "文本到图像生成",
-  "what": "新的方法Swap-Pair，用于解决多模态判别器在选择候选图像时的候选集敏感性问题",
-  "claim": "作者认为Swap-Pair方法能更准确地选择最佳图像",
-  "prior": "传统的判别方法只考虑单个图像的质量，忽略了候选图像之间的相对关系",
-  "gap": "在多模态判别器中，添加一个比其他候选图像都差的图像会导致判别器选择不同的图像",
-  "kind": "分析研究",
-  "hook": "添加一个比其他候选图像都差的图像会改变判别器的选择",
+  "task": "图像生成奖励建模",
+  "what": "Swap-Pair方法在每对图像间双向比较，淘汰被其他图像击败且击败所有对手的候选，其余图像按胜场排序，避免引入第三张图像导致的判断偏移",
+  "claim": "作者认为多模态评委的判断结果会因候选集变化而改变，这种依赖于候选集合的敏感性是导致奖励信号不稳定的根本原因",
+  "prior": "前人使用点状判断单独评估每张图像，或使用列表式判断展示所有图像供评委比较，但未考虑候选集变化对判断结果的影响",
+  "gap": "传统列表式判断中，加入一个表现较差的图像可能改变评委的最终选择，导致奖励信号不稳定；Swap-Pair通过限制比较范围解决了这一敏感性问题",
+  "kind": "新方法",
+  "hook": "一个差图就能翻盘",
   "how": [
    {
-    "h": "两两比较",
-    "d": "每次询问两个图像，比较它们的得分，选择得分更高的图像"
+    "h": "双向比较",
+    "d": "对每对图像在两个顺序下进行比较，记录评委对每张图像的偏好"
    },
    {
-    "h": "淘汰弱者",
-    "d": "如果某个图像在两两比较中被其他图像击败，就将其淘汰"
+    "h": "淘汰机制",
+    "d": "若某候选图像被另一个图像击败，且该图像又击败所有其他图像，则将其移除候选集"
    },
    {
-    "h": "按胜者排名",
-    "d": "保留未被淘汰的图像，按它们的胜者排名"
+    "h": "胜场排序",
+    "d": "剩余图像按胜场数量排序，胜场多者排在前，形成最终排名"
    }
   ],
   "proof": [
    {
     "h": "HPSv2.1",
-    "d": "Swap-Pair方法在HPSv2.1基准测试中胜过基线模型11.4个百分点"
+    "d": "Swap-Pair在HPSv2.1基准上获得更高的PickScore，优于点状和列表式判断方式，说明其生成质量更优"
    },
    {
-    "h": "人类评分",
-    "d": "Swap-Pair方法的图像在人类评分中更受欢迎，且这种偏好在长时间训练后仍然存在"
+    "h": "FLUX.1-dev",
+    "d": "人类偏好实验中，Swap-Pair训练的模型在300个新提示下获得更高偏好率，且优势在长训练后依然保持"
+   },
+   {
+    "h": "GenEval",
+    "d": "在GenEval基准上，Swap-Pair训练的模型胜率比列表式奖励高出11.4个百分点，表明其生成能力更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Text-to-image generative models are now fine-tuned with Group Relative Policy Optimization (GRPO), which scores several samples, or rollouts, of one prompt against each other with a learned reward. The reward comes from models that score one image against its prompt or from multimodal large language models used as judges. Whether such a judge picks the best of N samples or rewards rollouts, it chooses among the candidate images of one prompt. Whatever sways that choice besides image quality therefore passes into the selected image and the reward.",

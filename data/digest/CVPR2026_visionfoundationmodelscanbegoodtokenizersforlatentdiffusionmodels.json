@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像生成",
-  "core": "直接使用冻结视觉基础模型作为扩散模型编码器的方法，以避免分馏带来的表征退化",
-  "gain": "在640个训练周期内，gFID值为1.62，比基于VAE的方法的gFID值低10倍",
-  "kind": "分析研究"
+  "task": "视觉扩散模型的tokenizer设计",
+  "core": "VFM-VAE利用冻结的视觉基础模型作为编码器，通过多尺度特征融合和渐进分辨率重建模块，将语义丰富的VFM特征解码为真实图像",
+  "gain": "在640个轮后达到gFID（w/o CFG）为1.62，显著优于传统VA-VAE方法，说明VFM-VAE在生成质量上更优",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we bypass the distillation by proposing a more direct approach by leveraging the frozen VFM for the LDMs tokenizer, named VFM Variational Autoencoder (VFM-VAE)."
@@ -83,39 +83,39 @@
  },
  "aid": "2510.18457",
  "story": {
-  "task": "图像生成",
-  "what": "直接使用冻结视觉基础模型作为扩散模型编码器的方法，以避免分馏带来的表征退化",
-  "claim": "作者认为冻结的视觉基础模型可以作为扩散模型的视觉编码器，以保持高重建质量",
-  "prior": "最近的工作通过蒸馏将视觉基础模型整合到扩散模型的编码器训练中，但这种方法通常会导致表征退化",
-  "gap": "最近的方法通过蒸馏引入了表征退化，导致原始视觉基础模型的表征在语义变换时变得脆弱",
-  "kind": "分析研究",
-  "hook": "冻结的视觉基础模型可作为扩散模型的视觉编码器",
+  "task": "视觉扩散模型的tokenizer设计",
+  "what": "VFM-VAE利用冻结的视觉基础模型作为编码器，通过多尺度特征融合和渐进分辨率重建模块，将语义丰富的VFM特征解码为真实图像",
+  "claim": "作者认为，视觉基础模型的语义表示无需通过蒸馏弱化即可直接用于扩散模型的tokenizer，其深层语义结构可支撑高质量重建与对齐",
+  "prior": "前人通过蒸馏方式将视觉基础模型的知识迁移到tokenizer训练中，但这一过程导致表示退化，且在语义保持变换下表现出脆弱性",
+  "gap": "蒸馏方法会削弱原始VFM的表示鲁棒性，导致语义信息丢失；直接使用冻结VFM缺乏有效解码架构，难以恢复像素级细节",
+  "kind": "新方法",
+  "hook": "冻结VFM可直接当tokenizer，无需蒸馏",
   "how": [
    {
-    "h": "设计",
-    "d": "设计多尺度语义融合机制，利用视觉基础模型的层次信息，以及进展级分辨率重建块，实现稳定训练和高分辨率重建"
+    "h": "多尺度特征融合",
+    "d": "融合VFM在不同语义层级的特征图，利用其层次化结构增强语义一致性，提升对复杂结构的建模能力"
    },
    {
-    "h": "训练",
-    "d": "使用平衡的目标函数和专门的语义指标，以同时约束重建精确度和语义一致性"
-   },
-   {
-    "h": "重建",
-    "d": "设计专门的解码器，利用冻结的视觉基础模型的特征，以实现从语义丰富的但空间粗略的特征到像素精确图像的重建"
+    "h": "渐进分辨率重建",
+    "d": "采用多分辨率监督和分阶段重建策略，逐步恢复图像细节，避免因空间分辨率粗劣导致的失真"
    }
   ],
   "proof": [
    {
-    "h": "gFID",
-    "d": "在640个训练周期内，gFID值为1.62，比基于VAE的方法的gFID值低10倍，证明了VFM-VAE在保持语义和空间双分支设计上的优势"
+    "h": "REG",
+    "d": "在640个轮后达到gFID（w/o CFG）为1.62，显著优于传统VA-VAE方法，说明VFM-VAE在生成质量上更优"
    },
    {
-    "h": "FID",
-    "d": "在64个训练周期内，FID值为3.80，比基于VAE的方法的FID值低1.34，证明了VFM-VAE在生成质量上的优势"
+    "h": "Tab.1",
+    "d": "在FID和IS等指标上，VFM-VAE的双分支设计优于SD-VAE，证明其在保真度和语义一致性方面表现更佳"
+   },
+   {
+    "h": "线性探针",
+    "d": "VFM-VAE在线性分类任务中准确率从31.9%提升至43.2%，表明其语义表示能力更强，与VFM对齐更紧密"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Latent Diffusion Models (LDMs) have emerged as the dominant paradigm in visual synthesis, achieving impressive fidelity through an elegant two-stage framework: first train a visual tokenizer (typically a Variational Autoencoder) that encodes raw pixel-space images into a compact latent space, then learn the diffusion process within this representation space. This approach has proven remarkably effective in training scalable generative models while significantly reducing computational requirements.",

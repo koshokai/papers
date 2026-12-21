@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人抓取",
-  "core": "TVVE框架学习并选择任务相关的虚拟相机视角，动态重建场景并重新渲染观察结果",
-  "gain": "在RBLench-OG上，TVVE平均成功率为86.6%，超过ARP约5%",
-  "kind": "分析研究"
+  "task": "机器人操作",
+  "core": "TVVE学习选择与任务相关的虚拟视角，并基于重建的场景表示动态重渲染观测，将固定视角下的不完整视觉信息转化为完整且任务相关的感知输入",
+  "gain": "在RLBench上平均成功率达到86.6%，优于ARP等基线方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose Task-aware Virtual View Exploration (TVVE), a framework that learns to select task-relevant virtual camera viewpoints and dynamically re-render observations from a reconstructed scene representation using the selected viewpoints."
@@ -82,39 +82,47 @@
  },
  "aid": "2508.05186",
  "story": {
-  "task": "机器人抓取",
-  "what": "TVVE框架学习并选择任务相关的虚拟相机视角，动态重建场景并重新渲染观察结果",
-  "claim": "作者认为动态视角选择和任务导向的特征学习显著提升了机器人抓取能力",
-  "prior": "RVT-2的粗预测阶段生成感兴趣区域，用于视图选择",
-  "gap": "固定视角下容易发生遮挡，导致目标物体或抓取工具被遮挡，影响场景理解及动作预测",
-  "kind": "分析研究",
-  "hook": "动态视角选择和任务导向特征学习提升机器人抓取能力",
+  "task": "机器人操作",
+  "what": "TVVE学习选择与任务相关的虚拟视角，并基于重建的场景表示动态重渲染观测，将固定视角下的不完整视觉信息转化为完整且任务相关的感知输入",
+  "claim": "作者认为，机器人操作中真正的瓶颈是固定视角导致的遮挡和任务间特征干扰，而非模型结构或训练数据的不足",
+  "prior": "前人如RVT、RVT-2依赖固定相机视角和共享视觉编码器，难以应对遮挡和多任务间的语义冲突",
+  "gap": "固定视角在复杂场景中易造成目标或末端执行器被遮挡，且共享编码器在处理视觉和语义差异大的任务时存在任务干扰问题",
+  "kind": "新方法",
+  "hook": "动态视角解决遮挡，任务专家避免干扰",
   "how": [
    {
     "h": "重建场景",
-    "d": "使用RGB-D图像重建场景点云"
+    "d": "利用输入的RGB-D图像重建3D点云，构建场景的完整几何结构，为后续视角选择提供基础结构支持"
    },
    {
-    "h": "选择区域",
-    "d": "利用RVT-2粗预测阶段生成感兴趣区域"
+    "h": "确定兴趣区域",
+    "d": "基于RVT-2的粗预测结果生成目标区域，缩小视角搜索空间，使视角选择更聚焦于任务相关区域"
    },
    {
-    "h": "视角选择",
-    "d": "动态选择任务相关的虚拟相机视角"
+    "h": "选择虚拟视角",
+    "d": "在伪环境中训练探索策略，根据任务需求动态选择最优虚拟视角，确保关键物体可见且信息完整"
+   },
+   {
+    "h": "重渲染观测",
+    "d": "从重建的3D点云出发，使用选定视角重新渲染观测图像，生成更完整、无遮挡的视觉输入用于后续决策"
    }
   ],
   "proof": [
    {
-    "h": "RLbench-OG",
-    "d": "在RBLench-OG上，TVVE平均成功率为86.6%，超过ARP约5%"
+    "h": "RLBench",
+    "d": "在RLBench上平均成功率达到86.6%，优于ARP等基线方法，尤其在Insert Peg任务中从65.6%提升至98.0%，说明动态视角显著缓解遮挡问题"
    },
    {
-    "h": "RLbench",
-    "d": "在RLbench上，TVVE总体成功率为67.0% ± 6.2，优于ARP和Diffusion Policy"
+    "h": "RLBench-OG",
+    "d": "在包含视觉扰动和相机位移的出分布基准上，TVVE达到67.0%±6.2的成功率，优于ARP（63.7%±6.1）和Diffusion Policy（23.8%±1.9）"
+   },
+   {
+    "h": "TaskMoE对比",
+    "d": "在多任务场景下，TaskMoE结构显著降低任务间干扰，使不同任务（如抓苹果与开抽屉）的性能更稳定，验证了任务感知编码的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A general-purpose robotic system is expected to accurately perform numerous manipulation tasks. With the development of vision-language-action (VLA) models and transformer-based architectures, many end-to-end robotic manipulation frameworks (e.g., OpenVLA, pi_0) have achieved promising results on complex and fine-grained tasks. Typically, these models rely on observations captured from a single view or a few fixed viewpoints to guide action prediction. While this may suffice in simple environments with only a few objects, it becomes problematic in cluttered or dynamic scenes—particularly when objects or the end-effector are repositioned during task execution.",

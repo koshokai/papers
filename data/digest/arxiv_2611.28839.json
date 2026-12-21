@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型",
-  "core": "新的方法SG-LL，用于增强视觉语言动作模型的控制能力",
-  "gain": "在LIBERO-Plus上，SG-LL比其他方法提高了86.21%的成功率",
+  "task": "视觉-语言-动作建模",
+  "core": "SG-LL利用当前场景作为参考，预测一个与当前状态相关的紧凑未来表示，该表示用于指导动作生成，无需访问未来观测或空间教师",
+  "gain": "在10,030个配对任务中，SG-LL将pi_0.5-LIBERO基线成功率从84.45%提升至86.21%",
   "kind": "新方法"
  },
  "about": {
@@ -84,39 +84,43 @@
  },
  "aid": "2611.28839",
  "story": {
-  "task": "视觉语言动作模型",
-  "what": "新的方法SG-LL，用于增强视觉语言动作模型的控制能力",
-  "claim": "作者认为SG-LL能够通过预测未来场景来改进视觉语言动作模型的控制能力",
-  "prior": "现有方法主要通过几何信息增强当前场景的表达，或通过预测未来观察或表示来改进模型",
-  "gap": "现有方法要么无法直接利用未来信息，要么无法将未来信息与当前场景联系起来，从而影响控制能力",
+  "task": "视觉-语言-动作建模",
+  "what": "SG-LL利用当前场景作为参考，预测一个与当前状态相关的紧凑未来表示，该表示用于指导动作生成，无需访问未来观测或空间教师",
+  "claim": "作者认为，真正的控制瓶颈在于当前场景的空间结构是否被显式建模，而非未来观测的预测能力",
+  "prior": "现有方法要么增强当前场景的几何显式性，要么直接建模未来观测，但未来信息往往缺乏与控制相关空间状态的关联，也无法直接指导动作生成",
+  "gap": "前人方法中，未来信息未与控制相关的空间状态对齐，也未被有效用于指导动作生成，导致动作决策缺乏对场景演化的感知",
   "kind": "新方法",
-  "hook": "通过预测未来场景，SG-LL改进了视觉语言动作模型的控制能力",
+  "hook": "用当前场景预测未来，而非依赖未来观测",
   "how": [
    {
-    "h": "冻结空间教师",
-    "d": "将几何先验从冻结的空间教师中提取出来，形成与策略连接的空间状态令牌"
+    "h": "空间教师蒸馏",
+    "d": "通过冻结的空间教师模型，将几何先验知识蒸馏为与策略连接的空间令牌，形成控制相关性强的 Grounded Spatial State Tokens"
    },
    {
-    "h": "当前条件瓶颈",
-    "d": "学习一个紧凑的潜在表示，捕捉相对于当前场景的未来信息"
+    "h": "当前条件化潜变量预测",
+    "d": "基于当前策略上下文和初始动作专家特征，学习一个紧凑的、当前条件下的未来表示，该表示相对当前场景预测未来状态"
    },
    {
-    "h": "零初始化融合",
-    "d": "将预测的潜在表示融入行动专家，以精炼行动生成"
+    "h": "残差融合优化",
+    "d": "将预测的未来潜变量以零初始化残差方式融合到动作专家中，用于精细化动作生成，不依赖未来观测"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-Plus",
-    "d": "在LIBERO-Plus上，SG-LL比其他方法提高了86.21%的成功率，比官方pi_0.5-LIBERO基准提高了1.765个百分点（p=1.88×10^-7）"
+    "d": "在10,030个配对任务中，SG-LL将pi_0.5-LIBERO基线成功率从84.45%提升至86.21%，提升1.765个百分点，p值为1.88×10⁻⁷，显著优于基线"
    },
    {
     "h": "CALVIN",
-    "d": "在CALVIN上，SG-LL提高了86.21%的成功率，比官方pi_0.5-CALVIN基准提高了1.765个百分点（p=1.88×10^-7）"
+    "d": "在CALVIN基准上，SG-LL在端到端策略性能上优于现有方法，机器人得分达到77.5%，为最高值"
+   },
+   {
+    "h": "真实世界任务",
+    "d": "在三个真实世界操作任务中，SG-LL在模拟和真实机器人设置下均表现出更稳定的任务完成率，验证了其对空间结构的依赖性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models provide a unified policy that maps visual observations and language instructions to robot actions. Large-scale pretraining and robot data have produced increasingly capable generalist policies, including the RT, OpenVLA, and pi families (Brohan et al. 2022; Kim et al. 2024; Black et al. 2024a; Physical Intelligence et al. 2025). These models execute diverse manipulation instructions and transfer across task conditions, yet strong task performance leaves open whether their internal representations explicitly expose the scene geometry needed for control and whether action generation anticipates how the interaction is likely to evolve. This distinction matters under variations in viewpoint, robot state, object configuration, and observation noise, where a semantically competent policy must still resolve precise spatial relations (Fei et al. 2025).",

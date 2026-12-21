@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "文本到图像人物检索",
-  "core": "VLIR，联合学习跨模态匹配和跨模态身份关联，解决视图间差异问题",
-  "gain": "在R@1和mAP上均超越现有方法，包括使用ReID预训练的方法",
-  "kind": "分析研究"
+  "core": "VLIR 在单个视觉语言模型中联合学习查询依赖的匹配分数和查询无关的身份嵌入，通过身份条件池化将最佳匹配视图的分数传播到其他可能为同一人的视图，同时保留最高排名候选",
+  "gain": "VLIR在R@1和mAP上均优于现有方法，包括带ReID预训练的方法，提升幅度达3.5–8.2点",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this problem, we propose Vision-Language Identity Reranking (VLIR), which jointly learns cross-modal matching and intra-modal identity association within a single VLM."
@@ -92,34 +92,42 @@
  "aid": "2612.07762",
  "story": {
   "task": "文本到图像人物检索",
-  "what": "VLIR，联合学习跨模态匹配和跨模态身份关联，解决视图间差异问题",
-  "claim": "作者认为，强跨模态匹配不足以解决视图间差异问题",
-  "prior": "现有方法主要通过独立评分来排名候选视图，无法有效恢复描述中提到的所有视图",
-  "gap": "前人方法无法有效恢复描述中提到的所有视图，即使使用强跨模态匹配也无法完全解决视图间差异问题",
-  "kind": "分析研究",
-  "hook": "联合学习跨模态匹配和身份关联，解决视图间差异问题",
+  "what": "VLIR 在单个视觉语言模型中联合学习查询依赖的匹配分数和查询无关的身份嵌入，通过身份条件池化将最佳匹配视图的分数传播到其他可能为同一人的视图，同时保留最高排名候选",
+  "claim": "作者认为，TIPR任务的本质是身份关联而非属性匹配，仅依赖单个视图的属性推理无法覆盖所有视图，必须建立跨视图的身份一致性机制",
+  "prior": "前人使用独立交叉编码器对候选图像进行评分，如CECA和基于VLM的独立reranker，通过实例级匹配判断相关性，忽视了同一人物在不同视角下的身份关联",
+  "gap": "现有方法因仅基于单个视图的属性进行匹配，导致其他视图被误判为无关，无法有效关联同一人物的不同视角，从而限制了mAP的提升",
+  "kind": "新方法",
+  "hook": "身份关联胜过属性匹配",
   "how": [
    {
-    "h": "跨模态匹配",
-    "d": "联合学习跨模态匹配，通过线性头生成查询无关的身份嵌入"
+    "h": "生成匹配分数",
+    "d": "输入描述q和图像v_n，VLM输出一个查询依赖的匹配分数，表示该图像与描述的语义相关性"
+   },
+   {
+    "h": "提取身份嵌入",
+    "d": "通过线性头从同一视觉token中提取一个与查询无关的身份嵌入，用于表征描述所指人物的通用身份特征"
    },
    {
     "h": "身份条件池化",
-    "d": "通过身份条件池化将最佳匹配视图的证据传播到可能显示相同人物的候选视图"
-   },
-   {
-    "h": "在线计算",
-    "d": "通过在线计算身份嵌入，进一步提出高效变体，仅对前几名进行评分"
+    "d": "利用身份嵌入对最佳匹配视图的匹配分数进行加权传播，将分数传递给其他可能属于同一人的视图，同时确保原最高排名候选保持不变"
    }
   ],
   "proof": [
    {
     "h": "CUHK-PEDES",
-    "d": "在R@1和mAP上均超越现有方法，包括使用ReID预训练的方法"
+    "d": "VLIR在R@1和mAP上均优于现有方法，包括带ReID预训练的方法，提升幅度达3.5–8.2点，说明身份关联显著改善了跨视图检索能力"
+   },
+   {
+    "h": "ICFG-PEDES",
+    "d": "在R@1和mAP上超越所有基线方法，其中独立排名优于CECA和ICL方法，表明身份传播机制有效缓解了视图差异带来的误排"
+   },
+   {
+    "h": "RSTPReid",
+    "d": "VLIR在所有指标上均优于现有方法，其高效变体在100个候选中同时提升R@1和mAP，且GPU时间仅为原方法的几分之一，证明方法高效且实用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In text-to-image person retrieval (TIPR), the query is a natural language description of a person, and every gallery image of that person is relevant. The task requires distinguishing similarly dressed individuals while recognizing the same person across changes in viewpoint, pose and occlusion. A description, however, is typically grounded in a single image, so other views of the same person may hide some of the attributes it describes. Thus, a key challenge in TIPR is to connect the description to visible evidence while associating images of the same person.",

@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "空间推理",
-  "core": "无需额外训练的框架，将合成任务转化为工作示例",
-  "gain": "最佳配置在七个模型-基准对中达到最高准确率，零样本模型的准确率提高了13.1点",
-  "kind": "分析研究"
+  "core": "SCoRE将合成任务转化为工作示例，通过从K个VLM生成的轨迹中选择最符合空间定位的推理路径，利用真实标注的一致性或多数共识进行筛选，从而提升模型的空间推理能力",
+  "gain": "SCoRE在LLaVA上达到59.0%准确率，比零样本推理高13.1个百分点，且在84.0%的配置中优于零样本推理",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce SCoRE (Spatial Consensus-based Rationale Extraction), a training-free framework that transforms synthetic tasks into worked examples by selecting the best-grounded rationale from K VLM-generated trajectories following spatial grounding, spatial projection, and deduction, using ground-truth agreement or majority consensus."
@@ -108,30 +108,42 @@
  "aid": "2612.07901",
  "story": {
   "task": "空间推理",
-  "what": "无需额外训练的框架，将合成任务转化为工作示例",
-  "claim": "作者认为合成示例能显著提升空间推理能力",
-  "prior": "现有方法依赖对比嵌入捕捉全局语义信息，导致不同空间配置的场景可能被误认为相似",
-  "gap": "现有方法生成的示例可能包含错误的空间关系，且错误的初始假设会传播到后续推理过程",
-  "kind": "分析研究",
-  "hook": "无需额外训练，合成示例可显著提升空间推理能力",
+  "what": "SCoRE将合成任务转化为工作示例，通过从K个VLM生成的轨迹中选择最符合空间定位的推理路径，利用真实标注的一致性或多数共识进行筛选，从而提升模型的空间推理能力",
+  "claim": "作者认为空间推理的瓶颈不在于合成示例的逼真度，而在于现有VLM难以完成复杂的空间推理步骤，导致示例中的错误会传播并破坏推理过程",
+  "prior": "前人使用对比嵌入检索示例，但这类方法无法区分不同空间配置下的场景，容易检索到错误的空间关系；同时，示例中的错误会沿推理链传播，影响最终结果",
+  "gap": "现有方法因依赖全局语义嵌入而无法识别空间配置差异，且示例中的错误会逐级传播，导致推理过程不稳定，因此需要一种能筛选出空间一致推理路径的方法",
+  "kind": "新方法",
+  "hook": "示例结构比内容更重要",
   "how": [
    {
-    "h": "选择",
-    "d": "从 $K$ 个 VLM 生成的轨迹中选择最佳地基于空间定位、投影和推导的示例"
+    "h": "生成轨迹",
+    "d": "VLM在空间定位、空间投影和推理步骤上生成多个推理路径，每个路径包含对物体位置的逐步推断"
    },
    {
-    "h": "共识",
-    "d": "使用真值一致或多数共识来选择最佳示例"
+    "h": "筛选路径",
+    "d": "通过真实标注结果的共识或多数投票，选择与真实答案最一致的推理路径作为最终示例"
+   },
+   {
+    "h": "构建示例",
+    "d": "将选出的最优推理路径作为工作示例，嵌入到上下文提示中，以引导模型进行空间推理"
    }
   ],
   "proof": [
    {
     "h": "EmbSpatial-Bench",
-    "d": "最佳配置在七个模型-基准对中达到最高准确率，零样本模型的准确率提高了13.1点"
+    "d": "SCoRE在LLaVA上达到59.0%准确率，比零样本推理高13.1个百分点，且在84.0%的配置中优于零样本推理"
+   },
+   {
+    "h": "SpatialMQA",
+    "d": "在不同模型上，SCoRE的提升比例在11.4%到73.3%之间，表明其对不同模型的空间推理能力具有显著增强作用"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "在EmbSpatial-Bench上，SCoRE配置中76.5%的案例优于零样本推理，说明其对强模型的提升效果显著"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "While Vision-Language Models (VLMs) have made remarkable progress in interpreting images and describing complex scenes in natural language, their ability to reason about spatial relationships remains a miss. In particular, they fail when a question hinges on where things are: left/right confusions, depth ordering, and viewpoint changes, limiting their use in embodied and robotic control. Proposed causes include global contrastive pretraining, semantic embeddings that dominate positional signal, and misplaced visual attention. Existing remedies to limited spatial reasoning11 1",

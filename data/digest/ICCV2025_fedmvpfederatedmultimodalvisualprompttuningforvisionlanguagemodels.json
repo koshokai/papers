@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型联邦学习",
-  "core": "FedMVP方法通过结合图像和属性特征生成多模态提示，用于联邦学习中的视觉语言模型",
-  "gain": "在ImageNet-Sketch上，FedMVP提高了3.28%的性能，表明其在图像和草图之间的属性不变性上表现良好",
-  "kind": "分析研究"
+  "task": "联邦多模态视觉提示调优",
+  "core": "FedMVP 通过融合图像特征与文本属性特征生成多模态视觉提示，并将其输入冻结的CLIP视觉编码器进行训练，从而提升模型对未见类和域的适应能力",
+  "gain": "在ImageNet-Sketch上提升3.28%，说明属性信息在图像与草图之间保持一致",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this limitation, we propose Multimodal Visual Prompt Tuning (FedMVP) that conditions the prompts on multimodal contextual information – derived from the input image and textual attribute features of a class."
@@ -86,31 +86,47 @@
  },
  "aid": "2504.20860",
  "story": {
-  "task": "视觉语言模型联邦学习",
-  "what": "FedMVP方法通过结合图像和属性特征生成多模态提示，用于联邦学习中的视觉语言模型",
-  "claim": "作者认为FedMVP解决了联邦学习中视觉语言模型泛化能力不足的问题",
-  "prior": "传统的提示调优方法仅使用文本特征，FedMVP引入了图像特征",
-  "gap": "传统的提示调优方法容易过拟合已知概念，且依赖于记忆文本特征，限制了对未知概念的适应性",
-  "kind": "分析研究",
-  "hook": "多模态提示增强视觉语言模型泛化能力",
+  "task": "联邦多模态视觉提示调优",
+  "what": "FedMVP 通过融合图像特征与文本属性特征生成多模态视觉提示，并将其输入冻结的CLIP视觉编码器进行训练，从而提升模型对未见类和域的适应能力",
+  "claim": "作者认为，仅依赖文本提示的视觉语言模型在面对未见概念时泛化能力不足，真正提升泛化性的关键在于引入图像与文本属性的联合上下文信息",
+  "prior": "前人采用文本提示调优方法（如CoOp、VPT）在本地数据上训练轻量级提示词，保持CLIP主干网络冻结，但提示词容易过拟合已知概念，缺乏对图像与文本联合语义的建模",
+  "gap": "文本提示调优过度依赖记忆化文本特征，无法有效捕捉图像语义与类属性之间的关联，导致在未见类和域上泛化能力弱，因此缺乏对多模态上下文的整合",
+  "kind": "新方法",
+  "hook": "多模态提示提升未见类泛化",
   "how": [
    {
-    "h": "生成提示",
-    "d": "使用PromptFormer模块，通过跨注意力机制整合视觉和文本特征"
+    "h": "构建多模态上下文",
+    "d": "结合图像的视觉嵌入和类别文本属性特征，形成包含视觉与文本信息的联合上下文表示，为提示生成提供更丰富的语义基础"
    },
    {
-    "h": "训练模型",
-    "d": "将生成的多模态提示输入CLIP视觉编码器，并结合CLIP相似性损失和一致性损失进行训练"
+    "h": "设计PromptFormer模块",
+    "d": "通过交叉注意力机制，使文本与视觉特征在提示生成阶段协同对齐，实现多模态信息的动态融合与语义协同"
+   },
+   {
+    "h": "生成动态视觉提示",
+    "d": "基于对齐后的多模态特征，动态生成图像条件的视觉提示，作为输入传递至冻结的CLIP视觉编码器"
+   },
+   {
+    "h": "联合优化损失函数",
+    "d": "使用CLIP相似性损失和一致性损失联合训练提示，确保提示在不同客户端间保持语义一致性，同时增强对未见类的判别能力"
    }
   ],
   "proof": [
    {
     "h": "ImageNet-Sketch",
-    "d": "在ImageNet-Sketch上，FedMVP提高了3.28%的性能，表明其在图像和草图之间的属性不变性上表现良好"
+    "d": "在ImageNet-Sketch上提升3.28%，说明属性信息在图像与草图之间保持一致，有效增强了模型对未见视觉形式的泛化能力"
+   },
+   {
+    "h": "Base-to-New Generalization",
+    "d": "在基类到新类泛化设置中平均提升1.69%，表明多模态提示显著提升了模型对未见类的识别能力"
+   },
+   {
+    "h": "Domain Generalization",
+    "d": "在多个域泛化场景中表现优于基线，说明多模态提示增强了模型在不同视觉分布下的鲁棒性与迁移能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A successful learning paradigm involves training neural networks on large and centralized datasets, enabling models to learn robust and generalizable representations. However, practical constraints often prevent centralized training (e.g., privacy regulations) creating a critical need for decentralized training frameworks that achieve high performance without central data access. As a solution, federated learning (FL) enables multiple clients to collaboratively train a global model without requiring direct data sharing. In FL, clients train models locally and transmit only model updates (e.g., gradients or parameters) to a central server, which aggregates these updates to improve the global model. The research in FL is primarily aimed at: reducing communication rounds between clients and server, faster and lightweight training algorithms on clients and improving generalization while exhibiting high data heterogeneity across clients.",

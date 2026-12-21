@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "三维场景探索与目标定位",
-  "core": "SpatialScout-V2 将主动地图任务从模拟扩展到真实住宅场景，保留了自主探索和地图修订，同时整合了真实外观、照明和非目标场景内容",
-  "gain": "所有目标平均IoU为22.52%，超过0.5IoU的目标为18.36%",
-  "kind": "分析研究"
+  "task": "3D物体定位",
+  "core": "SpatialScout-V2基于真实住宅全景图像构建基准，让VLM代理自主选择视角并估计物体中心位置，将模拟环境中的主动建图拓展到真实场景",
+  "gain": "Claude Opus 5.5在所有目标上的平均IoU为22.52%，仅18.36%的目标达到IoU 0.5",
+  "kind": "基准评测"
  },
  "about": {
   "en": "We introduce SpatialScout-V2, which extends SpatialScout’s active mapping task from simulation to real residential scenes through three advances: real visual observations, preservation of original scene content, and interactive exploration of recorded views."
@@ -62,43 +62,47 @@
  "limits": [],
  "aid": "2611.26177",
  "story": {
-  "task": "三维场景探索与目标定位",
-  "what": "SpatialScout-V2 将主动地图任务从模拟扩展到真实住宅场景，保留了自主探索和地图修订，同时整合了真实外观、照明和非目标场景内容",
-  "claim": "作者认为主动探索和局部化是构建准确完整三维对象中心地图的关键挑战",
-  "prior": "前人通常通过手动标注来构建三维场景，而主动探索和局部化是新方法的核心",
-  "gap": "前人的方法依赖于手动标注，无法处理真实场景中的光照变化和非目标内容，因此难以构建准确的三维对象中心地图",
-  "kind": "分析研究",
-  "hook": "主动探索和局部化挑战真实场景中的光照变化和非目标内容",
+  "task": "3D物体定位",
+  "what": "SpatialScout-V2基于真实住宅全景图像构建基准，让VLM代理自主选择视角并估计物体中心位置，将模拟环境中的主动建图拓展到真实场景",
+  "claim": "作者认为真实场景中物体的视觉表现差异和环境复杂性是导致定位精度低的根本原因，而非模型能力不足",
+  "prior": "前人多在模拟环境中进行主动探索建图，依赖理想化光照和静态场景，如SpatialScout在仿真中通过固定视角获取观测",
+  "gap": "真实场景中光照变化、视角遮挡和非目标物体干扰导致物体识别与定位困难，前人方法未充分考虑这些因素，因而难以在真实场景中实现高精度定位",
+  "kind": "基准评测",
+  "hook": "真实场景下定位精度远低于预期",
   "how": [
    {
-    "h": "选择视角",
-    "d": "自主选择记录的视角，调整观看方向，获取观察结果，估计目标对象中心"
+    "h": "视角选择",
+    "d": "代理从预记录的全景图像中自主选择相机位置和观测方向，基于已有地图和观测信息动态调整探索策略"
    },
    {
-    "h": "融合点云",
-    "d": "将3D点云融合，通过分割错误减少深度噪声和点数"
+    "h": "观测融合",
+    "d": "将校准后的RGB图像与已知相机姿态和内参结合，对每个视角下的物体进行局部检测和位置估计"
    },
    {
-    "h": "评估结果",
-    "d": "使用平均IoU、IoU阈值命中率和目标覆盖度评估定位准确性和完整性"
+    "h": "中心估计",
+    "d": "通过多视角三角化和后处理，迭代更新物体中心坐标，并在统一坐标系下融合所有观测结果"
+   },
+   {
+    "h": "异常剔除",
+    "d": "对融合后的3D点云进行异常值检测，去除深度噪声和分割错误引入的错误点，提升定位稳定性"
    }
   ],
   "proof": [
    {
-    "h": "Claude Opus 5.5",
-    "d": "所有目标平均IoU为22.52%，超过0.5IoU的目标为18.36%，超过0.9IoU的目标为0.19%。这表明即使在提交目标平均IoU为22.58%的情况下，定位准确性仍然有限"
+    "h": "Realsee3D",
+    "d": "Claude Opus 5.5在所有目标上的平均IoU为22.52%，仅18.36%的目标达到IoU 0.5，说明定位精度普遍偏低"
    },
    {
-    "h": "GPT-6 Astra",
-    "d": "提交目标平均IoU为21.65%，所有目标平均IoU为15.50%。这表明目标遗漏对整体评分有负面影响"
+    "h": "Realsee3D",
+    "d": "GPT-6 Astra在提交目标上的平均IoU为21.65%，但所有目标平均IoU仅为15.50%，表明目标遗漏显著降低整体表现"
    },
    {
-    "h": "工具使用",
-    "d": "分析显示，不同VLM在图像获取和三角测量上的分配以及重复操作上的差异"
+    "h": "Realsee3D",
+    "d": "仅0.19%的目标达到IoU 0.9，说明大多数物体的定位仍处于粗略估计阶段，缺乏精确性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Spatial intelligence enables agents to understand the spatial layout of their surroundings and use that understanding to guide their actions. When observations are partial, this understanding must be built incrementally. Agents need to decide which regions warrant further exploration, recognize the same objects across viewpoints, and integrate local position estimates into a shared three-dimensional representation. As evidence accumulates, this representation must also be revised. Spatial intelligence thus couples exploration and representation: the current scene understanding guides subsequent observations, which in turn update that understanding.",

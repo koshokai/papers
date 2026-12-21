@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像匹配",
-  "core": "PromptSMC方法，通过动态调整文本条件实现粒子探索，提高文本与图像的对齐",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "文本到图像生成中的提示对齐",
+  "core": "PromptSMC通过LLM动态修改重复粒子的文本提示，在保持中间隐状态和确定性ODE传播的前提下，实现不同生成路径的探索",
+  "gain": "在SD3和FLUX.1-dev上，PromptSMC获得最高平均得分，在Z-Image上排名第二，说明对物体位置",
+  "kind": "新方法"
  },
  "about": {
   "en": "More specifically, we introduce LLM-based prompt rejuvenation, allowing for efficient particle exploration in SMC samplers along the diffusion time in flow matching models."
@@ -70,35 +70,43 @@
  },
  "aid": "2611.31471",
  "story": {
-  "task": "文本到图像匹配",
-  "what": "PromptSMC方法，通过动态调整文本条件实现粒子探索，提高文本与图像的对齐",
-  "claim": "作者认为PromptSMC通过动态调整文本条件，实现了粒子探索，提高了文本与图像的对齐",
-  "prior": "前人通常通过引入随机性（如SDE采样和轨迹扰动）或修剪不那么有前景的轨迹来实现粒子探索",
-  "gap": "前人方法在确定性ODE采样下，粒子从同一状态复制后会遵循相同的后续轨迹，限制了探索",
-  "kind": "分析研究",
-  "hook": "通过动态调整文本条件，实现粒子探索，提高文本与图像对齐",
+  "task": "文本到图像生成中的提示对齐",
+  "what": "PromptSMC通过LLM动态修改重复粒子的文本提示，在保持中间隐状态和确定性ODE传播的前提下，实现不同生成路径的探索",
+  "claim": "作者认为，粒子在相同隐状态下的重复生成无法带来路径多样性，真正的探索应来自文本条件的动态适应而非采样扰动",
+  "prior": "前人通过SDE采样或轨迹扰动引入随机性，或通过剪枝筛选路径，但这些方法依赖额外噪声或破坏确定性传播",
+  "gap": "现有方法在确定性ODE框架下无法实现粒子间的路径多样性，导致重复粒子生成相同轨迹，限制了对提示语义的充分探索",
+  "kind": "新方法",
+  "hook": "用LLM改提示，让确定性生成也变随机",
   "how": [
    {
     "h": "粒子复制",
-    "d": "复制粒子并保留中间状态"
+    "d": "从当前隐状态复制多个粒子，保持其原始中间隐状态，用于后续轨迹演化"
    },
    {
-    "h": "文本调整",
-    "d": "使用预训练的LLM动态调整文本条件"
+    "h": "提示重生成",
+    "d": "利用预训练LLM对重复粒子的文本提示进行动态修改，确保语义一致性，生成新的条件文本"
+   },
+   {
+    "h": "速度场更新",
+    "d": "新文本提示诱导出不同的条件速度场，使粒子在相同隐状态下走向不同生成路径"
    },
    {
     "h": "奖励评估",
-    "d": "使用奖励模型评估粒子与原始文本的对齐程度"
+    "d": "使用奖励模型评估每个粒子与原始提示的对齐程度，生成得分用于指导后续重采样决策"
    }
   ],
   "proof": [
    {
-    "h": "SD3",
-    "d": "平均BLIP-VQA分数提高，证明了方法的有效性"
+    "h": "BLIP-VQA",
+    "d": "在SD3和FLUX.1-dev上，PromptSMC获得最高平均得分，在Z-Image上排名第二，说明对物体位置、数量和颜色属性的对齐显著提升"
+   },
+   {
+    "h": "Z-Image",
+    "d": "在Z-Image上排名第二，表明在复杂语义绑定场景下仍能保持高质量的文本-图像一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Flow matching (FM) has become an effective framework for text-to-image generation, producing images by integrating a learned conditional velocity field with an ordinary differential equation (ODE) solver. While contemporary flow models produce visually compelling images, accurately capturing object counts, attributes, and spatial relationships described in the input text remains challenging. To address it, inference-time scaling improves the alignment by allocating additional computation to the sampling process. Particle-based approaches, such as sequential Monte Carlo (SMC), provide a statistically principled framework for this purpose by maintaining multiple generation processes, referred to as particles, and selecting promising trajectories according to intermediate reward signals, enabling steering of the generation without necessarily requiring reward gradients.",

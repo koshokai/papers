@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "空间推理",
-  "core": "SpaDAG 结构化的计划执行代理，将每个空间问题转换为可检查的任务图",
-  "gain": "在节点边界检查工具使用和输出，验证结果表明节点错误可以被检测和修正，最终平均得分提高4.9",
-  "kind": "分析研究"
+  "core": "SpaDAG 将空间问题转化为可验证的任务图，每个节点声明输入输出契约，通过分步执行和节点间检查确保中间结果可追溯且可验证",
+  "gain": "在MultiView基准上，41.8%的运行触发节点重跑，答案正确率提升4.9个百分点，说明检查有效暴露并修正了中间错误",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce SpaDAG, a structured planner–executor agent for spatial reasoning that first translates each question into a checkable task graph and then executes it node by node."
@@ -72,38 +72,46 @@
  "aid": "2612.09018",
  "story": {
   "task": "空间推理",
-  "what": "SpaDAG 结构化的计划执行代理，将每个空间问题转换为可检查的任务图",
-  "claim": "作者认为，通过将问题转换为可检查的任务图，可以更好地暴露隐藏的问题，并且可以独立地通过执行验证的计划来改进规划",
-  "prior": "现有方法通常将问题视为一个长的工具调用链，中间结果未声明和检查，导致早期错误可能传播到最终答案",
-  "gap": "现有方法将决策和执行交织在一起，导致中间步骤的错误难以检测，且改进中间推理决策受长轨迹限制",
-  "kind": "分析研究",
-  "hook": "通过任务图结构化计划和执行，暴露隐藏的问题",
+  "what": "SpaDAG 将空间问题转化为可验证的任务图，每个节点声明输入输出契约，通过分步执行和节点间检查确保中间结果可追溯且可验证",
+  "claim": "作者认为空间推理中的错误传播源于缺乏对中间结果的显式声明与验证，而非规划与执行的耦合",
+  "prior": "前人采用单链工具调用方式，将规划与执行交织在一起，中间步骤无明确交付物，错误在后续步骤中隐性传播",
+  "gap": "前人方法因缺乏中间结果的显式声明和验证，导致早期错误无法被及时发现并修正，最终答案易受错误影响",
+  "kind": "新方法",
+  "hook": "错误在节点被暴露，而非在最终答案中发现",
   "how": [
    {
-    "h": "转换问题",
-    "d": "将每个问题转换为一个可检查的任务图"
+    "h": "构建任务图",
+    "d": "将空间问题分解为多个子任务，每个子任务（节点）定义明确的输入和输出契约，节点间通过数据流边连接"
    },
    {
-    "h": "执行任务图",
-    "d": "逐节点执行任务图，节点声明输入和输出合同，边表示节点间的数据流"
+    "h": "分步执行",
+    "d": "由自由形式代码代理按节点顺序执行，每个节点的工具调用和输出在边界处被检查，确保输出符合预设契约"
    },
    {
-    "h": "检查结果",
-    "d": "在节点边界检查工具使用和输出，需要时触发修订"
+    "h": "节点检查",
+    "d": "在节点执行边界处验证输出是否满足输入契约，若不满足则触发重新执行，防止错误传播到后续步骤"
+   },
+   {
+    "h": "规划学习",
+    "d": "基于执行验证后的计划数据，独立训练规划模块，使其能生成更准确的可验证任务图"
    }
   ],
   "proof": [
    {
-    "h": "验证节点",
-    "d": "在节点边界检查工具使用和输出，验证结果表明节点错误可以被检测和修正，最终平均得分提高4.9"
+    "h": "MultiView",
+    "d": "在MultiView基准上，41.8%的运行触发节点重跑，答案正确率提升4.9个百分点，说明检查有效暴露并修正了中间错误"
    },
    {
-    "h": "学习规划",
-    "d": "学习规划器独立于执行验证的计划，平均得分提高4.4，最终平均得分为72.3"
+    "h": "SpatialClaw",
+    "d": "在与SpatialClaw相同模型和工具下，SpaDAG平均得分72.3，优于其65.2，证明结构化规划显著提升性能"
+   },
+   {
+    "h": "Five Benchmarks",
+    "d": "在五个基准上均取得最优表现，且仅替换规划模块即提升7.1分，表明规划学习对性能提升有独立贡献"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Spatial reasoning aims to figure out where objects are and how they relate to one another in 3D space. This problem can be tackled with general-purpose vision-language models (VLMs) or with models specialized for spatial reasoning. Instead of relying solely on single-pass chain-of-thought (CoT) reasoning over images and text, several agentic methods dedicated to spatial reasoning solve these problems by calling tools, and they often improve further over pure CoT methods. For example, SpatialClaw writes code that calls 3D reconstruction and perception models, and with the same backbone, it clearly outperforms CoT on multi-view and video questions. Tool-augmented agents are a promising direction since they combine the coding and tool-calling abilities of frontier VLMs with the strong geometric priors of existing reconstruction and perception tools to better solve these problems.",

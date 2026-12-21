@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像修复",
-  "core": "Omni-H3-Image 统合了 MiniMax-H3-Image 和 Qwen3-VL-32B，通过一个 0.92M 参数的辅助预条件器来修复图像",
-  "gain": "在 MUSIQ 66.8 的场景下，Omni-H3-Image 恢复了 +4.73 dB 的降质场景 PSNR",
-  "kind": "分析研究"
+  "task": "盲图像修复",
+  "core": "Omni-H3-Image Omni-H3 通过约束后验投影框架，在不修改基础模型的前提下，结合天气预条件器，实现了对未知混合退化场景的统一修复，将PSNR提升至21.47 dB",
+  "gain": "在429个退化场景中，Omni-H3获得66.8分，优于其他SOTA模型的40-44分，说明其在感知质量上显著更优",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Omni-H3-Image (Omni-H3), an approximate three-stage constrained posterior projection framework over unmodified MiniMax-H3-Image and Qwen3-VL-32B using only a 0.92M-parameter auxiliary weather pre-conditioner (<0.003% of backbone weights)."
@@ -70,27 +70,43 @@
  },
  "aid": "2611.28836",
  "story": {
-  "task": "图像修复",
-  "what": "Omni-H3-Image 统合了 MiniMax-H3-Image 和 Qwen3-VL-32B，通过一个 0.92M 参数的辅助预条件器来修复图像",
-  "claim": "作者认为 Omni-H3-Image 解决了图像修复任务中的感知与失真之间的矛盾",
-  "prior": "前人通常通过单一任务的深度修复和盲实时SR框架来建立任务特定的基准，而 Omni-H3-Image 则通过统一的判别性全集成网络来提高感知清晰度",
-  "gap": "前人方法在处理严重现实光学降质和复合天气时，经常退化为过度平滑的重建，导致低感知质量。Omni-H3-Image 解决了这一问题",
-  "kind": "分析研究",
-  "hook": "Omni-H3-Image 解决了感知与失真之间的矛盾",
+  "task": "盲图像修复",
+  "what": "Omni-H3-Image Omni-H3 通过约束后验投影框架，在不修改基础模型的前提下，结合天气预条件器，实现了对未知混合退化场景的统一修复，将PSNR提升至21.47 dB",
+  "claim": "作者认为图像修复的失败根源在于生成模型在盲任务中缺乏物理一致性，而非语义合理性",
+  "prior": "前人使用如AirNet、TransWeather、PromptIR、DA-CLIP等统一模型，在训练分布上表现良好，但面对真实复杂退化时出现过度平滑或色彩幻觉",
+  "gap": "现有统一模型在盲修复中因缺乏物理约束，导致空间漂移、色度幻觉和语义伪造，无法保证真实世界退化场景下的数据一致性",
+  "kind": "新方法",
+  "hook": "物理一致性胜过语义合理",
   "how": [
    {
-    "h": "预条件",
-    "d": "使用 0.92M 参数的辅助预条件器来校正图像中的几何漂移、色域幻觉、光谱SNR破坏和高熵符号"
+    "h": "物理感知预处理",
+    "d": "引入0.92M参数的天气预条件器，对输入退化图像进行物理先验建模，抑制非真实退化模式的生成"
+   },
+   {
+    "h": "联合投影对齐",
+    "d": "在YCbCr空间中联合执行仿射-维纳-巴特沃斯投影，实现几何与色彩退化的精确对齐，防止空间漂移和色度失真"
+   },
+   {
+    "h": "闭环验证",
+    "d": "通过Z=4文本验证机制，对修复结果进行闭环检查，当检测到超分辨率或非Nyquist信号时，主动放弃生成，避免结构幻觉"
    }
   ],
   "proof": [
    {
     "h": "MUSIQ",
-    "d": "在 MUSIQ 66.8 的场景下，Omni-H3-Image 恢复了 +4.73 dB 的降质场景 PSNR，比基线 H3 提高了 6.27-10.14 dB"
+    "d": "在429个退化场景中，Omni-H3获得66.8分，优于其他SOTA模型的40-44分，说明其在感知质量上显著更优"
+   },
+   {
+    "h": "CBSD68",
+    "d": "在Clean图像上达到76.59 dB PSNR，显著高于其他模型，证明其在干净图像重建中的高保真度"
+   },
+   {
+    "h": "Urban100",
+    "d": "将城市场景的色度漂移降低91.6%，表明其有效抑制了复合天气下的色彩失真问题"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "All-in-one image restoration seeks a single blind system capable of reversing unknown mixtures of optical blur, super-resolution downsampling, sensor noise, JPEG compression, camera shake, and adverse atmospheric degradations (haze, rain, snow, and low-light exposure) without task labels. Single-task deep restorers and blind real-world SR frameworks established strong task-specific benchmarks, while unified discriminative all-in-one networks such as AirNet, TransWeather, PromptIR, DA-CLIP, InstructIR, OneRestore, and AdaIR achieve high distortion fidelity (PSNR/SSIM) on their training distributions. Nevertheless, discriminative models remain fundamentally bounded by the perception–distortion tradeoff, routinely regressing to over-smoothed reconstructions on severe real-world optical degradations and composite weather (yielding low perceptual quality, e.g., MUSIQ 22–48 on RealSR/DRealSR/GoPro). Conversely, diffusion-based restoration priors such as DiffBIR, ResShift, SUPIR, SeeSR, OSEDiff, and AutoDIR improve perceptual sharpness at the expense of semantic drift, structural hallucination, or brittleness under severe composite weather.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医学影像报告生成",
-  "core": "AdaOPD解决了在医学影像报告生成中，基于政策的蒸馏（OPD）因语言风格差距导致的重复问题",
-  "gain": "AdaOPD 在 MIMIC-CXR 上的平均分数为 0.916，优于 CHORD 的 0.901",
-  "kind": "分析研究"
+  "task": "医学VLM知识蒸馏",
+  "core": "AdaOPD结合学生自生成响应的on-policy distillation与教师报告的监督微调，通过动态调整权重实现语言风格对齐，将重复生成问题转化为可学习的信号",
+  "gain": "在MIMIC-CXR上，AdaOPD的1/RadCliQ得分达到0.916",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose AdaOPD, which adaptively weights OPD and supervised fine-tuning (SFT) on teacher outputs."
@@ -66,35 +66,47 @@
  },
  "aid": "2612.02892",
  "story": {
-  "task": "医学影像报告生成",
-  "what": "AdaOPD解决了在医学影像报告生成中，基于政策的蒸馏（OPD）因语言风格差距导致的重复问题",
-  "claim": "作者认为语言风格差距是基于政策蒸馏失败的主要原因",
-  "prior": "标准的基于政策蒸馏（OPD）在生成报告时容易重复，导致质量下降",
-  "gap": "前人做法在处理语言风格差距时卡在了语言和视觉证据之间的差距，AdaOPD通过额外的图像无关教师评估解决了这一问题",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "医学VLM知识蒸馏",
+  "what": "AdaOPD结合学生自生成响应的on-policy distillation与教师报告的监督微调，通过动态调整权重实现语言风格对齐，将重复生成问题转化为可学习的信号",
+  "claim": "作者认为语言风格差异是导致on-policy distillation在医学报告蒸馏中崩溃的核心原因，而非视觉信息缺失",
+  "prior": "前人使用标准OPD方法将专科教师模型蒸馏到通用VLM中，但未考虑学生与教师在语言风格上的显著差异，导致训练过程陷入重复生成",
+  "gap": "标准OPD因学生与教师间语言风格差距过大，使重复文本获得更低惩罚，反而降低损失，最终导致报告质量下降和训练崩溃",
+  "kind": "新方法",
+  "hook": "语言风格差才是崩溃元凶",
   "how": [
    {
-    "h": "初始化",
-    "d": "初始化一个冻结的专家教师模型 pi_phi 和一个学生模型 pi_theta，使用相同的分词器"
+    "h": "学生生成响应",
+    "d": "学生基于图像和问题提示生成响应序列，每步输出一个token序列，用于后续反馈计算"
    },
    {
-    "h": "生成响应",
-    "d": "学生根据提示 x=(v,q) 生成响应 y~pi_theta(·midx)，其中 v 是图像，q 是文本指令"
+    "h": "双路径评分",
+    "d": "同时计算有图像和无图像条件下教师对生成token的评分，通过差值分离出图像贡献与语言风格差异"
    },
    {
-    "h": "评估差距",
-    "d": "每一步评估语言风格差距，根据差距调整 OPD 和监督微调（SFT）的权重"
+    "h": "语言风格差距估计",
+    "d": "在无图像的教师评分上进行一次额外的教师遍历，量化学生响应与教师报告之间的语言风格差距"
+   },
+   {
+    "h": "动态权重调整",
+    "d": "根据语言风格差距大小，动态调整OPD与监督微调（SFT）的权重：差距大时加强SFT，差距小时偏向OPD"
    }
   ],
   "proof": [
    {
     "h": "MIMIC-CXR",
-    "d": "AdaOPD 在 MIMIC-CXR 上的平均分数为 0.916，优于 CHORD 的 0.901"
+    "d": "在MIMIC-CXR上，AdaOPD的1/RadCliQ得分达到0.916，显著优于CHORD（0.901）和标准OPD，说明语言风格对齐有效提升了报告质量"
+   },
+   {
+    "h": "IU X-ray",
+    "d": "在所有三个IU X-ray种子上，AdaOPD均优于其他基线方法，证明其在不同数据分布下稳定性更强"
+   },
+   {
+    "h": "报告生成与VQA联合训练",
+    "d": "在联合训练中，AdaOPD仅使用报告教师输出进行SFT，报告得分最高且保持VQA准确率，说明语言风格对齐不牺牲多任务能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A medical imaging analysis system may need to generate a radiology report and answer targeted questions about the same study. These capabilities are often developed in separate specialist medical vision-language models (VLMs), with report generators trained to produce clinical findings and visual question answering (VQA) models trained to respond to specific questions. Distillation offers a way to transfer these complementary skills into a single compact VLM, reducing the need to serve a separate model for each task. It also allows the student to learn from images outside the specialist’s original training set. This is useful in chest radiography, where datasets such as ChestX-ray8 and VinDr-CXR provide images and structured annotations, and paired free-text reports may be unavailable. Given an image and a task prompt, the specialist can provide supervision in place of a reference report or a labeled answer.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操作",
-  "core": "GPS-VLA模型引入了双记忆机制，用于解决长期记忆依赖的操作任务",
-  "gain": "GPS-VLA成功率77.7%，比记忆缺失模型提高49.8个百分点，比现有增强记忆的VLAs提高38.9个百分点",
-  "kind": "分析研究"
+  "task": "长时程视觉语言动作决策",
+  "core": "GPS-VLA 引入双记忆结构，用感知记忆压缩整个任务的视觉历史并直接调节动作执行，用符号记忆记录任务状态和对象关系以追踪不可见的事件进展",
+  "gain": "在仅使用基准演示训练下，GPS-VLA成功率达77.7%，远超无记忆pi_0.5的17.9%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we introduce GPS-VLA, a dual-memory design that equips pretrained VLA policies with complementary perceptual and symbolic memory."
@@ -58,31 +58,43 @@
  ],
  "aid": "2612.14078",
  "story": {
-  "task": "机器人操作",
-  "what": "GPS-VLA模型引入了双记忆机制，用于解决长期记忆依赖的操作任务",
-  "claim": "作者认为互补的记忆路径能有效解决长期记忆依赖的操作任务",
-  "prior": "现有方法使用关键帧、上下文窗口缩放、文本记忆或明确记录",
-  "gap": "现有方法难以同时有效利用视觉历史和任务特定知识，导致长期记忆依赖任务表现不佳",
-  "kind": "分析研究",
-  "hook": "双记忆机制解决长期记忆依赖操作",
+  "task": "长时程视觉语言动作决策",
+  "what": "GPS-VLA 引入双记忆结构，用感知记忆压缩整个任务的视觉历史并直接调节动作执行，用符号记忆记录任务状态和对象关系以追踪不可见的事件进展",
+  "claim": "作者认为，视觉信息与任务语义知识应通过不同路径分别存储，各自承担特定功能，而非简单融合",
+  "prior": "前人使用关键帧、上下文窗口扩展、文本记忆或显式记录来增强记忆，但这些方法未能保证两种记忆对动作生成的有效协同",
+  "gap": "任务级描述缺乏空间定位能力，导致精确操作失败；直接拼接文本历史会破坏感知一致性，造成性能下降",
+  "kind": "新方法",
+  "hook": "感知与符号记忆分工，各司其职",
   "how": [
    {
-    "h": "感知记忆",
-    "d": "压缩的事件历史，直接调节动作执行"
+    "h": "感知记忆构建",
+    "d": "对整个任务过程进行视觉信息压缩，形成感知记忆token，通过FiLM层直接条件化动作专家的输出"
    },
    {
-    "h": "符号记忆",
-    "d": "结构化任务状态表示，跟踪事件和进度"
+    "h": "符号记忆建模",
+    "d": "以离散事件记录形式存储任务状态，如当前持物、遮挡关系、下一个目标等，通过语言骨干网络与指令一同传递给动作决策模块"
+   },
+   {
+    "h": "目标细胞监督",
+    "d": "在训练阶段引入目标细胞损失，使动作专家学习从符号记忆中预测当前目标在图像中的位置，实现对符号信息的主动利用"
    }
   ],
   "proof": [
    {
     "h": "RoboMME",
-    "d": "GPS-VLA成功率77.7%，比记忆缺失模型提高49.8个百分点，比现有增强记忆的VLAs提高38.9个百分点"
+    "d": "在仅使用基准演示训练下，GPS-VLA成功率达77.7%，远超无记忆pi_0.5的17.9%，优于PonderPounce的60.8%和GroundSG（84.1%）"
+   },
+   {
+    "h": "真实世界任务",
+    "d": "在真实场景中表现稳定，成功完成复杂多阶段操作，如将相似物体分装到不透明容器中，准确率显著高于传统方法"
+   },
+   {
+    "h": "分布外泛化",
+    "d": "在未见过的任务上仍保持较高性能，说明其记忆机制具备良好的泛化能力，能适应新场景下的长时程依赖"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in robotic manipulation have shown impressive progress in generalist robots. Large imitation learning datasets and architectural advances enable Vision-Language-Action (VLA) models to ground diverse manipulation instructions in visual perception and generate appropriate actions across varied scenarios. However, these policies largely act on either current or a short time-slice of observations without a mechanism to retain past information. This, in turn, significantly hampers their ability to perform long-horizon non-Markovian tasks. For example, consider a robot clearing a table of several similar-looking objects into opaque containers. Once the robot places an object, it disappears from view. The robot must remember which container holds which object, which objects have already been cleared, and what to do next. To grasp and place precisely, it has to retain fine-grained visual information about the objects, the containers, and how the scene has changed.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "错误车道车辆识别",
-  "core": "WWD-Bench，一个结合采集场景和合成错误车道车辆示例的581图像基准",
-  "gain": "在IoU 0.75时的平均检测F1为83.57%，比五步配置低10.01个百分点",
+  "task": "wrong-way车辆定位",
+  "core": "WWD-Bench构建了一个包含581张图像的基准，融合真实场景与合成示例，标注了434个错向车辆框和1413个道路线索区域，每张图提供五步推理路径或简要说明",
+  "gain": "在IoU 0.75下，基于简洁解释的基线模型达到83.6%的平均测试F1，证明推理结构对检测性能有显著提升",
   "kind": "基准评测"
  },
  "about": {
@@ -82,35 +82,47 @@
  },
  "aid": "2612.08124",
  "story": {
-  "task": "错误车道车辆识别",
-  "what": "WWD-Bench，一个结合采集场景和合成错误车道车辆示例的581图像基准",
-  "claim": "作者认为错误车道车辆识别需要从道路线索中推理车道方向并将其与车辆方向相关联",
-  "prior": "前人通常通过检测车辆来识别错误车道车辆，但忽略了从视觉线索中推理车道方向的挑战",
-  "gap": "前人的方法无法处理从视觉线索中推理车道方向并将其与车辆方向关联的问题，WWD-Bench解决了这一难题",
+  "task": "wrong-way车辆定位",
+  "what": "WWD-Bench构建了一个包含581张图像的基准，融合真实场景与合成示例，标注了434个错向车辆框和1413个道路线索区域，每张图提供五步推理路径或简要说明",
+  "claim": "作者认为错向车辆的判断本质是基于道路线索的组合视觉推理，而非单纯车辆检测",
+  "prior": "前人通常依赖单一车辆检测模型直接判断错向车辆，忽略从道路线索推导车道方向的推理过程",
+  "gap": "传统方法无法从视觉线索中推理车道允许方向，导致误判或漏检；WWD-Bench通过结构化线索标注和推理路径，解决了推理链缺失的问题",
   "kind": "基准评测",
-  "hook": "从视觉线索推理车道方向识别错误车道车辆",
+  "hook": "推理链比检测更重要",
   "how": [
    {
-    "h": "图像级存在头",
-    "d": "预测图像中是否存在错误车道车辆，并条件化解码器生成解释和框"
+    "h": "标注三元组",
+    "d": "标注车辆位置、道路线索（如分隔带、箭头、标志）和连接二者的关系，形成车辆-车道-线索的完整推理链"
+   },
+   {
+    "h": "推理路径生成",
+    "d": "为每张图像生成五步推理路径或简要说明，展示从线索到车辆方向判断的逻辑链条"
+   },
+   {
+    "h": "模型条件推理",
+    "d": "使用Qwen3-VL-32B-Thinking模型，图像级存在头判断是否含错向车辆，并据此条件生成解释和框预测"
    },
    {
     "h": "辅助训练",
-    "d": "使用带有标记的线索输入（在测试时保留）和几何损失来优化框坐标"
-   },
-   {
-    "h": "简洁配置",
-    "d": "简洁配置在IoU 0.75时的平均检测F1为83.57%"
+    "d": "在训练中使用带有线索标注的输入（测试时隐藏）和几何损失优化车辆框坐标对齐"
    }
   ],
   "proof": [
    {
-    "h": "Full配置",
-    "d": "在IoU 0.75时的平均检测F1为83.57%，比五步配置低10.01个百分点"
+    "h": "WWD-Bench",
+    "d": "在IoU 0.75下，基于简洁解释的基线模型达到83.6%的平均测试F1，证明推理结构对检测性能有显著提升"
+   },
+   {
+    "h": "WWD-Bench",
+    "d": "移除存在条件预测导致平均F1下降10.01个百分点，且误报增加，说明存在条件对抑制假阳性至关重要"
+   },
+   {
+    "h": "WWD-Bench",
+    "d": "移除线索训练导致平均F1下降约5个点，说明线索监督对恢复漏检车辆有关键作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Wrong-way driving (WWD) remains a serious road-safety problem. Although relatively uncommon, wrong-way collisions on high-speed divided highways are particularly severe and often involve head-on impacts NTSB (2012). In the United States, wrong-way crashes on divided highways caused 5,730 deaths from 2014 to 2023 Haroon et al. (2026). The National Transportation Safety Board (NTSB) identifies monitoring, intervention, and driver-support systems among the relevant countermeasures NTSB (2012). These needs motivate visual detection methods that identify potentially wrong-way vehicles and provide inspectable evidence, enabling roadway monitoring personnel to respond promptly.",

@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频异常检测",
-  "core": "Explain The Unexplainable (ETU) 框架，通过干预视频特征空间来审计冻结的视频异常检测模型",
+  "task": "视频异常检测解释",
+  "core": "ETU通过在特征空间中进行反事实干预，将视频特征映射到由主体、行为和结果构成的离散语义依赖图，并在掩码特定节点后重建特征，从而测量冻结异常检测模型分数的变化",
   "gain": "",
   "kind": "分析研究"
  },
@@ -53,35 +53,47 @@
  },
  "aid": "2611.21131",
  "story": {
-  "task": "视频异常检测",
-  "what": "Explain The Unexplainable (ETU) 框架，通过干预视频特征空间来审计冻结的视频异常检测模型",
-  "claim": "作者认为，当前的视频异常检测模型缺乏解释性，ETU解决了这一问题",
-  "prior": "当前的视频异常检测模型依赖于视频级别的标签，采用平行架构分支生成描述性语义",
-  "gap": "模型的预测缺乏解释性，依赖于高维特征空间中的潜在关联，且缺乏对异常检测的描述性语义",
+  "task": "视频异常检测解释",
+  "what": "ETU通过在特征空间中进行反事实干预，将视频特征映射到由主体、行为和结果构成的离散语义依赖图，并在掩码特定节点后重建特征，从而测量冻结异常检测模型分数的变化",
+  "claim": "作者认为异常检测模型的决策真正依赖的是场景中的因果链结构，而非随机或表面的语义信息",
+  "prior": "前人使用视觉语言模型生成描述性文本，但这些描述是独立于异常评分路径的分支输出，无法反映模型决策的真实依据",
+  "gap": "前人方法中生成的描述是后置解释，模型决策不依赖这些描述，导致解释与实际判断脱节，无法验证模型决策的语义忠实性",
   "kind": "分析研究",
-  "hook": "",
+  "hook": "因果链比随机语义更影响判断",
   "how": [
    {
-    "h": "生成图",
-    "d": "通过迭代提示 VLM 教师生成根节点（视频中的实体）、动作节点（实体执行的动作）和结果节点（实体执行的动作的结果）"
+    "h": "构建语义图",
+    "d": "通过迭代提示Qwen3-VL，基于视频内容生成包含主体（A_r）、行为（A_a）和结果（A_o）的层次化依赖图G_x"
    },
    {
-    "h": "映射到语义图",
-    "d": "将视频特征映射到一个离散的语义依赖图，该图由根节点、动作节点和结果节点组成，受教师图的监督"
+    "h": "映射特征到语义图",
+    "d": "将视频特征x映射到离散语义依赖图hatG_x，该图由教师模型G_x监督生成，形成结构化语义表示"
    },
    {
-    "h": "干预特征",
-    "d": "通过遮罩语义依赖图干预特征空间，读取异常检测器的分数变化"
+    "h": "掩码干预重建",
+    "d": "在特定节点被掩码后，通过图条件扩散模型重建特征，重建过程保持输入特征不变，仅改变语义结构"
+   },
+   {
+    "h": "测量分数变化",
+    "d": "对冻结的异常检测模型，记录掩码后特征重建导致的异常分数变化，以评估模型对特定语义的依赖程度"
    }
   ],
   "proof": [
    {
     "h": "UCF-Crime",
-    "d": "在 UCF-Crime 特征上，替换场景语义导致异常检测器的分数变化最大，而移除结果链 ($Δ_{rel}$) 更显著地改变了所有六个审计检测器的分数"
+    "d": "替换场景语义导致大多数检测器分数大幅下降，说明模型高度依赖场景语义，而非随机特征"
+   },
+   {
+    "h": "UCF-Crime",
+    "d": "移除结果链（Δ_rel）比同等数量的随机节点删除对所有六个检测器的分数影响更大，说明模型决策更依赖因果链结构"
+   },
+   {
+    "h": "UCF-Crime",
+    "d": "当生成器中无发散目标时，两种干预效果无法区分，说明发散目标是使模型对语义依赖敏感的关键机制"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video Anomaly Detection (VAD) detects events that are unusual within a video’s context; because anomalies are sparse and unpredictable, its public datasets are mostly real-world CCTV footage of crimes and accidents. The dominant paradigm, Weakly-Supervised VAD (WSVAD), tackles this task relying solely on video-level labels. This paradigm is based on Multiple Instance Learning (MIL), pushing a WSVAD model to assign high anomaly scores to the most abnormal snippets of a known anomalous video and low scores for snippets of known normal videos. However, a critical drawback of MIL-based models is the inherently unexplainable nature of their predictions, which rely on high-dimensional feature spaces that are prone to spurious correlations.",

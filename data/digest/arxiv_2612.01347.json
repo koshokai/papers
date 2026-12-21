@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "胎儿、心脏和血管解剖的超声生物测量",
-  "core": "CoG-Bio将冻结的DINOv3基础编码器适应为一个多任务系统，用于九个超声生物测量任务",
-  "gain": "在开发图像上，一致性融合将任务宏平均误差从26.40像素减少到26.16像素",
-  "kind": "分析研究"
+  "task": "超声生物测量",
+  "core": "CoG-Bio将冻结的DINOv3编码器通过低秩适配转化为多任务生物测量系统，采用两个不同训练历史的预测器生成互补的地标配置，并通过视图一致性权重融合与几何校正提升测量精度",
+  "gain": "在2384张开发图像上，一致性加权将任务宏平均径向误差从26.40降至26.16像素，几何校正进一步降至25.69像素",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we present CoG-Bio, which adapts a frozen DINOv3 foundation encoder into a single multi-task system for nine ultrasound biometry tasks spanning fetal, cardiac and vascular anatomy."
@@ -83,35 +83,43 @@
  },
  "aid": "2612.01347",
  "story": {
-  "task": "胎儿、心脏和血管解剖的超声生物测量",
-  "what": "CoG-Bio将冻结的DINOv3基础编码器适应为一个多任务系统，用于九个超声生物测量任务",
-  "claim": "作者认为，视觉基础模型可以被改造为结构化超声生物测量系统",
-  "prior": "前人通常使用预训练的视觉编码器提供通用特征，但需要对每个临床任务的结构输出进行适应",
-  "gap": "前人卡在将通用特征适配为可靠的测量工具上，而CoG-Bio通过低秩适应和几何矫正解决了这一问题",
-  "kind": "分析研究",
-  "hook": "视觉基础模型适应为结构化超声生物测量系统",
+  "task": "超声生物测量",
+  "what": "CoG-Bio将冻结的DINOv3编码器通过低秩适配转化为多任务生物测量系统，采用两个不同训练历史的预测器生成互补的地标配置，并通过视图一致性权重融合与几何校正提升测量精度",
+  "claim": "作者认为，不同适配器预测的地标配置存在互补性，且基于视图一致性的加权融合比简单平均更能保持测量几何关系的正确性",
+  "prior": "前人通常使用单一适配器或简单平均多个预测结果，如等权重平均，但未考虑不同预测结果间的几何一致性与视图稳定性",
+  "gap": "简单平均会破坏测量几何关系如正交性，且无法区分不同预测器的稳定性，导致错误地标配置；本文通过视图一致性加权和几何约束解决了这一问题",
+  "kind": "新方法",
+  "hook": "视图一致性加权优于简单平均",
   "how": [
    {
-    "h": "融合-细化预测器 (MRP)",
-    "d": "使用两个低秩适应的DINOv3预测器，通过一致权重融合预测结果，每个图像的视图不一致权重共享所有标记点"
+    "h": "双适配器预测",
+    "d": "训练两个具有不同历史的低秩适配器，分别对同一图像预测地标，形成互补的地标配置"
    },
    {
-    "h": "独立适应预测器 (IAP)",
-    "d": "独立适应预测器，不同的训练历史和监督权重，以产生互补的标记配置"
+    "h": "视图一致性加权",
+    "d": "在固定翻转和裁剪策略下，计算每个预测器的视图差异，设置有界融合权重，使更稳定的预测器获得更高权重"
    },
    {
-    "h": "几何矫正",
-    "d": "约束几何矫正，将头周长和胎儿腹部卡尺投影到其注释约束上，同时保留端点身份，使每个输出都能追溯到模型预测、融合权重和坐标矫正"
+    "h": "几何校正",
+    "d": "根据标注方案对端点进行条件形状修复和校准投影，确保输出符合测量几何约束，如正交性与轴对齐"
    }
   ],
   "proof": [
    {
-    "h": "一致性融合",
-    "d": "在开发图像上，一致性融合将任务宏平均误差从26.40像素减少到26.16像素"
+    "h": "development",
+    "d": "在2384张开发图像上，一致性加权将任务宏平均径向误差从26.40降至26.16像素，几何校正进一步降至25.69像素"
+   },
+   {
+    "h": "released benchmark",
+    "d": "在1281张公开基准图像上，最终系统达到23.67像素，优于MRP的24.20像素和等权重平均的24.07像素"
+   },
+   {
+    "h": "ablation",
+    "d": "消融实验显示，视图一致性加权在19.2%的案例中优于等权重平均，几何校正显著改善了端点位置的几何合理性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Ultrasound biometry requires accurate landmarks with consistent measurement geometry. A vessel diameter uses two endpoints, a circumference annotation defines two axes, and a cardiac view may contain several paired measurements. A unified model must support these configurations across anatomy, image resolution and annotation budget (Fig. 2).",

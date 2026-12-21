@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉令牌修剪",
-  "core": "新的视觉令牌修剪方法HAWK，用于减少多模态语言模型的推理时间和计算开销",
-  "gain": "在60.5%的修剪比例下，HAWK保留了99.0%的原始性能，比最佳基线方法（FastV",
+  "task": "视觉令牌剪枝",
+  "core": "HAWK 方法通过头重要性权重和文本引导注意力评估视觉令牌显著性，将冗余令牌剔除，保留任务相关的视觉令牌",
+  "gain": "在60.5%剪枝率下，保持99.0%原始性能，比FastV方法提升2.1个百分点，说明剪枝后仍保持高准确率",
   "kind": "新方法"
  },
  "about": {
@@ -62,35 +62,43 @@
  },
  "aid": "2604.07812",
  "story": {
-  "task": "视觉令牌修剪",
-  "what": "新的视觉令牌修剪方法HAWK，用于减少多模态语言模型的推理时间和计算开销",
-  "claim": "作者认为不同注意力头在视觉处理中的作用不同，HAWK能有效保留关键视觉令牌",
-  "prior": "现有研究通常假设所有注意力头对视觉解释贡献相同",
-  "gap": "现有研究忽略了注意力头在视觉处理中的不同作用，导致冗余视觉令牌过多",
+  "task": "视觉令牌剪枝",
+  "what": "HAWK 方法通过头重要性权重和文本引导注意力评估视觉令牌显著性，将冗余令牌剔除，保留任务相关的视觉令牌",
+  "claim": "作者认为不同注意力头在视觉理解中承担不同语义角色，其贡献不均等，因此应基于头重要性而非统一标准进行剪枝",
+  "prior": "现有方法多基于相似性、微调或早期注意力分数估计令牌重要性，忽略注意力头间的差异性",
+  "gap": "前人假设所有注意力头贡献相同，导致剪枝缺乏针对性；HAWK 通过识别头间差异，实现了更精准的令牌保留",
   "kind": "新方法",
-  "hook": "头重要性指导下的视觉令牌修剪，显著提高多模态语言模型的性能",
+  "hook": "头不等价，剪枝更准",
   "how": [
    {
-    "h": "定义问题",
-    "d": "定义了视觉令牌修剪问题，提出了HAWK方法"
+    "h": "计算头重要性",
+    "d": "利用文本引导的注意力机制，计算每个注意力头在处理视觉输入时的响应强度，得到各头的重要性权重"
    },
    {
-    "h": "方法设计",
-    "d": "利用头重要性权重和文本引导注意力评估视觉令牌的重要性，保留关键令牌"
+    "h": "评估令牌显著性",
+    "d": "结合头重要性权重，对每个视觉令牌在各头中的激活程度进行加权求和，生成综合重要性得分"
    },
    {
-    "h": "实验验证",
-    "d": "在多个主流视觉语言基准上，HAWK达到了最先进的准确率"
+    "h": "执行剪枝决策",
+    "d": "根据重要性得分对视觉令牌进行排序，保留得分高于阈值的令牌，移除其余冗余令牌"
    }
   ],
   "proof": [
    {
     "h": "Qwen2.5-VL",
-    "d": "在60.5%的修剪比例下，HAWK保留了99.0%的原始性能，比最佳基线方法（FastV，97.0%）提高了2.1个百分点"
+    "d": "在60.5%剪枝率下，保持99.0%原始性能，比FastV方法提升2.1个百分点，说明剪枝后仍保持高准确率"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "在80.2%剪枝率下，性能维持在96.0%，优于第二名方法3.4个百分点，证明在极端剪枝下仍具鲁棒性"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "在90.1%剪枝率下，达到90.0%性能，比主流方法高4.1个百分点，体现强任务适应性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in Large Language Models (LLMs) have driven rapid progress in Multimodal Large Language Models (MLLMs), extending their powerful reasoning abilities to visual modalities such as images and videos. To fully harness the strengths of LLMs, MLLMs typically encode visual inputs into a language-like representation known as visual tokens. The number of visual tokens often reaches the hundreds, far exceeding that of textual tokens, and would grow even larger with higher resolutions or longer videos. As the computational complexity of attention-based models grows quadratically with the token length, the surge of visual tokens in MLLMs significantly increases the inference time and computational overhead, making them impractical for real-time or resource-constrained applications.",

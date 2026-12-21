@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型联邦学习",
-  "core": "Latte框架，用于联邦学习中视觉语言模型的测试时间适应",
-  "gain": "在图6中，Latte与仅使用外部记忆或仅使用局部记忆的变体相比，性能均有提升",
-  "kind": "分析研究"
+  "task": "视觉语言模型测试时自适应",
+  "core": "Latte 在联邦学习中为每个客户端维护本地和外部记忆，利用历史测试数据嵌入与跨客户端原型共享，实现个性化测试时自适应",
+  "gain": "在CLS-V基准上，Latte比仅使用本地记忆或仅使用外部记忆的变体提升100%的总增益，说明双记忆机制协同提升性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose Latte, a novel framework where each client maintains a local memory to store embeddings from its own historical test data and an external memory to store class prototypes from other relevant clients."
@@ -78,35 +78,43 @@
  },
  "aid": "2507.21494",
  "story": {
-  "task": "视觉语言模型联邦学习",
-  "what": "Latte框架，用于联邦学习中视觉语言模型的测试时间适应",
-  "claim": "作者认为Latte解决了联邦学习中测试数据有限的问题",
-  "prior": "前人通常使用记忆基算法进行测试时间适应，这些方法通常针对单一领域且数据丰富",
-  "gap": "前人的方法在联邦学习中直接应用到每个客户端时，由于测试数据有限而受限；直接共享全局记忆则无法充分个性化到每个客户端",
-  "kind": "分析研究",
-  "hook": "联邦学习中视觉语言模型的测试时间适应",
+  "task": "视觉语言模型测试时自适应",
+  "what": "Latte 在联邦学习中为每个客户端维护本地和外部记忆，利用历史测试数据嵌入与跨客户端原型共享，实现个性化测试时自适应",
+  "claim": "作者认为在联邦学习中，单一全局记忆无法满足个性化需求，而本地记忆与跨客户端原型协作能有效平衡泛化能力与个性化适应",
+  "prior": "前人方法如基于记忆的测试时自适应通常设计为单域场景，依赖大量测试数据，且在联邦学习中各自维护本地记忆，缺乏跨客户端协作",
+  "gap": "现有方法在联邦学习中因每个客户端测试数据有限而难以有效自适应，且直接共享全局记忆会破坏个性化，因此缺乏既高效又个性化的协同机制",
+  "kind": "新方法",
+  "hook": "本地记忆+外部协作，既个性又共享",
   "how": [
    {
     "h": "编码",
-    "d": "将输入图像编码为图像嵌入f，并获取初始预测"
+    "d": "将输入图像编码为图像嵌入f，并生成初始分类预测"
    },
    {
-    "h": "更新局部记忆",
-    "d": "每个客户端i更新其局部记忆bmLi，包含输入图像f"
+    "h": "更新本地记忆",
+    "d": "将新图像的嵌入加入本地记忆bmLi，用于存储自身历史测试数据的嵌入"
    },
    {
-    "h": "适应预测",
-    "d": "使用局部记忆bmLi和外部记忆bmEi获取适应后的预测"
+    "h": "检索外部记忆",
+    "d": "在服务器协调下，从相似客户端的外部记忆bmEi中检索类原型，扩展当前客户端的可用知识"
+   },
+   {
+    "h": "融合预测",
+    "d": "结合本地记忆中的相似性与预测不确定性，对新图像进行自适应分类预测"
    }
   ],
   "proof": [
    {
-    "h": "C L S V",
-    "d": "在图6中，Latte与仅使用外部记忆或仅使用局部记忆的变体相比，性能均有提升"
+    "h": "CLS-V",
+    "d": "在CLS-V基准上，Latte比仅使用本地记忆或仅使用外部记忆的变体提升100%的总增益，说明双记忆机制协同提升性能"
+   },
+   {
+    "h": "RQ3",
+    "d": "实验显示外部记忆显著提升记忆质量，且在图6左图中验证了双记忆结构对性能的正向贡献"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Pre-trained vision-language models (VLMs), such as CLIP and ALIGN, have demonstrated impressive zero-shot image classification capabilities by being trained on massive datasets of image-text pairs. However, when these models are deployed in specific downstream domains, the presence of domain shifts can lead to a misalignment between vision and text embeddings. This misalignment may affect the model’s classification performance, as the learned embeddings may no longer fully capture the nuanced relationships required in the target domain.",

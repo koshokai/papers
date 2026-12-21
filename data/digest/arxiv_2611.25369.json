@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理",
-  "core": "FoldCache 压缩了视觉 KV 在循环轴上的副本，同时保留了预填充和循环计算",
-  "gain": "在 DocVQA 上，FoldCache-Lite 可以容纳 3,000 个视觉令牌的图像，比全缓存多 59 个批次",
-  "kind": "分析研究"
+  "task": "视觉语言模型解码时KV记忆压缩",
+  "core": "FoldCache通过在模块内对递归步骤分组，保留每组最后一步的视觉KV状态，使早期步骤可复用，从而压缩视觉KV内存占用",
+  "gain": "FoldCache+INT4在KIVI推荐配置下KV存储量为0.16×，低于INT4单独量化（0.24×），且准确率不降",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose FoldCache, which compresses visual KV along the recurrent axis while preserving the full prefill computation."
@@ -67,39 +67,39 @@
  },
  "aid": "2611.25369",
  "story": {
-  "task": "视觉语言模型推理",
-  "what": "FoldCache 压缩了视觉 KV 在循环轴上的副本，同时保留了预填充和循环计算",
-  "claim": "作者认为，循环轴上的视觉 KV 在解码阶段是冗余的",
-  "prior": "现有方法通过视觉令牌修剪、合并、KV 清除和量化来减少 VLM 推理成本",
-  "gap": "在解码阶段，循环轴上的视觉 KV 是冗余的，但前人通常没有充分利用这一点",
-  "kind": "分析研究",
-  "hook": "解码阶段循环轴上的视觉 KV 是冗余的",
+  "task": "视觉语言模型解码时KV记忆压缩",
+  "what": "FoldCache通过在模块内对递归步骤分组，保留每组最后一步的视觉KV状态，使早期步骤可复用，从而压缩视觉KV内存占用",
+  "claim": "作者认为在解码阶段，循环模型中早期步骤的视觉KV状态是冗余的，仅最后一步的视觉KV即可替代",
+  "prior": "前人通过KV淘汰、视觉token合并、跨层KV共享等方式减少内存开销，但未系统验证循环轴上视觉KV的冗余性",
+  "gap": "循环递归导致视觉KV重复存储，尤其在长视觉前缀下内存消耗剧增，而前人方法未明确解决解码阶段视觉KV的冗余问题",
+  "kind": "新方法",
+  "hook": "解码时视觉KV可复用，无需每步都存",
   "how": [
    {
-    "h": "分组",
-    "d": "将模块内的循环步骤分成组，保留每个组的最后视觉 KV"
+    "h": "分组设计",
+    "d": "将每个模块内的递归步骤划分为若干组，每组共享一个视觉KV状态，组内各步骤在解码时复用该组最后一步的视觉KV"
    },
    {
-    "h": "共享",
-    "d": "让组内的成员共享最后的视觉 KV"
+    "h": "模块内共享",
+    "d": "视觉KV仅在模块的最后一次递归调用中保留，其余步骤不再生成独立的视觉KV，实现模块内部的视觉状态复用"
    },
    {
-    "h": "压缩",
-    "d": "通过在模块内分组共享来压缩视觉 KV"
+    "h": "独立文本KV",
+    "d": "问题和答案的KV状态仍按每步独立存储，确保推理过程中的文本信息完整性与一致性"
    }
   ],
   "proof": [
    {
     "h": "LoopVL",
-    "d": "在 LoopVL 上，FoldCache 大约将前缀 KV 压缩到一半，同时在五个开放性基准上保持与全缓存相同的准确度"
+    "d": "在五个开放性基准上保持全缓存精度，视觉前缀KV内存约减半，验证了共享策略的有效性"
    },
    {
     "h": "DocVQA",
-    "d": "在 DocVQA 上，FoldCache-Lite 可以容纳 3,000 个视觉令牌的图像，比全缓存多 59 个批次"
+    "d": "FoldCache+INT4在KIVI推荐配置下KV存储量为0.16×，低于INT4单独量化（0.24×），且准确率不降"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Looped vision-language models deepen visual reasoning through additional computation in latent space. They repeatedly apply weight-tied modules to update image and question representations without adding model parameters or generating longer reasoning traces. However, each recurrent invocation produces new key-value (KV) states that occupy cache memory during decoding. For inputs with many visual tokens, increasing recurrent depth also means retaining more representations of the same image. Higher image resolution makes each copy larger, so image size, recurrent depth and batch size compete for the same memory. We ask whether deeper computation on an image requires keeping more visual states when generating the answer.",

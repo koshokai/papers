@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "情感识别",
-  "core": "新的方法，利用大型语言模型进行不完备多模态学习",
-  "gain": "MR-Bench-A测试了四个情感基准，MR-Bench-H包含900个经过验证的片段（620个语言短路，LS",
+  "task": "语言捷径检测",
+  "core": "MR-Bench构建了包含620个语言捷径和280个非语言捷径的测试集，通过对比模型在不同模态输入下的表现，揭示了LLM融合模型对文本的依赖性",
+  "gain": "在MR-Bench-H上，零样本LLM模型仅通过文本解决94.4%的语言捷径样本，说明语言信息足以主导判断",
   "kind": "分析研究"
  },
  "about": {
@@ -54,39 +54,47 @@
  ],
  "aid": "2611.20349",
  "story": {
-  "task": "情感识别",
-  "what": "新的方法，利用大型语言模型进行不完备多模态学习",
-  "claim": "作者认为语言模型可以利用文本信息来指导多模态学习",
-  "prior": "传统的IML方法通常通过重构缺失模态或从完整模态的教师中提取信息",
-  "gap": "大型语言模型在多模态学习中表现不佳，特别是在模态信息不一致的情况下",
+  "task": "语言捷径检测",
+  "what": "MR-Bench构建了包含620个语言捷径和280个非语言捷径的测试集，通过对比模型在不同模态输入下的表现，揭示了LLM融合模型对文本的依赖性",
+  "claim": "作者认为文本模态在训练中占据主导地位，其先验知识会压制非语言模态的证据，导致模型在存在文本时优先遵循语言信息",
+  "prior": "前人使用LLM作为融合引擎，将各模态特征作为token块输入，缺失模态以占位符形式存在，依赖文本提示描述可用性",
+  "gap": "前人方法未区分语言捷径与非语言捷径，忽略了文本先验对非语言模态的压制作用，导致无法识别模型真实依赖的证据来源",
   "kind": "分析研究",
-  "hook": "语言模型可以利用文本信息来指导多模态学习",
+  "hook": "文本先验压制非语言证据",
   "how": [
    {
-    "h": "样本生成",
-    "d": "样本由模态特征、掩码和提示组成，其中模态特征包括文本、音频和视觉信息，掩码表示模态的可用性，提示描述模态的可用性"
-   },
-   {
     "h": "动态采样",
-    "d": "在每次训练访问时动态选择一个非空模式，包括完整的模式，样本的缺失性在训练和验证时保持不变"
+    "d": "训练过程中每次随机采样一个非空模态组合，包括完整输入，缺失模态在不同样本中动态变化，避免固定缺失模式"
    },
    {
-    "h": "模型训练",
-    "d": "模型将样本序列化为文本、音频和视觉特征，以及它们的掩码，通过文本提示引导模型学习模态的可用性"
+    "h": "文本反转测试",
+    "d": "在模型输入中仅提供文本，移除视觉和音频输入，观察模型对情感的判断是否仍能正确响应，验证语言模态的主导性"
+   },
+   {
+    "h": "模态冲突评估",
+    "d": "构建包含模态矛盾的样本，如语音与视觉表达相反，检测模型在冲突下是否跟随文本或非语言信号"
+   },
+   {
+    "h": "CoVeR训练",
+    "d": "训练中将各模态视为独立判断者，当模态间预测不一致时，不提供融合监督，迫使模型学习模态间的可信度差异"
    }
   ],
   "proof": [
    {
-    "h": "MR-Bench",
-    "d": "MR-Bench-A测试了四个情感基准，MR-Bench-H包含900个经过验证的片段（620个语言短路，LS；280个非语言短路，NS）"
+    "h": "MR-Bench-H",
+    "d": "在MR-Bench-H上，零样本LLM模型仅通过文本解决94.4%的语言捷径样本，说明语言信息足以主导判断，非语言证据被忽略"
    },
    {
-    "h": "CoVeR",
-    "d": "CoVeR在五个基准上达到最先进的结果，没有额外的推理成本。在稳健模式下，LS准确性达到63.0%，NS准确性降至84.8%"
+    "h": "MR-Bench-H",
+    "d": "CoVeR在语言捷径上达到61.7%准确率，非语言捷径达到93.6%准确率，表明模型能更均衡地处理模态冲突，而非依赖文本"
+   },
+   {
+    "h": "MR-Bench-H",
+    "d": "在鲁棒模式下，语言捷径准确率提升至63.0%，非语言捷径降至84.8%，说明模型在平衡模态可信度时存在权衡，而非完全依赖语言"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal signals in the wild are rarely complete, and the causes that corrupt test data corrupt training data as well. Most incomplete multimodal learning (IML) methods reconstruct the missing modalities or distil from a complete-modality teacher, and therefore still need complete training observations. Large language models (LLMs) offer an alternative: modality features enter as token blocks, missing modalities become learnable placeholders, and a prompt describes availability. We study such LLM-driven fusion under dynamic modality masking, with a pattern sampled at each training visit.",

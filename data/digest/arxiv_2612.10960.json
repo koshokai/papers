@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "RIVEL 方法利用冻结的视觉语言模型来定位证据并回答问题",
-  "gain": "与直接回答相比，RIVEL 提高了 8.38 个百分点，与最强基线 HiDe 相比提高了 2.10 个百分点",
+  "task": "细粒度视觉问答",
+  "core": "RIVEL通过干预问题语义片段生成多尺度区域提案，并利用相同冻结视觉语言模型对候选区域与几何匹配控制区域的响应差异进行比较，选出证据区域，再结合局部细节图和布局保持视图构建连贯证据视图用于作答",
+  "gain": "在Qwen3-VL-8B上，RIVEL相比直接作答提升8.38个百分点，相比HiDe提升2.10个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -78,39 +78,43 @@
  },
  "aid": "2612.10960",
  "story": {
-  "task": "视觉问答",
-  "what": "RIVEL 方法利用冻结的视觉语言模型来定位证据并回答问题",
-  "claim": "作者认为RIVEL 方法能有效利用视觉干预响应来选择证据区域并组织它们",
-  "prior": "前人通常使用互补图像测试答案是否依赖于图像，使用场景图构建组合问题，以及使用偶然文本测试局部细节的识别",
-  "gap": "前人卡在如何利用视觉干预响应来选择证据区域并组织它们，RIVEL 方法解决了这个问题",
+  "task": "细粒度视觉问答",
+  "what": "RIVEL通过干预问题语义片段生成多尺度区域提案，并利用相同冻结视觉语言模型对候选区域与几何匹配控制区域的响应差异进行比较，选出证据区域，再结合局部细节图和布局保持视图构建连贯证据视图用于作答",
+  "claim": "作者认为，视觉语言模型对局部干预的响应强度可作为判断关键视觉区域的可靠信号，其响应差异比单纯依赖原始提案得分更能反映问题相关性",
+  "prior": "前人使用互补图像、场景图或文本线索来验证答案依赖性，或直接依赖原始区域提案进行答案生成",
+  "gap": "前人方法难以准确识别微小但关键的视觉区域，且缺乏对区域间空间关系的建模；响应强度差异可提供更精细的区域判别依据，从而解决定位精度不足的问题",
   "kind": "新方法",
-  "hook": "",
+  "hook": "响应差异比原始得分更准",
   "how": [
    {
-    "h": "干预",
-    "d": "对问题段落进行干预，生成区域提案"
+    "h": "问题干预生成提案",
+    "d": "对问题语义跨度进行干预，基于模型响应生成多尺度区域提案，作为潜在证据区域的初始候选"
    },
    {
-    "h": "选择",
-    "d": "比较候选区域与几何匹配控制区域，选择证据区域"
+    "h": "区域对比筛选证据",
+    "d": "对每个候选区域施加与之几何匹配的控制区域的相同特征扰动，比较响应强度，响应更强的区域被选为证据区域"
    },
    {
-    "h": "展示",
-    "d": "呈现选定区域的细节和布局视图，使用对齐的多视图读取"
+    "h": "构建布局视图",
+    "d": "从源图像中提取局部细节图，当需考察多个区域时，构造保持相对布局的连贯视图，将区域统一置于共同空间框架中"
    }
   ],
   "proof": [
    {
     "h": "V*Bench",
-    "d": "与直接回答相比，RIVEL 提高了 8.38 个百分点，与最强基线 HiDe 相比提高了 2.10 个百分点"
+    "d": "在Qwen3-VL-8B上，RIVEL相比直接作答提升8.38个百分点，相比HiDe提升2.10个百分点，且在空间问题上提升6.58个百分点，说明响应差异能有效提升定位准确性"
    },
    {
     "h": "HR-Bench 8K",
-    "d": "与 EGG 相比，RIVEL 提高了 6.58 个百分点，与 Qwen3-VL-8B 和 InternVL3.5-8B 相比提高了 9.21 个百分点"
+    "d": "在Qwen3-VL-8B和InternVL3.5-8B上，RIVEL相比EGG提升整体准确率，表明单实例感知能力得到增强，响应信号对关键区域识别有帮助"
+   },
+   {
+    "h": "多视图读出",
+    "d": "组织化视图使空间问题准确率从78.95%提升至85.53%，整体准确率从84.29%提升至87.43%，说明布局保持有助于理解空间关系"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Fine-grained visual question answering requires identifying the objects or details referred to in a question and interpreting them in the scene. Work on visual question answering has used complementary images to test whether answers depend on the image, scene graphs to construct compositional questions, and incidental text to test recognition of local details. V*Bench and HR-Bench expose a further difficulty for vision-language models (VLMs). A cue needed to answer may occupy a small region of a high-resolution image, and its position relative to other regions may itself determine the answer.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理更新",
-  "core": "ReX框架重新生成更新帧的推理，并通过总效应似然对比选择性地移除后续推理中的受影响部分，同时保留未更新帧的记忆",
-  "gain": "ReX在8个VLMs上提高了对配对准确性的改进，分别提高了12.2和17.2个百分点",
-  "kind": "分析研究"
+  "task": "修订视觉推理",
+  "core": "ReX 重新推导更新帧的推理内容，并通过总效应似然对比识别受影响的后续推理段，迭代移除其中的陈旧部分，从而在保留未变视觉证据记忆的同时修正过时推理",
+  "gain": "在独立帧推理任务中，ReX 比直接截断推理提升15.9个百分点，说明选择性移除比简单截断更有效保留正确信息",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this challenge, we propose ReX (Re-derive and Excise), a training-free framework for revising stale visual reasoning while preserving relevant visual memory."
@@ -66,39 +66,43 @@
  },
  "aid": "2612.00772",
  "story": {
-  "task": "视觉推理更新",
-  "what": "ReX框架重新生成更新帧的推理，并通过总效应似然对比选择性地移除后续推理中的受影响部分，同时保留未更新帧的记忆",
-  "claim": "作者认为通过选择性地修订陈旧推理可以改善对视觉更新的适应性，同时保留关于未更新视觉证据的信息",
-  "prior": "现有修订策略难以平衡这些要求，包括重启、截断推理痕迹、遮蔽先前推理等方法",
-  "gap": "更新帧会导致推理痕迹中的信息失效，但保留痕迹会保留陈旧推理，这会影响后续预测",
-  "kind": "分析研究",
-  "hook": "通过选择性修订陈旧推理，改善对视觉更新的适应性",
+  "task": "修订视觉推理",
+  "what": "ReX 重新推导更新帧的推理内容，并通过总效应似然对比识别受影响的后续推理段，迭代移除其中的陈旧部分，从而在保留未变视觉证据记忆的同时修正过时推理",
+  "claim": "作者认为，视觉推理中陈旧的文本痕迹会污染后续判断，但这些痕迹本身是未变视觉输入的唯一记忆，因此真正关键的不是完全删除推理，而是选择性移除对当前决策无贡献的陈旧内容",
+  "prior": "FSAF 通过掩码先前推理来实现修订，重启或截断推理痕迹会丢失未变帧的视觉记忆，追加修正或重生成更新段则保留记忆但引入过时推理",
+  "gap": "前人方法要么丢失未变帧的视觉记忆，要么保留过时推理污染后续判断，无法在保留记忆与修正推理之间取得平衡",
+  "kind": "新方法",
+  "hook": "保留记忆，只删陈旧",
   "how": [
    {
-    "h": "重新生成",
-    "d": "ReX首先重新生成更新帧的推理"
+    "h": "重推更新帧",
+    "d": "重新生成与更新帧相关的推理段，确保该帧的推理内容是最新的，避免依赖旧有错误信息"
    },
    {
-    "h": "选择性移除",
-    "d": "ReX使用总效应似然对比选择性地移除受影响的后续推理"
+    "h": "总效应似然对比",
+    "d": "计算更新前后推理段的总效应似然，识别在后续推理中被影响的token，判断其是否仍对最终答案有贡献"
    },
    {
-    "h": "保留记忆",
-    "d": "ReX保留未更新帧的记忆"
+    "h": "迭代移除段落",
+    "d": "基于总效应似然对比结果，逐步移除包含受影响token的推理段，只保留对当前决策有实际支持的推理内容"
    }
   ],
   "proof": [
    {
-    "h": "Pair Accuracy",
-    "d": "ReX在8个VLMs上提高了对配对准确性的改进，分别提高了12.2和17.2个百分点"
+    "h": "KeyFrames-Stream",
+    "d": "在独立帧推理任务中，ReX 比直接截断推理提升15.9个百分点，说明选择性移除比简单截断更有效保留正确信息"
    },
    {
-    "h": "Update Accuracy",
-    "d": "ReX在Splice上提高了0.217，与Splice相比提高了0.087，保留了后续帧的信息"
+    "h": "REX-J",
+    "d": "在联合跨帧推理任务中，ReX 比追加修正方法提升15.5个百分点，表明其能更好处理多帧依赖场景下的推理污染问题"
+   },
+   {
+    "h": "KS-LF",
+    "d": "在101个未见更新样本上，ReX 实现+0.178的准确率提升，验证其在新场景下也能稳定提升推理质量"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) can process sequential visual inputs, such as charts, documents, or video frames, and generate reasoning after each frame. However, when an earlier frame is updated, the model may need to revise its reasoning after other frame images have been removed from context. In this setting, the reasoning trace becomes the only remaining textual memory of those frames. It poses a critical challenge: how can a VLM revise stale reasoning without losing memory about unchanged visual inputs?",

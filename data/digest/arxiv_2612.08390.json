@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "驾驶视觉问答",
-  "core": "DriveTLM，用工具提取的结构化场景文本替换图像，控制模型接收的证据",
-  "gain": "在所有后端上提高性能，3B模型的平均值提高超过20分",
+  "core": "DriveTLM将图像替换为工具提取的结构化场景文本，通过冻结VLM直接输入文本信息，实现对感知与推理瓶颈的可控探查",
+  "gain": "在DriveBench上，结构化文本输入优于直接图像输入和匹配提示基线，小模型到GPT-5.5均表现更优",
   "kind": "分析研究"
  },
  "about": {
@@ -75,46 +75,42 @@
  "aid": "2612.08390",
  "story": {
   "task": "驾驶视觉问答",
-  "what": "DriveTLM，用工具提取的结构化场景文本替换图像，控制模型接收的证据",
-  "claim": "作者认为场景事实的表示对模型性能至关重要",
-  "prior": "前人通常通过特定问题类型评估模型的视觉识别能力，但未探索不同大小模型在多样化的驾驶任务中如何处理错误的场景事实",
-  "gap": "前人认为VLM在识别对象、理解场景几何和运动以及确定对自车车辆的适当行动方面存在不足。前人未能区分模型在视觉感知阶段失败和在使用感知到的事实阶段失败",
+  "what": "DriveTLM将图像替换为工具提取的结构化场景文本，通过冻结VLM直接输入文本信息，实现对感知与推理瓶颈的可控探查",
+  "claim": "作者认为驾驶视觉问答的性能瓶颈在于场景事实的感知而非推理能力，因为结构化文本输入能有效替代图像并提升表现",
+  "prior": "前人通过视觉提示或局部裁剪增强可观察性，但模型仍处理视觉token，无法分离感知错误与推理错误",
+  "gap": "前人方法无法控制场景事实的准确性，难以判断是感知失败还是推理失败，DriveTLM通过结构化文本实现了事实的可编辑与可验证",
   "kind": "分析研究",
-  "hook": "工具提取的结构化场景文本优于图像和匹配提示方法，无论模型大小",
+  "hook": "文本可替代图像，感知才是瓶颈",
   "how": [
    {
-    "h": "定义结构化场景文本",
-    "d": "将提取的视觉信息表示为类型化、可读的记录，按语义头（如[物体]、[道路布局]、[视频证据]）组织。每个当前帧检测分配一个帧局部、相机范围的标识符（例如"
+    "h": "提取结构化文本",
+    "d": "工具从图像或视频中提取对象、道路布局、关系和运动信息，按[Objects]、[Road Layout]等语义头组织，每个检测项带相机视角、位置、车道区域等属性"
    },
    {
-    "h": "",
-    "d": "使用工具提取的结构化场景文本替换图像，将模型接收的证据作为可控制的变量"
+    "h": "构建文本输入",
+    "d": "为当前帧检测分配局部唯一标识符（如cam_front_002），关联关系与风险信息，视频中跨帧检测通过轨迹ID（如track_01）连接，保留当前帧ID以关联轨迹"
    },
    {
-    "h": "实验结果",
-    "d": "在所有后端上提高性能，3B模型的平均值提高超过20分。最大的增益出现在最小的VLM上，保持在38B和GPT-5.5上"
-   },
-   {
-    "h": "结论",
-    "d": "工具提取的结构化场景文本优于图像和匹配提示基线，可以作为诊断控制接口。使用此接口，我们发现工具输出在保留仅与问题相关的事实时最有效"
+    "h": "冻结VLM输入",
+    "d": "将结构化文本作为唯一输入，不进行任何领域微调，使VLM在无训练情况下直接处理文本证据，实现输入的可控性"
    }
   ],
   "proof": [
    {
     "h": "DriveBench",
-    "d": "在所有后端上提高性能，3B模型的平均值提高超过20分"
+    "d": "在DriveBench上，结构化文本输入优于直接图像输入和匹配提示基线，小模型到GPT-5.5均表现更优，最小模型提升超过20点"
    },
    {
     "h": "LingoQA",
-    "d": "在视频回答上也提高了性能"
+    "d": "在LingoQA上，文本输入显著提升视频问答性能，表明结构化文本对动态场景理解有效"
    },
    {
-    "h": "所有任务",
-    "d": "使用固定格式的文本后，真实场景事实提高了所有任务的性能，最大的增益出现在感知上"
+    "h": "Perception",
+    "d": "在感知任务中，结构化文本带来的性能提升最大，说明感知阶段是主要瓶颈，即使推理模型更强也难以弥补感知缺失"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Driving visual question answering (VQA) evaluates a model’s ability to identify objects, interpret scene geometry and motion, and determine appropriate actions for the ego vehicle. By targeting specific capabilities through questions, driving VQA provides a more fine-grained assessment of scene understanding than aggregate driving metrics. It has therefore become a common evaluation benchmark for vision-language models (VLMs) and vision-language-action models (VLAs). Recent benchmarks show that VLMs miss small or distant agents, confuse spatial relations, and lean on language priors, producing plausible answers even when the images are degraded or missing. A wrong answer can arise at one of two stages: the model may fail to recover facts from the pixels, or it may fail to use facts it has recovered. Since VLMs perform both stages in a single pass, their answers alone cannot reveal which stage failed, which raises our question:",

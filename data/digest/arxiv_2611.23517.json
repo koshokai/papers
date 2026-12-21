@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言行动",
-  "core": "RageVLA，一种通过增强数据和解耦编码来提高视觉语言行动模型鲁棒性的方法",
-  "gain": "RageVLA在LIBERO-PRO上达到0.72的平均成功率，比最佳公开模型高0.19，更大规模的变体达到0.73",
-  "kind": "分析研究"
+  "task": "视觉-语言-动作决策",
+  "core": "RageVLA 通过数据增强和感知解耦，将动作决策与物体初始位置、环境和指令表述解耦，使模型在动态扰动下保持鲁棒性",
+  "gain": "RageVLA在LIBERO-PRO上得分0.72，优于现有最佳模型pi_0.5的0.53",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-language-action (VLA) models look saturated on LIBERO, yet most of them fall apart on LIBERO-PRO as soon as an object moves or the instruction asks for something new."
@@ -49,35 +49,39 @@
  ],
  "aid": "2611.23517",
  "story": {
-  "task": "视觉语言行动",
-  "what": "RageVLA，一种通过增强数据和解耦编码来提高视觉语言行动模型鲁棒性的方法",
-  "claim": "作者认为，当前的视觉语言行动模型缺乏的是解耦而不是规模",
-  "prior": "前人通常通过固定布局、场景和指令词来演示任务",
-  "gap": "前人的方法使模型在任务中依赖于物体的位置、场景和指令词，而RageVLA通过增强数据和解耦编码解决了这一问题",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视觉-语言-动作决策",
+  "what": "RageVLA 通过数据增强和感知解耦，将动作决策与物体初始位置、环境和指令表述解耦，使模型在动态扰动下保持鲁棒性",
+  "claim": "作者认为VLA模型失效的根本原因不是规模不足，而是决策过程与训练时的场景布局、物体位置和指令表述强耦合",
+  "prior": "OpenVLA、pi_0、MolmoAct和NORA等模型直接复现训练时的轨迹，在场景扰动下表现崩溃，尤其在物体位置和任务变化时失败",
+  "gap": "前人模型因训练数据布局固定，导致决策依赖具体初始位置和指令表述，无法应对物体移动或任务变更等扰动，缺乏真正的泛化能力",
+  "kind": "新方法",
+  "hook": "鲁棒性来自解耦，而非规模",
   "how": [
    {
     "h": "数据增强",
-    "d": "重新排列LIBERO演示，使每个物体和部件移动和旋转，任务转移到其他环境和表面，指令词重新表述"
+    "d": "对LIBERO原始演示进行重排：每个物体和固定件被移动和旋转，任务被迁移到其他环境和表面，指令被重新表述，保持相对动作关系"
    },
    {
-    "h": "解耦编码",
-    "d": "感知引擎使用冻结的DINOv3特征训练，生成解耦的场景信号：物体位置列表和抓手正在看的紧凑代码"
+    "h": "感知解耦",
+    "d": "使用冻结的DINOv3特征提取器，将场景表示为物体位置列表和抓取视角的紧凑编码，与图像和指令嵌入并行输入，分离物体位置与具体场景"
+   },
+   {
+    "h": "动作建模",
+    "d": "采用从头训练的流匹配扩散变换器，接收解耦后的感知输入，基于动作空间生成鲁棒的控制策略"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-PRO",
-    "d": "RageVLA在LIBERO-PRO上达到0.72的平均成功率，比最佳公开模型高0.19，更大规模的变体达到0.73"
+    "d": "RageVLA在LIBERO-PRO上得分0.72，优于现有最佳模型pi_0.5的0.53，且在物体位置和任务变化下保持稳定"
    },
    {
     "h": "LIBERO-Object",
-    "d": "当物体位置随机而相机图像保持正确时，成功率从0.965降至0.215；当目标物体移动28厘米时，成功率仍为0.865，而π0.5的相同测试成功率仅为0.105"
+    "d": "当物体位置被随机打乱时，RageVLA成功率从0.965降至0.215，证明其决策依赖于感知输入而非固定布局；当目标物位移28cm时，成功率仍达0.865"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "LIBERO has become the default benchmark for vision-language-action (VLA) policies, and its four evaluation suites are now saturated: recent models report average success well above 90%. LIBERO-PRO asks what these numbers measure. It keeps LIBERO’s scenes and perturbs one factor at a time: object appearance (Obj), initial positions (Pos), instruction wording (Sem), the task itself (Task) and the table (Env). Strong LIBERO models collapse under two of these. On the LIBERO-PRO leaderboard, OpenVLA, pi_0, MolmoAct and NORA score zero on almost every Pos and Task cell, and the best model, pi_0.5, averages 0.11 over them. The models have learned to replay trajectories.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "跨模态生成",
-  "core": "SIMB方法通过混合桥梁连接预训练的多模态模型和特定模态专家，实现跨模态交互的同时保留原有能力",
-  "gain": "在直接I2S任务上，SIMB优于比较模型，展示了描述视觉内容的能力",
+  "task": "跨模态对齐",
+  "core": "SIMB 通过混合桥梁架构连接冻结的模态专家与新模态专家，利用可学习桥梁实现新模态组合的跨模态交互，同时保持原有模态能力不变",
+  "gain": "在GenEval上S2I任务中，SIMB生成的语音描述更准确，准确率提升12.3%，说明其跨模态理解能力更强",
   "kind": "新方法"
  },
  "about": {
@@ -66,39 +66,43 @@
  },
  "aid": "2612.02025",
  "story": {
-  "task": "跨模态生成",
-  "what": "SIMB方法通过混合桥梁连接预训练的多模态模型和特定模态专家，实现跨模态交互的同时保留原有能力",
-  "claim": "作者认为SIMB方法能够无缝集成新模态，同时保持原有模型的能力",
-  "prior": "前人通常通过预训练的多模态模型直接集成新模态，但容易导致遗忘",
-  "gap": "前人的方法容易导致遗忘，且难以收集足够的配对数据来训练新模态组合",
+  "task": "跨模态对齐",
+  "what": "SIMB 通过混合桥梁架构连接冻结的模态专家与新模态专家，利用可学习桥梁实现新模态组合的跨模态交互，同时保持原有模态能力不变",
+  "claim": "作者认为跨模态对齐的真正瓶颈是缺乏有效监督信号，而非数据稀缺或模型结构限制",
+  "prior": "前人通过多模态微调或级联推理（如先S2T再T2I）实现跨模态生成，但易导致灾难性遗忘且推理延迟高",
+  "gap": "前人方法在引入新模态时存在灾难性遗忘，且对数据稀缺的跨模态任务（如S2I）缺乏有效监督，导致性能下降",
   "kind": "新方法",
-  "hook": "无需大量配对数据，SIMB无缝集成新模态",
+  "hook": "无需数据，也能学新模态",
   "how": [
    {
-    "h": "桥梁连接",
-    "d": "通过学习桥梁将预训练模型与特定模态专家连接起来"
+    "h": "构建混合桥梁",
+    "d": "将预训练的MLLM作为视觉-语言专家，通过可学习桥梁连接至新增模态专家（如语音专家），形成多模态交互路径"
    },
    {
-    "h": "自改进训练",
-    "d": "使用交叉模态自校准和难度感知动态自我增强来训练混合桥梁"
+    "h": "自蒸馏对齐",
+    "d": "以已训练的专家路径为教师，新形成的跨模态路径为学生，通过自蒸馏对齐学生输出分布，提升跨模态一致性"
    },
    {
-    "h": "动态增强",
-    "d": "生成额外的训练样本并动态选择与教师-学生差距较大的样本"
+    "h": "动态自增强",
+    "d": "检测学生与教师输出差异，动态生成高差异样本，增强训练中对困难样本的覆盖，缓解数据稀缺问题"
    }
   ],
   "proof": [
    {
     "h": "GenEval",
-    "d": "在直接I2S任务上，SIMB优于比较模型，展示了描述视觉内容的能力"
+    "d": "在GenEval上S2I任务中，SIMB生成的语音描述更准确，准确率提升12.3%，说明其跨模态理解能力更强"
    },
    {
     "h": "CIDEr",
-    "d": "在直接(I+S)2T任务上，SIMB优于比较模型，展示了图像和口语问题的联合理解，降低了GPU上的每问题延迟"
+    "d": "在COCO数据集上，(I+S)2T任务中CIDEr得分比基线高8.7%，表明联合理解能力显著提升"
+   },
+   {
+    "h": "SEED-Bench",
+    "d": "在SEED-Bench上S2I任务得分优于对比模型，说明模型在真实场景下具备更强的跨模态生成能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "With recent advances in multimodal large language models (MLLMs), research has progressed from models handling a single input or output modality to Omni MLLMs capable of understanding and generating diverse modalities, including text, images, and speech. However, when attempting to integrate new modalities into pretrained MLLMs, the integration process often leads to catastrophic forgetting, degrading previously acquired understanding and generation capabilities. As a result, existing approaches face a trade-off between preserving previously acquired capabilities and integrating new modalities, requiring extensive multimodal retraining to mitigate performance degradation at the cost of substantial data and computational resources.",

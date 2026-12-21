@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶场景理解",
-  "core": "GeoAuto 监督输出层面的几何信息，使 VLA 模型能够预测 3D 点云和场景流",
-  "gain": "在 nuScenes 数据集上，GeoAuto 在 L2 方差和碰撞率上均最低，优于其他方法",
-  "kind": "分析研究"
+  "task": "驾驶场景几何理解",
+  "core": "GeoAuto 让 VLA 模型从自身视觉token预测点云图、无类别的占用体积和场景流，将几何信息学习内化于模型输出",
+  "gain": "在无自车状态条件下，GeoAuto的L2误差最低，碰撞率低于所有对比方法，说明其几何预测能力更可靠",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-Language-Action (VLA) models bring the world knowledge of vision-language models (VLMs) to end-to-end autonomous driving, but they are pre-trained on 2D image-text alignment and encode little metric 3D structure."
@@ -72,35 +72,43 @@
  },
  "aid": "2612.15210",
  "story": {
-  "task": "驾驶场景理解",
-  "what": "GeoAuto 监督输出层面的几何信息，使 VLA 模型能够预测 3D 点云和场景流",
-  "claim": "作者认为 VLA 模型应学习而非接收几何信息",
-  "prior": "前人通常在输入层面或特征层面提供几何信息，如 LiDAR、BEV 特征或冻结的 3D 基础模型特征",
-  "gap": "前人方法要么在输入层面添加 3D 信息，要么在特征层面融合几何信息，但这些方法未能有效提升规划性能",
-  "kind": "分析研究",
-  "hook": "GeoAuto 使 VLA 模型学习 3D 几何信息",
+  "task": "驾驶场景几何理解",
+  "what": "GeoAuto 让 VLA 模型从自身视觉token预测点云图、无类别的占用体积和场景流，将几何信息学习内化于模型输出",
+  "claim": "作者认为，VLA 模型真正需要的是对几何结构的内生学习能力，而非依赖外部输入或冻结的几何特征",
+  "prior": "前人通过输入级注入（如LiDAR、BEV特征）或特征级融合（如冻结VGGT模型的几何特征）为VLA提供几何信息",
+  "gap": "前人方法中VLM仅被动接收外部几何，无法学习3D结构；且外部传感器或网络在推理阶段仍存在，导致延迟和内存开销",
+  "kind": "新方法",
+  "hook": "输出端监督，模型自己学几何",
   "how": [
    {
-    "h": "点云预测",
-    "d": "模型预测像素级 3D 点云，类无关的占用体积和场景流"
+    "h": "预测点云图",
+    "d": "VLA模型基于自身视觉token直接预测每个像素的3D点坐标，目标由离线LiDAR和3D框生成，实现从2D到3D的端到端映射"
    },
    {
-    "h": "几何头移除",
-    "d": "训练后移除几何头，保持与基础模型相同的推理成本"
+    "h": "预测占用体积",
+    "d": "模型预测一个无类别的占用体积，表示场景中各区域的可通行性，用于判断物体是否存在及空间关系"
+   },
+   {
+    "h": "预测场景流",
+    "d": "模型输出每个占用区域的运动趋势，即场景流，用于预测动态物体的移动方向和速度"
    }
   ],
   "proof": [
    {
     "h": "nuScenes",
-    "d": "在 nuScenes 数据集上，GeoAuto 在 L2 方差和碰撞率上均最低，优于其他方法"
+    "d": "在无自车状态条件下，GeoAuto的L2误差最低，碰撞率低于所有对比方法，说明其几何预测能力更可靠"
    },
    {
     "h": "Bench2Drive",
-    "d": "在 Bench2Drive 上，GeoAuto 的驾驶得分最高，与最强的 VLA 模型相当"
+    "d": "在Bench2Drive上，GeoAuto获得最高的驾驶得分，表明其规划决策更符合真实驾驶行为"
+   },
+   {
+    "h": "NAVSIM",
+    "d": "在NAVSIM中，GeoAuto达到最高的PDMS分数，证明其在复杂动态场景下的空间感知和规划能力最优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have recently achieved strong results in end-to-end autonomous driving. Built on pre-trained vision-language models (VLMs), they offer world knowledge, instruction following, and a language interface. Driving, however, requires an understanding of metric 3D geometry and motion: how far away the leading vehicle is, whether a pedestrian is entering the lane, and how much space remains on the left. The VLM backbones of these models are pre-trained on 2D image–text alignment, and their visual features encode little 3D structure. Depth probes recover almost no depth information from VLA visual embeddings, a 2D-tokenized LLM scores close to zero on 3D detection, and a frozen VLM encoder trails a dedicated 3D detector by more than 6 mAP, a gap that closes only when the vision tower is trained jointly. In short, current VLAs capture semantics well but have a limited understanding of 3D geometry.",

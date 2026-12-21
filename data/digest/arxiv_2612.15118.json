@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型",
-  "core": "研究了公共的原生视觉语言模型中，文本如何在不同层中读取图像",
-  "gain": "无最终标记的编码器模型比两步模型好0.019 nats（95%置信区间[0.008,0.030]）",
+  "task": "视觉语言模型深度分析",
+  "core": "通过对比相同参数和数据下的原生与编码器模型，研究了图像编码与文本读取在不同层中的交互位置及其对性能的影响",
+  "gain": "编码器模型在最终token上比两阶段模型高出0.019 nats，表明深度利用是性能优势来源",
   "kind": "分析研究"
  },
  "about": {
@@ -49,31 +49,43 @@
  "limits": [],
  "aid": "2612.15118",
  "story": {
-  "task": "视觉语言模型",
-  "what": "研究了公共的原生视觉语言模型中，文本如何在不同层中读取图像",
-  "claim": "作者认为原生模型的性能不佳主要源于深度问题，而非编码质量",
-  "prior": "公共的原生模型中，文本主要在中间层读取图像",
-  "gap": "原生模型的性能不佳源于深度问题，而非编码质量",
+  "task": "视觉语言模型深度分析",
+  "what": "通过对比相同参数和数据下的原生与编码器模型，研究了图像编码与文本读取在不同层中的交互位置及其对性能的影响",
+  "claim": "作者认为视觉编码与文本读取的竞争根源在于模型深度需求，而非编码能力或注意力机制设计",
+  "prior": "前人通常通过优化语言模型的编码能力或增强文本对图像的注意力来缩小原生与编码器模型的差距",
+  "gap": "尽管原生模型实现早期融合，文本仍主要在中层读取图像，且图像编码与文本读取在深度上相互竞争，导致性能差距未被解决",
   "kind": "分析研究",
-  "hook": "深度是原生模型性能不佳的关键",
+  "hook": "深度竞争，而非能力不足",
   "how": [
    {
-    "h": "图像编码",
-    "d": "使用层级探针确定图像特征形成的位置"
+    "h": "定位编码层",
+    "d": "使用层间探针分析图像特征在各层的形成位置，确定视觉编码发生的深度层次"
    },
    {
-    "h": "文本阅读",
-    "d": "通过注意力干预确定文本如何阅读图像"
+    "h": "干预注意力",
+    "d": "通过阻断文本对图像的注意力，观察不同层阻断对模型输出的影响，验证读取行为的分布"
+   },
+   {
+    "h": "构建对照模型",
+    "d": "构建相同参数和数据下，图像编码在不同深度的原生与编码器模型，控制变量比较性能差异"
    }
   ],
   "proof": [
    {
     "h": "SAIL-7B",
-    "d": "无最终标记的编码器模型比两步模型好0.019 nats（95%置信区间[0.008,0.030]）"
+    "d": "阻断中层注意力导致答案显著下降，说明文本读取高度依赖中层，而非早期层"
+   },
+   {
+    "h": "NEO1.5",
+    "d": "图像编码在预缓冲区完成，模型性能仍低于编码器模型，说明深度不足是关键瓶颈"
+   },
+   {
+    "h": "LLaVA-1.5-7B",
+    "d": "编码器模型在最终token上比两阶段模型高出0.019 nats，表明深度利用是性能优势来源"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Most vision-language models (VLMs) connect a pretrained vision encoder to a language model. The encoder turns the image into features, and a connector maps them into the input space of the language model. Native VLMs remove the encoder and the connector and feed image patches directly into the language model (Fig. 1). One network then learns from images and text together. Because this network handles every input as a sequence of tokens, the same design also extends to video and to joint image understanding and generation. Recent native VLMs have narrowed the gap to encoder-based ones, but they still trail them.",

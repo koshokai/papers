@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "事件顺序判断",
-  "core": "EvOrderBench 评估了 VLM 在仅凭几帧视频判断事件顺序的能力",
-  "gain": "在不足输入上正确拒绝了 83.3%，而所有参考模型都超过 90%",
+  "core": "EvOrderBench构建了579个真实视频事件家族，每个家族包含不同帧采样的输入，标注了帧是否建立动作发生顺序及缺失动作情况，评估模型在证据充分与否下的判断行为",
+  "gain": "最强开源模型Qwen3.8-27B with Thinking在证据不足时正确放弃率为83.3%",
   "kind": "基准评测"
  },
  "about": {
@@ -88,34 +88,42 @@
  "aid": "2611.33492",
  "story": {
   "task": "事件顺序判断",
-  "what": "EvOrderBench 评估了 VLM 在仅凭几帧视频判断事件顺序的能力",
-  "claim": "作者认为 VLM 在事件顺序判断上存在显著的不确定性",
-  "prior": "当前的基准测试方法要么假设所有问题都有答案，要么不区分缺失的动作和未解决的顺序",
-  "gap": "VLM 通常在无法确定事件顺序时会给出答案，而 EvOrderBench 明确区分了这种情况",
+  "what": "EvOrderBench构建了579个真实视频事件家族，每个家族包含不同帧采样的输入，标注了帧是否建立动作发生顺序及缺失动作情况，评估模型在证据充分与否下的判断行为",
+  "claim": "作者认为可靠的事件顺序判断应仅在帧明确建立动作发生关系时给出答案，否则应主动放弃，而非默认猜测或强行判断",
+  "prior": "现有基准如TOMATO和VirtueBench采用强制选择方式，要求模型对所有输入给出答案，导致缺乏对证据不足情况的区分；部分答案可及性基准未区分动作缺失与顺序未定",
+  "gap": "前人基准无法区分帧中动作缺失与动作存在但顺序未定的情况，导致模型在证据不足时仍被鼓励猜测，掩盖了其对证据充分性的判断能力缺陷",
   "kind": "基准评测",
-  "hook": "VLM 在事件顺序判断上存在显著的不确定性",
+  "hook": "证据不足时，模型应放弃而非猜测",
   "how": [
    {
-    "h": "设置事件家族",
-    "d": "每个事件家族固定一个场景和一个问题，变化的是四组观察帧"
+    "h": "构建事件家族",
+    "d": "每个事件家族固定一个视频片段、两个目标动作和四组帧采样输入（H, L, K, P），通过变化帧内容控制是否建立动作顺序"
    },
    {
-    "h": "标记输入",
-    "d": "标记每组输入是否支持事件顺序，以及支持的程度"
+    "h": "标注证据状态",
+    "d": "为每组输入标注是否建立动作发生及顺序，明确区分动作缺失与顺序未定两种证据不足情形"
    },
    {
-    "h": "评分标准",
-    "d": "评分标准同时考虑事件顺序和拒绝答案的能力"
+    "h": "设计联合评分",
+    "d": "同时评估模型的顺序判断准确率和放弃行为，确保在证据不足时正确 withholding，而非盲目猜测"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.8-27B",
-    "d": "在不足输入上正确拒绝了 83.3%，而所有参考模型都超过 90%"
+    "h": "EvOrderBench",
+    "d": "最强开源模型Qwen3.8-27B with Thinking在证据不足时正确放弃率为83.3%，而所有闭源参考模型均超过90%，说明开源模型在判断证据充分性上存在明显差距"
+   },
+   {
+    "h": "EvOrderBench",
+    "d": "当输入中出现至少一个动作时，多数开源模型开始倾向给出顺序，但正确放弃率仍低于闭源模型，表明其对证据充分性的感知仍不充分"
+   },
+   {
+    "h": "EvOrderBench",
+    "d": "启用Thinking后，模型在区分足够与不足证据方面表现提升，说明推理机制有助于识别证据边界，而非整体更谨慎"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Knowing which of two actions happened first is central to reviewing a recorded interaction, auditing a procedure, or monitoring task execution. Vision-language models (VLMs) now answer such questions from sampled frames. When a few dozen frames are taken from a recording several minutes long, consecutive frames lie seconds apart, and a brief action may appear in one frame or in none. Its result often remains visible: a lamp that was off in one frame is lit in the next. The frames can then show that two actions occurred without showing which came first. In general, sampled frames establish the order of two actions only if they establish that each action occurred and how the two are related in time. A reliable model should state the order exactly when this holds and withhold an answer otherwise.",

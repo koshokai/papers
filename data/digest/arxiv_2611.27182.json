@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操作",
-  "core": "Tripwire TRIP，一种事件驱动的机器人操作代理，它能够编程自己的中断",
-  "gain": "在RoboHD基准测试中，与相同代理、工具和提示的基于回合的代理相比",
-  "kind": "分析研究"
+  "task": "机器人在人类干扰下的中断编程",
+  "core": "TRIP 在每次调用中生成一个轻量级的 Python 程序（tripwire），实时监控环境并决定是否中断政策执行，将原本盲区中的安全判断权交给代理自身",
+  "gain": "在 RoboHD 上，TRIP 将最强策略的人类接触率从 61.3% 提升至 81.3%，安全率翻倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose TRIP, a training-free, event-driven harness in which the agent programs its own interrupts."
@@ -83,31 +83,39 @@
  ],
  "aid": "2611.27182",
  "story": {
-  "task": "机器人操作",
-  "what": "Tripwire TRIP，一种事件驱动的机器人操作代理，它能够编程自己的中断",
-  "claim": "作者认为，通过让代理编程自己的中断，可以提高安全性",
-  "prior": "传统方法是通过调用预训练的机器人策略来执行操作，代理在策略执行期间无法重新评估其决策",
-  "gap": "传统方法在代理无法重新评估其决策时，无法处理机器人操作期间的人类干扰",
-  "kind": "分析研究",
-  "hook": "让代理编程自己的中断，提高安全性",
+  "task": "机器人在人类干扰下的中断编程",
+  "what": "TRIP 在每次调用中生成一个轻量级的 Python 程序（tripwire），实时监控环境并决定是否中断政策执行，将原本盲区中的安全判断权交给代理自身",
+  "claim": "作者认为，对人类干扰的感知和响应不应依赖于固定的、周期性的检查，而应由代理动态编程并更新其中断逻辑",
+  "prior": "VoLo 每几秒轮询前沿模型；DoReMi 仅判断规划中语言约束是否成立；Code-as-Monitor 在子目标开始时跟踪几何状态，但无法感知新出现的人类",
+  "gap": "前人方法无法检测在执行过程中新出现的人类干扰，也无法根据代理的最新决策动态调整中断条件，导致安全判断滞后且僵化",
+  "kind": "新方法",
+  "hook": "代理自己写中断规则",
   "how": [
    {
-    "h": "编写tripwire",
-    "d": "代理在每个调用中编写一个轻量级的、状态化的Python程序，该程序与策略并行运行，可以查询一个紧凑的视觉语言模型（VLM）来定位人并测量其距离"
+    "h": "初始化调用",
+    "d": "代理选择执行策略或直接控制，为每个调用附加一个状态化的 tripwire 程序，该程序在策略运行期间持续监控环境"
    },
    {
-    "h": "中断处理",
-    "d": "如果tripwire触发，调用暂停，返回控制权并给出原因；代理重新评估，适应并继续执行，使用更新后的tripwire"
+    "h": "监控运行",
+    "d": "tripwire 利用紧凑的 VLM 和深度图像快速判断场景中是否出现人类，以及其距离和运动状态，决定是否触发中断"
+   },
+   {
+    "h": "中断决策",
+    "d": "当 tripwire 检测到人类接近或干扰时，立即终止策略执行，返回控制权给代理，代理重新评估并更新 tripwire 逻辑"
    }
   ],
   "proof": [
    {
     "h": "RoboHD",
-    "d": "在RoboHD基准测试中，与相同代理、工具和提示的基于回合的代理相比，TRIP将最强策略的人类接触率从61.3%降低到81.3%，提高了安全性，而任务成功率保持不变（38.7%）"
+    "d": "在 RoboHD 上，TRIP 将最强策略的人类接触率从 61.3% 提升至 81.3%，安全率翻倍，任务成功率保持在 38.7%，未下降"
+   },
+   {
+    "h": "真实机器人实验",
+    "d": "在真实机器人上完成两个操作任务，传统轮询机制和纯策略在人类干扰下大量失败，而 TRIP 成功完成任务"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Frontier vision-language models increasingly act as agents for robots: they interpret scenes, decompose tasks, and coordinate execution through tool calls. A common harness exposes a pretrained manipulation policy as a callable skill and invokes the agent again only when the call returns. This turn-based interface locks the agent out while the policy runs, even though an action chosen at the start of a call can become unsafe or obsolete before it finishes. If a person steps into the robot’s path mid-execution, the agent remains blind to the disturbance until control is handed back.",

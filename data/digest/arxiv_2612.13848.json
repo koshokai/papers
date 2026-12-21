@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操作任务进展估计",
-  "core": "新的进展估计框架，能够更准确地估计进展并扩展为包含失败时间（何时）、类型（为何）、重新进入点（何地）的结构化进展状态",
-  "gain": "在PnP任务上，APE的诊断F1从42.6提高到71.1，超过最强基线38.5点",
-  "kind": "分析研究"
+  "task": "机器人任务进展估计",
+  "core": "APE框架通过三个专用视角的视觉语言模型分别跟踪夹持运动、物体状态和物理接触，融合多视角证据生成结构化进展状态，将单一标量进展扩展为包含失败时间、类型和恢复点的完整诊断",
+  "gain": "在PnP任务中，APE的Why和Where F1分别达到71.1和67.1",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we propose Agentic Progress Estimation (APE), a novel framework that estimates progress more accurately and extends it to a structured progress state capturing failure timing (When), type (Why), and re-entry point (Where)."
@@ -66,39 +66,47 @@
  ],
  "aid": "2612.13848",
  "story": {
-  "task": "机器人操作任务进展估计",
-  "what": "新的进展估计框架，能够更准确地估计进展并扩展为包含失败时间（何时）、类型（为何）、重新进入点（何地）的结构化进展状态",
-  "claim": "作者认为准确的进展估计需要从多个专门视角验证机器人运动的物理效果",
-  "prior": "现有进展估计器依赖于场景的整体外观，当动作失败时变得不可靠，并且将进展简化为单一的标量，无法帮助代理诊断失败",
-  "gap": "现有进展估计器无法准确诊断失败的时间、类型和重新进入点，导致代理在执行失败时无法有效干预",
-  "kind": "分析研究",
-  "hook": "通过结构化进展状态，APE能够更准确地诊断和恢复执行失败",
+  "task": "机器人任务进展估计",
+  "what": "APE框架通过三个专用视角的视觉语言模型分别跟踪夹持运动、物体状态和物理接触，融合多视角证据生成结构化进展状态，将单一标量进展扩展为包含失败时间、类型和恢复点的完整诊断",
+  "claim": "作者认为准确的进展估计必须从多个物理视角验证机器人动作的实际效果，而动作效果的偏差才是诊断失败原因的关键依据",
+  "prior": "前人通过整体场景外观推断进展，仅输出单一标量值，无法识别失败的具体时间、类型和恢复点，且缺乏对动作物理效果的多视角验证",
+  "gap": "现有方法在动作失败后仍依赖外观判断，导致进展估计持续上升且不可靠；同时将进展简化为单标量，无法提供失败的类型、时机和恢复位置，造成诊断与恢复脱节",
+  "kind": "新方法",
+  "hook": "失败诊断从标量到结构化",
   "how": [
    {
-    "h": "抓取跟踪",
-    "d": "使用视觉语言模型跟踪抓取器的运动轨迹"
+    "h": "跟踪夹持运动",
+    "d": "利用视觉语言模型分析夹持器的运动轨迹与目标位置关系，判断是否完成抓取或移动动作"
    },
    {
-    "h": "对象状态跟踪",
-    "d": "通过视觉语言模型跟踪对象状态的变化"
+    "h": "跟踪物体状态",
+    "d": "通过模型观察物体位置、姿态变化，验证是否发生预期的物理位移或旋转，判断动作是否成功改变物体状态"
    },
    {
-    "h": "物理接触验证",
-    "d": "验证动作的结果，以确定是否达到预期效果"
+    "h": "跟踪物理接触",
+    "d": "检测机器人与物体之间的接触信息，判断接触是否发生、持续时间及接触点，验证动作是否产生真实物理交互"
+   },
+   {
+    "h": "融合证据",
+    "d": "根据三个视角的输出，通过协调融合规则生成结构化的进展状态，包含失败的时机、类型和恢复点"
    }
   ],
   "proof": [
    {
-    "h": "PnP任务",
-    "d": "在PnP任务上，APE的诊断F1从42.6提高到71.1，超过最强基线38.5点"
+    "h": "PnP",
+    "d": "在PnP任务中，APE的Why和Where F1分别达到71.1和67.1，优于基线LLM-as-judge的42.6和40.7，说明其能更准确识别失败类型和恢复点"
    },
    {
-    "h": "AT任务",
-    "d": "在更难的AT任务上，APE在所有三个指标上的F1得分最高，超过最强基线37.5点"
+    "h": "AT",
+    "d": "在AT任务中，APE在When、Why、Where三项指标上均达到最高F1（37.5、31.3、31.3），显著优于VLA-Corrector（23.2、18.9、18.9）"
+   },
+   {
+    "h": "RoboCasa365",
+    "d": "APE使GR00T N1.5的成功率从24.3%提升至41.4%，提升幅度达17.1个百分点，是基线CycleVLA提升幅度的三倍，说明结构化诊断显著提升执行可靠性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Robot foundation models have substantially advanced robotic manipulation. However, they are typically executed without an explicit mechanism for assessing whether each action brings the task closer to completion. To make execution more reliable, recent approaches augment these models with agentic harnesses, which track task progress with an external estimator and intervene through recovery or replanning upon a detected execution failure.",

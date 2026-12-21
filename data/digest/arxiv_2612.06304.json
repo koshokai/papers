@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体实例分割",
-  "core": "MINDI框架，将视觉基础模型的最终像素嵌入划分为互补的语义和实例子空间",
-  "gain": "语义mIoU提高，实例ARI提高60.8点，保持跨域优势",
+  "task": "实例级分割",
+  "core": "MINDI将每个patch特征拆分为语义与实例两个子空间，通过联合优化语义知识蒸馏和实例对比，在单一骨干网络中学习可直接用于实例分离的结构",
+  "gain": "ARI从38.5提升至87.2，说明实例分离能力显著增强，且在不同物体数量分布下均保持稳定",
   "kind": "新方法"
  },
  "about": {
@@ -75,39 +75,47 @@
  },
  "aid": "2612.06304",
  "story": {
-  "task": "物体实例分割",
-  "what": "MINDI框架，将视觉基础模型的最终像素嵌入划分为互补的语义和实例子空间",
-  "claim": "作者认为视觉基础模型的预训练语义能力可以通过直接的实例结构获取",
-  "prior": "现有视觉基础模型的预训练语义能力通常通过简单的聚类方法无法区分不同实例",
-  "gap": "现有视觉基础模型的预训练语义能力无法直接区分同一类别中的不同实例",
+  "task": "实例级分割",
+  "what": "MINDI将每个patch特征拆分为语义与实例两个子空间，通过联合优化语义知识蒸馏和实例对比，在单一骨干网络中学习可直接用于实例分离的结构",
+  "claim": "作者认为视觉基础模型的语义表示中本应包含可直接用于实例区分的结构，而当前模型仅依赖下游解码器进行实例分离是结构上的缺失",
+  "prior": "前人通常使用任务特定的解码器对冻结骨干特征进行实例分割，例如DINOv3通过额外解码器实现实例预测",
+  "gap": "现有方法依赖下游解码器完成实例分离，导致模型结构复杂且无法直接利用冻结特征；基础骨干本身缺乏可直接访问的实例判别能力",
   "kind": "新方法",
-  "hook": "直接获取实例结构，无需下游解码器",
+  "hook": "骨干本身可直接分离实例",
   "how": [
    {
-    "h": "特征分割",
-    "d": "将每个最终像素嵌入划分为语义和实例两个子空间"
+    "h": "特征拆分",
+    "d": "将每个最终patch token在固定宽度的骨干输出中划分为语义子空间和实例子空间，实现语义与实例信息的解耦"
+   },
+   {
+    "h": "语义蒸馏",
+    "d": "通过教师-学生骨干间的语义知识蒸馏，保留原始模型的类别识别能力，确保语义表示的稳定性"
+   },
+   {
+    "h": "实例对比",
+    "d": "在实例子空间中引入跨对象对比损失，强制不同实例间的特征差异，提升同类别对象的可分离性"
    },
    {
     "h": "联合优化",
-    "d": "同时优化语义知识蒸馏和实例对比"
-   },
-   {
-    "h": "共享编码器",
-    "d": "在固定宽度的骨干网络输出中共享语义和实例信息"
+    "d": "同时优化语义蒸馏与实例对比损失，使模型在保持语义性能的同时学习实例级别的判别结构"
    }
   ],
   "proof": [
    {
     "h": "COCO",
-    "d": "语义mIoU提高，实例ARI提高60.8点，保持跨域优势"
+    "d": "ARI从38.5提升至87.2，说明实例分离能力显著增强，且在不同物体数量分布下均保持稳定"
    },
    {
     "h": "LVIS-新颖",
-    "d": "实例ARI提高20.7点，显著提升"
+    "d": "ARI提升20.7点，表明在1124个未见过的类别上仍能实现有效实例分离，验证了模型对新类别的泛化能力"
+   },
+   {
+    "h": "iSAID",
+    "d": "ARI提升31.0点，证明在跨域场景下实例结构依然可被有效恢复，体现结构的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual foundation models provide transferable dense representations for recognizing categories and localizing semantic regions. Yet recognizing several objects as cars does not establish which patches belong to each car. Patches from different objects of the same category can remain close in feature space, making instance separation difficult even when category labels are known. We study this gap through common frozen-feature probes across six datasets. Limited instance separation persists with oracle semantic masks and instance counts, isolating a limitation in the structure accessible through simple clustering rather than in category prediction or count estimation.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图表理解",
-  "core": "ChartAlign 方法通过实例级对视觉路径进行对齐，适应了大型多模态语言模型在标准图表和复杂视觉图表之间的适应性",
-  "gain": "从80.27%提高到89.72%，显著提高",
-  "kind": "数据集"
+  "task": "pictorial chart",
+  "core": "ChartAlign 方法利用配对图像对，通过实例级空间对齐，调整视觉路径中的特征表示，使模型在不加载语言主干的情况下适应复杂视觉元素的图表",
+  "gain": "在未标注的现实复杂图表上，Qwen3.5-9B 的准确率从 75.11% 提升至 87.78%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Leveraging this dataset, we propose ChartAlign, a lightweight instance-level alignment method that adapts the vision tower and projector without loading or fine-tuning the LLM backbone."
@@ -87,39 +87,47 @@
  },
  "aid": "2612.03124",
  "story": {
-  "task": "图表理解",
-  "what": "ChartAlign 方法通过实例级对视觉路径进行对齐，适应了大型多模态语言模型在标准图表和复杂视觉图表之间的适应性",
-  "claim": "作者认为ChartAlign 解决了现有 MLLMs 依赖于文本注释和标准形状的问题，提高了对复杂图表的理解能力",
-  "prior": "现有模型依赖于文本注释和标准形状来理解图表",
-  "gap": "现有模型在处理视觉上多样且语义等价的图表时表现不佳，特别是当图表缺乏数值标签或包含复杂视觉元素时",
-  "kind": "数据集",
-  "hook": "",
+  "task": "pictorial chart",
+  "what": "ChartAlign 方法利用配对图像对，通过实例级空间对齐，调整视觉路径中的特征表示，使模型在不加载语言主干的情况下适应复杂视觉元素的图表",
+  "claim": "作者认为，MLLMs 对标准视觉模式的依赖导致其在视觉多样但语义等价的图表上表现下降，真正的瓶颈是视觉特征与标准形状的强耦合，而非语言理解能力",
+  "prior": "前人采用答案监督微调方法，依赖大量标注的问答数据，且需要加载和运行语言主干模型，导致训练成本高且泛化能力有限",
+  "gap": "现有方法因依赖文本标注和标准视觉结构而难以适应视觉多样化的图表，且语言主干的计算开销过大，限制了实际部署，ChartAlign 通过仅使用配对图像实现视觉路径的轻量适配，解决了这一矛盾",
+  "kind": "新方法",
+  "hook": "无需语言训练，仅靠图像对齐提升理解",
   "how": [
    {
-    "h": "初始化",
-    "d": "从相同检查点初始化学生视觉路径"
+    "h": "构建配对数据",
+    "d": "使用 ChartPairs 数据集，包含标准图表与其视觉多样但语义等价的变体，如无数据标签或复杂视觉元素的图表，为模型提供对齐监督"
    },
    {
-    "h": "优化",
-    "d": "优化学生视觉路径以对齐 ChartPairs 中的配对图表特征"
+    "h": "初始化学生路径",
+    "d": "以官方预训练模型的视觉路径为教师模型（f_t），初始化学生路径（f_s）从相同权重开始，保持原始语言接口不变"
    },
    {
-    "h": "冻结教师",
-    "d": "使用官方视觉路径作为冻结教师"
+    "h": "空间特征对齐",
+    "d": "在配对图像上对齐局部空间特征，通过对比标准与复杂图表的视觉结构，优化学生路径中的特征映射，保留原始模型的语义一致性"
+   },
+   {
+    "h": "冻结主干训练",
+    "d": "整个训练过程中不加载或微调语言主干，仅更新视觉路径参数，避免语言计算开销，实现高效适配"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-397B-A17B",
-    "d": "从80.27%提高到89.72%，显著提高"
+    "h": "WildPictorials",
+    "d": "在未标注的现实复杂图表上，Qwen3.5-9B 的准确率从 75.11% 提升至 87.78%，证明模型对真实世界图表的泛化能力增强"
    },
    {
-    "h": "WildPictorials",
-    "d": "从71.24%提高到66.37%，尽管有标签提升"
+    "h": "Pictorial RMS-F1",
+    "d": "Qwen3.5-9B 和 ChartMLLM 的图表到表格提取 F1 分别从 71.25 提升至 86.61 和 48.43 提升至 77.46"
+   },
+   {
+    "h": "空间对齐对比",
+    "d": "替换为池化特征余弦对齐后，准确率从 87.75% 下降至 77.74%，表明局部空间结构对理解复杂图表至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Charts play a vital role in visualizing complex data and facilitating effective communication in various domains, including scientific research, decision-making, and emotional communication. Recently, Multimodal Large Language Models (MLLMs) have demonstrated remarkable capabilities in understanding and interpreting standard charts, bridging the gap between visual data representations and natural language understanding.",

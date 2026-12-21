@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "CAD 图像实例分割",
-  "core": "SAMCAD 方法利用文本提示识别建筑 CAD 图像中的组件实例，并将识别结果应用于矢量图",
-  "gain": "PQ 提高了 15.4%，显著优于 Mask2Former",
-  "kind": "分析研究"
+  "task": "文本引导的CAD图纸实例分割",
+  "core": "SAMCAD基于文本提示在图像和向量模态下实现组件实例分割，通过低秩更新和跨数据集文本提示适配SAM 3，同时实现图像级掩码生成与向量级原始实体匹配",
+  "gain": "PQ提升至68.2%，比Mask2Former高15.4%，说明在复杂符号下文本引导的多模态识别能力显著增强",
+  "kind": "新方法"
  },
  "about": {
   "en": "CAD drawing interpretation supports design automation and robotic construction."
@@ -74,39 +74,47 @@
  },
  "aid": "2612.09474",
  "story": {
-  "task": "CAD 图像实例分割",
-  "what": "SAMCAD 方法利用文本提示识别建筑 CAD 图像中的组件实例，并将识别结果应用于矢量图",
-  "claim": "作者认为文本提示支持跨模态 CAD 图像实例分割",
-  "prior": "现有方法仅识别预定义的类别，缺乏跨工程任务的灵活性",
-  "gap": "前人方法仅在一种输出模态中预测实例，无法同时处理图像和矢量图",
-  "kind": "分析研究",
-  "hook": "文本提示支持跨模态 CAD 图像实例分割",
+  "task": "文本引导的CAD图纸实例分割",
+  "what": "SAMCAD基于文本提示在图像和向量模态下实现组件实例分割，通过低秩更新和跨数据集文本提示适配SAM 3，同时实现图像级掩码生成与向量级原始实体匹配",
+  "claim": "作者认为工程符号的视觉惯例差异导致现有模型难以泛化，真正需要的是跨数据集的符号表征对齐与多模态实例一致性建模",
+  "prior": "前人采用纯图像级方法（如Mask2Former）或纯向量级方法，仅在单一模态输出实例，缺乏对文本提示下图像与向量实例的统一建模",
+  "gap": "前人方法受限于固定类别和单一模态输出，无法适应不同图纸的视觉规范，且缺乏从图像实例到向量实体的可追溯映射，导致工程场景中无法支持设计审查与修改",
+  "kind": "新方法",
+  "hook": "文本提示下图像与向量实例统一建模",
   "how": [
    {
-    "h": "文本提示",
-    "d": "使用文本概念如“门”、“窗户”或设备名称来识别组件实例"
+    "h": "文本提示编码",
+    "d": "将用户输入的文本（如\"door\"）通过语言模型编码为嵌入向量，作为图像和向量分支的统一输入条件"
    },
    {
-    "h": "图像分支",
-    "d": "返回实例掩码、边界框和置信度评分"
+    "h": "图像分支推理",
+    "d": "在图像模态中，基于SAM 3结构进行低秩更新，利用多源数据集中的文本-图像对进行联合训练，输出实例掩码、边界框和置信度"
    },
    {
-    "h": "矢量分支",
-    "d": "识别实例中的原始实体"
+    "h": "向量分支对齐",
+    "d": "通过特征对齐和共享实例查询机制，将图像级实例与原始CAD实体（如线段、弧）进行匹配，实现向量级的实例分组与归属"
+   },
+   {
+    "h": "跨模态转移",
+    "d": "将图像域学习到的实例识别能力迁移至向量域，通过共享解码器结构和查询机制，实现图像与向量实例的一致性输出"
    }
   ],
   "proof": [
    {
     "h": "ArchCAD",
-    "d": "PQ 提高了 15.4%，显著优于 Mask2Former"
+    "d": "PQ提升至68.2%，比Mask2Former高15.4%，说明在复杂符号下文本引导的多模态识别能力显著增强"
    },
    {
     "h": "MLStructFP",
-    "d": "PQ 提高了 38.8%，显著优于 Mask2Former"
+    "d": "PQ提升15.4%，召回率近翻倍，证明在结构化图纸中对细粒度组件的识别和恢复能力大幅提升"
+   },
+   {
+    "h": "CVC-FP",
+    "d": "召回率约翻倍，匹配掩码质量保持稳定，表明在低覆盖场景下仍能有效恢复缺失实例"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Engineering drawings encode component configurations, geometric relationships, and design intent, serving as a graphical language for engineers. Component recognition supports design and construction automation. In large language model (LLM) agent workflows, recognized instances provide evidence for drawing review and modification. For construction robots, identifying target components and their intended locations can support task planning and autonomous on-site operations. Across these applications, the components of interest and the required drawing operations vary with the task.",

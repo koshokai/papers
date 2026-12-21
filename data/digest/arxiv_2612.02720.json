@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶",
-  "core": "CritiqueWheel通过诊断模型失败的自然语言批评，将训练时的特权监督转化为部署时的改进策略",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "学习驾驶失败案例",
+  "core": "CritiqueWheel 利用模型自身失败轨迹生成自然语言批评，将批评作为训练时的特权监督，将其行为蒸馏到标准部署模型中",
+  "gain": "在WOD-E2E基准上，CritiqueWheel的rater feedback score达到最优",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce CritiqueWheel, a critique-privileged self-distillation framework that uses explicit critiques of a model’s own failures as privileged supervision for trajectory-producing VLAs."
@@ -83,35 +83,47 @@
  ],
  "aid": "2612.02720",
  "story": {
-  "task": "自动驾驶",
-  "what": "CritiqueWheel通过诊断模型失败的自然语言批评，将训练时的特权监督转化为部署时的改进策略",
-  "claim": "作者认为通过诊断和纠正模型的错误，可以显著提升自动驾驶模型的性能",
-  "prior": "传统上，通过监督学习来纠正模型在训练数据中的错误",
-  "gap": "模型在训练数据中的错误往往难以通过监督学习纠正，且直接重复训练可能加剧问题",
-  "kind": "分析研究",
-  "hook": "通过诊断和纠正模型的错误，提升自动驾驶性能",
+  "task": "学习驾驶失败案例",
+  "what": "CritiqueWheel 利用模型自身失败轨迹生成自然语言批评，将批评作为训练时的特权监督，将其行为蒸馏到标准部署模型中",
+  "claim": "作者认为真正的改进来自对失败原因的结构化诊断，而非单纯依赖失败轨迹或监督信号",
+  "prior": "前人通过持续监督训练或标准自蒸馏方法改进驾驶模型，但这些方法难以捕捉失败场景中的具体误解",
+  "gap": "传统监督训练无法有效识别模型误解的具体原因，而单纯依赖失败轨迹又缺乏对错误成因的结构化反馈，因此需要一种能诊断错误并转化为训练信号的方法",
+  "kind": "新方法",
+  "hook": "失败诊断比重训更有效",
   "how": [
    {
-    "h": "预训练",
-    "d": "使用VLA模型进行预训练，生成自然语言批评"
+    "h": "挖掘失败轨迹",
+    "d": "在预训练的VLA模型上筛选出预测轨迹与真实轨迹偏差较大的样本，提取其失败轨迹hattau"
    },
    {
-    "h": "生成批评",
-    "d": "使用VLM批评生成自然语言批评，诊断模型的错误"
+    "h": "生成自然语言批评",
+    "d": "使用视觉语言模型（VLM）批评器，结合场景、失败轨迹hattau和真实轨迹tau*，生成诊断性文本批评，指出错误原因及应如何修正"
    },
    {
-    "h": "自适应训练",
-    "d": "使用生成的批评作为特权监督，训练一个教师模型，然后将教师模型的行为转移到一个学生模型"
+    "h": "构建特权教师",
+    "d": "以失败轨迹和批评作为输入，训练一个与原模型容量相同的教师模型，其输出基于部署输入和失败上下文，但不暴露批评信息"
+   },
+   {
+    "h": "引入信息瓶颈",
+    "d": "在教师训练中加入特权信息瓶颈正则项，限制其过度依赖批评信息，确保蒸馏后学生模型仍保持可部署性"
    }
   ],
   "proof": [
    {
     "h": "WOD-E2E",
-    "d": "CritiqueWheel显著改善了PDMS指标，降低了ADE和FDE，提高了RFS"
+    "d": "在WOD-E2E基准上，CritiqueWheel的rater feedback score达到最优，ADE和FDE显著低于标准自蒸馏和持续监督训练，说明批评反馈提升了驾驶质量"
+   },
+   {
+    "h": "NAVSIM v1",
+    "d": "在NAVSIM v1上，不同VLA骨干网络的伪闭环规划性能持续提升，表明迭代失败挖掘可有效优化模型行为"
+   },
+   {
+    "h": "NAVSIM v2",
+    "d": "在NAVSIM v2中，经过多轮循环的CritiqueWheel仍能持续改善PDMS，证明方法具有可迭代性和长期有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Autonomous-driving systems benefit from large-scale training data, yet the scenarios that most need improvement often lie in the long tail of the driving distribution. Vision-language-action (VLA) models provide a flexible interface for learning from such data, but their remaining failures can be difficult to correct through standard supervised training alone. Simply revisiting the same trajectory targets may not provide new information about what the model misunderstood or how its prediction should change. This motivates a different question: can a model learn more effectively from its own failures if those failures are explicitly diagnosed?",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "土地覆盖分类",
-  "core": "Analemma引入了一个包含六组数据集的时序基准，每组数据集都包含了Sentinel-2的10和20米分辨率的多光谱数据以及一个完整的生长季节时间序列",
-  "gain": "从月合成中构建的模型在Crop Type Mapping上优于所有地表覆盖分类模型",
+  "task": "地表时间序列建模",
+  "core": "Analemma构建了一个包含六个地表观测数据集的时序基准，每个数据集提供完整的一年时间序列和10米/20米分辨率的Sentinel-2多光谱信息，覆盖整个生长季",
+  "gain": "在完整时间序列上表现最优，其mIoU比第二名高出18.6mIoU，说明完整时序输入对模型判别能力有显著提升",
   "kind": "基准评测"
  },
  "about": {
@@ -35,39 +35,43 @@
  "limits": [],
  "aid": "2611.34240",
  "story": {
-  "task": "土地覆盖分类",
-  "what": "Analemma引入了一个包含六组数据集的时序基准，每组数据集都包含了Sentinel-2的10和20米分辨率的多光谱数据以及一个完整的生长季节时间序列",
-  "claim": "作者认为时空输入是模型性能的关键",
-  "prior": "前人通常通过单张图像的ViT编码器或少量合成帧的时空编码器来评估地表覆盖分类任务",
-  "gap": "前人缺乏一个完整的季节或一年时间序列的基准，这限制了模型的性能",
+  "task": "地表时间序列建模",
+  "what": "Analemma构建了一个包含六个地表观测数据集的时序基准，每个数据集提供完整的一年时间序列和10米/20米分辨率的Sentinel-2多光谱信息，覆盖整个生长季",
+  "claim": "作者认为，地表变化特征的判别能力本质上依赖于完整的时间跨度，而非少数离散时间点的采样",
+  "prior": "前人使用GEO-Bench仅在单日或少数几帧上评估模型，GEO-Bench-2和PANGAEA将时间轴缩减为独立编码的几帧，无法反映模型对全年输入的真正能力",
+  "gap": "现有基准因时间轴被人为缩减，导致模型在完整时间序列上的性能被低估，无法真实评估像素级时序编码器的潜力",
   "kind": "基准评测",
-  "hook": "Analemma填补了时空基准的空白",
+  "hook": "完整时间序列才是模型真正的试金石",
   "how": [
    {
-    "h": "数据收集",
-    "d": "收集了六组数据集，每组数据集包含Sentinel-2的10和20米分辨率的多光谱数据以及一个完整的生长季节时间序列"
+    "h": "数据筛选",
+    "d": "仅选取携带完整生长季时间序列和10米/20米Sentinel-2多光谱数据的六项公开数据集，补全缺失的几何信息、日期标注和云掩膜"
    },
    {
-    "h": "数据处理",
-    "d": "对六组数据集进行了处理，包括调整Crop Type Mapping和BioMassters的数据集"
+    "h": "输入完整化",
+    "d": "对TreeSatAI-TS原样使用，Crop Type Mapping采用原始发布版本保留云掩膜和轨道标签，BioMassters保留10%训练集作为验证集"
    },
    {
-    "h": "模型评估",
-    "d": "使用冻结编码器协议对所有模型进行评估，评估了不同标签比例和三个种子"
+    "h": "统一评估协议",
+    "d": "采用冻结编码器协议，在不同标签比例和三组随机种子下评估所有模型，设置两个无预训练基线进行对比"
    }
   ],
   "proof": [
    {
-    "h": "TreeSatAI-TS",
-    "d": "在TreeSatAI-TS上，TESSERA模型排名第一，优于其他所有模型"
+    "h": "TESSERA",
+    "d": "在完整时间序列上表现最优，其mIoU比第二名高出18.6mIoU，说明完整时序输入对模型判别能力有显著提升"
    },
    {
-    "h": "Crop Type Mapping",
-    "d": "从月合成中构建的模型在Crop Type Mapping上优于所有地表覆盖分类模型，除了OlmoEarth v1.3-Base"
+    "h": "从头训练模型",
+    "d": "基于月度复合影像训练的从头模型在多数任务上超越所有基础模型，仅在OlmoEarth v1.3-Base上落后，表明时序输入本身是性能主因"
+   },
+   {
+    "h": "评估选择变化",
+    "d": "三种未在源论文中说明的评估方式使TESSERA v1的mIoU分别提升7.6至18.6，而前两名之间差距仅为0.6至2.8，说明评估方式对结果影响巨大"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Sentinel-1 and Sentinel-2 image every point on land every few days, openly and at 10 and 20 m. Most variables that Earth observation (EO) monitors with these sensors, such as crop type or forest biomass, are defined by how they change over months and require the full temporal record instead of a single acquisition. Geospatial foundation models, pretrained on large volumes of satellite imagery, have substantially improved performance on these tasks, and the methods proposed fall into three broad families. The first comprises single-image ViT-based encoders that produce patch-level embeddings from one or a few images. The second comprises spatio-temporal cube encoders that attend jointly over space and time on a few composited frames. The third family is more recent and consists of pixel-wise temporal encoders, which turn a year of observations from the Sentinel-2 multispectral and Sentinel-1 radar satellites into one embedding per pixel. Their authors report recent gains on land use, land cover, and crop mapping. Many land cover classes are separable only by how they change during the growing season, so the number and spacing of dates a model reads sets a ceiling on what it can distinguish.",

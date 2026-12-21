@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "反事实视觉接地",
-  "core": "研究了大规模语言模型在违反常识图像中的表现，发现模型倾向于依赖先验知识而非视觉证据",
-  "gain": "13B模型的反事实冲突识别准确率从0.67提高到0.86，表明仲裁机制在识别视觉证据和语言先验之间的冲突方面发挥了关键作",
+  "core": "在六种多模态大语言模型中，通过六个基准测试发现模型规模增大反而加剧了语言先验偏见，提出VisArb方法在视觉骨干与MLP连接器之间插入稀疏自编码器，将密集特征图替换为稀疏、概念对齐的表示",
+  "gain": "在VAB基准上，VisArb使语言先验偏见减少49个百分点（层4）和72个百分点（层8），说明模型在冲突识别上显著提升",
   "kind": "分析研究"
  },
  "about": {
@@ -59,34 +59,38 @@
  "aid": "2612.12852",
  "story": {
   "task": "反事实视觉接地",
-  "what": "研究了大规模语言模型在违反常识图像中的表现，发现模型倾向于依赖先验知识而非视觉证据",
-  "claim": "作者认为语言先验知识在反事实视觉接地中起主导作用",
-  "prior": "先前的研究主要依赖于大规模语言模型的先验知识来生成描述，而忽视了视觉证据的重要性",
-  "gap": "模型在违反常识的图像中倾向于依赖先验知识，而不是根据视觉证据做出判断，这导致了反事实视觉接地的失败",
+  "what": "在六种多模态大语言模型中，通过六个基准测试发现模型规模增大反而加剧了语言先验偏见，提出VisArb方法在视觉骨干与MLP连接器之间插入稀疏自编码器，将密集特征图替换为稀疏、概念对齐的表示",
+  "claim": "作者认为语言先验在模型早期层形成，早于视觉信号在中间层的整合，因此冲突判断的失败根源在于早期层的先验主导，而非感知错误",
+  "prior": "前人认为模型规模越大越能依赖视觉证据，通过扩大模型参数来增强对矛盾视觉信息的响应能力",
+  "gap": "前人假设模型规模扩大可缓解语言先验偏见，实验证明反而加剧；问题根源在于语言先验在早期层已固化，视觉信息未能在早期被有效仲裁，导致模型在冲突场景下仍依赖先验",
   "kind": "分析研究",
-  "hook": "大模型反而加剧了反事实视觉接地的失败",
+  "hook": "越大越偏，反向放大",
   "how": [
    {
-    "h": "编码",
-    "d": "视觉信息在整个LLM骨干中被忠实编码，但模型未能利用这些信息，反映出一种仲裁失败而非感知失败"
+    "h": "插入稀疏编码",
+    "d": "在视觉骨干网络与MLP连接器之间插入稀疏自编码器（SAE），将密集特征图转换为稀疏、概念对齐的表示，使这些表示可被早期语言层直接理解"
    },
    {
-    "h": "插入仲裁机制",
-    "d": "在视觉骨干和MLP连接器之间插入一个稀疏自编码器（SAE），用概念对齐的稀疏表示替换密集特征图，这些表示对仲裁机制来说是可读的"
-   },
-   {
-    "h": "实验验证",
-    "d": "13B模型的反事实冲突识别准确率从0.67提高到0.86，表明仲裁机制在识别视觉证据和语言先验之间的冲突方面发挥了关键作用"
+    "h": "对齐概念空间",
+    "d": "通过SAE学习视觉特征与语言概念的对齐关系，确保视觉信息在早期层可被识别为与语言先验冲突的信号"
    }
   ],
   "proof": [
    {
+    "h": "VAB",
+    "d": "在VAB基准上，VisArb使语言先验偏见减少49个百分点（层4）和72个百分点（层8），说明模型在冲突识别上显著提升"
+   },
+   {
+    "h": "VLind-Bench",
+    "d": "在VLind-Bench上，S_LP从0.24提升至0.46，S_CB从0.35提升至0.67，表明模型对视觉证据与语言先验的冲突识别能力增强"
+   },
+   {
     "h": "VLind-OE",
-    "d": "13B模型的反事实冲突识别准确率从0.67提高到0.86，表明仲裁机制在识别视觉证据和语言先验之间的冲突方面发挥了关键作用"
+    "d": "在VLind-OE上，语言先验偏见未随模型规模增长而下降，验证了规模扩大无法缓解冲突失败问题"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A central promise of multimodal large language models (MLLMs) is that language generation is grounded in visual evidence Liu et al. (2023); Alayrac et al. (2022); Li et al. (2023). But grounding is most clearly tested when visual evidence contradicts semantic expectation Vo et al. (2025); Luo et al. (2024); Lee et al. (2025). In such cases, a dog with five legs may still be described as an ordinary dog, revealing how learned priors can override perception. Recent benchmarks, including VLMs Are Biased (VAB) Vo et al. (2025), ViLP Luo et al. (2024), and VLind-Bench Lee et al. (2025), have formalized this problem as counterfactual visual grounding: the ability to follow contradictory visual evidence rather than defaulting to a learned linguistic prior. However, these benchmarks mainly reveal the symptom. They do not explain when it intensifies, why it emerges, or how to mitigate it. We address all three.",

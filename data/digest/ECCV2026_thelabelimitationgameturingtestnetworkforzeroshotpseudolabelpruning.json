@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "零样本伪标签修剪",
-  "core": "新的框架Label Imitation Game(LIG)，用于伪标签修剪",
-  "gain": "F1-score 增加 28%，验证了 TTN 的有效性",
-  "kind": "分析研究"
+  "task": "伪标签剪枝",
+  "core": "Label Imitation Game框架将伪标签剪枝形式化为judge与候选标签之间的对抗提问，通过Turing Test Network自动评估候选标签的语义与空间一致性，从而筛选出高可信度标签",
+  "gain": "F1-score提升28%，表明在最差表现类别上，TTN有效识别并剔除了语义错误标签，显著提高标签精度",
+  "kind": "新方法"
  },
  "about": {
   "en": "To eliminatethese errors, we introduce the Turing-inspired Label Imitation Game(LIG), a framework that formalizes pseudo-label pruning as an adversar-ial interrogation."
@@ -85,37 +85,45 @@
   "cap_zh": "Turing Test Network (TTN) 架构。TTN 通过 TTN Tokenizer 和一个八层 Transformer 处理图像补丁。利用非遮蔽自注意力，TTN 评估关系和序列上下文，生成每个输入的 Accept/Reject 纠结（zi），从而在没有任何类别标签的情况下实现零样本任务转移。"
  },
  "story": {
-  "task": "零样本伪标签修剪",
-  "what": "新的框架Label Imitation Game(LIG)，用于伪标签修剪",
-  "claim": "作者认为伪标签修剪可以通过对抗性询问来实现",
-  "prior": "前人通常通过孤立的阈值来过滤标签",
-  "gap": "前人方法无法有效识别和过滤出伪标签，导致性能下降",
-  "kind": "分析研究",
-  "hook": "零样本伪标签修剪框架",
+  "task": "伪标签剪枝",
+  "what": "Label Imitation Game框架将伪标签剪枝形式化为judge与候选标签之间的对抗提问，通过Turing Test Network自动评估候选标签的语义与空间一致性，从而筛选出高可信度标签",
+  "claim": "作者认为伪标签的错误本质是语义逻辑不一致，而非单纯的空间几何错误，真正的判断应基于上下文语义逻辑",
+  "prior": "前人通过设定固定置信度阈值过滤伪标签，依赖空间几何约束或简单置信度判断来验证标签正确性",
+  "gap": "固定阈值过滤无法识别语义层面的幻觉，空间几何验证在复杂场景下失效，导致大量语义错误标签被保留，影响下游模型性能",
+  "kind": "新方法",
+  "hook": "语义逻辑胜过空间几何",
   "how": [
    {
-    "h": "初始化",
-    "d": "定义伪标签生成模型 ˆY 和 unlabeled 数据集 DU"
+    "h": "构建候选标签集",
+    "d": "模型在无标签数据集上生成伪标签ˆY，每个样本包含可变长度的标签集合，形成待评估的候选标签池"
    },
    {
-    "h": "评估",
-    "d": "使用 LIG 框架评估伪标签 ˆY，生成候选标签子集 ˜Y"
+    "h": "训练Turing Test Network",
+    "d": "设计轻量级Transformer架构的TTN，利用非掩码自注意力机制，在无类别标签情况下评估候选标签的语义与空间一致性"
    },
    {
-    "h": "修剪",
-    "d": "通过 TTN 网络自动评估候选标签，选择准确标签子集 ˜Y"
+    "h": "执行对抗提问",
+    "d": "TTN作为裁判，对每个候选标签进行上下文感知的逻辑判断，判断其是否符合整体数据分布的语义逻辑，输出是否保留的决策"
+   },
+   {
+    "h": "生成剪枝后标签",
+    "d": "根据TTN的判断结果，从原始伪标签ˆY中筛选出高置信度、语义一致的子集˜Y，作为最终用于训练的标签"
    }
   ],
   "proof": [
    {
     "h": "VOC",
-    "d": "F1-score 增加 28%，验证了 TTN 的有效性"
+    "d": "F1-score提升28%，表明在最差表现类别上，TTN有效识别并剔除了语义错误标签，显著提高标签精度"
    },
    {
-    "h": "COCO",
-    "d": "F1-score 增加 44%，验证了 TTN 的有效性"
+    "h": "YOLOW",
+    "d": "F1-score提升44%，任务特定微调后性能进一步增强，说明TTN具备跨任务泛化能力，能有效处理复杂检测场景"
+   },
+   {
+    "h": "Category Revival",
+    "d": "下游检测器在27个零召回类别上恢复性能，说明TTN剪枝过程“去毒化”了训练信号，修复了因伪标签污染导致的性能崩溃"
    }
   ]
  },
- "sv": 1
+ "sv": 2
 }

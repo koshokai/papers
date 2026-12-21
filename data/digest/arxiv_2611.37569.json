@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "事件描述",
-  "core": "MALT框架追踪AVLLM生成词的logit，解析各模态对生成词的贡献",
+  "task": "生成词元的模态归因",
+  "core": "MALT 框架通过反向追踪生成词元的对数概率，将每个词元的logit分解为来自视频、音频、提示和已生成文本位置的带符号贡献，并结合显式非源项精确重构logit",
   "gain": "",
   "kind": "分析研究"
  },
@@ -62,39 +62,47 @@
  },
  "aid": "2611.37569",
  "story": {
-  "task": "事件描述",
-  "what": "MALT框架追踪AVLLM生成词的logit，解析各模态对生成词的贡献",
-  "claim": "作者认为MALT揭示了AVLLM中各模态对生成词的支持",
-  "prior": "前人通常通过模态干预分析预测变化，但无法分离源贡献",
-  "gap": "前人无法精确解析AVLLM中各模态对生成词的贡献",
+  "task": "生成词元的模态归因",
+  "what": "MALT 框架通过反向追踪生成词元的对数概率，将每个词元的logit分解为来自视频、音频、提示和已生成文本位置的带符号贡献，并结合显式非源项精确重构logit",
+  "claim": "作者认为，生成词元的模态贡献并非简单由输入模态的原始信息决定，而是由注意力机制在解码过程中读取的上下文位置动态决定，且不同模态在不同语义角色中表现出差异化的支持",
+  "prior": "模态干预分析只能观察预测变化但无法分离源贡献与补偿效应；信息论分解关注的是数据集层面的多选决策；Transformer归因方法仅适用于纯文本模型",
+  "gap": "前人方法无法提供对生成词元logit的精确、源分辨的分解，无法区分不同模态在具体语义角色中的实际贡献，也缺乏对跨模态补偿机制的揭示",
   "kind": "分析研究",
-  "hook": "追踪AVLLM生成词的模态贡献",
+  "hook": "音频主导声音事件描述",
   "how": [
    {
-    "h": "前向传播",
-    "d": "模型根据视频、音频和提示生成文本"
+    "h": "反向追踪logit",
+    "d": "在解码步骤t，基于生成词元y_t的预softmax对数概率ell(y_t)，从解码器末尾向初始位置反向追踪，记录每个注意力位置对当前logit的贡献"
    },
    {
-    "h": "反向追踪",
-    "d": "MALT追踪logit，分配注意力值贡献"
+    "h": "划分位置源",
+    "d": "将可访问的位置分为前缀P_prefix（在首个多模态词前的上下文）和四个源：视频、音频、提示模板、已生成文本，分别记为P_video、P_audio、P_prompt、P_text"
    },
    {
-    "h": "模态划分",
-    "d": "将位置划分为前缀、视频、音频、提示和先前生成文本"
+    "h": "分配带符号贡献",
+    "d": "为每个位置分配带符号的注意力值贡献，表示其对当前词元logit的正向或负向影响，贡献值由注意力权重和值的乘积决定"
+   },
+   {
+    "h": "添加显式非源项",
+    "d": "引入显式非源项，包括前缀项、偏差项和解码器输入项，与源贡献共同构成完整logit，实现精确重构"
    }
   ],
   "proof": [
    {
-    "h": "AVLLM9",
-    "d": "视频位置贡献最大，音频位置对描述声音事件的词贡献更多"
+    "h": "Component Share",
+    "d": "在九个AVLLM模型中，视频位置在整体贡献中占主导，音频位置对描述声音事件的谓词（如‘screaming’）贡献显著高于对命名声音源的名词（如‘baby’）的贡献"
    },
    {
-    "h": "AVLLM9",
-    "d": "当视频和音频描述不同事件时，音频位置对描述听到事件的词贡献更大"
+    "h": "跨模态事件场景",
+    "d": "当视频与音频描述不同事件时，描述听到事件的词元中，音频位置的贡献显著大于视频位置的贡献，表明音频信息在相关语义中具有更强影响力"
+   },
+   {
+    "h": "模态消融实验",
+    "d": "模态消融实验显示，移除某一模态后，其他模态出现补偿性贡献变化，验证了模态间动态交互和贡献重分配的机制"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Audio-visual large language models (AVLLMs) integrate visual, acoustic, and textual information to describe dynamic scenes, yet they may over-rely on visual cues, neglect acoustic evidence, or exhibit cross-modal biases. Understanding such behavior requires knowing which inputs support each generated word. In Figure 1, the man is visible on screen, while a cry signals a baby outside the camera’s view: when the model generates man or baby, what are the contributions of video, audio, and textual positions to the corresponding token logit? Existing analyses address related but distinct questions. Modality interventions reveal prediction changes but cannot separate source contributions from compensation, information-theoretic decompositions focus on dataset-level multiple-choice decisions, and Transformer attribution methods were developed for text-only models. None of them provides an exact, source-resolved accounting of generated-token logits in AVLLMs that separates audio, video, and text value reads from explicit non-source terms. We introduce MALT (Multimodal Attribution via Logit Tracing), which decomposes each generated-token logit into signed contributions from video, audio, prompt, and previously generated text positions. Conditioning on the observed forward pass, MALT traces the logit backward through the decoder, assigning contributions to the positions from which attention reads values. Together with explicit non-source terms accounting for prefix, bias, and decoder-input terms, these contributions exactly reconstruct the logit. Since values are contextualized, contributions reflect the positions read rather than the original provenance of their information: a generated-text position, for instance, may carry information about an earlier sound."

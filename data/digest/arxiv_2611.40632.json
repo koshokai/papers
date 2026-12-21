@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "WINE 是一个结构化的视觉语言模型级联，用于根据答案是否充分来协调观察、局部回答和升级",
-  "gain": "在GQA上，WINE比测试的属性和答案置信度门高出0.19点，使用44.50%的8B调用次数，准确率为78.29%",
-  "kind": "分析研究"
+  "task": "视觉问答中的证据充分性控制",
+  "core": "WINE通过答案充分性判断协调观察、局部回答和升级过程，利用共享执行轨迹跟踪中间状态，避免冗余推理",
+  "gain": "在GQA数据集上达到78.29%准确率，比纯图像-问题输入的8B推理少55.50%的调用次数",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose WINE, a structured vision-language model (VLM) cascade that uses answer sufficiency to coordinate observation, local answering, and escalation."
@@ -75,39 +75,47 @@
  },
  "aid": "2611.40632",
  "story": {
-  "task": "视觉问答",
-  "what": "WINE 是一个结构化的视觉语言模型级联，用于根据答案是否充分来协调观察、局部回答和升级",
-  "claim": "作者认为答案是否充分是影响视觉问答效率的关键因素",
-  "prior": "前人通常通过图像和问题级联来处理视觉问答，但缺乏对答案充分性的控制",
-  "gap": "前人的方法在答案不充分时会进行不必要的观察，导致计算资源浪费",
-  "kind": "分析研究",
-  "hook": "WINE通过答案是否充分来协调观察和回答",
+  "task": "视觉问答中的证据充分性控制",
+  "what": "WINE通过答案充分性判断协调观察、局部回答和升级过程，利用共享执行轨迹跟踪中间状态，避免冗余推理",
+  "claim": "作者认为真正影响推理效率的是证据是否足以支撑答案，而非单纯依赖模型规模或局部置信度",
+  "prior": "前人使用属性置信度门控或答案置信度门控判断是否需要调用大模型，依赖独立训练的正确性判断模块",
+  "gap": "前人方法因缺乏对中间推理状态的动态监控，导致要么过早升级，要么过度观察，无法有效判断局部证据是否足够",
+  "kind": "新方法",
+  "hook": "证据够用才回答，不靠猜",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用预训练的小视觉语言模型生成属性候选集"
+    "h": "生成候选属性",
+    "d": "基于固定的小型VLM，在给定场景结构和问题程序下，生成属性候选集，未读属性保留完整域"
    },
    {
-    "h": "执行",
-    "d": "在感知不完全时执行，更新执行状态，检查答案一致性"
+    "h": "构建执行轨迹",
+    "d": "在观察不完整时持续更新共享执行轨迹，记录中间参考和可能答案，用于检测答案一致性与中间模糊度"
    },
    {
-    "h": "决策",
-    "d": "根据中间模糊性排名，决定是否继续观察或升级到大模型"
+    "h": "判断答案一致性",
+    "d": "通过检查局部答案是否达成一致来决定是否停止局部推理，若不一致则触发大模型升级"
+   },
+   {
+    "h": "评估中间模糊度",
+    "d": "根据中间状态的模糊程度对观测需求进行排序，优先获取高模糊度属性，以提升局部回答的充分性"
    }
   ],
   "proof": [
    {
     "h": "GQA",
-    "d": "在GQA上，WINE比测试的属性和答案置信度门高出0.19点，使用44.50%的8B调用次数，准确率为78.29%"
+    "d": "在GQA数据集上达到78.29%准确率，比纯图像-问题输入的8B推理少55.50%的调用次数，说明证据充分性判断有效减少冗余计算"
+   },
+   {
+    "h": "CLEVR",
+    "d": "在半场景属性读取限制下，中间状态引导比最终答案集选择在多个主干网络上提升回答率，表明中间状态更利于决策"
    },
    {
     "h": "GQA",
-    "d": "增加候选集质量从tau=0.6到0.8和0.95，错误的局部返回从16减少到8和2，但8B调用次数从40增加到60和94"
+    "d": "当候选质量从tau=0.6提升至0.95时，错误的局部返回从16降至2，8B调用从40增至94，说明高置信候选可显著降低错误率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual questions about the same image can require different amounts of evidence. A local attribute may determine one answer, while another requires resolving several objects and their relations. Efficient inference must therefore decide how much to observe before answering. Premature escalation and exhaustive observation can both incur avoidable computation. Model cascades route questions between models, and small VLMs make local image processing practical. Combining them introduces a control problem: deciding when local evidence already suffices, which observation to acquire when it does not, and when to invoke a larger model.",

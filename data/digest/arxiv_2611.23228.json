@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "Spool通过缓存先前处理帧的状态变换，维持视频窗口内的实时性能",
-  "gain": "相比更准确的基准，Spool提高了3.6-18.4分（平均9.5分），如30.32% vs 11.94%",
-  "kind": "分析研究"
+  "task": "低延迟视频流推理",
+  "core": "Spool通过缓存每帧的态变换，将滑动窗口中过期帧的移除转化为状态的组合操作，避免了重新遍历整个窗口，实现了高效的状态更新与记忆保留",
+  "gain": "在Qwen3.5-122B-A10B上p95时间到第一token降至0.33秒，比vLLM-Omni快33.8倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Spool, a training-free framework that caches per-frame state transformations and composes them efficiently as the window advances, removing expired frames from each recurrent layer’s state without replaying frames through the backbone."
@@ -65,35 +65,43 @@
  "limits": [],
  "aid": "2611.23228",
  "story": {
-  "task": "视频理解",
-  "what": "Spool通过缓存先前处理帧的状态变换，维持视频窗口内的实时性能",
-  "claim": "作者认为Spool解决了在不重新计算的情况下高效维护视频窗口的问题",
-  "prior": "传统方法需要重新计算所有旧帧，而Spool利用状态变换来缓存和重新计算",
-  "gap": "传统方法在处理旧帧时需要重新计算整个窗口，而Spool通过缓存状态变换避免了这一过程",
-  "kind": "分析研究",
-  "hook": "实时性能和准确性的在线优势",
+  "task": "低延迟视频流推理",
+  "what": "Spool通过缓存每帧的态变换，将滑动窗口中过期帧的移除转化为状态的组合操作，避免了重新遍历整个窗口，实现了高效的状态更新与记忆保留",
+  "claim": "作者认为，递归层的状态更新本质上是线性变换，其影响可被分解为可组合的输入依赖变换，因此无需重运行旧帧即可精确移除过期帧",
+  "prior": "前人使用vLLM和SGLang等框架通过前缀缓存复用计算，但一旦滑动窗口移除首帧，缓存失效，必须重新计算剩余帧；注意力层可通过直接移除键值对缓解，但混合视觉语言模型的递归状态无法类似处理",
+  "gap": "递归层状态依赖所有历史帧，移除过期帧需重新遍历整个窗口，导致高延迟和计算开销；现有方法无法在不重放帧的前提下精确维护递归状态",
+  "kind": "新方法",
+  "hook": "递归状态可组合，移除帧无需重跑",
   "how": [
    {
-    "h": "状态缓存",
-    "d": "缓存每帧的状态变换，避免重新计算旧帧"
+    "h": "状态变换缓存",
+    "d": "为每个已处理的视频块缓存其对递归状态的线性变换，该变换由输入依赖的系数决定，使得新帧加入时可直接组合已有变换，无需重新前向传播"
    },
    {
     "h": "状态重建",
-    "d": "重建状态，避免重新计算旧帧的影响"
+    "d": "当窗口滑动移除旧帧时，通过组合缓存的变换，重建当前递归状态，确保状态的准确性与一致性，且不依赖重新运行历史帧"
    },
    {
-    "h": "注意力缓存",
-    "d": "最小化数据移动，避免重新计算过期的KV对"
+    "h": "注意力缓存回收",
+    "d": "对过期的键值对直接移除，同时保留早期层计算出的输入表示，使过期帧仍能通过缓存输入维持残余影响，减少数据移动开销"
    }
   ],
   "proof": [
    {
+    "h": "StreamingBench",
+    "d": "在Qwen3.5-122B-A10B上p95时间到第一token降至0.33秒，比vLLM-Omni快33.8倍，说明低延迟性能显著提升"
+   },
+   {
+    "h": "PhoStream",
+    "d": "在Qwen3.5-9B上p95延迟从12.22秒降至0.34秒，速度提升35.7倍，验证了小模型在流式场景下的高效性"
+   },
+   {
     "h": "BEYOND3D",
-    "d": "相比更准确的基准，Spool提高了3.6-18.4分（平均9.5分），如30.32% vs 11.94%"
+    "d": "在Nemotron-VL Nano-12B上准确率从11.94%提升至30.32%，提升18.4个百分点，表明模型在实时响应中保持了更高的推理质量"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In streaming video understanding, a vision-language model (VLM) continuously ingests video frames and answers user prompts in real time. Consider the example where a robot receives a request and reasons through successive actions using its camera. Responses must be fast and accurate because the environment changes rapidly, new frames arrive continually, and poor visual perception leads to inaccurate actions. Other applications include visual accessibility agents Zhang et al. (2025), medical video understanding Su et al. (2026), interactive live sports analytics Chen et al. (2025a); Xu et al. (2026), streaming content moderation Yew et al. (2026), and industrial and manufacturing applications Zhuge et al. (2026).",

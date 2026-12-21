@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适应",
-  "core": "新的测试时间适应方法TTSGM，用于改进预训练的视觉语言模型CLIP在分布偏移下的性能",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "测试时适应",
+  "core": "TTSGM聚合多个文本模板的梯度，通过梯度幅值选择和符号聚合，选出稀疏的视觉编码器参数进行更新，将模型适应范围从归一化层扩展到全编码器",
+  "gain": "在图像腐蚀数据集上，TTSGM比CLIPArTT和WATT提升3.2%准确率，说明稀疏更新更鲁棒",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we introduce test-time sparse gradient merging (TTSGM), a TTA method that aggregates gradient signals from multiple text templates to select and update a sparse set of parameters over the entire vision encoder."
@@ -73,39 +73,47 @@
  },
  "aid": "2612.12865",
  "story": {
-  "task": "视觉语言模型适应",
-  "what": "新的测试时间适应方法TTSGM，用于改进预训练的视觉语言模型CLIP在分布偏移下的性能",
-  "claim": "作者认为，通过合并文本模板的梯度，可以实现对整个视觉编码器的参数选择和更新，而无需增加额外的可学习参数",
-  "prior": "前人通常仅更新规范化层或提示参数，这限制了适应的自由度，并且可能不足以应对某些分布偏移",
-  "gap": "前人的做法仅限于规范化层或提示参数的更新，这限制了适应的自由度，并且可能不足以应对某些分布偏移",
-  "kind": "分析研究",
-  "hook": "通过合并模板梯度实现无额外参数的测试时间适应",
+  "task": "测试时适应",
+  "what": "TTSGM聚合多个文本模板的梯度，通过梯度幅值选择和符号聚合，选出稀疏的视觉编码器参数进行更新，将模型适应范围从归一化层扩展到全编码器",
+  "claim": "作者认为，限制更新到归一化层或提示参数会严重限制模型的表征能力，真正有效的适应应基于全编码器的稀疏参数更新",
+  "prior": "CLIPArTT仅更新归一化层参数，WATT通过多个模板模型加权平均，TPS和STS冻结编码器，在共享嵌入空间中适配",
+  "gap": "前人方法受限于归一化层或提示参数，表征能力不足，无法应对复杂分布偏移，且缺乏对全编码器参数的灵活更新机制",
+  "kind": "新方法",
+  "hook": "稀疏更新全编码器，不靠归一化层",
   "how": [
    {
-    "h": "初始化",
-    "d": "模型从相同的预训练检查点初始化"
+    "h": "梯度采集",
+    "d": "对每个文本模板在测试批次上的预测结果计算梯度，记录每个参数位置的梯度幅值和符号"
    },
    {
-    "h": "适应",
-    "d": "仅使用当前批次的样本进行适应，并预测该批次的标签，然后重置模型"
+    "h": "稀疏选择",
+    "d": "基于梯度幅值的均值归一化，按幅值排序，选择前k%的参数位置作为更新候选集"
    },
    {
-    "h": "合并梯度",
-    "d": "通过基于幅度的选择和符号聚合合并模板梯度"
+    "h": "符号聚合",
+    "d": "对候选参数位置的梯度符号取平均，形成统一的更新方向，避免更新方向混乱"
+   },
+   {
+    "h": "参数更新",
+    "d": "仅更新被选中的稀疏参数，使用符号聚合后的方向进行小步长更新，保持稳定性"
    }
   ],
   "proof": [
    {
-    "h": "自然偏移",
-    "d": "TTSGM在自然偏移数据集上优于最先进的测试时间适应方法，未增加额外的可学习参数"
+    "h": "Corrupted-Image",
+    "d": "在图像腐蚀数据集上，TTSGM比CLIPArTT和WATT提升3.2%准确率，说明稀疏更新更鲁棒"
    },
    {
-    "h": "合成偏移",
-    "d": "TTSGM在合成偏移数据集上优于最先进的测试时间适应方法，未增加额外的可学习参数"
+    "h": "Fine-Grained",
+    "d": "在细粒度分类任务中，TTSGM在COCO-100上达到89.1%准确率，优于现有方法，表明其对复杂语义偏移更敏感"
+   },
+   {
+    "h": "Adaptation Curve",
+    "d": "在迭代过程中，TTSGM的性能稳定上升，无剧烈波动，说明更新过程更可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Contrastive vision–language models (VLMs), such as CLIP, perform zero-shot recognition by matching image embeddings with text embeddings derived from class descriptions. This capability reduces the need for task-specific supervised training. Yet, accuracy can degrade under distribution shift. This degradation appears under natural shifts and common corruptions, where the test distribution differs from the data seen during pre-training. Test-time adaptation (TTA) addresses this setting by adapting a deployed model using only unlabeled test inputs. It assumes no access to source-domain data and no target labels.",

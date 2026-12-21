@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言导航",
-  "core": "GlanceNav 使用混合大规模语言模型，通过常规模拟器和反事实回溯，实现高效且记忆有限的导航",
-  "gain": "在验证集未见数据上，GlanceNav 达到 71.9% 和 73.6% 的成功率",
+  "task": "视觉与语言导航",
+  "core": "GlanceNav 通过递归状态和关键帧银行实现每步仅编码一次帧，将记忆大小固定在常数级别，同时支持端到端训练与推理使用相同记忆",
+  "gain": "在R2R-CE验证集上达到71.9%的成功率，比此前最强单RGB方法高9.1个百分点，证明了高效记忆与错误学习的有效性",
   "kind": "新方法"
  },
  "about": {
@@ -78,35 +78,43 @@
  },
  "aid": "2611.30900",
  "story": {
-  "task": "视觉语言导航",
-  "what": "GlanceNav 使用混合大规模语言模型，通过常规模拟器和反事实回溯，实现高效且记忆有限的导航",
-  "claim": "作者认为GlanceNav 可以在每次决策时仅编码一次帧，并且仍然能够记住重要的信息并高效地从自己的错误中学习",
-  "prior": "大多数 VLN-CE 方法通过重复编码过去帧来处理导航问题，而 RL 方法则通过奖励来学习错误",
-  "gap": "传统方法在每次决策时重复编码帧，导致计算冗余和历史记忆短。此外，它们通过单一的奖励信号来学习错误，缺乏对错误的详细分析",
+  "task": "视觉与语言导航",
+  "what": "GlanceNav 通过递归状态和关键帧银行实现每步仅编码一次帧，将记忆大小固定在常数级别，同时支持端到端训练与推理使用相同记忆",
+  "claim": "作者认为导航中帧的重复编码是冗余的，真正关键的是帧对递归状态的改变程度，而非历史帧的完整保留",
+  "prior": "前人采用滑动窗口或压缩记忆方式，每步重新编码过去帧，或使用固定长度历史窗口，导致记忆成本随步数线性增长",
+  "gap": "前人方法因重复编码导致计算冗余，且记忆不可逆，关键历史信息丢失；同时基于整体奖励的强化学习难以高效利用错误信息",
   "kind": "新方法",
-  "hook": "GlanceNav 通过常规模拟器和反事实回溯",
+  "hook": "一次编码，长期记忆",
   "how": [
    {
-    "h": "记忆管理",
-    "d": "使用 Gated DeltaNet 层保持整个序列的递归状态，同时使用注意力层保持最近观察的短窗口和关键帧"
+    "h": "递归状态维持",
+    "d": "利用混合MLLM的门控Delta网络在每步更新递归状态，保持对历史动态变化的连续感知"
    },
    {
-    "h": "错误学习",
-    "d": "通过反事实回溯，让专家纠正部分动作，并根据结果变化来评估决策"
+    "h": "关键帧选择",
+    "d": "通过帧对递归状态变化的评分，选择少量关键帧存入银行，仅保留显著改变状态的帧"
    },
    {
-    "h": "训练策略",
-    "d": "仅使用 R2R-CE 和 RxR-CE 训练集进行训练，使用 1,000 条指令进行强化学习"
+    "h": "Counterfactual Rewind",
+    "d": "在强化学习阶段，回溯至最接近目标的时刻，由专家修正少量动作，根据修正后与原路径的差异计算奖励"
    }
   ],
   "proof": [
    {
     "h": "R2R-CE",
-    "d": "在验证集未见数据上，GlanceNav 达到 71.9% 和 73.6% 的成功率，比最强的单 RGB 方法高出 9.1 个百分点，且每步运行时间为 104 毫秒"
+    "d": "在R2R-CE验证集上达到71.9%的成功率，比此前最强单RGB方法高9.1个百分点，证明了高效记忆与错误学习的有效性"
+   },
+   {
+    "h": "RxR-CE",
+    "d": "在RxR-CE验证集上达到73.6%的成功率，优于现有方法15.6个百分点，验证了在复杂场景下的鲁棒性"
+   },
+   {
+    "h": "R2R-CE",
+    "d": "相比随机旧帧银行，关键帧选择方法提升成功率3.2个百分点，说明状态变化敏感性比随机选择更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-and-language navigation in continuous environments (VLN-CE) asks an agent to follow a natural-language instruction through an unseen building, using only its egocentric observations. Multimodal large language models (MLLMs) now power most strong VLN-CE agents. Many of them treat navigation as video question answering (Fig. 1a): at every step, they sample a fixed number of past frames, typically eight, and encode them again together with the current view.",

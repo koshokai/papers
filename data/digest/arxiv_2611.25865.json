@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "空间推理",
-  "core": "ProSpace-Bench，九个任务评估空间理解、响应时间及沉默能力",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "主动空间推理",
+  "core": "ProSpace-VLM在视频流中注入因果估计的3D点与相机位姿编码，将其嵌入中间VLM层，并利用现有KV缓存作为空间记忆存储",
+  "gain": "在九项任务中，ProSpace-VLM在及时响应率上达到与CUT3R相当水平，显著优于所有基线模型",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study this capability through proactive spatial reasoning, where a model receives a query in advance and determines whether and when to respond as the stream unfolds."
@@ -95,39 +95,47 @@
  },
  "aid": "2611.25865",
  "story": {
-  "task": "空间推理",
-  "what": "ProSpace-Bench，九个任务评估空间理解、响应时间及沉默能力",
-  "claim": "作者认为空间推理是当前模型的薄弱环节",
-  "prior": "现有研究主要评估模型在预定义查询时间点上从观察中推断出的空间信息",
-  "gap": "现有模型在响应时间及沉默能力上与人类存在显著差距",
-  "kind": "分析研究",
-  "hook": "模型在空间推理上落后于人类",
+  "task": "主动空间推理",
+  "what": "ProSpace-VLM在视频流中注入因果估计的3D点与相机位姿编码，将其嵌入中间VLM层，并利用现有KV缓存作为空间记忆存储",
+  "claim": "作者认为空间决策的本质是模型对动态视角下持续变化的几何结构进行建模，而非简单依赖当前帧的视觉信息",
+  "prior": "前人通过静态查询评估VLM的空间推理能力，仅在预设时间点判断是否满足条件，未考虑模型在流式视频中动态更新空间认知的过程",
+  "gap": "前人方法缺乏对模型在视频流中实时维护和更新空间知识的能力，无法评估其在动态视角变化下的响应时机与正确性",
+  "kind": "新方法",
+  "hook": "空间决策靠记忆，不是看现在",
   "how": [
    {
-    "h": "初始化",
-    "d": "模型接收先验空间请求，视频流按帧顺序处理"
+    "h": "因果几何估计",
+    "d": "从连续帧中因果估计3D点云和相机位姿，确保空间信息的时序一致性与物理合理性"
    },
    {
-    "h": "决策",
-    "d": "基于现有观察决定是否等待或响应，直到请求条件满足或未满足"
+    "h": "空间编码注入",
+    "d": "将估计的3D点与相机位姿编码对齐视觉token，将其嵌入VLM中间层，增强模型对空间结构的感知能力"
    },
    {
-    "h": "存储",
-    "d": "使用KV缓存作为空间记忆，将几何编码注入中间VLM层"
+    "h": "KV缓存存储",
+    "d": "使用模型现有的KV缓存作为空间记忆，持续积累并更新已观测的空间表示，支持跨视角的连续推理"
+   },
+   {
+    "h": "空间token选择",
+    "d": "通过选择与当前视角相关的空间token，实现高效的空间信息检索与响应决策，避免冗余计算"
    }
   ],
   "proof": [
    {
-    "h": "CUT3R",
-    "d": "与人类相比，模型在响应时间上表现接近随机时间基准"
+    "h": "ProSpace-Bench",
+    "d": "在九项任务中，ProSpace-VLM在及时响应率上达到与CUT3R相当水平，显著优于所有基线模型，说明其在动态场景中具备更强的空间推理能力"
    },
    {
-    "h": "StreamVGGT",
-    "d": "与所有基线相比，模型在两个指标上表现更好"
+    "h": "ProSpace-Bench",
+    "d": "在缺失场景中，模型正确保持沉默的比例提升，表明其具备对未满足条件的准确判断能力，体现合理 abstention"
+   },
+   {
+    "h": "ProSpace-Bench",
+    "d": "在不同视角变化下，模型能持续维护空间一致性，证明其空间表示具有跨视角的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "When we move through a room, we see only part of it at a time, yet come to understand how the whole room is laid out. Humans do so by building and updating a mental model of space, an internal representation central to spatial embodied intelligence. As vision-language models (VLMs) advance, a key goal is to enable them to build, update, and use such representations while processing a continuous stream of visual observations.",

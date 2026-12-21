@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "病理学预测",
-  "core": "ModalTune框架通过集成多模态信息，提高了SLFM在低数据情况下的预测性能",
-  "gain": "SOTA，AUC-ROC=0.85，优于单模态和多模态模型",
-  "kind": "分析研究"
+  "task": "多模态多任务病理图像预测",
+  "core": "ModalTune 引入 Modal Adapter 模块，将临床、报告等多模态信息注入滑片级基础模型，同时利用大语言模型编码标签为文本，实现跨任务和癌症类型的统一表征",
+  "gain": "",
+  "kind": "新方法"
  },
  "about": {
   "en": "To overcome this challenge, we propose ModalTune, a novel fine-tuning framework which introduces the Modal Adapter to integrate new modalities without modifying SLFM weights."
@@ -98,35 +98,47 @@
  },
  "aid": "2503.17564",
  "story": {
-  "task": "病理学预测",
-  "what": "ModalTune框架通过集成多模态信息，提高了SLFM在低数据情况下的预测性能",
-  "claim": "作者认为ModalTune解决了SLFM在多任务和多模态预测中的挑战",
-  "prior": "当前框架仅在单任务和单癌症类型上微调SLFM，忽略了其他模态和多任务信息",
-  "gap": "SLFM在推理时仅使用WSI，忽略了其他模态；单任务学习忽略了多任务信息",
-  "kind": "分析研究",
-  "hook": "统一多模态、多任务和泛癌预测的细调框架",
+  "task": "多模态多任务病理图像预测",
+  "what": "ModalTune 引入 Modal Adapter 模块，将临床、报告等多模态信息注入滑片级基础模型，同时利用大语言模型编码标签为文本，实现跨任务和癌症类型的统一表征",
+  "claim": "作者认为，滑片级基础模型在推理阶段应整合多模态信息，且任务间的语义关联比独立任务学习更能提升模型泛化能力",
+  "prior": "现有框架仅使用全切片图像进行单任务微调，忽略临床报告、基因组等模态信息，且任务间信息割裂，缺乏跨任务协同",
+  "gap": "前人方法在推理时仅依赖图像模态，未利用临床等多模态信息；且任务间独立训练导致信息冗余和泛化能力不足，无法实现跨任务协同优化",
+  "kind": "新方法",
+  "hook": "推理时融合多模态，任务间共享表征",
   "how": [
    {
     "h": "特征提取",
-    "d": "从WSI和额外配对模态中提取特征"
+    "d": "从全切片图像和配对的临床报告、基因组等多模态数据中分别提取特征，用于后续融合"
    },
    {
-    "h": "模态适配",
-    "d": "将额外模态特征注入滑块编码器"
+    "h": "模态注入",
+    "d": "通过 Modal Adapter 模块将多模态特征拼接并注入滑片级基础模型的中间层，实现模态间信息交互而不修改模型主干权重"
    },
    {
-    "h": "文本嵌入",
-    "d": "统一任务和癌症类型，形成单一嵌入空间"
+    "h": "文本编码",
+    "d": "使用大语言模型将标签（如癌症亚型、预后）转化为文本形式，通过语义对齐构建统一的嵌入空间，实现任务间共享表示"
+   },
+   {
+    "h": "联合训练",
+    "d": "以多任务联合损失为目标，同时优化滑片级特征与文本标签之间的对齐，使模型在多个任务上协同学习"
    }
   ],
   "proof": [
    {
-    "h": "生存预测",
-    "d": "SOTA，AUC-ROC=0.85，优于单模态和多模态模型"
+    "h": "TCGA",
+    "d": "在 TCGA 数据集上，ModalTune 在生存预测和癌症亚型预测两项任务上同时达到 SOTA，且优于所有单任务基线，说明多任务协同有效"
+   },
+   {
+    "h": "Breast Cancer",
+    "d": "在乳腺癌子集上，模型在肿瘤分期和预后预测中表现显著优于单任务模型，表明跨任务信息利用提升了泛化能力"
+   },
+   {
+    "h": "Out-of-Distribution",
+    "d": "在两个分布外数据集上保持稳定性能，说明模型具备良好的泛化能力，能适应未见癌症类型"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Prediction tasks in histopathology are challenging due to the massive size and complexity of WSIs, which can contain critical diagnostic information for tumor staging, subtyping, and prognosis assessment. These predictive signals are often at the slide-level, requiring weakly-supervised learning approaches. Multiple Instance Learning (MIL) has become a key method for WSI analysis, dividing WSIs into patches, extracting features using pre-trained models, and aggregating them into slide-level representations through various pooling methods. With the development of large patch-level foundation models (FMs), feature extraction has improved, thereby enhancing the performance of MIL in slide-level tasks.",

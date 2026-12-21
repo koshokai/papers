@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频空间推理",
-  "core": "用于学习基于任务的3D证据提取和基于证据的空间推理",
-  "gain": "性能提升13.1点，超越最强基线6.5点",
+  "task": "视频空间理解",
+  "core": "Thinking with Spatial Evidence 通过任务驱动的3D证据定位和基于证据的空间推理，将视频帧中的物体以帧级定向3D边界框表示，并在共享坐标系下对齐融合，最终基于视频与3D证据回答空间问题",
+  "gain": "在ReVSI上平均准确率达到65.5，角色专用模型提升至67.4，比最强基线高6.5点",
   "kind": "新方法"
  },
  "about": {
@@ -74,35 +74,43 @@
  },
  "aid": "2612.17323",
  "story": {
-  "task": "视频空间推理",
-  "what": "用于学习基于任务的3D证据提取和基于证据的空间推理",
-  "claim": "作者认为模型不仅需要预测正确的答案，还需要识别和推理基于空间证据",
-  "prior": "前人通常通过最终答案的监督来训练模型，而没有明确指出支持预测的视觉证据",
-  "gap": "前人的做法没有明确指出支持预测的视觉证据，导致模型可能只是过拟合到语言上的捷径",
+  "task": "视频空间理解",
+  "what": "Thinking with Spatial Evidence 通过任务驱动的3D证据定位和基于证据的空间推理，将视频帧中的物体以帧级定向3D边界框表示，并在共享坐标系下对齐融合，最终基于视频与3D证据回答空间问题",
+  "claim": "作者认为，仅依赖最终答案的训练会掩盖模型对视觉证据的真正理解，真正的空间推理必须建立在可显式识别和利用的几何证据之上",
+  "prior": "前人采用直接答案监督训练模型，或使用外部感知管道构建几何证据，但未让视觉语言模型学习从视频中提取必要空间证据",
+  "gap": "前人方法中模型无法显式学习识别支撑预测的视觉证据，导致正确答案可能源于语言偏差而非真实空间推理，因此缺乏对空间证据的显式建模与推理",
   "kind": "新方法",
-  "hook": "",
+  "hook": "空间答案来自真实3D证据，而非语言捷径",
   "how": [
    {
-    "h": "帧级预测",
-    "d": "VLM预测帧级对象实例为帧级定向3D边界框"
+    "h": "3D证据定位",
+    "d": "视觉语言模型预测每个视频帧中与问题相关的定向3D边界框，框的中心、尺寸和旋转角度以米为单位表示，旋转采用Z-X-Y欧拉角，参数序列化为纯文本，保留两位小数"
    },
    {
-    "h": "视图对齐",
-    "d": "使用估计的相机姿态对齐和融合边界框"
+    "h": "相机位姿估计",
+    "d": "利用RGB帧估计每帧的相机到世界坐标系的位姿（R_t, o_t），通过旋转和位移实现帧间空间对齐"
    },
    {
-    "h": "推理回答",
-    "d": "VLM基于视频和预测的3D证据回答问题"
+    "h": "证据对齐融合",
+    "d": "将各帧中预测的相机局部边界框通过位姿变换转换至共享参考坐标系，实现跨帧的几何对齐与融合"
+   },
+   {
+    "h": "证据条件推理",
+    "d": "模型在融合后的3D证据基础上，结合视频内容和问题，通过链式思维（CoT）监督学习空间推理规则，并生成最终回答"
    }
   ],
   "proof": [
    {
     "h": "ReVSI",
-    "d": "性能提升13.1点，超越最强基线6.5点"
+    "d": "在ReVSI上平均准确率达到65.5，角色专用模型提升至67.4，比最强基线高6.5点，尤其在相对方向和相对距离任务中分别达到91.4和79.1，比基线提升8.6和3.2点"
+   },
+   {
+    "h": "任务对比",
+    "d": "将推理阶段替换为确定性规则执行器，在支持的框任务上表现相当，但在房间大小和路径规划等未支持任务上失败，说明模型必须具备动态推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video spatial reasoning connects visual perception to physical action, enabling agents to infer scene geometry and object relationships for navigation and manipulation. Answering spatial questions about a video requires more than recognizing objects in individual frames. To determine whether a chair or a sofa is closer to a table, for example, a model must identify the relevant object instances, associate their observations across viewpoints, and compare their positions in a common spatial frame. Video spatial reasoning benchmarks, such as VSI-Bench, evaluate these capabilities through tasks including object counting, distance estimation, size comparison, and directional reasoning. When training relies only on final answers, however, the supervision specifies the desired outcome without identifying the visual evidence that supports it. A correct prediction therefore does not necessarily indicate that the model has recovered the relevant spatial information, it may instead reflect overfitting to language-based shortcuts.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D CT分类",
-  "core": "ORGANIC3D框架，评估和改进器官水平图像文本对齐",
-  "gain": "在CT-RATE上达到SOTA分类AUROC，比其他模型高出10%",
+  "task": "3D CT图像文本对齐",
+  "core": "ORGANIC3D通过控制解剖干预（如器官擦除、病灶替换）评估模型在器官层面的图像文本一致性，并通过解剖感知的图像特征对齐文本描述，使模型预测依赖于具体器官的视觉证据",
+  "gain": "在CTRATE数据集上，ORGANIC3D达到最高AUROC，且在器官移除实验中，其预测准确率下降显著",
   "kind": "分析研究"
  },
  "about": {
@@ -99,43 +99,47 @@
  },
  "aid": "2611.23529",
  "story": {
-  "task": "3D CT分类",
-  "what": "ORGANIC3D框架，评估和改进器官水平图像文本对齐",
-  "claim": "作者认为3D CT分类模型的预测依赖于正确的解剖证据",
-  "prior": "传统方法直接定位发现，而控制编辑测试预测是否在图像证据被移除或改变时发生变化",
-  "gap": "即使在顶级模型中，对齐失败也很严重，特别是在器官水平上",
+  "task": "3D CT图像文本对齐",
+  "what": "ORGANIC3D通过控制解剖干预（如器官擦除、病灶替换）评估模型在器官层面的图像文本一致性，并通过解剖感知的图像特征对齐文本描述，使模型预测依赖于具体器官的视觉证据",
+  "claim": "作者认为，高诊断准确率并不等同于模型预测真正基于解剖学证据，其推理可能依赖语言先验或图像获取相关线索而非真实解剖结构",
+  "prior": "前人使用对比编码器对3D CT图像与文本进行对齐，但未系统评估模型是否真正依赖解剖证据，常依赖语言模板或共现发现进行推理",
+  "gap": "前人方法无法验证模型预测是否与特定解剖结构相关联，尤其在小病灶或左右侧判断上存在明显偏差，导致模型可能利用非解剖性线索进行推理",
   "kind": "分析研究",
-  "hook": "3D CT分类模型的预测依赖于正确的解剖证据",
+  "hook": "高准确率≠真实解剖依赖",
   "how": [
    {
-    "h": "器官删除",
-    "d": "通过器官删除实验，验证模型对器官证据的依赖性"
-   },
-   {
-    "h": "文本条件池化",
-    "d": "通过文本条件池化，将图像证据与正确的描述对齐"
+    "h": "解剖查询",
+    "d": "在模型训练中引入解剖查询，将文本描述与特定器官的解剖结构关联，确保文本描述指向正确的解剖位置"
    },
    {
     "h": "器官路由",
-    "d": "通过器官路由，使模型的预测依赖于包含发现的器官"
+    "d": "通过器官路由机制将图像特征分配到对应器官，使模型在处理文本时能识别并聚焦于相关器官的视觉信息"
+   },
+   {
+    "h": "文本条件池化",
+    "d": "在特征提取阶段，根据文本描述对图像特征进行加权池化，使特征响应与文本内容在器官层面保持一致"
+   },
+   {
+    "h": "ORGANIC损失",
+    "d": "设计ORGANIC损失函数，强制模型预测依赖于包含该发现的器官，当器官被移除时，模型应不再预测该发现"
    }
   ],
   "proof": [
    {
-    "h": "CT-RATE",
-    "d": "在CT-RATE上达到SOTA分类AUROC，比其他模型高出10%"
+    "h": "CTRATE",
+    "d": "在CTRATE数据集上，ORGANIC3D达到最高AUROC，且在器官移除实验中，其预测准确率下降显著，表明模型预测依赖于特定器官的视觉证据"
    },
    {
     "h": "RAD-ChestCT",
-    "d": "在RAD-ChestCT上达到SOTA分类AUROC，比其他模型高出10%"
+    "d": "在RAD-ChestCT上，模型在器官移除后仍能正确识别肺叶病变，且与基线模型相比，其后天性准确性提升，说明其对解剖结构的依赖更强"
    },
    {
-    "h": "MER",
-    "d": "在MER上达到SOTA分类AUROC，比其他模型高出10%"
+    "h": "AbdomenAtlas 3.0",
+    "d": "在未见测试集上，ORGANIC3D在肝、胰腺和肾肿瘤检测中优于所有公开发布的编码器，说明其在解剖结构对齐上具有更强泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision language models (VLMs) show promise in 3D computed tomography (CT), from disease classification to visual question answering and report generation. These include contrastive encoders that align volumes with text and generative models that produce diagnostic answers or reports. However, diagnostic accuracy and text quality do not establish whether predictions depend on the relevant anatomical evidence.",

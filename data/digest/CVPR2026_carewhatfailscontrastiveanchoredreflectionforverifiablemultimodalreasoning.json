@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态推理",
-  "core": "CARE将错误转化为监督信号，用于多模态推理",
-  "gain": "在六个基准上，CARE比GRPO提高了4.62个百分点，比DAPO提高了2.27个百分点",
-  "kind": "分析研究"
+  "task": "多模态可验证推理",
+  "core": "CARE框架将错误样本作为监督信号，通过锚定对比学习和反射引导重采样，将失败的推理链转化为可学习的正样本",
+  "gain": "达到46.7，优于MiMo-VL-7B（46.2）和其它模型，说明CARE显著提升推理准确性",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present CARE (Contrastive Anchored REflection), a failure-centric post-training framework for multimodal reasoning that turns errors into supervision."
@@ -95,35 +95,39 @@
  },
  "aid": "2512.19554",
  "story": {
-  "task": "多模态推理",
-  "what": "CARE将错误转化为监督信号，用于多模态推理",
-  "claim": "作者认为错误是强化学习中的重要信号",
-  "prior": "前人通常使用程序验证器来给出确定性、可扩展的奖励",
-  "gap": "前人方法在预算有限的情况下容易出现高梯度方差和训练不稳定，且错误的信用分配容易出错",
-  "kind": "分析研究",
-  "hook": "将错误转化为学习信号，提高多模态推理准确率",
+  "task": "多模态可验证推理",
+  "what": "CARE框架将错误样本作为监督信号，通过锚定对比学习和反射引导重采样，将失败的推理链转化为可学习的正样本",
+  "claim": "作者认为多模态推理中真正有价值的训练信号来自失败案例，而非仅依赖正确答案",
+  "prior": "前人使用GRPO等组相对强化学习方法，通过比较多个推理路径获取奖励，但容易因梯度方差大和错误归因导致训练不稳定",
+  "gap": "现有方法在小样本预算下无法有效利用失败案例，导致错误样本被丢弃，训练信号稀疏且信用分配错误",
+  "kind": "新方法",
+  "hook": "失败才是最好的训练信号",
   "how": [
    {
-    "h": "对比目标",
-    "d": "结合了锚定对比目标和反射引导重采样步骤，前者用于将错误转化为学习信号，后者用于选择一个困难负例并插入修复提示，重新采样一个反射响应"
+    "h": "锚定对比学习",
+    "d": "以最优推理路径为锚点，构建包含语义相近的硬负样本的子组，对组内优势进行z-score归一化，并施加负样本惩罚，加入全负样本救援机制防止更新消失"
    },
    {
-    "h": "训练步骤",
-    "d": "训练过程中使用锚定对比目标，将序列级优势锚定到最佳回放，并在困难负例子组内进行归一化，同时应用负惩罚缩放并包括一个所有负例救援来防止零信号批次。反射引导重采样则在至少一个回放成功时"
-   },
-   {
-    "h": "验证",
-    "d": "在Qwen2.5-VL-7B上，CARE在六个可验证的视觉推理基准上提高了4.6个百分点，超过了GRPO。在Qwen3-VL-8B上，CARE建立了强结果，与相同的评估协议相比"
+    "h": "反射引导重采样",
+    "d": "在成功组中选取一个代表性失败样本，插入短修复提示，重构其推理链并重新评分，将接近但错误的推理转化为可训练的正样本"
    }
   ],
   "proof": [
    {
-    "h": "Qwen2.5-VL-7B",
-    "d": "在六个基准上，CARE比GRPO提高了4.62个百分点，比DAPO提高了2.27个百分点，比GSPO提高了0.70个百分点"
+    "h": "MMMU-Prostandard",
+    "d": "达到46.7，优于MiMo-VL-7B（46.2）和其它模型，说明CARE显著提升推理准确性"
+   },
+   {
+    "h": "MathVista",
+    "d": "在MathVista mini上比Qwen3-VL-8B-Instruct提升+4.9，表明CARE有效增强了数学推理能力"
+   },
+   {
+    "h": "macro-averaged",
+    "d": "在六个基准上平均准确率比GRPO提升4.62点，其中锚定部分贡献84.4%，说明失败样本的利用是性能提升的关键"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Language Models (LLMs) have improved text understanding, generation, and reasoning. This progress has led to the creation of Large Multimodal Models (MLLMs) that combine vision and language. Early MLLMs, like GPT-4V and LLaVA, show strong skills in captioning and conversational visual-question answering (VQA). However, the focus is now on more complex reasoning in areas such as mathematics, science, and engineering. Recent studies MathVista, MathVerse, MATH-Vision, and MMMU show ongoing gaps. Strong systems can reach over 70–80% on MathVista, but errors often occur in visually grounded, compositional reasoning. This highlights that outcome-only supervision still offers weak guidance for long-term reasoning. Reinforcement Learning with Verifiable Rewards (RLVR) presents a viable option. It uses programmatic verifiers, such as answer checkers, to give deterministic, scalable rewards. Group-based methods like Group Relative Policy Optimization (GRPO) make RLVR workable by comparing multiple rollouts for each query. However, two main issues remain substantial when budgets for rollouts are small: (1) high gradient variance and training instability, (2) flawed credit assignment. This can lead to reinforcing incorrect chains of reasoning when a correct answer is arrived at by chance.",

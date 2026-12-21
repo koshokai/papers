@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "GUI后门检测",
-  "core": "IDEA提出了一种新的方法来检测GUI代理在推理时间的后门激活，而无需触发知识或攻击数据",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "GUI 智能体步级后门检测",
+  "core": "IDEA通过指令扰动和区域消融测量决策状态偏移，将意图控制与证据主导关系的倒置转化为可量化指标，实现无需触发知识的后门激活检测",
+  "gain": "TPR提升0.430（0.962 vs 0.532），源于指令扰动下触发步骤的决策移动远小于干净步骤，说明意图控制被破坏",
+  "kind": "新方法"
  },
  "about": {
   "en": "Organizations increasingly deploy downloaded open-weight GUI agents."
@@ -95,31 +95,39 @@
  },
  "aid": "2611.24102",
  "story": {
-  "task": "GUI后门检测",
-  "what": "IDEA提出了一种新的方法来检测GUI代理在推理时间的后门激活，而无需触发知识或攻击数据",
-  "claim": "作者认为，意图证据主导关系的反转是GUI代理后门攻击的关键特征",
-  "prior": "现有方法主要针对图像分类器和CLIP风格的编码器，忽略了GUI代理的步骤级后门检测",
-  "gap": "前人方法无法检测到步骤级的后门攻击，因为这些方法假设分类输出和全局嵌入变化，而GUI代理则将截图和指令映射到坐标",
-  "kind": "分析研究",
-  "hook": "意图主导关系反转：检测GUI代理的后门",
+  "task": "GUI 智能体步级后门检测",
+  "what": "IDEA通过指令扰动和区域消融测量决策状态偏移，将意图控制与证据主导关系的倒置转化为可量化指标，实现无需触发知识的后门激活检测",
+  "claim": "作者认为GUI代理在正常状态下由指令主导决策，后门激活的本质是未引用的屏幕区域夺走了决策控制权，而非触发图像的出现",
+  "prior": "现有方法聚焦图像分类器和CLIP式编码器，假设输出发生全局嵌入偏移，无法处理GUI代理从截图和指令映射到坐标的动作决策过程",
+  "gap": "前人方法仅检测样本级行为变化，忽视了GUI代理在每一步决策中指令与屏幕区域的控制权转移，无法识别后门通过局部区域接管决策的机制",
+  "kind": "新方法",
+  "hook": "后门不是看图，是夺权",
   "how": [
    {
     "h": "意图反事实探针",
-    "d": "通过测量指令重定向后决策状态的移动量来量化意图尺度"
+    "d": "扰动指令方向，测量决策状态的移动距离，若移动幅度显著小于正常步骤，则表明指令控制力被削弱"
    },
    {
     "h": "区域因果审计",
-    "d": "通过量化移除候选区域后决策状态的最大移动量来量化证据尺度"
+    "d": "逐个移除候选屏幕区域，测量决策状态变化，记录最大移动幅度，判断哪个区域对决策影响最强"
+   },
+   {
+    "h": "门控置信评分",
+    "d": "将指令扰动和区域消融的位移与干净步骤在相同距离下的表现对比，构造一个具有有限样本假阳性控制的置信分数"
    }
   ],
   "proof": [
    {
-    "h": "Qwen2.5-VL-3B",
-    "d": "在五个攻击家族上，IDEA在控制的假阳性率下始终检测到后门激活，优于现有检测方法，并且每个警报都能定位到触发区域，而不会增加显著的推理开销"
+    "h": "Grounding",
+    "d": "TPR提升0.430（0.962 vs 0.532），源于指令扰动下触发步骤的决策移动远小于干净步骤，说明意图控制被破坏"
+   },
+   {
+    "h": "Popup",
+    "d": "在应用重采样中，95%置信区间上端超过0.01，表明在不同种子下仍能稳定检测到后门激活，假阳性控制有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Open-weight GUI agents such as UI-TARS, OS-Atlas, ShowUI, and Qwen2.5-VL derivatives circulate on public model hubs and are often deployed faster than provenance checks can follow, which turns an unvetted checkpoint into a supply-chain risk. AI tools that act with insider authority have already proven to be an attack surface, as in the $6.3B Binance incident, and GUI agents increasingly operate privileged back-office and legacy systems, e.g., in traditional banks and hospitals, often operating without human-in-the-loop monitoring once weights are vetted at download. As shown in Figure 1, a GUI agent backdoored before release can pass acceptance tests on clean inputs yet ignore the instruction when a small visual trigger appears.",

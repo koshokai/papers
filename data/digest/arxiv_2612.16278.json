@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "异常诊断与执行恢复",
-  "core": "SAVER 利用成功的执行来检测和恢复执行异常",
-  "gain": "在 LIBERO-10 上，SAVER 达到 92.70% ROC-AUC",
-  "kind": "分析研究"
+  "task": "异常诊断与恢复",
+  "core": "SAVER 利用成功执行轨迹构建伪不一致样本，学习执行一致性，并独立建模轨迹、姿态和夹爪状态的边际偏差，实现异常检测与因素级诊断",
+  "gain": "ROC-AUC达92.70%，优于最强基线RC-NF的80.20%，说明异常检测能力显著提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose a runtime diagnosis-to-recovery framework, that leverages successful executions as both priors for learning execution consistency and references for corrective recovery."
@@ -91,43 +91,47 @@
  },
  "aid": "2612.16278",
  "story": {
-  "task": "异常诊断与执行恢复",
-  "what": "SAVER 利用成功的执行来检测和恢复执行异常",
-  "claim": "作者认为利用成功的执行可以有效检测和恢复执行异常",
-  "prior": "现有监控器只能检测异常但不能提供物理归因，回滚恢复会丢弃有效的进展",
-  "gap": "现有方法无法有效检测和恢复执行异常，且失败注释成本高",
-  "kind": "分析研究",
-  "hook": "利用成功的执行来检测和恢复执行异常",
+  "task": "异常诊断与恢复",
+  "what": "SAVER 利用成功执行轨迹构建伪不一致样本，学习执行一致性，并独立建模轨迹、姿态和夹爪状态的边际偏差，实现异常检测与因素级诊断",
+  "claim": "作者认为执行异常的根本原因在于物理因素的局部偏离，而非整体轨迹的偏差，因此应基于具体物理因素进行诊断和恢复",
+  "prior": "现有方法使用轻量级检测器进行异常检测，但无法识别具体物理因素；恢复策略采用粗粒度回滚，丢弃有效任务进展",
+  "gap": "前人方法缺乏对物理因素的细粒度诊断，导致恢复策略盲目且浪费有效进展；失败轨迹标注成本高，无法有效训练诊断模型",
+  "kind": "新方法",
+  "hook": "用成功执行指导恢复，不丢有效进展",
   "how": [
    {
-    "h": "伪不一致样本",
-    "d": "从成功的执行轨迹中构造伪不一致样本，学习执行一致性"
+    "h": "构建伪不一致样本",
+    "d": "从成功执行轨迹中随机匹配视觉观测、机器人状态和任务进度，产生视觉-状态-进度不一致的样本，用于学习执行一致性"
    },
    {
-    "h": "因子诊断模块",
-    "d": "独立建模轨迹、姿态和抓取状态的边际分布，提供校准的因子级异常证据"
+    "h": "联合一致性建模",
+    "d": "学习视觉、状态与任务进度之间的跨模态一致性，通过一致性得分判断执行是否偏离正常轨迹"
    },
    {
-    "h": "恢复目标预测模块",
-    "d": "基于当前执行上下文、诊断因子和成功的执行参考预测合适的恢复目标"
+    "h": "因素边际建模",
+    "d": "分别建模轨迹、姿态和夹爪状态的边际分布，获得每个物理因素的校准异常证据"
    },
    {
-    "h": "轨迹规划器",
-    "d": "引导机器人朝预测目标前进，然后将控制权返回给原始的 VLA 政策"
+    "h": "因素条件恢复",
+    "d": "根据当前执行上下文和诊断出的物理因素，从成功执行中选择合适的恢复目标，指导机器人局部修正"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-10",
-    "d": "在 LIBERO-10 上，SAVER 达到 92.70% ROC-AUC，比最强基线 RC-NF 高 12.50 个百分点"
+    "d": "ROC-AUC达92.70%，优于最强基线RC-NF的80.20%，说明异常检测能力显著提升"
+   },
+   {
+    "h": "LIBERO-10",
+    "d": "因子级归因准确率达84.13%，表明能精准识别受影响的物理因素"
    },
    {
     "h": "真实世界任务",
-    "d": "在真实世界任务上，SAVER 将任务成功率从 85.46% 提高到 92.24%，引入了仅 3.18s 的额外执行时间"
+    "d": "任务成功率从85.46%提升至92.24%，且仅增加3.18秒执行时间，证明恢复策略有效保留了有效进展"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models are emerging as a powerful paradigm for multi-task robotic manipulation. For embodied intelligence to move beyond laboratory demonstrations and operate reliably in household and industrial environments, robots must repeatedly execute long-horizon manipulation tasks over extended periods with minimal human supervision. However, current VLA models remain vulnerable to execution anomalies caused by perception errors, control disturbances, object displacement, and imperfect physical interactions, which can progressively drive the robot away from successful task execution. Therefore, reliable robotic manipulation requires runtime monitor of execution deviations and autonomous recovery before they lead to task failure.",

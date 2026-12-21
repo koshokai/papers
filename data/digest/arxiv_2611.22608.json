@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频中物体计数",
-  "core": "PlaceTally 在测试时间构建地方图的模型，用于视频中的物体计数",
-  "gain": "在真实房间重录制的基准上，PlaceTally在测试房间和未测试房间的平均相对准确率为62.5%和61.2%",
-  "kind": "分析研究"
+  "task": "视频场景中物体计数",
+  "core": "PlaceTally在测试时构建场景图，每个视频片段根据最佳早期匹配加入已有场景或创建新场景，无需预先知道物体类别",
+  "gain": "在测试房间上达到62.5%的相对准确率，优于全视频读取的51.2%，说明分段计数更稳定",
+  "kind": "新方法"
  },
  "about": {
   "en": "Building on this, we introduce PlaceTally, a question-blind test-time memory model that constructs a place graph for each video."
@@ -62,35 +62,43 @@
  ],
  "aid": "2611.22608",
  "story": {
-  "task": "视频中物体计数",
-  "what": "PlaceTally 在测试时间构建地方图的模型，用于视频中的物体计数",
-  "claim": "作者认为计数不需要知道具体计数对象，只需要知道物体出现的地方",
-  "prior": "现有方法要么整段视频一次读取，要么分段读取，但都会导致计数错误",
-  "gap": "计数需要知道具体计数对象，而地方图模型则不需要知道具体计数对象",
-  "kind": "分析研究",
-  "hook": "测试时间构建地方图，实现视频中物体计数",
+  "task": "视频场景中物体计数",
+  "what": "PlaceTally在测试时构建场景图，每个视频片段根据最佳早期匹配加入已有场景或创建新场景，无需预先知道物体类别",
+  "claim": "作者认为计数的关键不是识别物体本身，而是记住相机曾访问过的位置，因为物体在不同访问间极少变动",
+  "prior": "现有方法要么一次性读取整个视频导致低估，要么分段读取后累加导致重复计数；Cambrian-S在分段时因重复计数预测平均为真值8.6倍",
+  "gap": "前人方法因需预先知道物体或类别，无法处理动态场景返回问题；分段计数依赖物体共享判断，而物体共享需先识别，形成循环依赖",
+  "kind": "新方法",
+  "hook": "计数不靠看物，靠记地",
   "how": [
    {
-    "h": "初始化",
-    "d": "初始化地方图，每个视频片段对应一个地方节点"
+    "h": "构建场景图",
+    "d": "视频帧流逐帧输入，每帧根据其与历史帧的最佳匹配决定归属场景，匹配强则加入已有场景，否则创建新场景"
    },
    {
-    "h": "匹配",
-    "d": "将当前片段与地方图中已有的地方节点匹配，如果匹配成功则更新地方图，否则创建新地方节点"
+    "h": "记忆更新",
+    "d": "每个场景记录其出现的帧集合，仅当新帧与已有场景匹配强度超过阈值tau时才更新场景状态"
    },
    {
-    "h": "计数",
-    "d": "计数时，只考虑当前片段与地方图中已有的地方节点之间的共享对象，不考虑片段间的共享对象"
+    "h": "计数计算",
+    "d": "最终计数为每个场景的独立计数之和，每个场景仅被计数一次，避免重复计数"
    }
   ],
   "proof": [
    {
     "h": "RevisitCount",
-    "d": "在真实房间重录制的基准上，PlaceTally在测试房间和未测试房间的平均相对准确率为62.5%和61.2%，而相同模型的整段视频读取方法为51.2%和44.3%"
+    "d": "在测试房间上达到62.5%的相对准确率，优于全视频读取的51.2%，说明分段计数更稳定"
+   },
+   {
+    "h": "RevisitCount",
+    "d": "在未见过的房间上达到61.2%的相对准确率，优于全视频读取的44.3%，表明模型对新场景具有泛化能力"
+   },
+   {
+    "h": "RevisitCount",
+    "d": "当房间返回频率变化时，性能保持稳定，而固定修正方法从38.5%提升至61.4%，说明动态场景适应性更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Object counting estimates how many instances of a category appear in an image; in video, it must also decide which observations show the same object. This decision is hardest when the camera returns to a place it has already seen, as an assistant or a robot does, because every return shows the same objects again. The question also comes later, so the memory has to be constructed before it knows what will be counted.",

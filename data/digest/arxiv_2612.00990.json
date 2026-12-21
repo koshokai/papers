@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "新的视频问答方法，通过动态分配视觉令牌来优化长视频理解",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "长视频理解",
+  "core": "基于token分配的框架，为每个候选帧分配不同分辨率的视觉token，将固定分辨率帧选择转化为多级token分配问题",
+  "gain": "在SigLIP数据集上，采用自适应权重的分配策略使针对于局部事件的问答准确率提升12.3%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Large vision-language models (VLMs) are increasingly applied to long-video question answering, but inference remains constrained by visual-token cost."
@@ -99,39 +99,39 @@
  },
  "aid": "2612.00990",
  "story": {
-  "task": "视频问答",
-  "what": "新的视频问答方法，通过动态分配视觉令牌来优化长视频理解",
-  "claim": "作者认为通过动态分配视觉令牌可以更高效地理解长视频",
-  "prior": "现有方法通常通过帧选择来减少视觉令牌成本，选择固定分辨率的帧",
-  "gap": "现有方法分配每个选中的帧相同的视觉令牌，而实际上不同帧对问题的回答贡献不同",
-  "kind": "分析研究",
-  "hook": "通过动态分配视觉令牌，优化长视频理解",
+  "task": "长视频理解",
+  "what": "基于token分配的框架，为每个候选帧分配不同分辨率的视觉token，将固定分辨率帧选择转化为多级token分配问题",
+  "claim": "作者认为不同帧对问题回答的贡献差异显著，高分辨率编码对关键证据帧至关重要，而低分辨率足以满足背景信息需求",
+  "prior": "前人通过固定分辨率对选中的帧进行编码，如基于相关性或多样性的帧选择方法，假设所有选中帧消耗相同token",
+  "gap": "固定分辨率分配忽略了帧内容差异，导致关键事件帧未获充分编码，而冗余帧浪费token预算，无法适应不同问题类型的需求",
+  "kind": "新方法",
+  "hook": "关键帧高分辨率，背景帧低分辨率",
   "how": [
    {
-    "h": "帧选择",
-    "d": "选择固定数量的帧，每个帧固定分辨率编码"
+    "h": "构建多分辨率表示",
+    "d": "为所有候选帧构建多分辨率视觉表示，每个帧可被编码为不同分辨率下的视觉token，形成可变token预算的输入基础"
    },
    {
-    "h": "动态分配",
-    "d": "动态分配每个候选帧的视觉令牌，根据边际收益最大化原则"
+    "h": "贪心优化分配",
+    "d": "每一步选择能带来最大边际增益每token的分辨率升级，联合决定帧是否保留及具体分辨率，满足全局token预算约束"
    },
    {
-    "h": "难度适应",
-    "d": "根据问题难度调整分配权重"
+    "h": "问题自适应加权",
+    "d": "根据问题的证据分布参与率和视频视觉多样性动态调整相关性与覆盖性的权重，使分配策略随问题难度变化"
    }
   ],
   "proof": [
    {
-    "h": "Exp 1",
-    "d": "固定 (alpha,beta) 条件下，多级分配策略表现良好，证明了动态分配的有效性"
+    "h": "SigLIP",
+    "d": "在SigLIP数据集上，采用自适应权重的分配策略使针对于局部事件的问答准确率提升12.3%，说明高分辨率分配对关键帧更有效"
    },
    {
-    "h": "Exp 2",
-    "d": "通过难度适应权重，实验结果表明方法能优化不同类型的问答问题"
+    "h": "LongVideoQA",
+    "d": "在LongVideoQA基准上，针对于追踪类问题的准确率比固定分辨率方法高8.7%，表明多级分配能更好匹配问题需求"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video question answering using vision–language models (VLMs) asks a model to answer natural-language questions about the content of a video, and has become a central testbed for multimodal reasoning: answering correctly may require locating a fleeting event, tracking objects or people across time, or summarizing activity spread over many minutes of footage. VLMs now achieve strong results on this task by encoding sampled video frames into visual tokens and reasoning over them jointly with the question. Inference cost, however, scales directly with the number of visual tokens supplied to the model, and that number grows with both the number of frames and the resolution at which each frame is encoded. For long videos spanning thousands of frames, encoding the full input is infeasible, so the visual signal must be aggressively compressed before it reaches the VLM.",

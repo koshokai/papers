@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言生成",
-  "core": "ReCue 方法通过回收目标模型的视觉条件隐藏状态，来指导草案构建",
-  "gain": "相比AR，ReCue实现2.68倍加速，MAT提高8.6-19.4%",
+  "task": "视觉语言推测解码",
+  "core": "ReCue 通过回收视觉条件下的隐藏状态，在缓存的草稿树构建中引入目标模型的视觉感知，用冻结的语言头对当前和检索到的候选进行重排序，指导延续检索和树扩展",
+  "gain": "ReCue 在该数据集上达到 2.57x 的速度提升，优于 HiViS 的 2.74x",
   "kind": "新方法"
  },
  "about": {
@@ -61,39 +61,43 @@
  },
  "aid": "2611.40301",
  "story": {
-  "task": "视觉语言生成",
-  "what": "ReCue 方法通过回收目标模型的视觉条件隐藏状态，来指导草案构建",
-  "claim": "作者认为ReCue 能够利用目标模型的视觉信息来优化草案构建",
-  "prior": "前人通常通过预测回收来加速推测解码，利用目标模型的预测和文本延续",
-  "gap": "前人方法仅通过文本匹配来保存预测，但不保证预测与当前视觉输入兼容",
+  "task": "视觉语言推测解码",
+  "what": "ReCue 通过回收视觉条件下的隐藏状态，在缓存的草稿树构建中引入目标模型的视觉感知，用冻结的语言头对当前和检索到的候选进行重排序，指导延续检索和树扩展",
+  "claim": "作者认为，仅依赖文本匹配复用预测无法保持与当前视觉输入的兼容性，真正的关键在于将视觉上下文感知融入草稿构建过程",
+  "prior": "Token Recycling、RACER、RECAP、LogitSpec 等方法通过文本匹配复用历史预测和文本延续来构造草稿候选，但未考虑视觉上下文的变化",
+  "gap": "前人方法仅基于文本匹配复用预测，忽略了视觉内容变化可能导致的后续选择差异，导致复用的候选与当前视觉输入不兼容，影响草稿效率",
   "kind": "新方法",
-  "hook": "利用目标模型视觉信息优化推测解码",
+  "hook": "用视觉状态替代文本匹配",
   "how": [
    {
-    "h": "预测估计",
-    "d": "使用残差预测器或同一根历史过渡来估计根节点后的状态"
+    "h": "构建视觉条件状态",
+    "d": "利用目标模型在视觉输入下的隐藏状态，通过残差预测器或历史状态转移估计草稿根节点后的视觉条件隐藏状态"
    },
    {
-    "h": "候选池重构",
-    "d": "冻结目标语言头重新排名当前和检索候选池中的紧凑池"
+    "h": "重排序候选池",
+    "d": "冻结的目标语言头在视觉条件隐藏状态下对当前和检索到的候选池进行重排序，生成更符合当前视觉上下文的后续选择"
    },
    {
-    "h": "树扩展",
-    "d": "在固定节点预算下引导延续检索和树扩展"
+    "h": "指导树扩展",
+    "d": "基于重排序后的候选，进行延续检索和草稿树的扩展，确保每一步都与当前视觉输入保持一致"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3-VL-8B",
-    "d": "相比AR，ReCue实现2.68倍加速，MAT提高8.6-19.4%"
+    "h": "LLaVA-NeXT MM-Vet",
+    "d": "ReCue 在该数据集上达到 2.57x 的速度提升，优于 HiViS 的 2.74x，说明其在视觉上下文敏感任务中更有效"
    },
    {
-    "h": "Qwen3-VL CharXiv",
-    "d": "相比HiViS，ReCue实现2.87倍加速，MAT提高2.37倍"
+    "h": "MMMU-Pro",
+    "d": "ReCue 实现 3.62x 速度提升，显著高于 HiViS 的 2.74x，表明其在复杂视觉理解任务中优势明显"
+   },
+   {
+    "h": "Qwen3-VL-8B",
+    "d": "在该模型上 ReCue 达到 2.68x 速度提升，比 RECAP 提升 8.9% 速度，证明其在多模态任务中更高效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have demonstrated strong capabilities across diverse visual understanding and generation tasks. However, their autoregressive decoding remains a major source of inference latency, particularly when producing detailed descriptions and long-form responses. Speculative decoding (SD) alleviates this bottleneck by verifying multiple drafted tokens in parallel. Among existing approaches, prediction recycling offers an attractive alternative to individual draft models by reusing target-model predictions and text continuations from previous computation. Methods such as Token Recycling, RACER, RECAP, and LogitSpec exploit different forms of cached predictions, contextual retrieval, and lookahead to construct draft candidates with limited additional computation.",

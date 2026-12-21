@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "工业异常问答",
-  "core": "AnoPrune，一种无需训练的视觉输入修剪方法",
-  "gain": "在MMAD基准上，AnoPrune仅保留13.4%的视觉特征，比原始输入快1.64倍，且性能优于原始输入和证据增强系统",
+  "core": "AnoPrune通过判断查询图像token与正常特征记忆的偏离程度，移除仅属于正常部分的视觉token，将视觉token从数千减少至13.4%",
+  "gain": "在MMAD数据集上，AnoPrune将视觉token压缩至13.4%，端到端速度提升1.64倍",
   "kind": "新方法"
  },
  "about": {
@@ -84,38 +84,42 @@
  "aid": "2612.05432",
  "story": {
   "task": "工业异常问答",
-  "what": "AnoPrune，一种无需训练的视觉输入修剪方法",
-  "claim": "作者认为缺陷被定义为偏离正常外观的程度，而非其突出程度",
-  "prior": "现有方法要么在模型上微调以适应特定异常数据，要么在冻结模型上添加由专家检测器生成的证据",
-  "gap": "现有方法要么需要昂贵的重新训练，要么需要额外的证据来扩展输入，而AnoPrune则通过修剪正常部分来减少输入",
+  "what": "AnoPrune通过判断查询图像token与正常特征记忆的偏离程度，移除仅属于正常部分的视觉token，将视觉token从数千减少至13.4%",
+  "claim": "作者认为缺陷的本质不是视觉上突出，而是与正常外观的偏离程度，因此应基于正常记忆进行筛选",
+  "prior": "前人方法要么通过微调MLLM在合成缺陷数据上训练，要么在推理时添加专家检测生成的异常区域证据，延长输入长度",
+  "gap": "现有方法要么依赖昂贵的重新训练，要么因输入过长导致延迟高，且无法有效保留细微缺陷；传统压缩方法仅依据输入本身判断，易误删小缺陷",
   "kind": "新方法",
-  "hook": "通过修剪正常部分，AnoPrune减少输入并保持关键查询特征",
+  "hook": "缺陷不在突出，而在偏离正常",
   "how": [
    {
-    "h": "构建记忆",
-    "d": "训练一个记忆模型来存储正常特征的表示"
+    "h": "构建正常记忆",
+    "d": "从正常图像中提取视觉特征，构建一个离线的正常特征记忆库，用于后续与查询图像的对比"
    },
    {
-    "h": "选择特征",
-    "d": "根据特征与记忆中正常特征的偏差来选择查询特征"
+    "h": "定义偏离度",
+    "d": "计算查询图像中每个token的特征与正常记忆之间的距离，用该距离衡量其偏离程度"
    },
    {
-    "h": "修剪输入",
-    "d": "仅保留那些与记忆中正常特征偏差最大的查询特征"
+    "h": "选择保留token",
+    "d": "保留偏离度最大的token，即最可能包含缺陷的区域，其余token被移除"
    }
   ],
   "proof": [
    {
     "h": "MMAD",
-    "d": "在MMAD基准上，AnoPrune仅保留13.4%的视觉特征，比原始输入快1.64倍，且性能优于原始输入和证据增强系统"
+    "d": "在MMAD数据集上，AnoPrune将视觉token压缩至13.4%，端到端速度提升1.64倍，准确率从66.41提升至68.93，且优于完整输入和添加证据的系统"
    },
    {
-    "h": "Qwen2.5-VL-7B",
-    "d": "在Qwen2.5-VL-7B上，AnoPrune保留13.4%的视觉特征，比原始输入快1.64倍，且性能优于原始输入和证据增强系统"
+    "h": "对比无空间线索",
+    "d": "在不使用空间线索的情况下，仅通过token选择仍优于完整输入，说明选择规则本身有效"
+   },
+   {
+    "h": "固定token数量",
+    "d": "在保持相同token数量和参考剪枝的前提下，移除非缺陷token仅导致准确率下降0.09，而移除全部非缺陷token则下降13.96，说明选择规则关键"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Industrial anomaly detection traditionally produces an anomaly score or map per image, but inspectors also need the type, location, and effect of a defect. Multimodal large language models (MLLMs) can describe them in natural language, enabling industrial anomaly question answering (QA). Since a general-purpose MLLM has no prior knowledge of each product, the MMAD benchmark pairs each query image with a normal reference image. Deployment adds two constraints. First, per-product retraining is costly because inspection can span hundreds of frequently changing products, and data privacy can make it infeasible. Second, inspection requires low latency, yet the query and reference images produce thousands of visual tokens that dominate the prompt.",

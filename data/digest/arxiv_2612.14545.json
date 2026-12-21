@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉理解",
-  "core": "新的视觉压缩方法，用于视频理解的大语言模型",
-  "gain": "在10%预算下，与最先进的方法相比，分数提高0.5-1.8分，但需要通过19个LLM层处理所有视觉token",
-  "kind": "分析研究"
+  "task": "视频大语言模型视觉token压缩",
+  "core": "FraCT通过帧级相关性评分指导token选择，将未选中的token合并到相似的选中token中，实现高效且信息保留的压缩",
+  "gain": "在1%预算下，FraCT比现有方法平均高1.0个百分点，且在5%、2.5%预算下均优于FlexSelect等方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we show that frames are better suited for relevance scoring, while tokens are better suited for selection."
@@ -61,35 +61,39 @@
  },
  "aid": "2612.14545",
  "story": {
-  "task": "视觉理解",
-  "what": "新的视觉压缩方法，用于视频理解的大语言模型",
-  "claim": "作者认为，帧更适合用于相关性评分，而token更适合用于选择",
-  "prior": "现有方法通常在token级别或帧级别操作，以确定相关性或选择token",
-  "gap": "帧级评分提供了更可靠的关联性估计，但选择整个帧太粗略，无法保留回答问题所需的信息",
-  "kind": "分析研究",
-  "hook": "帧评分优于token选择，实现最佳压缩精度",
+  "task": "视频大语言模型视觉token压缩",
+  "what": "FraCT通过帧级相关性评分指导token选择，将未选中的token合并到相似的选中token中，实现高效且信息保留的压缩",
+  "claim": "作者认为帧级相关性评分更可靠，而token级选择更精细，二者应分离以提升压缩效果",
+  "prior": "现有方法在token级或帧级上同时进行相关性评分与选择，如FlexSelect在token级评分后选择，BOLT在帧级分配预算后保留帧",
+  "gap": "前人将评分与选择统一在同级粒度，导致帧级评分虽可靠但选择过粗，token级评分虽精细却无法准确识别相关token",
+  "kind": "新方法",
+  "hook": "评分用帧，选择用token",
   "how": [
    {
-    "h": "帧评分",
-    "d": "通过相关性评分帧，使用分数权重token选择"
+    "h": "评分帧",
+    "d": "根据问题与帧的相似性计算每个帧的相关性分数，使用对比视觉语言编码器提取特征进行匹配"
    },
    {
-    "h": "token选择",
-    "d": "使用帧评分权重选择token，合并未选token"
+    "h": "加权选址",
+    "d": "以帧相关性为权重，构建跨帧设施选址目标，用于在视频中选择最具代表性的token"
+   },
+   {
+    "h": "合并未选token",
+    "d": "将未被选中的token依据与选中token的相似度合并到最相近的选中token中，保留额外信息"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-OneVision",
-    "d": "在10%预算下，与最先进的方法相比，分数提高0.5-1.8分，但需要通过19个LLM层处理所有视觉token，计算成本增加3-4倍"
+    "h": "LLaVA-OneVision-7B",
+    "d": "在1%预算下，FraCT比现有方法平均高1.0个百分点，且在5%、2.5%预算下均优于FlexSelect等方法，说明分离评分与选择有效"
    },
    {
     "h": "LLaVA-Video",
-    "d": "在10%预算下，与最好的比较方法相比，分数提高1.2分；在较低预算下，分数提高1.5-2.6分"
+    "d": "在10%预算下比FastVID和FlashVID提升1.2点，在5%以下预算提升1.5至2.6点，证明在低预算下性能优势显著"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (LLMs) process videos as thousands of visual tokens, incurring substantial computational costs. Training-free visual token compression reduces these costs without retraining LLMs, and it need not rely on the LLM’s internal information. Existing works either preserve general video content through question-agnostic token merging, clustering, or selection, or prioritize question-relevant information through question-aware compression. Intuitively, the latter should perform better under tight token budgets, where retaining only information relevant to the question becomes increasingly important. Contrary to this expectation, our evaluation on LLaVA-OneVision in Fig. 1 shows that existing question-aware compressors operating before the LLM generally underperform question-agnostic methods at evaluated token budgets of 10% or lower.",

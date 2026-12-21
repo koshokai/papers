@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动作分块",
-  "core": "新的方法KPE-AC来指导适应性动作分块",
-  "gain": "平均成功率为49.62%，比AAC和AutoHorizon分别高出7.41%和3.72%",
+  "task": "动作分块执行优化",
+  "core": "KPE-AC通过测量动作生成中速度偏离程度，构建修正动能能量，用于动态决定执行时长；并结合跨块一致性调整执行范围，不增加采样或训练",
+  "gain": "在模拟任务中，KPE-AC的平均成功率达到49.62%，优于AAC（42.21%）和AutoHorizon（45.90%",
   "kind": "新方法"
  },
  "about": {
@@ -62,35 +62,43 @@
  },
  "aid": "2612.10401",
  "story": {
-  "task": "动作分块",
-  "what": "新的方法KPE-AC来指导适应性动作分块",
-  "claim": "作者认为KPE-AC能有效调整执行时间，提高动作预测的准确性",
-  "prior": "近期方法如AutoHorizon和Adaptive Action Chunking通过调整固定执行时间来改善性能",
-  "gap": "现有方法通过固定执行时间来决定执行多少动作，但没有考虑不确定性",
+  "task": "动作分块执行优化",
+  "what": "KPE-AC通过测量动作生成中速度偏离程度，构建修正动能能量，用于动态决定执行时长；并结合跨块一致性调整执行范围，不增加采样或训练",
+  "claim": "作者认为动作执行时长的最优选择应源于动作序列内部的动态不确定性，而非固定或基于熵的简单估计",
+  "prior": "前人采用固定执行时长（如h=30）或基于动作熵的自注意力估计（如AutoHorizon）来选择执行边界",
+  "gap": "固定时长无法适应任务动态变化，熵估计难以准确反映未来动作的可靠性，导致控制精度与响应速度失衡",
   "kind": "新方法",
-  "hook": "通过修正动能和跨块一致性，KPE-AC能适应性调整执行时间",
+  "hook": "用动作动能判断执行时长",
   "how": [
    {
-    "h": "修正动能",
-    "d": "测量生成动作序列中的偏差，作为相对不确定性信号"
+    "h": "计算修正KPE",
+    "d": "在流式VLA模型生成动作序列时，测量每一步动作预测与恒定速度运输的偏差，得到修正动能能量，反映动作序列的动态不确定性"
    },
    {
-    "h": "跨块一致性",
-    "d": "比较不同时间步的动作预测，以调整执行时间"
+    "h": "分析KPE变化",
+    "d": "观察修正KPE随时间变化的趋势，高波动表明动作预测不稳定，需缩短执行时长以及时响应环境变化"
+   },
+   {
+    "h": "引入跨块一致性",
+    "d": "比较当前与前一动作块对相同未来时间步的预测，若一致则延长执行，否则缩短执行以保持动作连续性"
    }
   ],
   "proof": [
    {
-    "h": "KPE-AC",
-    "d": "平均成功率为49.62%，比AAC和AutoHorizon分别高出7.41%和3.72%"
+    "h": "模拟环境",
+    "d": "在模拟任务中，KPE-AC的平均成功率达到49.62%，优于AAC（42.21%）和AutoHorizon（45.90%），且比固定时长h=30（48.68%）高出1.0个百分点"
    },
    {
-    "h": "KPE-AC",
-    "d": "在所有12种基础模型组合中，平均成功率最高"
+    "h": "真实世界操作",
+    "d": "在真实机器人操作中，KPE-AC显著提升任务成功率，且在更少动作块生成下实现更高成功率，说明其对动态环境更鲁棒"
+   },
+   {
+    "h": "多模型组合",
+    "d": "在十二种不同VLA骨干模型组合中，KPE-AC均取得最高平均成功率，证明其通用性与有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Building on advances in vision-language models (VLMs), vision-language-action (VLA) models bring visual-language understanding into robot control and show strong performance across a range of manipulation tasks (Brohan et al., 2023; Kim et al., 2024; Octo Model Team et al., 2024; Black et al., 2024; Black et al., 2025a). Recent VLAs leverage action chunking: the policy predicts a sequence of future actions and executes multiple actions before replanning. This reduces policy queries and helps produce smooth, temporally consistent motion. Action chunking thus involves both predicting a sequence and deciding how much of it to execute. The execution horizon determines how long the robot follows its current plan before incorporating new observations. However, many VLA policies execute a fixed number of actions before querying the policy again (Octo Model Team et al., 2024; Black et al., 2024; Black et al., 2025a; NVIDIA et al., 2025; Kim et al., 2025; Shukor et al., 2025).",

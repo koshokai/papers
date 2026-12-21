@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态语言模型训练后改进",
-  "core": "MM-DataLoop组织数据干预操作，形成五类操作家族，通过观察-诊断-计划-执行-验证-反思循环连接这些操作",
-  "gain": "五基准平均达到63.04，比零样本基线高5.32点；R29、R32和R33形成0.09点内的紧邻集群",
-  "kind": "分析研究"
+  "task": "MLLM post-training数据",
+  "core": "MM-DataLoop将数据操作划分为五类家族，通过观察-诊断-计划-执行-验证-反思的循环，将模型评估结果与历史经验融合，实现训练数据配方的递归优化",
+  "gain": "五项基准的平均得分在R33达到63.04，较零样本基线提升5.32点，说明数据迭代显著提升了模型性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study its data side in multimodal language model (MLLM) post-training, where heterogeneous operations and cross-round evidence must be coordinated."
@@ -66,43 +66,47 @@
  "limits": [],
  "aid": "2611.29254",
  "story": {
-  "task": "多模态语言模型训练后改进",
-  "what": "MM-DataLoop组织数据干预操作，形成五类操作家族，通过观察-诊断-计划-执行-验证-反思循环连接这些操作",
-  "claim": "作者认为MM-DataLoop为多模态语言模型训练后改进提供了一套可追溯的工作流程",
-  "prior": "前人通常通过反复评估和修订来改进模型，但在多模态语言模型训练后，还需要协调异构数据操作和跨轮次证据",
-  "gap": "前人通常在训练数据上进行改进，但如何协调异构数据操作和跨轮次证据的决策尚未得到充分研究",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "MLLM post-training数据",
+  "what": "MM-DataLoop将数据操作划分为五类家族，通过观察-诊断-计划-执行-验证-反思的循环，将模型评估结果与历史经验融合，实现训练数据配方的递归优化",
+  "claim": "作者认为数据操作的异构性与跨轮次证据传递才是递归自提升中数据侧的核心瓶颈，而非模型更新本身",
+  "prior": "前人研究聚焦于模型更新或自主实验设计，如CurateEvo通过失败轨迹演化数据筛选代码，MMPostTrainBench进行独立评估，但未系统协调数据操作流程与跨轮证据",
+  "gap": "前人缺乏对数据操作流程的系统性组织，无法将评估结果持续传递至后续数据生成环节，导致数据迭代缺乏可追溯性和一致性",
+  "kind": "新方法",
+  "hook": "数据操作的闭环比模型更新更重要",
   "how": [
    {
-    "h": "观察",
-    "d": "收集并记录候选轮次的基准反馈和先前的观察结果"
+    "h": "Observe",
+    "d": "在每一轮训练中收集多基准的评估结果，记录模型在不同任务上的表现，作为后续决策的输入依据"
    },
    {
-    "h": "诊断",
-    "d": "分析数据操作的异构性和跨轮次证据的传递问题"
+    "h": "Diagnose",
+    "d": "基于观察到的性能差异，分析数据操作中各环节（如获取、合成、去噪）的贡献，识别性能瓶颈所在"
    },
    {
-    "h": "计划",
-    "d": "基于观察和诊断结果制定后续操作计划"
+    "h": "Plan",
+    "d": "根据诊断结果，为下一轮数据配方设计具体干预策略，包括数据获取方式、合成路径、去噪方法和混合组成方案"
    },
    {
-    "h": "执行",
-    "d": "实施计划中的操作，如数据获取、合成、去噪和混合组合"
+    "h": "Execute",
+    "d": "执行计划中的数据操作，生成新的训练数据集，涵盖获取、合成、去噪和混合组成等五类操作家族的干预"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-0.8B",
-    "d": "五基准平均达到63.04，比零样本基线高5.32点；R29、R32和R33形成0.09点内的紧邻集群"
+    "h": "Five-benchmark",
+    "d": "五项基准的平均得分在R33达到63.04，较零样本基线提升5.32点，说明数据迭代显著提升了模型性能"
    },
    {
-    "h": "随机臂",
-    "d": "随机臂的平均值更高且分散度更低"
+    "h": "R29-R33",
+    "d": "R29、R32、R33在性能上相差仅0.09点，形成紧密的性能集群，表明数据配方的微调具有高度稳定性"
+   },
+   {
+    "h": "Guided search",
+    "d": "在八次对比中，引导搜索在六次中达到预设目标，且识别出最优候选，而随机搜索平均得分更高但波动更大，说明有目标的干预更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recursive self-improvement (RSI) relies on repeated evaluation and revision. In MLLM post-training, this process can also operate on the training data: benchmark outcomes inform subsequent acquisition, synthesis, denoising, and recipe composition. While much work focuses on model updates or autonomous experiment design, coordinating heterogeneous data operations and carrying evidence from one recipe to the next remains central to the data side of the loop. We study MM-DataLoop as a workflow for doing so with benchmark feedback and recorded experience.",

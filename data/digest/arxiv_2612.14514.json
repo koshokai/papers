@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "叙事视频生成",
-  "core": "DipMem 方法为 AR 视频生成模型添加了记忆机制，支持长时尺度的叙事",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "文本引导的多镜头叙事视频生成",
+  "core": "DipMem将每个镜头存储为包含一个完整帧的空间参考和少量多样化的token，通过文本引导检索选择相关镜头记忆，实现对历史镜头的高效访问",
+  "gain": "在ST-Bench上，DipMem在美学质量、提示遵循性和镜头剪辑准确性上优于Self Forcing和LongLive",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose DipMem, a training-free method that adds such a memory to existing AR video models."
@@ -106,35 +106,39 @@
  },
  "aid": "2612.14514",
  "story": {
-  "task": "叙事视频生成",
-  "what": "DipMem 方法为 AR 视频生成模型添加了记忆机制，支持长时尺度的叙事",
-  "claim": "作者认为 AR 视频生成模型需要一种记忆机制来处理长时叙事",
-  "prior": "现有方法依赖于双向注意力，生成所有帧的同时固定帧数",
-  "gap": "现有方法无法在长时叙事中保持记忆，且记忆机制会随着视频长度增长而扩展",
-  "kind": "分析研究",
-  "hook": "通过文本引导检索，DipMem 支持小时尺度的叙事",
+  "task": "文本引导的多镜头叙事视频生成",
+  "what": "DipMem将每个镜头存储为包含一个完整帧的空间参考和少量多样化的token，通过文本引导检索选择相关镜头记忆，实现对历史镜头的高效访问",
+  "claim": "作者认为叙事中对先前场景的返回本质上是语义相关的，而非需要完整历史记忆的冗余存储",
+  "prior": "前人使用双向注意力机制或联合生成模型，所有帧共同去噪，导致镜头数量和长度固定，无法支持长叙事中的返回场景",
+  "gap": "现有方法在生成长叙事时无法有效复现先前镜头中的主体，因为全历史KV记忆冗余增长且难以检索，导致返回场景不一致",
+  "kind": "新方法",
+  "hook": "用文本检索替代全历史记忆",
   "how": [
    {
-    "h": "存储",
-    "d": "每个镜头作为紧凑的镜头记忆：一个镜头接收器，保持一帧作为空间参考，以及一些多样化的标记，覆盖镜头的变化"
+    "h": "构建镜头记忆",
+    "d": "每个镜头被编码为一个镜头记忆，包含一个完整帧作为空间参考，以及由DPC选择的少量多样化的token，表示镜头内容的变化"
    },
    {
-    "h": "检索",
-    "d": "通过文本引导检索，大型语言模型（LLM）选择与当前提示相关的先前镜头，并仅读取它们的镜头记忆"
+    "h": "文本引导检索",
+    "d": "每次新提示输入时，通过大语言模型判断哪些历史镜头与当前提示语义相关，并检索对应的镜头记忆"
    },
    {
-    "h": "读取",
-    "d": "每个镜头记忆有固定大小，因此随着镜头数量增长而扩展，支持小时尺度的叙事"
+    "h": "记忆读取与生成",
+    "d": "模型仅读取被检索到的镜头记忆中的关键信息，用于指导当前镜头的生成，避免冗余历史帧的参与"
    }
   ],
   "proof": [
    {
     "h": "ST-Bench",
-    "d": "DipMem 在所有八个指标上超过 ShotStream，且在所有三个返回镜头指标上优于其他方法"
+    "d": "在ST-Bench上，DipMem在美学质量、提示遵循性和镜头剪辑准确性上优于Self Forcing和LongLive 2.0原生模型，尤其在返回主体的一致性上表现突出"
+   },
+   {
+    "h": "VBench",
+    "d": "在30秒单提示视频中，DipMem在Self Forcing模型上将主体和背景一致性分别提升至97.60和96.83，显著优于原生模型"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Most video content is made of shots joined by cuts, and a story moves forward by switching between characters and places, often returning to ones shown before. The length of each shot varies widely and is often decided only after the previous shot has been seen. Most multi-shot generators, however, rely on bidirectional attention, in which every frame attends to every other frame, so all frames are denoised together and their number is fixed before sampling. Joint models generate all shots in one sequence: the number and duration of shots are set in advance, and the total length is bounded by the context seen in training, about a minute in recent models. Shot-by-shot models generate each shot as a separate clip conditioned on frames of earlier shots, which removes the limit on the number of shots but fixes the length of each shot to the clip length of the base model. In both cases, the length of a shot is decided before it is generated, and none of its frames can be shown until it is fully denoised.",

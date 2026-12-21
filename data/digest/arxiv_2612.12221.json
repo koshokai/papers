@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "Time Flies 保留视频中的时间信息",
-  "gain": "在1.5-5%的令牌保留率下，我们的压缩器在时间基准上达到了最先进的结果，比第二好的方法高出9.2分",
-  "kind": "分析研究"
+  "task": "视频LLM时序信息压缩",
+  "core": "Time Flies 将视频帧特征压缩为潜空间表示，通过自监督重建恢复完整视觉特征，分解为共享语义的时不变token和帧间差异的时变token",
+  "gain": "在1.5%-5% token保留下，优于第二佳方法最多9.2点，保留超过96%的全模型时序准确率",
+  "kind": "新方法"
  },
  "about": {
   "en": "Video large language models (Video-LLMs) excel at video understanding, yet processing dense visual-token sequences remains a major computational bottleneck, motivating compression methods that balance efficiency and accuracy."
@@ -70,35 +70,43 @@
  },
  "aid": "2612.12221",
  "story": {
-  "task": "视频理解",
-  "what": "Time Flies 保留视频中的时间信息",
-  "claim": "作者认为，现有的视频压缩方法在极端压缩预算下会丢失关键的时间信息",
-  "prior": "前人通常通过移除冗余的视觉编码输出来减少视觉令牌",
-  "gap": "在极端压缩预算下，精细的时间理解会显著下降，而现有的方法无法保留这些信息",
-  "kind": "分析研究",
-  "hook": "用轻量级压缩器保留视频中的时间信息",
+  "task": "视频LLM时序信息压缩",
+  "what": "Time Flies 将视频帧特征压缩为潜空间表示，通过自监督重建恢复完整视觉特征，分解为共享语义的时不变token和帧间差异的时变token",
+  "claim": "作者认为视频帧间细微变化所携带的时序信息在极端压缩下被丢失，而这种信息本质上是通过帧间残差而非共享表示来保留的",
+  "prior": "前人采用训练-free方法如VisionZip、FastVID、HoliTom和EarlyTom，通过合并或删除帧间差异来减少视觉token，但这些方法在极端压缩下导致时序理解能力显著下降",
+  "gap": "现有方法在极端压缩下因合并帧间差异而丢失了关键的时序细节，导致对事件顺序和属性变化的识别能力急剧退化，未能有效保留帧间动态变化",
+  "kind": "新方法",
+  "hook": "时变残差才是时序关键",
   "how": [
    {
-    "h": "重建",
-    "d": "将视频中的帧特征映射到一个紧凑的潜在令牌集，通过训练仅6小时的轻量级39M参数压缩器来实现"
+    "h": "输入编码",
+    "d": "输入T帧视频，冻结视觉编码器生成每帧P个视觉token，形成T×P的特征矩阵X"
    },
    {
-    "h": "因子化",
-    "d": "将潜在空间因子化为时间不变（TIV）令牌和时间变化（TV）令牌，前者捕捉视频中的语义内容，后者保留帧特定的时间残差"
+    "h": "潜空间重建",
+    "d": "训练一个轻量级39M参数压缩器，通过自监督方式重建完整视觉特征集，学习紧凑的潜空间表示"
+   },
+   {
+    "h": "空间分解",
+    "d": "将潜空间分解为时不变（TIV）token，编码跨帧共享语义内容；时变（TV）token保留每帧与前帧的差异，体现动态变化"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-OneVision-7B",
-    "d": "在1.5-5%的令牌保留率下，我们的压缩器在时间基准上达到了最先进的结果，比第二好的方法高出9.2分，并保留了超过96%的全模型的时间准确性，同时在一般基准上保持竞争力"
+    "h": "LLaVA-OV-7B",
+    "d": "在1.5%-5% token保留下，优于第二佳方法最多9.2点，保留超过96%的全模型时序准确率"
+   },
+   {
+    "h": "LLaVA-Video-7B",
+    "d": "在极端压缩下仍保持与全模型相当的时序理解能力，且在通用任务上表现竞争性"
    },
    {
     "h": "A100 GPU",
-    "d": "在A100 GPU上，我们的压缩器将时间到第一个令牌的速度提高了2.4倍，并将预填充FLOPs减少了2.5%"
+    "d": "时间到第一token提速达2.4倍，prefill FLOPs降至2.5%，显著提升推理效率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (Video-LLMs) have made remarkable progress in video understanding and are increasingly deployed in applications such as monitoring, sports analysis and step-by-step instruction following, which require reasoning about the order and progression of events, not only recognizing the scene or action. Their cost is driven by visual tokens: 32 frames already produce over 6,000 tokens in LLaVA-OneVision, and prefill cost grows quadratically with sequence length. A growing body of work therefore reduces visual tokens by removing the redundancy in vision-encoder outputs, trading efficiency against accuracy.",

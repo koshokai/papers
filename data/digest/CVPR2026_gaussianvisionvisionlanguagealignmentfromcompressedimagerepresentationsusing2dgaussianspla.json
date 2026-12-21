@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言对齐",
-  "core": "GaussianVision 2D Gaussian Splatting (2DGS)作为视觉表示的新方法",
-  "gain": "在12.8M数据集上，GS编码器在CLIP基准上表现与RGB编码器相当，压缩输入3-23.5倍",
+  "task": "视觉-语言对齐",
+  "core": "GaussianVision 用2D Gaussian Splatting替代RGB图像，将图像表示为一组带颜色的各向异性高斯分布，实现了压缩且空间自适应的视觉表征",
+  "gain": "在1280万图像数据集上训练，GS编码器在38个CLIP基准数据集上达到与RGB模型相当的零样本性能",
   "kind": "新方法"
  },
  "about": {
@@ -62,39 +62,39 @@
  ],
  "aid": "2509.22615",
  "story": {
-  "task": "视觉语言对齐",
-  "what": "GaussianVision 2D Gaussian Splatting (2DGS)作为视觉表示的新方法",
-  "claim": "作者认为2DGS能提供高效且紧凑的视觉表示，能替代传统的RGB图像表示",
-  "prior": "传统方法是使用RGB图像通过网格分割成多个视觉令牌",
-  "gap": "传统方法在传输密集数据和令牌爆炸上存在效率瓶颈",
+  "task": "视觉-语言对齐",
+  "what": "GaussianVision 用2D Gaussian Splatting替代RGB图像，将图像表示为一组带颜色的各向异性高斯分布，实现了压缩且空间自适应的视觉表征",
+  "claim": "作者认为视觉语言对齐的瓶颈并非模型结构，而是输入表示的冗余性和传输成本，结构化、压缩的高斯表示能更高效地承载语义信息",
+  "prior": "前人使用RGB图像经均匀分块后输入视觉Transformer（ViT），通过CLIP进行对比学习对齐，导致token爆炸和高带宽传输开销",
+  "gap": "RGB图像分块导致token数量激增，且传输成本高，限制了边缘设备部署和模型效率；传统方法未考虑输入表示的结构化压缩潜力",
   "kind": "新方法",
-  "hook": "高效紧凑的2DGS能匹配或超越RGB编码器的性能",
+  "hook": "高斯点替代像素，压缩输入却不损失语义",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用结构化初始化方法"
+    "h": "结构初始化",
+    "d": "采用结构化初始化策略，预设高斯分布的初始位置和方向，提升拟合收敛速度，避免随机初始化带来的不稳定性和低效性"
    },
    {
-    "h": "剪枝",
-    "d": "采用亮度感知剪枝减少冗余"
+    "h": "亮度感知剪枝",
+    "d": "根据图像亮度信息动态剪除低贡献区域的高斯点，保留关键结构，减少冗余参数，提升表示效率"
    },
    {
-    "h": "批处理",
-    "d": "利用批处理CUDA核加速"
+    "h": "批处理CUDA核",
+    "d": "设计并实现批处理的CUDA内核，将多个图像的高斯拟合并行计算，显著提升GPU利用率和整体训练吞吐量"
    }
   ],
   "proof": [
    {
     "h": "DataComp",
-    "d": "在12.8M数据集上，GS编码器在CLIP基准上表现与RGB编码器相当，压缩输入3-23.5倍"
+    "d": "在1280万图像数据集上训练，GS编码器在38个CLIP基准数据集上达到与RGB模型相当的零样本性能，输入压缩比达3-23.5倍"
    },
    {
-    "h": "VL模型",
-    "d": "在六种视觉问答基准上，GS编码器表现优于RGB编码器，有时减少令牌数量"
+    "h": "VQA基准",
+    "d": "在六个视觉问答数据集上，集成到LLaVA风格VLM中时，GS编码器表现优于RGB基线，且多数情况下token数量更少"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Expressive yet compact visual representations are central to progress in computer vision and multimodal learning. Recent advances in large multimodal models (LMMs), particularly visual language models (VLMs), have extended the reasoning capabilities of large language models beyond text, enabling impressive capabilities in visual question answering, image captioning, and cross-modal understanding. VLMs leverage a shared embedding space to enable joint reasoning over text, images, and other modalities, as illustrated by Fig. 1c. Central to this paradigm are vision encoders that map raw images into sequences of visual tokens, semantically aligned with textual embeddings. The canonical pipeline starts from (often high-resolution) RGB images, which are patchified using a uniform grid and routinely projected into hundreds or thousands of tokens. These encoders typically adopt a vision transformer (ViT) backbone, trained via contrastive language–image pre-training (CLIP) on large image–caption datasets. While effective, this paradigm suffers from two systemic inefficiencies. (1) Reliance on high-density RGB inputs imposes subtantial data-transfer and energy costs in edge–cloud deployments: even when compressed into formats such as JPEG for transfer, visual data remains bandwidth-intensive and requires costly decoding before processing. (2) Patch-based tokenization causes a severe token explosion: whereas a text prompt may require only a few dozen tokens, vision encoders routinely emit hundreds or thousands per image, many of which are redundant. This redundancy inflates memory and compute costs due to the quadratic scaling of attention, threatening the efficiency and sustainability of large-scale multimodal training and deployment."

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "组织病理图像检测",
-  "core": "SCOUT 方法通过审计网络识别风险区域，仅将这些区域提交给基础模型进行细化，以提高检测准确性",
-  "gain": "SCOUT将失败率从29.2%降低到18.6%，显著减少错误标记的组织",
-  "kind": "分析研究"
+  "task": "组织病理切片组织检测",
+  "core": "SCOUT将廉价检测器生成的切片缩略图送入审计网络，仅对高风险区域发送给冻结的病理基础模型进行修正，通过共识融合生成最终掩膜",
+  "gain": "SCOUT在29.2%的测试组中失败率降至18.6%，远低于重新调参的HEST（29.2%），说明其在真实场景中更可靠",
+  "kind": "新方法"
  },
  "about": {
   "en": "Background and objective: Tissue detection is the first step of almost every whole-slide image analysis, and its errors pass silently downstream."
@@ -102,39 +102,47 @@
  },
  "aid": "2611.24366",
  "story": {
-  "task": "组织病理图像检测",
-  "what": "SCOUT 方法通过审计网络识别风险区域，仅将这些区域提交给基础模型进行细化，以提高检测准确性",
-  "claim": "作者认为组织病理图像检测需要更频繁的修正",
-  "prior": "现有的组织病理图像检测方法主要依赖于阈值分割和预训练模型，这些方法在检测到的组织中可能遗漏部分组织",
-  "gap": "现有的组织病理图像检测方法在检测到的组织中遗漏部分组织，尤其是免疫组化组织",
-  "kind": "分析研究",
-  "hook": "SCOUT：修正组织病理图像检测中的遗漏",
+  "task": "组织病理切片组织检测",
+  "what": "SCOUT将廉价检测器生成的切片缩略图送入审计网络，仅对高风险区域发送给冻结的病理基础模型进行修正，通过共识融合生成最终掩膜",
+  "claim": "作者认为，组织检测的失败主要源于对浅色或稀疏免疫组化组织的遗漏，而仅依赖平均重叠率会掩盖这一问题",
+  "prior": "前人使用阈值法和预训练检测器，依赖平均Dice重叠率评估性能，如HEST等方法在开发数据上调参后仍频繁遗漏IHC组织",
+  "gap": "前人方法在实际使用中因忽略浅色或稀疏组织而频繁出错，且平均重叠率无法反映真实错误率，导致检测结果需大量人工修正",
+  "kind": "新方法",
+  "hook": "漏检IHC组织才是真问题",
   "how": [
    {
-    "h": "审计",
-    "d": "使用审计网络识别风险区域"
+    "h": "初始分割",
+    "d": "使用廉价的阈值检测器对整个切片生成初始掩膜，作为后续修正的输入"
    },
    {
-    "h": "提交",
-    "d": "将审计识别的风险区域提交给基础模型进行细化"
+    "h": "风险审计",
+    "d": "通过审计网络对初始掩膜的每个窗口进行评分，识别出可能包含错误（如漏检IHC组织）的高风险区域"
    },
    {
-    "h": "融合",
-    "d": "通过共识融合限制基础模型预测的虚假阳性组织"
+    "h": "基础模型修正",
+    "d": "将审计网络标记为高风险的窗口送入冻结的病理基础模型进行精细化预测，仅对这些区域进行修正，其余区域保持原检测结果"
+   },
+   {
+    "h": "共识融合与标记",
+    "d": "对多个基础模型预测结果进行共识融合，生成最终掩膜，并为整个切片生成一个需要人工复核的审查标志"
    }
   ],
   "proof": [
    {
-    "h": "DEV-tuned HEST",
-    "d": "SCOUT将失败率从29.2%降低到18.6%，显著减少错误标记的组织"
+    "h": "Tissues with Issues",
+    "d": "SCOUT在29.2%的测试组中失败率降至18.6%，远低于重新调参的HEST（29.2%），说明其在真实场景中更可靠，且失败多由漏检IHC组织引起"
    },
    {
-    "h": "Tissues with Issues",
-    "d": "在公共基准测试中，SCOUT在未调优的HEST基础上，将失败率从29.2%降低到18.6%，显著减少错误标记的组织"
+    "h": "held-out sources",
+    "d": "在未见过的来源上，SCOUT失败率28.0%，低于U-Net的38.3%和重新调参的HEST（29.9%），表明其在新数据源上更稳定"
+   },
+   {
+    "h": "external slides",
+    "d": "在外部切片上，HEST失败9/10，SCOUT仅失败1/10，说明SCOUT在未知数据上显著优于现有方法，能有效识别错误"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Tissue detection is the first step of most computational pathology pipelines. Its errors propagate undetected: omitted biopsy fragments are excluded from downstream analysis, whereas glass, debris, and pen marks introduce irrelevant inputs. High mean overlap with manual masks on H&E has made thresholding methods and pretrained detectors the defaults of widely used toolkits.",

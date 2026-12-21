@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体识别",
-  "core": "LaRRC方法，解决MLLMs在物体识别中的分离能力和阈值问题",
-  "gain": "LaRRC显著提高准确率，从87.00%提高到88.40%",
-  "kind": "分析研究"
+  "task": "same-object",
+  "core": "LaRRC在冻结的MLLM上构建判别读出层并引入基于参考的校准，将模型残差流投影到差值均值方向，并通过查询条件参考归一化得分，实现无训练的准确判断",
+  "gain": "在FGVQA上LaRRC显著优于Qwen2.5-VL-3B、InternVL3.5-1B和Qwen3-VL-4B/8B的",
+  "kind": "新方法"
  },
  "about": {
   "en": "To this end, we propose LaRRC (Latent Readout and Reference Calibration), a two-stage training-free approach that addresses both separability and thresholding on a frozen MLLM."
@@ -63,35 +63,39 @@
  ],
  "aid": "2612.18341",
  "story": {
-  "task": "物体识别",
-  "what": "LaRRC方法，解决MLLMs在物体识别中的分离能力和阈值问题",
-  "claim": "作者认为物体识别中的瓶颈在于决策读取方式，而非感知能力",
-  "prior": "MLLMs在物体识别上表现不佳，通常归因于感知能力不足",
-  "gap": "MLLMs在物体识别上表现不佳，但其在物体区分上的表现已经很好，大部分的提升来自阈值调整",
-  "kind": "分析研究",
-  "hook": "无需训练，LaRRC即能显著提升MLLMs的物体识别准确率",
+  "task": "same-object",
+  "what": "LaRRC在冻结的MLLM上构建判别读出层并引入基于参考的校准，将模型残差流投影到差值均值方向，并通过查询条件参考归一化得分，实现无训练的准确判断",
+  "claim": "作者认为图像对是否相同的关键瓶颈不在于感知能力，而在于模型决策边界设定的不准确，即阈值设置问题",
+  "prior": "前人通过在大规模图像对数据集上微调MLLM或采用代理验证方法提升性能，认为问题源于细粒度感知不足",
+  "gap": "现有方法将失败归因于感知能力缺陷，但实际模型在排序上已表现良好，真正的问题是决策边界设定不当，导致即使正确排序仍误判",
+  "kind": "新方法",
+  "hook": "阈值才是瓶颈，不是感知",
   "how": [
    {
-    "h": "读取方向",
-    "d": "将残差流投影到差异均值方向，选择模型答案的权重层"
+    "h": "残差投影",
+    "d": "将模型残差流投影到差值均值方向，该方向在模型答案token质量高的层中选取，以增强对相同对象对的判别能力"
    },
    {
     "h": "参考校准",
-    "d": "将每个分数标准化为查询图像与其镜像副本和固定无关图像之间的分数，使用单个阈值进行跨域转移"
+    "d": "以查询图像与其镜像对及固定无关图像的配对作为参考，对每个得分进行归一化，使单一阈值可跨域迁移"
    }
   ],
   "proof": [
    {
     "h": "FGVQA",
-    "d": "LaRRC显著提高准确率，从87.00%提高到88.40%"
+    "d": "在FGVQA上LaRRC显著优于Qwen2.5-VL-3B、InternVL3.5-1B和Qwen3-VL-4B/8B的原生回答"
+   },
+   {
+    "h": "NearID",
+    "d": "在NearID上LaRRC使Qwen3-VL-4B的准确率超过87.55%，超越了使用工具调用和验证的LocalAgent方法"
    },
    {
     "h": "TWIN-finetuned",
-    "d": "LaRRC提高准确率，从87.55%提高到88.40%"
+    "d": "在TWIN微调模型上，LaRRC将分类准确率从87.00%提升至88.40%，从69.87%提升至80.53%，证明校准对微调模型有显著增益"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Deciding whether two images depict the same object is central to many applications, such as re-identification, change detection, instance retrieval, embodied AI and model personalization. While Multimodal Large Language Models (MLLMs) are increasingly applied to this task, recent benchmarks show that they struggle with it and attribute the failures to limited fine-grained perception, e.g., due to overly coarse training data or to vision encoders that entangle object identity with the background. Proposed remedies therefore target perception, through fine-tuning on large-scale image-pair datasets or agentic verification.",

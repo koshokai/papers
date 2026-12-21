@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型对抗检测",
-  "core": "TTP框架，用于在推理时检测和适应对抗性输入",
-  "gain": "在100步PGD攻击下，平均对抗准确率达到39.7%，比R-TPT方法高出4.4%",
+  "task": "对抗检测与鲁棒适应",
+  "core": "TTP通过空间填充检测对抗输入，对识别出的对抗样本进行可训练填充恢复注意力模式，并结合相似性感知集成策略提升预测鲁棒性",
+  "gain": "在ViT-B/32上，TTP在100步PGD攻击下达到39.7%的对抗准确率，比R-TPT提升4.4%",
   "kind": "新方法"
  },
  "about": {
@@ -61,31 +61,43 @@
  },
  "aid": "2512.16523",
  "story": {
-  "task": "视觉语言模型对抗检测",
-  "what": "TTP框架，用于在推理时检测和适应对抗性输入",
-  "claim": "作者认为TTP能可靠地检测并适应对抗性输入，同时保持模型的清洁准确度",
-  "prior": "前人通常通过对抗性微调来增强模型的鲁棒性，但需要大量标注数据和昂贵的重新训练",
-  "gap": "前人方法在检测和适应对抗性输入时存在局限，无法同时保证鲁棒性和清洁准确度",
+  "task": "对抗检测与鲁棒适应",
+  "what": "TTP通过空间填充检测对抗输入，对识别出的对抗样本进行可训练填充恢复注意力模式，并结合相似性感知集成策略提升预测鲁棒性",
+  "claim": "作者认为对抗输入在空间填充后特征嵌入的余弦相似度会发生显著偏移，而这种偏移是可被普遍检测且与模型架构无关的",
+  "prior": "前人采用对抗提示调优（APT）或统一测试时适应方法，但需要标注对抗数据、训练成本高，且无法在不同数据集上泛化",
+  "gap": "现有测试时方法对所有输入施加统一适应，导致在对抗鲁棒性和干净准确率之间难以平衡；TTC虽利用特征稳定性检测，但准确率低、泛化能力差",
   "kind": "新方法",
-  "hook": "无需重新训练，可靠检测对抗性输入，同时保持清洁准确度",
+  "hook": "填充检测，一招双杀",
   "how": [
    {
-    "h": "检测",
-    "d": "通过图像填充后的特征嵌入余弦相似度差异来检测对抗性输入"
+    "h": "检测阶段",
+    "d": "计算图像在填充前后的CLIP特征嵌入，通过余弦相似度变化判断是否为对抗输入，建立跨架构和数据集的通用阈值"
    },
    {
-    "h": "适应",
-    "d": "使用可训练填充来恢复被破坏的注意力模式，并采用相似度感知的集成策略"
+    "h": "适应阶段",
+    "d": "对检测到的对抗样本应用可训练的空间填充，恢复被破坏的注意力模式，提升模型对扰动的抵抗能力"
+   },
+   {
+    "h": "集成预测",
+    "d": "采用相似性感知的集成策略，融合多个预测结果，增强最终决策的鲁棒性与稳定性"
    }
   ],
   "proof": [
    {
-    "h": "ViT-B/32",
-    "d": "在100步PGD攻击下，平均对抗准确率达到39.7%，比R-TPT方法高出4.4%"
+    "h": "Tab.1",
+    "d": "在ViT-B/32上，TTP在100步PGD攻击下达到39.7%的对抗准确率，比R-TPT提升4.4%，证明其在对抗鲁棒性上的优势"
+   },
+   {
+    "h": "Fig.2",
+    "d": "在多种模型架构和数据集上实现接近100%的检测准确率，说明其检测具有强泛化能力，可跨场景可靠工作"
+   },
+   {
+    "h": "Tab.6",
+    "d": "结合TPT后，TTP在干净准确率上达到所有测试时防御方法中的最高水平，表明其不损害零样本泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language Models (VLMs), pretrained on large-scale image–text pairs, have achieved remarkable zero-shot generalization across a wide range of downstream tasks. Among them, CLIP has emerged as a milestone model that aligns visual and textual representations through contrastive learning, enabling powerful cross-modal understanding. Owing to its transparent architecture and strong transferability, CLIP has become a cornerstone of modern multimodal research, driving progress in computer vision, medical imaging, and robotics. Despite its impressive generalization, CLIP is notably fragile under adversarial perturbations, which can severely degrade performance. Retraining such large-scale models from scratch is computationally prohibitive, leading most users to rely on public pretrained checkpoints and further amplifying the risks posed by adversarial attacks.",

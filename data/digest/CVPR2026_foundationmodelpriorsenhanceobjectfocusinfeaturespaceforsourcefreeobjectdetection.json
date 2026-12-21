@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "源域对象检测",
-  "core": "FALCON-SFOD框架，增强目标聚焦特征空间下的目标检测",
-  "gain": "实验在OV-SAM数据集上验证，FALCON-SFOD在mAP上达到46.9%，显著优于现有方法",
+  "task": "源域无样本目标检测",
+  "core": "FALCON-SFOD通过SPAR和IRPL两个组件增强特征空间中的目标聚焦性，利用视觉基础模型的空间先验引导网络生成结构化前景激活，并通过噪声鲁棒的伪标签学习应对背景-前景失衡",
+  "gain": "在SFOD基准上达到46.9% mAP，优于DRU、SF-YOLO和Simple-SFOD",
   "kind": "新方法"
  },
  "about": {
@@ -58,35 +58,39 @@
  },
  "aid": "2512.17514",
  "story": {
-  "task": "源域对象检测",
-  "what": "FALCON-SFOD框架，增强目标聚焦特征空间下的目标检测",
-  "claim": "作者认为，当前SFOD方法主要依赖伪标签，而忽视了特征空间本身的强化",
-  "prior": "现有方法主要通过伪标签精炼，忽略特征空间的强化",
-  "gap": "特征空间扩散导致背景干扰，伪标签可靠性差，目标检测性能下降",
+  "task": "源域无样本目标检测",
+  "what": "FALCON-SFOD通过SPAR和IRPL两个组件增强特征空间中的目标聚焦性，利用视觉基础模型的空间先验引导网络生成结构化前景激活，并通过噪声鲁棒的伪标签学习应对背景-前景失衡",
+  "claim": "作者认为目标检测在域迁移中出现的特征扩散本质是由于特征空间缺乏对目标区域的结构化约束，而非伪标签噪声本身导致性能下降",
+  "prior": "前人主要通过Mean-Teacher框架生成伪标签，并在伪标签选择或风格不变性上进行优化，但未从特征空间结构角度解决域移导致的背景激活问题",
+  "gap": "现有方法仅优化伪标签质量，忽略了域迁移下特征激活在空间上扩散至背景区域的问题，导致检测头缺乏判别性特征，从而影响最终性能",
   "kind": "新方法",
-  "hook": "从特征空间增强目标聚焦，提升SFOD性能",
+  "hook": "特征空间聚焦，而非伪标签修复",
   "how": [
    {
     "h": "SPAR",
-    "d": "利用视觉基础模型的泛化能力，通过类无关二值掩码引导网络聚焦于目标区域，增强结构化和前景聚焦激活"
+    "d": "利用OV-SAM生成无类别二值掩码，作为空间先验约束特征提取器，引导网络在特征空间中聚焦于目标区域，抑制背景区域的激活扩散"
    },
    {
     "h": "IRPL",
-    "d": "通过平衡噪声鲁棒伪标签损失，增强在严重前景背景不平衡下的学习稳定性"
+    "d": "设计一种感知不平衡的噪声鲁棒伪标签损失，通过动态加权缓解前景-背景严重失衡带来的伪标签噪声，提升学习稳定性"
    }
   ],
   "proof": [
    {
-    "h": "OV-SAM",
-    "d": "实验在OV-SAM数据集上验证，FALCON-SFOD在mAP上达到46.9%，显著优于现有方法"
+    "h": "SFOD-Bench",
+    "d": "在SFOD基准上达到46.9% mAP，优于DRU、SF-YOLO和Simple-SFOD，尤其在bus和motorcycle等难检类别上提升显著，说明方法对小目标和复杂场景更鲁棒"
    },
    {
-    "h": "PETS",
-    "d": "在跨相机适应场景下，FALCON-SFOD达到50.1%，显著优于现有方法PETS"
+    "h": "Cross-Camera",
+    "d": "在跨摄像头场景下mAP达50.1%，优于PETS和DRU，表明方法在强域偏移下仍保持稳定性能，具备良好的泛化能力"
+   },
+   {
+    "h": "Extreme Shift",
+    "d": "在极端域迁移场景下mAP提升约2个百分点，验证了方法在严重背景干扰下的特征聚焦能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Source-Free Object Detection (SFOD) aims to adapt a detector trained on labeled source data to an unlabeled target domain without accessing any source samples during adaptation. This setting is practically important, as it removes the need to store or share potentially sensitive source data, a common constraint in real-world applications such as autonomous driving, surveillance, and medical imaging. Current state-of-the-art SFOD approaches largely adopt the Mean Teacher self-labeling framework. In this paradigm, a teacher network, maintained as an exponential moving average (EMA) of the student, generates pseudo-labels on target images to facilitate adaptation. Although this framework effectively exploits unlabeled data, it inherits a strong source-domain bias. Since the teacher is trained exclusively on source data, it often produces unreliable pseudo-labels when applied to the target-domain. These noisy labels are subsequently propagated to the student, thereby compromising adaptation stability. To alleviate this issue, existing methods refine pseudo-label selection, exploit object relationships within the target-domain, enforce style invariance, or apply adversarial alignment strategies. However, these approaches largely overlook a more fundamental limitation. We observe that domain shift weakens the detector’s object focus, wherein feature activations become spatially diffuse and extend into background clutter, reducing the clarity of object boundaries, as demonstrated in Figure 1. As a result, the detection head operates on less discriminative features, producing suboptimal pseudo-labels. This observation motivates us to strengthen SFOD from the feature level by promoting structured, object-centered representations rather than solely refining pseudo-labels."

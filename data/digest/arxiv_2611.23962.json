@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型细节识别",
-  "core": "SEE方法让冻结的视觉语言模型在指明区域后再次查看，以获取问题中的细节证据",
-  "gain": "SEE方法在五个冻结基础模型上平均提升2.3-13.1分，优于五个训练自由基准",
-  "kind": "分析研究"
+  "task": "细粒度视觉证据检索",
+  "core": "SEE在冻结的VLM基础上，通过定位预测区域进行放大并重新回答，将原始预测与放大区域的答案按置信度加权融合，实现对细小物体的更准确识别",
+  "gain": "在Small-Obj-100基准上，SEE提升2.3点，表明模型在细小物体识别上显著优于基线方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Self-Elicited Evidence (SEE), a training-free method that lets a frozen VLM look again where it points."
@@ -57,35 +57,43 @@
  },
  "aid": "2611.23962",
  "story": {
-  "task": "视觉语言模型细节识别",
-  "what": "SEE方法让冻结的视觉语言模型在指明区域后再次查看，以获取问题中的细节证据",
-  "claim": "作者认为冻结的视觉语言模型可以识别出错误答案中的相关区域",
-  "prior": "现有方法通常通过学习搜索或放大来推理，或在推理时选择区域",
-  "gap": "冻结的视觉语言模型在错误答案时，通常无法识别出问题中的细节证据",
-  "kind": "分析研究",
-  "hook": "冻结模型的指明区域即为问题中的证据",
+  "task": "细粒度视觉证据检索",
+  "what": "SEE在冻结的VLM基础上，通过定位预测区域进行放大并重新回答，将原始预测与放大区域的答案按置信度加权融合，实现对细小物体的更准确识别",
+  "claim": "作者认为模型自身对关键区域的定位即使在回答错误时仍包含有效视觉证据，无需额外检测或训练即可利用这一内在能力",
+  "prior": "现有方法依赖外部检测器、OCR引擎或注意力图引导区域搜索，或在推理时使用补全搜索、补丁树结构进行区域选择",
+  "gap": "前人方法依赖外部工具或复杂搜索机制，而模型自身定位的区域在错误回答时仍可能包含真实证据，这一内在能力未被有效利用",
+  "kind": "新方法",
+  "hook": "错答时仍知何处找证据",
   "how": [
    {
-    "h": "初始化回答",
-    "d": "使用冻结的视觉语言模型直接回答问题，如果答案置信度达到阈值则停止"
+    "h": "初始回答",
+    "d": "模型对原始图像进行回答，若置信度达到阈值则终止，否则进入证据检索阶段"
    },
    {
-    "h": "获取证据",
-    "d": "如果答案置信度未达到阈值，模型将被提示选择一个区域并再次回答"
+    "h": "区域放大",
+    "d": "基于模型自身定位的区域，对图像进行裁剪放大，形成新的输入区域进行重新回答"
    },
    {
-    "h": "合并答案",
-    "d": "将来自不同视图的答案通过置信度加权投票合并"
+    "h": "置信融合",
+    "d": "将原始回答与放大区域的回答按置信度加权融合，生成最终输出结果"
    }
   ],
   "proof": [
    {
-    "h": "K模型",
-    "d": "SEE方法在五个冻结基础模型上平均提升2.3-13.1分，优于五个训练自由基准"
+    "h": "Small-Obj-100",
+    "d": "在Small-Obj-100基准上，SEE提升2.3点，表明模型在细小物体识别上显著优于基线方法"
+   },
+   {
+    "h": "Qwen3.5-4B",
+    "d": "Qwen3.5-4B在小物体任务中超越Qwen3.5-9B的直接回答，说明轻量模型通过证据检索可达到更强模型水平"
+   },
+   {
+    "h": "Small-Obj-All",
+    "d": "在所有小物体基准上，SEE提升2.3至13.1点，且在所有骨干网络上均有效，验证了方法的普适性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language models (VLMs) can capture the overall content of an image yet miss fine details needed to answer specific questions. A model may recognize a street scene but misjudge the relation between two small objects, or understand a document while misreading a crucial number. These errors expose a gap between broad image understanding and question-specific visual evidence. Can a frozen VLM recover useful evidence for a question it initially answers incorrectly?",

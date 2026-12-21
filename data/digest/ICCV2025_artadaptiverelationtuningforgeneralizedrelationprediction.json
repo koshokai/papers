@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉关系检测",
-  "core": "ART将VRD任务转化为指令调优问题，通过适应性采样算法选择有信息性的样本，提高模型的泛化能力",
-  "gain": "在GQA、Open Images v4和Open Images v6上",
+  "task": "视觉关系预测",
+  "core": "ART将视觉关系检测数据转化为指令微调格式，通过适应性样本选择，使VLM聚焦于信息量大的关系，从而提升对未见关系的推理能力",
+  "gain": "在GQA上mR指标提升超过40%，表明ART在未见谓词上的识别能力显著优于基线方法",
   "kind": "新方法"
  },
  "about": {
@@ -74,35 +74,39 @@
  },
  "aid": "2507.23543",
  "story": {
-  "task": "视觉关系检测",
-  "what": "ART将VRD任务转化为指令调优问题，通过适应性采样算法选择有信息性的样本，提高模型的泛化能力",
-  "claim": "作者认为，通过指令调优可以有效解决VRD模型泛化不足的问题",
-  "prior": "前人通常使用固定的关系检测数据集进行训练，无法泛化到未见过的关系",
-  "gap": "前人的方法容易过拟合到常见的关系，无法推理出未见过的关系，且细粒度的关系标注成本高",
+  "task": "视觉关系预测",
+  "what": "ART将视觉关系检测数据转化为指令微调格式，通过适应性样本选择，使VLM聚焦于信息量大的关系，从而提升对未见关系的推理能力",
+  "claim": "作者认为，视觉关系检测的真正瓶颈是模型对常见关系的过度依赖，而非数据稀缺或标注粗糙",
+  "prior": "前人使用提示微调（prompt tuning）在固定数据集上训练，依赖手工设计的提示，难以处理新或复杂的关系",
+  "gap": "传统方法因过度拟合常见关系而无法泛化到罕见或未见关系，且缺乏对细粒度语义关系的建模能力",
   "kind": "新方法",
-  "hook": "",
+  "hook": "泛化靠关系，不是靠数据",
   "how": [
    {
-    "h": "数据创建",
-    "d": "将基准关系检测数据集结构化为高级关系类别（空间、语义、拥有关系），并采用反负样本挖掘策略优化负样本"
+    "h": "构建关系微调数据",
+    "d": "将关系检测数据按空间、语义、占有等高层类别结构化，并采用反例挖掘策略优化负样本，增强数据的区分性"
    },
    {
-    "h": "调优",
-    "d": "通过适应性采样算法优化模型，使其专注于罕见且多样化的关系，提高对未见过场景的泛化能力"
+    "h": "适应性关系微调",
+    "d": "在VLM上进行指令微调，通过动态采样选择信息量高的样本，引导模型关注稀有且多样化的关系，提升泛化能力"
    }
   ],
   "proof": [
    {
-    "h": "VG",
-    "d": "在GQA、Open Images v4和Open Images v6上，ART模型的mR和gmR分别比最强基线Vicuna-7B+Naive-RT高出40%和20%"
+    "h": "GQA",
+    "d": "在GQA上mR指标提升超过40%，表明ART在未见谓词上的识别能力显著优于基线方法"
    },
    {
-    "h": "VG",
-    "d": "ART模型在VG上的性能显著优于Naive-RT，说明其泛化能力更强"
+    "h": "OI-v4",
+    "d": "在OI-v4上gmR提升20%，说明ART在复杂场景中对新关系的泛化能力更强"
+   },
+   {
+    "h": "OI-v6",
+    "d": "在OI-v6上mR和gR均表现优异，验证了ART在高复杂度数据集上的稳定泛化性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual relation detection (VRD) plays a key role in visual scene understanding by enabling the recognition of relationships between entities as triplets of langle subject, predicate, object rangle. This structured understanding of visual content is essential for downstream tasks like visual question answering (VQA), image captioning, and referring object detection and segmentation. While mainstream VRD models have advanced through relation-centric training, they predominantly rely only on fixed datasets such as Visual Genome and GQA. This dependence introduces three key limitations: (i) Overfitting to frequent in-distribution relations, weakening performance on rare relations; (ii) Inability to infer novel, unseen relations; (iii) Coarse annotations that fail to capture fine-grained relational semantics. For example, given the scene in Fig. 1, GQA annotations describe generic relations like “boat in water” or “flag on boat”. A model trained solely on these overlooks finer distinctions, such as whether the boat is floating on water or the flag is positioned on the back of the boat. Humans naturally infer such nuances using broad context, yet, manually extending VRD datasets with fine-grained annotations is costly and impractical, making it crucial to develop models that generalize beyond predefined relations without exhaustive retraining.",

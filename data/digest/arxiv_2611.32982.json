@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型修复",
-  "core": "验证驱动的修复方法（VFR），用于修复视觉语言模型的错误",
-  "gain": "VFR在独立验证的对中提高了准确性从87.4%到92.4%，空间关系的准确性从66.7%提高到96.8%",
-  "kind": "分析研究"
+  "task": "VLM失败修复",
+  "core": "Verified Failure-Driven Repair（VFR）通过验证失败对、答案优先的纠正目标和LoRA微调，将VLM在持外失败上的修复率从10.0%提升至82.8%，并显著提升空间关系等任务的准确率",
+  "gain": "空间关系准确率从66.7%提升至96.8%，即使问题表述指向错误答案，说明模型学会了从图像中提取空间信息",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study both traps with verified failure-driven repair (VFR), a deliberately simple pipeline: typed minimal-pair failure mining, verification by three LLM judges that answer each question without seeing its label, answer-first corrective targets rendered from the verified annotations, and LoRA training mixed with replay, mostly of the base model’s own responses."
@@ -70,39 +70,47 @@
  },
  "aid": "2611.32982",
  "story": {
-  "task": "视觉语言模型修复",
-  "what": "验证驱动的修复方法（VFR），用于修复视觉语言模型的错误",
-  "claim": "作者认为验证驱动的修复方法能有效修复模型的错误，但准确性可能被误导",
-  "prior": "直接使用模型自身的错误数据进行微调，但准确性可能不准确",
-  "gap": "直接使用模型错误数据进行微调可能导致准确性过高，因为并非所有错误都是模型本身的错误",
-  "kind": "分析研究",
-  "hook": "验证驱动的修复方法能有效修复模型错误，但准确性可能被误导",
+  "task": "VLM失败修复",
+  "what": "Verified Failure-Driven Repair（VFR）通过验证失败对、答案优先的纠正目标和LoRA微调，将VLM在持外失败上的修复率从10.0%提升至82.8%，并显著提升空间关系等任务的准确率",
+  "claim": "作者认为，模型自身失败中的多数并非真实错误，而是标签矛盾或语义歧义，且以修复准确率作为成功指标会高估实际修复效果",
+  "prior": "前人通过挖掘模型自身错误构建训练数据，直接微调模型，或使用幻觉响应生成偏好对，但未对失败是否真实进行验证",
+  "gap": "前人挖掘的失败中包含大量标签错误或语义模糊项，训练后反而导致模型与图像矛盾；同时，修复准确率无法反映真实能力提升，存在误导",
+  "kind": "新方法",
+  "hook": "修复准确率高，但真实能力未必提升",
   "how": [
    {
-    "h": "类型化最小对",
-    "d": "生成2.5万对类型化的最小对，用于验证和修复"
+    "h": "最小对挖掘",
+    "d": "从COCO和GQA标注中生成250万对最小对，每对图像包含两个仅在单一因素上不同的yes/no问题，且答案相反"
    },
    {
-    "h": "验证",
-    "d": "由三位LLM评委验证修复的正确性"
+    "h": "失败验证",
+    "d": "由三个LLM裁判在不查看存储标签的情况下判断问题对是否为真实错误，排除因标签错误或语义模糊导致的误判"
    },
    {
-    "h": "答案优先",
-    "d": "使用答案优先的目标进行微调"
+    "h": "答案优先目标",
+    "d": "以正确答案为先生成纠正目标，确保训练方向指向真实模型错误而非标签偏差"
    },
    {
-    "h": "微调",
-    "d": "使用微调技术进行微调"
+    "h": "LoRA微调",
+    "d": "基于验证后的失败对进行LoRA微调，通过回放机制强化模型对真实错误的感知能力"
    }
   ],
   "proof": [
    {
-    "h": "独立验证",
-    "d": "VFR在独立验证的对中提高了准确性从87.4%到92.4%，空间关系的准确性从66.7%提高到96.8%"
+    "h": "VAL",
+    "d": "空间关系准确率从66.7%提升至96.8%，即使问题表述指向错误答案，说明模型学会了从图像中提取空间信息"
+   },
+   {
+    "h": "MMBench",
+    "d": "在官方解析器下准确率提升6.5个百分点，表明VFR有效增强了模型对复杂问题的理解能力"
+   },
+   {
+    "h": "negation",
+    "d": "修复了88.9%的持外失败，但未条件化对的准确率从88.7%降至79.7%，说明模型在处理缺失对象的否定时出现退化"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) answer open-ended questions about images fluently, yet still fail simple, typed questions: whether an object is present, what color it is, which side of another object it is on, how many there are, or whether a negated statement holds. For a given model these failures are systematic. We generated 2.5 million minimal pairs (two yes/no questions about one image that differ in a single factor) from COCO and GQA annotations; Qwen3-VL-8B-Instruct was scored wrong on at least one question of 22.2% of the pairs, and of 53.7% of the spatial-relation pairs.",

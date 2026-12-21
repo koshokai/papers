@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "三维尺寸估计",
-  "core": "使用视觉上下文来估计产品的真实尺寸",
-  "gain": "在无场景条件下，MAE为10.02 cm，场景条件下为8.23 cm，显著低于其他模型",
+  "task": "物体尺寸估计",
+  "core": "在单张产品图像上，基于视觉-语言模型对物体的长宽高进行三维尺寸回归，通过添加场景上下文显著提升估计精度",
+  "gain": "添加场景图像后，所有模型的MAE均下降，Gemini 3.8 Flash和GPT-5.6 Terra的MAE降幅达18%",
   "kind": "数据集"
  },
  "about": {
@@ -61,39 +61,43 @@
  },
  "aid": "2611.39015",
  "story": {
-  "task": "三维尺寸估计",
-  "what": "使用视觉上下文来估计产品的真实尺寸",
-  "claim": "作者认为视觉上下文能显著提高三维尺寸估计的准确性",
-  "prior": "仅使用产品图像，没有额外的场景信息",
-  "gap": "当前的三维尺寸估计方法依赖于类别先验知识，而缺乏对真实尺寸的准确把握",
+  "task": "物体尺寸估计",
+  "what": "在单张产品图像上，基于视觉-语言模型对物体的长宽高进行三维尺寸回归，通过添加场景上下文显著提升估计精度",
+  "claim": "作者认为，视觉-语言模型的尺寸估计能力并非依赖于类别先验，而是能通过真实场景中的视觉证据获得更准确的物理尺度",
+  "prior": "前人通常使用产品裁剪图进行尺寸估计，依赖类别知识（如椅子高度约40cm）进行推理，缺乏对真实场景中尺度关系的利用",
+  "gap": "现有方法仅依赖产品裁剪图，无法捕捉物体在真实场景中的相对尺度，导致估计结果受类别先验主导，缺乏物理一致性",
   "kind": "数据集",
-  "hook": "场景上下文是提高三维尺寸估计的关键",
+  "hook": "场景上下文才是关键",
   "how": [
    {
-    "h": "数据准备",
-    "d": "使用Amazon Berkeley Objects (ABO) 4,725个商品的子集，手动验证尺寸信息"
+    "h": "输入图像",
+    "d": "输入产品裁剪图或产品与场景共现的完整图像，前者为纯产品图，后者包含物体在真实环境中的上下文"
    },
    {
-    "h": "实验设计",
-    "d": "比较有无场景上下文的条件，评估四种VLMs的性能"
+    "h": "尺寸回归",
+    "d": "模型直接输出物体在长、宽、高三个维度上的真实世界尺寸（单位：厘米），以三轴回归形式完成量化估计"
    },
    {
-    "h": "实验分析",
-    "d": "场景上下文在所有情况下都提高了估计精度，特别是对于难以从产品图像中确定尺寸的类别"
+    "h": "场景对比",
+    "d": "在无场景条件下仅使用产品裁剪图，对比添加场景图像后模型输出的尺寸变化，评估上下文影响"
    }
   ],
   "proof": [
    {
-    "h": "Gemini 3.8 Flash",
-    "d": "在无场景条件下，MAE为10.02 cm，场景条件下为8.23 cm，显著低于其他模型"
+    "h": "ABO",
+    "d": "添加场景图像后，所有模型的MAE均下降，Gemini 3.8 Flash和GPT-5.6 Terra的MAE降幅达18%，且置信区间不重叠，说明改进具有统计显著性"
    },
    {
-    "h": "GPT-5.6 Terra",
-    "d": "在无场景条件下，MAE为18.67 cm，场景条件下为15.35 cm，相对降低了约18%"
+    "h": "ABO",
+    "d": "场景上下文在尺寸模糊的产品类型（如沙发、灯具）上提升最明显，表明模型能从场景中获取关键尺度线索"
+   },
+   {
+    "h": "ABO",
+    "d": "所有模型在场景条件下均优于仅靠类别先验的基准（8-19cm vs 26cm MAE），说明其估计并非简单依赖类别经验"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Knowing the real-world size of an object from a single image is a fundamental visual skill that humans exercise almost effortlessly, yet it remains difficult to automate. Augmented reality systems must place virtual content at a plausible scale, robots must judge whether an object fits through a gap, and automated content pipelines must decide whether a generated or composited object looks physically correct next to its surroundings. Vision-language models (VLMs) are increasingly used as general-purpose perception modules in such pipelines, prized for their semantic understanding and instruction following. Their capacity for metric, quantitative perception, however, is far less well established: a model may correctly recognize “a dining chair“ while being off by tens of centimeters on its height, an error that is invisible to captioning or VQA metrics but critical for any use that depends on physical plausibility.",

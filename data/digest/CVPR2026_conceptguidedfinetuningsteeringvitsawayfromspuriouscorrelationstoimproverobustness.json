@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉模型鲁棒性提升",
-  "core": "新的微调框架，使ViTs更关注语义概念，而不是背景线索",
+  "task": "提升ViT模型鲁棒性",
+  "core": "Concept-Guided Fine-Tuning（CFT）通过优化模型内部相关性图，使其与空间定位的概念掩码对齐，将注意力引导至语义明确的物体部分，而非背景或表面相关特征",
   "gain": "",
   "kind": "新方法"
  },
@@ -71,39 +71,43 @@
  },
  "aid": "2603.08309",
  "story": {
-  "task": "视觉模型鲁棒性提升",
-  "what": "新的微调框架，使ViTs更关注语义概念，而不是背景线索",
-  "claim": "作者认为，通过引导模型关注语义概念，可以显著提高模型对分布变化的鲁棒性",
-  "prior": "现有方法通常依赖于简单的前景背景分割，无法捕捉到定义对象（如“长喙”和“翅膀”）的细粒度语义概念",
-  "gap": "现有方法依赖于背景线索，而不是语义内容，导致模型在分布变化时鲁棒性不足",
+  "task": "提升ViT模型鲁棒性",
+  "what": "Concept-Guided Fine-Tuning（CFT）通过优化模型内部相关性图，使其与空间定位的概念掩码对齐，将注意力引导至语义明确的物体部分，而非背景或表面相关特征",
+  "claim": "作者认为模型对背景或表面线索的依赖是导致分布偏移下性能下降的根本原因，真正的鲁棒性应建立在对物体内部语义结构的感知之上",
+  "prior": "前人使用前景-背景掩码进行正则化，例如通过地面真实分割掩码指导数据增强或架构设计，但这些方法通常需要大量标注数据且掩码粒度粗放，无法捕捉物体内部的语义细节",
+  "gap": "传统方法依赖粗粒度的前景-背景划分，忽略了物体内部如‘翅膀’‘长喙’等关键语义部分，导致模型在分布偏移场景下仍依赖虚假相关，无法实现真正语义驱动的推理",
   "kind": "新方法",
-  "hook": "",
+  "hook": "靠语义结构而非背景，才是鲁棒关键",
   "how": [
    {
-    "h": "概念引导",
-    "d": "自动生成概念区域掩码，使用LLM和VLM进行分割"
+    "h": "生成概念掩码",
+    "d": "利用基于大语言模型的无标签方法提出类相关概念，如‘长喙’‘翅膀’，再通过视觉语言模型进行空间分割，生成细粒度的概念区域掩码"
    },
    {
-    "h": "优化映射",
-    "d": "优化内部相关性映射，使其与概念区域对齐"
+    "h": "对齐相关性图",
+    "d": "在微调过程中，优化模型的LRP相关性图，使其在空间上与生成的概念掩码对齐，强化对语义关键区域的关注"
    },
    {
-    "h": "抑制背景",
-    "d": "同时抑制对背景区域的关注"
+    "h": "抑制背景关注",
+    "d": "通过损失函数设计，同时抑制模型对背景区域的注意力，防止其依赖表面纹理或上下文线索进行分类"
    }
   ],
   "proof": [
    {
-    "h": "IN-V和IN-V2",
-    "d": "在这些数据集上，CFT引入了微小的准确性下降，这可以合理地解释为由于缓解了对训练分布的过度拟合"
+    "h": "SI-Score",
+    "d": "在合成SI-Score基准上，CFT比传统掩码方法提升显著，表明其在对抗性分布偏移下更稳定，且对语义结构的敏感性更强"
    },
    {
-    "h": "SI-Score",
-    "d": "在合成SI-Score基准上，CFT展示了更显著的改进"
+    "h": "RobustViT",
+    "d": "在RobustViT框架下，CFT在多个ViT模型上均实现更优的OOD鲁棒性，验证了概念引导对模型泛化能力的提升"
+   },
+   {
+    "h": "IN-V",
+    "d": "在in-distribution数据上出现轻微准确率下降，说明模型在训练分布上更受正则化约束，从而减少了对训练数据中虚假相关性的依赖"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Modern ViTs achieve remarkable performance on standard benchmarks like ImageNet, yet their robustness under distribution shifts remains limited. A growing body of evidence shows that these models often rely on spurious correlations, such as background textures or contextual cues, rather than the semantic content of the target object. This reliance manifests as catastrophic failures on out-of-distribution (OOD) data, including natural adversarial examples, images with altered viewpoints, or artistic renditions. While such behavior may be sufficient for in-distribution accuracy, it undermines trustworthiness in real-world deployment, where environmental conditions are rarely controlled.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型压缩",
-  "core": "新的训练方法，动态分割图像token",
-  "gain": "动态分割在所有压缩比下都优于固定池化，8×压缩下保留89%性能",
+  "task": "视觉语言模型中的图像token压缩",
+  "core": "VLVLM动态分块图像token，使用轻量级边界预测器学习可变长度chunk，将图像token序列压缩至原长的25%或更少，同时保持高精度",
+  "gain": "在4×压缩下保留89%性能，优于固定池化（87%）和训练-free压缩（82%），在8×压缩下保留85%",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,47 @@
  },
  "aid": "2612.06803",
  "story": {
-  "task": "视觉语言模型压缩",
-  "what": "新的训练方法，动态分割图像token",
-  "claim": "作者认为动态分割token能更好地保留视觉细节",
-  "prior": "固定分割token的方法，压缩后性能下降",
-  "gap": "固定分割方法压缩所有区域，但信息量不均",
+  "task": "视觉语言模型中的图像token压缩",
+  "what": "VLVLM动态分块图像token，使用轻量级边界预测器学习可变长度chunk，将图像token序列压缩至原长的25%或更少，同时保持高精度",
+  "claim": "作者认为图像信息分布不均，固定长度分块会均匀压缩各区域，导致文本密集区域细节丢失，真正有效的压缩需通过训练学习语义相关的边界",
+  "prior": "前人采用训练-free方法，如基于注意力模式或视觉-文本相似性进行token剪枝，或使用固定长度分组池化，但这些方法在文本密集图像任务上表现不佳",
+  "gap": "训练-free方法因未适配语言模型输入而丢失细粒度视觉信息，尤其在文本密集图像任务中性能显著下降；固定分组池化无法区分不同区域的信息量，造成冗余压缩",
   "kind": "新方法",
-  "hook": "动态分割token能保留更多视觉细节",
+  "hook": "动态分块胜过固定池化",
   "how": [
    {
+    "h": "输入分块",
+    "d": "原始图像被划分为长度为L的补丁序列，经视觉编码器编码后生成图像token序列"
+   },
+   {
     "h": "边界预测",
-    "d": "轻量级边界预测器动态分割token"
+    "d": "引入轻量级边界预测器，对连续token序列学习动态分块边界，输出可变长度的token chunk"
    },
    {
-    "h": "动态分割",
-    "d": "按边界分割连续固定大小的token组"
+    "h": "训练微调",
+    "d": "在文本密集图像数据上对模型进行微调，使边界预测与语义内容对齐，确保文本区域得到充分保留"
    },
    {
-    "h": "固定池化",
-    "d": "简单finetuning策略，固定大小token组聚合"
+    "h": "token输入",
+    "d": "将动态分块后的token序列输入语言模型，替代原始token序列，实现高效推理"
    }
   ],
   "proof": [
    {
-    "h": "OCR基准",
-    "d": "动态分割在所有压缩比下都优于固定池化，8×压缩下保留89%性能"
+    "h": "LLaVA",
+    "d": "在4×压缩下保留89%性能，优于固定池化（87%）和训练-free压缩（82%），在8×压缩下保留85%，优于固定池化（81%）"
    },
    {
-    "h": "固定池化",
-    "d": "8×压缩下保留87%性能，优于训练自由压缩的81%"
+    "h": "OCR基准",
+    "d": "在OCR任务上动态分块始终优于固定池化，4×压缩下保留89%，8×压缩下保留85%，显著提升文本识别准确率"
+   },
+   {
+    "h": "Diagram and Table",
+    "d": "在图表与表格任务中表现更优，说明动态分块能更好保留结构化视觉信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision language models (VLMs) typically convert images into discrete token sequences using vision encoders which are then fed into the language model. At high resolution or in case of videos, this process can produce (tens of) thousands of visual tokens, incurring substantial computational overhead and undermining both efficiency and scalability. Numerous approaches have been introduced in the literature to compress image token sequences, leveraging various heuristics based on attention patterns and similarity between visual and/or text representations. These approaches are largely training-free, in that they compress visual representations without adapting the language model to the compressed inputs.",

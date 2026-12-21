@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人控制",
-  "core": "闭环剪枝框架PruneCheck，用于选择剪枝的组件",
-  "gain": "在八个公共的VLA-Adapter检查点上，PruneCheck减少了24个门控融合连接，保留了所有八个任务的成功率",
-  "kind": "分析研究"
+  "task": "视觉-语言-动作策略安全剪枝",
+  "core": "PruneCheck通过成对消融测试替代重要性评分，选择保留的组件，确保剪枝后的策略在闭环环境中仍能成功执行",
+  "gain": "在所有八个检查点上，PruneCheck将24个门控融合连接减少至一个，且任务成功率保持在100%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose PruneCheck, a closed-loop pruning framework that selects the components to keep by paired ablation instead of by score."
@@ -78,39 +78,43 @@
  },
  "aid": "2611.40453",
  "story": {
-  "task": "机器人控制",
-  "what": "闭环剪枝框架PruneCheck，用于选择剪枝的组件",
-  "claim": "作者认为当前剪枝方法未能准确识别闭环政策中的关键组件",
-  "prior": "当前剪枝方法依赖于语言模型剪枝中的重要性分数",
-  "gap": "这些分数在没有运行政策的情况下计算，无法反映剪枝组件对闭环政策的影响",
-  "kind": "分析研究",
-  "hook": "闭环剪枝测试确保剪枝决策的正确性",
+  "task": "视觉-语言-动作策略安全剪枝",
+  "what": "PruneCheck通过成对消融测试替代重要性评分，选择保留的组件，确保剪枝后的策略在闭环环境中仍能成功执行",
+  "claim": "作者认为剪枝决策本质上是对闭环策略的断言，必须在真实闭环环境中验证其有效性，而非仅依赖静态重要性分数",
+  "prior": "前人使用语言模型剪枝中的重要性评分（如ShortGPT、EfficientVLA的Block Influence）来选择剪枝组件，这些评分基于前向传播计算，不涉及实际闭环运行",
+  "gap": "静态重要性评分无法反映剪枝后策略在真实闭环环境中的表现，可能导致选择出无法运行的组件，从而破坏任务成功率",
+  "kind": "新方法",
+  "hook": "剪枝必须闭环验证，不能靠分数猜",
   "how": [
    {
-    "h": "初始化测试",
-    "d": "在预先注册的初始状态下进行精确的配对测试，以决定保留哪个候选组件"
+    "h": "初始化状态配对",
+    "d": "在相同初始状态下，为每个候选组件设置独立的策略变体，确保所有实验臂从一致的环境状态开始"
    },
    {
-    "h": "闭环测试",
-    "d": "在相同的初始状态下运行闭环政策，以验证剪枝组件的选择"
+    "h": "成对消融测试",
+    "d": "对每个候选组件进行消融，通过McNemar检验比较每组策略与未修改策略在成功与失败上的差异，以确定保留组件"
    },
    {
-    "h": "门控融合",
-    "d": "通过门控融合选择组件，门控融合由一个学习到的门控函数tanh(g_l)控制"
+    "h": "闭环执行验证",
+    "d": "所有候选策略在真实闭环任务中运行，通过实际机器人模拟环境验证其任务完成率，确保剪枝决策的可行性"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在八个公共的VLA-Adapter检查点上，PruneCheck减少了24个门控融合连接，保留了所有八个任务的成功率"
+    "d": "在所有八个检查点上，PruneCheck将24个门控融合连接减少至一个，且任务成功率保持在100%，说明剪枝未破坏策略性能"
    },
    {
-    "h": "LIBERO",
-    "d": "在五个检查点上，学习到的门控选择了一个足够的连接，而Block Influence的分数在两个检查点上选择了一个足够的连接"
+    "h": "Pro-Head",
+    "d": "在后期版本检查点上，PruneCheck的剪枝策略使成功率从93.0%降至91.8%，表明剪枝决策在实际部署中仍保持较高稳定性"
+   },
+   {
+    "h": "ShortGPT",
+    "d": "Block Influence评分在两个检查点上导致成功率从100%降至0%，说明其选择的组件在闭环中不可行，暴露了静态评分的严重缺陷"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language–action (VLA) policies have become a leading approach to robot control. A VLA policy turns camera images, a language instruction and the robot’s state into motor commands. A large pretrained vision–language model (VLM), the backbone, processes the images and the instruction. An action module turns the backbone’s features into motor commands. A VLA policy is evaluated in closed loop. It controls a simulated robot through each whole task, and every action changes the next image it sees. The score is the success rate on a benchmark such as LIBERO.",

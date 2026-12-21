@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "病理诊断",
-  "core": "PathSleuth使用视觉证据追踪技术，对压缩后的滑块进行解剖，以确定哪个组织区域影响了预测",
-  "gain": "在11张滑块上，高梯度删除比随机删除效果更好，包括一张被PathSleuth误判的滑块",
+  "task": "病理滑片视觉证据追溯",
+  "core": "PathSleuth通过路由权重追溯每个视觉槽位到具体组织区域，并利用梯度引导删除和线性探针评估其对答案的影响，揭示了槽位与组织证据之间的关联",
+  "gain": "PathSleuth-8在SlideBench-Evidence上比TC-SSA-8准确率提升12.3个百分点",
   "kind": "分析研究"
  },
  "about": {
@@ -52,39 +52,43 @@
  },
  "aid": "2611.39487",
  "story": {
-  "task": "病理诊断",
-  "what": "PathSleuth使用视觉证据追踪技术，对压缩后的滑块进行解剖，以确定哪个组织区域影响了预测",
-  "claim": "作者认为病理诊断中的组织证据对预测结果有重要影响",
-  "prior": "TC-SSA-8模型压缩数千个组织区域，使组织证据难以识别",
-  "gap": "组织证据被压缩后，模型可能无法识别哪些组织区域对预测结果有重要影响",
+  "task": "病理滑片视觉证据追溯",
+  "what": "PathSleuth通过路由权重追溯每个视觉槽位到具体组织区域，并利用梯度引导删除和线性探针评估其对答案的影响，揭示了槽位与组织证据之间的关联",
+  "claim": "作者认为模型在压缩滑片时可能掩盖关键局部组织特征，而这些特征本应被用于区分病理类型，真正的问题不在于压缩本身，而在于模型未能识别和利用局部证据",
+  "prior": "前人使用TC-SSA-8模型将全滑片压缩为八个独立视觉槽位，通过池化方式统一处理所有组织区域，忽略局部组织模式对病理判断的影响",
+  "gap": "TC-SSA-8的槽位池化会掩盖关键局部组织特征，导致模型无法区分不同病理类型；同时，即使某些槽位能编码属性信息，其对最终答案的影响也未被验证",
   "kind": "分析研究",
-  "hook": "组织证据被压缩后",
+  "hook": "槽位影响与属性排名强相关",
   "how": [
    {
-    "h": "路由权重",
-    "d": "通过路由权重追踪每个槽位到其对应的组织区域"
+    "h": "路由权重追溯",
+    "d": "通过分析路由权重将每个视觉槽位映射到具体组织区域，明确槽位与局部组织的对应关系"
    },
    {
     "h": "梯度引导删除",
-    "d": "通过梯度引导删除测试每个槽位的影响"
+    "d": "对每个槽位进行梯度引导的删除操作，观察其对答案准确率的影响，验证该槽位是否依赖特定组织区域"
    },
    {
-    "h": "线性探针",
-    "d": "通过线性探针测量每个槽位编码的查询属性"
+    "h": "线性探针评估",
+    "d": "使用线性探针测量各槽位对查询属性（如导管癌、乳头状癌）的编码能力，判断其与属性的相关性"
+   },
+   {
+    "h": "槽位替换测试",
+    "d": "将一个槽位替换为另一患者对应槽位，观察答案是否改变，验证该槽位在跨患者场景下的稳定性与作用"
    }
   ],
   "proof": [
    {
     "h": "SlideBench-Evidence",
-    "d": "在11张滑块上，高梯度删除比随机删除效果更好，包括一张被PathSleuth误判的滑块"
+    "d": "PathSleuth-8在SlideBench-Evidence上比TC-SSA-8准确率提升12.3个百分点，说明其对局部证据的利用更有效"
    },
    {
-    "h": "SlideBench-Evidence",
-    "d": "在96个令牌的LoC-Path变体中，得分更高"
+    "h": "BCNB",
+    "d": "96-token LoC-Path变体在BCNB上表现优于基线，说明其在未被文本判官识别的问题上具备更强能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Consider two patients with breast cancer, one ductal and one lobular. Both slides prompt the same subtype question. The organ narrows the plausible answers for both patients, but the distinction requires evidence from each slide. In our SlideBench evaluation, SlideChat answers 64.4% of questions correctly with the patient’s slide and 63.4% without it (figure 1a). Even a reader that changes its answer when the slides are exchanged can assign the wrong subtype to both patients. How can we tell which tissue evidence contributed to either answer?",

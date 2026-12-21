@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D手-物体标注",
-  "core": "S3AL将单目视频中的手和物体的密集3D标签恢复，成本降低超过10倍",
-  "gain": "S3AL在共享接受帧上超过所有基线，CD2减少47%，优于第二名（HORT）",
-  "kind": "分析研究"
+  "task": "3D手-物交互标注",
+  "core": "S3AL从单目视频中恢复密集3D标签，结合预训练模型与VLM验证，在降低10倍以上标注成本的同时，生成高精度的3D手-物交互数据",
+  "gain": "在共享接受帧上，S3AL比所有基线减少47%的CD2误差，优于HORT等方法，说明其在关键指标上具有显著优势",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present S3AL, a framework aiming to Scale 3D hand-object Annotation for mesh-free Learning, which recovers dense 3D labels from monocular videos at over 10 ×lower annotation cost than prior methods."
@@ -83,35 +83,47 @@
  },
  "aid": "2611.38666",
  "story": {
-  "task": "3D手-物体标注",
-  "what": "S3AL将单目视频中的手和物体的密集3D标签恢复，成本降低超过10倍",
-  "claim": "作者认为S3AL解决了3D手-物体标注的高成本问题",
-  "prior": "前人通常使用多相机设置和预扫描物体来获得准确的3D标签，但这些方法成本高且不适用于野外视频",
-  "gap": "前人方法在野外视频中受限，因为重建不准确、优化昂贵或需要昂贵的代理管道",
-  "kind": "分析研究",
-  "hook": "S3AL大幅降低3D手-物体标注成本",
+  "task": "3D手-物交互标注",
+  "what": "S3AL从单目视频中恢复密集3D标签，结合预训练模型与VLM验证，在降低10倍以上标注成本的同时，生成高精度的3D手-物交互数据",
+  "claim": "作者认为3D手-物交互标注的真正瓶颈并非视觉重建，而是对几何先验和接触约束的利用不足，且无需反复调用昂贵的视觉语言模型",
+  "prior": "现有方法依赖昂贵的逐序列优化，使用2D轮廓约束和启发式3D接近损失，易受深度初始化漂移影响；部分方法引入VLM进行迭代优化，但反复查询VLM和优化过程成本过高",
+  "gap": "前人方法因深度初始化漂移、重建失败或反复调用VLM导致成本高、稳定性差，S3AL通过几何先验与接触感知优化，实现了低成本、高精度的标注",
+  "kind": "新方法",
+  "hook": "无需网格重建，VLM只验证不优化",
   "how": [
    {
-    "h": "重建",
-    "d": "利用预训练模型提供物体掩码、3D手姿态、手校准的深度、每个帧的轨迹canonical网格和旋转候选"
+    "h": "几何先验注入",
+    "d": "利用预训练的手部、深度和网格先验模型，提供每帧的物体掩码、3D手部姿态、手部校准的度量深度及轨迹的基准网格和旋转候选"
    },
    {
-    "h": "优化",
-    "d": "接触感知优化，VLM过滤，时间平滑"
+    "h": "VLM验证与尺度估计",
+    "d": "通过VLM验证在有限成本下估计度量尺度并筛选出合理的姿态假设，避免盲目优化"
    },
    {
-    "h": "验证",
-    "d": "使用VLM验证估计度量尺度并选择合理的姿态假设"
+    "h": "接触感知优化",
+    "d": "基于接触约束进行关键帧优化，确保手与物体表面的几何一致性，提升接触区域的准确性"
+   },
+   {
+    "h": "时间平滑",
+    "d": "对轨迹进行时间维度上的平滑处理，减少姿态抖动，提升整体运动连续性"
    }
   ],
   "proof": [
    {
     "h": "HO3D",
-    "d": "S3AL在共享接受帧上超过所有基线，CD2减少47%，优于第二名（HORT）"
+    "d": "在共享接受帧上，S3AL比所有基线减少47%的CD2误差，优于HORT等方法，说明其在关键指标上具有显著优势"
+   },
+   {
+    "h": "HOT3D",
+    "d": "在轨迹平滑上，S3AL将HOT3D上的加速度抖动降低30倍以上，证明其在动态连续性上的有效性"
+   },
+   {
+    "h": "未筛选帧",
+    "d": "在未筛选的30FPS帧上，S3AL不使用VLM仍达到2.79cm CD，优于所有基线，表明其性能源于几何重建而非VLM选择"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Learning dexterous manipulation from human video requires dense 3D supervision of both hands and manipulated objects, including metric object pose, scale, and contact with hands. Existing datasets provide accurate annotations but are largely confined to controlled laboratory settings, limiting their diversity and requiring calibrated multi-camera rigs and pre-scanned objects. In contrast, in-the-wild egocentric videos are abundant, yet existing hand estimators and large-scale collections such as EgoDex provide only 3D hand trajectories, leaving object geometry and motion largely unlabeled.",

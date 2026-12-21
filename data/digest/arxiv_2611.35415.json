@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型训练",
-  "core": "新的数据蒸馏方法，用于大型视觉语言模型",
-  "gain": "在类间差距为2.41点的情况下，与全数据集训练结果接近，优于最强的前人方法5.6点差距",
-  "kind": "分析研究"
+  "task": "视觉-语言模型数据蒸馏",
+  "core": "通过融合视觉token与语言类锚点，构建混合标签监督的蒸馏数据集，使轻量头在单图每类条件下逼近全数据性能",
+  "gain": "在单图每类设置下，LLM-DD性能比最强前人方法高2.41点，差距从5.6点缩小至2.41点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that language guidance adds no cost to the closed-form solve, which depends on the language model only through a class-level kernel."
@@ -75,35 +75,43 @@
  },
  "aid": "2611.35415",
  "story": {
-  "task": "视觉语言模型训练",
-  "what": "新的数据蒸馏方法，用于大型视觉语言模型",
-  "claim": "作者认为语言指导可以提高数据蒸馏的准确性",
-  "prior": "现有方法使用一维热编码标签，忽略类之间的关系，且在每类一个图像的情况下，结果与全数据集结果差距较大",
-  "gap": "现有方法在类之间缺乏语义关系的表示，而大型视觉语言模型能够提供类之间的语义关系",
-  "kind": "分析研究",
-  "hook": "通过语言指导，数据蒸馏接近全数据集性能",
+  "task": "视觉-语言模型数据蒸馏",
+  "what": "通过融合视觉token与语言类锚点，构建混合标签监督的蒸馏数据集，使轻量头在单图每类条件下逼近全数据性能",
+  "claim": "作者认为类别之间的语义关系比独立的类间差异更重要，且语言模型天然蕴含这种结构信息",
+  "prior": "前人使用一热标签进行梯度匹配或闭式解法，仅依赖图像特征，忽略类别间语义关联",
+  "gap": "一热标签无法表达类别间关系，导致蒸馏数据缺乏语义结构，性能始终落后于全数据训练",
+  "kind": "新方法",
+  "hook": "语言标签混合，让蒸馏数据学会类间关系",
   "how": [
    {
-    "h": "池化",
-    "d": "将视觉令牌在语言模型输入端进行池化，不执行解码器"
+    "h": "视觉token池化",
+    "d": "将输入视觉patch的token在语言模型输入端进行池化，形成统一的视觉表示，不执行解码器计算"
    },
    {
-    "h": "监督",
-    "d": "使用混合语言衍生的类别锚点和正交标签代码的闭形式岭适配器进行监督"
+    "h": "语言标签混合",
+    "d": "用语言模型生成的类别语义锚点与正交标签码混合，作为监督目标，确保类别间距离符合语义结构"
+   },
+   {
+    "h": "闭式适配器优化",
+    "d": "设计闭式解法的ridge适配器，其目标函数仅依赖语言模型的类间核，不随语言模型宽度变化"
    }
   ],
   "proof": [
    {
     "h": "ImageNet-100",
-    "d": "在类间差距为2.41点的情况下，与全数据集训练结果接近，优于最强的前人方法5.6点差距"
+    "d": "在单图每类设置下，LLM-DD性能比最强前人方法高2.41点，差距从5.6点缩小至2.41点"
    },
    {
     "h": "ImageNet-1K",
-    "d": "在类间差距为6.34点的情况下，与全数据集训练结果接近，优于最强的前人方法11.8点差距"
+    "d": "LLM-DD性能比最强前人方法高6.34点，差距从11.8点缩小至6.34点，提升显著"
+   },
+   {
+    "h": "跨编码器迁移",
+    "d": "在不同编码器上迁移时，LLM-DD平均准确率50.61%，优于GM的45.57%，在DINOv2和EVA-02上分别提升7.89和4.82点"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large-scale pre-training has changed how visual recognition models are built. A pre-trained backbone is kept frozen, and only a lightweight head is fitted for each downstream task. Dataset distillation (DD) in this regime seeks a small synthetic set on which the fitted head performs as well as a head fitted on the full training set. Linear Gradient Matching (LGM) introduced this problem and showed that a single synthetic image per class, optimized by matching linear-probe gradients, outperforms real-image selection. CLP-DD replaced gradient matching with the closed-form ridge solution of the induced probe, which reduces distillation time by an order of magnitude.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉感知",
-  "core": "无需额外训练的方法，让多模态大语言模型在推理时重新访问潜在空间中的视觉证据",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视觉感知增强",
+  "core": "Lobals在推理时识别视觉注意力最强的连续层窗口，并重新前向传播以回访潜空间中的视觉证据",
+  "gain": "在Qwen3-VL-8B和InternVL3.5-14B上表现最优，MMVP任务上提升性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we first verify that MLLMs contain stable reusable layers that can be re-forwarded at inference time without disrupting normal generation."
@@ -54,43 +54,47 @@
  ],
  "aid": "2611.30480",
  "story": {
-  "task": "视觉感知",
-  "what": "无需额外训练的方法，让多模态大语言模型在推理时重新访问潜在空间中的视觉证据",
-  "claim": "作者认为额外的潜在空间计算可以显著提升多模态大语言模型的视觉感知能力",
-  "prior": "多模态大语言模型通常在推理时仅重复固定深度的层",
-  "gap": "前人方法在推理时无法访问潜在空间中的视觉信息，导致视觉感知能力受限",
-  "kind": "分析研究",
-  "hook": "无需额外训练",
+  "task": "视觉感知增强",
+  "what": "Lobals在推理时识别视觉注意力最强的连续层窗口，并重新前向传播以回访潜空间中的视觉证据",
+  "claim": "作者认为视觉感知的关键信息存在于模型中稳定的可复用层中，这些层在推理阶段可被安全回访而不影响正常生成",
+  "prior": "前人通过增加token级推理链或训练循环结构来增强推理能力，如Ng (2026b)和Li et al. (2025)尝试在冻结模型中重复中间层",
+  "gap": "前人方法依赖额外训练或复杂架构，且未系统验证潜空间中可复用层对视觉感知的直接作用，本文通过可复用层回访解决了推理中视觉证据丢失的问题",
+  "kind": "新方法",
+  "hook": "回访潜空间，提升视觉感知",
   "how": [
    {
-    "h": "识别稳定可重用的潜在空间段落",
-    "d": "通过识别稳定可重用的潜在空间段落，选择最强视觉-标记注意力的连续层段进行重新访问"
+    "h": "识别可复用层带",
+    "d": "确定从首次出现注意力汇合模式的层s到倒数第二层e的连续层区间R=[s,e]，作为潜在的可复用区域"
    },
    {
-    "h": "计算视觉-标记注意力比",
-    "d": "计算每个潜在空间段落中视觉-标记注意力的比值，选择比值最大的连续段落进行重新访问"
+    "h": "计算视觉注意力比",
+    "d": "在每个解码步骤t，测量R内各层对视觉token的注意力强度，计算每层的视觉-注意力比"
    },
    {
-    "h": "重新访问潜在空间",
-    "d": "在推理过程中，重新访问选定的连续段落，以访问潜在空间中的视觉证据"
+    "h": "选择最优层窗口",
+    "d": "固定窗口长度k，遍历R内所有连续窗口，选择累计视觉注意力比最大的窗口进行重新前向传播"
+   },
+   {
+    "h": "执行回访前向",
+    "d": "将选定的层窗口重新前向传播，使模型在潜空间中回访关键视觉证据，从而增强视觉感知"
    }
   ],
   "proof": [
    {
-    "h": "MMVP",
-    "d": "在MMVP任务上，Lobals显著提高模型性能，优于随机选择"
-   },
-   {
-    "h": "POPE",
-    "d": "在POPE任务上，Lobals提高模型准确率，优于随机选择"
+    "h": "MME",
+    "d": "在Qwen3-VL-8B和InternVL3.5-14B上表现最优，MMVP任务上提升性能，说明潜空间回访有效增强视觉理解能力"
    },
    {
     "h": "MMHal-Bench",
-    "d": "在MMHal-Bench任务上，Lobals提高得分，减少幻觉率，优于随机选择"
+    "d": "显著降低幻觉率，且在Qwen3-VL-2B和InternVL3.5-14B上达到最高得分，表明视觉证据回访提升了事实一致性"
+   },
+   {
+    "h": "POPE",
+    "d": "在所有模型上提升准确率，证明潜空间回访增强了对视觉内容的正确理解与泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Transformer language models are typically executed as a fixed sequence of layers, with each layer applied once during inference Devlin et al. (2019); Brown et al. (2020); Liu et al. (2024a). Despite sharing the same architectural design, layers in Large Language Models (LLMs) exhibit structured functional differences across depth Yu et al. (2026); Csordás et al. (2026); Sun et al. (2025); Geva et al. (2023); Yang et al. (2025). Probing studies show that linguistic information emerges progressively, with lower layers capturing surface features, middle layers encoding syntactic and semantic abstractions, and higher layers becoming more tied to output prediction. Lens-based analyses further suggest that predictions are gradually refined along the layer stack, indicating that LLMs follow implicit computational trajectories during inference. Moreover, recent studies find that middle layers often form a shared semantic space, supporting their role as a central region for reasoning.",

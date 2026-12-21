@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "照片修复",
-  "core": "ANON是一个细调的视觉语言模型，用于预测照片中每个方向的向外扩展百分比和一个简短的理由",
-  "gain": "ANON达到0.797的canvas mIoU，比最强的商业VLMClaude Opus 5.5（带ICL）高出0.04",
-  "kind": "分析研究"
+  "task": "照片构图修复中的侧向扩展决策",
+  "core": "ANON模型预测四边扩展比例并生成简短解释，将原始照片的每侧扩展量转化为可执行的构图方案",
+  "gain": "在300个测试样本上，ANON达到0.797的canvas mIoU",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present ANON (Asymmetric and Narrated Outward-expansion Network), a fine-tuned vision-language model that predicts four outward expansion percentages and a short rationale from a badly framed photo."
@@ -63,39 +63,47 @@
  ],
  "aid": "2611.37640",
  "story": {
-  "task": "照片修复",
-  "what": "ANON是一个细调的视觉语言模型，用于预测照片中每个方向的向外扩展百分比和一个简短的理由",
-  "claim": "作者认为自动裁剪决策需要解释",
-  "prior": "现有的工具如Pixel-AF仅自动应用生成性扩展，而ANON则预测每个方向的扩展百分比",
-  "gap": "现有的工具无法同时预测每个方向的扩展百分比和解释，ANON解决了这一问题",
-  "kind": "分析研究",
-  "hook": "自动裁剪决策需要解释",
+  "task": "照片构图修复中的侧向扩展决策",
+  "what": "ANON模型预测四边扩展比例并生成简短解释，将原始照片的每侧扩展量转化为可执行的构图方案",
+  "claim": "作者认为构图问题的核心不在于内容生成，而在于如何根据图像内容自动决定扩展方向与程度的合理性",
+  "prior": "前人方法如GAIC和CROP仅选择裁剪框，UNIC建议重新拍摄，Outpainting模型统一扩展所有边，缺乏对每侧扩展的个性化决策与解释",
+  "gap": "现有方法无法根据图像内容动态决定各边扩展比例，且缺乏可解释性与用户可控性，导致扩展结果可能破坏构图",
+  "kind": "新方法",
+  "hook": "解释驱动扩展，构图有依据",
   "how": [
    {
-    "h": "输入",
-    "d": "输入是一个裁剪不良的照片I，其主体可能被边缘切割"
+    "h": "输入处理",
+    "d": "输入为一张被错误裁剪的照片，将其归一化至2倍尺寸，保留原始内容作为基准"
    },
    {
-    "h": "预测",
-    "d": "预测四个非负扩展比例e=(e_t,e_r,e_b,e_l)，分别表示相对于高度h和宽度w的顶部、底部、右侧和左侧的百分比"
+    "h": "比例预测",
+    "d": "模型直接输出四个非负扩展比例：上、下、左、右边的相对扩展百分比，对应高度和宽度方向"
    },
    {
-    "h": "输出",
-    "d": "预测的扩展保持了原始框架的完整"
+    "h": "生成解释",
+    "d": "模型同时生成一段简短的叙述性理由，说明为何选择特定的扩展比例，如‘主体偏左，需向右扩展以平衡构图’"
+   },
+   {
+    "h": "扩展执行",
+    "d": "将预测的扩展比例应用于原始图像，生成新画布，再由任意出图模型填充新增区域"
    }
   ],
   "proof": [
    {
-    "h": "canvas mIoU",
-    "d": "ANON达到0.797的canvas mIoU，比最强的商业VLMClaude Opus 5.5（带ICL）高出0.049（p<0.001）"
+    "h": "300测试集",
+    "d": "在300个测试样本上，ANON达到0.797的canvas mIoU，优于最强商业VLM（Claude Opus 5.5+ICL）的0.748，提升显著"
    },
    {
-    "h": "验证",
-    "d": "验证其理由中的陈述可以被检查，编辑其决策条款会改变预测的扩展"
+    "h": "用户研究",
+    "d": "74名参与者中，59%的试验中更偏好ANON生成的框架，说明其构图更符合用户直觉"
+   },
+   {
+    "h": "编辑验证",
+    "d": "当对解释进行方向性修改时，82%至91%的样本扩展比例随之改变，表明解释与决策强相关"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Photographic composition is decided by where the subject sits, whether the border cuts it, and how much room surrounds it. Tight or off-center framing can cut subjects, leave little space in the direction they face, or crowd one side. Cropping inward discards content; generative outpainting can expand the canvas, but the direction and extent of expansion must still be specified. Poor choices can give realistic fills without improving composition. Commercial tools such as Pixel Auto Frame (Pixel-AF) on Google Pixel phones already apply generative expansion to everyday photos, so the framing decision is made automatically in a shipped product. We study how to decide how far to expand each side of an existing photo, and how to explain that decision. Automatic cropping selects a window inside the image: GAIC scores candidate boxes, and CROP uses a VLM to analyze composition before choosing a box. Outward cropping predicts one enlargement level shared by all borders, outpaints the ring, then searches for a crop; UNIC recommends a camera move or zoom that requires re-shooting. None of them outputs a per-side outward expansion for an existing photo together with an explanation. Even with nine in-context examples, the strongest commercial VLM trails our planner by 0.049 in canvas mIoU (Sec. 4.2). Reliable composition repair also requires explanations grounded in the image and consistent with the proposed expansion.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型优化",
-  "core": "新的参数压缩方法PHM，用于视觉语言模型",
-  "gain": "参数从5.45B减少到5.15B，性能保持不变，COCO-Cap CIDEr 141.3",
+  "task": "多模态模型量化",
+  "core": "PHM层将密集的前馈网络块替换为超复数乘法结构，通过固定超复数基与可学习紧凑矩阵的克罗内克积实现参数压缩，同时保持多模态对齐能力",
+  "gain": "参数从7B降至5.45B，CIDEr得分保持在141.3以上，视觉描述质量与基线模型相当，说明压缩未牺牲语义对齐能力",
   "kind": "新方法"
  },
  "about": {
@@ -74,35 +74,47 @@
  },
  "aid": "2512.08524",
  "story": {
-  "task": "视觉语言模型优化",
-  "what": "新的参数压缩方法PHM，用于视觉语言模型",
-  "claim": "作者认为PHM方法能显著减少模型参数和计算量，同时保持性能不变",
-  "prior": "传统方法依赖于适配器或低秩模块，不改变模型参数规模",
-  "gap": "现有方法仅减少训练成本，不改变模型规模",
+  "task": "多模态模型量化",
+  "what": "PHM层将密集的前馈网络块替换为超复数乘法结构，通过固定超复数基与可学习紧凑矩阵的克罗内克积实现参数压缩，同时保持多模态对齐能力",
+  "claim": "作者认为模型的物理参数量是决定部署效率的核心瓶颈，而非仅依赖训练效率提升",
+  "prior": "前人采用参数高效微调（如PEFT）方法，通过适配器或低秩投影降低训练开销，但模型本身的参数总量未减少",
+  "gap": "前人方法虽降低训练成本，却未压缩模型物理参数量，导致部署时仍面临巨大的内存和计算负担",
   "kind": "新方法",
-  "hook": "通过PHM，实现高效且性能稳定的视觉语言模型",
+  "hook": "超复数压缩，参数减半不降质",
   "how": [
    {
-    "h": "替换",
-    "d": "用PHM层替换密集层，通过固定超复数基与可学习紧凑矩阵的乘积实现"
+    "h": "初始建模",
+    "d": "以预训练的多模态语言模型为基准，将密集的前馈层表示为高维线性变换，其参数量随隐藏维度平方增长，成为主要计算负担"
    },
    {
-    "h": "训练",
-    "d": "引入余弦插值调度，结合轻量级重建和知识蒸馏损失，确保PHM模块功能继承"
+    "h": "超复数重构",
+    "d": "引入超复数基，将原密集层分解为克罗内克积形式，用固定超复数基与可学习紧凑矩阵的乘法替代原层，实现结构化压缩"
    },
    {
-    "h": "评估",
-    "d": "在VLMs上评估，PHM压缩模型在参数、FLOPs和参数数量上显著减少，同时保持性能不变"
+    "h": "渐进替换",
+    "d": "采用残差插值策略，逐步将密集层替换为PHM层，在训练中保持功能连续性，确保模型行为平滑过渡"
+   },
+   {
+    "h": "知识蒸馏",
+    "d": "通过轻量级重建损失和知识蒸馏损失，使压缩后的PHM模型在训练中继承密集模型的语义行为，保持输出质量"
    }
   ],
   "proof": [
    {
     "h": "InstructBLIP-7B",
-    "d": "参数从5.45B减少到5.15B，性能保持不变，COCO-Cap CIDEr 141.3"
+    "d": "参数从7B降至5.45B，CIDEr得分保持在141.3以上，视觉描述质量与基线模型相当，说明压缩未牺牲语义对齐能力"
+   },
+   {
+    "h": "LLaVA-1.5-7B",
+    "d": "参数降至5.15B，多模态任务中表现稳定，尤其在SciQA上性能下降轻微，证明压缩对复杂推理任务影响小"
+   },
+   {
+    "h": "Qwen2.5-VL-7B",
+    "d": "参数降至5.38B，视觉问答准确率与原模型接近，表明PHM结构在真实任务中保持强功能一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have become foundational to modern AI, enabling the joint processing of text and vision within transformer architectures. By learning cross-modal representations, these models support a wide range of tasks, such as visually grounded dialogue, visual question answering, and multimodal retrieval. Beyond academic benchmarks, MLLMs increasingly power real-world applications such as medical image–report alignment in healthcare, interactive tutors in education, and instruction-following systems in robotics. Yet, state-of-the-art models typically contain billions of parameters, demanding immense computational resources for training and deployment. While Multimodal Optimization methods such as parameter-efficient tuning (PEFT) reduce fine-tuning overhead, they rely on adapters or low-rank modules and leave the physical parameter count unchanged. This gap motivates our work: designing MLLMs whose intrinsic parameterization is compact while maintaining high semantic fidelity. As illustrated in Fig. 1, our proposed Parameterization of Hypercomplex Multiplication (PHM) approach, which reparameterizes VLMs’ dense feed-forward layers via Kronecker products of fixed hypercomplex bases with learnable compact matrices, achieves lower inference latency, reduced FLOPs, and fewer parameters than its dense baseline, while producing comparable visual captions.",

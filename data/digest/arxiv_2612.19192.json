@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医学图像分割",
-  "core": "REFORM是一种仅读取的医学图像分割框架，不依赖于预训练的视觉语言模型",
-  "gain": "在BUSBRA测试集上，ensemble比MedCLIPSeg高出0.73点，非显著性差异",
-  "kind": "分析研究"
+  "task": "医学视觉语言分割",
+  "core": "REFORM 读取冻结的视觉语言模型区域特征，通过轻量可训练插件将特征转化为区域分割预测和像素级误差估计，再通过可靠性加权的正则化逆重建融合生成全局分割图",
+  "gain": "在四个模态、14个数据集上，REFORM 集成模型在10个目标数据集上的平均 Dice 为 79.74%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce REFORM, a read-only segmentation framework that operates exclusively outside pretrained medical VLMs."
@@ -82,39 +82,43 @@
  },
  "aid": "2612.19192",
  "story": {
-  "task": "医学图像分割",
-  "what": "REFORM是一种仅读取的医学图像分割框架，不依赖于预训练的视觉语言模型",
-  "claim": "作者认为仅读取的模型可以满足医疗机构对数据隐私和临床工作流稳定性的要求",
-  "prior": "现有方法主要依赖于预训练模型的微调或内部适应",
-  "gap": "现有方法依赖于预训练模型的微调或内部适应，无法满足医疗机构的限制",
-  "kind": "分析研究",
-  "hook": "仅读取的模型满足医疗VLM的非修改要求",
+  "task": "医学视觉语言分割",
+  "what": "REFORM 读取冻结的视觉语言模型区域特征，通过轻量可训练插件将特征转化为区域分割预测和像素级误差估计，再通过可靠性加权的正则化逆重建融合生成全局分割图",
+  "claim": "作者认为真正的性能瓶颈在于对预训练模型的修改依赖，而非感知能力本身，读取式融合才是医疗场景下安全可靠的路径",
+  "prior": "前人方法如 MedCLIPSeg 在图像和文本塔中插入概率适配器，通过内部调整权重实现文本引导分割；CLIPSeg 保持模型冻结，仅使用提示词和位置先验进行推理",
+  "gap": "现有方法要么需要修改模型权重，要么依赖于高精度适配器，而医院环境中对模型不可修改的约束下，缺乏一种无需训练或调整即可达到高性能的读取式分割方案",
+  "kind": "新方法",
+  "hook": "读取不修改，照样高分",
   "how": [
    {
-    "h": "读取",
-    "d": "从预训练的视觉语言模型中读取第4、8和12块图像塔和文本塔的块状态和投影句子嵌入"
+    "h": "读取特征",
+    "d": "从冻结的 VLM 中读取图像塔第 4、8、12 层的 patch tokens，以及文本塔的 token 状态和投影后的句子嵌入，不改变任何模型权重"
    },
    {
-    "h": "转换",
-    "d": "训练插件将视觉语言模型的特征转换为区域分割证据"
+    "h": "局部推理",
+    "d": "将图像划分为多个区域，每个区域由一个可训练插件将 VLM 提取的特征转化为密集的分割证据"
    },
    {
-    "h": "决策",
-    "d": "标签自由层处理文本和最终决策"
+    "h": "融合决策",
+    "d": "通过可靠性加权、正则化逆重建的方式，对多个区域的预测进行融合，生成最终的全局分割掩码"
    }
   ],
   "proof": [
    {
+    "h": "single-source domain",
+    "d": "在四个模态、14个数据集上，REFORM 集成模型在10个目标数据集上的平均 Dice 为 79.74%，在全部数据集上为 82.33%"
+   },
+   {
     "h": "BUSBRA",
-    "d": "在BUSBRA测试集上，ensemble比MedCLIPSeg高出0.73点，非显著性差异"
+    "d": "在 BUSBRA 数据集上，REFORM 表现优于 MedCLIPSeg，说明在特定模态下可靠性加权融合能提升分割精度"
    },
    {
     "h": "CVC-300",
-    "d": "在CVC-300测试集上，ensemble比MedCLIPSeg高出0.44点，非显著性差异"
+    "d": "在 CVC-300 数据集上，REFORM 优于 MedCLIPSeg，表明其融合策略在复杂纹理区域具有更强鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision language models (VLMs) pre-trained on biomedical image–text pairs, such as BiomedCLIP (Zhang and others, 2025), PubMedCLIP, Open-PMC-CLIP (Baghbanzadeh and others, 2025) and UniMed-CLIP, align medical images with free text. Text-guided segmentation emerges as a natural application: given an image and a sentence, return the mask of the described finding.",

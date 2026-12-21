@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体幻觉检测",
-  "core": "CLOSE模型通过自我评估来检测视觉语言模型生成的物体幻觉",
-  "gain": "拒绝20%和40%的物体提及，CHAIRs减少42%和87%（F1 +1.9和-6.1）",
-  "kind": "分析研究"
+  "task": "对象幻觉检测",
+  "core": "CLOSE 在生成过程中实时验证物体是否存在，通过模型自问‘图像中是否有X’并结合排名阈值与隐藏状态信号，将幻觉对象回滚并禁止重复出现",
+  "gain": "在LLaVA-1.5-7B上，拒绝20%和40%的提及，CHAIRs分别下降42%和87%，F1提升1.9点",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-language models frequently describe objects absent from the image because of language priors."
@@ -61,39 +61,47 @@
  },
  "aid": "2611.28589",
  "story": {
-  "task": "物体幻觉检测",
-  "what": "CLOSE模型通过自我评估来检测视觉语言模型生成的物体幻觉",
-  "claim": "作者认为模型的自我评估可以有效检测幻觉并减少重复",
-  "prior": "主流方法通过限制和干预潜在空间或注意力来减少幻觉",
-  "gap": "模型的自我评估可以区分幻觉和真实物体，但需要一个合适的阈值来实现",
-  "kind": "分析研究",
-  "hook": "模型自我评估可以有效减少幻觉",
+  "task": "对象幻觉检测",
+  "what": "CLOSE 在生成过程中实时验证物体是否存在，通过模型自问‘图像中是否有X’并结合排名阈值与隐藏状态信号，将幻觉对象回滚并禁止重复出现",
+  "claim": "作者认为模型自身对自身输出的判断比生成过程更可靠，且这种判断可直接用于生成阶段以过滤幻觉，无需额外训练或标注数据",
+  "prior": "前人通过在潜空间或注意力机制中设置门控或探针来检测幻觉，如在LLaVA-1.5-7B和Qwen3-VL-8B上减少CHAIRs，但仍有残留幻觉且影响生成流畅性",
+  "gap": "前人方法依赖训练或特定空间操作，无法直接利用模型自身判断；且模型自问结果的概率分布与真实物体重叠，难以设定有效阈值",
+  "kind": "新方法",
+  "hook": "自问排名比概率更可靠",
   "how": [
    {
-    "h": "初始化",
-    "d": "从无标签图像初始化记忆"
+    "h": "初始化记忆",
+    "d": "从无标签图像开始构建记忆M，存储已处理物体提及的隐藏状态和自问概率，作为后续排名与阈值的依据"
    },
    {
-    "h": "存储",
-    "d": "存储处理提及的信号、隐藏状态和自我评估概率"
+    "h": "自问排名判断",
+    "d": "对每个物体提及，仅展示图像并问‘图像中是否有X’，模型回答的排名R(·)除以记忆大小作为阈值，不依赖绝对概率值"
    },
    {
-    "h": "评估",
-    "d": "使用记忆中的信号进行自我评估"
+    "h": "自问融合评分",
+    "d": "使用四个隐藏状态信号自训练伪标签，构建评分器，对自问仍模糊的案例进行二次判断，提升分离效果"
+   },
+   {
+    "h": "回滚与拦截",
+    "d": "当模型自问拒绝时，立即回滚该物体提及，并通过识别表阻止其在其他表述中重新出现"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-1.5-7B",
-    "d": "拒绝20%和40%的物体提及，CHAIRs减少42%和87%（F1 +1.9和-6.1）"
+    "h": "COCO",
+    "d": "在LLaVA-1.5-7B上，拒绝20%和40%的提及，CHAIRs分别下降42%和87%，F1提升1.9点，下降6.1点，说明幻觉显著减少"
    },
    {
     "h": "Qwen3-VL-8B",
-    "d": "拒绝20%和35%的物体提及，可达幻觉减少79%和96%（F1 +0.5和-5.3）"
+    "d": "拒绝20%和35%的提及，可达幻觉减少79%和96%，F1提升0.5点，下降5.3点，表明幻觉抑制效果显著"
+   },
+   {
+    "h": "LLaVA-1.5-7B",
+    "d": "在q=50%阈值下，CHAIRs和CHAIRi分别下降93%和94%，优于HaloProbe的51%和46%，说明自问机制结合排名更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Object hallucination remains a major obstacle to deploying vision-language models (VLMs) in trustworthy applications. Mainstream training-free methods gate and intervene in the latent space or on attention; on long LLaVA-1.5-7B captions, they reduce CHAIRs by 13%–67% in the latent space and by 8%–83% on attention, yet some hallucinations remain, and strong settings cause repetition and hurt fluency.",

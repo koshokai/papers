@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型少样本适应",
-  "core": "简单的贝叶斯模型解释，认为类名相当于类内视觉特征的权重，从而将文本视为额外的样本",
-  "gain": "TASP在1个样本和16个样本时分别达到87.1%和91.4%的准确率",
-  "kind": "分析研究"
+  "task": "few-shot",
+  "core": "TASP 在冻结的视觉编码器特征上进行凸逻辑回归，将类名嵌入作为加权训练样本和类权重的先验中心，从而实现文本作为样本的直接利用",
+  "gain": "TASP在1 shot下达到87.1%准确率，16 shot下达到91.4%，比现有方法高4.6至11.0个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "Specifically, we introduce TASP, a simple convex logistic regression on frozen features that incorporates class-name embeddings as weighted training examples and as a regularization prior."
@@ -58,27 +58,47 @@
  "limits": [],
  "aid": "2611.32672",
  "story": {
-  "task": "视觉语言模型少样本适应",
-  "what": "简单的贝叶斯模型解释，认为类名相当于类内视觉特征的权重，从而将文本视为额外的样本",
-  "claim": "作者认为文本在少样本适应中的作用取决于其权重，而不是特定的适应架构",
-  "prior": "现有方法通常通过添加提示、特征适配器和支持集缓存、正则化线性探针以接近零样本分类器，或通过低秩更新微调编码器",
-  "gap": "现有方法将文本视为零样本分类器的修正，而我们的模型认为文本权重取决于编码器和任务分布",
-  "kind": "分析研究",
-  "hook": "文本权重决定少样本适应中的文本作用",
+  "task": "few-shot",
+  "what": "TASP 在冻结的视觉编码器特征上进行凸逻辑回归，将类名嵌入作为加权训练样本和类权重的先验中心，从而实现文本作为样本的直接利用",
+  "claim": "作者认为类名的文本信息本质上等价于一定数量的标注图像，其价值由视觉类内分散度与名称对齐程度的比值决定",
+  "prior": "前人通过学习提示词、添加特征适配器、缓存支持集、正则化线性探针或微调编码器等方式，在零样本分类器基础上进行修正",
+  "gap": "前人方法将文本视为固定锚点，忽略了类名本身具有可量化信息价值，且其权重应由视觉特征分布和名称对齐程度决定，导致复杂机制难以提升实际性能",
+  "kind": "新方法",
+  "hook": "文本等价于标注图像，权重由视觉与语义对齐决定",
   "how": [
    {
-    "h": "定义",
-    "d": "定义C个类别，每个类别由一个类名和n个标记图像（支持集）表示。视觉特征在支持集的均值上中心化，文本在自己的均值上中心化"
+    "h": "中心化与归一化",
+    "d": "对图像特征和文本嵌入分别取支持集均值为中心，进行欧氏归一化，消除模态偏移"
+   },
+   {
+    "h": "构建贝叶斯权重",
+    "d": "根据类内视觉方差σ²与名称对齐偏差τ²的比值κ=σ²/τ²，将类名视为κ个额外标注样本，赋予其相应权重"
+   },
+   {
+    "h": "求解凸逻辑回归",
+    "d": "在冻结编码器特征空间中，以加权类名作为训练样本，同时以类名均值为类权重先验，求解数值最优解"
+   },
+   {
+    "h": "融合自监督特征",
+    "d": "当支持集提供足够证据时，将自监督编码器（如DINOv3）的特征与视觉语言模型特征合并，损失函数决定信任哪个分支"
    }
   ],
   "proof": [
    {
-    "h": "11个数据集基准",
-    "d": "TASP在1个样本和16个样本时分别达到87.1%和91.4%的准确率，比最先进的少样本视觉语言适应方法高出4.6到11.0个百分点"
+    "h": "11-dataset benchmark",
+    "d": "TASP在1 shot下达到87.1%准确率，16 shot下达到91.4%，比现有方法高4.6至11.0个百分点，说明文本作为样本的直接利用有效"
+   },
+   {
+    "h": "PE-Core-L + DINOv3",
+    "d": "在16 shot下准确率从87.0%提升至88.9%，但TASP达到91.4%，表明现有方法在融合策略上未充分挖掘文本信息价值"
+   },
+   {
+    "h": "SigLIP2 SO400M",
+    "d": "在16 shot下达到90.1%，说明更强的视觉语言模型在文本权重机制下仍能获得显著提升，验证了文本价值的可扩展性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Few-shot adaptation of vision-language models has become a crowded field. Starting from CLIP’s zero-shot classifier, the existing methods learn prompts, add feature adapters and caches of the support set, regularize linear probes towards the text classifier, cast the problem as kernel regression around the zero-shot predictor, or fine-tune the encoders with low-rank updates. Despite their diversity, these methods share one design principle: the text is the anchor and the images are a correction.",

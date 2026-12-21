@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "智能手机贸易检验",
-  "core": "PhoneQC构建了一个包含六张外观照片和诊断屏幕的智能手机贸易检验基准，用于评估多模态语言模型的性能",
-  "gain": "3B模型在图像仅排名中从26.6提升到33.3，覆盖率0.928，这表明PhoneQC的评分协议有效",
+  "task": "手机换购质检",
+  "core": "PhoneQC构建了335个iPhone订单的评测基准，通过固定输入协议对模型输出的完整表单进行评分，仅在匹配协议下比较模型表现",
+  "gain": "3B模型在覆盖率为0.928时，得分从26.6提升至33.3，说明图像输入下模型表单生成能力显著增强",
   "kind": "基准评测"
  },
  "about": {
@@ -57,35 +57,43 @@
  },
  "aid": "2611.28117",
  "story": {
-  "task": "智能手机贸易检验",
-  "what": "PhoneQC构建了一个包含六张外观照片和诊断屏幕的智能手机贸易检验基准，用于评估多模态语言模型的性能",
-  "claim": "作者认为，多模态语言模型在智能手机贸易检验中的表现需要一个专门的评估协议来准确评价",
-  "prior": "前人通常使用单视图缺陷集和属性基准来评估单个缺陷或单个特征，而PhoneQC评估的是完整的工作人员填写的表格",
-  "gap": "前人方法无法处理包含工作人员填写的表格的完整订单，模型可能错误地将空格或泄漏的字段视为已完成的表格",
+  "task": "手机换购质检",
+  "what": "PhoneQC构建了335个iPhone订单的评测基准，通过固定输入协议对模型输出的完整表单进行评分，仅在匹配协议下比较模型表现",
+  "claim": "作者认为，模型真正的能力在于生成完整结构化表单而非孤立缺陷检测，表单中未被观测的字段才是评估自动化质检的关键瓶颈",
+  "prior": "前人使用单视图缺陷集或属性基准，仅评估缺陷识别，忽略完整表单结构和隐藏字段的填写",
+  "gap": "单视图缺陷集无法评估订单级完整表单输出，且模型若仅输出框或标签，无法学习隐藏的工作人员字段，导致评估失真",
   "kind": "基准评测",
-  "hook": "专门评估智能手机贸易检验的多模态语言模型基准",
+  "hook": "表单完整才是真质检",
   "how": [
    {
-    "h": "数据准备",
-    "d": "每个测试项目是一个贸易订单，包含六张外观照片和诊断屏幕，以及在设备到达前填写的工作人员表格"
+    "h": "定义评测单元",
+    "d": "将每个换购订单视为一个完整评测单元，输入为六视角照片和诊断截图，参考输出为人工填写的完整表单"
    },
    {
-    "h": "评分协议",
-    "d": "评分前必须明确系统可以查看哪些照片，哪些字段是隐藏的，以防止检测器侧边车或泄漏的工作人员标签进入图像仅排名"
+    "h": "设定输入协议",
+    "d": "明确规定模型可见的输入范围和隐藏字段，防止检测器侧车或泄露标签干扰图像-only排名"
    },
    {
-    "h": "评分方法",
-    "d": "系统返回的决策必须符合相同的格式，即包含六张照片和诊断屏幕的完整工作人员表格"
+    "h": "构建评分体系",
+    "d": "基于0到100的表单得分（Score100）对模型输出进行量化评估，仅在匹配协议下进行排名，且不将得分上限作为同行比较"
+   },
+   {
+    "h": "设计案例方法",
+    "d": "使用field-only LoRA冻结主干网络，仅微调注意力投影，并在监督下学习工作人员字段，缺陷列表保持为空"
    }
   ],
   "proof": [
    {
-    "h": "T1",
-    "d": "3B模型在图像仅排名中从26.6提升到33.3，覆盖率0.928，这表明PhoneQC的评分协议有效"
+    "h": "image-only T1",
+    "d": "3B模型在覆盖率为0.928时，得分从26.6提升至33.3，说明图像输入下模型表单生成能力显著增强"
+   },
+   {
+    "h": "open ranking",
+    "d": "即使移除空字段干扰，适配器仍优于零样本模型，但与人工水平仍有较大差距，表明表单生成仍不充分"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Remote smartphone trade-in inspection must be completed before the buyer receives the device. Sellers submit an order containing exterior photographs and, when available, a diagnostic screen with model, storage, and battery information. Professional appraisers review this evidence and fill a staff form covering device identity, condition, lock status, blockers, and defects. A wrong form field can change the repurchase offer even when a crack is localized correctly. Vision-language models make automated inspection plausible, but the operational output is a structured staff form rather than a price or an isolated defect box. Progress therefore requires an evaluation protocol that specifies the permitted inputs and scores the complete form."

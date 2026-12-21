@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉标记压缩",
-  "core": "YOYO提出了一种无需训练的框架，使早期视觉标记压缩可以被重新调整",
-  "gain": "在5%预填充FLOPs预算下，YOYO保留了97.5%的未压缩模型的平均准确性，同时实现了更高的平均准确性",
+  "task": "视觉token压缩",
+  "core": "YOYO在推理过程中对视觉token进行折叠压缩，保留原始特征记录，并在中间解码层根据问题引导恢复关键特征，用恢复的token替代低关注度token，不增加活跃token数量",
+  "gain": "在9.4%的视觉token预填充FLOPs预算下，准确率超越未压缩模型，且在时间到首个token上实现2.33倍加速",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,43 @@
  },
  "aid": "2612.10203",
  "story": {
-  "task": "视觉标记压缩",
-  "what": "YOYO提出了一种无需训练的框架，使早期视觉标记压缩可以被重新调整",
-  "claim": "作者认为早期视觉标记压缩可以被重新调整以恢复问题相关的细节",
-  "prior": "前人通常在视频理解的早期阶段压缩视觉标记，但很少在合并或修剪标记后重新调整这些标记",
-  "gap": "前人的压缩方法在后期解码层无法直接恢复丢失的原始特征，这可能导致问题相关的细节丢失",
+  "task": "视觉token压缩",
+  "what": "YOYO在推理过程中对视觉token进行折叠压缩，保留原始特征记录，并在中间解码层根据问题引导恢复关键特征，用恢复的token替代低关注度token，不增加活跃token数量",
+  "claim": "作者认为早期压缩决策基于视觉相似性而非问题相关性，可能掩盖关键细节，真正需要的是在解码过程中动态恢复问题相关的原始视觉证据",
+  "prior": "现有方法在输入前或解码中压缩token，但一旦合并或剪枝便不可逆，无法根据问题动态恢复被丢失的细节",
+  "gap": "前人方法将压缩视为不可逆过程，导致问题相关的细微变化被忽略，而问题相关性在解码阶段才显现，无法及时恢复关键视觉证据",
   "kind": "新方法",
-  "hook": "无需训练的可重新调整视觉标记压缩",
+  "hook": "压缩可逆，细节不丢",
   "how": [
    {
-    "h": "冗余感知折叠",
-    "d": "压缩视觉标记，同时保留原始特征的对应关系，通过折叠记录实现"
+    "h": "redundancy-aware folding",
+    "d": "在进入LLM前对视觉token进行折叠压缩，基于帧间冗余性合并token，同时保存原始特征的映射记录，确保后续可追溯"
    },
    {
-    "h": "查询引导展开",
-    "d": "在中间解码层使用问题导向的注意力恢复部分选定的特征，替换为较少关注的视觉标记"
+    "h": "query-guided unfolding",
+    "d": "在中间解码层利用问题条件注意力选择性恢复关键视觉特征，用这些特征替换低关注度的原始token，保持活跃token总数不变"
    },
    {
-    "h": "缓存辅助追赶",
-    "d": "通过缓存的键和值处理恢复的特征，避免重新计算现有的序列"
+    "h": "cache-assisted catch-up",
+    "d": "通过已缓存的键值对处理被恢复的token，使其通过被跳过的解码层，避免重新计算原有序列，提升效率"
    }
   ],
   "proof": [
    {
+    "h": "LongVideoBench",
+    "d": "在9.4%的视觉token预填充FLOPs预算下，准确率超越未压缩模型，且在时间到首个token上实现2.33倍加速，说明恢复机制显著提升效率与精度"
+   },
+   {
     "h": "LLaVA-OneVision",
-    "d": "在5%预填充FLOPs预算下，YOYO保留了97.5%的未压缩模型的平均准确性，同时实现了更高的平均准确性"
+    "d": "在5% FLOPs预算下，保持了97.5%的未压缩模型平均准确率，优于最强基线HoliTom，表明恢复机制有效保留了关键视觉信息"
    },
    {
     "h": "Qwen2.5-VL",
-    "d": "在15%预填充FLOPs预算下，YOYO实现了最高的平均准确性，同时实现了2.33倍的速度提升"
+    "d": "在所有评估预算下均取得最高平均准确率，证明动态恢复机制在不同问题场景下均能提升性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (Video LLMs) typically process long videos by sampling a limited number of frames. Yet each sampled frame can contribute hundreds of visual tokens, making inference computationally expensive even at low sampling rates. Visual token compression reduces this cost, but aggressive compression risks discarding the evidence needed to answer a question.",

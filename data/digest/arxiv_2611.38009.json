@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶场景理解",
-  "core": "Hidden Hazards HIDE的摄像头降级评估基准，该基准将降级与路径中的危险场景关联起来",
+  "task": "驾驶场景下的相机退化鲁棒性评估",
+  "core": "Hidden Hazards HIDE基准将标注的路径危险物投影到相机图像中，分别在危险位置或远离危险的位置施加 glare、镜头遮挡等退化，实现对图像退化与路用户遮挡的解耦",
   "gain": "",
   "kind": "分析研究"
  },
@@ -74,39 +74,47 @@
  },
  "aid": "2611.38009",
  "story": {
-  "task": "驾驶场景理解",
-  "what": "Hidden Hazards HIDE的摄像头降级评估基准，该基准将降级与路径中的危险场景关联起来",
-  "claim": "作者认为摄像头降级主要影响特定区域，而非整个图像",
-  "prior": "现有评估基准通常对整个图像进行降级处理，混淆了图像降级与遮挡路人的现象",
-  "gap": "前人未区分图像降级与遮挡路人的现象，导致评估基准无法准确反映实际问题",
+  "task": "驾驶场景下的相机退化鲁棒性评估",
+  "what": "Hidden Hazards HIDE基准将标注的路径危险物投影到相机图像中，分别在危险位置或远离危险的位置施加 glare、镜头遮挡等退化，实现对图像退化与路用户遮挡的解耦",
+  "claim": "作者认为图像退化与路用户遮挡是两种独立的失败原因，前者影响全局质量，后者直接影响规划决策，且后者的位置性决定了其对行为的影响",
+  "prior": "现有鲁棒性基准对整个图像进行整体退化处理，或将传感器流与车辆状态整体扰动，混淆了图像质量下降与路用户被遮挡这两种不同机制",
+  "gap": "前人方法将图像退化与路用户遮挡混为一谈，无法区分退化对规划的影响是否源于遮挡位置，因此无法揭示真实失败模式",
   "kind": "分析研究",
-  "hook": "将降级与路径中的危险场景关联起来，揭示了摄像头降级的主要影响",
+  "hook": "退化位置决定规划行为",
   "how": [
    {
-    "h": "定位危险场景",
-    "d": "将危险场景投影到摄像头图像中，放置遮挡或移位的降级现象"
+    "h": "投影退化",
+    "d": "将每个路径上的标注危险物投影到对应摄像头视角，生成两种退化场景：一种覆盖在危险物上，另一种放置在远离危险物的匹配位置"
    },
    {
-    "h": "生成降级图像",
-    "d": "根据危险场景生成降级图像，放置在相应位置"
+    "h": "构建退化序列",
+    "d": "为隧道出口过曝、雾、雨等场景设计具有持续性和突发性的退化模式，确保退化在时间上具有真实性和多样性"
    },
    {
-    "h": "构建基准",
-    "d": "使用nuScenes数据集构建基准，包含隧道出口过曝、雾和雨等场景"
+    "h": "检测退化区域",
+    "d": "TRF通过对比当前帧与上一已知干净帧的饱和度和纹理变化，检测出被退化的区域"
+   },
+   {
+    "h": "填充与替换",
+    "d": "对小区域进行参考帧内容填充，当超过四分之一帧内容丢失时，直接用完整参考帧替代当前帧"
    }
   ],
   "proof": [
    {
     "h": "nuScenes",
-    "d": "遮挡危险场景时，两个规划者保持或提高速度，而Qwen-Drive降低速度，证明了遮挡危险场景的影响"
+    "d": "当危险被遮挡时，AutoVLA和Impromptu-VLA保持或提升速度，Qwen-Drive减速，且Qwen-Drive在雾中碰撞率更高，说明遮挡位置直接影响规划行为"
    },
    {
     "h": "nuScenes",
-    "d": "匹配的非危险场景降级和突然出现的现象对安全影响不大，证明了降级位置的影响"
+    "d": "在匹配远离危险的退化场景中，规划行为未发生显著变化，表明图像退化本身不改变决策，关键在于是否遮挡了危险"
+   },
+   {
+    "h": "real night recordings",
+    "d": "在真实夜间记录中，保持输入历史干净帧的退化对安全影响微弱，验证了退化对安全的主效应集中在特定遮挡位置"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "End-to-end driving models map camera frames and the ego state to a future trajectory. Vision-language-action (VLA) models extend this design with a pretrained vision-language backbone and a language instruction. In the camera-based planners of both families, the cameras are the only source of information about other road users. A degraded camera image therefore leaves the planner without a second source of information about the scene.",

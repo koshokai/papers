@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D CT器官分割",
-  "core": "NativeSeg直接在视觉令牌上进行3D CT器官分割，避免了外部分割模型",
-  "gain": "在相同背板上，NativeSeg Round 0 DSC提高了+19.81和+7.04点",
-  "kind": "分析研究"
+  "task": "3D CT 分割",
+  "core": "NativeSeg 基于 LoRA 微调的 Qwen3.8-27B 模型，直接在 2D 空间视觉令牌上进行密集掩码解码，结合五层切片路径，实现全体积筛查、空间错误自诊断和多轮局部放大",
+  "gain": "Round 0 DSC 达到 86.01%，比 1D [SEG] 方法（80.25%）和 DenseMLLM（82.22",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce NativeSeg, a native vision language segmentation framework on Low Rank Adaptation (LoRA) adapted Qwen3.8-27B that performs dense mask decoding, volumetric triage, spatial error self diagnosis, and multiround local zoom directly over the VLM’s 2D spatial visual tokens without external SAM decoders."
@@ -62,39 +62,47 @@
  },
  "aid": "2611.24443",
  "story": {
-  "task": "3D CT器官分割",
-  "what": "NativeSeg直接在视觉令牌上进行3D CT器官分割，避免了外部分割模型",
-  "claim": "作者认为，器官分割应在视觉语言模型内部完成",
-  "prior": "现有模型将分割任务委托给外部模型",
-  "gap": "现有模型无法在不依赖外部模型的情况下完成器官分割",
-  "kind": "分析研究",
-  "hook": "无需外部分割模型，直接在视觉令牌上完成3D CT器官分割",
+  "task": "3D CT 分割",
+  "what": "NativeSeg 基于 LoRA 微调的 Qwen3.8-27B 模型，直接在 2D 空间视觉令牌上进行密集掩码解码，结合五层切片路径，实现全体积筛查、空间错误自诊断和多轮局部放大",
+  "claim": "作者认为，3D CT 分割的真正瓶颈是将全局上下文压缩为 1D 向量或离散码本，而空间感知应由 VLM 内部的 2D 视觉令牌自主完成",
+  "prior": "前人使用 1D [SEG] 向量或框坐标传递给外部 SAM 解码器，或通过下采样至 16×16 网格的单次全局传递，丢失了 2D 空间结构和局部细节",
+  "gap": "现有方法因过度压缩或下采样导致细小结构丢失，且缺乏对空切片的筛查和空间错误的自诊断能力，无法实现高精度边界定位",
+  "kind": "新方法",
+  "hook": "2D 令牌自诊断，拒绝无效放大",
   "how": [
    {
-    "h": "融合",
-    "d": "将2D空间令牌与五层CT上下文融合，用于解码信心图"
+    "h": "初始解码",
+    "d": "从上层 2D 空间令牌中融合五层切片 U-Net 路径生成置信图，直接输出初始掩码，保留完整空间拓扑结构"
    },
    {
-    "h": "诊断",
-    "d": "使用五层U-Net路径进行体积筛查，通过五层U-Net路径进行体积筛查"
+    "h": "空切片筛查",
+    "d": "通过原生存在门控判断切片是否包含目标器官，对无目标切片直接终止，避免无效计算"
+   },
+   {
+    "h": "错误诊断",
+    "d": "使用 20 细胞多尺度错误门控定位不确定边界，判断预测误差是否显著，决定是否进入局部放大"
    },
    {
     "h": "局部放大",
-    "d": "接受预测误差减少的局部放大更新"
+    "d": "仅当预测误差下降时才接受局部放大更新，形成闭环反馈机制，提升边界精度"
    }
   ],
   "proof": [
    {
-    "h": "数据",
-    "d": "在相同背板上，NativeSeg Round 0 DSC提高了+19.81和+7.04点，优于离散代码书和1D[SEG]读取"
+    "h": "Adult CT",
+    "d": "Round 0 DSC 达到 86.01%，比 1D [SEG] 方法（80.25%）和 DenseMLLM（82.22%）提升明显，说明保留 2D 令牌结构避免了压缩瓶颈"
    },
    {
-    "h": "数据",
-    "d": "NativeSeg在成人CT上达到了86.81%的DSC，零样本儿科达到了87.04%的DSC，安全地改进了2D nnU-Net（成人89.52%，儿科86.86%）"
+    "h": "Pediatric CT",
+    "d": "零样本 DSC 达到 87.04%，证明模型具备良好泛化能力，尤其在儿童器官结构上表现稳定"
+   },
+   {
+    "h": "nnU-Net+NativeSeg",
+    "d": "在 96.3% 的评估中停止放大，仅对误差下降的切片进行更新，显著减少误检，提升边界精度，尤其在胆囊等复杂结构上效果显著"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Accurate organ delineation in 3D computed tomography (CT) volumes underpins clinical diagnosis, surgical planning, and radiotherapy. Prompting 3D CT segmentation with natural language removes fixed label set constraints, yet exposes a fundamental tension between global anatomical context and fine local boundary resolution: recognizing organ presence and disambiguating adjacent viscera require full slice context across hundreds of axial slices, whereas tracing thin pancreatic tails, gallbladder necks, or pediatric organ walls demands high local spatial resolution. Moreover, in full volume abdominal evaluation across seven organs, 81% to 86% of organ prompted axial slices do not contain the queried organ, making uniform high resolution VLM tokenization across every slice quadratically expensive.",

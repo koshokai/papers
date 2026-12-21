@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D场景理解",
-  "core": "Fovea3D，一种基于指令的场景标记方法，用于在有限的场景标记数量内保留相关区域的细节",
-  "gain": "Fovea3D在mIoU上提高了2.0点，显著优于3D-LLaVA和NDTok3D",
+  "task": "3D场景指令条件建模",
+  "core": "Fovea3D根据指令动态分配场景令牌，通过轻量级引导流估计区域相关性，沿希尔伯特曲线合并整个超点，使关键区域保留细节而背景保持粗粒度",
+  "gain": "在16个令牌预算下，Fovea3D比3D-LLaVA提升5.4 mIoU，且在128令牌时性能领先",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,43 @@
  },
  "aid": "2612.03825",
  "story": {
-  "task": "3D场景理解",
-  "what": "Fovea3D，一种基于指令的场景标记方法，用于在有限的场景标记数量内保留相关区域的细节",
-  "claim": "作者认为，3D场景理解中的细节分配应根据指令动态调整",
-  "prior": "现有方法在标记之前就固定了细节分配，不考虑指令需求",
-  "gap": "现有方法在指令条件下的细节分配不准确，导致相关区域细节丢失",
+  "task": "3D场景指令条件建模",
+  "what": "Fovea3D根据指令动态分配场景令牌，通过轻量级引导流估计区域相关性，沿希尔伯特曲线合并整个超点，使关键区域保留细节而背景保持粗粒度",
+  "claim": "作者认为3D场景中所需细节的分布应由指令决定，而非预先固定在几何或物体性特征上",
+  "prior": "现有方法使用物体性或几何特征独立分配令牌，或在指令后通过软注意力池化，缺乏对空间区域与指令相关性的显式建模",
+  "gap": "前人方法在指令未明确需求时统一分配令牌，导致无关区域细节丢失，且无法在固定预算下动态保留指令相关的精细信息",
   "kind": "新方法",
-  "hook": "指令驱动的场景标记",
+  "hook": "指令决定细节位置",
   "how": [
    {
-    "h": "指令估计",
-    "d": "通过预测每个超级点的区域相关性，结合多尺度3D特征，指导合并超级点的过程"
+    "h": "估计相关性",
+    "d": "基于指令和冻结的多尺度3D特征，通过轻量级引导流预测每个超点在当前指令下的相关性"
    },
    {
-    "h": "合并超级点",
-    "d": "使用Hilbert曲线将相关性与覆盖范围映射到固定预算分区"
+    "h": "合并超点",
+    "d": "沿希尔伯特曲线对具有高相关性的整个超点进行合并，调整令牌的空间范围以适应指令需求，保持总令牌数不变"
    },
    {
-    "h": "注意力引导",
-    "d": "通过监督最终相关性和早期阶段的注意力，提高ScanRefer和Multi3DRefer的mIoU"
+    "h": "学习使用",
+    "d": "语言模型注意力被引导关注包含目标物体的令牌，同时通过对象标注监督相关性预测和注意力分配"
    }
   ],
   "proof": [
    {
     "h": "ScanRefer",
-    "d": "Fovea3D在mIoU上提高了2.0点，显著优于3D-LLaVA和NDTok3D"
+    "d": "在16个令牌预算下，Fovea3D比3D-LLaVA提升5.4 mIoU，且在128令牌时性能领先，说明在小预算下更精准保留指令相关细节"
+   },
+   {
+    "h": "Multi3DRefer",
+    "d": "在多指令场景中，Fovea3D比NDTok3D提升6.7 mIoU，表明其在复杂场景下能更好保留关键区域细节"
    },
    {
     "h": "ScanQA",
-    "d": "Fovea3D在CIDEr和EM上分别提高了3.9和0.4点，显著优于3D-LLaVA"
+    "d": "在ScanQA上CIDEr得分达到96.5，比3D-LLaVA高3.9点，说明指令相关细节的保留提升了问答准确性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The detail needed to understand a 3D scene depends on the instruction. As shown in Fig. 1 (left), answering “What color is the base of the teal desk chair?” requires fine detail on one part of a chair, and some context on other candidate chairs in the scene. In contrast, answering “What is on the desk next to the bookshelf?” requires not only detail on the candidate desk, but also its spatial context. Yet a 3D large multimodal model (LMM) must serve every instruction from one compact scene representation. For point clouds, this means downsampling dense features to a fixed number of scene tokens or selecting a subset. This budget raises a central question: where should the representation preserve detail for the current instruction?",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医学图像分割失败检测",
-  "core": "基于Mahalanobis距离的两个分割失败评分方法，用于检测已部署模型的潜在失败",
-  "gain": "掩膜加权池化方法在前列腺数据集上将误差从5.5降低到3.0，优于未加权池化方法",
-  "kind": "分析研究"
+  "task": "术后分割失败检测",
+  "core": "基于马哈拉诺比斯距离的两种失败评分方法，第一种利用预测掩码的放射组学形状特征，第二种通过在图像上叠加掩码并用冻结的DINOv3编码，对掩码区域加权池化特征",
+  "gain": "在前列腺MRI中，池化方案在整体风险评分上优于按站点内评估，其E-AURC从7.5降至3.0",
+  "kind": "新方法"
  },
  "about": {
   "en": "Medical image segmentation models can fail silently when clinical data differs from training data."
@@ -58,39 +58,35 @@
  },
  "aid": "2611.30582",
  "story": {
-  "task": "医学图像分割失败检测",
-  "what": "基于Mahalanobis距离的两个分割失败评分方法，用于检测已部署模型的潜在失败",
-  "claim": "作者认为，通过基于掩膜的特征评分，可以有效检测已部署模型的潜在失败",
-  "prior": "前人通常使用基于掩膜的特征评分，如基于掩膜的形状特征或基于掩膜的放射学特征",
-  "gap": "前人方法需要额外的注册步骤或访问模型内部信息，而本文方法无需这些额外步骤",
-  "kind": "分析研究",
-  "hook": "无需注册或访问模型内部，掩膜加权池化即可有效检测分割失败",
+  "task": "术后分割失败检测",
+  "what": "基于马哈拉诺比斯距离的两种失败评分方法，第一种利用预测掩码的放射组学形状特征，第二种通过在图像上叠加掩码并用冻结的DINOv3编码，对掩码区域加权池化特征",
+  "claim": "作者认为，分割模型在临床数据与训练数据差异时的失败本质是预测掩码与参考集之间分布的偏离，而非模型内部状态或输入分布的改变",
+  "prior": "前人方法使用输入分布比较（如FRD）或输出比较（如成对Dice分数），或结合输入输出的方案，如Atlas-RCA依赖注册，ConfIC-RCA依赖上下文分割模型",
+  "gap": "现有方法需要访问模型内部、注册步骤或额外的模型运行，且在部署场景下无法使用；本文通过仅依赖输入图像和预测掩码，实现了无需注册和模型内部信息的后置失败检测",
+  "kind": "新方法",
+  "hook": "掩码加权池化优于全图特征",
   "how": [
    {
-    "h": "掩膜加权池化",
-    "d": "将掩膜叠加在图像上，使用冻结的DINOv3编码，池化时增加掩膜区域的权重"
+    "h": "提取掩码形状特征",
+    "d": "计算预测掩码的放射组学形状特征，将其作为向量输入到马哈拉诺比斯距离计算中，与训练集参考掩码的特征分布对比"
    },
    {
-    "h": "掩膜加权池化",
-    "d": "掩膜加权池化将掩膜区域的误差从4.0 E-AURC降低到3.0，显著提高评分"
-   },
-   {
-    "h": "掩膜加权池化",
-    "d": "掩膜加权池化方法优于未加权池化方法，且不同背板模式下表现一致"
+    "h": "掩码加权特征池化",
+    "d": "在图像上叠加预测掩码，使用冻结的DINOv3模型编码图像，对图像块特征进行池化，赋予掩码区域更高权重，增强对掩码区域的敏感性"
    }
   ],
   "proof": [
    {
-    "h": "前列腺",
-    "d": "掩膜加权池化方法在前列腺数据集上将误差从5.5降低到3.0，优于未加权池化方法"
+    "h": "prostate",
+    "d": "在前列腺MRI中，池化方案在整体风险评分上优于按站点内评估，其E-AURC从7.5降至3.0，说明方法能有效区分难易站点，而非准确识别单个病例失败"
    },
    {
-    "h": "海马",
-    "d": "掩膜加权池化方法在海马数据集上将误差从2.9降低到2.2，优于未加权池化方法"
+    "h": "hippocampus",
+    "d": "在海马体MRI中，掩码加权池化将E-AURC从2.9降至2.2，表明掩码区域的条件编码显著提升了失败检测精度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reliable segmentation failure detection lets clinicians prioritize the most likely failures for correction. Deployed models are often accessible through an API that exposes the predicted segmentation masks, but does not grant users access to model internals. We therefore consider a post-hoc failure detection setting: unlike methods that require access to the model’s latent features or training pipeline, we address failure detection for any already-deployed model, based solely on target images and predicted masks. We fit the failure detector once to a labeled reference set where the model works well, in our experiments we use the model training data, and we do not need the reference set at deployment.",

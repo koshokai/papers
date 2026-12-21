@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型合并",
-  "core": "无需共享数据的LoRA合并方法LoRAccord",
-  "gain": "LoRAccord比权重合并和学习AdaMerging、NSC的精度高8.8分，优于所有比较的基线",
-  "kind": "分析研究"
+  "task": "LoRA适配器融合",
+  "core": "LoRAccord在不使用标签和梯度的情况下，基于基模型统计信息融合多个LoRA适配器，通过在未标记输入上评估一致性来动态选择每个合并的缩放因子，最终输出一个精确的LoRA适配器",
+  "gain": "LoRAccord在SUN397上性能优于所有基线，且其缩放因子与标签验证数据选择的最优值一致",
+  "kind": "新方法"
  },
  "about": {
   "en": "Sharing model weights is much easier than sharing data."
@@ -58,35 +58,47 @@
  "limits": [],
  "aid": "2611.35640",
  "story": {
-  "task": "视觉语言模型合并",
-  "what": "无需共享数据的LoRA合并方法LoRAccord",
-  "claim": "作者认为无需数据共享即可实现模型合并",
-  "prior": "现有方法如RegMean通过统计每个专家层输入的Gram矩阵来合并LoRA适配器，但固定合并更新的尺度为1/K",
-  "gap": "现有方法的合并尺度固定且可能不适应所有情况，而LoRAccord通过选择每个合并的尺度来适应每个适配器的输入",
-  "kind": "分析研究",
-  "hook": "无需数据共享即可实现精确的模型合并",
+  "task": "LoRA适配器融合",
+  "what": "LoRAccord在不使用标签和梯度的情况下，基于基模型统计信息融合多个LoRA适配器，通过在未标记输入上评估一致性来动态选择每个合并的缩放因子，最终输出一个精确的LoRA适配器",
+  "claim": "作者认为最优融合缩放因子并非固定为1/K，而是随适配器集合的变化而动态调整，且能通过与未标记输入的一致性来自然发现",
+  "prior": "RegMean通过闭式求解最小二乘问题融合适配器，但所有合并更新的缩放因子固定为1/K；AdaMerging、NSC和Expert Merging通过在未标记输入上进行梯度下降学习合并系数",
+  "gap": "前人方法要么固定缩放因子导致性能下降，要么依赖梯度或标签数据，无法在不移动数据和标签的前提下实现高效、准确的融合，且未发现最优缩放因子随适配器变化的规律",
+  "kind": "新方法",
+  "hook": "最优缩放因子随适配器变化",
   "how": [
    {
-    "h": "统计",
-    "d": "从公共基础模型的每个层的输入统计量中解出合并更新"
+    "h": "收集输入统计",
+    "d": "从每个适配器持有者处获取其在基模型上运行的未标记输入X_k，构建各层输入的Gram矩阵，用于后续回归分析"
    },
    {
-    "h": "选择尺度",
-    "d": "根据每个适配器在无标签输入上的共识选择合并尺度"
+    "h": "回归基模型统计",
+    "d": "基于基模型各层输入的Gram矩阵，对所有适配器进行回归，求解出初始的合并更新方向Delta_Well"
    },
    {
-    "h": "返回LoRA",
-    "d": "返回一个精确的LoRA适配器"
+    "h": "动态选择缩放因子",
+    "d": "在未标记输入上评估合并模型与各原始适配器的一致性，根据一致性得分动态选择每个层的缩放因子，而非固定为1/K"
+   },
+   {
+    "h": "输出融合适配器",
+    "d": "将所有层的缩放因子应用到回归结果上，生成一个完整的、可直接部署的LoRA适配器Delta_Well，用于替代原始多个适配器"
    }
   ],
   "proof": [
    {
     "h": "SUN397",
-    "d": "LoRAccord比权重合并和学习AdaMerging、NSC的精度高8.8分，优于所有比较的基线"
+    "d": "LoRAccord在SUN397上性能优于所有基线，且其缩放因子与标签验证数据选择的最优值一致，说明其动态选择机制更贴近真实性能表现"
+   },
+   {
+    "h": "SVHN",
+    "d": "LoRAccord在SVHN上显著优于权重仅融合方法和RegMean，恢复了专家模型的大部分性能，表明其缩放因子选择更有效"
+   },
+   {
+    "h": "Ultrasound",
+    "d": "在InternVL2-1B的超声数据上，LoRAccord几乎完全恢复了专家模型的准确率，而其他方法最多保留三分之二，说明其动态缩放机制更精准"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Open vision and vision-language models are now adapted with LoRA by many parties, each on data that cannot leave it. Hospitals fine-tune a medical vision-language model on their own imaging studies, one adapter per modality. Within one organization, data-residency rules can keep each region’s images with a regional team that trains the same model for the same task. The next step is one adapter that does what all of them do: served in one backbone pass with no router, and built without moving data or labels. We study two settings (Fig. 2, left). In multi-task merging the adapters cover different tasks, such as imaging modalities or classification datasets, and the merge should keep every capability. In multi-site merging every adapter covers the same task, trained on one site’s skewed share of the data, and the merge should beat every site.",

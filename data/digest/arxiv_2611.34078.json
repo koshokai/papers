@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态连续指令调整",
-  "core": "PROUD框架，优化最终投影层的线性变换，防止遗忘",
-  "gain": "PROUD在UCIT任务上达到72.49%的最终准确率，比SEFE高出5.95点，比O-LoRA高出8.14点",
-  "kind": "分析研究"
+  "task": "多模态持续指令微调",
+  "core": "PROUD 在视觉-语言投影器的最终线性层进行持续子空间优化，通过分析历史统计与初始梯度提取最优更新方向，实现低秩适配并抑制接口漂移",
+  "gain": "最终准确率达到72.49%，优于SEFE（66.54%）和O-LoRA（64.35%）",
+  "kind": "新方法"
  },
  "about": {
   "en": "To resolve both issues, we propose Projector Refinement through Optimized Update Directions (PROUD), a continual subspace optimization framework for the terminal projector layer."
@@ -54,39 +54,39 @@
  "limits": [],
  "aid": "2611.34078",
  "story": {
-  "task": "多模态连续指令调整",
-  "what": "PROUD框架，优化最终投影层的线性变换，防止遗忘",
-  "claim": "作者认为PROUD框架能有效防止遗忘，同时保持性能",
-  "prior": "现有方法通过插入任务特定提示或LoRA专家来扩展多层语言解码器，导致参数和路由开销",
-  "gap": "连续更新投影层会导致接口漂移，历史视觉标记会随时间改变",
-  "kind": "分析研究",
-  "hook": "通过优化投影层防止遗忘",
+  "task": "多模态持续指令微调",
+  "what": "PROUD 在视觉-语言投影器的最终线性层进行持续子空间优化，通过分析历史统计与初始梯度提取最优更新方向，实现低秩适配并抑制接口漂移",
+  "claim": "作者认为多模态持续学习中的关键瓶颈是共享投影层的接口漂移，而非模型容量或参数数量",
+  "prior": "前人通过扩展提示或在多层解码器中插入LoRA专家来实现持续微调，依赖动态路由，导致参数开销大且内部特征分布持续偏移",
+  "gap": "传统方法在更新共享投影层时未有效控制接口漂移，导致早期任务的视觉token坐标失真，破坏视觉定位能力；低秩更新仅依赖历史统计或梯度，缺乏稳定性与可塑性",
+  "kind": "新方法",
+  "hook": "投影层漂移是核心瓶颈",
   "how": [
    {
-    "h": "启动阶段",
-    "d": "结合保留的输入统计和初始任务梯度，分析提取最优低秩更新基"
+    "h": "冻结上游特征",
+    "d": "保持输入视觉特征在任务间严格不变，确保历史视觉token的坐标稳定性，避免因解码器更新引发的特征漂移"
    },
    {
-    "h": "训练阶段",
-    "d": "在固定基上进行精确的等距正则化更新"
+    "h": "提取最优子空间",
+    "d": "在任务开始时结合保留的输入统计与初始任务梯度，解析出最大化一阶任务增益且符合漂移预算的度量正交子空间"
    },
    {
-    "h": "合并阶段",
-    "d": "损失无损地将更新合并到共享投影中"
+    "h": "等距正则化",
+    "d": "在训练过程中对更新操作施加精确的Frobenius正则项，约束更新在固定子空间内进行，防止参数漂移"
    }
   ],
   "proof": [
    {
     "h": "UCIT",
-    "d": "PROUD在UCIT任务上达到72.49%的最终准确率，比SEFE高出5.95点，比O-LoRA高出8.14点"
+    "d": "最终准确率达到72.49%，优于SEFE（66.54%）和O-LoRA（64.35%），在VizWiz和ImageNet-R上分别提升9.57和5.67点，遗忘量仅-0.93%"
    },
    {
     "h": "CoIN",
-    "d": "PROUD在CoIN任务上达到60.53%的最终准确率，比ProgLoRA高出15.23点"
+    "d": "在Grounding任务上提升15.23点（51.92% vs 36.69%），ScienceQA保持稳定（75.10%到75.67%），在最后阶段准确率领先"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) have demonstrated strong capabilities across diverse vision–language tasks through instruction tuning. However, real-world environments are dynamic, requiring deployed models to continually master sequential tasks with shifting visual domains and instruction styles, a setting known as Multimodal Continual Instruction Tuning (MCIT). A central challenge in MCIT is catastrophic forgetting, where adapting to incoming tasks overwrites previously acquired multimodal alignments and degrades performance on earlier tasks.",

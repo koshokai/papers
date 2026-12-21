@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "道路缺陷评估和驾驶警告生成",
-  "core": "重建了一个从云端到边缘的全本地管道，用于道路缺陷评估和驾驶警告生成",
-  "gain": "本地模型与公开模型的IoU为0.9993，速度快2.7倍",
-  "kind": "分析研究"
+  "task": "pothole风险评估与驾驶警告生成",
+  "core": "将pothole检测与风险评估全流程迁移至本地单GPU运行，通过轻量化分割、蒸馏模型和约束生成模型实现端到端本地化处理",
+  "gain": "3个独立盲评者评分显示本地警告更安全（4.18 vs 3.65，p=0.001），清晰度与云端相当",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision–language models can turn road images into clear, geometry-aware pothole warnings, but current systems depend on commercial cloud services."
@@ -77,43 +77,47 @@
  },
  "aid": "2611.19737",
  "story": {
-  "task": "道路缺陷评估和驾驶警告生成",
-  "what": "重建了一个从云端到边缘的全本地管道，用于道路缺陷评估和驾驶警告生成",
-  "claim": "作者认为，本地计算可以替代云端服务，实现道路缺陷评估和驾驶警告的实时生成",
-  "prior": "前人通常依赖云端服务进行道路缺陷检测和风险评估",
-  "gap": "前人的方法依赖云端服务，导致响应时间长且成本高，无法实现实时评估和警告",
-  "kind": "分析研究",
-  "hook": "本地计算替代云端服务，实现道路缺陷评估和驾驶警告的实时生成",
+  "task": "pothole风险评估与驾驶警告生成",
+  "what": "将pothole检测与风险评估全流程迁移至本地单GPU运行，通过轻量化分割、蒸馏模型和约束生成模型实现端到端本地化处理",
+  "claim": "作者认为真正的瓶颈是系统对云端服务的依赖，而非模型本身的能力，本地化执行能同时保障精度与实时性",
+  "prior": "前人依赖商业云服务进行图像分割与警告生成，需两次API调用，耗时约20秒，成本达0.105美元，无法在离线或无网络环境下运行",
+  "gap": "云端服务导致延迟高、成本大、断网失效，且更新不可控；本地化方案解决了实时性、成本和可靠性问题，实现了端到端自包含",
+  "kind": "新方法",
+  "hook": "本地运行，16倍提速，安全更优",
   "how": [
    {
-    "h": "修正视角",
-    "d": "使用dashcam帧，纠正透视问题"
+    "h": "视角校正",
+    "d": "对dashcam帧进行透视校正，使道路结构更符合平面几何，为后续检测提供一致的输入空间"
    },
    {
-    "h": "缺陷分割",
-    "d": "采用Segment Anything模型，进行缺陷分割"
+    "h": "分割阶段",
+    "d": "使用Segment Anything权重在半精度下运行，并通过图编译加速，保持与云端分割结果一致，速度提升2.7倍，未改变下游风险分类"
    },
    {
-    "h": "缺陷评估",
-    "d": "使用ConvNeXt模型，评估缺陷严重性"
+    "h": "严重性评估",
+    "d": "采用6个ConvNeXt学生模型，基于3092个云端标注数据蒸馏得到，每孔洞评估耗时28ms，Cohen's kappa达0.268，接近云端模型的0.321"
    },
    {
-    "h": "生成警告",
-    "d": "基于场景图像和评估记录，生成驾驶警告"
+    "h": "风险评分",
+    "d": "融合严重性、尺寸和位置信息，生成综合风险分数，用于驱动后续警告内容的生成"
    }
   ],
   "proof": [
    {
-    "h": "IoU对比",
-    "d": "本地模型与公开模型的IoU为0.9993，速度快2.7倍"
+    "h": "real_scene_dataset",
+    "d": "3个独立盲评者评分显示本地警告更安全（4.18 vs 3.65，p=0.001），清晰度与云端相当，但自动化LLM判断则认为云端更优"
    },
    {
-    "h": "生成速度",
-    "d": "本地模型生成警告速度为0.71秒，比公开模型快44倍"
+    "h": "segmentation_iou",
+    "d": "本地分割模型与原始发布模型在IoU上达到0.9993，面积误差仅0.05%，119个坑洞中无风险类别变化"
+   },
+   {
+    "h": "end_to_end_latency",
+    "d": "完整流程每场景耗时1.27秒，是云端系统的16倍快，且无需额外费用，可在23.7分钟内重生成完整数据集"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Potholes damage vehicles, injure cyclists and motorcyclists, and force sudden maneuvers that put other road users at risk Koch and Brilakis (2011); Ma et al. (2022). Road agencies need to know where the worst defects are so they can schedule repairs, and drivers or automated vehicles need timely warnings so they can slow down or adjust their path. Both needs depend on more than detection: a system must judge how severe each pothole is and what the driver should do about it.",

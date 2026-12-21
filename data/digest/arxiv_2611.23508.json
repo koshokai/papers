@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型生成",
-  "core": "BOS Summary 无需额外训练的推理时间方法，让BOS token携带输入上下文",
-  "gain": "BOS Summary在MMStar上比直接链式思维提示和最近的sink干预方法都表现更好",
-  "kind": "分析研究"
+  "task": "BOS上下文聚合",
+  "core": "BOS Summary在预填充阶段放松因果掩码，让BOS查询聚合所有视觉和文本输入token，形成一个输入相关的上下文表示，该表示在解码过程中持续可用",
+  "gain": "在MMStar上BOS Summary准确率比直接提示和思维链提示高0.74–2.58个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce BOS Summary, a training-free inference-time method that repurposes this persistent pathway to carry input context."
@@ -58,35 +58,43 @@
  },
  "aid": "2611.23508",
  "story": {
-  "task": "视觉语言模型生成",
-  "what": "BOS Summary 无需额外训练的推理时间方法，让BOS token携带输入上下文",
-  "claim": "作者认为改变sink携带的内容可以重塑后续层的注意力分配",
-  "prior": "VLMs和LLMs通常存在注意力下沉现象，BOS token特别容易成为注意力焦点",
-  "gap": "BOS token的注意力下沉导致后续token难以获取输入上下文",
-  "kind": "分析研究",
-  "hook": "BOS token的上下文始终可用，重塑后续层的注意力分配",
+  "task": "BOS上下文聚合",
+  "what": "BOS Summary在预填充阶段放松因果掩码，让BOS查询聚合所有视觉和文本输入token，形成一个输入相关的上下文表示，该表示在解码过程中持续可用",
+  "claim": "作者认为注意力汇流位置的表示内容决定了后续层的注意力分配，而非仅仅吸收注意力",
+  "prior": "前人通过训练干预或添加辅助模块来缓解注意力漂移，如Sink Intervention方法试图修改sink token的表示",
+  "gap": "前人方法需额外训练或引入辅助结构，且无法在推理阶段动态利用已有注意力路径；BOS Summary利用现有注意力汇流机制，无需修改模型结构即可实现上下文持久化",
+  "kind": "新方法",
+  "hook": "BOS是上下文的源头，不是黑洞",
   "how": [
    {
-    "h": "预填充",
-    "d": "放松BOS查询行的因果约束，让BOS聚合所有视觉和文本输入token的上下文表示，其他token保持标准因果注意力"
+    "h": "放松因果掩码",
+    "d": "在预填充阶段仅对BOS查询行解除因果掩码，使其可访问所有输入token，包括视觉和文本提示"
    },
    {
-    "h": "解码",
-    "d": "解码过程中，BOS的上下文表示始终可用，无需额外参数或解码时间开销"
+    "h": "聚合输入上下文",
+    "d": "BOS token通过自注意力机制聚合所有输入token的信息，生成一个与输入相关的上下文表示"
+   },
+   {
+    "h": "保持持续访问",
+    "d": "该聚合后的表示被保留在缓存上下文中，后续所有token在解码过程中均可访问，无需额外计算"
    }
   ],
   "proof": [
    {
     "h": "MMStar",
-    "d": "BOS Summary在MMStar上比直接链式思维提示和最近的sink干预方法都表现更好，准确率提升0.74-2.58个百分点"
+    "d": "在MMStar上BOS Summary准确率比直接提示和思维链提示高0.74–2.58个百分点，说明输入上下文在推理中更有效"
    },
    {
     "h": "M3CoT",
-    "d": "BOS Summary在M3CoT上的平均准确率比最强基线高出0.29-1.36个百分点，但宏F1得分不总是最高"
+    "d": "在M3CoT上BOS Summary在平均准确率和平均Macro-F1上均领先，表明其在多步推理中维持了输入相关性"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "在Qwen2.5-VL上BOS Summary在M3CoT任务中准确率提升，但Macro-F1未最高，说明任务依赖性存在，但上下文保留仍有益"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in vision-language models (VLMs) have enabled strong performance across multimodal understanding, visual reasoning, and instruction-following tasks. Despite this progress, VLMs remain prone to hallucination and context loss: during long-form generation, they may produce statements unsupported by the image or gradually deviate from the original instruction. These limitations are well documented by hallucination benchmarks and have motivated both training-free decoding methods and instruction-tuning approaches. One mechanism associated with these failures is attention drift: as generation proceeds, attention can shift toward previously generated tokens and away from the grounding image and input instruction. This problem becomes particularly important in extended multimodal generation, where visual evidence must remain accessible across many decoding steps even as the generated context continues to grow.",

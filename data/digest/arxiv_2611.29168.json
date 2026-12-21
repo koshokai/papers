@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D spatial reasoning",
-  "core": "SpatialDuet系统，将任务分配给两个冻结专家，根据它们的能力",
-  "gain": "SpatialDuet在房间大小、相对方向和路线规划上分别提高了22.05%、10.80%和9.28%",
+  "task": "3D空间推理",
+  "core": "SpatialDuet系统将空间任务分配给两个预训练的专家模型：一个负责尺寸估计，一个负责方向与相对位置判断，通过贝叶斯任务路由器根据问题类型动态加权融合答案",
+  "gain": "在VSI-Bench上比最佳小规模VLM提升3.17%，在房间尺寸任务上提升22.05%",
   "kind": "新方法"
  },
  "about": {
@@ -75,35 +75,47 @@
  },
  "aid": "2611.29168",
  "story": {
-  "task": "3D spatial reasoning",
-  "what": "SpatialDuet系统，将任务分配给两个冻结专家，根据它们的能力",
-  "claim": "作者认为通过分配任务，可以提高3D空间推理的性能",
-  "prior": "前人通常训练一个单一模型来处理所有空间任务，如Cambrian-S、VLM-3R、VG-LLM等",
-  "gap": "前人方法无法区分不同空间任务，导致性能不佳",
+  "task": "3D空间推理",
+  "what": "SpatialDuet系统将空间任务分配给两个预训练的专家模型：一个负责尺寸估计，一个负责方向与相对位置判断，通过贝叶斯任务路由器根据问题类型动态加权融合答案",
+  "claim": "作者认为空间任务的本质是不同能力的互补，而非单一模型统一覆盖，真正关键的瓶颈是任务与模型能力的错配",
+  "prior": "前人通常训练一个统一的视觉语言模型覆盖所有空间任务，如Cambrian-S、SpatialStack等，通过大量数据微调或加入3D几何编码器提升性能",
+  "gap": "单一模型难以同时最优处理尺寸估计和方向关系，导致在特定任务上表现不佳；前人方法未探索任务与模型能力的解耦与动态分配",
   "kind": "新方法",
-  "hook": "通过分配任务，提高空间推理模型的性能",
+  "hook": "两个专家分工，动态融合",
   "how": [
    {
-    "h": "专家分配",
-    "d": "根据问题类型，将任务分配给擅长该类型的专家"
+    "h": "识别问题类型",
+    "d": "系统根据输入问题的类型（如尺寸、方向）判断应由哪个专家处理，基于问题语义分类"
    },
    {
-    "h": "专家能力",
-    "d": "一个擅长尺寸和距离的专家，一个擅长关系和方向的专家"
+    "h": "专家响应",
+    "d": "metric专家（Cambrian-S-3B）输出尺寸和距离估计，geometry专家（SpatialStack-4B）输出方向与相对位置判断"
    },
    {
-    "h": "决策模块",
-    "d": "使用贝叶斯任务路由器，根据问题类型估计每个专家的性能差距"
+    "h": "贝叶斯路由",
+    "d": "路由器基于标注数据对每类问题的专家能力进行经验贝叶斯估计，计算每个专家在该类型上的优势概率"
+   },
+   {
+    "h": "答案融合",
+    "d": "对数值答案在对数空间加权平均，对多选题在选项分布上按概率加权融合，实现答案的动态组合"
    }
   ],
   "proof": [
    {
     "h": "VSI-Bench",
-    "d": "SpatialDuet在房间大小、相对方向和路线规划上分别提高了22.05%、10.80%和9.28%"
+    "d": "在VSI-Bench上比最佳小规模VLM提升3.17%，在房间尺寸任务上提升22.05%，在相对方向任务上提升10.80%"
+   },
+   {
+    "h": "CV-Bench",
+    "d": "在CV-Bench上（排除CV-Bench风格训练模型）提升1.44%，在房间尺寸任务上达到68.89%，优于单个专家1.39%"
+   },
+   {
+    "h": "Appearance Order",
+    "d": "在外观顺序任务上得分87.94%，比更强专家高3.90%，说明融合策略有效提升了复杂空间推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embodied assistants and wearable devices need visual-spatial intelligence (Yang et al., 2025): the ability to tell where objects are, how large they are and how they relate in 3D. Because they run on limited hardware, they rely on small vision-language models (VLMs). Open video VLMs have become strong on spatial benchmarks such as VSI-Bench (Yang et al., 2025) along three lines of work. The first fine-tunes on large spatial question sets, as in Cambrian-S (Yang et al., 2026). The second gives the model 3D geometry, through an added geometry encoder or 3D supervision: VLM-3R (Fan et al., 2026), VG-LLM (Zheng et al., 2025), Spatial-MLLM (Wu et al., 2025a), 3DRS (Huang et al., 2025) and SpatialStack (Zhang et al., 2026). The third trains spatial reasoning, often with reinforcement learning: ViLaSR (Wu et al., 2025b), SpatialLadder (Li et al., 2026), 3DThinker (Chen et al., 2026a), EagleVision (Wan et al., 2026), EgoMind (Chen et al., 2026b) and Object-Centric 3D Rollout (Tang et al., 2026). Each of these methods trains one model to cover every spatial task.",

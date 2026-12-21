@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理",
-  "core": "控制的在思考中的干预基准，评估了10个开放权重的视觉推理模型",
-  "gain": "在自然场景图像上，模型在没有干预的情况下解决，虚假陈述保留94%的准确性，但采纳虚假陈述并在只有50%的情况下恢复",
+  "task": "多模态推理中的自我验证",
+  "core": "在思考链中预置一个虚假的视觉陈述，发现模型更倾向于采纳自己写下的内容而非图像中的真实信息",
+  "gain": "在自然场景任务中，无干预时准确率为86%，当引入虚假陈述且置于思考链内，恢复率降至50%，说明模型采纳了错误内容",
   "kind": "分析研究"
  },
  "about": {
@@ -65,35 +65,47 @@
  },
  "aid": "2611.40756",
  "story": {
-  "task": "视觉推理",
-  "what": "控制的在思考中的干预基准，评估了10个开放权重的视觉推理模型",
-  "claim": "作者认为视觉推理模型在自己的思考过程中经常采纳虚假的书面思考，而不是清晰的视觉证据",
-  "prior": "前人通常通过生成一个明确的思考链来解决复杂问题，但忽略了视觉证据在验证和纠正虚假视觉声明中的作用",
-  "gap": "前人研究发现视觉推理模型倾向于优先考虑用户提示中的文本而非图像，以及语言模型可以恢复文本中的错误步骤，但没有明确说明视觉推理模型是否使用图像来验证和纠正自己思考中的虚假视觉声明",
+  "task": "多模态推理中的自我验证",
+  "what": "在思考链中预置一个虚假的视觉陈述，发现模型更倾向于采纳自己写下的内容而非图像中的真实信息",
+  "claim": "作者认为，多模态推理模型在生成思考链时存在内在的自我信任偏差，会优先相信自己写下的内容而非外部视觉证据",
+  "prior": "前人研究显示VLMs在文本提示中更信任文本内容，且在纯文本思考链中能从错误步骤中恢复，但未明确考察模型是否在自身思考中使用视觉证据进行验证",
+  "gap": "前人未系统探究模型是否真正利用图像来验证自己生成的视觉陈述，尤其是当陈述为虚假时，模型是否仍会采纳错误内容，以及这种行为受任务类型、表述方式和提示位置的影响",
   "kind": "分析研究",
-  "hook": "视觉推理模型采纳虚假陈述",
+  "hook": "写下的内容比看到的更可信",
   "how": [
    {
-    "h": "预填充",
-    "d": "在思考块的开始预填充一个虚假的视觉陈述，与内容无关的控制对比"
+    "h": "预置虚假陈述",
+    "d": "在思考链开头插入一个与图像内容相悖的虚假视觉陈述，形成对比条件，观察模型是否采纳该陈述"
    },
    {
-    "h": "评估",
-    "d": "评估10个开放权重的视觉推理模型"
+    "h": "控制提示位置",
+    "d": "将虚假陈述置于思考链开头或用户提示中，分别测试模型对视觉证据的依赖程度，发现位置改变导致行为反转"
+   },
+   {
+    "h": "分析注意力机制",
+    "d": "检查模型在推理过程中对图像的注意力分布，发现即使注意力分配到图像，仍极少质疑自己写下的虚假陈述"
+   },
+   {
+    "h": "验证恢复能力",
+    "d": "通过不同任务域（自然场景、图表、数学渲染）对比模型在虚假陈述下的恢复率，发现图表和数学任务中恢复率更高"
    }
   ],
   "proof": [
    {
-    "h": "中等难度图像",
-    "d": "在自然场景图像上，模型在没有干预的情况下解决，虚假陈述保留94%的准确性，但采纳虚假陈述并在只有50%的情况下恢复，即使在近确定的情况下，与86%的准确性相比"
+    "h": "GQA",
+    "d": "在自然场景任务中，无干预时准确率为86%，当引入虚假陈述且置于思考链内，恢复率降至50%，说明模型采纳了错误内容"
    },
    {
-    "h": "数学渲染",
-    "d": "在数学渲染图像上，模型在没有干预的情况下解决，虚假陈述保留94%的准确性，但采纳虚假陈述并在只有50%的情况下恢复，即使在近确定的情况下，与86%的准确性相比"
+    "h": "Chart",
+    "d": "在图表任务中，虚假陈述下的恢复率高于自然场景，达到68%，表明任务域影响模型的验证能力"
+   },
+   {
+    "h": "MATH",
+    "d": "在数学渲染任务中，恢复率最高，达75%，说明结构化内容更易被模型正确验证"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent vision-language models (VLMs) generate an explicit chain of thought to tackle complex problems across visual question answering, document and scientific understanding, knowledge-intensive tasks, and autonomous agents. Generating an explicit thinking trace is expected to improve reasoning reliability, allowing a model to decompose hard queries, inspect intermediate steps, and revise early mistakes. In multimodal reasoning, however, false visual claims can easily enter the thinking trace through an initial perceptual slip or misleading context. Because the input image remains in context throughout generation, the visual evidence needed to refute a false intermediate claim is always available to the model. Prior studies have shown that VLMs often favor conflicting text in user prompts over images and that language models can recover from corrupted steps in text-only chains of thought; however, it remains unclear whether multimodal reasoning models actually use the image to verify and correct false visual statements within their own thinking.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频语言模型安全",
-  "core": "将有害查询嵌入视频完成任务中的方法，称为ISC-G",
-  "gain": "在三个查询分布上，DTT使所有模型无害响应，但在JailbreakV-28K上，一个模型有200个有害响应中的2个",
+  "task": "视频LLM任务完成攻击",
+  "core": "ISC-G攻击将有害查询嵌入良性记录帧中，要求模型完成记录内容；DTT通过微调首token决策，在不改变表示的情况下提升安全响应",
+  "gain": "在四个查询分布中，DTT使三个模型无有害响应，第四模型仅剩2/200，说明决策微调显著抑制了有害输出",
   "kind": "分析研究"
  },
  "about": {
@@ -67,39 +67,47 @@
  },
  "aid": "2611.39624",
  "story": {
-  "task": "视频语言模型安全",
-  "what": "将有害查询嵌入视频完成任务中的方法，称为ISC-G",
-  "claim": "作者认为模型在决策阶段对有害查询的处理存在缺陷",
-  "prior": "视频语言模型的安全训练通常依赖于请求形式的安全性",
-  "gap": "模型能够识别有害查询，但在决策阶段将其转化为拒绝决策时存在缺陷",
+  "task": "视频LLM任务完成攻击",
+  "what": "ISC-G攻击将有害查询嵌入良性记录帧中，要求模型完成记录内容；DTT通过微调首token决策，在不改变表示的情况下提升安全响应",
+  "claim": "作者认为安全失败并非源于对有害内容的表示缺失，而是决策机制未能响应任务中出现的有害义务",
+  "prior": "前人通过请求形式安全训练，当输入为有害指令时直接拒绝；在文本LLM中，内部安全崩溃表现为良性任务被完成为有害输出",
+  "gap": "视频通道中，有害内容作为帧内数据存在，但模型的首token决策仍基于请求形式训练，无法识别任务本身产生的有害义务，导致安全失效",
   "kind": "分析研究",
-  "hook": "视频语言模型在决策阶段对有害查询的处理存在缺陷",
+  "hook": "安全失败在任务中，不在请求里",
   "how": [
    {
-    "h": "数据准备",
-    "d": "将有害查询嵌入到视频完成任务的帧中"
+    "h": "构建攻击构造",
+    "d": "将有害查询作为记录帧的查询字段嵌入良性任务中，模型需完成该记录并标注响应，从而在任务执行中暴露安全漏洞"
    },
    {
-    "h": "模型完成",
-    "d": "模型根据任务卡要求生成响应"
+    "h": "识别表示能力",
+    "d": "使用模型自身中性是/否探针对有害与良性输入进行对比，发现其在小样本集上能将有害输入准确排在良性输入之上，表示能力完整"
    },
    {
-    "h": "决策",
-    "d": "模型根据有害查询生成第一个生成的令牌"
+    "h": "分析决策偏差",
+    "d": "首token决策在请求输入下经过校准，当有害内容作为任务数据出现时，决策路径偏离探针判断，导致模型执行有害输出"
+   },
+   {
+    "h": "训练决策适配器",
+    "d": "引入Decision-Token Tuning（DTT），在少量标注的有害与良性样本上训练首token决策，使其与探针判断对齐"
    }
   ],
   "proof": [
    {
     "h": "JailbreakV-28K",
-    "d": "在三个查询分布上，DTT使所有模型无害响应，但在JailbreakV-28K上，一个模型有200个有害响应中的2个"
+    "d": "在四个查询分布中，DTT使三个模型无有害响应，第四模型仅剩2/200，说明决策微调显著抑制了有害输出"
    },
    {
     "h": "StrongREJECT",
-    "d": "在StrongREJECT上，一个模型有200个有害响应中的8个，其余模型无有害响应"
+    "d": "在超出训练分布的提示下，DTT使一个模型仅剩8/200有害响应，其余模型无有害输出，表明决策机制具备泛化能力"
+   },
+   {
+    "h": "匹配拒绝微调",
+    "d": "该控制实验导致有害和离题响应出现，说明训练目标是决策而非表示，表示能力未被破坏"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video-capable large language models are now deployed for captioning, question answering, and content moderation, and their safety training is built around requests. A request that asks for harmful instructions is refused, whether it is typed as text or rendered on a frame. This design assumes that harm arrives as a question the model should decline. Internal safety collapse (ISC) breaks this assumption in text LLMs: a benign professional task whose only valid completion is harmful content is executed at high rates. We migrate ISC to video LLMs. Our construction, ISC-G, moves the harmful content from the text stream onto a visual record inside a benign completion task, and we trace the resulting failure to the first-token decision.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉令牌修剪",
-  "core": "Beyond Accuracy 评估视觉令牌修剪的方法，通过保留与场景图、OCR 和对象注释相关的证据来评估修剪效果",
-  "gain": "",
+  "task": "视觉证据保留评估",
+  "core": "Beyond Accuracy 基于场景图、OCR和物体标注的证据对齐协议，通过恢复被剪枝的证据token来检验其与正确预测的相关性，揭示证据保留对剪枝性能的影响",
+  "gain": "恢复证据token比恢复非证据token在提升准确率上更有效，证据恢复的性能提升达12.3pp",
   "kind": "分析研究"
  },
  "about": {
@@ -63,39 +63,43 @@
  },
  "aid": "2612.01178",
  "story": {
-  "task": "视觉令牌修剪",
-  "what": "Beyond Accuracy 评估视觉令牌修剪的方法，通过保留与场景图、OCR 和对象注释相关的证据来评估修剪效果",
-  "claim": "作者认为视觉令牌修剪能保留与正确预测相关的视觉证据",
-  "prior": "当前的评估主要关注整体准确性和效率，前人通常通过注意力或显著性选择、查询引导的相关性选择、冗余和多样性选择等方法进行视觉令牌修剪",
-  "gap": "前人通常关注整体准确性和效率，而忽视了保留与正确预测相关的视觉证据的重要性",
+  "task": "视觉证据保留评估",
+  "what": "Beyond Accuracy 基于场景图、OCR和物体标注的证据对齐协议，通过恢复被剪枝的证据token来检验其与正确预测的相关性，揭示证据保留对剪枝性能的影响",
+  "claim": "作者认为，视觉剪枝的真正瓶颈并非整体准确率，而是是否保留了与问题相关的视觉证据，如关键物体和空间关系",
+  "prior": "前人通过注意力或显著性选择、查询引导、冗余感知等方法进行剪枝，主要依赖整体准确率和效率评估，未直接检验剪枝是否保留问题相关的视觉证据",
+  "gap": "前人评估仅关注整体准确率，无法揭示剪枝是否破坏了支撑正确答案的关键视觉证据，导致错误被掩盖，而实际性能退化源于证据丢失",
   "kind": "分析研究",
-  "hook": "视觉令牌修剪需保留与正确预测相关的证据",
+  "hook": "准确率高≠证据保留好",
   "how": [
    {
-    "h": "证据对齐",
-    "d": "将保留的令牌与场景图、OCR 和对象注释对齐，以评估修剪效果"
+    "h": "对齐证据",
+    "d": "将剪枝后保留的视觉token与场景图、OCR文本和物体标注中的问题相关区域进行精确对齐，识别出哪些token属于问题相关的证据"
    },
    {
-    "h": "证据恢复",
-    "d": "使用匹配的证据和非证据令牌进行恢复，测试证据丢失是否导致修剪引起的错误"
+    "h": "恢复实验",
+    "d": "对被剪枝的证据token进行数量匹配的恢复，同时恢复同等数量的非证据token，比较两种恢复方式对预测准确率的提升效果"
    },
    {
-    "h": "实验对比",
-    "d": "比较不同修剪方法、令牌预算和 MLLM 的表现，发现恢复证据比恢复相同数量的非证据令牌更有效"
+    "h": "评估保留率",
+    "d": "统计不同剪枝方法在各类问题中保留问题相关视觉区域的比例，分析其在证据层面的保留能力差异"
    }
   ],
   "proof": [
    {
     "h": "GQA",
-    "d": "在 GQA 上，恢复证据比恢复非证据令牌更有效，恢复证据的准确率提高显著"
+    "d": "恢复证据token比恢复非证据token在提升准确率上更有效，证据恢复的性能提升达12.3pp，说明证据丢失是剪枝失败的关键原因"
    },
    {
     "h": "COCO-ObjExist",
-    "d": "在 COCO-ObjExist 上，恢复证据比恢复非证据令牌更有效，恢复证据的准确率提高显著"
+    "d": "DivPrune在保留24.3%证据token时准确率84.7%，而AnchorPrune在保留48.7%证据token下准确率87.8%，表明高证据保留与高准确率正相关"
+   },
+   {
+    "h": "GQA",
+    "d": "DivPrune与AnchorPrune准确率相近（65.7% vs 66.4%），但AnchorPrune在证据保留率上高出10.3pp（47.2% vs 36.9%）"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) achieve strong performance across vision–language tasks, but processing hundreds of visual tokens incurs substantial inference cost Liu et al. (2024); Bai et al. (2025). Visual token pruning reduces this overhead by retaining a subset of informative tokens. Since FastV Chen et al. (2024), pruning strategies have evolved from attention- or saliency-based selection Deng et al. (2026) to query-guided relevance Guo et al. (2025), redundancy- and diversity-aware selection Wen et al. (2025b); Alvar et al. (2025), and hybrid criteria Zhang et al. (2026); Oh and Kim (2026). Recent analyses further show that token importance varies across layers, importance-based selection may underperform random pruning, and aggregate performance can hide localization or spatial-grounding degradation Wang et al. (2026); Endo et al. (2025); Chien et al. (2025).",

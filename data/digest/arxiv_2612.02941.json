@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型测试时间缩放",
-  "core": "SGE，一种轻量级线性模型，用于预测测试时间缩放步骤的收益",
-  "gain": "在预算相同的情况下，SGE的性能最好，成功率为60%",
+  "task": "动态分配测试时计算",
+  "core": "SGE 基于冻结策略的表示，学习在哪些步骤应用测试时扩展，通过预测每个步骤的预期收益来动态分配额外计算资源",
+  "gain": "在 banana on tape 任务中，SGE 以 60% 的成功率超越所有手动规则和固定策略",
   "kind": "新方法"
  },
  "about": {
@@ -71,39 +71,39 @@
  },
  "aid": "2612.02941",
  "story": {
-  "task": "视觉语言动作模型测试时间缩放",
-  "what": "SGE，一种轻量级线性模型，用于预测测试时间缩放步骤的收益",
-  "claim": "作者认为SGE能更高效地分配测试时间计算",
-  "prior": "现有方法在每个决策步骤应用测试时间缩放，导致显著的计算开销",
-  "gap": "SGE学习何时应用测试时间缩放，避免在收益不高的步骤上浪费计算资源",
+  "task": "动态分配测试时计算",
+  "what": "SGE 基于冻结策略的表示，学习在哪些步骤应用测试时扩展，通过预测每个步骤的预期收益来动态分配额外计算资源",
+  "claim": "作者认为测试时扩展的有效性在不同动作步骤中存在显著差异，某些步骤的扩展反而会降低任务成功率，因此应根据步骤的潜在收益动态决定是否扩展",
+  "prior": "前人方法如 CoVer、RoboMonkey 和 TACO 在每个决策步骤都固定应用测试时扩展，通过对比验证或奖励模型进行候选动作选择",
+  "gap": "现有方法在所有步骤统一启用测试时扩展，导致计算开销过大且部分步骤扩展反而降低成功率，缺乏对步骤间收益差异的建模与动态决策机制",
   "kind": "新方法",
-  "hook": "轻量级模型学习何时应用测试时间缩放，提高效率",
+  "hook": "只在需要时扩展计算",
   "how": [
    {
-    "h": "步骤选择",
-    "d": "根据策略的表示，预测每个决策步骤应用测试时间缩放的收益"
+    "h": "构建表示",
+    "d": "利用冻结的 VLA 策略在每个决策步骤的隐状态表示作为输入特征，提取动作决策的上下文信息"
    },
    {
-    "h": "训练模型",
-    "d": "仅使用来自测试时间缩放回放的二元成功/失败反馈进行训练"
+    "h": "预测收益",
+    "d": "训练一个轻量线性模型，输入为策略表示，输出为该步骤应用测试时扩展的预期收益，基于二元成功/失败反馈进行训练"
    },
    {
-    "h": "决策制定",
-    "d": "根据预测收益，仅在收益预测为正的步骤上分配额外计算资源"
+    "h": "动态决策",
+    "d": "在每个步骤根据模型预测的收益判断是否启用测试时扩展，仅当预测收益为正时才采样候选动作并执行选择器"
    }
   ],
   "proof": [
    {
-    "h": "ATTC-style",
-    "d": "在预算相同的情况下，SGE的性能最好，成功率为60%"
+    "h": "banana on tape",
+    "d": "在 banana on tape 任务中，SGE 以 60% 的成功率超越所有手动规则和固定策略，说明其能更精准识别高收益步骤"
    },
    {
-    "h": "手动规则",
-    "d": "手动规则在预算相同的情况下，性能优于SGE，但不如SGE"
+    "h": "SIMPLER",
+    "d": "在 pi_0 上，SGE 使任务成功率从 40% 提升至 59%，同时将单个 episode 的执行时间减少 3.4 倍，证明其在效率与性能之间取得平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models, pre-trained on large-scale robotic datasets, have achieved remarkable performance and strong generalization capabilities in robotic manipulation tasks. Test-time scaling (TTS), the best-of- N recipe that powers language models, has also been applied on VLA to improve the performance. TTS on VLA is achieved by sampling multiple candidate action chunks from the policy and let a selector choose the one to execute at each decision step. There are several published TTS strategies: CoVer, which selects among the sampled action candidates with a contrastive verifier; RoboMonkey, which ranks them with a learned reward model; and TACO, which picks the candidate with the highest pseudo-count of familiarity. With pi_0 on SIMPLER, running CoVer at every step raises the success rate from 40% to 59%.",

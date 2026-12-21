@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "目标检测",
-  "core": "RF-DETR是一种轻量级的检测器，通过神经架构搜索发现任何目标数据集的精度-延迟帕累托曲线",
-  "gain": "RF-DETR (nano) 达到48.0 AP，比D-FINE (nano) 高5.3 AP，同时保持相似的延迟",
+  "task": "实时目标检测",
+  "core": "RF-DETR通过神经架构搜索在目标数据集上发现准确率与延迟的帕累托曲线，以轻量级专精检测Transformer替代传统方法，实现性能与速度的平衡",
+  "gain": "RF-DETR (nano) 在48.0 AP上超越D-FINE (nano)，在相似延迟下性能提升5.3 AP",
   "kind": "新方法"
  },
  "about": {
@@ -72,35 +72,43 @@
  },
  "aid": "2511.09554",
  "story": {
-  "task": "目标检测",
-  "what": "RF-DETR是一种轻量级的检测器，通过神经架构搜索发现任何目标数据集的精度-延迟帕累托曲线",
-  "claim": "作者认为RF-DETR解决了专精检测器在泛化到现实世界数据集时的局限性",
-  "prior": "专精检测器如D-FINE和RT-DETR通常在实时推理时性能不佳，而重载的视觉语言模型（VLM）在泛化到新领域时性能较差",
-  "gap": "前人方法在泛化到现实世界数据集时表现不佳，RF-DETR通过神经架构搜索解决了这一问题",
+  "task": "实时目标检测",
+  "what": "RF-DETR通过神经架构搜索在目标数据集上发现准确率与延迟的帕累托曲线，以轻量级专精检测Transformer替代传统方法，实现性能与速度的平衡",
+  "claim": "作者认为专精检测器过度优化于COCO数据集，导致在真实世界数据分布上泛化能力不足",
+  "prior": "前人使用D-FINE、RT-DETR等专精检测器，依赖手工设计的学习率和数据增强调度器，性能受限于COCO数据集的偏差",
+  "gap": "现有方法因过度拟合COCO而无法适应真实世界中类别数量、物体数量和数据分布的差异，RF-DETR通过NAS搜索解决了准确率与延迟的权衡问题",
   "kind": "新方法",
-  "hook": "第一个超过60 mAP的实时检测器",
+  "hook": "专精检测器过度拟合COCO",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用DINOv2预训练权重初始化CAEv2编码器，提高小数据集的检测精度"
+    "h": "初始化骨干网络",
+    "d": "将LW-DETR的CAEv2骨干替换为DINOv2预训练权重，利用其12层编码器提升在小数据集上的检测精度"
    },
    {
-    "h": "训练",
-    "d": "无需手动设计学习率和增强策略，通过神经架构搜索自动调整网络配置"
+    "h": "构建NAS搜索",
+    "d": "采用权重共享神经架构搜索，在目标数据集上评估数千种网络配置，自动发现准确率与延迟的帕累托最优解"
    },
    {
-    "h": "推理",
-    "d": "无需量化到FP16，保持高精度"
+    "h": "去除调度器",
+    "d": "摒弃手工设计的学习率和数据增强调度器，采用调度器-free训练方式，提升模型在不同数据分布下的鲁棒性"
    }
   ],
   "proof": [
    {
     "h": "COCO",
-    "d": "RF-DETR (nano) 达到48.0 AP，比D-FINE (nano) 高5.3 AP，同时保持相似的延迟"
+    "d": "RF-DETR (nano) 在48.0 AP上超越D-FINE (nano)，在相似延迟下性能提升5.3 AP，说明其在真实场景中更稳定"
+   },
+   {
+    "h": "Roboflow100-VL",
+    "d": "RF-DETR (2x-large) 在60 AP以上，比GroundingDINO (tiny) 提升1.2 AP，且推理速度是其20倍，证明其在真实数据分布上具备更强泛化能力"
+   },
+   {
+    "h": "RF100-VL",
+    "d": "在RF100-VL上达到SOTA性能，表明其在开放域和复杂场景下具备良好的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Object detection is a fundamental problem in computer vision that has matured in recent years. Open-vocabulary detectors like GroundingDINO and YOLO-World achieve remarkable zero-shot performance on common categories like car, truck, and pedestrian. However, state-of-the-art vision-language models (VLMs) still struggle to generalize to out-of-distribution classes, tasks and imaging modalities not typically found in their pre-training. Fine-tuning VLMs on a target dataset significantly improves in-domain performance at the cost of runtime efficiency (due to heavy-weight text encoders) and open-vocabulary generalization. In contrast, specialist (i.e., closed-vocabulary) object detectors like D-FINE and RT-DETR achieve real-time inference, but underperform fined-tuned VLMs like GroundingDINO. In this paper, we modernize specialist detectors by combining internet-scale pre-training with real-time architectures to achieve state-of-the-art performance and fast inference.",

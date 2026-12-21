@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D spatial reasoning",
-  "core": "SpatialPaw框架，将3D空间计算委托给外部模块，减少多轮代码生成和推理延迟",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "3D空间推理",
+  "core": "SpatialPaw将3D空间计算从VLM转移到外部模块，用紧凑的文本图替代多轮代码生成，实现一次预填充后并行生成多个答案",
+  "gain": "在Qwen3.8-27B上，SpatialPaw平均准确率优于SpatialClaw，推理速度提升显著",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose SpatialPaw, a training-free agentic framework that delegates 3D spatial computation from the VLM to external modules, replacing multi-turn code generation with direct answering from compact text."
@@ -83,35 +83,43 @@
  },
  "aid": "2612.02447",
  "story": {
-  "task": "3D spatial reasoning",
-  "what": "SpatialPaw框架，将3D空间计算委托给外部模块，减少多轮代码生成和推理延迟",
-  "claim": "作者认为，通过将3D空间计算委托给外部模块，可以显著减少推理延迟",
-  "prior": "前人通常通过多轮代码生成和推理来实现3D空间计算",
-  "gap": "前人方法在小模型上可靠性差，在大模型上多轮推理导致大量延迟",
-  "kind": "分析研究",
-  "hook": "将3D空间计算委托给外部模块，大幅减少推理延迟",
+  "task": "3D空间推理",
+  "what": "SpatialPaw将3D空间计算从VLM转移到外部模块，用紧凑的文本图替代多轮代码生成，实现一次预填充后并行生成多个答案",
+  "claim": "作者认为3D空间推理的瓶颈并非模型能力，而是多轮解码和重复感知带来的延迟与错误，应通过外部确定性模块完成空间计算",
+  "prior": "前人采用多轮迭代方式，VLM规划步骤、编写工具调用代码并根据执行反馈反复修正，依赖多轮解码和工具调用",
+  "gap": "小模型上因执行错误无法恢复，重复感知导致不稳定性；大模型上虽更可靠，但多轮解码仍占主要推理时间，存在冗余计算",
+  "kind": "新方法",
+  "hook": "空间计算外 delegating，推理提速十倍",
   "how": [
    {
-    "h": "预处理",
-    "d": "VLM选择相关对象、关键帧和参考视角，生成3D轨迹图"
+    "h": "初始定位",
+    "d": "VLM根据问题选择相关对象、可见关键帧和参考视角，完成语义定位"
    },
    {
-    "h": "推理",
-    "d": "外部模块重建场景并跟踪对象，生成3D轨迹图"
+    "h": "空间重建",
+    "d": "确定性感知管道对场景进行单次重建，追踪对象3D轨迹，并生成以视角为中心的紧凑文本图"
    },
    {
-    "h": "回答",
-    "d": "VLM预填充视频、问题和轨迹图，生成多个答案并进行多数投票"
+    "h": "并行回答",
+    "d": "VLM一次性预填充视频、问题和文本图，生成n个并行答案，通过多数投票聚合最终结果"
    }
   ],
   "proof": [
    {
     "h": "Qwen3.8-27B",
-    "d": "SpatialPaw平均准确率提高，推理延迟减少"
+    "d": "在Qwen3.8-27B上，SpatialPaw平均准确率优于SpatialClaw，推理速度提升显著，说明并行回答有效缓解了多轮解码延迟"
+   },
+   {
+    "h": "Qwen3.8-Flash-Next",
+    "d": "在Qwen3.8-Flash-Next上，SpatialPaw平均准确率超越SpatialClaw，证明其在复杂场景下具备更强推理能力"
+   },
+   {
+    "h": "4B基础模型",
+    "d": "在4B模型上，SpatialPaw显著优于基础模型，且在多个基准上达到与训练微调模型相当的准确率，表明显式几何证据在推理中更稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Spatial reasoning about static and dynamic 3D scenes requires understanding where objects are and how both the objects and the camera move over time. Recent work addresses this challenge with multi-step agents, in which a vision-language model (VLM) plans a procedure, writes code to invoke perception tools, and refines its actions from execution feedback (Figure 1a). While effective on capable backbones, this iterative loop generates reasoning and code sequentially across many turns, incurring substantial decoding and tool-execution latency.",

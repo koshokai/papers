@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人抓取",
-  "core": "SCAR 结合阶段合同和反馈驱动的政策适应与精炼，解决多阶段任务中局部完成动作导致物理工作空间未准备好下一个步骤的问题",
-  "gain": "在六个千次初始场景中，针对五个能力维度和三个随机种子，SCAR 的宏观成功率为 36.12% (42.14 分)",
-  "kind": "分析研究"
+  "task": "机器人操作中的多阶段任务执行",
+  "core": "SCAR将操作技能绑定到类型化接口和状态谓词中，通过阶段合同和反馈驱动的策略适应与优化，确保各阶段在物理环境就绪后才进行切换",
+  "gain": "在6300个初始episode中，SCAR将宏观成功率从34.37%提升至36.12%，成功增加111个episode",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce SCAR, a framework that combines stage contracts with feedback-driven policy adaptation and refinement across simulation, physical hardware, and trajectory generation."
@@ -71,35 +71,43 @@
  },
  "aid": "2612.01225",
  "story": {
-  "task": "机器人抓取",
-  "what": "SCAR 结合阶段合同和反馈驱动的政策适应与精炼，解决多阶段任务中局部完成动作导致物理工作空间未准备好下一个步骤的问题",
-  "claim": "作者认为 SCAR 解决了多阶段任务中物理工作空间准备问题的瓶颈",
-  "prior": "前人通常通过逻辑任务顺序与物理工作空间准备之间的差距来处理多阶段任务",
-  "gap": "前人的做法在执行任务时卡在局部完成动作导致物理工作空间未准备好下一个步骤，SCAR 解决了这一问题",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "机器人操作中的多阶段任务执行",
+  "what": "SCAR将操作技能绑定到类型化接口和状态谓词中，通过阶段合同和反馈驱动的策略适应与优化，确保各阶段在物理环境就绪后才进行切换",
+  "claim": "作者认为多阶段任务失败的根本原因并非动作执行错误，而是物理环境未满足下一阶段的前置条件，因此必须在执行前验证场景状态",
+  "prior": "前人通常采用局部成功判断，仅验证动作目标是否达成，忽略后续阶段的物理环境准备情况，如GPT-6-Astra和VPP2仅依赖几何目标完成度",
+  "gap": "前人方法在动作完成但物理环境未就绪时仍盲目推进，导致任务中断或碰撞；SCAR通过类型化收据和状态验证机制解决了任务阶段间物理一致性缺失的问题",
+  "kind": "新方法",
+  "hook": "物理就绪验证胜于动作完成",
   "how": [
    {
-    "h": "注册能力",
-    "d": "结合阶段合同和反馈驱动的政策适应与精炼，确保多阶段程序仅在物理工作空间条件被验证后才能推进"
+    "h": "生成类型化收据",
+    "d": "执行阶段后，系统基于连续三次观测验证后置条件，若满足则生成包含输出合同、能力版本、执行成本和延续负载的类型化收据，否则不发放收据"
    },
    {
-    "h": "运行时执行",
-    "d": "在运行时执行中，阶段过渡由类型收据控制，以验证已完成子目标和新鲜状态检查，以验证抓手可用性、物体所有权和场景稳定性"
+    "h": "状态验证与阶段准入",
+    "d": "在进入下一阶段前，系统检查当前场景是否满足新阶段的前置条件，包括夹持器可用性、物体所有权和场景稳定性，确保物理环境就绪"
    },
    {
-    "h": "重启循环",
-    "d": "重启循环使用反馈指导，当可恢复阻塞发生时，取消待执行的动作和未执行的计划尾部，并从当前场景中重新计划，保留已完成的子目标而不浪费已完成阶段的预算"
+    "h": "持久化计划日志",
+    "d": "系统维护一个持续更新的计划日志，记录已完成的收据、物体归属和资源预算，当发生可恢复阻塞时，取消未执行动作和后续计划，直接从当前场景重新规划"
    }
   ],
   "proof": [
    {
     "h": "RoboDojo-Sim",
-    "d": "在六个千次初始场景中，针对五个能力维度和三个随机种子，SCAR 的宏观成功率为 36.12% (42.14 分)，比其他方法的最高精度高 111 个成功场景"
+    "d": "在6300个初始episode中，SCAR将宏观成功率从34.37%提升至36.12%，成功增加111个episode，Precision成功率达35.83%，优于pi_0.5"
+   },
+   {
+    "h": "Cobot Magic",
+    "d": "在双臂协作机器人上，视觉反馈代码生成使无辅助任务完成率从0/10提升至8/10，表明物理环境验证显著提升实际操作能力"
+   },
+   {
+    "h": "布局参数化轨迹生成",
+    "d": "通过离线场景推理，SCAR可将单次遥控演示转化为布局参数化的轨迹生成器，用于下游Vision-Language-Action训练，证明其具备可迁移的策略抽象能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Representing robot manipulation as executable code makes action sequences, object bindings, and control logic explicit. However, composing multi-stage manipulation programs exposes a fundamental gap between logical task order and physical workspace readiness. Consider tidying a cluttered desk: a robot must place a clock and a figurine at marked spots, set a mouse onto its pad, and then carry a keyboard with both arms. Even if the figurine reaches its target pose, the gripper may fail to release it cleanly—leaving one arm occupied and blocking the subsequent bimanual keyboard lift. A valid API call signature specifies how to invoke an action, and a local postcondition may confirm that an object reached its goal, yet neither guarantees that the physical environment satisfies the preconditions of the next stage. When execution stalls mid-task, restarting from scratch discards completed physical work, whereas blind continuation risks cascading collisions.",

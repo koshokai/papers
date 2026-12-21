@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "RAPID提出了一种编码器依赖的视频解码框架，以减少视频解码和帧选择的开销",
-  "gain": "在H.264/AVC视频上，RAPID-Dec比最快的基线解码器快3.7倍，证明了其在视频解码上的优势",
-  "kind": "分析研究"
+  "task": "高效长视频理解",
+  "core": "RAPID-Dec 利用视频码流中的参考帧信息和随机访问点，跳过无需解码的帧，并并行解码保留帧，实现精确重建；RAPID-Sel 以关键帧作为视频段的粗粒度代表，避免密集候选帧解码与评分，提升帧选择效率",
+  "gain": "在16线程下，相比TorchCodec提速4.3倍，相比QuickCodec提速2.0倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose RAPID (Reference- and Access-Point-Informed Decoding), a codec-aware framework that exploits information embedded in compressed bitstreams to reduce both frame decoding and selection costs."
@@ -85,35 +85,43 @@
  },
  "aid": "2611.30557",
  "story": {
-  "task": "视频理解",
-  "what": "RAPID提出了一种编码器依赖的视频解码框架，以减少视频解码和帧选择的开销",
-  "claim": "作者认为视频解码是高效长视频理解的关键瓶颈",
-  "prior": "现有方法主要依赖于帧选择和解码，而忽略了视频解码",
-  "gap": "现有方法的视频解码时间远超语言模型预填充时间，且帧选择方法需要密集解码和评分",
-  "kind": "分析研究",
-  "hook": "利用编码器语法加速视频解码和帧选择",
+  "task": "高效长视频理解",
+  "what": "RAPID-Dec 利用视频码流中的参考帧信息和随机访问点，跳过无需解码的帧，并并行解码保留帧，实现精确重建；RAPID-Sel 以关键帧作为视频段的粗粒度代表，避免密集候选帧解码与评分，提升帧选择效率",
+  "claim": "作者认为视频码流中隐含的帧依赖关系和随机访问点信息，足以指导解码与帧选择，无需实际解码帧即可获得有效信息",
+  "prior": "现有方法通过每秒采样一帧进行密集解码和评分，再选择少量帧输入VLM，导致预处理延迟高；部分加速方法仅并行解码但仍重建VLM不使用的帧",
+  "gap": "前人方法在解码阶段仍解码所有帧，且帧选择依赖密集候选帧解码，造成冗余计算；未利用码流语法中的帧依赖和访问点信息来指导解码与选择",
+  "kind": "新方法",
+  "hook": "码流信息可指导解码，无需解帧",
   "how": [
    {
-    "h": "Rapid-Dec",
-    "d": "利用编码器语法中的帧依赖性和随机访问点信息，跳过不必要的帧并同时并行解码保留的帧，而无需近似解码"
+    "h": "解析码流语法",
+    "d": "从H.264/AVC或H.265/HEVC等编码标准的码流中提取参考帧信息和随机访问点，识别可跳过的帧位置"
    },
    {
-    "h": "Rapid-Sel",
-    "d": "使用关键帧作为视频段的粗略代表，避免现有帧选择方法密集的候选帧解码和评分，实现与现有方法相当的精度，但解码速度提高3.0倍"
+    "h": "跳过冗余解码",
+    "d": "根据参考帧和访问点信息，跳过非必要帧的解码，仅对保留帧进行并行解码，确保目标帧的精确重建"
+   },
+   {
+    "h": "关键帧代表",
+    "d": "以关键帧作为视频段的粗粒度代表，用于替代密集帧采样，避免对每帧进行解码和评分"
    }
   ],
   "proof": [
    {
     "h": "H.264/AVC",
-    "d": "在H.264/AVC视频上，RAPID-Dec比最快的基线解码器快3.7倍，证明了其在视频解码上的优势"
+    "d": "在16线程下，相比TorchCodec提速4.3倍，相比QuickCodec提速2.0倍，且在64帧1fps设置下比并行解码快11倍，说明跳过冗余帧显著降低解码延迟"
    },
    {
     "h": "H.265/HEVC",
-    "d": "在H.265/HEVC视频上，RAPID-Dec比最快的基线解码器快5.2倍，证明了其在视频解码上的优势"
+    "d": "相比TorchCodec提速7.2倍，相比QuickCodec提速1.7倍，解码延迟最低，证明语法信息利用有效"
+   },
+   {
+    "h": "VP9",
+    "d": "相比QuickCodec提速1.4倍，整体解码效率提升，验证了跨编码标准的通用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have advanced rapidly, and recent models extend their scope from images and short clips to long videos. As their context length grows, these models can take more frames as input, improving their accuracy on long videos, as shown in Fig. 1(a). However, processing long videos incurs substantial inference overhead, including video decoding, which converts compressed bitstreams into RGB frames.",

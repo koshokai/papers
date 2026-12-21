@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "约束搜索空间，用于在固定视觉预算下高效地进行视频理解",
-  "gain": "在四个基准上达到76.14%的准确率，比Uniform-64高出0.96点",
+  "task": "视频理解中的资源约束搜索",
+  "core": "VideoHarness-SPACE将帧选择与观测复用建模为可执行的技能图，通过定义人类指定的技能实现、输入类别和资源限制构建搜索空间，实现可检查的执行路径与输出复用",
+  "gain": "在15,072个问题上达到76.14%准确率，优于Uniform-64的75.18%，说明约束搜索在复杂场景下更高效",
   "kind": "新方法"
  },
  "about": {
@@ -63,39 +63,47 @@
  ],
  "aid": "2612.05546",
  "story": {
-  "task": "视频理解",
-  "what": "约束搜索空间，用于在固定视觉预算下高效地进行视频理解",
-  "claim": "作者认为通过约束程序搜索，可以在固定视觉预算下高效地进行视频理解",
-  "prior": "前人通常通过手动设计视频理解流程来实现",
-  "gap": "前人的方法缺乏对资源限制的自动检查和优化",
+  "task": "视频理解中的资源约束搜索",
+  "what": "VideoHarness-SPACE将帧选择与观测复用建模为可执行的技能图，通过定义人类指定的技能实现、输入类别和资源限制构建搜索空间，实现可检查的执行路径与输出复用",
+  "claim": "作者认为视频理解中的资源瓶颈并非来自模型计算，而是来自对观测流程的无约束设计，真正的效率提升源于对执行路径的显式控制",
+  "prior": "前人使用Uniform-64等方法在固定预算下均匀采样帧，缺乏对观测路径的显式控制和资源预算的动态验证",
+  "gap": "前人方法无法保证每条执行路径的视觉预算，且缺乏对观测复用和技能图结构的可检查控制，导致资源浪费和性能不稳定",
   "kind": "新方法",
-  "hook": "通过约束程序搜索，可以在固定预算下高效地进行视频理解",
+  "hook": "资源预算可验证，执行路径可控制",
   "how": [
    {
-    "h": "编辑",
-    "d": "编辑技能图，调整连接、激活条件和技能参数"
+    "h": "构建技能图",
+    "d": "将帧选择、观测复用等操作表示为技能图，节点为技能操作，边为条件连接，技能参数可被编辑以适应不同输入"
    },
    {
-    "h": "检查",
-    "d": "静态和运行时检查以确保每个输入的预算限制"
+    "h": "定义约束条件",
+    "d": "为每条执行路径设置静态和运行时检查，确保总视觉预算不超过预设上限，所有输入均满足资源限制"
    },
    {
-    "h": "重用",
-    "d": "使用类型化的输出支持重用"
+    "h": "支持输出复用",
+    "d": "通过类型化输出实现中间结果的共享，下游模块可复用已计算的观测结果，减少重复计算"
+   },
+   {
+    "h": "搜索优化循环",
+    "d": "由 proposer 根据评估反馈编辑图结构，调整连接条件与参数，形成可迭代优化的搜索流程"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.6-27B",
-    "d": "在四个基准上达到76.14%的准确率，比Uniform-64高出0.96点"
+    "h": "15k_questions_benchmarks",
+    "d": "在15,072个问题上达到76.14%准确率，优于Uniform-64的75.18%，说明约束搜索在复杂场景下更高效"
    },
    {
-    "h": "Qwen3-VL-8B-Instruct",
-    "d": "在固定预算下达到70.99%，比Uniform-64高出1.52点"
+    "h": "MLVU",
+    "d": "在MLVU上提升2.76点，表明技能图结构对多视角理解有显著帮助"
+   },
+   {
+    "h": "Video-MME_long",
+    "d": "在长视频MME上提升2.11点，说明复用机制对长时序理解有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A harness specifies the executable workflow through which a model acquires information, invokes tools, and combines intermediate outputs. Automated agent design uses language-model proposers to generate and revise such programs from evaluation feedback. Video harness evolution extends this approach to a frozen vision-language model (VLM), which we call the base model. Code editing offers broad control over these workflows, but sampled evaluations do not by themselves certify resource bounds for inputs not covered by evaluation. Candidate representation therefore affects efficiency."

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态持续教学调整",
-  "core": "CIRA-MoE框架，解决多模态大语言模型在多任务学习中遗忘问题",
-  "gain": "CIRA-MoE在UCIT上的平均准确率为71.68%，比HiDe-LLaVA高出2.74个百分点",
+  "task": "多模态持续指令微调",
+  "core": "CIRA-MoE 通过可学习的阈值路由推导专家接受边界，实现对层和token层面适应需求的动态感知，将新专家选择与历史覆盖情况对齐，从而实现专家的按需注入和残差仲裁",
+  "gain": "在UCIT上平均准确率达71.68%，最后任务准确率69.56%，优于HiDe-LLaVA（68.94%）",
   "kind": "新方法"
  },
  "about": {
@@ -78,39 +78,47 @@
  },
  "aid": "2611.23865",
  "story": {
-  "task": "多模态持续教学调整",
-  "what": "CIRA-MoE框架，解决多模态大语言模型在多任务学习中遗忘问题",
-  "claim": "作者认为多任务学习中，需要根据任务需求动态调整专家容量和贡献",
-  "prior": "现有方法主要通过冻结历史专家和引入新专家来缓解遗忘",
-  "gap": "现有方法忽略任务间的异质性，无法准确识别哪些任务需要新增专家容量和贡献强度",
+  "task": "多模态持续指令微调",
+  "what": "CIRA-MoE 通过可学习的阈值路由推导专家接受边界，实现对层和token层面适应需求的动态感知，将新专家选择与历史覆盖情况对齐，从而实现专家的按需注入和残差仲裁",
+  "claim": "作者认为多模态持续学习中不同任务对模型各层和各token的适应需求存在显著异质性，真正需要新增专家的区域应由历史专家的覆盖程度决定",
+  "prior": "前人方法如SAME、LLaVA-CMoE、LLaVA-DyMoE通过调节参数更新、层间探针或token级路由得分来缓解专家漂移，但缺乏对历史专家覆盖不足区域的显式识别机制",
+  "gap": "现有方法统一扩展专家容量，忽略任务间层和token层面的适应需求差异，导致资源浪费或关键区域覆盖不足，无法精准响应不同任务的动态需求",
   "kind": "新方法",
-  "hook": "根据任务需求动态调整专家容量和贡献",
+  "hook": "按需注入，而非均匀扩展",
   "how": [
    {
-    "h": "阈值路由",
-    "d": "通过学习性阈值路由来指导新专家的注入"
+    "h": "感知异质性",
+    "d": "通过探针分析任务输入中各层梯度压力和token预测难度，量化层与token层面的适应需求差异，形成层级和token级的适应压力图谱"
    },
    {
-    "h": "相对证据",
-    "d": "历史和当前专家的相对证据调节token级别的剩余贡献"
+    "h": "计算接受边界",
+    "d": "基于历史专家在任务序列中的表现，学习可训练的阈值路由机制，生成每个层的专家接受边界，用于判断该层是否需要新增专家"
    },
    {
-    "h": "仲裁一致性",
-    "d": "仲裁一致性的正则化促进专家的专门化"
+    "h": "注入与仲裁",
+    "d": "在未被充分覆盖的层中选择性注入新专家，同时通过历史与当前专家的相对证据调整token级残差贡献，确保新专家只在必要位置生效"
+   },
+   {
+    "h": "正则化对齐",
+    "d": "引入仲裁一致性正则化，约束专家使用分布的稳定性，促进专家在不同任务间形成专业化分工，避免冗余或泛化失效"
    }
   ],
   "proof": [
    {
     "h": "UCIT",
-    "d": "CIRA-MoE在UCIT上的平均准确率为71.68%，比HiDe-LLaVA高出2.74个百分点"
+    "d": "在UCIT上平均准确率达71.68%，最后任务准确率69.56%，优于HiDe-LLaVA（68.94%）、SEFE（66.54%）和CL-MoE（58.49%）"
    },
    {
     "h": "CoIN",
-    "d": "CIRA-MoE在CoIN上的平均准确率为69.50%，比HiDe-LLaVA高出4.80个百分点，最后准确率为68.03%，比SAME高出1.21个百分点"
+    "d": "在CoIN上平均准确率69.50%（比HiDe-LLaVA高4.80个百分点），最后任务准确率68.03%，优于SAME和LLaVA-CMoE，提升幅度达8.80个百分点"
+   },
+   {
+    "h": "LWEI增强",
+    "d": "加入层级专家注入后，准确率提升至63.25%，在ArxivQA任务上表现明显改善，验证了选择性注入的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) show strong performance on many vision–language tasks. However, real-world applications require MLLMs to continually adapt to new visual domains, tasks, and instruction formats. Multimodal Continual Instruction Tuning (MCIT) addresses this challenge by enabling MLLMs to acquire new capabilities while retaining previously learned knowledge. Despite recent progress, MCIT remains susceptible to catastrophic forgetting.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "隐私保护",
-  "core": "新的多代理框架SecretAgent，用于保护视觉语言模型对图像隐私的泄露，同时保持图像质量",
-  "gain": "降低了10.26分的准确率，比最佳基线降低了近三倍",
+  "task": "图像隐私保护",
+  "core": "SecretAgent通过多智能体协作，定位图像中泄露隐私的视觉线索，并生成不可见扰动以隐藏信息，同时避免引入明显视觉伪影",
+  "gain": "在该数据集上，SecretAgent将隐私泄露准确率降低10.26点，比最佳基线减少近三倍",
   "kind": "新方法"
  },
  "about": {
@@ -78,35 +78,43 @@
  },
  "aid": "2611.26936",
  "story": {
-  "task": "隐私保护",
-  "what": "新的多代理框架SecretAgent，用于保护视觉语言模型对图像隐私的泄露，同时保持图像质量",
-  "claim": "作者认为SecretAgent能有效保护图像隐私且保持视觉质量",
-  "prior": "现有方法通常通过计算受保护模型的梯度来生成遮挡扰动，但这些方法引入了可见的伪影，降低了图像质量",
-  "gap": "现有方法忽视了图像质量，且难以在不暴露模型权重的情况下保护图像隐私",
+  "task": "图像隐私保护",
+  "what": "SecretAgent通过多智能体协作，定位图像中泄露隐私的视觉线索，并生成不可见扰动以隐藏信息，同时避免引入明显视觉伪影",
+  "claim": "作者认为VLMs通过特定视觉线索推断隐私信息，而这些线索可被系统性识别和遮蔽，而非依赖整体图像修改",
+  "prior": "现有方法多采用白盒梯度优化或黑盒代理模型转移，但引入明显伪影，且缺乏对视觉质量的显式控制",
+  "gap": "前人方法在保护隐私的同时严重损害图像质量，且未建立反馈机制来动态识别和修正扰动位置，导致隐私保护与视觉真实感冲突",
   "kind": "新方法",
-  "hook": "第一个同时保护图像隐私和视觉质量的多代理框架",
+  "hook": "用智能体找线索，不改图像，防泄露",
   "how": [
    {
-    "h": "定位",
-    "d": "通过查询目标VLM来定位泄露隐私的视觉线索"
+    "h": "定位线索",
+    "d": "智能体向目标VLM提出隐私相关查询，判断其回答是否匹配真实答案，从而识别出图像中能泄露隐私的视觉特征"
    },
    {
     "h": "生成扰动",
-    "d": "根据查询生成不可见的扰动，同时考虑视觉审查代理的反馈"
+    "d": "基于识别出的线索，生成符合预算约束的不可见扰动，调整图像局部区域以干扰VLM的推理路径"
    },
    {
-    "h": "过滤",
-    "d": "过滤掉带有可见伪影的候选扰动"
+    "h": "反馈评估",
+    "d": "引入外观审查代理评估扰动后的图像是否产生可见伪影，若存在则拒绝该扰动方案并重新迭代优化"
    }
   ],
   "proof": [
    {
     "h": "MultiTrust P5",
-    "d": "降低了10.26分的准确率，比最佳基线降低了近三倍"
+    "d": "在该数据集上，SecretAgent将隐私泄露准确率降低10.26点，比最佳基线减少近三倍，且LPIPS降低23%至98%，视觉质量显著提升"
+   },
+   {
+    "h": "MS-SSIM",
+    "d": "SecretAgent-Gradient和SecretAgent-Tool在MS-SSIM上分别取得第一和第二名，表明其在感知质量上优于现有方法"
+   },
+   {
+    "h": "LLM judge",
+    "d": "在五个数据集上，LLM评估均认为SecretAgent的图像更自然，无明显伪影，说明其在人类可感知层面保持了高保真度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Images shared online often reveal more private information than their owners realize, and vision-language models (VLMs) now make this information easy to extract at scale. VLMs can infer where a photo was taken, read personally identifiable information (PII) such as names, home addresses, and license plates, estimate a person’s age and ethnicity from a portrait, and interpret medical images, which encode sensitive health attributes such as age, sex, and even racial identity. Protecting images against automated inference has therefore been widely studied, from face recognition and soft-biometric attributes to scene and place recognition and, most recently, VLMs. Unlike a face recognizer or a place classifier, a single VLM can be asked about any of these attributes. Privacy leakage has accordingly become a core dimension of recent trustworthiness benchmarks for VLMs and the focus of dedicated evaluations.",

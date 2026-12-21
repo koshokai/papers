@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "病理图像问答",
-  "core": "FociAgent 将自然语言请求转化为可执行程序，并在验证的像素级证据上运行",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "全切片图像视觉推理",
+  "core": "FociAgent将自然语言请求转化为可执行程序，并在验证的像素级证据上运行，从而生成带掩码的答案",
+  "gain": "DeepLabV3和Phikon-v2的假阳性区域分别下降46%和75%，表明验证机制有效修复了分割模型的错误输出",
+  "kind": "新方法"
  },
  "about": {
   "en": "To evaluate this paradigm, we introduce NodeGround, a whole-slide question-answering benchmark built from pixel-level annotations that scores both the answer and its visual evidence."
@@ -77,35 +77,47 @@
  },
  "aid": "2612.14475",
  "story": {
-  "task": "病理图像问答",
-  "what": "FociAgent 将自然语言请求转化为可执行程序，并在验证的像素级证据上运行",
-  "claim": "作者认为FociAgent 能准确地回答超高清图像中的问题，并提供支持答案的像素级证据",
-  "prior": "现有的病理视觉语言模型从片段、缩略图或切片嵌入中回答自然语言问题；病理代理添加多尺度查看和探索；病理分割模型在像素级别定位病变，但无法响应请求",
-  "gap": "现有方法无法准确地定位和测量病变，且无法提供支持答案的像素级证据",
-  "kind": "分析研究",
-  "hook": "将自然语言请求转化为可执行程序并验证像素级证据",
+  "task": "全切片图像视觉推理",
+  "what": "FociAgent将自然语言请求转化为可执行程序，并在验证的像素级证据上运行，从而生成带掩码的答案",
+  "claim": "作者认为，精准定位和测量微小目标的关键不在于模型的直接理解能力，而在于对像素级证据的验证与动态决策过程",
+  "prior": "路径学视觉语言模型仅基于图像块或嵌入进行回答，无法精确定位；分割模型输出固定掩码，无法响应请求；代码动作代理直接使用分割结果，导致错误传播",
+  "gap": "前人方法要么定位粗粒度、要么输出固定掩码，无法在细粒度目标上同时实现灵活响应与证据验证，导致答案准确性不足",
+  "kind": "新方法",
+  "hook": "证据验证比直接推理更可靠",
   "how": [
    {
-    "h": "规划",
-    "d": "将自然语言请求转化为程序"
+    "h": "规划阶段",
+    "d": "将自然语言请求解析为可执行的程序指令，明确需要定位、测量或分析的具体操作"
    },
    {
-    "h": "验证",
-    "d": "选择最可靠的候选病变"
+    "h": "候选生成",
+    "d": "调用视觉工具在图像中提出潜在病变区域，基于多尺度浏览生成初始候选集合"
    },
    {
-    "h": "执行",
-    "d": "运行程序并返回答案及其掩码"
+    "h": "证据验证",
+    "d": "通过信息价值评估优先检查最具判别性的区域，对候选区域进行多次验证以提升可靠性"
+   },
+   {
+    "h": "程序执行",
+    "d": "在验证后的区域上运行生成的程序，结合最终掩码输出答案与对应的像素级证据"
    }
   ],
   "proof": [
    {
     "h": "NodeGround",
-    "d": "FociAgent 在该基准上优于现有模型，且提高了不同分割模型的性能"
+    "d": "答案的准确性和掩码质量同步提升，错误区域显著减少，尤其在肿瘤阴性切片中假阳性面积下降明显"
+   },
+   {
+    "h": "CAMELYON16",
+    "d": "DeepLabV3和Phikon-v2的假阳性区域分别下降46%和75%，表明验证机制有效修复了分割模型的错误输出"
+   },
+   {
+    "h": "所有分割模型",
+    "d": "在不同切片上通过调整阈值和融合权重，FociAgent均提升各模型的掩码精度，且无模型重训练"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Identifying, localising, measuring and analysing target regions in ultra-high-resolution images according to a natural-language request, and returning the masks that support each answer, is an important challenge for visual-language understanding and reasoning. Unlike conventional image understanding, the task requires a model not only to understand the user’s intent but also to discover fine-grained targets in a vast visual space and to measure and analyse them precisely. Pathology whole-slide images (WSIs), digital scans of glass tissue slides, are a typical case: a single image can hold billions of pixels, while a target region may be only a few hundred micrometres across. In the analysis of lymph-node metastasis, the spread of a tumour into a lymph node, for example, a model must follow different requests to localise lesions, measure their size, count them or determine their size class, and return the result together with the region masks that support it.",

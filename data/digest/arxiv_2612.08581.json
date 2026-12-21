@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "手部操作",
-  "core": "EdgeWAM设计了一个动态层混合机制，保留了浅层视频生成模型块，用于实时边缘设备部署",
-  "gain": "80.4%成功率，优于Fast-WAM，优于所有方法",
+  "task": "边缘设备双臂操作",
+  "core": "EdgeWAM仅保留浅层视频主干块，通过组动态层混合提取动作相关表征，并用伪RGB点图进行训练时空间监督，实现高效动作生成",
+  "gain": "平均成功率达到80.4%，优于Fast-WAM等基线方法，证明在复杂双臂任务中保持了高任务完成率",
   "kind": "新方法"
  },
  "about": {
@@ -75,43 +75,47 @@
  },
  "aid": "2612.08581",
  "story": {
-  "task": "手部操作",
-  "what": "EdgeWAM设计了一个动态层混合机制，保留了浅层视频生成模型块，用于实时边缘设备部署",
-  "claim": "作者认为EdgeWAM解决了视频生成模型深层冗余问题，实现了高效实时操作",
-  "prior": "传统WAMs依赖预训练视频生成模型的物理先验，通常在复杂双手操作任务中优于VLA模型",
-  "gap": "视频生成模型深层冗余导致冗余计算，且迭代去噪的行动解码器在推理中消耗大量计算资源",
+  "task": "边缘设备双臂操作",
+  "what": "EdgeWAM仅保留浅层视频主干块，通过组动态层混合提取动作相关表征，并用伪RGB点图进行训练时空间监督，实现高效动作生成",
+  "claim": "作者认为深度视频主干中的渲染信息对动作生成冗余，且迭代去噪过程是推理延迟的主要瓶颈",
+  "prior": "前人使用完整深度主干和迭代去噪的flow-matching解码器，如X-WAM、Fast-WAM和Light-WAM",
+  "gap": "深度主干保留了大量与视频渲染相关的冗余信息，且解码器的迭代去噪过程导致推理延迟过高，无法在边缘设备上实时运行",
   "kind": "新方法",
-  "hook": "实时边缘设备上的高效双手操作模型",
+  "hook": "浅层主干+单步解码，边缘实时可行",
   "how": [
    {
-    "h": "保留浅层块",
-    "d": "仅保留视频生成模型的浅层块，减少内存使用"
+    "h": "剪枝浅层主干",
+    "d": "移除视频主干中深层块，仅保留浅层块用于推理，降低内存占用和计算开销"
    },
    {
-    "h": "动态层混合",
-    "d": "动态层混合机制将所有保留块聚合为可以直接解码行动的特征"
+    "h": "组动态层混合",
+    "d": "对保留的相邻层进行参数共享，通过动态混合聚合各层表征，使动作解码可直接使用融合后的特征"
    },
    {
-    "h": "空间监督",
-    "d": "训练时仅使用伪RGB点图监督，不增加参数或推理成本"
+    "h": "伪RGB点图监督",
+    "d": "将视频帧的点图作为伪RGB图像，通过冻结VAE提取空间监督信号，仅在训练阶段使用，不增加推理成本"
+   },
+   {
+    "h": "单步动作解码",
+    "d": "采用基于运动学感知的一步解码器，替代Flow-Matching解码器，通过运动学姿态损失缓解关节空间监督的各向同性问题"
    }
   ],
   "proof": [
    {
     "h": "RoboTwin 2.0 C2C",
-    "d": "80.4%成功率，优于Fast-WAM，优于所有方法"
+    "d": "平均成功率达到80.4%，优于Fast-WAM等基线方法，证明在复杂双臂任务中保持了高任务完成率"
    },
    {
     "h": "LIBERO",
-    "d": "98.9%成功率，优于所有方法，优于Fast-WAM、LightWAM、pi_0.5、X-VLA"
+    "d": "平均成功率达到98.9%，仅次于FasterWAM，表明在标准任务集上具备卓越的泛化能力"
    },
    {
     "h": "LIBERO-Plus",
-    "d": "73.6%成功率，优于所有方法，优于Fast-WAM、LightWAM、pi_0.5、X-VLA"
+    "d": "成功率达到73.6%，在更难的长时序任务中仍保持稳定性能，验证了模型在真实场景中的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video-generation-based world action models (WAMs) that explicitly predict future frames have recently shown strong multi-task learning and in-distribution fitting capabilities in robotic manipulation. Built end-to-end upon large-scale video generation priors, such models exploit the rich physical knowledge acquired during pretraining to strengthen action generation, and they generally outperform VLA-based manipulation policies on bimanual tasks that demand spatial perception.",

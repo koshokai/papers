@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理",
-  "core": "ShelfKV 方法，保护视觉信息在推理过程中不被删除",
-  "gain": "在自由生成的 CharXiv 对话中，ShelfKV 提高了 8.3 个百分点",
-  "kind": "分析研究"
+  "task": "多轮推理中的视觉KV保护",
+  "core": "ShelfKV在多轮对话中保持所有视觉条目在CPU内存中，仅在需要时读取，通过交换高评分视觉条目与低评分文本条目来动态管理注意力槽位",
+  "gain": "在CharXiv上，ShelfKV使DBTrimKV的后续问题准确率从17.3%提升至42.7%（8B模型）",
+  "kind": "新方法"
  },
  "about": {
   "en": "Based on this finding, we propose ShelfKV, a training-free method that works on top of existing retention policies."
@@ -59,31 +59,43 @@
  ],
  "aid": "2611.23769",
  "story": {
-  "task": "视觉语言模型推理",
-  "what": "ShelfKV 方法，保护视觉信息在推理过程中不被删除",
-  "claim": "作者认为推理过程中视觉信息容易被推理过程挤出，需要保护",
-  "prior": "现有策略如 DBTrimKV 仅保留固定数量的视觉和文本条目，其余删除",
-  "gap": "推理过程中视觉信息和文本信息共享一个预算，推理增长时挤出视觉信息",
-  "kind": "分析研究",
-  "hook": "推理挤出视觉信息，需要保护",
+  "task": "多轮推理中的视觉KV保护",
+  "what": "ShelfKV在多轮对话中保持所有视觉条目在CPU内存中，仅在需要时读取，通过交换高评分视觉条目与低评分文本条目来动态管理注意力槽位",
+  "claim": "作者认为图像与推理共享注意力预算的本质是错误的，图像应被独立保护而非与文本竞争资源",
+  "prior": "前人采用DBTrimKV、H2O、SnapKV、R-KV等策略，通过注意力评分或冗余判断对KV缓存进行剪枝，使图像和推理在同一预算下竞争，导致图像被逐出",
+  "gap": "在多轮对话中，长篇推理消耗注意力资源，导致图像被挤出缓存，即使后续问题需要图像信息也难以访问；固定视觉保留槽位会因推理占用而失效，无法真正保障图像可访问性",
+  "kind": "新方法",
+  "hook": "图像不被挤出，只在需要时读取",
   "how": [
    {
-    "h": "推理后",
-    "d": "推理结束后，视觉条目保持不变，但可读取的条目可能被删除"
+    "h": "保持图像在CPU",
+    "d": "所有视觉条目始终保存在CPU内存中，不参与KV缓存的剪枝过程，避免被推理过程驱逐"
    },
    {
-    "h": "每轮推理后",
-    "d": "在固定 KV 预算下，生成的文本条目继续进入缓存，而视觉条目可能被删除"
+    "h": "按需读取图像",
+    "d": "在每个解码步骤中，根据当前查询对视觉条目的评分，将评分最高的视觉条目与评分最低的文本条目进行交换，实现动态资源分配"
+   },
+   {
+    "h": "动态交换机制",
+    "d": "仅在图像被实际读取时占用注意力槽位，推理过程不占用视觉槽位，从而避免图像因推理增长而被挤出"
    }
   ],
   "proof": [
    {
     "h": "CharXiv",
-    "d": "在自由生成的 CharXiv 对话中，ShelfKV 提高了 8.3 个百分点，而 DBTrimKV 降低了 8.3 个百分点"
+    "d": "在CharXiv上，ShelfKV使DBTrimKV的后续问题准确率从17.3%提升至42.7%（8B模型），从9.8%提升至24.1%（4B模型）"
+   },
+   {
+    "h": "MMDU",
+    "d": "在MMDU上，ShelfKV在4.9 vs 4.5的准确率提升中表现更优，表明其在多轮对话中对图像访问的保障优于传统策略"
+   },
+   {
+    "h": "MMMU-Pro",
+    "d": "在MMMU-Pro上，ShelfKV在51.3% vs 52.7%的准确率对比中未提升，说明完全读取所有视觉条目无额外收益，证明按需读取更高效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reasoning vision-language models (VLMs) such as Qwen3-VL-Thinking solve chart, diagram and mathematics problems by thinking for thousands of tokens before they answer. Each token adds an entry to the key-value (KV) cache, so the cost of attention grows with the reasoning. Retention policies keep this cost affordable by holding a fixed number of entries per head and deleting the rest. Heuristic policies such as H2O, SnapKV and R-KV rank entries by attention and redundancy, while DBTrimKV learns a retention gate for every head and preserves accuracy at budgets where the heuristics collapse.",

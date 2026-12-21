@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像模型",
-  "core": "新的方法，通过最佳N次采样来提高文本到图像模型的生成质量",
-  "gain": "最佳N次采样方法与RL方法在所有提示类型上的性能差距为6.2和8.4点",
+  "task": "文本到图像生成中的样本效率评估",
+  "core": "论文测量了单个RL样本相对于best-of-N基模型样本的等效性，通过对比不同提示下人类和自动判别器对图像正确性的判断，量化了RL在生成准确图像上的价值",
+  "gain": "best-of-16与RL图像在GenEval上准确率差距为-9.3点（95%置信区间），表明在自动判别器检查下",
   "kind": "分析研究"
  },
  "about": {
@@ -57,35 +57,47 @@
  ],
  "aid": "2611.33232",
  "story": {
-  "task": "文本到图像模型",
-  "what": "新的方法，通过最佳N次采样来提高文本到图像模型的生成质量",
-  "claim": "作者认为RL方法的价值取决于生成图像的提示类型",
-  "prior": "使用自动奖励进行强化学习，以及最佳N次采样方法",
-  "gap": "提示类型不同，最佳N次采样方法与RL方法的性能差距显著",
+  "task": "文本到图像生成中的样本效率评估",
+  "what": "论文测量了单个RL样本相对于best-of-N基模型样本的等效性，通过对比不同提示下人类和自动判别器对图像正确性的判断，量化了RL在生成准确图像上的价值",
+  "claim": "作者认为，对于不涉及位置关系的提示，基模型通过简单筛选即可达到与RL相当的准确率，而位置类提示则显著依赖RL的优化能力",
+  "prior": "前人使用RL训练（如Flow-GRPO）提升文本到图像模型的GenEval分数，或采用best-of-N策略结合视觉语言模型作为选择器来提升生成质量",
+  "gap": "前人未系统评估RL与best-of-N在不同提示类型下的相对效率，尤其未揭示位置信息提示下RL的绝对优势以及人类判断与自动判别器之间的偏差",
   "kind": "分析研究",
-  "hook": "提示类型影响RL方法与最佳N次采样方法的性能差距",
+  "hook": "位置提示下RL远超基模型筛选",
   "how": [
    {
-    "h": "基线模型",
-    "d": "使用CFG为4.5的SD3.5-M作为基线模型"
+    "h": "采样基模型",
+    "d": "使用Stable Diffusion 3.5 Medium在不同引导强度（1, 2.5, 4.5, 7）下采样，通过VLM选择器评估best-of-16准确率"
    },
    {
-    "h": "最佳N次采样",
-    "d": "从1,2.5,4.5,7中选择最佳指导，得到Base⋆模型"
+    "h": "设置RL对比",
+    "d": "使用公开的Flow-GRPO LoRA适配器在Base⋆上训练，以GenEval作为奖励函数，生成RL图像用于对比"
    },
    {
-    "h": "自动评判",
-    "d": "使用GenEval奖励的Flow-GRPO作为自动评判器"
+    "h": "构建选择流程",
+    "d": "对每个提示生成16张基模型图像，由VLM或人工裁判进行排序，选出最优图像作为best-of-16结果"
+   },
+   {
+    "h": "引入人工验证",
+    "d": "对部分图像进行人工检查，评估人类在浏览最多3张基模型图像后找到正确图像的概率，与RL图像正确率进行对比"
    }
   ],
   "proof": [
    {
-    "h": "人类评判",
-    "d": "最佳N次采样方法与RL方法在所有提示类型上的性能差距为6.2和8.4点"
+    "h": "GenEval",
+    "d": "best-of-16与RL图像在GenEval上准确率差距为-9.3点（95%置信区间），表明在自动判别器检查下，best-of-16显著落后于RL"
+   },
+   {
+    "h": "人工检查1",
+    "d": "人类在浏览最多3张基图像后找到正确图像的概率与RL图像正确率相当，说明在非位置类提示中，基模型筛选已接近RL水平"
+   },
+   {
+    "h": "人工检查2",
+    "d": "在位置类提示中，人类仅在8张基图像中找到正确图像的概率为52%，而RL图像为92%，说明位置类提示严重依赖RL优化"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reinforcement learning (RL) on a reward that can be checked automatically has become a common last step in the training of text-to-image models, and the gains on compositional benchmarks are large. Flow-GRPO, for example, fine-tunes Stable Diffusion 3.5 Medium (SD3.5-M) with the GenEval detector as its reward and raises the GenEval score from 0.63 to 0.95.",

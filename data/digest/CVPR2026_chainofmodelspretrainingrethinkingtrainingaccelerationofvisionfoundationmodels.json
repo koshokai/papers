@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉基础模型训练加速",
-  "core": "Chain-of-Models Pre-Training (CoM-PT)方法，用于视觉基础模型训练加速",
-  "gain": "在32到256个轮上，性能稳步提升至128个轮，证明方法的有效性",
+  "core": "Chain-of-Models Pre-Training 通过建立模型尺寸递增的训练链，仅最小模型进行标准预训练，其余模型通过逆向知识迁移在参数空间和特征空间共享知识，实现高效训练且性能不损失",
+  "gain": "在256个轮内性能稳步提升，与基准方法相比在32和64个轮下实现相似加速，说明训练效率提升且性能无损失",
   "kind": "新方法"
  },
  "about": {
@@ -62,38 +62,42 @@
  "aid": "2604.12391",
  "story": {
   "task": "视觉基础模型训练加速",
-  "what": "Chain-of-Models Pre-Training (CoM-PT)方法，用于视觉基础模型训练加速",
-  "claim": "作者认为，通过模型家族层面的训练加速，可以显著减少训练成本",
-  "prior": "前人通常通过优化单个模型的训练来加速训练过程",
-  "gap": "前人方法在模型家族规模扩大时效率降低，而CoM-PT方法能够有效扩展模型家族规模",
+  "what": "Chain-of-Models Pre-Training 通过建立模型尺寸递增的训练链，仅最小模型进行标准预训练，其余模型通过逆向知识迁移在参数空间和特征空间共享知识，实现高效训练且性能不损失",
+  "claim": "作者认为视觉基础模型家族的训练瓶颈并非单个模型的优化，而是整个模型家族的协同训练效率，真正的加速潜力来自模型间的知识传递与共享",
+  "prior": "前人通过混合精度训练、输入token减少、损失优化等方法提升单个模型训练效率，均聚焦于个体模型的优化",
+  "gap": "前人方法在模型家族扩展时训练成本线性增长，无法应对家族规模扩大带来的成本激增，缺乏对多模型协同训练的系统性设计",
   "kind": "新方法",
-  "hook": "模型家族规模扩大时，训练效率更高",
+  "hook": "模型越多，训练越省",
   "how": [
    {
-    "h": "模型链建立",
-    "d": "构建模型序列，从小到大排列，最小模型单独预训练，其他模型通过逆知识转移从前辈模型中学习"
+    "h": "构建模型链",
+    "d": "按模型尺寸从小到大排列形成模型链，最小模型作为起点进行标准预训练，后续模型依序加入链中"
    },
    {
-    "h": "参数空间和特征空间复用",
-    "d": "在参数空间和特征空间中共享知识，实现高效训练"
+    "h": "逆向知识迁移",
+    "d": "较大模型通过联合重用前序小模型的参数空间和特征空间知识，从较小模型中反向迁移知识进行高效训练"
    },
    {
-    "h": "逐步增加模型",
-    "d": "逐步添加较小模型到模型链中，减少计算复杂度"
+    "h": "参数与特征共享",
+    "d": "在训练过程中，所有模型共享前序模型的参数分布和中间特征表示，实现知识的连续传递与复用"
    }
   ],
   "proof": [
    {
     "h": "CC3M",
-    "d": "在32到256个轮上，性能稳步提升至128个轮，证明方法的有效性"
+    "d": "在256个轮内性能稳步提升，与基准方法相比在32和64个轮下实现相似加速，说明训练效率提升且性能无损失"
    },
    {
-    "h": "32和64个轮",
-    "d": "与基线相比，使用32个轮时也实现了相似的加速，验证方法的性能损失无损性"
+    "h": "CC3M",
+    "d": "在32个轮下，CoM-PT与基准方法性能相当，验证了方法在短训练周期下的有效性"
+   },
+   {
+    "h": "CC3M",
+    "d": "当以ViT-L为最大模型，逐步前置更小模型至链中，计算复杂度降低达72%，证明模型链结构显著降低训练成本"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The success of vision foundation models (VFMs) is largely fueled by the advancement of the pre-training paradigm. As a representative example, the emergence of contrastive language-image pre-training (CLIP) enables vision transformers (ViTs) to achieve state-of-the-art performance in zero-shot tasks and solidifies them as the de facto vision encoders for multimodal large language models (MLLMs). However, this success comes at enormous computational costs: pre-training a single ViT-L/14 on LAION-2B requires 1.2×105 A100 GPU hours, translating to a financial cost exceeding $500,000.",

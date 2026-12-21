@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Occlusion Reasoni",
-  "core": "OccReason-KITTI-Clean，严格使用可见锚点，使用机会水平的文本门限，进行坐标匹配的遮挡危险测试",
-  "gain": "纯3D QG-3DGC在可见表面查询上达到72.05%的AUROC，比RGB-Only LoRA高出17.06%",
+  "task": "3D遮挡推理",
+  "core": "OccReason-KITTI-Clean基准，使用单扫描可见锚点、偶然性文本门控和坐标匹配的遮挡危险测试，将遮挡区域的危险性与模型预测误差分离，明确区分三种遮挡空间推理模式",
+  "gain": "纯3D模型在遮挡地平线任务上达到58.90%准确率，比RGB-only高17.06%，MAE为2.66米",
   "kind": "基准评测"
  },
  "about": {
@@ -57,35 +57,43 @@
  },
  "aid": "2612.05038",
  "story": {
-  "task": "3D Occlusion Reasoni",
-  "what": "OccReason-KITTI-Clean，严格使用可见锚点，使用机会水平的文本门限，进行坐标匹配的遮挡危险测试",
-  "claim": "作者认为3D遮挡推理存在显著的未被重视的问题",
-  "prior": "前人通常将未观测到的传感器返回视为空空间，忽视几何或文本捷径，将遮挡危险风险（U_env）与模型预测误差（U_model）混淆",
-  "gap": "前人的做法将遮挡区域视为不可观测的，忽视了几何规则和文本捷径，将遮挡危险风险与模型预测误差混淆",
+  "task": "3D遮挡推理",
+  "what": "OccReason-KITTI-Clean基准，使用单扫描可见锚点、偶然性文本门控和坐标匹配的遮挡危险测试，将遮挡区域的危险性与模型预测误差分离，明确区分三种遮挡空间推理模式",
+  "claim": "作者认为遮挡区域的危险性不应与模型预测误差混淆，真正的推理能力在于对几何规则的利用而非依赖可见表面的简单补全",
+  "prior": "前人将缺失传感器返回视为空空间，用单一标量评估遮挡风险，且未区分几何规则捷径与模型错误",
+  "gap": "前人混淆了环境真实危险与模型预测误差，忽略了几何规则在遮挡推理中的作用，导致评估失真且无法真实反映模型能力",
   "kind": "基准评测",
-  "hook": "3D遮挡推理的科学问题诊断",
+  "hook": "遮挡危险≠模型错误",
   "how": [
    {
-    "h": "单扫描可见锚点",
-    "d": "使用严格单扫描可见锚点"
+    "h": "证据真空建模",
+    "d": "引入贝尔-兰伯特衰减模型，将光线穿透率融入Beta不确定性，保持遮挡单调性，避免误判无返回区域为空间"
    },
    {
-    "h": "机会水平文本门限",
-    "d": "使用机会水平的文本门限"
+    "h": "上下文环形RoI池化",
+    "d": "通过目标与上下文环形区域的3D RoI池化，捕捉走廊拓扑结构，识别空影锥周围的完整几何关系"
    },
    {
-    "h": "坐标匹配的遮挡危险测试",
-    "d": "进行坐标匹配的遮挡危险测试"
+    "h": "梯度停止双头结构",
+    "d": "设计停止梯度的双头结构，分别输出环境危险（U_env）和模型误差（U_model），通过36-token Qwen2.5-VL-7B LoRA桥接实现解耦"
    }
   ],
   "proof": [
    {
-    "h": "Val 08",
-    "d": "纯3D QG-3DGC在可见表面查询上达到72.05%的AUROC，比RGB-Only LoRA高出17.06%，MAE为2.66m"
+    "h": "Val08",
+    "d": "纯3D模型在遮挡地平线任务上达到58.90%准确率，比RGB-only高17.06%，MAE为2.66米，说明3D几何信息显著提升遮挡推理能力"
+   },
+   {
+    "h": "BlindTest09+10",
+    "d": "3D-RoI LoRA在隐藏脆弱路用户（VRU）检测中达到68.6% AUROC（37.5% Recall@20%FPR），优于RGB-only的55.3%"
+   },
+   {
+    "h": "OccReason-Clean",
+    "d": "纯3D模型在遮挡区域AUROC达72.05%，且文本门控概率在23.5%至26.0%之间，接近偶然水平，说明模型未依赖文本捷径进行推理"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) now describe traffic scenes and propose driving maneuvers with impressive fluency. Yet rising benchmark scores obscure a foundational scientific question: when a driving assistant answers a cluttered 3D spatial query, is it reading visible surfaces, reconstructing physically occluded 3D geometry, exploiting geometric-rule shortcuts, or hallucinating inside unobserved blind spots?",

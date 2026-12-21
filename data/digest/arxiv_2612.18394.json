@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉缓存压缩",
-  "core": "TailKeep是一种训练自由的、查询无关的方法，用于从缓存的值向量中选择保持的视觉令牌",
-  "gain": "在100个文档VQA页面和583个问题上，保持25%和15%的视觉令牌时，EM提高了8.75和12.35个百分点",
+  "task": "视觉KV缓存压缩",
+  "core": "TailKeep基于Value向量的能量分布，通过谱尾选择机制筛选视觉token，将冗余方向上的能量保留下来，实现了无需查询信息的缓存压缩",
+  "gain": "在75%和85%的视觉token淘汰率下，精确匹配率分别提升8.75和12.35个百分点，差异在统计上显著",
   "kind": "新方法"
  },
  "about": {
@@ -61,39 +61,47 @@
  },
  "aid": "2612.18394",
  "story": {
-  "task": "视觉缓存压缩",
-  "what": "TailKeep是一种训练自由的、查询无关的方法，用于从缓存的值向量中选择保持的视觉令牌",
-  "claim": "作者认为，通过选择具有新方向的值向量，可以有效地压缩视觉缓存",
-  "prior": "前人通常通过选择当前提示或最近窗口中注意力最强的令牌来压缩缓存",
-  "gap": "前人的做法集中在选择当前提示或最近窗口中的注意力最强的令牌，这会导致冗余内容的产生",
+  "task": "视觉KV缓存压缩",
+  "what": "TailKeep基于Value向量的能量分布，通过谱尾选择机制筛选视觉token，将冗余方向上的能量保留下来，实现了无需查询信息的缓存压缩",
+  "claim": "作者认为视觉token的压缩效果不取决于其注意力强度，而取决于其在特征空间中覆盖的奇异方向的多样性",
+  "prior": "前人方法依赖当前查询的注意力分布，选择被高频关注的token，如基于注意力权重的SnapKV风格方法",
+  "gap": "在无查询信息的情况下，基于注意力的压缩方法无法使用，且强特征token易产生冗余；基于能量的简单选择会丢失弱覆盖但多样化的特征",
   "kind": "新方法",
-  "hook": "选择具有新方向的值向量以有效压缩视觉缓存",
+  "hook": "压缩不看注意力，看方向多样性",
   "how": [
    {
-    "h": "能量加权",
-    "d": "根据每个令牌在各层和头中的值能量进行加权"
+    "h": "计算Value能量",
+    "d": "对每个层和头的Value向量在最后一层进行能量计算，能量反映token在特征空间中的活跃程度"
    },
    {
-    "h": "贪婪选择",
-    "d": "选择最后一个层中值描述符添加新方向的令牌"
+    "h": "构建谱多样性目标",
+    "d": "使用ridge正则化的对数行列式目标函数，最大化被保留token在最后一层Value描述子的奇异方向多样性，不依赖矩阵分解"
    },
    {
-    "h": "正则化",
-    "d": "通过带有谱能量的正则化对数行列式多样性目标进行贪婪选择"
+    "h": "贪心选择token",
+    "d": "按能量和方向多样性排序，贪心保留那些在最后层Value描述子中新增奇异方向的token"
+   },
+   {
+    "h": "块级执行",
+    "d": "采用Metal kernel在块级别执行选择，实现高效推理，每页耗时41至125毫秒"
    }
   ],
   "proof": [
    {
     "h": "DocVQA",
-    "d": "在100个文档VQA页面和583个问题上，保持25%和15%的视觉令牌时，EM提高了8.75和12.35个百分点，且所有差异在Holm校正后都是显著的（最大的调整p=0.021）"
+    "d": "在75%和85%的视觉token淘汰率下，精确匹配率分别提升8.75和12.35个百分点，差异在统计上显著"
    },
    {
-    "h": "EM",
-    "d": "与能量和SnapKV风格相比，所有12个比较都是显著的，EM增益在9.09到22.81之间，调整p≤0.00052"
+    "h": "DocVQA",
+    "d": "在所有预算下，均优于能量基线和SnapKV风格方法，EM提升范围为9.09至22.81点，p值均≤0.00052"
+   },
+   {
+    "h": "DocVQA",
+    "d": "在50%淘汰率下，与端到端注意力方法的差异不显著，说明在中等预算下两者性能接近"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) now read documents well enough to answer detailed questions about forms, invoices and reports. To do so, they turn a single high-resolution page into thousands of visual tokens, and during generation they keep the key and value vectors of every token in memory, in what is called the key-value (KV) cache. For a dense page this cache is large. In the float32 setup we evaluate, the visual keys and values take 112 KiB per visual token, about 326 MiB for an average page. This storage is repeated for every page whose cache is kept for later questions, and every generated token attends over the whole visual prefix. The cost is most visible in a common way of working with documents, where a user uploads a page once and then asks a series of questions about it. The image is encoded a single time, in the prefill stage, and the same cache is reused for every question. If the cache is to be compressed, this has to happen before any question is known, so the compression must be query-agnostic. Most KV-cache compression methods were not designed for this setting. They keep the tokens that receive the most attention from the current prompt or from a short window of recent tokens. Without a question, that attention comes only from the image itself, and attention in transformers is known to concentrate on a few tokens, the so-called attention sinks. On a dense page, the budget can then go to a few structural tokens, while the small patches that hold a number, a date or a code are dropped. Keeping the tokens with the strongest features instead tends to fail in a different way, because large headers and bold strokes produce many similar strong tokens that fill the budget with redundant content."

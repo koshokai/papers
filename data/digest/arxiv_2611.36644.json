@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态情境压缩",
-  "core": "MMPact 方法使 LLM 自动决定保留哪些信息并压缩哪些图像，以适应给定的令牌预算",
-  "gain": "在综合预算下，MMPact 提高了 QA 准确性，Qwen3.8-Flash-Next 和 Qwen3.8-27B 分别",
-  "kind": "分析研究"
+  "task": "多模态上下文压缩",
+  "core": "MMPact 方法根据token预算自主决定保留哪些图像和文本，并执行图像裁剪与降采样以压缩多模态交互轨迹",
+  "gain": "在Qwen3.8-Flash-Next模型上，MMPact比纯文本摘要提升后续视觉问答准确率7.69%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we propose MMPact, a Multi-Modal comPaction method that enables an LLM to autonomously decide what information to retain and how to represent it under a given token budget."
@@ -67,31 +67,43 @@
  ],
  "aid": "2611.36644",
  "story": {
-  "task": "多模态情境压缩",
-  "what": "MMPact 方法使 LLM 自动决定保留哪些信息并压缩哪些图像，以适应给定的令牌预算",
-  "claim": "作者认为，多模态压缩是 LLM 任务执行的关键瓶颈",
-  "prior": "前人通常通过文本摘要来压缩多模态轨迹，但忽略了图像中的视觉细节",
-  "gap": "前人的做法在图像选择、裁剪和压缩方面存在局限，导致无法保留未来任务相关的信息",
-  "kind": "分析研究",
-  "hook": "自动多模态压缩，适应预算限制",
+  "task": "多模态上下文压缩",
+  "what": "MMPact 方法根据token预算自主决定保留哪些图像和文本，并执行图像裁剪与降采样以压缩多模态交互轨迹",
+  "claim": "作者认为多模态上下文压缩的关键瓶颈是无法在预算约束下动态平衡文本与图像信息的保留，而真正的有效策略应基于未来任务的潜在需求自适应调整模态选择",
+  "prior": "前人采用固定规则进行图像裁剪或仅保留文本摘要，如简单下采样或全图保留，缺乏对预算和后续任务的感知能力",
+  "gap": "固定策略无法根据预算和任务演化动态调整图像保留与压缩方式，导致在紧预算下丢失关键视觉信息，在宽松预算下浪费token",
+  "kind": "新方法",
+  "hook": "预算越紧，越少用图",
   "how": [
    {
-    "h": "选择",
-    "d": "自动选择图像以适应预算限制"
+    "h": "感知任务序列",
+    "d": "在当前任务完成后，LLM分析后续任务指令，判断未来任务对视觉信息的需求，从而预测哪些视觉细节可能重要"
    },
    {
-    "h": "压缩",
-    "d": "根据预算限制调整图像压缩程度"
+    "h": "决策保留内容",
+    "d": "LLM自主判断是否保留图像，若后续任务需要特定视觉特征，则优先保留相关图像，否则选择文本摘要"
+   },
+   {
+    "h": "执行压缩操作",
+    "d": "对保留的图像进行裁剪和降采样，根据token预算调整压缩强度，预算越紧则降采样越强，图像越少"
    }
   ],
   "proof": [
    {
     "h": "TraVQA",
-    "d": "在综合预算下，MMPact 提高了 QA 准确性，Qwen3.8-Flash-Next 和 Qwen3.8-27B 分别提高了 7.69% 和 5.53%"
+    "d": "在Qwen3.8-Flash-Next模型上，MMPact比纯文本摘要提升后续视觉问答准确率7.69%，说明保留图像信息显著增强了任务延续能力"
+   },
+   {
+    "h": "TraVQA",
+    "d": "在Qwen3.8-27B模型上，MMPact提升后续视觉问答准确率5.53%，证明其在大模型中同样有效且具备泛化性"
+   },
+   {
+    "h": "TraVQA",
+    "d": "在紧预算下MMPact更倾向文本摘要，节省token；在宽松预算下保留更多图像且压缩程度更低，保持信息完整性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Context compaction has become an indispensable component of large language model (LLM) agent harnesses. During task execution, LLM agents often accumulate long trajectories consisting of code, tool interactions, and reasoning traces, which can easily exceed the LLM’s context window. Compaction addresses this problem by replacing the accumulated trajectory with a condensed summary that preserves the information needed to continue task execution.",

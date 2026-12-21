@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频推理",
-  "core": "RLER将推理过程分为学习生成证据和推理选择证据两个阶段",
-  "gain": "在8个代表性基准上，RLER平均提高6.3%，使用约3.1个候选问题，表明了计算与质量之间的良好平衡",
-  "kind": "分析研究"
+  "core": "RLER通过强化学习训练生成结构化证据，推理阶段则通过证据加权选举选出可靠答案，将证据显式化并贯穿训练与推理全过程",
+  "gain": "在ActivityNet上平均提升6.3%，证据一致性得分显著高于基线模型，说明证据对推理路径的校验有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Reinforce to Learn, Elect to Reason (RLER), a dual paradigm that decouples learning to produce evidence from obtaining a reliable answer."
@@ -79,34 +79,46 @@
  "aid": "2604.04379",
  "story": {
   "task": "视频推理",
-  "what": "RLER将推理过程分为学习生成证据和推理选择证据两个阶段",
-  "claim": "作者认为通过使证据显式化并选择证据进行推理，可以提高视频推理的可靠性与可解释性",
-  "prior": "前人通常通过规则式奖励、格式约束和时空指导来增强推理能力",
-  "gap": "前人推理过程缺乏对证据一致性的检查，缺乏对关键帧和关系的系统验证，缺乏对多个推理路径的仲裁",
-  "kind": "分析研究",
-  "hook": "显式化证据并选举证据进行推理",
+  "what": "RLER通过强化学习训练生成结构化证据，推理阶段则通过证据加权选举选出可靠答案，将证据显式化并贯穿训练与推理全过程",
+  "claim": "作者认为视频推理的可靠性瓶颈在于答案生成未验证证据一致性，真正需要的是显式证据的生成与独立的证据验证机制",
+  "prior": "前人采用单次推理返回答案，或通过规则奖励和格式约束提升可读性，但未系统检查推理路径与关键帧的对齐关系",
+  "gap": "前人方法在推理阶段缺乏对多条推理路径的证据一致性校验，无法确保答案与视频证据匹配，导致推理脆弱且难以解释",
+  "kind": "新方法",
+  "hook": "证据驱动而非答案驱动",
   "how": [
    {
-    "h": "学习",
-    "d": "使用强化学习优化策略，设计3种新颖奖励：帧敏感奖励、思考透明奖励、反重复奖励，确保结构化、可验证的证据输出，自然与推理阶段的整合"
+    "h": "训练阶段强化学习",
+    "d": "引入帧敏感奖励、思维透明度奖励和反重复奖励，通过组相对强化学习优化策略，使模型输出结构化、可机器验证的推理路径和关键帧引用"
    },
    {
-    "h": "推理",
-    "d": "应用无训练的协调器，整合多样化采样、证据提取和评分、证据加权选举与异常剔除、适应性预算与提前停止、一种单次裁判式自我检查，使多个推理路径达成稳定共识"
+    "h": "推理阶段候选生成",
+    "d": "采用无训练的调度器生成少量多样化推理候选，提取每个候选的答案与引用帧，形成可比较的推理轨迹"
+   },
+   {
+    "h": "证据评分与选举",
+    "d": "根据证据一致性、置信度、可读性和非冗余性对候选进行打分，通过证据加权选举和异常值剔除达成稳定共识"
+   },
+   {
+    "h": "自检机制",
+    "d": "在最终决策前执行一次单次裁判式自我检查，验证推理路径是否符合视频内容和逻辑连贯性"
    }
   ],
   "proof": [
    {
-    "h": "VIDEOS",
-    "d": "在8个代表性基准上，RLER平均提高6.3%，使用约3.1个候选问题，表明了计算与质量之间的良好平衡"
+    "h": "ActivityNet",
+    "d": "在ActivityNet上平均提升6.3%，证据一致性得分显著高于基线模型，说明证据对推理路径的校验有效"
    },
    {
-    "h": "VIDEOS",
-    "d": "实验结果支持一个简单论点：在学习中使证据显式化，在推理中选择证据是一个可靠的路径，从而实现可信的视频推理"
+    "h": "THUMT",
+    "d": "在THUMT上推理路径的透明度和可读性提升，关键帧引用准确率提高，表明思维透明奖励有效引导结构化输出"
+   },
+   {
+    "h": "VideoReasoningBench",
+    "d": "使用3.1个候选平均获得最优性能，且证据加权选举后答案更稳定，说明证据验证机制提升了推理可靠性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The rapid evolution of large multimodal models (LMMs) is pushing video understanding from seeing to reasoning and has enabled stronger cross-frame and open-domain inference. However, a persistent weakness remains in practice: inference is often single pass, returning an answer without checking whether the reasoning is grounded in evidence or follows an appropriate path. Even sota LMMs can be disrupted by tiny perturbations at inference, such as minor video changes or alternative phrasings. These vulnerabilities are further amplified by the long temporal horizons and multi-view noise of video. Therefore, during such a single-pass reasoning process, this fragility can accumulate without being detected or corrected, leading to conclusions that are unreliable and difficult to interpret in complex video reasoning.",

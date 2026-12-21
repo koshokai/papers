@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频事件定位",
-  "core": "直接从冻结的MLLM神经元激活中读取事件的方法，无需伪标签或参数更新",
-  "gain": "84.24% AP，超越PRISM和LRPO",
-  "kind": "分析研究"
+  "core": "NERVE 从冻结的MLLM神经元激活中读取事件响应模式，通过对比池级二阶统计获得事件子空间，并用线性投影生成事件得分",
+  "gain": "达到84.24% AP，优于PRISM（+3.93点）和LRPO（+10.15点），证明在零训练下性能领先",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose NERVE (NEuron Readout of Video Events), which reads neuron activations in a single forward pass and obtains an event subspace in closed form by contrasting pool-level second-order statistics."
@@ -54,42 +54,46 @@
  "aid": "2611.39456",
  "story": {
   "task": "视频事件定位",
-  "what": "直接从冻结的MLLM神经元激活中读取事件的方法，无需伪标签或参数更新",
-  "claim": "作者认为弱标签足以从冻结的MLLM神经元中读取事件响应模式",
-  "prior": "前人通常通过迭代伪标签或依赖自回归MLLM生成来定位事件",
-  "gap": "前人方法要么累积错误，要么慢且需要微调，无法直接读取事件",
-  "kind": "分析研究",
-  "hook": "弱标签足以从冻结的MLLM神经元中读取事件响应模式",
+  "what": "NERVE 从冻结的MLLM神经元激活中读取事件响应模式，通过对比池级二阶统计获得事件子空间，并用线性投影生成事件得分",
+  "claim": "作者认为事件发生的信号在冻结的MLLM神经元中以低维响应模式存在，且这些模式可被视频级标签直接恢复，无需伪标签或参数更新",
+  "prior": "现有方法在clip级别迭代生成伪标签或依赖自回归MLLM生成，易积累错误或需微调",
+  "gap": "前人依赖伪标签或文本生成导致误差累积或延迟，而事件信号在冻结模型中本就存在，仅需简单统计对比即可提取",
+  "kind": "新方法",
+  "hook": "视频级标签可直接读出事件信号",
   "how": [
    {
-    "h": "激活读取",
-    "d": "冻结的MLLM神经元激活直接读取"
+    "h": "读取激活",
+    "d": "在单次前向传播中读取冻结MLLM模型中各神经元的联合激活，覆盖整个视频片段"
    },
    {
     "h": "参考白化",
-    "d": "使用参考池白化神经元激活"
+    "d": "使用参考池的统计信息对激活进行白化处理，消除背景噪声，保留事件方向"
    },
    {
-    "h": "事件子空间获取",
-    "d": "通过池级二阶统计对比获取事件子空间"
+    "h": "子空间构建",
+    "d": "通过对比池级二阶统计，在离线阶段闭式求解出事件响应的子空间结构"
    },
    {
-    "h": "线性投影",
-    "d": "通过线性投影获得事件评分"
+    "h": "在线评分",
+    "d": "对新视频片段进行线性投影，得到事件得分，无需访问未来帧或依赖文本生成"
    }
   ],
   "proof": [
    {
     "h": "XD-Violence",
-    "d": "84.24% AP，超越PRISM和LRPO"
+    "d": "达到84.24% AP，优于PRISM（+3.93点）和LRPO（+10.15点），证明在零训练下性能领先"
    },
    {
     "h": "UCF-Crime",
-    "d": "87.53% AUC，超越所有基于MLLM的方法"
+    "d": "达到87.53% AUC，超越所有基于MLLM的微调方法，包括SteerVAD，体现强泛化能力"
+   },
+   {
+    "h": "TAD",
+    "d": "AUC提升22.71点，说明NERVE能捕捉背景偏离而非仅异常，体现对事件模式的敏感性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) understand complex visual scenes well, yet telling whether an event occurs differs from locating when it occurs. Anomaly monitoring, violence and traffic accident detection, highlight extraction, and action localization need the latter, but supervision usually stops at video-level labels. Moreover, an event often spans only a fraction pi=L_+/L of a positive video (Weak Labels Suffice to Read Out Event Response Patterns from Frozen MLLM Neuronsa), so most of a positive video looks like a negative one. The core difficulty is to distinguish clips without knowing which clips are events.",

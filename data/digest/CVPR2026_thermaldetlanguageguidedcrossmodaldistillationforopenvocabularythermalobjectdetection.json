@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "开放词汇热像物体检测",
-  "core": "Thermal-Det，首个针对热像图像的大型语言模型监督开放词汇检测器",
-  "gain": "AP提升2-4%，AP50最高0.664",
-  "kind": "数据集"
+  "task": "开放词汇热成像目标检测",
+  "core": "Thermal-Det通过将GroundingCap-1M转换为热成像域并过滤RGB相关术语，构建了百万级热图像样本，融合检测、图文对齐与跨模态蒸馏目标，实现无标注热图像的开放词汇检测",
+  "gain": "AP达到0.372，优于LLMDet（0.359）和MM-GDINO（0.354），AP50达0.664",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Thermal-Det, the first large language model (LLM) supervised open-vocabulary detector tailored for thermal images."
@@ -74,35 +74,47 @@
  ],
  "aid": "2605.10130",
  "story": {
-  "task": "开放词汇热像物体检测",
-  "what": "Thermal-Det，首个针对热像图像的大型语言模型监督开放词汇检测器",
-  "claim": "作者认为Thermal-Det解决了热像图像中开放词汇检测的瓶颈",
-  "prior": "前人主要依赖RGB图像数据集进行训练，如CAMEL、FLIR等，缺乏对热像图像的标注",
-  "gap": "前人方法无法处理热像图像中的低纹理和发射率变化，导致开放词汇检测受限",
-  "kind": "数据集",
-  "hook": "首个零样本开放词汇热像物体检测框架",
+  "task": "开放词汇热成像目标检测",
+  "what": "Thermal-Det通过将GroundingCap-1M转换为热成像域并过滤RGB相关术语，构建了百万级热图像样本，融合检测、图文对齐与跨模态蒸馏目标，实现无标注热图像的开放词汇检测",
+  "claim": "作者认为热成像中物体语义理解的瓶颈并非数据稀缺，而是缺乏语言与视觉的高阶对齐，真正需要的是跨模态语义一致性而非像素级匹配",
+  "prior": "前人使用CAMEL、FLIR、LLVIP等数据集训练热成像检测器，仅限于固定类别，依赖人工标注，难以扩展到新物体类别",
+  "gap": "现有方法在热图像上缺乏语言引导的开放词汇能力，且多依赖像素级域适应，忽略了视觉与语言的深层对齐，导致无法泛化到未见类别",
+  "kind": "新方法",
+  "hook": "热图像也能用语言提示检测新物体",
   "how": [
    {
     "h": "数据合成",
-    "d": "将GroundingCap-1M转换为热像领域，过滤RGB特定术语，生成超过一百万个热像对齐样本"
+    "d": "利用F-ViTA将GroundingCap-1M中的RGB图像转换为热图像，过滤包含RGB特性的描述词，生成百万级热图像-文本对，包含边界框和详细描述"
    },
    {
     "h": "跨模态蒸馏",
-    "d": "RGB教师提供几何和语义伪监督，转移开放词汇知识"
+    "d": "使用冻结的RGB教师模型，通过边界框、嵌入向量和置信度层面的蒸馏，将几何与语义知识迁移到热学生模型中，实现无标注下的知识传递"
    },
    {
-    "h": "文本校准",
-    "d": "热-文本对齐头用于文本校准，跨模态注意力模块用于双模态推理"
+    "h": "热-文本对齐",
+    "d": "引入Thermal-Text Alignment Head，对热图像与文本描述进行联合优化，增强语言与视觉之间的语义一致性"
+   },
+   {
+    "h": "双模态融合注意力",
+    "d": "采用Modality-Fused Cross-Attention模块，使热与文本特征在推理阶段动态交互，提升对热图像中细粒度物体的判别能力"
    }
   ],
   "proof": [
    {
     "h": "FLIR-Aligned",
-    "d": "AP提升2-4%，AP50最高0.664"
+    "d": "AP达到0.372，优于LLMDet（0.359）和MM-GDINO（0.354），AP50达0.664，说明在中等难度场景下具备更强的细粒度检测能力"
+   },
+   {
+    "h": "FLIR-V2",
+    "d": "AP达0.096，超越G-DINO（0.081）和LLMDet（0.048），AP50达0.173，表明在高噪声、低纹理场景中仍能有效识别目标"
+   },
+   {
+    "h": "CAMEL",
+    "d": "AP达0.511，高于G-DINO（0.482）和LLMDet（0.383），AP50最高，证明在密集多目标场景中具备更强的语义泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Thermal imaging is vital in safety-critical domains such as autonomous driving, surveillance, and search-and-rescue. However, progress in high-level thermal understanding, particularly object detection, remains limited by scarce annotated datasets and small benchmarks, leaving existing models restricted to a few predefined categories and unable to generalize to open-world cases.",

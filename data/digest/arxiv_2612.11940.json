@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频事件边界检测",
-  "core": "研究了视频事件边界检测任务中，模型得分的大部分可以不观看视频获得",
-  "gain": "九个均匀间隔边界与最新无监督方法的F1值相差0.008，说明了忽略视频内容的重要性",
+  "task": "视频时间理解评估",
+  "core": "内容无关的基准分数，通过仅依赖标注信息或问题文本预测，验证模型在无视频输入下的表现，将其作为评估视频模型真实能力的参考",
+  "gain": "在无视频输入下，内容无关基线达到47%至66%的最优mIoU，说明模型性能中存在大量可由标注结构解释的部分",
   "kind": "基准评测"
  },
  "about": {
@@ -50,39 +50,47 @@
  ],
  "aid": "2612.11940",
  "story": {
-  "task": "视频事件边界检测",
-  "what": "研究了视频事件边界检测任务中，模型得分的大部分可以不观看视频获得",
-  "claim": "作者认为视频事件边界检测的大部分得分可以通过忽略视频内容获得",
-  "prior": "前人通常通过忽略视频内容获得相似的得分，如只读取问题或使用固定的边界",
-  "gap": "前人通常认为模型必须观看整个视频才能获得高分，而本文发现大部分得分可以通过忽略视频内容获得",
+  "task": "视频时间理解评估",
+  "what": "内容无关的基准分数，通过仅依赖标注信息或问题文本预测，验证模型在无视频输入下的表现，将其作为评估视频模型真实能力的参考",
+  "claim": "作者认为视频理解任务中的性能提升可能源于标注数据的固有规律，而非模型对视频内容的真正感知",
+  "prior": "前人使用视频输入进行预测，如Blind-TAN仅用问题文本预测，PredictAll预测整段视频，这些方法在无视频输入时仍能获得较高分数",
+  "gap": "多数论文未报告内容无关的基准分数，导致评估结果可能被视频输入的幻觉或数据偏差所误导，无法判断模型是否真正理解视频",
   "kind": "基准评测",
-  "hook": "忽略视频内容也能获得高分",
+  "hook": "不看视频也能得分",
   "how": [
    {
-    "h": "返回整个视频",
-    "d": "模型返回整个视频作为预测结果"
+    "h": "构建内容无关基线",
+    "d": "基于标注的时刻分布或问题文本直接生成预测，如使用整视频预测、固定时间窗口或等间距边界，不依赖任何视频帧信息"
    },
    {
-    "h": "使用训练标签窗口",
-    "d": "模型使用训练标注中的窗口作为预测结果"
+    "h": "计算基准分数",
+    "d": "在相同划分下，计算这些内容无关方法与最优模型的mIoU或F1分数，作为模型性能的下限（floor）进行对比"
    },
    {
-    "h": "只读取问题",
-    "d": "模型只读取问题作为预测结果"
+    "h": "评估协议有效性",
+    "d": "设定固定规则对模型输出进行解析，判断其是否超过内容无关基线，从而判断模型是否真正“看到”视频内容"
    },
    {
-    "h": "均匀间隔边界",
-    "d": "模型使用均匀间隔的边界作为预测结果"
+    "h": "分析重标注影响",
+    "d": "对模型输出进行重新标注，观察模型排序变化，判断是回答长度还是时间窗口变化导致性能波动"
    }
   ],
   "proof": [
    {
+    "h": "Charades-STA",
+    "d": "在无视频输入下，内容无关基线达到47%至66%的最优mIoU，说明模型性能中存在大量可由标注结构解释的部分"
+   },
+   {
     "h": "Kinetics-GEBD",
-    "d": "九个均匀间隔边界与最新无监督方法的F1值相差0.008，说明了忽略视频内容的重要性"
+    "d": "等间距边界预测的F1与最新无监督方法仅差0.008，表明标注的结构规律已接近最优边界检测水平"
+   },
+   {
+    "h": "ActivityNet Captions",
+    "d": "三个开放视频LLM模型在协议下低于整视频猜测值，且仅通过调整提示词就从9.0 mIoU以上降至1.6以下，说明模型依赖输入结构而非内容"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Progress in machine learning is reported as a number on a benchmark, and the number is trusted to the extent that it measures the capability the benchmark names. Benchmarks can instead reward regularities of their annotations: hypothesis-only models do well on natural language inference (Poliak et al., 2018; Gururangan et al., 2018), blind models on visual question answering (Goyal et al., 2017; Agrawal et al., 2018), and re-labelling reorders ImageNet models (Beyer et al., 2020; Northcutt et al., 2021). For structured outputs the problem has a simple form: a predictor that ignores the input still scores, and its score, the benchmark’s content-free floor, is a property of the label distribution alone. We measure it for temporal video understanding, where progress is reported as mean IoU between a predicted and an annotated interval (temporal grounding) or F1 between predicted and annotated event boundaries, and these scores are read as how well a model watches.",

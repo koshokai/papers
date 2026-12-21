@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医疗图像分词攻击",
-  "core": "本文评估了四种分词器在三种影像模态上的性能，发现相同的分词器在不同的路径上表现不同",
-  "gain": "FSQ在Kermany数据集上的认证率为≥98%，但准确率为0.500，接近随机猜测",
+  "task": "医疗图像分词器鲁棒性",
+  "core": "本文评估了四种分词器在重建路径和分词路径下的对抗攻击表现，发现相同分词器在不同下游路径中失败方式相反",
+  "gain": "监督攻击下重建路径ROC AUC降至≤0.013，说明分词器在解码路径中极易被破坏，而分词路径未受影响",
   "kind": "分析研究"
  },
  "about": {
@@ -70,35 +70,47 @@
  },
  "aid": "2611.28078",
  "story": {
-  "task": "医疗图像分词攻击",
-  "what": "本文评估了四种分词器在三种影像模态上的性能，发现相同的分词器在不同的路径上表现不同",
-  "claim": "作者认为分词器的路径依赖导致其在不同路径上的表现不同",
-  "prior": "前人通常通过将图像转换为离散代码序列，然后在下游模型中使用这些代码进行分类、直接分类或生成模型",
-  "gap": "前人通常忽视了分词器在不同路径上的脆弱性，本文揭示了这一点",
+  "task": "医疗图像分词器鲁棒性",
+  "what": "本文评估了四种分词器在重建路径和分词路径下的对抗攻击表现，发现相同分词器在不同下游路径中失败方式相反",
+  "claim": "作者认为分词器的鲁棒性取决于其输出被下游模型如何使用，而非分词器本身结构或训练方式",
+  "prior": "前人直接针对下游模型设计攻击，忽略分词器作为上游组件的脆弱性，如对分类器的像素扰动攻击",
+  "gap": "前人未考虑分词器在不同下游路径中的路径依赖性，导致无法评估其在重建与直接分类等不同使用场景下的真实脆弱性",
   "kind": "分析研究",
-  "hook": "分词器的路径依赖导致其在不同路径上的表现不同",
+  "hook": "同个分词器，重建失败，分词仍稳",
   "how": [
    {
-    "h": "输入扰动",
-    "d": "对图像进行微小的、不可察觉的扰动，通过分词器直接攻击下游模型"
+    "h": "构建攻击路径",
+    "d": "设计重建路径与分词路径两种下游使用方式，分别测试分词器在解码回图像或直接分类中的稳定性"
    },
    {
-    "h": "路径依赖",
-    "d": "攻击对不同的路径有不同的影响，例如在重建路径上导致分类准确度下降，在标记路径上保持不变"
+    "h": "引入攻击指标",
+    "d": "使用token翻转率和嵌入位移来量化攻击对分词器内部表示的影响，而非仅关注token数量变化"
    },
    {
-    "h": "防御失效",
-    "d": "尽管存在六种候选防御，但没有一种能够修复所有失败模式，且某些防御在直接针对攻击优化后也会失效"
+    "h": "执行监督攻击",
+    "d": "在重建路径上施加监督攻击，使分类准确率下降至ε=2/255时ROC AUC≤0.013，而分词路径保持稳定"
+   },
+   {
+    "h": "执行无监督攻击",
+    "d": "在分词路径上施加无监督攻击，导致MedITok的分词路径AUC从0.919降至0.239，攻击集中于多码本分词器"
    }
   ],
   "proof": [
    {
     "h": "Kermany",
-    "d": "FSQ在Kermany数据集上的认证率为≥98%，但准确率为0.500，接近随机猜测"
+    "d": "监督攻击下重建路径ROC AUC降至≤0.013，说明分词器在解码路径中极易被破坏，而分词路径未受影响"
+   },
+   {
+    "h": "APTOS",
+    "d": "无监督攻击使MedITok分词路径AUC从0.919跌至0.239，表明攻击对多码本分词器的内部表示破坏显著"
+   },
+   {
+    "h": "LLaVA-Med",
+    "d": "无监督攻击成功使LLaVA-Med将健康视网膜误判为糖尿病视网膜病变，说明分词器内部表示被扰动后可引发严重误诊"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Medical imaging is adopting artificial intelligence rapidly, increasingly through generative and multimodal models that read a scan and produce a diagnosis, a report, or an answer to a clinical question. Many of these systems, including several built for medical imaging, share one upstream component: a discrete image tokenizer that converts an image into a short sequence of discrete codes. The downstream model consumes these codes in place of pixels, in one of three ways: (a) decoding them back into an image before classifying it (the reconstruction path), (b) classifying the discrete codes directly (the token path), or (c) feeding them to a generative multimodal model that answers questions about the scan (the generative path).",

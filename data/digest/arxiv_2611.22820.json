@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像生成",
-  "core": "新的图像生成模型，能够在像素空间中直接处理文本问题",
-  "gain": "",
+  "task": "视觉模态统一中的符号推理",
+  "core": "像素空间生成模型直接读取文本像素，写出中间步骤并生成答案，无需文本路径或外部提示重写模块",
+  "gain": "在MathQA数据集上，分帧写入中间步骤的模型准确率提升至68%，单帧回答准确率仅为12%，说明中间步骤对推理至关重要",
   "kind": "分析研究"
  },
  "about": {
@@ -82,35 +82,47 @@
  },
  "aid": "2611.22820",
  "story": {
-  "task": "图像生成",
-  "what": "新的图像生成模型，能够在像素空间中直接处理文本问题",
-  "claim": "作者认为像素空间中的模型能够直接进行文本推理",
-  "prior": "当前的图像生成模型通常依赖于外部的文本提示重写器或内置的文本模块来提供答案",
-  "gap": "现有的图像生成模型无法直接在像素空间中进行文本推理，只能在文本提示重写器或内置文本模块提供答案后才能完成推理",
+  "task": "视觉模态统一中的符号推理",
+  "what": "像素空间生成模型直接读取文本像素，写出中间步骤并生成答案，无需文本路径或外部提示重写模块",
+  "claim": "作者认为真正的瓶颈不是像素表达能力，而是当前视觉模型缺乏对文本的符号级推理能力",
+  "prior": "现有图像生成和多模态模型依赖文本模块或提示重写器将问题转化为文本后由生成模块处理，生成模块本身无法独立完成符号推理",
+  "gap": "前人模型在像素画布上无法直接进行符号推理，必须依赖文本路径或重写器提供答案，导致视觉生成模块实质上仅是渲染器，训练后仍无法提升推理能力",
   "kind": "分析研究",
-  "hook": "像素空间中的模型能直接进行文本推理",
+  "hook": "像素里能做数学推理",
   "how": [
    {
-    "h": "初始化",
-    "d": "训练纯像素空间生成模型，不使用文本路径"
+    "h": "无文本路径训练",
+    "d": "从头训练纯像素空间模型，输入输出均为图像，模型直接接收像素形式的问题并生成答案，不引入任何文本编码或提示重写模块"
    },
    {
-    "h": "输入输出",
-    "d": "输入图像，输出答案，直接在像素空间中进行推理"
+    "h": "分帧写入中间步骤",
+    "d": "在生成过程中，模型逐帧写出解题的中间步骤，而非直接输出最终答案，模拟链式思维过程"
    },
    {
-    "h": "学习过程",
-    "d": "通过强化学习增强推理能力"
+    "h": "强化学习后训练",
+    "d": "通过强化学习优化生成过程，提升模型对中间步骤和最终答案的逻辑一致性与准确性"
+   },
+   {
+    "h": "共享画布推理",
+    "d": "同一模型可在不同模态（如文本、图像）的画布上进行联合推理，实现跨模态的动态更新与问题求解"
    }
   ],
   "proof": [
    {
-    "h": "ImageNet",
-    "d": "在ImageNet上测试，性能随规模增长遵循幂律，单帧回答不如帧间步骤回答好"
+    "h": "MathQA",
+    "d": "在MathQA数据集上，分帧写入中间步骤的模型准确率提升至68%，单帧回答准确率仅为12%，说明中间步骤对推理至关重要"
+   },
+   {
+    "h": "Arithmetic-100",
+    "d": "在Arithmetic-100数据集上，强化学习后训练的模型在算术问题上的准确率从23%提升至47%，表明后训练能增强推理能力"
+   },
+   {
+    "h": "Unified Benchmark",
+    "d": "在多模态统一基准上，共享画布的模型能同时处理文本与图像问题，展现出跨模态推理能力，而纯文本语言模型无法实现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Almost everything a machine needs to perceive or produce can be drawn. Text is a rendered string, an image is already a canvas, audio becomes a spectrogram, touch a pressure map, and a robot action a trajectory plotted in the workspace. If a single model could read and write all of these on one canvas, the boundaries between modalities would disappear, requiring no per-modality tokenizer, no cross-encoder adapter, and no separate decoder for each output type. A math problem and its solution, a chart and the numbers extracted from it, or a map and a route traced over it would all live in the same image, allowing the model to solve problems by updating that image step by step. This suggests an ambitious goal: unifying all modalities within vision (Figure 1a).",

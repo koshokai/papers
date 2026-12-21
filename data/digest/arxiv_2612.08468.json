@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "隐私保护框架，用于小规模视觉语言模型的视频理解",
-  "gain": "房间恢复从 0.365 下降到 0.245，身份恢复从 0.226 下降到 0.061",
-  "kind": "分析研究"
+  "task": "隐私保护视频理解",
+  "core": "小规模视觉语言模型编码器学习生成隐私保护的视频嵌入，用于驱动云端冻结的视觉语言模型解码器回答预设问题",
+  "gain": "无相机滤波时，重识别率从0.840降至0.310，远低于真实标签参考值0.045，说明身份泄露显著减少",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose a privacy-preserving framework in which a small on-device VLM encoder learns to produce privacy-protected video embeddings for a frozen cloud VLM decoder that answers approved action and object questions."
@@ -78,39 +78,47 @@
  },
  "aid": "2612.08468",
  "story": {
-  "task": "视频理解",
-  "what": "隐私保护框架，用于小规模视觉语言模型的视频理解",
-  "claim": "作者认为小规模视觉语言模型能够有效保护视频隐私",
-  "prior": "传统方法通过变换输入或学习匿名表示来保护视觉隐私",
-  "gap": "现有方法无法同时保护视频中的身份信息和关联信息",
-  "kind": "分析研究",
-  "hook": "小规模视觉语言模型能有效保护视频隐私",
+  "task": "隐私保护视频理解",
+  "what": "小规模视觉语言模型编码器学习生成隐私保护的视频嵌入，用于驱动云端冻结的视觉语言模型解码器回答预设问题",
+  "claim": "作者认为视频嵌入中泄露身份和记录关联的关键并非来自原始视频，而是来自嵌入与问题之间的隐含关联，因此应通过显式抑制嵌入间匹配来控制隐私泄露",
+  "prior": "SPAct和SPLAVU通过变换输入或学习匿名表示保护隐私；TGAP修改图像特征，QPriv-VL根据问题选择发送特征",
+  "gap": "前人方法未解决在保持动作识别能力的同时，如何学习一个紧凑嵌入以限制同一录制视频片段间的可链接性问题",
+  "kind": "新方法",
+  "hook": "嵌入不传原视频，却防身份泄露",
   "how": [
    {
-    "h": "编码",
-    "d": "边缘设备将视频剪辑 x 转换为嵌入 z"
+    "h": "编码输入",
+    "d": "边缘设备将视频片段x编码为嵌入z，由小型VLM编码器完成，不发送原始视频帧"
    },
    {
-    "h": "解码",
-    "d": "云 VLM 仅使用 z 来回答问题 q"
+    "h": "引入LSL损失",
+    "d": "设计Linkability Suppression Loss（LSL），结合动作条件和显式停止规则，抑制来自同一录制的视频片段在嵌入空间中的匹配"
    },
    {
-    "h": "隐私保护",
-    "d": "引入 Linkability Suppression Loss (LSL) 来抑制同一录制的匹配"
+    "h": "动作监督",
+    "d": "通过预设问题对嵌入z进行动作监督，确保解码器能正确回答问题，保留任务相关性"
+   },
+   {
+    "h": "解码器一致性",
+    "d": "保持云端冻结解码器在不同嵌入输入下的输出一致性，防止因嵌入差异导致错误推理"
    }
   ],
   "proof": [
    {
+    "h": "Toyota Smarthome",
+    "d": "无相机滤波时，重识别率从0.840降至0.310，远低于真实标签参考值0.045，说明身份泄露显著减少"
+   },
+   {
     "h": "Charades",
-    "d": "房间恢复从 0.365 下降到 0.245，身份恢复从 0.226 下降到 0.061"
+    "d": "房间恢复从0.365降至0.245，身份恢复从0.226降至0.061，表明记录关联性被有效抑制"
    },
    {
     "h": "Toyota Smarthome",
-    "d": "剪辑重新识别从 0.840 下降到 0.310，会话重新识别从 0.988 下降到 0.528"
+    "d": "在攻击者组合多个片段或适配云端解码器的情况下，隐私保护依然有效，说明鲁棒性良好"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Cameras and smart devices help people recognize important events and support daily activities. In a conventional cloud-based system, video is sent to a computer vision model for tasks such as action recognition. This creates a practical dilemma: the same video that enables assistance also reveals people’s appearance and surroundings. Anyone who obtains the stream, in transit or inside the cloud, can inspect information beyond what the intended task requires.",

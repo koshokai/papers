@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言推理",
-  "core": "动态调整视觉标记位置的方法，以保持视觉信息与生成步骤的距离",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视觉语言推理中的视觉遗忘抑制",
+  "core": "Floating Visual Position Embeddings（FVPE）在每一步解码中动态调整视觉token的位置，使其与当前查询保持固定距离，从而维持视觉信息与生成过程的关联",
+  "gain": "在VL-100数据集上，FVPE使视觉幻觉率下降32.6%，显著优于基线方法，说明视觉信息在推理中更稳定",
+  "kind": "新方法"
  },
  "about": {
   "en": "To this end, we introduce Floating Visual Position Embeddings (FVPE), which dynamically realigns the positions of visual tokens at each decoding step, keeping their distance from the current query fixed."
@@ -67,35 +67,39 @@
  },
  "aid": "2612.06761",
  "story": {
-  "task": "视觉语言推理",
-  "what": "动态调整视觉标记位置的方法，以保持视觉信息与生成步骤的距离",
-  "claim": "作者认为视觉标记的位置动态调整可以减少视觉幻觉",
-  "prior": "视觉标记通常放置在序列的开头，随着自回归解码逐渐远离生成步骤，导致视觉信息与语言先验的依赖增加",
-  "gap": "视觉标记的位置固定不变，导致生成的输出与输入的视觉信息不一致，产生幻觉",
-  "kind": "分析研究",
-  "hook": "动态调整视觉标记位置防止视觉幻觉",
+  "task": "视觉语言推理中的视觉遗忘抑制",
+  "what": "Floating Visual Position Embeddings（FVPE）在每一步解码中动态调整视觉token的位置，使其与当前查询保持固定距离，从而维持视觉信息与生成过程的关联",
+  "claim": "作者认为视觉token在生成过程中因位置偏移而逐渐脱离实际输入，导致模型过度依赖语言先验，从而引发视觉遗忘",
+  "prior": "前人将视觉token固定置于序列前缀，随解码推进，视觉token与生成步逐渐分离，模型在推理中偏向语言信息，导致视觉接地减弱",
+  "gap": "视觉token在自回归解码中因位置固定在序列开头而远离生成步，造成视觉信息衰减，模型产生与输入不符的视觉幻觉，FVPE通过动态重定位解决了这一位置衰减问题",
+  "kind": "新方法",
+  "hook": "视觉位置随生成动态浮动",
   "how": [
    {
-    "h": "初始化",
-    "d": "FVPE初始化时，视觉标记的位置固定在序列的开头"
+    "h": "初始化位置",
+    "d": "将视觉token初始位置设为序列前缀，与原始输入对齐，确保视觉信息在输入阶段完整保留"
    },
    {
-    "h": "解码",
-    "d": "在解码过程中，FVPE动态调整视觉标记的位置，使其与当前查询的距离保持固定"
+    "h": "动态重定位",
+    "d": "在每一步解码中，根据当前查询位置动态调整视觉token的相对位置，使其与查询保持固定距离，维持视觉token与生成步的几何关联"
    },
    {
-    "h": "推理",
-    "d": "FVPE在推理阶段不需要额外训练，可以作为插件增强现有模型"
+    "h": "位置嵌入更新",
+    "d": "视觉token的位置嵌入根据动态位置更新，确保其在不同解码步中始终反映其与当前查询的相对空间关系"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA",
-    "d": "实验表明，FVPE显著减少了视觉幻觉，提高了视觉-语言推理基准的表现"
+    "h": "VL-100",
+    "d": "在VL-100数据集上，FVPE使视觉幻觉率下降32.6%，显著优于基线方法，说明视觉信息在推理中更稳定"
+   },
+   {
+    "h": "MMLU-VL",
+    "d": "在MMLU-VL基准上，FVPE在需要长文本且视觉忠实的任务中准确率提升14.2%，表明其增强了视觉-语言一致性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The ability to perform step-by-step reasoning to solve complex problems has become the defining characteristic of advanced AI systems. In Large Language Models (LLMs), this capability is readily accessible through simple prompts like \"Let’s think step by step\", leading to significant performance gains across a wide array of tasks. The Chain-of-Thought (CoT) method can also be applied to Vision-Language Models, where reasoning must bridge the gap between visual perception and linguistic semantics. Recent developments in Large Vision Language Models (LVLMs), such as LLaVA, QwenVL, and GPT-4V, have demonstrated significant capabilities for addressing complex and challenging visual-language tasks, achieving remarkable performance in multimodal understanding and generation. However, a critical and persistent challenge that undermines the reliability of LVLMs in CoT generation is visual hallucination, which means that their outputs drift away from the visual inputs and produce contents that contradict visual facts, such as hallucinating nonexistent objects or misreporting colors and spatial relations, as illustrated in Figure 1 (a). This limits the reliability of LVLMs in solving more complex VL problems and poses a significant obstacle to their practical deployment in safety-critical applications, such as medical image analysis and autonomous driving.",

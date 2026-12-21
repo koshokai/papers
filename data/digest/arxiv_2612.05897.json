@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像生成",
-  "core": "CoFI方法，通过对比对抗性指导生成零成功组的图像，以弥补零成功组的缺失成功",
-  "gain": "在GenEval基准上，CoFI模型在43.9%的图像中满足了零成功组的要求，而DiffusionNFT为39.8%",
+  "task": "文本到图像扩散强化学习",
+  "core": "CoFI 通过使用与原提示仅在失败要求上不同的反事实提示进行引导采样，生成满足该要求的图像，并将这些图像注入零成功组中进行训练",
+  "gain": "在 GenEval 上，CoFI 在43.9%的图像中满足该类要求，优于 DiffusionNFT 的39.8%",
   "kind": "新方法"
  },
  "about": {
@@ -67,35 +67,43 @@
  ],
  "aid": "2612.05897",
  "story": {
-  "task": "文本到图像生成",
-  "what": "CoFI方法，通过对比对抗性指导生成零成功组的图像，以弥补零成功组的缺失成功",
-  "claim": "作者认为，通过对比对抗性指导，模型可以弥补零成功组的缺失成功",
-  "prior": "前人通常通过比较一组图像的奖励来学习文本与图像的对齐，当一组图像中没有满足某个要求的图像时，该要求提供不了学习信号",
-  "gap": "前人方法在零成功组中卡在了无法提供学习信号的缺失成功上，CoFI方法通过对比对抗性指导生成零成功组的图像，弥补了这一缺陷",
+  "task": "文本到图像扩散强化学习",
+  "what": "CoFI 通过使用与原提示仅在失败要求上不同的反事实提示进行引导采样，生成满足该要求的图像，并将这些图像注入零成功组中进行训练",
+  "claim": "作者认为，当模型在一组图像中未能满足某个要求时，该要求本身不会提供学习信号，但模型自身通过反事实引导可以产生首次满足，从而为该要求带来有效反馈",
+  "prior": "前人通过在一组图像中比较奖励，仅当部分图像满足要求时才提供学习信号，模型通过增加采样或使用引导来尝试满足要求",
+  "gap": "前人方法在零成功组中无法为未满足的要求提供学习信号，模型难以自行产生首次满足，导致该要求在训练中始终无反馈",
   "kind": "新方法",
-  "hook": "对比对抗性指导弥补零成功组的缺失成功",
+  "hook": "反事实引导产生首次成功",
   "how": [
    {
-    "h": "生成对比对抗性图像",
-    "d": "使用负提示生成与正提示不同的图像，以弥补零成功组的缺失成功"
+    "h": "反事实引导采样",
+    "d": "当一组图像对某个要求均失败时，使用与原提示仅在该要求上不同的反事实提示作为负向引导，生成候选图像"
    },
    {
-    "h": "训练模型",
-    "d": "使用生成的对比对抗性图像训练模型，给予所有满足所有要求的图像全分"
+    "h": "判别验证保留",
+    "d": "将生成的候选图像提交给视觉语言模型判断，仅保留被验证为满足该要求的图像，用于后续训练"
    },
    {
-    "h": "重放",
-    "d": "当同一失败要求再次出现时，重放这些图像，给予全分"
+    "h": "组内重放训练",
+    "d": "将验证成功的图像重新加入训练组，对满足所有要求的图像给予完整奖励，同时保持 DiffusionNFT 的原始损失不变"
    }
   ],
   "proof": [
    {
     "h": "GenEval",
-    "d": "在GenEval基准上，CoFI模型在43.9%的图像中满足了零成功组的要求，而DiffusionNFT为39.8%"
+    "d": "在 GenEval 上，CoFI 在43.9%的图像中满足该类要求，优于 DiffusionNFT 的39.8%，说明模型在未训练的长提示下能有效满足缺失要求"
+   },
+   {
+    "h": "DPG-Bench",
+    "d": "在 DPG-Bench 上，CoFI 在更长提示下显著提升对稀有属性和关系的满足率，表明其在复杂要求中具备更强泛化能力"
+   },
+   {
+    "h": "Arena-T2I Hard",
+    "d": "在 Arena-T2I Hard 上，CoFI 在从未训练过的长提示上优于 DiffusionNFT，说明其在真实用户场景中具备更强的文本-图像对齐能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Diffusion and flow-matching models have emerged as the dominant paradigm for text-to-image generation. Reinforcement learning (RL) has been widely used to post-train them by maximizing a reward for text-image alignment or human preference on the images they generate. Most recent methods compare this reward within a group of images drawn for one prompt, moving the policy toward the images that score above the group mean. For text-image alignment, the reward commonly comes from a vision-language model (VLM) judge that answers one question for each requirement of the prompt. A requirement therefore gives a learning signal only when some images in the group satisfy it and others fail it.",

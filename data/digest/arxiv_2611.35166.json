@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "科学图表转录",
-  "core": "科学图表转录作为验证输出端图实性的测试床，提供位置匹配的精度和无注释的假设",
-  "gain": "在密集散点图中，前50%的点与真实标记匹配，而50%之后的点匹配率下降，且在控制不完全注释后，这种下降仍然存在",
+  "task": "长图提取",
+  "core": "在长图提取任务中，五种视觉语言模型在输出过程中，后期生成的坐标点与图像实际标记的匹配度显著下降，且这一现象在不同模型中普遍存在",
+  "gain": "",
   "kind": "分析研究"
  },
  "about": {
@@ -71,35 +71,43 @@
  ],
  "aid": "2611.35166",
  "story": {
-  "task": "科学图表转录",
-  "what": "科学图表转录作为验证输出端图实性的测试床，提供位置匹配的精度和无注释的假设",
-  "claim": "作者认为模型在输出的早期部分保持更高的精度，而随着输出的进展，精度下降",
-  "prior": "前人通常通过贪婪解码和固定长度的输出限制来处理长输入，但没有专门针对长输出的评估",
-  "gap": "前人评估通常关注模型如何使用长输入，而忽略了模型在长输出时如何保持与单个图像的关联性",
+  "task": "长图提取",
+  "what": "在长图提取任务中，五种视觉语言模型在输出过程中，后期生成的坐标点与图像实际标记的匹配度显著下降，且这一现象在不同模型中普遍存在",
+  "claim": "作者认为视觉语言模型在长输出过程中，生成顺序而非图像区域位置决定了其对图像内容的忠实度，而非仅依赖于图像局部覆盖",
+  "prior": "前人通常使用短输出任务评估模型对图像的接地能力，如通过表格转录或短文本生成，未系统考察长输出中各位置token的图像一致性",
+  "gap": "前人未关注输出序列中后期token的视觉接地衰减问题，且缺乏可验证的逐点监督机制，导致无法判断模型在长生成过程中的真实接地稳定性",
   "kind": "分析研究",
-  "hook": "长输出精度随时间下降，验证了模型在长输出时对图像的依赖性",
+  "hook": "后期生成越远，越失真",
   "how": [
    {
-    "h": "预处理",
-    "d": "对所有模型进行相同的预处理，包括全图和目标面板的裁剪"
+    "h": "反转生成顺序",
+    "d": "将模型输出的坐标序列倒序生成，发现GPT-5.6 Luna在后期生成的精度提升，表明生成顺序影响接地质量"
    },
    {
-    "h": "模型评估",
-    "d": "使用OpenRouter进行零样本评估，限制输出为32,000个令牌"
+    "h": "镜像合成图表",
+    "d": "将合成图表内容镜像后，使原本在输出末尾的内容提前出现，结果所有五种模型在后期生成的精度均下降，说明内容位置直接影响接地表现"
    },
    {
-    "h": "",
-    "d": "使用22,285个图表，来自3,628篇PubMed Central图表，进行Fine-tuning"
+    "h": "分块处理",
+    "d": "将图表切分为多个区域进行独立处理，召回率从48%提升至67%，但每个区域内后期生成的精度仍下降，说明模型生成量而非图像覆盖量是精度的关键决定因素"
    }
   ],
   "proof": [
    {
-    "h": "GPT-5.6 Luna",
-    "d": "在密集散点图中，前50%的点与真实标记匹配，而50%之后的点匹配率下降，且在控制不完全注释后，这种下降仍然存在"
+    "h": "真实图表面板",
+    "d": "在真实图表面板上，所有模型在输出早期的匹配率高于晚期，且该差异在控制注释不完整后依然显著，说明接地衰减是生成过程固有属性"
+   },
+   {
+    "h": "合成图表基准",
+    "d": "在合成图表中，后期生成的坐标点出现大量虚构网格和空区域点，表明模型在长输出中出现系统性幻觉，且这些错误可被结构化验证"
+   },
+   {
+    "h": "Gemma 4 31B微调模型",
+    "d": "微调模型在输出初期精度高，后期出现明显下降，且错误内容包含明显与图像不符的点，说明模型生成行为受输出长度影响而非图像区域"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) are increasingly asked to produce long, structured outputs from a single image. They transcribe tables, convert documents into records, and digitize figures into machine-readable data. Research on long contexts has focused mainly on the input side, asking how well models retrieve and reason over extended prompts (Liu et al., 2024). The output side has received far less attention. When a model must write thousands of tokens conditioned on one fixed image, it is unclear whether each later token remains as faithful to the image as the first. Evidence from multimodal reasoning suggests it may not, since attention to image tokens tends to decline as generation proceeds (Chung et al., 2026). Most such evidence, however, comes from tasks where outputs are short and individual tokens cannot be checked against the image.",

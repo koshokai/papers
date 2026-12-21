@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频帧选择",
-  "core": "ProbFaS提出了一种训练和标签自由的视频帧选择方法，通过融合廉价的图像-文本对齐分数和昂贵的模型内部是/否判断来选择关键帧",
-  "gain": "在k=8时，ProbFaS比第二好的方法高出1.5分，比均匀采样高出7.6分",
-  "kind": "分析研究"
+  "core": "ProbFaS融合图像-文本对齐分数与MLLM的yes/no判断，通过共克里格法校准不同保真度信号，再用时序决定点过程选择关键帧",
+  "gain": "在k=8时比第二优方法多1.5个点，优于均匀采样7.6个点，说明融合信号显著提升准确率",
+  "kind": "新方法"
  },
  "about": {
   "en": "However, we show that ITA signals correspond poorly with the MLLM’s true needs: their rankings correlate weakly with downstream accuracy and are even negatively correlated on over 40% of questions, whereas the MLLM’s internal yes/no judgment yields a much stronger signal."
@@ -67,30 +67,38 @@
  "aid": "2611.34903",
  "story": {
   "task": "视频帧选择",
-  "what": "ProbFaS提出了一种训练和标签自由的视频帧选择方法，通过融合廉价的图像-文本对齐分数和昂贵的模型内部是/否判断来选择关键帧",
-  "claim": "作者认为模型内部的是否判断比图像-文本对齐分数更准确地反映了模型的需求",
-  "prior": "现有训练自由的帧选择方法通常通过图像-文本对齐分数来选择帧，这些分数假设高排名的帧对下游模型最有用",
-  "gap": "图像-文本对齐分数与模型的实际需求不匹配，它们的排名与下游准确性相关性弱，甚至在40%的问题上呈负相关",
-  "kind": "分析研究",
-  "hook": "",
+  "what": "ProbFaS融合图像-文本对齐分数与MLLM的yes/no判断，通过共克里格法校准不同保真度信号，再用时序决定点过程选择关键帧",
+  "claim": "作者认为图像-文本对齐分数与MLLM真实需求之间相关性弱，而模型自身的yes/no判断才是更可靠的帧相关性信号",
+  "prior": "前人使用CLIP、SigLIP或BLIP等模型计算图像-文本对齐分数，通过排序规则选择帧，假设高分帧即更有效",
+  "gap": "图像-文本对齐分数与实际回答准确率相关性弱，甚至在40%以上问题中呈负相关，模型自身判断更准确，但未被有效利用",
+  "kind": "新方法",
+  "hook": "对齐分数不如模型自己判断",
   "how": [
    {
-    "h": "融合信号",
-    "d": "将密集的图像-文本对齐分数视为廉价但偏差的先验，将模型内部的是否判断视为准确但昂贵的参考，通过共克里格统一了帧的相关性"
+    "h": "建模相关性",
+    "d": "将帧相关性视为时间上的隐函数，用密集的对齐分数作为低成本偏置先验，用少量MLLM的yes/no判断作为高成本准确参考"
    },
    {
-    "h": "时间DPP",
-    "d": "使用时间DPP选择捕捉相关性峰值的帧，同时保留时间覆盖"
+    "h": "共克里格校准",
+    "d": "采用多保真度高斯过程中的共克里格方法，融合对齐分数与模型判断，校准两信号间的偏差，得到更可靠的帧相关性估计"
+   },
+   {
+    "h": "时序DPP选帧",
+    "d": "基于校准后的相关性，使用时序决定点过程选择帧，确保覆盖关键时间点并捕捉相关性峰值"
    }
   ],
   "proof": [
    {
     "h": "Video-MME",
-    "d": "在k=8时，ProbFaS比第二好的方法高出1.5分，比均匀采样高出7.6分"
+    "d": "在k=8时比第二优方法多1.5个点，优于均匀采样7.6个点，说明融合信号显著提升准确率"
+   },
+   {
+    "h": "MLVU",
+    "d": "在k=32时比最佳基线多2.2个点，且在128帧下帧数匹配或超越基线，证明选择策略更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Current multimodal large language models (MLLMs) typically represent video inputs via sampled frames, each encoded into a sequence of visual tokens. A long video holds thousands of frames, but the context window, memory and latency limit a model to only a few dozen or a few hundred frames, making frame selection critical to performance. Standard uniform sampling can easily miss the brief window a question focuses on (Fig. 2; more examples in Supp. D.6). Training-free frame selectors offer an attractive solution, as they are lightweight, work with any frozen MLLM, and require no fine-tuning.",

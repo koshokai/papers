@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉和文本模式识别",
-  "core": "ADAMAB框架，用于高效校准嵌入模型，适用于数据稀缺和训练预算有限的情况",
-  "gain": "在文本和图像识别任务上，ADAMAB相比基线模型提升40%以上",
+  "task": "隐式模式识别",
+  "core": "ADAMAB在固定嵌入模型上训练轻量级校准器，通过多臂老虎机机制动态增强数据，将少样本下的嵌入表示校准为更准确的分类映射",
+  "gain": "在Flickr-30K上使用少于5个初始样本训练，ADAMAB比传统微调方法提升40%准确率，说明其在数据稀缺下更稳定",
   "kind": "新方法"
  },
  "about": {
@@ -78,35 +78,47 @@
  },
  "aid": "2602.19385",
  "story": {
-  "task": "视觉和文本模式识别",
-  "what": "ADAMAB框架，用于高效校准嵌入模型，适用于数据稀缺和训练预算有限的情况",
-  "claim": "作者认为ADAMAB能显著提升基础模型在识别隐式和抽象模式任务中的表现",
-  "prior": "当前预训练模型如LLMs和VLMs在识别隐式模式方面存在挑战，通常需要大量训练数据和高计算成本",
-  "gap": "前人做法在处理长尾模式任务时计算成本高且数据稀缺，ADAMAB通过轻量级校准器和自适应数据增强策略解决了这一问题",
+  "task": "隐式模式识别",
+  "what": "ADAMAB在固定嵌入模型上训练轻量级校准器，通过多臂老虎机机制动态增强数据，将少样本下的嵌入表示校准为更准确的分类映射",
+  "claim": "作者认为隐式模式识别的瓶颈在于基础模型对长尾知识的后验分类能力缺失，而非数据量或参数规模问题",
+  "prior": "前人通过微调基础模型提升分类性能，或采用主动学习策略选择高信息量样本以减少标注数据需求",
+  "gap": "传统微调需要访问模型参数且依赖大量标注数据，难以在长尾场景下应用；主动学习虽能优化样本选择，但未解决嵌入空间中梯度偏移导致的表示失准问题",
   "kind": "新方法",
-  "hook": "轻量级校准提升基础模型在长尾模式识别中的表现",
+  "hook": "少样本下，数据增强比微调更关键",
   "how": [
    {
-    "h": "数据增强",
-    "d": "基于多臂老虎机机制，根据上下文信息动态调整数据增强策略"
+    "h": "构建校准器",
+    "d": "在固定嵌入模型上训练轻量级校准器，不访问其参数，直接学习输入查询到类别映射的校准函数"
    },
    {
-    "h": "轻量校准",
-    "d": "训练嵌入模型上的轻量级校准器，不访问其参数"
+    "h": "设计MAB策略",
+    "d": "基于多臂老虎机机制，动态选择待增强样本，使用修改的UCB算法评估样本的潜在信息价值，优先采样高不确定性的样本"
    },
    {
-    "h": "优化算法",
-    "d": "使用改进的上界算法，保证在少量样本下收敛"
+    "h": "执行数据增强",
+    "d": "对被选中的样本进行适配性数据增强，生成多样化的查询变体，以丰富嵌入空间中的表示分布，缓解梯度偏移"
+   },
+   {
+    "h": "迭代优化",
+    "d": "在少样本条件下反复执行校准与增强循环，通过收敛性保证逐步提升嵌入表示的分类一致性"
    }
   ],
   "proof": [
    {
-    "h": "多模态实验",
-    "d": "在文本和图像识别任务上，ADAMAB相比基线模型提升40%以上"
+    "h": "Flickr-30K",
+    "d": "在Flickr-30K上使用少于5个初始样本训练，ADAMAB比传统微调方法提升40%准确率，说明其在数据稀缺下更稳定"
+   },
+   {
+    "h": "MS-COCO",
+    "d": "在MS-COCO的长尾类别上，ADAMAB的分类准确率显著高于基于主动学习的基线方法，表明其对隐式模式的捕捉更有效"
+   },
+   {
+    "h": "ImageNet-1K",
+    "d": "在ImageNet-1K的长尾类中，ADAMAB在无参数访问前提下实现了与全量微调相当的性能，验证了其样本效率和通用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in the foundation models and their retrieval-specialized extensions, e.g., embedding models, Retrieval-Augmented Generation (RAG) methods and rerankers have exhibited remarkable comprehension and generalization abilities across a wide range of tasks. However, they still face challenges in recognizing implicit patterns in texts and images and classifying them correctly. This limitation constrains their ability to produce reliable and quality-assured responses in domain-specific or fine-grained applications. Two factors largely drive this gap: (i) the task-specific knowledge signaled by the query may not be covered or highlighted in the training dataset of the foundation model; and (ii) generation-oriented training makes the model better at capturing the likelihood for generation instead of the posterior for classification, deteriorating the pattern recognition accuracy.",

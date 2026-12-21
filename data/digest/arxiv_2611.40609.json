@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型回答问题",
-  "core": "新的指标LPB，用于量化VLM对语言先验的依赖程度",
-  "gain": "在VLind-Bench-LP上，LPB与正确性负相关（Spearman rho=-0.568，九个模型汇总）",
+  "task": "量化语言先验偏差",
+  "core": "LPB方法通过谢普利值分解每个预测的token贡献，量化了文本先验对视觉语言模型输出的驱动程度，将视觉输入与语言先验的依赖关系显式化",
+  "gain": "LPB与正确性呈负相关（Spearman rho=-0.568），且在九个模型上AUROC达0.835",
   "kind": "分析研究"
  },
  "about": {
@@ -74,35 +74,43 @@
  },
  "aid": "2611.40609",
  "story": {
-  "task": "视觉语言模型回答问题",
-  "what": "新的指标LPB，用于量化VLM对语言先验的依赖程度",
-  "claim": "作者认为语言先验偏见是VLM回答问题时的一个关键问题",
-  "prior": "前人通常通过平衡数据集、基准和解码时间上的缓解措施来检测语言先验偏见，但没有量化每个输入对预测的贡献",
-  "gap": "前人方法无法量化每个输入对预测的贡献，导致无法准确评估语言先验偏见",
+  "task": "量化语言先验偏差",
+  "what": "LPB方法通过谢普利值分解每个预测的token贡献，量化了文本先验对视觉语言模型输出的驱动程度，将视觉输入与语言先验的依赖关系显式化",
+  "claim": "作者认为视觉语言模型的错误并非源于视觉信息缺失，而是模型过度依赖训练数据中的语言统计规律，这种依赖是可量化且可干预的",
+  "prior": "前人通过准确率差距或模态注意力池化来检测偏差，仅从结果层面判断是否出现语言先验偏差，无法细粒度分析每个token对预测的贡献",
+  "gap": "现有方法无法衡量每个输入token对预测的依赖程度，缺乏对语言先验驱动程度的细粒度、可解释的量化手段，导致偏差诊断停留在表象",
   "kind": "分析研究",
-  "hook": "量化每个预测中的语言先验偏见",
+  "hook": "答案来自语言先验，而非视觉",
   "how": [
    {
-    "h": "定义游戏",
-    "d": "定义一个合作博弈，其Shapley值将语言先验偏见分配给每个令牌"
+    "h": "定义合作博弈",
+    "d": "构建一个token级合作博弈，每个token被视为参与者，其谢普利值反映该token对预测的贡献，从而量化语言先验对输出的驱动程度"
    },
    {
-    "h": "构建指标",
-    "d": "构建token级别的量化指标LPB，直接量化VLM依赖语言先验的程度"
+    "h": "计算LPB指标",
+    "d": "将所有token的谢普利值聚合为样本级分数LPB，直接衡量模型对语言先验的依赖程度，实现每条预测的可解释性量化"
    },
    {
     "h": "引入Seq2SHAP",
-    "d": "引入Seq2SHAP，一个轻量级的Shapley值估算器，将计算成本从数千次前向传递减少到常数"
+    "d": "设计轻量级解释器，通过两次VLM推理和一次解释器前向传播，高效估算谢普利值，将计算成本从数千次前向传播降至常数级别"
    }
   ],
   "proof": [
    {
     "h": "VLind-Bench-LP",
-    "d": "在VLind-Bench-LP上，LPB与正确性负相关（Spearman rho=-0.568，九个模型汇总）；LPB信号了先验驱动的错误（AUROC 0.835，九个模型汇总）"
+    "d": "LPB与正确性呈负相关（Spearman rho=-0.568），且在九个模型上AUROC达0.835，表明高LPB对应视觉输入缺失的错误答案"
+   },
+   {
+    "h": "Qwen2-VL和Qwen3-VL",
+    "d": "在Qwen2-VL和Qwen3-VL上LPB项带来+6.0至+7.9的准确率提升，说明语言先验偏差可被有效纠正"
+   },
+   {
+    "h": "控制组对比",
+    "d": "与相同种子的控制组相比，LPB项平均提升4.5个点准确率，而普通微调仅提升1.4个点，证明LPB具有独立的正向作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language Models (VLMs) have achieved impressive performance across a wide range of multimodal tasks, from visual question answering (VQA) to image captioning and video understanding. Yet a growing body of evidence reveals a fundamental weakness: VLMs are prone to overlooking visual input and shortcut to language priors, which are statistical regularities absorbed from large-scale text corpora during pretraining. A VLM may answer “Is there a dog next to the person?” correctly not because it perceives the dog, but because dogs frequently co-occur with human in its training data. This phenomenon, known as Language Prior Bias, yields visually ungrounded answers (a), undermining VLM reliability.",

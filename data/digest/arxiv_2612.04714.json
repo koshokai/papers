@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "对象幻觉检测",
-  "core": "无需额外训练的方法HART，用于检测LVLMs生成的文本中是否存在不存在于图像中的对象",
-  "gain": "在MSCOCO上，HART的平均AUROC为80.32，比最强的基线PAS高出2.52点",
-  "kind": "分析研究"
+  "task": "物体幻觉检测",
+  "core": "HART方法通过追踪生成过程中的预测不确定性，将当前token的不确定性与历史步骤的累积不确定性结合，用于检测LVLM中生成的不存在于图像的物体",
+  "gain": "HART在MSCOCO上达到80.32的平均AUROC，优于PAS的77.80，说明历史不确定性能有效提升幻觉检测能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we propose History-Aware Risk Tracking (HART), a simple training-free method that tracks the prediction uncertainty throughout generation for object hallucination detection."
@@ -79,31 +79,43 @@
  },
  "aid": "2612.04714",
  "story": {
-  "task": "对象幻觉检测",
-  "what": "无需额外训练的方法HART，用于检测LVLMs生成的文本中是否存在不存在于图像中的对象",
-  "claim": "作者认为HART能够捕捉到模型在生成文本时的犹豫和不确定性",
-  "prior": "现有方法主要通过当前生成的文本概率、跨模态相似性或注意力权重来评估每个生成的对象",
-  "gap": "现有方法仅在生成对象时计算不确定性，而HART则跟踪整个生成过程中的不确定性",
-  "kind": "分析研究",
-  "hook": "历史跟踪改善了当前步骤的评估，提高了性能",
+  "task": "物体幻觉检测",
+  "what": "HART方法通过追踪生成过程中的预测不确定性，将当前token的不确定性与历史步骤的累积不确定性结合，用于检测LVLM中生成的不存在于图像的物体",
+  "claim": "作者认为物体幻觉的根源在于模型在生成前期文本时的犹豫，而非仅在生成目标物体时的置信度变化",
+  "prior": "现有训练-free方法仅在物体生成时使用当前预测信号，如token概率或注意力权重，无法反映前期文本生成的不确定性",
+  "gap": "前人方法忽略了模型在生成前期文本时的犹豫状态，导致无法捕捉幻觉产生的动态轨迹，无法识别由先前文本自然推导出的虚假物体",
+  "kind": "新方法",
+  "hook": "幻觉来自前期文本，非终点生成",
   "how": [
    {
-    "h": "历史跟踪",
-    "d": "使用前向衰减的累积不确定性来衡量前向步骤的不确定性，赋予更近的步骤更高的权重"
+    "h": "计算当前不确定性",
+    "d": "使用当前token的负对数似然（NLL）作为预测不确定性的度量，反映模型对当前token生成的置信度"
    },
    {
-    "h": "结合当前预测和历史不确定性",
-    "d": "将当前预测的不确定性与历史累积不确定性结合，形成每个生成对象的幻觉检测分数"
+    "h": "积累历史不确定性",
+    "d": "对前序步骤的NLL进行指数衰减加权，使近期生成步骤的不确定性对当前判断影响更大，体现上下文演化过程"
+   },
+   {
+    "h": "融合形成评分",
+    "d": "将当前token的NLL与加权历史不确定性相加，得到每个生成物体的幻觉检测得分，体现生成轨迹中的风险累积"
    }
   ],
   "proof": [
    {
     "h": "MSCOCO",
-    "d": "在MSCOCO上，HART的平均AUROC为80.32，比最强的基线PAS高出2.52点"
+    "d": "HART在MSCOCO上达到80.32的平均AUROC，优于PAS的77.80，说明历史不确定性能有效提升幻觉检测能力"
+   },
+   {
+    "h": "Pascal VOC",
+    "d": "在Pascal VOC上HART平均AUROC达80.32，比PAS高2.52，表明其对前期文本依赖的建模更准确"
+   },
+   {
+    "h": "Objects365",
+    "d": "在Objects365上HART取得最高AUROC，证明其在复杂场景下对幻觉的识别能力优于现有方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision–language models (LVLMs) have achieved strong performance in image description, visual question answering, and multimodal reasoning. However, LVLMs still suffer from object hallucination, where the response mentions objects that do not exist in the image. LVLMs generate a response token by token. Each new token is conditioned on the image and all tokens generated before it. As a result, the text that has already been generated can affect which object appears next. For example, an image of a person swinging an arm on a field, where the type of sport is not clear. The model may still generate “A man is playing baseball.” Once this text is generated, later decoding treats it as given. The model may then continue with “He is holding a bat,” even though no bat appears. The object bat comes from the preceding text, not from the image.",

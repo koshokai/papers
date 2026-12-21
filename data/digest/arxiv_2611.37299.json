@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频问答",
-  "core": "新的视频问答平行缩放方法",
-  "gain": "在4个开放生成任务中，两流配置优于单流基线，NDCG提升0.25",
+  "core": "在视频问答中，通过多分辨率并行生成，对输入视频进行不同时空分辨率的采样，形成多个互补视图，并在解码时对各流的logits进行平均，实现信息融合",
+  "gain": "在D=5时，两流配置比最强单流基线提升0.6个百分点的MC准确率，且尝试预算低于D=10，说明适度并行更高效",
   "kind": "新方法"
  },
  "about": {
@@ -41,38 +41,46 @@
  "aid": "2611.37299",
  "story": {
   "task": "视频问答",
-  "what": "新的视频问答平行缩放方法",
-  "claim": "作者认为视频问答模型通过多分辨率并行缩放可以提高性能",
-  "prior": "前人通常使用固定的空间时间分辨率来处理所有并行生成流",
-  "gap": "前人方法无法充分利用视频的不同空间时间分辨率",
+  "what": "在视频问答中，通过多分辨率并行生成，对输入视频进行不同时空分辨率的采样，形成多个互补视图，并在解码时对各流的logits进行平均，实现信息融合",
+  "claim": "作者认为，固定时空分辨率的并行生成无法充分捕捉视频中的局部与全局信号，而多分辨率表示能提供更丰富的互补信息",
+  "prior": "前人采用固定时空分辨率的并行生成框架，仅通过不同帧子集覆盖视频，限制了视觉表示的多样性",
+  "gap": "固定分辨率导致信息冗余且缺乏局部动态细节，无法有效建模视频中全局语义与局部运动的互补性，本文通过变分辨率解决了这一问题",
   "kind": "新方法",
-  "hook": "视频问答模型通过多分辨率并行缩放提高性能",
+  "hook": "多分辨率并行，胜在互补",
   "how": [
    {
-    "h": "多分辨率",
-    "d": "视频流根据不同的空间时间分辨率进行处理"
+    "h": "采样视图",
+    "d": "对输入视频按均匀帧采样生成P个视图，每个视图具有独立的采样率和帧数限制，确保不同分辨率覆盖不同时空区域"
    },
    {
-    "h": "信息共享",
-    "d": "在每个解码步骤中，所有流的词嵌入平均值被聚合"
+    "h": "分辨率调整",
+    "d": "对超出像素预算的视图使用双线性插值下采样，保持宽高比，生成适配最大视觉token预算的多分辨率输入"
    },
    {
-    "h": "多尝试",
-    "d": "进行最多D次尝试，每次尝试基于P个联合处理的流"
+    "h": "联合解码",
+    "d": "每个生成尝试中，所有P个视图共享问题、音频和前缀，解码时在每一步对各流logits进行平均，实现信息融合"
+   },
+   {
+    "h": "答案排序",
+    "d": "进行D次生成尝试，根据答案出现频率对候选集排序，最终选择频率最高的答案作为输出"
    }
   ],
   "proof": [
    {
-    "h": "TREC 2026 AG",
-    "d": "在4个开放生成任务中，两流配置优于单流基线，NDCG提升0.25"
+    "h": "TREC 2026 MC",
+    "d": "在D=5时，两流配置比最强单流基线提升0.6个百分点的MC准确率，且尝试预算低于D=10，说明适度并行更高效"
    },
    {
-    "h": "TREC 2026 MC",
-    "d": "在5个多项选择任务中，两流配置优于单流基线，ST@1提升0.6"
+    "h": "TREC 2026 AG",
+    "d": "两流配置在所有三项人类参考的开放问答指标上均优于单流基线，表明多分辨率生成提升了答案质量"
+   },
+   {
+    "h": "4-fps基准",
+    "d": "相比随机打乱版本，4-fps基准在STS@1、METEOR@1和BERTScore F1@1上分别高出5.7、1.1和1.2点，验证了频率排序的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Scaling LLMs by increasing the number of parallel generations is a well-established test-time scaling approach that is typically applied in combination with standard Chain-of-Thought (CoT) reasoning to aggregate information from diverse reasoning trajectories. Parallel scaling offers an alternative to extending individual reasoning sequences, which can suffer from overthinking. Furthermore, parallel scaling has been shown to have a low to modest impact on generation latency for small batches, due to the unique characteristics of LLM inference. In the video domain, recent work has adapted the parallel scaling paradigm by designing frameworks where different streams observe diverse frame subsets of the input video. This has the effect of expanding the visual coverage of the model. However, these works typically use a fixed spatio-temporal resolution for all streams, limiting the diversity of the parallel representations.",

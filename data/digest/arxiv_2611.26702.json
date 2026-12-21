@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适配",
-  "core": "SACP框架，通过结构化注释通道结合语义先验和实例特定修正来处理噪声标注",
-  "gain": "在多个基准数据集上，SACP在不同噪声设置下均取得最佳性能，比NA-MVP提高2.10%和4.28%",
-  "kind": "分析研究"
+  "task": "噪声标签下的提示学习",
+  "core": "SACP构建了结构化的注释通道，结合冻结的视觉语言模型语义先验与轻量级视觉残差，将实例依赖的注释生成过程建模为隐变量分布",
+  "gain": "在50%异质噪声下，准确率提升10.17%，表明对严重不对称噪声具有更强鲁棒性",
+  "kind": "新方法"
  },
  "about": {
   "en": "Parameter-efficient prompt learning has become a cornerstone for adapting pre-trained vision-language models (VLMs), yet it remains highly vulnerable to label noise in few-shot Web and retrieval scenarios."
@@ -75,39 +75,43 @@
  },
  "aid": "2611.26702",
  "story": {
-  "task": "视觉语言模型适配",
-  "what": "SACP框架，通过结构化注释通道结合语义先验和实例特定修正来处理噪声标注",
-  "claim": "作者认为噪声标注是潜在清洁类别的观察结果，应建模其生成过程以提取有用监督",
-  "prior": "现有方法通常依赖于硬样本选择或确定性标签修正，忽略注释的实际生成方式",
-  "gap": "现有方法主要关注缓解不可靠监督，而忽视了如何生成实际观察到的注释",
-  "kind": "分析研究",
-  "hook": "通过建模注释生成过程，SACP从噪声标注中提取有用监督",
+  "task": "噪声标签下的提示学习",
+  "what": "SACP构建了结构化的注释通道，结合冻结的视觉语言模型语义先验与轻量级视觉残差，将实例依赖的注释生成过程建模为隐变量分布",
+  "claim": "作者认为噪声标注并非简单错误，而是来自潜在干净类别的生成过程，其真实分布可被建模以提取有效监督信号",
+  "prior": "现有方法依赖硬样本选择或确定性标签修正，通过丢弃语义模糊信息来缓解噪声影响",
+  "gap": "前人方法忽视了标注生成的语义过程，将噪声视为错误标签而非生成过程，导致无法利用标注中的潜在语义信息",
+  "kind": "新方法",
+  "hook": "噪声是生成过程，不是错误",
   "how": [
    {
-    "h": "生成注释",
-    "d": "结合语义先验和实例特定修正，构建结构化注释通道"
+    "h": "建模注释生成",
+    "d": "通过引入结构化注释通道，将每个实例的观测标签视为从潜在干净类别生成的可能结果，利用通用期望最大化优化软后验分布"
    },
    {
-    "h": "优化后验",
-    "d": "通过广义期望最大化优化后验"
+    "h": "后验引导优化",
+    "d": "在训练中使用软后验作为目标，结合冻结VLM的语义先验与实例特定的视觉残差，联合优化提示参数与类别后验"
    },
    {
-    "h": "推理记忆",
-    "d": "引入后验感知记忆支持推理"
+    "h": "记忆辅助推理",
+    "d": "在测试阶段引入后验感知记忆，保留每个样本的标签不确定性，支持动态推理过程中的不确定性传播"
    }
   ],
   "proof": [
    {
-    "h": "基准",
-    "d": "在多个基准数据集上，SACP在不同噪声设置下均取得最佳性能，比NA-MVP提高2.10%和4.28%"
+    "h": "OxfordPets",
+    "d": "在50%异质噪声下，准确率提升10.17%，表明对严重不对称噪声具有更强鲁棒性"
    },
    {
-    "h": "真实数据集",
-    "d": "在Food101N上，SACP在所有少量样本设置下均优于基线"
+    "h": "UCF101",
+    "d": "在75%对称噪声下，准确率提升4.31%，验证了在极端噪声下的稳定性"
+   },
+   {
+    "h": "Food101N",
+    "d": "在所有少样本设置下均优于基线，说明在真实世界噪声场景中有效应对标签污染"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) learn transferable representations from large-scale image-text pairs, enabling strong zero-shot recognition and retrieval. For zero-shot classification, these models match image features with handcrafted text prompts, such as “a photo of a [CLASS]”, by embedding images and text into a shared semantic space. However, manually designed prompts are sensitive to wording and require substantial effort. Therefore, prompt learning has emerged as an efficient and robust approach to adapting VLMs (Zhou et al., 2022b; Zhou et al., 2022a; Pan and others, 2025; Geng et al., 2026). Benefiting from a small number of trainable parameters (typically only a few thousand), prompt learning enables rapid optimization of prompt parameters through backpropagation for efficient downstream adaptation.",

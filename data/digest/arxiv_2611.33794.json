@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自我提升",
-  "core": "SealedLoop引入了密封裁判，以独立评估自我提升循环中的改进",
-  "gain": "",
+  "task": "自改进政策的可信评估",
+  "core": "SealedLoop 在自改进循环中引入一个独立于政策的密封评判者，并通过其连续测试验证政策是否真正提升，从而避免政策自身优化对评判结果的影响",
+  "gain": "在196个失败案例中，成功分类器误接受了65个失败，说明循环内判别器存在显著误判",
   "kind": "分析研究"
  },
  "about": {
@@ -71,35 +71,43 @@
  ],
  "aid": "2611.33794",
  "story": {
-  "task": "自我提升",
-  "what": "SealedLoop引入了密封裁判，以独立评估自我提升循环中的改进",
-  "claim": "作者认为自我提升的改进需要独立的证据来判断",
-  "prior": "通常的裁判在循环内部训练或选择，其证据依赖于循环本身",
-  "gap": "裁判可能错误地评估循环内部的数据，且真实的改进可能无法转移到未见过的数据",
+  "task": "自改进政策的可信评估",
+  "what": "SealedLoop 在自改进循环中引入一个独立于政策的密封评判者，并通过其连续测试验证政策是否真正提升，从而避免政策自身优化对评判结果的影响",
+  "claim": "作者认为，政策在循环内自我评判所报告的改进，可能源于评判者对自身数据的误判或真实改进无法迁移到未见过的场景，而非真实进步",
+  "prior": "前人通常使用循环内的判别器（judge）来评估政策表现，该判别器与政策共享训练数据，其评判结果直接用于决定是否更新政策",
+  "gap": "前人做法中，判别器与政策共用数据，导致评判存在偏差：一是判别器在自身数据上可能误判；二是政策在已见场景中的真实提升无法保证在新场景中迁移，从而造成虚假进步",
   "kind": "分析研究",
-  "hook": "独立裁判决定自我提升的改进",
+  "hook": "密封判别器杜绝自我欺骗",
   "how": [
    {
-    "h": "密封测试",
-    "d": "在密封裁判上进行一次测试，以决定是否保留改进的政策"
+    "h": "引入密封判别器",
+    "d": "在自改进循环中加入一个独立于政策优化过程的密封判别器，该判别器无法看到或被政策优化所影响"
    },
    {
-    "h": "循环测试",
-    "d": "在每个裁判下运行一次循环，以分离两种错误来源：裁判误差和转移差距"
+    "h": "运行双路径循环",
+    "d": "同一政策循环在两个判别器下独立运行：一个为循环内判别器，另一个为密封判别器，分别评估政策更新的合理性"
    },
    {
-    "h": "独立验证",
-    "d": "密封测试在验证改进时保持了更好的政策，而独立选择的裁判则保持了更差的政策"
+    "h": "执行连续测试",
+    "d": "对新政策进行连续测试，以密封判别器的评估结果作为最终决策依据，确保政策更新基于独立证据"
    }
   ],
   "proof": [
    {
-    "h": "密封测试",
-    "d": "密封测试在验证改进时保持了更好的政策，而独立选择的裁判则保持了更差的政策"
+    "h": "LIBERO",
+    "d": "在196个失败案例中，成功分类器误接受了65个失败，说明循环内判别器存在显著误判"
+   },
+   {
+    "h": "NAVSIM",
+    "d": "在驾驶场景中，基于循环内判别器的政策在新城市中表现更差，即使在自身帧上表现更好，说明真实改进无法迁移"
+   },
+   {
+    "h": "real-world field",
+    "d": "在6组盲测中，强化版本均比初始版本更深入曲线行驶，尽管未完成，表明密封测试能识别出真实进步"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Self-improvement is now a practical recipe for embodied policies: a policy rolls out, a judge labels its episodes, the policy is fine-tuned on what was judged good, and the cycle repeats. Robot policies improve this way through reinforcement-learning fine-tuning and deployment experience, and driving planners through self-play and reinforcement learning against a simulator’s score. Every round ends with the same decision: is the new policy better, and should it replace the old one? Run without a human, the cycle is a bounded form of recursive self-improvement, and it is only as reliable as this decision. In most loops, however, the judge that supplies the training signal or selects the training episodes also provides the evidence for this decision. The evidence is therefore not independent of the policy it evaluates. In language-model self-improvement, the loops that run reliably without a human are those whose judge the optimizer cannot influence, such as a code executor or a test suite, whereas loops with a learned judge stop improving within a few rounds.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D医学体积标注",
-  "core": "TriSegAgent，一种通过交互式循环让多模态大语言模型（MLLM）标注3D医学体积的方法",
-  "gain": "TriSegAgent在多个基准测试中均优于所有基线，前沿MLLM版本的Dice值高出最高基线10点以上",
-  "kind": "数据集"
+  "task": "3D体积交互标注",
+  "core": "TriSegAgent通过三平面（tri-planes）观察3D体积，将MLLM的输入压缩至token高效且信息充分的视图，每步判断后由视觉框架转化为精确的3D操作",
+  "gain": "在f_loc数据集上，TriSegAgent整体Dice比基线高10个百分点，且在小于3cm的目标上优势更明显",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we focus on letting these agents run this loop on 3D volumes."
@@ -57,35 +57,47 @@
  },
  "aid": "2611.30240",
  "story": {
-  "task": "3D医学体积标注",
-  "what": "TriSegAgent，一种通过交互式循环让多模态大语言模型（MLLM）标注3D医学体积的方法",
-  "claim": "作者认为TriSegAgent能够通过交互式循环精确地标注3D医学体积",
-  "prior": "现有方法通过2D图像输入的MLLM无法直接处理3D体积，需要通过2D视图来观察3D体积",
-  "gap": "现有方法无法在MLLM中高效地观察3D体积并准确地标注目标区域",
-  "kind": "数据集",
-  "hook": "通过三平面观察3D体积，MLLM能高效且准确地进行3D标注",
+  "task": "3D体积交互标注",
+  "what": "TriSegAgent通过三平面（tri-planes）观察3D体积，将MLLM的输入压缩至token高效且信息充分的视图，每步判断后由视觉框架转化为精确的3D操作",
+  "claim": "作者认为3D体积的交互标注关键不在于输入维度，而在于如何在低token成本下保留足够的局部错误感知能力",
+  "prior": "前人通过单平面或全视图渲染观察3D体积，但这些方式要么上下文过宽导致token开销大，要么细节不足难以定位错误区域",
+  "gap": "现有方法在长交互循环中无法兼顾输入的token效率与错误区域的可辨识性，导致MLLM频繁调用时性能下降",
+  "kind": "新方法",
+  "hook": "三平面看3D，token少却看得清",
   "how": [
    {
-    "h": "观察",
-    "d": "通过三平面观察3D体积，每个平面以立方体子区域显示，中心为c，边长为F，像素间距为F/n"
+    "h": "构建三平面视图",
+    "d": "从3D体积中选取一点，生成三个相互垂直的平面，每个平面以该点为中心，提供不同方向的局部视角，确保观察范围与细节平衡"
    },
    {
-    "h": "决策",
-    "d": "MLLM仅在三平面中判断预测结果，视觉助手将每个判断转化为代码中的3D动作，并在多个视角下检查预测结果，确保接受预测前无误"
+    "h": "MLLM仅在三平面视图上判断",
+    "d": "MLLM仅接收三平面渲染图像作为输入，判断当前预测是否覆盖目标区域，避免冗余的3D信息输入"
    },
    {
-    "h": "点击",
-    "d": "视觉助手将每个候选点精确放置在预测边界正确一侧的正确立方体中"
+    "h": "视觉框架执行3D操作",
+    "d": "将MLLM的判断转化为对具体体素的点击操作，通过代码执行精确修改3D预测，并在多个视图中验证修改结果"
+   },
+   {
+    "h": "多视图验证机制",
+    "d": "每次更新后，系统从多个方向检查3D预测，确保点击操作有效且未引入新错误，提升最终预测的可靠性"
    }
   ],
   "proof": [
    {
-    "h": "Dice",
-    "d": "TriSegAgent在多个基准测试中均优于所有基线，前沿MLLM版本的Dice值高出最高基线10点以上"
+    "h": "f_loc",
+    "d": "在f_loc数据集上，TriSegAgent整体Dice比基线高10个百分点，且在小于3cm的目标上优势更明显，说明其在小目标标注上更精准"
+   },
+   {
+    "h": "f_loc→f_seg",
+    "d": "在f_loc→f_seg任务中，TriSegAgent优于无MLLM的纯掩码分割方法，表明其通过精确点击有效提升了分割质量"
+   },
+   {
+    "h": "Gemini-3.8-Flash",
+    "d": "使用Flash级MLLM时，TriSegAgent优于基于前沿MLLM构建的最新3D分割模型，且显著降低误接受率，提升平均Dice"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Interactive segmentation tools, which turn a few clicks or boxes into a segmentation prediction, have been widely used for annotation across domains, from natural images and microscopy to 3D medical volumes. Since these tools draw most of the prediction, annotators only decide where it still needs correction. Annotation thus becomes a loop of inspecting the prediction and clicking again. On a 3D volume (, middle-top), guided by prior knowledge of where the target lies, an expert browses orthogonal planes of the volume, places clicks on one plane, lets the model segment, and inspects the result in different planes until the prediction is satisfactory. Each decision in this loop needs only a local judgment with a clear criterion: whether the prediction covers the target in the current view. This perception–decision loop maps naturally to a multimodal large language model (MLLM) agent that looks at an image, acts through tools, and judges the outcome. The planes displayed are the agent’s observations; the clicks are its tool calls; and the prediction overlaid on the image is the feedback for its next decision. This work therefore focuses on enabling general-purpose MLLM agents to annotate 3D volumes through such an interactive loop. Given a volume and a text goal, the agent works with an interactive segmentation model over many steps and then returns a 3D prediction .",

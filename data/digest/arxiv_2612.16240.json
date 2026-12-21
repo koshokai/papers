@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "CAD装配",
-  "core": "BRepAssemblyLLM首次结合预测装配关节实体和相对姿态，直接从两个CAD零件的原始边界表示中进行预测",
-  "gain": "在基准测试中，BRepAssemblyLLM在配对CAD装配中达到最先进的性能，连接性准确率为89.61%",
-  "kind": "分析研究"
+  "task": "CAD装配实体匹配与位姿预测",
+  "core": "BRepAssemblyLLM基于两个BReps的边界表示，预测配对的面或边索引及相对刚体变换，通过拓扑感知编码器区分相似候选",
+  "gain": "达到89.61%的top-1连接准确率，优于JoinABLe（79.53%）和B-Heuristic（71.39%）",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce BRepAssemblyLLM, to our knowledge the first geometry-conditioned large language model (LLM) framework to predict both the mating-entity indices and the rigid transform from two native boundary representations (BReps)."
@@ -103,39 +103,47 @@
  },
  "aid": "2612.16240",
  "story": {
-  "task": "CAD装配",
-  "what": "BRepAssemblyLLM首次结合预测装配关节实体和相对姿态，直接从两个CAD零件的原始边界表示中进行预测",
-  "claim": "作者认为，直接从CAD零件的原始边界表示中预测装配关节实体和相对姿态是解决CAD装配问题的关键",
-  "prior": "前人通常通过渲染的零件视图和索引的面和边的图集来评估装配推理",
-  "gap": "前人没有训练过LLM直接从两个未装配零件的原始边界表示中预测装配关节实体和相对姿态",
-  "kind": "分析研究",
-  "hook": "直接从CAD零件的原始边界表示中预测装配关节实体和相对姿态",
+  "task": "CAD装配实体匹配与位姿预测",
+  "what": "BRepAssemblyLLM基于两个BReps的边界表示，预测配对的面或边索引及相对刚体变换，通过拓扑感知编码器区分相似候选",
+  "claim": "作者认为几何邻接关系比表面纹理或简单特征更能指导装配实体的正确选择",
+  "prior": "CADMate通过图像引导动作序列预测；CADEngBench使用渲染视图和索引面边集评估装配推理",
+  "gap": "前人方法无法直接从原始BReps中联合预测配对实体与位姿，且缺乏对局部几何拓扑结构的建模能力",
+  "kind": "新方法",
+  "hook": "用几何拓扑替代表面特征做装配决策",
   "how": [
    {
-    "h": "编码",
-    "d": "Topology-Aware BRep Encoder聚合了相邻面和边的特征，帮助LLM区分相似的候选者"
+    "h": "拓扑感知编码",
+    "d": "从每个面和边的邻接面、边中提取拓扑特征，聚合其几何上下文，使LLM能区分结构相似但拓扑不同的候选实体"
    },
    {
-    "h": "训练",
-    "d": "三阶段训练策略包括BRep-文本对齐、监督的装配实体选择和基于CAD的GRPO优化"
+    "h": "实体选择阶段",
+    "d": "LLM从两个部件中分别选择一个面或边作为配对实体，其局部坐标系作为后续位姿预测的参考系"
    },
    {
-    "h": "预测",
-    "d": "模型预测装配关节实体和相对姿态，CAD核在训练期间评估结果并提供反馈"
+    "h": "位姿预测阶段",
+    "d": "基于选定实体的局部坐标系，预测两部件之间的刚体变换，通过CAD内核评估接触与穿透情况反馈优化"
+   },
+   {
+    "h": "三阶段训练",
+    "d": "先进行BRep-文本对齐，再监督实体选择，最后通过CAD引导的组相对策略优化（GRPO）联合优化位姿与实体匹配"
    }
   ],
   "proof": [
    {
     "h": "Fusion360 Gallery",
-    "d": "在基准测试中，BRepAssemblyLLM在配对CAD装配中达到最先进的性能，连接性准确率为89.61%，平均姿态 Chamfer 距离为0.0321"
+    "d": "达到89.61%的top-1连接准确率，优于JoinABLe（79.53%）和B-Heuristic（71.39%），说明几何感知选择更可靠"
    },
    {
-    "h": "CD",
-    "d": "与基准相比，BRepAssemblyLLM显著提高了0.0321，显著优于所有基线"
+    "h": "Fusion360 Gallery",
+    "d": "平均姿态Chamfer距离为0.0321，比B-Pose、JoinABLe、JoinABLe+Search分别降低54.14%、48.80%、44.66%，表明位姿预测更精确"
+   },
+   {
+    "h": "Fusion360 Gallery",
+    "d": "监督微调使连接准确率从30.00%提升至85.29%，证明实体选择与位姿预测的联合训练有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In computer-aided design (CAD), assembly is the process of positioning parts relative to one another so that their mating features satisfy the intended geometric relationships. For a pair of parts, the selected mating faces or edges serve as editable references to the original geometry, and a rigid transformation specifies the position and orientation of one part relative to the other. To fit a shaft into a housing, for example, the designer selects the cylindrical faces of the shaft and bore to establish a common axis, then sets the insertion depth so that the shaft shoulder seats against the housing.",

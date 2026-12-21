@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态任务",
-  "core": "无需额外训练的提示方法，通过重复图像和问题来实现统一的多模态编码",
-  "gain": "平均提升5.6分，表明SLP显著改善了模型的性能",
-  "kind": "分析研究"
+  "task": "统一多模态编码",
+  "core": "将图像和问题对重复输入，使每个模态token都能关注完整输入，实现多模态联合编码",
+  "gain": "Gemini 3 Flash性能提升5.6点，说明问题引导下的视觉再编码显著增强推理能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Second-Look Prompting (SLP), a training-free method that repeats the image–question pair in the input."
@@ -62,39 +62,43 @@
  },
  "aid": "2611.30909",
  "story": {
-  "task": "多模态任务",
-  "what": "无需额外训练的提示方法，通过重复图像和问题来实现统一的多模态编码",
-  "claim": "作者认为输入呈现方式可以显著提升视觉语言模型的性能",
-  "prior": "当前的视觉语言模型在因果注意力下只能关注先前的部分输入",
-  "gap": "前人方法无法充分利用整个输入中的多模态信息，导致编码不完整",
-  "kind": "分析研究",
-  "hook": "通过重复输入，提升视觉语言模型的多模态编码",
+  "task": "统一多模态编码",
+  "what": "将图像和问题对重复输入，使每个模态token都能关注完整输入，实现多模态联合编码",
+  "claim": "作者认为输入呈现方式决定了模态间信息交互的完整性，单向注意力机制下模态间存在固有观察不全问题",
+  "prior": "现有VLMs采用因果注意力，图像或问题先出现时，后出现的模态无法感知前一个模态，导致交叉模态信息不完整",
+  "gap": "前人方法因因果注意力限制，模态间存在部分观察问题，无法实现双向信息交互，从而阻碍统一表征形成",
+  "kind": "新方法",
+  "hook": "重复输入让图像看见问题，问题看见图像",
   "how": [
    {
-    "h": "重复",
-    "d": "在标准提示中添加相同的图像和问题，形成统一的多模态编码"
+    "h": "重复输入",
+    "d": "在标准提示中重复添加图像和问题对，形成图像-问题-图像-问题的完整输入序列"
    },
    {
-    "h": "重排",
-    "d": "通过重排图像和问题，使每个视觉和文本标记都能访问整个输入"
+    "h": "视觉token重新关注",
+    "d": "图像token在第二次出现时，可访问完整输入，包括问题内容，从而获得问题引导的视觉表示"
    },
    {
-    "h": "预填充",
-    "d": "添加的视觉标记不仅重放图像，还能保留来自图像和问题的与答案相关的隐藏状态"
+    "h": "问题token条件化",
+    "d": "问题token在第二次出现时，基于已更新的视觉状态进行推理，实现问题对视觉的反向引导"
    }
   ],
   "proof": [
    {
     "h": "MATH-Vision",
-    "d": "平均提升5.6分，表明SLP显著改善了模型的性能"
+    "d": "Gemini 3 Flash性能提升5.6点，说明问题引导下的视觉再编码显著增强推理能力"
    },
    {
     "h": "Qwen2.5-VL-32B",
-    "d": "推理平均提升2.1分，显示SLP在推理任务上的显著优势"
+    "d": "推理平均得分提升2.1点，远超感知任务的0.4点，表明统一编码对复杂推理更有效"
+   },
+   {
+    "h": "Qwen2.5-VL-72B",
+    "d": "感知平均得分下降0.8点，说明方法对感知任务存在边际效应，但整体仍提升推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language Models (VLMs) (Bai et al., 2025; Gemma Team et al., 2025; Li et al., 2025) answer questions about images by encoding the image and the question as a single causal token sequence. Prior work improves their reasoning through generation-time strategies; we instead ask how the input presentation shapes representations during prefill. Under causal attention, a single-pass presentation in either order allows only one-way cross-modal interaction: the earlier modality cannot attend to the later one. In the standard image-before-question prompt, denoted, visual tokens therefore cannot attend to the question. Here, mathcalcolor[rgb]0,0,1V denotes the image block and mathcalcolor[rgb]1,0.5,0T the complete question text, including instructions and options. We refer to this constraint as the cross-modal partial-observation problem."

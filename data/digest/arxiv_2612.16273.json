@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉匹配",
-  "core": "分析前沿VLM在配对匹配任务上的表现",
-  "gain": "1,000个合成旋转对微调后，显著减少方向锚定，泛化到未见过的复杂程度和形状家族",
+  "task": "细粒度视觉匹配",
+  "core": "论文分析了VLM在细粒度视觉匹配中的失败模式，发现模型依赖语言描述中的方位关系，且旋转会显著破坏匹配准确率",
+  "gain": "在未变换的未知形状上，Opus 5依赖绝对方位的局部结构描述，旋转后匹配准确率显著下降，说明其依赖方位关系",
   "kind": "分析研究"
  },
  "about": {
@@ -74,39 +74,47 @@
  },
  "aid": "2612.16273",
  "story": {
-  "task": "视觉匹配",
-  "what": "分析前沿VLM在配对匹配任务上的表现",
-  "claim": "作者认为VLM在细粒度视觉匹配上存在语言锚定问题",
-  "prior": "前人通常通过语言锚定将视觉信息转化为可解释的语义表示，模型在语言空间中推理，可能忽略难以用语言描述的细节",
-  "gap": "即使没有有用的语义标签，VLM也能通过语言描述局部结构，旋转和缩放导致显著的准确性下降，揭示一种称为方向锚定的失败模式",
+  "task": "细粒度视觉匹配",
+  "what": "论文分析了VLM在细粒度视觉匹配中的失败模式，发现模型依赖语言描述中的方位关系，且旋转会显著破坏匹配准确率",
+  "claim": "作者认为VLM的匹配失败源于对局部结构的绝对方位描述，而非真实视觉特征的利用",
+  "prior": "前人认为问题来自语义锚定，即模型通过语言标签进行推理，忽略了难以言说的细节",
+  "gap": "尽管模型能生成语言描述，但这些描述依赖绝对方位，旋转后语义关系被破坏，导致匹配失败，说明模型未真正利用视觉信息",
   "kind": "分析研究",
-  "hook": "方向锚定揭示了VLM在细粒度视觉匹配上的语言依赖性",
+  "hook": "旋转破坏匹配，源于方位依赖",
   "how": [
    {
-    "h": "选择模型",
-    "d": "选择最新最强大的VLM进行分析"
+    "h": "观察语言描述",
+    "d": "在Opus 5上观察其对未知形状的推理过程，发现其依赖如‘左上角的闭合环’‘右下方的短尾’等绝对方位的局部结构描述"
    },
    {
-    "h": "",
-    "d": "使用1,000个合成旋转对进行微调"
+    "h": "测试旋转影响",
+    "d": "在专有模型和开源Qwen3-VL、Gemma 3上测试旋转和缩放对匹配准确率的影响，发现旋转导致显著性能下降"
    },
    {
-    "h": "验证效果",
-    "d": "微调后的模型在未见过的复杂程度和形状家族上泛化，表明这是学习的捷径"
+    "h": "细调合成数据",
+    "d": "在Qwen和Gemma上仅使用1000对合成旋转图像进行微调，显著缓解了旋转带来的性能下降，表明这是模型学习到的捷径"
+   },
+   {
+    "h": "分析表征与日志",
+    "d": "通过视觉表征探针和日志镜头分析发现，Qwen在微调后保留了原始视觉对应关系，而Gemma在性能相当的同时丢失了视觉一致性"
    }
   ],
   "proof": [
    {
-    "h": "Qwen",
-    "d": "1,000个合成旋转对微调后，显著减少方向锚定，泛化到未见过的复杂程度和形状家族"
+    "h": "Opus5",
+    "d": "在未变换的未知形状上，Opus 5依赖绝对方位的局部结构描述，旋转后匹配准确率显著下降，说明其依赖方位关系"
    },
    {
-    "h": "Gemma",
-    "d": "未保留原始视觉对应关系，但性能相当，语言分离性较弱"
+    "h": "Qwen3-VL",
+    "d": "微调后在旋转场景下性能提升，且保留了原始视觉对应关系，说明其学习了对视觉结构的敏感性"
+   },
+   {
+    "h": "Gemma3",
+    "d": "微调后性能接近Qwen，但视觉对应关系被削弱，语言可分离性下降，说明其匹配依赖语言而非视觉"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) perform strongly on visual question answering, image captioning, and document understanding, yet their accuracy can approach chance on tasks that demand fine-grained visual perception, such as determining whether two images depict the same object or matching keypoints across viewpoints. This weakness cannot be attributed solely to the visual encoder: direct readouts of a VLM’s own encoder representations can approach the task ceiling even when querying the complete model through language yields near-chance performance. The information is encoded, but not used. This gap is amplified in downstream applications. When fine-grained visual evidence fails to guide prediction, models may fall back on linguistic priors and hallucinate objects that are absent from the image. Vision-language-action (VLA) models carry related vulnerabilities into physical control: controlled changes to object layout, camera viewpoint, and the robot’s initial state sharply reduce success rates, while variations in instruction wording have substantially smaller effects. Recent mechanistic work suggests the form of the underlying shortcut. Visual-token representations become progressively more interpretable in the vocabulary space inside the language model. The semantic-anchoring hypothesis connects this transformation to behavior: when a visual entity maps to a familiar concept, a VLM can bypass direct visual comparison and instead reason over the retrieved label; fine-tuning on synthetic paired data can improve this behavior."

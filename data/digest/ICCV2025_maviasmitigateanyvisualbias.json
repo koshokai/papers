@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉偏见缓解",
-  "core": "新的方法MAVias，用于发现和缓解视觉识别任务中的潜在偏见",
-  "gain": "WG准确率提升66.7%，Avg准确率提升35.2%",
-  "kind": "分析研究"
+  "core": "MAVias 利用基础图像标签模型捕获自然语言描述的视觉特征，再通过大语言模型筛选出与目标类别无关的潜在偏见特征，将其转化为视觉-语言嵌入，并在训练过程中抑制模型对这些偏见信息的编码",
+  "gain": "在CelebA上，MAVias将WG准确率提升至66.7%（+35.2%），平均准确率提升至81.4%（+14%）",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this limitation, we introduce MAVias, an open-set bias mitigation approach that leverages foundation models to discover spurious associations between visual attributes and target classes."
@@ -62,42 +62,46 @@
  "aid": "2412.06632",
  "story": {
   "task": "视觉偏见缓解",
-  "what": "新的方法MAVias，用于发现和缓解视觉识别任务中的潜在偏见",
-  "claim": "作者认为，新的方法能够有效检测和缓解视觉识别中的多种偏见",
-  "prior": "前人通常通过标注特定偏见来解决偏见问题，或者使用代理模型来捕捉偏见标签",
-  "gap": "前人方法无法处理未知或复杂的偏见，而MAVias能够发现并缓解这些偏见",
-  "kind": "分析研究",
-  "hook": "发现并缓解未知视觉偏见",
+  "what": "MAVias 利用基础图像标签模型捕获自然语言描述的视觉特征，再通过大语言模型筛选出与目标类别无关的潜在偏见特征，将其转化为视觉-语言嵌入，并在训练过程中抑制模型对这些偏见信息的编码",
+  "claim": "作者认为真正的问题不是已知偏见，而是训练数据中存在大量未被定义的、实例级的无关视觉关联，这些关联才是模型泛化失败的根本原因",
+  "prior": "前人方法分为偏标签感知和偏标签无知两类，前者依赖预定义的偏见标签，后者通过训练偏见代理模型提取极端偏见，但均受限于预设标签的覆盖范围和表达能力",
+  "gap": "现有方法仅关注少数预定义偏见，无法捕捉复杂或未知的实例级无关特征，如背景中的具体元素（如树、红、路径）等，导致对真实世界中多维度偏见的识别能力不足",
+  "kind": "新方法",
+  "hook": "发现未知偏见，而非预设标签",
   "how": [
    {
-    "h": "特征捕捉",
-    "d": "通过基础图像标注模型捕捉自然语言中的视觉特征"
+    "h": "特征提取",
+    "d": "使用基础图像标签模型从自然语言描述中提取图像中丰富的实例级视觉特征，如路径、树、木头、森林、红等，覆盖背景中多样化的无关元素"
    },
    {
-    "h": "特征选择",
-    "d": "使用大型语言模型选择定义目标类别的视觉特征"
+    "h": "偏见筛选",
+    "d": "利用大语言模型分析这些特征与目标类别的相关性，筛选出那些与目标类别无关的视觉特征，形成语言编码的潜在偏见集合"
    },
    {
-    "h": "偏见编码",
-    "d": "将潜在偏见编码为视觉-语言嵌入，防止模型编码相关信息"
+    "h": "嵌入转换",
+    "d": "将语言编码的潜在偏见转化为视觉-语言联合嵌入，构建可被模型感知的偏见表示"
+   },
+   {
+    "h": "训练抑制",
+    "d": "在模型训练过程中引入偏见抑制机制，防止模型学习到与这些潜在偏见相关的视觉信息，实现对无关特征的动态抑制"
    }
   ],
   "proof": [
    {
     "h": "CelebA",
-    "d": "WG准确率提升66.7%，Avg准确率提升35.2%"
+    "d": "在CelebA上，MAVias将WG准确率提升至66.7%（+35.2%），平均准确率提升至81.4%（+14%），显著优于现有方法"
    },
    {
     "h": "Waterbirds",
-    "d": "WG准确率提升75.4%，Avg准确率提升10.7%"
+    "d": "在Waterbirds上，MAVias将WG准确率提升至75.4%（+10.7%），平均准确率提升至87.5%（+2.3%），表现优于对比方法"
    },
    {
-    "h": "ImageNet9",
-    "d": "在修改背景后的测试集上，MIXED-NEXT和MIXED-RAND准确率分别提升0.7%和0.72%"
+    "h": "UrbanCars",
+    "d": "在UrbanCars上，MAVias将WG准确率提升至84.4%（+15.4%），平均准确率提升至89.3%（+11.5%），在背景干扰场景下表现突出"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Computer Vision (CV) progress has been largely driven by Deep Learning (DL) advances and large-scale datasets, enabling models to learn complex patterns and visual features with impressive accuracy. However, alongside this progress, concerns have emerged about biases embedded in these models – often stemming from unintended correlations present in the training data. The correlated attributes that are irrelevant act as “shortcuts” and can significantly impact the model’s reliability and generalization. It is important to note that in the context of this paper, we define as visual bias any characteristic that does not contribute to defining the target class, which we refer to as “irrelevant”. To address this, several methodologies have been developed. Broadly, these fall into two categories: Bias label-Aware (BA) and label-Unaware (BU) methods. BA methods leverage the annotations of attributes introducing the biases to address them. BU methods focus on extracting bias pseudo-labels in cases of extreme biases where a bias-proxy model (or bias-capturing classifier) can be trained using the task’s target labels that closely align with the bias labels.",

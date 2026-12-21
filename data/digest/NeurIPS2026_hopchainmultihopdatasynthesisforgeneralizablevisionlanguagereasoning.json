@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多步视觉语言推理",
-  "core": "HopChain构建了一个多步推理的代理任务，以增强视觉语言模型的泛化能力",
-  "gain": "在24个基准中，多步推理数据使模型在20个基准上表现更好，表明泛化提升",
-  "kind": "分析研究"
+  "task": "多跳视觉语言推理",
+  "core": "HopChain构建了基于视觉证据的多跳推理链，每个推理步骤依赖前序步骤建立的实例、集合或条件，最终输出可验证的数值答案",
+  "gain": "在24个跨领域基准中，多跳数据使两个模型在20个基准上得分提升，覆盖STEM、VQA、文档理解与视频理解等任务",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-language models (VLMs) show strong multimodal capabilities but still struggle with fine-grained vision-language reasoning."
@@ -57,35 +57,43 @@
  },
  "aid": "2603.17024",
  "story": {
-  "task": "多步视觉语言推理",
-  "what": "HopChain构建了一个多步推理的代理任务，以增强视觉语言模型的泛化能力",
-  "claim": "作者认为多步推理是提升视觉语言模型泛化能力的关键",
-  "prior": "前人通常通过强化学习和可验证奖励来训练视觉语言模型，但这些方法通常不涉及复杂的多步推理",
-  "gap": "前人的训练数据缺乏复杂的多步推理，导致模型在多步推理任务上表现不佳",
-  "kind": "分析研究",
-  "hook": "多步推理数据增强视觉语言模型的泛化能力",
+  "task": "多跳视觉语言推理",
+  "what": "HopChain构建了基于视觉证据的多跳推理链，每个推理步骤依赖前序步骤建立的实例、集合或条件，最终输出可验证的数值答案",
+  "claim": "作者认为长链推理中的失败模式会相互叠加，而当前训练数据未能充分暴露这些复杂错误，导致模型缺乏对多跳视觉推理的鲁棒性",
+  "prior": "前人使用单跳或短链推理数据进行强化学习训练，如基于单步视觉问答的RLVR方法",
+  "gap": "现有数据未包含复杂推理链中视觉证据的逐步依赖关系，导致模型在长链推理中难以暴露和纠正感知、推理、知识和幻觉等复合性错误",
+  "kind": "新方法",
+  "hook": "多跳推理链暴露并纠正复合错误",
   "how": [
    {
-    "h": "合成",
-    "d": "HopChain通过合成多步推理链，每个链由实例依赖的步骤组成，每个步骤建立后续步骤所需的实例、集或条件"
+    "h": "构建推理链",
+    "d": "设计逻辑依赖的多跳推理链，早期步骤建立实例、集合或条件，为后续步骤提供必要输入，确保每一步都基于前一步的视觉证据"
    },
    {
-    "h": "强化",
-    "d": "HopChain将多步推理链中的每个步骤强化为可验证奖励的一部分，确保每个步骤都有明确的答案"
+    "h": "生成可验证答案",
+    "d": "每条推理链以明确的数值答案结束，便于通过客观标准验证中间步骤的正确性，形成可监督的强化学习信号"
    },
    {
-    "h": "训练",
-    "d": "HopChain在两个RLVR设置下训练Qwen3.5-35B-A3B和Qwen3.5-397B-A17B，比较它们在24个基准上的表现"
+    "h": "引入OOD代理任务",
+    "d": "将多跳推理链作为分布外（OOD）代理任务，不针对特定基准，而是通过泛化训练提升模型在多种任务中的基础推理能力"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-35B-A3B",
-    "d": "在24个基准中，多步推理数据使模型在20个基准上表现更好，表明泛化提升"
+    "h": "24个基准",
+    "d": "在24个跨领域基准中，多跳数据使两个模型在20个基准上得分提升，覆盖STEM、VQA、文档理解与视频理解等任务，表明泛化能力增强"
+   },
+   {
+    "h": "长CoT与超长CoT",
+    "d": "在超长CoT场景中，准确率提升超过50个百分点，说明多跳数据显著缓解了长链推理中的错误累积问题"
+   },
+   {
+    "h": "半跳与单跳对比",
+    "d": "将完整多跳查询替换为半跳或单跳后，五个代表性基准平均得分从70.4降至66.7和64.3，说明保留足够跳数对训练收益至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have achieved impressive performance across a diverse set of multimodal benchmarks by integrating visual encoders with large language models (Liu et al., 2023b; Liu et al., 2023a; Bai et al., 2023; Bai et al., 2025b; Chen et al., 2024c; OpenAI, 2023; Gemini Team et al., 2023). Recent advances in reinforcement learning with verifiable rewards (RLVR) have further improved VLMs’ reasoning abilities by training them to produce step-by-step chain-of-thought solutions for questions with objectively verifiable answers (Shao et al., 2024; DeepSeek-AI, 2025). Despite this progress, a critical gap remains: VLMs frequently struggle with tasks that require fine-grained, multi-step vision-language reasoning, where the correct answer depends on carefully attending to multiple visual elements and their relationships within an image (Bigverdi et al., 2025; Ye et al., 2025; Jiang et al., 2025).",

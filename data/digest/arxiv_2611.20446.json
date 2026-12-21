@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像自修正",
-  "core": "LEDGE框架分离了批评者诊断错误和编辑器执行指令的瓶颈",
-  "gain": "从零开始的任何匹配准确率从42.3%提高到43.6%，但没有显著提升",
+  "task": "文本到图像自校正",
+  "core": "LEDGE框架通过编译GenEval中的oracle编辑指令，固定图像和编辑器，分离诊断错误与执行失败两个瓶颈，从而量化指令准确性与编辑能力的独立影响",
+  "gain": "使用oracle指令后，GenEval准确率从72.0%提升至81.2%，而基线VLM批评者仅达74.1%",
   "kind": "分析研究"
  },
  "about": {
@@ -74,35 +74,43 @@
  ],
  "aid": "2611.20446",
  "story": {
-  "task": "文本到图像自修正",
-  "what": "LEDGE框架分离了批评者诊断错误和编辑器执行指令的瓶颈",
-  "claim": "作者认为，批评者和编辑器各自存在瓶颈，需要分别解决",
-  "prior": "批评者通过诊断错误并提出指令，编辑器执行指令",
-  "gap": "批评者可能错误诊断图像或提出无效指令，编辑器可能无法执行有效的修正指令",
+  "task": "文本到图像自校正",
+  "what": "LEDGE框架通过编译GenEval中的oracle编辑指令，固定图像和编辑器，分离诊断错误与执行失败两个瓶颈，从而量化指令准确性与编辑能力的独立影响",
+  "claim": "作者认为自校正失败的根源在于诊断错误与执行失败的分离，而非整体过程的性能提升，真正限制性能的是能否生成有效指令和能否正确执行指令",
+  "prior": "前人使用VLM批评者诊断图像错误并生成编辑指令，由图像编辑器执行，但整体评估掩盖了诊断错误与执行失败之间的区别，无法分辨具体瓶颈",
+  "gap": "前人将诊断与执行过程合并评估，无法识别是批评者误诊还是编辑器无法执行有效指令导致失败，因此无法针对性改进系统中的两个独立瓶颈",
   "kind": "分析研究",
-  "hook": "分离批评者和编辑器的瓶颈",
+  "hook": "诊断错误与执行失败可分离",
   "how": [
    {
-    "h": "模板化指令",
-    "d": "从GenEval的结构化结果中提取正确的指令模板"
+    "h": "编译oracle指令",
+    "d": "从GenEval的结构化失败记录中提取每个失败图像的正确编辑指令，使用与批评者输出相同的模板格式，形成可执行的oracle指令"
    },
    {
-    "h": "固定编辑器",
-    "d": "保持编辑器和生成的图像不变，仅测试指令的影响"
+    "h": "固定编辑器与图像",
+    "d": "在评估中保持生成图像和编辑器不变，仅改变批评者输出的指令，从而分离出指令质量对修复效果的影响"
    },
    {
-    "h": "结构化格式",
-    "d": "使用与基准相同的模板生成指令"
+    "h": "训练oracle监督批评者",
+    "d": "利用与基准集不重叠的训练提示自动生成标签，通过LoRA微调批评者，使其学习生成更准确的诊断指令"
    }
   ],
   "proof": [
    {
     "h": "GenEval",
-    "d": "从零开始的任何匹配准确率从42.3%提高到43.6%，但没有显著提升"
+    "d": "使用oracle指令后，GenEval准确率从72.0%提升至81.2%，而基线VLM批评者仅达74.1%，说明正确指令显著提升修复能力，但仍有435个失败图像未被修复"
+   },
+   {
+    "h": "Stable Diffusion 1.5",
+    "d": "在仅训练于SD1.5数据上，oracle监督批评者使GenEval从42.2%提升至59.4%，优于基线批评者（50.9%），证明批评者在跨模型迁移中具备泛化能力"
+   },
+   {
+    "h": "Stable Diffusion 3.5 Large",
+    "d": "在SD3.5L上，GenEval从72.0%提升至76.0%，表明训练于SD1.5的批评者在更复杂模型上仍能有效提升性能，验证了知识迁移的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Text-to-image (T2I) models still fail on compositional prompts: they drop objects, miscount, color the wrong object and ignore spatial relations. On GenEval, Stable Diffusion 1.5 places objects correctly in 4.5% of position prompts and binds colors correctly in 7.8% of color-attribution prompts. A common remedy is self-correction: a vision-language model (VLM) critic inspects the generated image and writes an editing instruction, which an image editor then executes.",

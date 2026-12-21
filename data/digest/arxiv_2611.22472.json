@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉token修剪",
-  "core": "PRUDENT，通过重新回答小VLM不同意的问答来改进修剪后的答案",
-  "gain": "PRUDENT在18个基准测试中比八个现有方法表现更好，且在更紧的预算下表现更好",
+  "task": "视觉令牌剪枝中的答案可信性检测",
+  "core": "PRUDENT在剪枝后发现部分问题答案与小VLM全图答案不一致，针对这些分歧问题重新分配视觉令牌进行二次回答，从而提升整体准确率",
+  "gain": "在18个基准上，PRUDENT在平均预算下优于八种现有剪枝方法，且在预算收紧时优势扩大，表明分歧检测有效提升性能",
   "kind": "分析研究"
  },
  "about": {
@@ -59,43 +59,43 @@
  ],
  "aid": "2611.22472",
  "story": {
-  "task": "视觉token修剪",
-  "what": "PRUDENT，通过重新回答小VLM不同意的问答来改进修剪后的答案",
-  "claim": "作者认为修剪后的答案往往不准确，因为小VLM仍然能看到被修剪掉的证据",
-  "prior": "大多数现有方法通过排名来改进视觉令牌的选择，使用注意力、相似性、多样性或一个小型VLM来学习重要性",
-  "gap": "修剪后的答案在紧预算下仍然会丢失大部分全令牌分数，且这种损失在不同问题上分布不均",
+  "task": "视觉令牌剪枝中的答案可信性检测",
+  "what": "PRUDENT在剪枝后发现部分问题答案与小VLM全图答案不一致，针对这些分歧问题重新分配视觉令牌进行二次回答，从而提升整体准确率",
+  "claim": "作者认为剪枝失败的本质在于被移除的证据仍被小VLM感知，而大VLM因缺乏该证据产生错误答案，这种分歧是识别不可信剪枝结果的关键信号",
+  "prior": "前人采用统一预算对所有问题进行单次剪枝回答，依赖token排名或大VLM置信度判断剪枝效果，未在测试阶段动态识别失败案例",
+  "gap": "单次剪枝方法在处理依赖细节证据的问题时表现不佳，且无法识别被剪枝部分导致的错误，缺乏对剪枝后答案可信性的动态检测机制",
   "kind": "分析研究",
-  "hook": "小VLM的分歧揭示了修剪失败的问题",
+  "hook": "分歧即失效，重答才可靠",
   "how": [
    {
-    "h": "第一步",
-    "d": "使用排名s_q选择并保留k比例的视觉令牌S_q(k)，然后用它们回答问题q的分数y_q(k)"
+    "h": "首次剪枝回答",
+    "d": "大VLM使用排名筛选保留前k个视觉令牌，以约一半预算生成初始答案a_q(k)"
    },
    {
-    "h": "第二步",
-    "d": "使用小VLM从完整图像中回答这些问题，当修剪掉证据时，小VLM仍然能看到这些证据，从而给出正确的答案"
+    "h": "小VLM全图检查",
+    "d": "小VLM读取完整图像，生成全图答案并判断与大VLM剪枝答案是否分歧，分歧问题被标记为高风险"
    },
    {
-    "h": "第三步",
-    "d": "将剩余的令牌用于重新回答那些小VLM不同意的问答，以获得更高的分数"
+    "h": "分歧问题重答",
+    "d": "对存在分歧的问题，使用两倍预算重新回答，以完整视觉令牌信息确保答案正确性"
    }
   ],
   "proof": [
    {
-    "h": "fullVL",
-    "d": "PRUDENT在18个基准测试中比八个现有方法表现更好，且在更紧的预算下表现更好"
+    "h": "18 benchmarks",
+    "d": "在18个基准上，PRUDENT在平均预算下优于八种现有剪枝方法，且在预算收紧时优势扩大，表明分歧检测有效提升性能"
    },
    {
-    "h": "fullVL",
-    "d": "PRUDENT在五个InternVL大小的模型中表现最佳，且在两个更强的模型家族中表现最佳"
+    "h": "Figure 5d–f",
+    "d": "实验显示，当剪枝移除关键证据时，分歧问题的重答显著恢复了答案质量，验证了小VLM感知缺失证据的可靠性"
    },
    {
-    "h": "fullVL",
-    "d": "PRUDENT的额外令牌用于那些第一遍修剪损失最大的问题"
+    "h": "Figure 5h–i",
+    "d": "在几乎所有问题类别中，PRUDENT在剪枝损失最严重时表现更优，说明分歧检测精准定位了剪枝失败场景"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision-language models (VLMs) encode an image into hundreds or thousands of visual tokens, which take most of the computation of answering a question. Visual token pruning keeps only part of them and is a common way to cut this cost. Existing methods mostly refine how tokens are ranked, using attention, similarity and diversity, a learned importance, or a small VLM.",

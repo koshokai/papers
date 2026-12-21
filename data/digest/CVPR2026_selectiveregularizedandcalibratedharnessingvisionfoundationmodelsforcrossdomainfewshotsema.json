@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "跨域少样本语义分割",
-  "core": "HERA框架，解决VFMs在CD-FSS中的应用挑战",
-  "gain": "5-shot mIoU提升3.3/+7.5，优于LoEC等方法",
-  "kind": "分析研究"
+  "core": "HERA框架利用视觉基础模型，在测试阶段选择最优层表示、引入先验引导正则化并进行像素级校准，将稀疏标签下的新域分割任务转化为轻量级参数微调",
+  "gain": "在5-shot设置下达到85.8/87.9 mIoU，显著优于其他方法，说明选择-正则化-校准流程在低对比度",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these issues, we propose Hierarchical Exemplar Representation Adaptation (HERA), a three-stage select-regularize-calibrate VFM-based segmentation framework that learns effectively from limited labels and adapts to novel domains without source-data retraining."
@@ -91,34 +91,42 @@
  "aid": "2605.19340",
  "story": {
   "task": "跨域少样本语义分割",
-  "what": "HERA框架，解决VFMs在CD-FSS中的应用挑战",
-  "claim": "作者认为HERA框架有效解决了VFMs在CD-FSS中的应用难题",
-  "prior": "现有方法主要通过重新训练源数据或挖掘跨图像对应关系来扩展域内FSS",
-  "gap": "VFMs在CD-FSS中的应用受限于少量的标签示例和目标域的分布变化",
-  "kind": "分析研究",
-  "hook": "选择-正则化-校准框架有效解决VFMs的CD-FSS问题",
+  "what": "HERA框架利用视觉基础模型，在测试阶段选择最优层表示、引入先验引导正则化并进行像素级校准，将稀疏标签下的新域分割任务转化为轻量级参数微调",
+  "claim": "作者认为跨域少样本分割中的性能瓶颈源于层间转移能力差异和头部交互噪声，而非模型容量不足",
+  "prior": "现有方法依赖CNN骨干网络，通过源域重训练或跨图像对应关系迁移知识，但易受分布偏移影响且计算成本高",
+  "gap": "前人方法因依赖源域数据重训练或使用CNN的归纳偏差，在分布迁移下出现表示不稳定和过拟合，HERA通过分阶段选择与校准解决了层间不一致和交互噪声问题",
+  "kind": "新方法",
+  "hook": "层选正则校准，轻量适配",
   "how": [
    {
-    "h": "HLS",
-    "d": "数据依赖的示例转移风险（ETR）选择最低风险层"
+    "h": "层级层选择",
+    "d": "基于数据依赖的示例转移风险（ETR）动态评估各层在支持样本上的表示稳定性，选择风险最低的层作为后续适配的主干层"
    },
    {
-    "h": "PGR",
-    "d": "引导选择的表示进行交互正则化"
+    "h": "先验引导正则化",
+    "d": "在选定层上施加先验约束，对局部交互进行结构化优化，增强表示内部的一致性与可解释性"
    },
    {
-    "h": "PAC",
-    "d": "结合选择的表示和交互映射进行像素级校准"
+    "h": "像素级自适应校准",
+    "d": "融合选定层特征与优化后的交互图，对每个像素的预测进行动态校准，生成一致且鲁棒的分割掩码"
    }
   ],
   "proof": [
    {
     "h": "Chest X-ray",
-    "d": "5-shot mIoU提升3.3/+7.5，优于LoEC等方法"
+    "d": "在5-shot设置下达到85.8/87.9 mIoU，显著优于其他方法，说明选择-正则化-校准流程在低对比度、边界细薄的医学图像中更有效"
+   },
+   {
+    "h": "CD-FSS Benchmark",
+    "d": "相比LoEC、SDRC、SSP等方法，mIoU提升分别达+3.3/+7.5、+5.1/+10.6、+11.0/+14.8，验证了HERA在多基准上的优势"
+   },
+   {
+    "h": "5-shot Setting",
+    "d": "在5-shot场景下，即使与需源域训练的DATO相比，仍领先4.1 mIoU，表明无需重训练即可实现强泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Few-shot semantic segmentation (FSS) aims to generate pixel-level predictions for novel classes using only a few labeled support exemplars. Existing methods learn class-agnostic correspondences from constructed pairs of support and query images, which transfers knowledge from base to novel classes and yields strong in-domain generalization. However, when the deployment distribution differs from the training distribution, the learned correspondences and class prototypes degrade, leading to large performance drops. This motivates cross-domain few-shot segmentation (CD-FSS), which seeks to generalize to novel classes in unseen target domains under distribution shift, using only a few labeled support exemplars.",

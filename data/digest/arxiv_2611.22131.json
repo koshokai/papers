@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像检索",
-  "core": "LoCaR 方法通过独立的区域画布来编码图像中的各个区域，以提高局部检索的准确性",
-  "gain": "LoCaR + 在 R@1 上比 TextRegion 提高了 2.42 个百分点",
-  "kind": "分析研究"
+  "task": "局部图像检索",
+  "core": "LoCaR将分割提案转化为独立编码的区域画布，利用冻结的视觉语言模型对每个区域进行局部表征，从而实现更精准的局部检索",
+  "gain": "在CLIP、SigLIP2和Qwen模型上，LoCaR相比零样本基线提升2.40-6.05pp",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present LoCaR, a training-free framework for localized text-to-image retrieval with frozen vision–language models."
@@ -87,39 +87,47 @@
  },
  "aid": "2611.22131",
  "story": {
-  "task": "图像检索",
-  "what": "LoCaR 方法通过独立的区域画布来编码图像中的各个区域，以提高局部检索的准确性",
-  "claim": "作者认为局部区域的表示是提高检索性能的关键",
-  "prior": "前人通常使用全局图像嵌入来匹配图像和文本，但单一的全局图像表示可能无法充分代表局部细节",
-  "gap": "前人方法卡在无法充分代表局部细节上，LoCaR 通过独立的区域画布解决了这个问题",
-  "kind": "分析研究",
-  "hook": "通过独立画布提高局部检索",
+  "task": "局部图像检索",
+  "what": "LoCaR将分割提案转化为独立编码的区域画布，利用冻结的视觉语言模型对每个区域进行局部表征，从而实现更精准的局部检索",
+  "claim": "作者认为局部细节的表征质量才是提升局部检索性能的核心瓶颈，而非整体图像的全局对齐",
+  "prior": "前人使用CLIP、SigLIP2等模型对整张图像生成全局嵌入，难以捕捉小目标或局部属性",
+  "gap": "整图表征忽略了局部细节，导致小目标或局部特征无法被有效识别，LoCaR通过区域化表征解决了这一问题",
+  "kind": "新方法",
+  "hook": "局部表征才是关键",
   "how": [
    {
     "h": "生成提案",
-    "d": "使用基于区域的提案生成方法"
+    "d": "使用SAM2生成图像中目标对象的分割提案，作为后续区域处理的输入"
    },
    {
-    "h": "构建画布",
-    "d": "将提案转换为独立的区域画布"
+    "h": "构建区域画布",
+    "d": "将每个分割提案独立构造成一个区域画布，仅保留该区域的视觉信息，形成局部上下文"
    },
    {
-    "h": "编码画布",
-    "d": "使用冻结的视觉-语言模型编码画布"
+    "h": "区域编码",
+    "d": "利用冻结的视觉语言模型对每个区域画布进行编码，生成独立的区域嵌入表示"
+   },
+   {
+    "h": "融合检索",
+    "d": "计算区域嵌入与查询文本的相似度，结合全局图像相似度，得到最终的图像排序分数"
    }
   ],
   "proof": [
    {
     "h": "RefCOCOg",
-    "d": "LoCaR + 在 R@1 上比 TextRegion 提高了 2.42 个百分点，比 SOTA 零样本检索器 TextRegion 提高了 2.40 个百分点"
+    "d": "在CLIP、SigLIP2和Qwen模型上，LoCaR相比零样本基线提升2.40-6.05pp，显著优于TextRegion，尤其在小目标检索中表现突出"
    },
    {
     "h": "LocFG",
-    "d": "在 LocFG 上，LoCaR + 在 R@1 上比 TextRegion 提高了 9.69 个百分点"
+    "d": "在LocFG基准上，LoCaR在Qwen模型上R@1提升9.13pp，SigLIP2提升5.94pp，验证了对小参考物的更强检索能力"
+   },
+   {
+    "h": "消融实验",
+    "d": "区域表征单独提升贡献最大，说明局部表征是性能提升的主要来源，而非全局-局部融合或支持适配"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Image search queries often describe an object or attribute within a larger scene, such as “a woman carrying a yellow handbag.” Retrieving the relevant image requires preserving local evidence that may occupy only a small part of the photograph. Vision–language models such as CLIP and SigLIP2 provide efficient retrieval through aligned image and text embeddings, but a single whole-image representation can underrepresent these details (Radford et al., 2021, Tschannen et al., 2025). We study localized image retrieval, where a referring expression is used to rank images across a gallery. This differs from referring-expression comprehension, which localizes an object within an already supplied image.",

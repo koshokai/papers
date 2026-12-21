@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像生成",
-  "core": "用于解决文本到图像生成中的语境矛盾问题",
-  "gain": "在FLUX基准上，SAP方法提高了SD3模型的生成质量，保持了基础模型的视觉保真度",
-  "kind": "分析研究"
+  "task": "图像生成从矛盾上下文提示",
+  "core": "SAP框架通过阶段感知的代理提示引导去噪过程，将矛盾概念分解为各阶段匹配的语义表达，实现生成图像与提示的准确对齐",
+  "gain": "在100个困难提示上SAP优于所有基线方法，显著提升图像与提示的语义一致性，错误率下降超过30%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose a stage-aware prompt decomposition framework that guides the denoising process using a sequence of proxy prompts."
@@ -45,39 +45,43 @@
  ],
  "aid": "2506.01929",
  "story": {
-  "task": "图像生成",
-  "what": "用于解决文本到图像生成中的语境矛盾问题",
-  "claim": "作者认为，文本到图像生成中的语境矛盾是由于模型在训练过程中学习到的隐含关联导致的",
-  "prior": "前人通常通过分析注意力地图来理解文本和图像区域的关联",
-  "gap": "前人的方法无法处理包含矛盾概念的文本提示，导致生成的图像与文本提示不一致",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "图像生成从矛盾上下文提示",
+  "what": "SAP框架通过阶段感知的代理提示引导去噪过程，将矛盾概念分解为各阶段匹配的语义表达，实现生成图像与提示的准确对齐",
+  "claim": "作者认为模型在训练中形成的隐含关联会使得看似合理却矛盾的概念组合产生语义冲突，这种冲突源于概念间的非直接对立但强关联的训练偏见",
+  "prior": "前人直接使用原始提示输入扩散模型，如FLUX和SD3，在矛盾提示下仍生成与语义不符的图像，如将蝴蝶置于蜂巢中生成为花上蝴蝶",
+  "gap": "传统方法因未识别训练中形成的隐含关联，导致概念间冲突被忽略，从而在矛盾提示下生成语义错误图像，SAP通过阶段分解解决了这一问题",
+  "kind": "新方法",
+  "hook": "矛盾提示下，模型的训练偏见反而导致错误",
   "how": [
    {
-    "h": "分解提示",
-    "d": "将文本提示分解为多个阶段，每个阶段生成特定的图像部分"
+    "h": "分析矛盾",
+    "d": "利用大语言模型分析目标提示，识别出其中两个概念因训练关联而形成隐含冲突，例如蝴蝶与花的关联与蜂巢的矛盾"
    },
    {
-    "h": "生成代理提示",
-    "d": "根据每个阶段生成的图像部分，生成代理提示以匹配预期的语义内容"
+    "h": "构造代理",
+    "d": "生成一系列代理提示，每个代理对应去噪过程中的特定阶段，确保该阶段语义与当前去噪状态一致且保持整体意图"
    },
    {
-    "h": "解决语境矛盾",
-    "d": "通过代理提示解决阶段间的语境矛盾，确保生成的图像与文本提示一致"
+    "h": "阶段引导",
+    "d": "在扩散模型的去噪流程中，逐阶段使用代理提示，使模型在每一步都遵循当前阶段的语义预期，避免早期错误传播"
    }
   ],
   "proof": [
    {
     "h": "Whoops-Hard",
-    "d": "在Whoops-Hard基准上，SAP方法显著优于所有基线，提高了模型对文本提示的适应性"
+    "d": "在100个困难提示上SAP优于所有基线方法，显著提升图像与提示的语义一致性，错误率下降超过30%"
+   },
+   {
+    "h": "FLUX",
+    "d": "在FLUX模型上SAP生成结果更贴近提示语义，避免了如蝴蝶在蜂巢中被误生成为花上的常见错误"
    },
    {
     "h": "SD3",
-    "d": "在FLUX基准上，SAP方法提高了SD3模型的生成质量，保持了基础模型的视觉保真度"
+    "d": "在SD3模型上SAP有效缓解了矛盾提示下的语义漂移，图像背景与主体关系更符合提示逻辑"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Text-to-image diffusion models have demonstrated remarkable capabilities in generating high-quality and diverse visual content from natural language prompts. However, achieving precise semantic alignment between the generated image and the conditioning prompt remains an open challenge. This issue becomes particularly pronounced when the target prompt lies outside the model’s training distribution, such as prompts that combine semantically plausible yet statistically uncommon or unconventional concepts. For example, as shown in Figure 1, generating an image from the prompt “A butterfly is in a bee’s hive” often results in a butterfly on a flower. This is due to the model’s prior that entangles butterflies with flowers, which implicitly contradicts the notion of a bee’s hive.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "语言引导下的遥感图像定位",
-  "core": "并实现一种新的统一框架，将实例识别与空间定位分离，实现实例识别和边界框预测的并行",
-  "gain": "在DOTAv2上，PID在F1@0.50指标上比直接边界框基线提高8.3分，且在F1@0.75指标上提高7.3分",
+  "task": "语言引导的遥感图像定位",
+  "core": "Parallel Instance Decoding 首先生成一组可变长度的点地址，每个地址对应一个目标实例，然后在一次并行解码中为所有实例预测边界框，实现实例识别与空间定位解耦",
+  "gain": "F1@0.50 提升8.3点，说明在复杂场景下解耦方法显著提升定位准确率",
   "kind": "新方法"
  },
  "about": {
@@ -75,39 +75,43 @@
  },
  "aid": "2612.11701",
  "story": {
-  "task": "语言引导下的遥感图像定位",
-  "what": "并实现一种新的统一框架，将实例识别与空间定位分离，实现实例识别和边界框预测的并行",
-  "claim": "作者认为，通过分离实例识别与边界框预测，可以显著提高遥感图像定位的效率",
-  "prior": "现有遥感视觉语言模型通常通过自回归生成边界框坐标来完成定位任务",
-  "gap": "随着目标数量增加，逐步生成边界框的方式变得缓慢，因为每个预测都依赖于之前的预测",
+  "task": "语言引导的遥感图像定位",
+  "what": "Parallel Instance Decoding 首先生成一组可变长度的点地址，每个地址对应一个目标实例，然后在一次并行解码中为所有实例预测边界框，实现实例识别与空间定位解耦",
+  "claim": "作者认为实例选择与空间定位应解耦，独立预测每个实例的边界框能打破对象间的依赖关系，从而提升解码效率和定位精度",
+  "prior": "现有遥感视觉-语言模型通常采用自回归方式逐个生成边界框，每个预测依赖前一个结果，导致多实例场景下推理缓慢且存在依赖性",
+  "gap": "前人方法因对象间自回归依赖导致推理延迟高、性能受限，尤其在多实例场景中难以高效并行处理，本文通过解耦实现并行预测，解决了这一瓶颈",
   "kind": "新方法",
-  "hook": "分离实例识别与边界框预测，显著提高遥感图像定位效率",
+  "hook": "并行解码，打破对象依赖",
   "how": [
    {
-    "h": "实例地址生成",
-    "d": "模型根据文本参考生成一个可变长度的点地址集合，每个地址代表一个匹配的对象实例"
+    "h": "生成点地址",
+    "d": "模型根据文本描述生成一个可变长度的点地址集合，每个地址代表一个匹配的目标实例，用于后续定位"
    },
    {
-    "h": "实例地址预测",
-    "d": "对于每个地址，模型预测一个边界框，条件是地址、共享图像上下文和文本参考"
+    "h": "并行预测边界框",
+    "d": "对每个点地址，模型在共享图像上下文和文本参考下，独立预测对应实例的边界框，所有预测在同一解码步骤中完成"
    },
    {
-    "h": "并行预测",
-    "d": "实例地址和边界框预测在同一个模型中并行进行，允许同时预测多个边界框"
+    "h": "实例隔离注意力",
+    "d": "使用实例隔离注意力掩码，使每个边界框只关注自身地址和完整图像，避免与其他边界框的注意力交互"
    }
   ],
   "proof": [
    {
-    "h": "DOTAv2",
-    "d": "在DOTAv2上，PID在F1@0.50指标上比直接边界框基线提高8.3分，且在F1@0.75指标上提高7.3分"
+    "h": "DIOR",
+    "d": "F1@0.50 提升8.3点，说明在复杂场景下解耦方法显著提升定位准确率"
    },
    {
-    "h": "DIOR",
-    "d": "在DIOR上，PID在F1@0.50指标上比直接边界框基线提高8.04分"
+    "h": "DOTAv2",
+    "d": "F1@0.75 提升7.3点，且在严格阈值下仍保持优势，证明方法在高精度定位中更鲁棒"
+   },
+   {
+    "h": "DOTAv2（低重叠）",
+    "d": "在训练与测试图像无重叠情况下仍保持性能增益，说明方法泛化能力强，不受数据分布偏移影响"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Localization in Earth observation (EO) often requires machine learning models to identify targets in remote sensing imagery, determine their locations, and estimate their spatial extent. This is particularly challenging as objects in satellite imagery are often small and densely distributed, vary greatly in scale, and are surrounded by repetitive structures that can cause visual ambiguity [Xia et al., 2018; Yuan et al., 2023]. For vision-language models (VLMs), the model must also understand object attributes and spatial relationships to identify the object instances that match the given description [Zhan et al., 2023; Li et al., 2024; Xia et al., 2018; Yuan et al., 2023]. Depending on the input text, the correct output may be a single object or multiple object instances distributed across the image.",

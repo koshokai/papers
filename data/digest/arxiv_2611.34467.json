@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型攻击",
-  "core": "新的对抗性视觉补丁方法HardPatch，用于攻击大型视觉语言模型",
-  "gain": "",
+  "task": "攻击LVLM的视觉对抗补丁设计",
+  "core": "HardPatch通过仅查询模型生成视觉对抗补丁，将输入图像中的局部区域划分为均匀补丁并评估其敏感度，迭代选择最脆弱补丁进行噪声优化，最终构造出能误导LVLM的对抗图像",
+  "gain": "在相同扰动预算下，HardPatch比全局噪声攻击更高效，仅需约2倍查询步数即可达到相似效果，说明局部攻击更高效",
   "kind": "新方法"
  },
  "about": {
@@ -95,39 +95,47 @@
  },
  "aid": "2611.34467",
  "story": {
-  "task": "视觉语言模型攻击",
-  "what": "新的对抗性视觉补丁方法HardPatch，用于攻击大型视觉语言模型",
-  "claim": "作者认为对抗性补丁可以深入探究大型视觉语言模型在局部视觉区域的脆弱性",
-  "prior": "前人通常通过优化模型的梯度来生成对抗样本，这种方法在实际场景中难以扩展",
-  "gap": "前人方法依赖模型细节，无法在没有模型细节的现实场景中工作",
+  "task": "攻击LVLM的视觉对抗补丁设计",
+  "what": "HardPatch通过仅查询模型生成视觉对抗补丁，将输入图像中的局部区域划分为均匀补丁并评估其敏感度，迭代选择最脆弱补丁进行噪声优化，最终构造出能误导LVLM的对抗图像",
+  "claim": "作者认为在无模型梯度和细节的硬标签场景下，LVLM的局部视觉敏感性才是其可被攻击的核心机制，而非全局图像特征",
+  "prior": "现有攻击方法依赖模型梯度（白盒）或视觉编码器访问（灰盒），或使用代理模型（黑盒转移攻击），均需模型细节或额外信息",
+  "gap": "前人攻击方法在真实场景中不可行，因实际应用无法提供模型参数或梯度；硬标签设置下缺乏无需模型细节的实用攻击手段",
   "kind": "新方法",
-  "hook": "仅通过查询模型即可生成对抗性视觉补丁",
+  "hook": "局部敏感性决定攻击成败",
   "how": [
    {
-    "h": "分割图像",
-    "d": "将图像分割成均匀的补丁"
+    "h": "图像分块",
+    "d": "将输入图像均匀分割为多个小块，对每个补丁独立进行敏感性评估，以识别模型最易受扰动的区域"
    },
    {
-    "h": "评估敏感性",
-    "d": "对每个补丁进行遮罩，评估其对模型的敏感性"
+    "h": "敏感度排序",
+    "d": "根据各补丁的敏感性得分从高到低排序，优先选择最脆弱的补丁作为初始攻击目标"
    },
    {
-    "h": "迭代优化",
-    "d": "根据敏感性排序，迭代选择最敏感的补丁，添加噪声并优化"
+    "h": "噪声迭代优化",
+    "d": "在选定补丁上添加随机噪声并迭代优化，利用模型输出反馈估计梯度，逐步增强扰动直至满足对抗条件"
+   },
+   {
+    "h": "多补丁扰动",
+    "d": "持续对多个补丁进行扰动，直到整个图像的输出被误导，满足硬标签攻击的对抗目标"
    }
   ],
   "proof": [
    {
-    "h": "COCO",
-    "d": "在COCO数据集上，HardPatch生成的图像在对抗测试中表现良好"
+    "h": "Patch",
+    "d": "在相同扰动预算下，HardPatch比全局噪声攻击更高效，仅需约2倍查询步数即可达到相似效果，说明局部攻击更高效"
    },
    {
-    "h": "ImageNet",
-    "d": "在ImageNet数据集上，HardPatch生成的图像在对抗测试中表现良好，且具有高质量的扰动"
+    "h": "Anydoor",
+    "d": "在相同预算下，全局噪声需更多查询且性能较差，而HardPatch在图像质量与攻击成功率上均更优，表明局部策略更有效"
+   },
+   {
+    "h": "Figure 7-9",
+    "d": "不同图像的敏感区域分布差异显著，说明攻击需针对局部区域定制，而非依赖全局扰动，验证了局部敏感性的关键作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Nowadays, large vision-language models (LVLMs), at the juncture of computer vision and natural language processing, have become indispensable and marked a significant milestone in the field of artificial intelligence. By further benefiting from the strong comprehension of large language models (LLMs), recent LVLMs on top of LLMs show notable developments in numerous downstream tasks. However, most recently proposed LVLMs suffer from severe security issues, where an attacker’s well-crafted adversarial input sample can easily fool the LVLM models, posing a considerable challenge to real-world LVLM applications.",

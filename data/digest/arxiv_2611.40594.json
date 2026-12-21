@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像计数错误诊断",
-  "core": "通过五种关系分析标注、开放和提议计数之间的联系，诊断图像计数错误",
-  "gain": "在COCO-ReM Dev上，Gemma-3 q/v（种子0）标准延续的配对恢复从26提高到58，没有改变分数",
+  "task": "第三计数误接受诊断",
+  "core": "论文诊断了小参数VLM在图像计数中独立接受一个与标注和开放计数均不同的第三数量的现象，揭示了其错误接受模式",
+  "gain": "在COCO-ReM Dev上，对Gemma-3 q/v（seed 0）在20%误接受预算下校准",
   "kind": "分析研究"
  },
  "about": {
@@ -61,39 +61,43 @@
  },
  "aid": "2611.40594",
  "story": {
-  "task": "图像计数错误诊断",
-  "what": "通过五种关系分析标注、开放和提议计数之间的联系，诊断图像计数错误",
-  "claim": "作者认为，小参数视觉语言模型容易错误地接受第三数量",
-  "prior": "前人通常通过标注、开放和提议计数之间的关系来评估图像计数的准确性",
-  "gap": "前人通常忽视了第三数量的错误，而本文通过五种关系揭示了这一错误",
+  "task": "第三计数误接受诊断",
+  "what": "论文诊断了小参数VLM在图像计数中独立接受一个与标注和开放计数均不同的第三数量的现象，揭示了其错误接受模式",
+  "claim": "作者认为视觉语言模型在计数任务中可能独立接受一个与标注和自身开放计数均不一致的第三数量，这种行为并非简单计数错误，而是系统性误判的表现",
+  "prior": "前人研究关注计数错误和前提误导，但未系统分析模型在独立场景下对第三数量的接受行为，如Zhang et al. (2024) 和 Rudman et al. (2026) 所关注的计数不一致或前提敏感性",
+  "gap": "前人仅关注开放计数与标注的一致性，忽略了模型在独立提问中可能接受一个与两者均不同的第三数量，导致下游系统误判，本文因此揭示并量化了这一隐蔽的误接受模式",
   "kind": "分析研究",
-  "hook": "通过五种关系揭示了小参数视觉语言模型容易错误地接受第三数量",
+  "hook": "第三计数误接受，藏在正确答案里",
   "how": [
    {
-    "h": "关系分析",
-    "d": "通过五种关系分析标注、开放和提议计数之间的联系"
+    "h": "定义五种关系",
+    "d": "建立标注计数g、开放计数c和提议计数N之间的五种关系，包括正确一致、正确计数后误接受、接受自身错误、恢复标注、接受第三数量，以系统分类错误模式"
    },
    {
-    "h": "图像评估",
-    "d": "在六个开放权重的检查点上评估图像"
+    "h": "构建评估指标",
+    "d": "提出配对恢复率$J_{43}$，定义为模型同时接受标注计数且拒绝其自身计数错误的图像比例，用于衡量模型对错误的纠正能力"
    },
    {
-    "h": "恢复测量",
-    "d": "测量配对恢复（J_{43}）作为同时接受标注和拒绝冻结基线计数错误的图像"
+    "h": "跨模型验证",
+    "d": "在四个模型家族的六个检查点上验证TCFA现象，发现相同准确率下，不同模型的接受分布存在显著差异，表明错误模式具有模型特异性"
    }
   ],
   "proof": [
    {
     "h": "COCO-ReM Dev",
-    "d": "在COCO-ReM Dev上，Gemma-3 q/v（种子0）标准延续的配对恢复从26提高到58，没有改变分数，提高了3.62个百分点"
+    "d": "在COCO-ReM Dev上，对Gemma-3 q/v（seed 0）在20%误接受预算下校准，配对恢复率从26提升至58（共318张图像），说明校准可有效提升对错误的拒绝能力"
    },
    {
     "h": "COCO-ReM Test",
-    "d": "在COCO-ReM Test上，硬阳性延续提高了真接受、假接受和第三数量接受，每运行一次"
+    "d": "Qwen3.5的配对恢复率在默认生成下上升3.62个百分点，Gemma-3下降5.69个百分点，表明不同模型对错误的校正能力存在差异"
+   },
+   {
+    "h": "TallyQA Test",
+    "d": "Gemma-3在TallyQA测试中配对恢复率提升21.08个百分点（从25到103/370），说明校准策略可显著改善其错误恢复能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A multimedia system often receives a quantity from one component and checks it against an image in another. Caption auditing evaluates a count written in generated or editorial text. Inventory review verifies an item record against a photograph. Image retrieval applies numeric predicates such as exactly two people to otherwise relevant images. In these workflows, a false approval retains an incorrect description, record, or retrieval result. A numerical pipeline therefore needs accurate counts and reliable rejection of false premises. We focus on small-parameter, open-weight VLMs in the nominal 3B–4B class, a practical setting for local image verification (Marafioti et al., 2025).",

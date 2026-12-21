@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动物行为识别",
-  "core": "新的信息理论框架，用于在不同任务中选择是否估计姿态",
-  "gain": "在 mouse083 上，真实切皮分割提高了 +35.1 pp 的人类 GT F1",
+  "task": "动物行为感知路由",
+  "core": "Annolid通过任务自适应感知路由和置信度校准，将稀疏关键点与密集分割、像素分类等多模态信息融合，替代传统姿态估计流程",
+  "gain": "稀疏关键点在跨相机场景下出现69.7%到63.4%的坐标坍缩，且梳理行为相关性仅为r=0.30",
   "kind": "分析研究"
  },
  "about": {
@@ -45,39 +45,47 @@
  ],
  "aid": "2612.20160",
  "story": {
-  "task": "动物行为识别",
-  "what": "新的信息理论框架，用于在不同任务中选择是否估计姿态",
-  "claim": "作者认为姿态估计并非总是必要的，有时可以忽略",
-  "prior": "传统方法是标注关键点，然后训练姿态估计器，最后从坐标中推断行为",
-  "gap": "传统方法在处理稀疏关键点时会遇到瓶颈，导致跨相机崩溃、行为相关性差和植入检测失败",
+  "task": "动物行为感知路由",
+  "what": "Annolid通过任务自适应感知路由和置信度校准，将稀疏关键点与密集分割、像素分类等多模态信息融合，替代传统姿态估计流程",
+  "claim": "作者认为姿态估计并非行为分析的必要环节，稀疏坐标会引入空间与形态瓶颈，导致关键行为信号丢失",
+  "prior": "前人采用DeepLabCut、SLEAP、MARS等工具先标注关键点，训练姿态估计器，再从坐标推断行为",
+  "gap": "传统方法依赖稀疏关键点，导致跨相机坐标坍缩、梳理行为相关性不显著、植入物检测概率仅为45%而非100%，存在严重信息丢失",
   "kind": "分析研究",
-  "hook": "姿态估计并非总是必要的，有时可以忽略",
+  "hook": "稀疏坐标会丢失行为信号",
   "how": [
    {
-    "h": "路由",
-    "d": "通过双系统路由，将任务适应性感知路由与在线蒸馏相结合，使用蒙德里安校准进行误差控制"
+    "h": "感知路由",
+    "d": "根据任务类型动态选择输入模态，如行为识别优先使用密集分割，空间定位则依赖相机校准后的像素坐标"
    },
    {
-    "h": "蒸馏",
-    "d": "将召回引导的视觉语言模型标签与 +20% 的主动审查相比，击败了 100/100 的随机抽样（p_MC 170-300x 降低 100 小时成本）"
+    "h": "身份锚定",
+    "d": "在相同毛色个体间通过视觉对象分割（VOS）建立身份一致性，避免姿态跟踪中的身份切换问题"
    },
    {
-    "h": "校准",
-    "d": "使用蒙德里安校准，实现 90.6%-95.5% 的覆盖率（352 个窗口），而无需 logits，同时记录了五个负面结果"
+    "h": "离线蒸馏",
+    "d": "利用VLM生成的标注作为教师信号，对姿态模型进行无监督蒸馏，提升行为标签的准确性"
+   },
+   {
+    "h": "Mondrian校准",
+    "d": "对推理过程中的token置信度进行分布自由校准，确保预测结果的置信区间覆盖率达到90.6%至95.5%"
    }
   ],
   "proof": [
    {
-    "h": "mouse083",
-    "d": "在 mouse083 上，真实切皮分割提高了 +35.1 pp 的人类 GT F1，实现了 100.0% 的零重置身份（基于亮度的重识别：28.7%）"
+    "h": "Sturman OFT",
+    "d": "稀疏关键点在跨相机场景下出现69.7%到63.4%的坐标坍缩，且梳理行为相关性仅为r=0.30，说明姿态坐标丢失了生物信号"
    },
    {
-    "h": "Tri-Mouse",
-    "d": "在 coat-identical Tri-Mouse 上，蒙德里安校准实现了 90.6%-95.5% 的覆盖率（352 个窗口），而无需 logits，同时记录了五个负面结果"
+    "h": "coat-identical maDLC",
+    "d": "真实Cutie分割在该数据集上使F1提升35.1 pp，且实现100%零重置身份识别，证明密集分割优于稀疏坐标"
+   },
+   {
+    "h": "MARS",
+    "d": "Mondrian校准在352个窗口中实现90.6%-95.5%的覆盖度，且记录了5个负结果，说明置信度控制有效且具备可解释性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Over the past decade, markerless pose estimation reshaped the measurement of animal behavior. Toolkits such as DeepLabCut, SLEAP, MARS, and Lightning Pose, alongside multi-view 3D rigs, synthetic virtual animals, and panoptic foundation models such as SuperAnimal, made it routine to compress high-speed video into trajectories of anatomical landmarks. A rich ecosystem of downstream behavioral models—including B-SOiD, A-SOiD, VAME, DeepOF, Keypoint-MoSeq, SimBA, and natural-language kinematic interfaces such as AmadeusGPT—then cemented a two-stage orthodoxy: first click keypoints to train a pose estimator; then infer behavior from coordinates.",

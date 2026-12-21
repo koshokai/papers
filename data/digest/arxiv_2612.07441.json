@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉自我蒸馏",
-  "core": "新的策略，根据学生的回滚长度选择教师视图，以提高模型在特定问题上的性能",
-  "gain": "在8个基准平均值上 (+2.2)，比全图像训练和作物训练都高出2.2个百分点",
-  "kind": "分析研究"
+  "task": "高分辨率图像自蒸馏",
+  "core": "根据学生生成的rollout长度选择教师视图，将短rollout分配给裁剪视图教师，长rollout分配给全图视图教师，无需额外计算或标签",
+  "gain": "在HR-Bench上，长度路由在跨实例问题上比固定裁剪视图提升2.7个百分点，且在单目标问题上保持+1.9的局部增益",
+  "kind": "新方法"
  },
  "about": {
   "en": "On-policy self-distillation (OPSD) trains a vision-language model (VLM) without rewards, by letting the same model score the student’s rollouts token by token from a privileged view of the input."
@@ -56,35 +56,43 @@
  },
  "aid": "2612.07441",
  "story": {
-  "task": "视觉自我蒸馏",
-  "what": "新的策略，根据学生的回滚长度选择教师视图，以提高模型在特定问题上的性能",
-  "claim": "作者认为，回滚长度可以指示教师视图的信任范围",
-  "prior": "传统的视觉自我蒸馏方法通过降质图像来创建学生与教师之间的差距",
-  "gap": "传统的视觉自我蒸馏方法忽略了高分辨率图像中可能需要的空间上下文",
-  "kind": "分析研究",
-  "hook": "根据回滚长度选择作物视图，提高高分辨率图像的性能",
+  "task": "高分辨率图像自蒸馏",
+  "what": "根据学生生成的rollout长度选择教师视图，将短rollout分配给裁剪视图教师，长rollout分配给全图视图教师，无需额外计算或标签",
+  "claim": "作者认为裁剪视图虽能去除干扰，却可能丢失关键空间上下文，而rollout长度可作为判断是否需要裁剪的可靠代理",
+  "prior": "S2VOPD方法使用固定裁剪视图，将学生生成的8个回答在降质图像上进行rollout，由EMA教师在原始高清图像上评分，同时提供一个包含目标框的裁剪视图进行评分",
+  "gap": "固定裁剪视图在单目标问题上提升准确率，但在跨实例问题中反而降低性能，因为裁剪破坏了目标与场景的相对关系，而rollout长度能反映是否依赖场景上下文",
+  "kind": "新方法",
+  "hook": "rollout长度决定是否裁剪",
   "how": [
    {
-    "h": "长度路由",
-    "d": "根据学生的回滚长度，将35%的提示分配给作物教师，其余分配给全图像教师，无需额外的前向传递或标签"
+    "h": "计算rollout长度",
+    "d": "对每个prompt的n=8个rollout，统计其生成过程中token序列的平均长度，作为判断是否需要裁剪的依据"
    },
    {
-    "h": "选择视图",
-    "d": "将35%的最短回滚长度的提示分配给作物教师，其余分配给全图像教师"
+    "h": "路由教师视图",
+    "d": "将平均rollout长度最短的35%的prompt分配给裁剪视图教师，其余分配给全图视图教师，实现动态视图选择"
+   },
+   {
+    "h": "教师评分",
+    "d": "裁剪视图教师仅对裁剪区域评分，全图视图教师对完整图像评分，学生通过最小化与教师的Jensen–Shannon散度进行训练"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-2B",
-    "d": "在8个基准平均值上 (+2.2)，比全图像训练和作物训练都高出2.2个百分点"
+    "h": "HR-Bench",
+    "d": "在HR-Bench上，长度路由在跨实例问题上比固定裁剪视图提升2.7个百分点，且在单目标问题上保持+1.9的局部增益"
    },
    {
-    "h": "S2VOPD",
-    "d": "在8个基准平均值上 (+1.5)，比全图像训练高出1.5个百分点"
+    "h": "V*",
+    "d": "在V*基准上，长度路由比固定裁剪视图提升6.3个百分点，表明其在需要全局上下文的复杂问题上更有效"
+   },
+   {
+    "h": "ZoomBench",
+    "d": "在ZoomBench上，长度路由比固定裁剪视图提升3.6个百分点，说明其在空间关系推理任务中表现更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) still struggle with high-resolution images, where an answer can hinge on the fine details of a small object or on its spatial relation to the rest of the scene (Wu and Xie 2024; Wang et al. 2025b; Zhang et al. 2025). One reward-free way to train VLMs on such questions is on-policy self-distillation (OPSD). The student writes a response, and the same model, given a privileged view of the input, scores each of its tokens as the teacher (Agarwal et al. 2024; Zhao et al. 2026; Vapnik and Vashist 2009)."

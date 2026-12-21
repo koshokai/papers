@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "关键信息提取",
-  "core": "非自回归的提取器，用于从文档中提取结构化数据",
-  "gain": "比Nemotron 8B准确3.3分，平均速度快3.5倍（最高5.6倍）",
-  "kind": "分析研究"
+  "core": "该方法基于JSON schema结构，预先写入键和嵌套结构，通过并行预测所有值，在固定次数的传递中完成解码，将值的长度预测问题转化为独立的CTC解码块",
+  "gain": "在VAREX上比扩散模型Nemotron 8B平均准确率高3.3点，解码速度提升3.5倍（最高达5.6倍）",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-language models (VLMs) extract structured data from documents by generating the requested JSON one token at a time, so their sequential steps grow with the length of the answer."
@@ -66,42 +66,42 @@
  "aid": "2611.29460",
  "story": {
   "task": "关键信息提取",
-  "what": "非自回归的提取器，用于从文档中提取结构化数据",
-  "claim": "作者认为非自回归方法能更高效地处理关键信息提取任务",
-  "prior": "传统方法使用自回归解码器逐词生成JSON结构，导致解码步骤随答案长度增长",
-  "gap": "传统方法需要逐词解码，导致解码步骤随文档长度增长，而新方法只需固定数量的解码步骤",
-  "kind": "分析研究",
-  "hook": "一次性解码所有值，比传统方法快得多且准确",
+  "what": "该方法基于JSON schema结构，预先写入键和嵌套结构，通过并行预测所有值，在固定次数的传递中完成解码，将值的长度预测问题转化为独立的CTC解码块",
+  "claim": "作者认为KIE任务中结构已由schema预先确定，无需在解码过程中重建，真正需要预测的是值本身",
+  "prior": "前人使用自回归解码器逐个生成JSON token，包括键、括号和引号等结构信息，导致解码步数随输出长度增长",
+  "gap": "自回归方法因需重建结构而解码步数随答案长度线性增长，无法适应结构固定但值长度可变的KIE任务，造成效率低下",
+  "kind": "新方法",
+  "hook": "结构已知，只预测值",
   "how": [
    {
-    "h": "结构生成",
-    "d": "从文档结构中生成结构，不生成多余的键、花括号和引号"
+    "h": "结构预设",
+    "d": "根据已知JSON schema直接写入键名、嵌套层级和列表结构，不生成结构token，仅预测值内容"
    },
    {
-    "h": "列表大小",
-    "d": "通过计数步骤为列表分配大小，而非自回归解码器"
+    "h": "列表计数",
+    "d": "对每个列表类型进行一次遍历，统计其长度，为后续值预测分配固定数量的槽位"
    },
    {
-    "h": "并行解码",
-    "d": "并行预测所有值，固定数量的解码步骤，不随文档长度增长"
+    "h": "值并行解码",
+    "d": "每个值独立在一个CTC解码块中，以固定槽位预测其内容，长度无需提前预测，未闭合的值获得更大token预算"
    }
   ],
   "proof": [
    {
     "h": "VAREX",
-    "d": "比Nemotron 8B准确3.3分，平均速度快3.5倍（最高5.6倍）"
+    "d": "在VAREX上比扩散模型Nemotron 8B平均准确率高3.3点，解码速度提升3.5倍（最高达5.6倍）"
    },
    {
     "h": "CORD",
-    "d": "比自回归解码慢0.4分，平均速度快8.3倍（最高10.4倍）"
+    "d": "在CORD上比Nemotron 8B准确率更高，解码速度提升3.5倍（最高达5.6倍），且比其他方法更准确"
    },
    {
     "h": "FUNSD",
-    "d": "比自回归解码慢3.3倍，平均速度快3.2倍，准确度高3.0倍"
+    "d": "在FUNSD上比Nemotron 8B准确率更高，解码速度提升3.5倍（最高达5.6倍），且比平行键自回归方法更快更准"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Turning a document image into structured data is one of the most common uses of vision-language models (VLMs). Given an invoice, a form, or a receipt and a JSON schema describing the fields of interest, the model must return the filled JSON: names, dates, amounts, addresses, and the rows of every repeated table. This task, key information extraction (KIE), is where VLMs now outperform pipelines built on separate OCR and layout models. Yet the way VLMs produce the answer is ill-matched to the task. An autoregressive (AR) decoder writes the JSON one token at a time, including every key, brace, and quote that the schema had already determined. Its latency therefore grows with the size of the output, and a dense form with dozens of fields costs dozens of times more decoding steps than a single answer."

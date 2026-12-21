@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉理解",
-  "core": "CoPRS将语言推理与分割连接起来，通过一个可学习的集中查询生成一个作为热图的定位先验，从该热图中解码出精确的分割掩码",
-  "gain": "在所有RefCOCO、RefCOCO+和RefCOCOg分割中，CoPRS-7B表现最佳，优于最新推理方法",
+  "task": "reasoning",
+  "core": "CoPRS 通过多模态思维链生成可微分的热图位置先验，将语言推理过程转化为密集的视觉位置表示，从而实现推理与分割的直接连接",
+  "gain": "在 RefCOCO 系列各子集上，CoPRS-7B 在所有分割指标上达到或超越现有最优方法",
   "kind": "新方法"
  },
  "about": {
@@ -70,39 +70,43 @@
  },
  "aid": "2510.11173",
  "story": {
-  "task": "视觉理解",
-  "what": "CoPRS将语言推理与分割连接起来，通过一个可学习的集中查询生成一个作为热图的定位先验，从该热图中解码出精确的分割掩码",
-  "claim": "作者认为语言推理与分割之间的直接连接可以提高解释性和分割精度",
-  "prior": "现有工作要么直接从语言模型中解码隐藏特征到掩码解码器，要么表示文本中的位置",
-  "gap": "前人方法缺乏解释性和精细的视觉语义，且对格式错误和超出图像坐标等问题脆弱",
+  "task": "reasoning",
+  "what": "CoPRS 通过多模态思维链生成可微分的热图位置先验，将语言推理过程转化为密集的视觉位置表示，从而实现推理与分割的直接连接",
+  "claim": "作者认为真正的瓶颈在于语言推理与空间感知之间的不可解释和不连续接口，而非模型容量或训练策略",
+  "prior": "现有方法要么直接解码语言模型隐特征，缺乏可解释性；要么仅提取文本中的离散坐标，难以表达细粒度视觉语义",
+  "gap": "前人方法要么隐藏中间决策，要么依赖脆弱的文本坐标，无法在复杂指令下保持语义一致性与空间精度，CoPRS 通过热图实现了可解释且连续的定位表示",
   "kind": "新方法",
-  "hook": "通过热图连接语言推理与分割",
+  "hook": "思维链驱动热图，推理即位置",
   "how": [
    {
-    "h": "初始化",
-    "d": "通过MCoT初始化推理过程"
+    "h": "生成思维链",
+    "d": "模型基于图像与指令生成多模态思维链，明确展示推理路径，为后续位置建模提供结构化引导"
    },
    {
-    "h": "生成热图",
-    "d": "通过可学习的集中查询生成定位先验热图"
+    "h": "构建位置先验",
+    "d": "引入可学习的集中化查询 token，融合图像与文本推理特征，生成一个表示目标区域的密集热图作为位置先验"
    },
    {
     "h": "解码掩码",
-    "d": "通过轻量级解码器解码热图生成精确掩码"
+    "d": "热图作为位置先验输入轻量级解码器，直接生成高精度的像素级分割掩码，实现推理到分割的端到端映射"
    }
   ],
   "proof": [
    {
     "h": "RefCOCO",
-    "d": "在所有RefCOCO、RefCOCO+和RefCOCOg分割中，CoPRS-7B表现最佳，优于最新推理方法"
+    "d": "在 RefCOCO 系列各子集上，CoPRS-7B 在所有分割指标上达到或超越现有最优方法，其中在 6/8 分割任务中优于 RAS-13B"
    },
    {
-    "h": "Seg-R1和Seg-Zero",
-    "d": "与通过GRPO训练的掩码分割方法相比，CoPRS在两个模型规模上都实现了显著改进"
+    "h": "RefCOCOg",
+    "d": "在 RefCOCOg 上，CoPRS-3B 显著超越 Seg-R1 和 Seg-Zero 的 7B 版本，表明推理路径对分割性能有正向驱动作用"
+   },
+   {
+    "h": "热图-掩码相关性",
+    "d": "实验显示思维链轨迹、生成热图与最终掩码之间存在强正相关，说明推理过程与空间输出高度对齐"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual perception is increasingly expected to not only assign labels to pixels but also follow natural-language instructions with compositional constraints, such as “Segment the UAV that is trailing the quadcopter and partially occluded by trees.” This demand advances the long arc of visual understanding, starting from semantic segmentation (category labels), to instance segmentation (object masks), and further to open-vocabulary segmentation (open-set text categories), and most recently, toward reasoning segmentation (free-form instructions) Lai et al. (2024). Meeting this goal requires coupling language reasoning with spatial grounding by converting textual instructions into perceptual decisions.",

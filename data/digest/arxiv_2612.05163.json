@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问题执行",
-  "core": "EviPilot通过统一的代码框架连接视觉推理和环境交互，学习如何获取和使用视觉证据",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视觉指令到执行的证据驱动代理学习",
+  "core": "EviPilot 通过统一的代码基座框架，连接视觉推理与环境交互，能够编排工具、计算中间结果并根据执行反馈动态修订决策",
+  "gain": "在12个视觉任务中，EviPilot平均得分最高，且在多数任务上优于基础VLM和Direct GRPO",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce EviPilot, a VLM trained through a unified code-based harness that connects visual reasoning and environment interaction."
@@ -62,39 +62,47 @@
  "limits": [],
  "aid": "2612.05163",
  "story": {
-  "task": "视觉问题执行",
-  "what": "EviPilot通过统一的代码框架连接视觉推理和环境交互，学习如何获取和使用视觉证据",
-  "claim": "作者认为通过视觉证据学习可以有效提升具身智能体的执行能力",
-  "prior": "前人通常通过工具来获取和处理视觉证据，但没有解决如何选择证据、如何组合工具输出以及如何利用执行反馈的问题",
-  "gap": "前人的方法缺乏一个统一的框架来连接视觉推理和环境交互，导致无法有效使用视觉证据",
-  "kind": "分析研究",
-  "hook": "通过统一框架学习视觉证据使用能力，提升具身智能体的执行能力",
+  "task": "视觉指令到执行的证据驱动代理学习",
+  "what": "EviPilot 通过统一的代码基座框架，连接视觉推理与环境交互，能够编排工具、计算中间结果并根据执行反馈动态修订决策",
+  "claim": "作者认为有效证据使用的关键不在于工具的可用性，而在于模型能否自主判断何时获取证据、如何组合工具输出并依据反馈进行修正",
+  "prior": "前人通过工具增强视觉语言模型，利用机器人API或环境驱动的强化学习进行主动感知和操作，但缺乏统一接口和反馈驱动的决策机制",
+  "gap": "前人方法在工具调用与执行反馈之间缺乏连贯的决策流程，无法形成可复用、可修订的证据使用策略，导致实际环境适应能力受限",
+  "kind": "新方法",
+  "hook": "证据使用不是工具多，而是会判断",
   "how": [
    {
-    "h": "初始化",
-    "d": "通过冷启动监督微调和基于结果驱动的强化学习训练模型"
+    "h": "初始化工具调用",
+    "d": "模型在固定视觉输入下，基于指令判断需要哪些感知工具（如定位、分割）来获取对象位置或空间关系"
    },
    {
-    "h": "交互",
-    "d": "模型执行代码，检查反馈，根据反馈调整计算"
+    "h": "执行代码操作",
+    "d": "模型通过持久化的Python工作区执行代码，调用工具获取视觉证据，如物体掩码或空间距离，并将结果存储为中间变量"
    },
    {
-    "h": "复用",
-    "d": "持久的代码工作区支持工具组合和中间结果复用"
+    "h": "反馈驱动修订",
+    "d": "模型根据执行后的环境反馈重新评估任务状态，若证据不足则触发新的工具调用或重新计算，形成闭环推理过程"
+   },
+   {
+    "h": "结果复用与组合",
+    "d": "模型在后续推理中复用已计算的中间结果，避免重复操作，提升推理效率和决策一致性"
    }
   ],
   "proof": [
    {
     "h": "VIGIL",
-    "d": "在VIGIL基准上训练后，EviPilot的性能显著提高，W和B指标优于基线模型"
+    "d": "在VIGIL基准上，EviPilot的VIGIL Score优于基线模型，世界完成率（W）和基准成功率（B）均显著提升，说明其在真实环境中的执行能力更强"
    },
    {
-    "h": "闭合环路评估",
-    "d": "在闭合环路评估中，EviPilot的表现优于基线模型，平均得分最高"
+    "h": "EmbodiedBench",
+    "d": "在EmbodiedBench上，EviPilot在多个任务中取得领先，表明其在动态场景下的证据获取与决策能力更稳定"
+   },
+   {
+    "h": "12视觉基准",
+    "d": "在12个视觉任务中，EviPilot平均得分最高，且在多数任务上优于基础VLM和Direct GRPO，验证了其推理与执行的协同性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reliable embodied agents must ground their decisions in the scenes they observe. Given the instruction “move the white container closest to the blue bowl to a clear area of the tabletop,” the agent must identify candidate objects, compare the spatial relationships, and determine a suitable placement location, as illustrated in Figure 1. As actions change the scene or viewpoint during execution, it must reassess the judgments using new observations. These decisions can benefit from explicit visual evidence, including object locations, segmentation masks, reconstructed geometry, and computed spatial relationships.",

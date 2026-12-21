@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像中缺失部分识别",
-  "core": "SketchSmith模型能够识别图像中缺失的部分，并给出准确的边界",
-  "gain": "SketchSmith在ControlSketch-Part上达到52.8 IoU，比最强训练模型高出2.4点",
-  "kind": "分析研究"
+  "task": "隐含部分分割",
+  "core": "SketchSmith 能判断命名部件是完整绘制、部分绘制还是缺失，并在无笔迹的情况下进行分割，将部分的完整范围与已有笔画分离",
+  "gain": "SketchSmith 在该数据集上达到 44.1 的平均 IoU，优于最强训练模型 4.8 个点",
+  "kind": "新方法"
  },
  "about": {
   "en": "A drawing with a part left out, such as a cup without its handle, has been an intelligence-test item for a century, because the answer is not on the page and finding it takes knowing what a cup looks like."
@@ -66,39 +66,47 @@
  },
  "aid": "2612.18510",
  "story": {
-  "task": "图像中缺失部分识别",
-  "what": "SketchSmith模型能够识别图像中缺失的部分，并给出准确的边界",
-  "claim": "作者认为模型需要具备识别图像中缺失部分的能力",
-  "prior": "当前模型只能识别图像中已绘制的部分，无法识别缺失部分",
-  "gap": "前人模型无法识别图像中缺失的部分，SketchSmith解决了这一问题",
-  "kind": "分析研究",
-  "hook": "模型能识别图像中缺失的部分",
+  "task": "隐含部分分割",
+  "what": "SketchSmith 能判断命名部件是完整绘制、部分绘制还是缺失，并在无笔迹的情况下进行分割，将部分的完整范围与已有笔画分离",
+  "claim": "作者认为当前模型无法感知缺失，其根本瓶颈是缺乏对‘缺席’的空间理解，而非视觉结构识别能力",
+  "prior": "现有模型如 LISA-13B、GSVA、Sa2VA 在面对缺失部件时仅识别已绘制部分，无法判断缺失，且在缺失部分的 IoU 上不超过 10.2，低于忽略指令的基线",
+  "gap": "前人模型只看到画出的部分，无法识别缺失部分，且错误多源于位置判断而非形状错误，说明模型缺乏对‘应有结构’的空间感知",
+  "kind": "新方法",
+  "hook": "看见缺失，而非仅看见画出",
   "how": [
    {
-    "h": "确定部分绘制程度",
-    "d": "通过预测部分掩码和绘制掩码来确定部分绘制程度"
+    "h": "段-定语解码",
+    "d": "先输出分割标记 [SEG]，再判断部件是否存在，避免模型在判断存在性时依赖错误的标签信息"
    },
    {
-    "h": "分割完整部分",
-    "d": "同时分割完整部分和已绘制部分"
+    "h": "范围-笔迹孪生解码",
+    "d": "从共享的 [SEG] 查询中同时预测部件完整范围掩码 hatM_a 和已绘制笔迹掩码 hatM_v"
    },
    {
-    "h": "定位缺失部分",
-    "d": "使用定位图提示两个解码器"
+    "h": "缺席率调节器",
+    "d": "根据部件缺失程度调整部分掩码解码器的查询，使模型对缺失部分的预测更准确"
+   },
+   {
+    "h": "位置图",
+    "d": "为每个图像区域评分查询部件的可能位置，生成空间分布图，用于引导两个解码器的预测"
    }
   ],
   "proof": [
    {
     "h": "ControlSketch-Part",
-    "d": "SketchSmith在ControlSketch-Part上达到52.8 IoU，比最强训练模型高出2.4点"
+    "d": "SketchSmith 在该数据集上达到 44.1 的平均 IoU，优于最强训练模型 4.8 个点，且在所有查询中正确识别缺失部件的比例达 70.0%"
    },
    {
-    "h": "QuickDraw",
-    "d": "SketchSmith在QuickDraw上达到44.1 IoU，比最强训练模型高出4.8点"
+    "h": "ControlSketch-Part",
+    "d": "在增加模型规模从 7B 到 13B 后，LISA 和 GSVA 最多提升 2.3 IoU，而 SketchSmith 提升显著，说明其方法超越参数规模限制"
+   },
+   {
+    "h": "Largest-Gap 基线",
+    "d": "所有零样本模型均低于该基线，而 SketchSmith 能正确指出缺失部分，说明其具备对‘应有结构’的感知能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Show a six-year-old a drawing of a cup without its handle and ask what is missing, and they answer at once. Pictures with a part left out have been an intelligence-test item for a century, placed at age six by Terman, because the answer is not on the page. Nothing in the drawing marks the absence, so the child must know what a cup looks like and compare the drawing against it. We ask the same of large vision-language models (LVLMs). Can they tell what should be there from what is drawn?",

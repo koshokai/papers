@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉导航",
-  "core": "JevNavAgent，一种用于高分辨率病理图像的单步视觉导航代理",
-  "gain": "在Clean Visual WSI-VQA上，JevNavAgent达到51.57%的总体准确率和51.39%的焦点准确",
-  "kind": "分析研究"
+  "core": "JevNavAgent在单次前向传递中预测决策空间分布，通过确定性代码执行导航，将多步推理过程转化为无生成token的实时决策",
+  "gain": "整体准确率达51.57%，终端步准确率50.43%，在微聚焦查询上达到51.39%，优于4B-11B开源模型",
+  "kind": "新方法"
  },
  "about": {
   "en": "On this principle, we build JevNavAgent, a 2B-parameter agent combining factorized stopping, spatial-candidate, and contextual-bilinear answer heads with overview modality dropout."
@@ -87,38 +87,42 @@
  "aid": "2611.28766",
  "story": {
   "task": "视觉导航",
-  "what": "JevNavAgent，一种用于高分辨率病理图像的单步视觉导航代理",
-  "claim": "作者认为JevNavAgent能够高效地进行多步骤视觉导航，优于现有方法",
-  "prior": "现有方法依赖于预训练模型和离线提取特征，缺乏交互式推理",
-  "gap": "传统方法在处理高分辨率病理图像时存在瓶颈，如动作解码延迟和训练集中的样本选择偏差",
-  "kind": "分析研究",
-  "hook": "JevNavAgent以单步预测和解码的方式实现高效导航",
+  "what": "JevNavAgent在单次前向传递中预测决策空间分布，通过确定性代码执行导航，将多步推理过程转化为无生成token的实时决策",
+  "claim": "作者认为病理图像解读的瓶颈在于正负判断的不对称性，负例需排除所有可疑区域，而正例仅需一个确认样本，这种结构性差异导致传统方法产生短路和漏检",
+  "prior": "前人使用零样本VLM或监督微调（SFT）进行视觉导航，依赖自回归动作解码，存在高延迟且无法有效处理负例排除问题",
+  "gap": "传统方法因正负判断的结构性不对称，导致负例判断中出现thumbnail和运动短路，无法真正实现对病变的精准停止与识别",
+  "kind": "新方法",
+  "hook": "正负判断不对称，才是导航失败根源",
   "how": [
    {
-    "h": "预测分布",
-    "d": "模型预测决策空间的分布，一步完成决策过程"
+    "h": "单前向决策",
+    "d": "模型在一次前向传播中输出停止、候选区域和答案分布，不生成任何token，决策由确定性代码执行，实现低延迟导航"
    },
    {
-    "h": "执行导航",
-    "d": "确定性代码执行导航动作"
+    "h": "因子化停止",
+    "d": "将停止决策分解为独立的正负判断模块，正例仅需一个确认，负例需覆盖所有可疑区域，匹配临床判断的不对称性"
    },
    {
-    "h": "优化轨迹",
-    "d": "使用解码自由的滚动策略优化轨迹"
+    "h": "空间候选生成",
+    "d": "基于图像金字塔结构，从不同分辨率区域生成候选位置，结合上下文信息筛选高概率病变区域"
+   },
+   {
+    "h": "上下文双线性头",
+    "d": "使用上下文双线性注意力头融合多尺度特征，增强对细胞级细节的感知能力，提升微小病变的检测精度"
    }
   ],
   "proof": [
    {
     "h": "Clean Visual WSI-VQA",
-    "d": "在Clean Visual WSI-VQA上，JevNavAgent达到51.57%的总体准确率和51.39%的焦点准确率"
+    "d": "整体准确率达51.57%，终端步准确率50.43%，在微聚焦查询上达到51.39%，优于4B-11B开源模型，且比前沿API快12倍"
    },
    {
-    "h": "CAMELYON16",
-    "d": "在CAMELYON16上，Traj-GRPO达到22.45%的定位准确率，93.75%的特异性，69.77%的滑动准确率，优于Stage-1 SFT，同时在零样本预算扩展上表现良好"
+    "h": "CAMELYON16 Official Test",
+    "d": "定位准确率达22.45%，11/12肿瘤被正确停止，特异性达93.75%，滑片准确率69.77%，优于阶段一SFT在相同停止规则下表现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Whole-slide images (WSIs) in digital pathology routinely exceed 100,000×100,000 pixels at 40×magnification ( 0.25,mum/pixel). A single resized whole-slide overview thumbnail (or an initial 512×512 crop at DS=64) preserves tissue layout but obliterates cellular pleomorphism, mitotic figures, and sub-millimeter lymph node micrometastases. Conversely, tiling a slide into tens of thousands of high-magnification patches for multiple instance learning (MIL) or whole-slide foundation encoders requires costly offline feature extraction that is agnostic to the clinical query, leaving no room for interactive, query-conditioned cross-scale inspection.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉代理",
-  "core": "ViRA:通过跨输入相对策略优化训练视觉代理",
-  "gain": "ViRA-9B和ViRA-27B在最大分辨率下达到63.3%的准确率，优于GRPO的59.3%",
+  "task": "视觉代理在超高清图像中的推理",
+  "core": "ViRA通过构建对比图像集，训练视觉代理在局部区域进行精准定位与推理，将仅靠常识回答的问题转变为必须阅读证据才能正确作答",
+  "gain": "在最大分辨率下达到63.3%的集准确率，优于GRPO的59.3%，说明模型在需要证据阅读的场景中更可靠",
   "kind": "新方法"
  },
  "about": {
@@ -71,39 +71,43 @@
  },
  "aid": "2611.21605",
  "story": {
-  "task": "视觉代理",
-  "what": "ViRA:通过跨输入相对策略优化训练视觉代理",
-  "claim": "作者认为视觉代理能通过阅读证据来回答问题",
-  "prior": "现有方法通常通过固定搜索或学习定位来回答问题，而不阅读证据",
-  "gap": "现有方法无法区分阅读证据和依赖常识的解答",
+  "task": "视觉代理在超高清图像中的推理",
+  "what": "ViRA通过构建对比图像集，训练视觉代理在局部区域进行精准定位与推理，将仅靠常识回答的问题转变为必须阅读证据才能正确作答",
+  "claim": "作者认为，仅靠常识回答问题无法体现真正的视觉理解，真正的推理能力应建立在对图像局部证据的直接读取之上",
+  "prior": "现有方法依赖强化学习在最终答案上奖励，但常识答案与证据答案获得相同奖励，导致模型无法区分真实理解与猜测",
+  "gap": "前人方法因奖励机制无法区分常识推理与证据阅读，导致模型在无证据情况下仍可给出正确答案，从而忽视了对图像细节的真正理解",
   "kind": "新方法",
-  "hook": "通过对比集训练，视觉代理能区分阅读证据和依赖常识",
+  "hook": "常识答案不等于理解",
   "how": [
    {
-    "h": "对比集",
-    "d": "构建对比集，每个对比集包含几个版本的图像，每个版本仅在小区域有细微差异，且答案不同"
+    "h": "构建对比集",
+    "d": "通过修改图像中一个微小区域（如物体类型）生成多个版本，确保仅当模型读取该区域才能得到正确答案，形成对比图像集"
    },
    {
-    "h": "相对策略优化",
-    "d": "使用相对策略优化方法，奖励完成整个对比集"
+    "h": "设计相对策略优化",
+    "d": "采用CrossRPO方法，训练模型在完整对比集上获得奖励，只有当模型正确识别所有版本的差异时才被奖励，从而避免常识推理"
    },
    {
-    "h": "训练与评估",
-    "d": "在ViRA-Train上训练，在ViRA-Bench上评估"
+    "h": "训练视觉代理",
+    "d": "在ViRA-Train数据集上，仅使用约3500个样本训练ViRA-9B和ViRA-27B两个视觉代理模型，使用CrossRPO进行端到端优化"
    }
   ],
   "proof": [
    {
     "h": "ViRA-Bench",
-    "d": "ViRA-9B和ViRA-27B在最大分辨率下达到63.3%的准确率，优于GRPO的59.3%"
+    "d": "在最大分辨率下达到63.3%的集准确率，优于GRPO的59.3%，说明模型在需要证据阅读的场景中更可靠"
+   },
+   {
+    "h": "ViRA-Train",
+    "d": "ViRA-9B在所有基准上成为同规模开放模型中最准确的，表明其在真实场景中具备更强的推理能力"
    },
    {
     "h": "ViRA-Bench-Real",
-    "d": "ViRA-9B在所有基准上是最准确的模型，ViRA-27B在大多数基准上优于Claude Haiku 5.5和GPT-6-Luna"
+    "d": "使用真实变化图像构建的基准中，模型表现稳定，排除了图像编辑痕迹干扰，验证了其对真实视觉细节的敏感性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Photos from modern cameras have tens of megapixels (MP), but the detail that answers a question about them is often only a few dozen pixels wide, such as what a pedestrian down the street is holding. Such photos exceed the input size of vision-language models. For example, Qwen3.5 turns each patch of 32×32 pixels into one token, so a 45 MP photo would require about 44,000 tokens. Models therefore cap the input size, even with high-resolution encoders, and shrink larger photos to fit. The detail shrinks with the photo and often becomes unreadable. At the 3.8 MP limit of Claude Haiku 5.5, a detail 50 pixels wide in a 45 MP photo becomes about 15 pixels wide. To recover such details, visual agents view the whole photo at low resolution and zoom into the regions they need. Some follow a fixed search procedure, and others learn where to zoom.",

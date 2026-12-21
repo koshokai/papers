@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作",
-  "core": "SmolVLA 是一个 450M 参数的预训练模型，用于解决 PushT 任务",
-  "gain": "SmolVLA 在 10k 步时成功率为 26-31%，而扩散策略仍接近 0%",
+  "task": "机器人推块任务",
+  "core": "SmolVLA在PushT任务中以450M参数的小规模预训练模型，在少量演示下快速学习，其冻结视觉编码器版本在低分辨率输入下表现更优，且比从头训练的Diffusion Policy在特定配置下更鲁棒",
+  "gain": "在96×96分辨率下，冻结编码器SmolVLA成功率达89%，比全分辨率74%提升15个百分点，p<0.001",
   "kind": "分析研究"
  },
  "about": {
@@ -77,35 +77,47 @@
  },
  "aid": "2612.05650",
  "story": {
-  "task": "视觉语言动作",
-  "what": "SmolVLA 是一个 450M 参数的预训练模型，用于解决 PushT 任务",
-  "claim": "作者认为 SmolVLA 在小数据集上表现优于从头开始训练的扩散策略",
-  "prior": "扩散策略从头开始训练，使用 100 个评估回合",
-  "gap": "SmolVLA 在小数据集上表现优于扩散策略，但扩散策略在小计算资源下表现更好",
+  "task": "机器人推块任务",
+  "what": "SmolVLA在PushT任务中以450M参数的小规模预训练模型，在少量演示下快速学习，其冻结视觉编码器版本在低分辨率输入下表现更优，且比从头训练的Diffusion Policy在特定配置下更鲁棒",
+  "claim": "作者认为，视觉编码器是否冻结取决于任务输入的细节特性，而非模型规模或训练方式，细粒度像素信息对冻结编码器的性能有显著影响",
+  "prior": "前人通常使用从头训练的Diffusion Policy在机器人任务中构建专用策略，或使用大型预训练VLA模型在多任务上进行微调",
+  "gap": "前人忽视了在单任务、小数据、消费级GPU场景下，冻结视觉编码器的VLA模型可能因输入细节敏感性而失效，且未系统分析输入分辨率与编码器冻结之间的关系",
   "kind": "分析研究",
-  "hook": "SmolVLA 在小数据集上优于扩散策略",
+  "hook": "冻结编码器在低分辨率下反而更强",
   "how": [
    {
-    "h": "初始化",
-    "d": "SmolVLA 从 450M 参数开始训练，而扩散策略从头开始训练"
+    "h": "加载预训练VLA",
+    "d": "使用SmolVLA（450M参数）作为基础模型，其视觉编码器初始冻结，仅通过少量演示数据进行微调"
    },
    {
-    "h": "训练",
-    "d": "SmolVLA 保持视觉编码器冻结，扩散策略训练整个模型"
+    "h": "训练配置对比",
+    "d": "在相同训练步数下，对比SmolVLA冻结与解冻视觉编码器版本，以及Diffusion Policy从头训练的性能差异"
    },
    {
-    "h": "评估",
-    "d": "评估时，SmolVLA 使用冻结的视觉编码器，而扩散策略使用 10 步 DDIM 采样器"
+    "h": "输入分辨率调整",
+    "d": "在PushT任务中，将输入图像分辨率从512×512降至96×96，观察冻结编码器在低分辨率下的成功率变化"
+   },
+   {
+    "h": "添加输入模糊",
+    "d": "在训练和测试阶段对输入图像进行模糊处理，验证是否能提升冻结编码器在细粒度细节缺失情况下的表现"
    }
   ],
   "proof": [
    {
     "h": "PushT",
-    "d": "SmolVLA 在 10k 步时成功率为 26-31%，而扩散策略仍接近 0%"
+    "d": "在96×96分辨率下，冻结编码器SmolVLA成功率达89%，比全分辨率74%提升15个百分点，p<0.001，说明细粒度细节对性能有显著负面影响"
+   },
+   {
+    "h": "PushT",
+    "d": "在低分辨率输入下，冻结编码器在训练中加入模糊后成功率从74%提升至89%，表明模型对像素细节的敏感性可被缓解"
+   },
+   {
+    "h": "PushT",
+    "d": "在等训练步数下，SmolVLA冻结版本成功率达42%，远高于Diffusion Policy的10%，说明小模型在数据少时具有更强学习效率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models promise general-purpose robot policies: a vision-language model pretrained on web-scale data is extended to output actions and fine-tuned on robot demonstrations. Most results are reported for large models on large GPUs and on multi-task benchmarks. Many practitioners, however, have a different problem: one task, a few hundred demonstrations and a single consumer GPU. Small VLAs such as SmolVLA, with 450M parameters, are designed for exactly this setting. Do they pay off there, compared with a specialist policy trained from scratch?"

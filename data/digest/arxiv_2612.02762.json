@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "GUI代理的长历史推理",
-  "core": "SparseGUI通过学习查询感知的稀疏注意力框架，加速了长历史的GUI代理推理，同时保留了完整的截图历史",
-  "gain": "在长历史基准上，SparseGUI在严格准确性上达到48.9%，与完整历史的密集注意力匹配，而短历史为9.8%",
-  "kind": "分析研究"
+  "task": "长时GUI推理",
+  "core": "SparseGUI通过学习查询感知的索引器，为每个解码查询动态选择历史截图中的上下文token，实现高效注意力计算，同时保留全分辨率截图历史",
+  "gain": "在包含264个远距离依赖动作的基准上，SparseGUI达到48.9%的严格准确率，与全历史密集注意力相当",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce SparseGUI, a learned query-aware sparse attention framework that accelerates GUI agents while retaining the full screenshot history at its original resolution."
@@ -79,39 +79,43 @@
  },
  "aid": "2612.02762",
  "story": {
-  "task": "GUI代理的长历史推理",
-  "what": "SparseGUI通过学习查询感知的稀疏注意力框架，加速了长历史的GUI代理推理，同时保留了完整的截图历史",
-  "claim": "作者认为SparseGUI加速了长历史的GUI代理推理，同时保留了完整的截图历史",
-  "prior": "前人通常通过保留完整的截图历史来保留长历史的视觉证据",
-  "gap": "前人方法在长历史情况下存在注意力成本高和计算开销大的问题",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "长时GUI推理",
+  "what": "SparseGUI通过学习查询感知的索引器，为每个解码查询动态选择历史截图中的上下文token，实现高效注意力计算，同时保留全分辨率截图历史",
+  "claim": "作者认为长时GUI任务中，视觉历史的冗余存储是主要计算瓶颈，而关键信息的可访问性不依赖于完整历史的保留，仅需在需要时精准检索",
+  "prior": "前人通过截断或下采样历史截图来降低计算开销，例如使用短历史或低分辨率截图，但容易丢失关键远距离视觉证据",
+  "gap": "前人做法因简化历史导致重要视觉信息丢失，无法支持远距离依赖推理；SparseGUI通过学习性索引机制，在保留完整视觉历史的前提下显著降低注意力成本",
+  "kind": "新方法",
+  "hook": "用学习索引替代全历史，精度不降，速度飙升",
   "how": [
    {
-    "h": "索引学习",
-    "d": "轻量级索引器从冻结的代理注意力中学习，并为每个解码查询选择上下文令牌"
+    "h": "编码输入",
+    "d": "将任务指令、当前及历史截图、先前动作编码为多模态上下文，其中历史截图以全分辨率保留，作为完整视觉证据源"
    },
    {
-    "h": "稀疏注意力",
-    "d": "为每个解码查询和层选择子集的上下文令牌进行稀疏注意力，同时保留后续查询的完整KV历史"
+    "h": "查询感知索引",
+    "d": "为每个解码查询和每一层，轻量级索引器基于冻结主干模型的密集注意力模式，学习选择最相关的上下文token进行稀疏注意力计算"
+   },
+   {
+    "h": "稀疏注意力计算",
+    "d": "在解码过程中，仅对选定的上下文token进行注意力计算，其余历史token被跳过，从而大幅减少计算量，同时保持完整KV历史供后续查询使用"
    }
   ],
   "proof": [
    {
-    "h": "长历史基准",
-    "d": "在长历史基准上，SparseGUI在严格准确性上达到48.9%，与完整历史的密集注意力匹配，而短历史为9.8%"
-   },
-   {
-    "h": "通用评估集",
-    "d": "在通用评估集中，SparseGUI达到与完整历史的密集注意力相当的准确性"
+    "h": "long-range",
+    "d": "在包含264个远距离依赖动作的基准上，SparseGUI达到48.9%的严格准确率，与全历史密集注意力相当，远高于短历史方法的9.8%"
    },
    {
     "h": "OSWorld-Verified",
-    "d": "在OSWorld-Verified上，SparseGUI达到与完整历史的密集注意力相当的平均任务得分"
+    "d": "在OSWorld-Verified基准上，SparseGUI的平均任务得分与全历史密集注意力相当，证明其在真实场景中的可靠性"
+   },
+   {
+    "h": "EvoCUA-8B 100步回放",
+    "d": "在五次100步回放中，SparseGUI实现1.28倍整体模型时间加速和1.48倍每步模型时间加速，且在160-196k上下文token下表现稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in vision-language models (VLMs) have enabled Graphical User Interface (GUI) agents to tackle increasingly complex and long-horizon tasks across desktop applications. At each step, a GUI agent takes visual observations, including the current screenshot and earlier screenshots, together with textual information such as the task instruction, previous reasoning, and action history. As the agent progresses through a sequence of actions, later decisions may depend on visual details from screenshots observed many steps earlier but absent from the textual history. For example, an agent transferring data from a presentation to a spreadsheet may need to enter “66%” from a chart it viewed seven steps earlier. Because this value was not needed at the time, it was never recorded in the agent’s textual reasoning or action history and can only be recovered from the earlier screenshot (Fig. 1, left). Such long-range dependencies make historical screenshots an important source of visual evidence. One direct way to preserve this evidence is to retain the full screenshot history, allowing the agent to access earlier visual information whenever it becomes relevant.",

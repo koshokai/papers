@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态语言模型的排列鲁棒性",
-  "core": "新的结构设计，通过共享位置和注意力仅蒸馏来减少多模态语言模型的排列敏感性",
-  "gain": "在所有配置中，option-label-free协议的AA为46.62%，AC为28.27%，IP为61.26%",
-  "kind": "分析研究"
+  "task": "减少多模态大语言模型的排列敏感性",
+  "core": "共享位置结构SP-B和SP-V，通过阻断跨单元注意力实现排列不变性，并引入仅注意力蒸馏方法恢复模型预测能力",
+  "gain": "在三类模型中，蒸馏方法在宏平均所有排列准确率上不逊于多数投票，且比监督微调高出1.95-4.20个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we conduct a systematic study on improving permutation robustness while preserving accuracy."
@@ -79,35 +79,47 @@
  },
  "aid": "2611.28612",
  "story": {
-  "task": "多模态语言模型的排列鲁棒性",
-  "what": "新的结构设计，通过共享位置和注意力仅蒸馏来减少多模态语言模型的排列敏感性",
-  "claim": "作者认为排列敏感性可以通过共享位置和注意力仅蒸馏来解决",
-  "prior": "前人通常通过文本选项重新排序来分析排列偏见，但未考虑其他模态的排列偏见",
-  "gap": "前人的方法未能同时保持预测准确性和抵抗排列偏见，新方法通过共享位置和注意力仅蒸馏解决了这一问题",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "减少多模态大语言模型的排列敏感性",
+  "what": "共享位置结构SP-B和SP-V，通过阻断跨单元注意力实现排列不变性，并引入仅注意力蒸馏方法恢复模型预测能力",
+  "claim": "作者认为排列敏感性的根源在于注意力输出对输入顺序的依赖，而非位置编码的显式设计",
+  "prior": "前人采用推理时排列聚合、训练适应或结构干预方法，但未深入分析排列偏差的根因，且难以在保持预训练能力的同时实现一致预测",
+  "gap": "现有方法未能从注意力机制层面揭示排列敏感性的本质，导致结构修改后模型准确率下降，且缺乏对预训练能力的恢复机制",
+  "kind": "新方法",
+  "hook": "注意力才是排列敏感的根源",
   "how": [
    {
-    "h": "共享位置",
-    "d": "通过共享位置减少排列敏感性"
+    "h": "定位根源",
+    "d": "分析发现排列敏感性源于注意力输出对输入顺序的依赖，而非位置编码的显式设计"
    },
    {
-    "h": "注意力仅蒸馏",
-    "d": "通过仅蒸馏注意力机制提高准确度"
+    "h": "设计SP-B",
+    "d": "在多模态输入中引入共享位置结构，结合阻断跨单元注意力，使不同模态单元在注意力中不区分顺序"
+   },
+   {
+    "h": "扩展SP-V",
+    "d": "将SP-B扩展为双向跨单元注意力结构，允许图像与问题之间直接交互，增强模态间信息传递"
+   },
+   {
+    "h": "蒸馏恢复",
+    "d": "采用仅注意力的蒸馏策略，从冻结的原生模型中提取知识，帮助模型在共享位置结构下恢复预测能力"
    }
   ],
   "proof": [
    {
-    "h": "option-label-free",
-    "d": "在所有配置中，option-label-free协议的AA为46.62%，AC为28.27%，IP为61.26%"
+    "h": "MCQA",
+    "d": "在多选问答数据集上，SP-B结构在所有排列下的宏平均准确率优于多数投票，且在图像-文本演示重排场景中表现更稳定"
    },
    {
-    "h": "共享位置",
-    "d": "共享位置结构在所有评估的模态交换设置中提高了准确度"
+    "h": "SP-V对比",
+    "d": "SP-V在多数模态交换场景中准确率高于SP-B，表明双向注意力增强了模态交互能力，缓解了排列敏感性"
+   },
+   {
+    "h": "蒸馏对比",
+    "d": "在三类模型中，蒸馏方法在宏平均所有排列准确率上不逊于多数投票，且比监督微调高出1.95-4.20个百分点"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) (llava15; qwen25vl; internvl35) perform visual perception and reasoning within a unified language interface. Their capabilities motivate applications in document understanding, visual inspection, and intelligent decision support (prompt_flaws). Such systems must serialize images, questions, candidate answers, and retrieved examples before inference. Reliability therefore depends not only on recognizing task-relevant content, but also on avoiding sensitivity to incidental choices in how that content is presented (choices; length_bias; spotlight; stable_rag).",

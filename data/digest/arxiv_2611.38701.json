@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "开放词汇变化检测",
-  "core": "无需训练的OVCD框架LookBackOVCD，利用MLLM反馈修正初始预测",
-  "gain": "IoU从71.2%提升到75.2%，F1从83.8%提升到85.8%",
-  "kind": "分析研究"
+  "core": "LookBackOVCD利用多模态大语言模型对SAM3的初始预测进行反馈修正，通过全局和局部图像审查，调整语义响应与掩码生成，再进行跨时相比对以生成变化图",
+  "gain": "达到75.2% IoU和85.8% F1，优于CoRegOVCD的71.0%和82.0%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose LookBackOVCD, a training-free OVCD framework that uses feedback from a multimodal large language model (MLLM) to correct initial predictions before temporal comparison."
@@ -72,42 +72,46 @@
  "aid": "2611.38701",
  "story": {
   "task": "开放词汇变化检测",
-  "what": "无需训练的OVCD框架LookBackOVCD，利用MLLM反馈修正初始预测",
-  "claim": "作者认为MLLM反馈能有效修正OVCD中的初始识别错误",
-  "prior": "前人通常通过视觉原型匹配、语义校准和结构验证来修正识别错误",
-  "gap": "前人方法在识别和掩码修正后仍可能产生新的错误，影响最终变化图",
-  "kind": "分析研究",
-  "hook": "利用MLLM反馈修正OVCD中的初始识别错误",
+  "what": "LookBackOVCD利用多模态大语言模型对SAM3的初始预测进行反馈修正，通过全局和局部图像审查，调整语义响应与掩码生成，再进行跨时相比对以生成变化图",
+  "claim": "作者认为初始识别错误在后续修正中仍会传播，真正需要的是在时序比较前对目标预测进行视觉推理校验",
+  "prior": "OpenDPR通过视觉原型检索提升识别；CoRegOVCD结合语义校准与结构验证；ReA-OVCD评估候选变化的语义与空间可靠性",
+  "gap": "前人方法在初始识别阶段存在错误，这些错误会传递至时序比较环节，导致误检或漏检；LookBackOVCD通过MLLM在时序比较前进行视觉推理校正，切断了错误传播链",
+  "kind": "新方法",
+  "hook": "时序比较前先看一遍，再下结论",
   "how": [
    {
     "h": "全局审查",
-    "d": "审查两幅图像的目标预测、掩码和遗漏错误"
+    "d": "Qwen2.5-VL同时审查两时相图像的类别预测、掩码和遗漏情况，基于对象属性、周围上下文和掩码覆盖情况判断初始预测是否合理"
    },
    {
     "h": "局部审查",
-    "d": "审查需要进一步验证的区域"
+    "d": "针对可疑区域，Qwen2.5-VL聚焦局部区域进行细节分析，重新评估目标类别与掩码边界，识别并修正潜在错误"
    },
    {
-    "h": "反馈引导",
-    "d": "利用反馈引导局部修正"
+    "h": "反馈修正",
+    "d": "MLLM的反馈直接指导SAM3对目标预测的局部调整，更新类别标签和掩码，确保预测与实际场景一致"
+   },
+   {
+    "h": "共享证据池",
+    "d": "将每次审查中发现的观测结果存入共享证据池，供后续相同图像对的判断参考，提升一致性与可复现性"
    }
   ],
   "proof": [
    {
     "h": "LEVIR-CD",
-    "d": "IoU从71.2%提升到75.2%，F1从83.8%提升到85.8%"
+    "d": "达到75.2% IoU和85.8% F1，优于CoRegOVCD的71.0%和82.0%，说明在复杂场景下能更准确识别变化区域"
    },
    {
     "h": "WHU-CD",
-    "d": "IoU从72.4%提升到73.4%，F1从84.7%提升到84.7%"
+    "d": "获得73.4% IoU和84.7% F1，比基线方法提升3.7和2.6个百分点，表明在高相似度地物中更稳定"
    },
    {
     "h": "SECOND",
-    "d": "mIoU_C从34.9%提升到34.9%，mF1_C从50.9%提升到50.9%"
+    "d": "mIoU_C达34.9%，mF1_C达50.9%，比CoRegOVCD提升3.2和3.4个百分点，尤其在playground场景中IoU从37.3%提升至40.6%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Open-vocabulary change detection (OVCD) localizes changes specified by natural language queries in bi-temporal remote sensing imagery. Training-free OVCD pipelines combine pretrained foundation models for mask generation, category identification, and temporal comparison. However, foundation models still have limitations in recognizing targets in remote sensing imagery. Similar appearances across land-cover types and cross-temporal appearance variations of the same object can both make recognition more difficult. Errors in category identification or mask coverage in either image can propagate into temporal comparison, resulting in false positives or false negatives.",

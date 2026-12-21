@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人控制",
-  "core": "ext{SQIL} 将量化误差对关键状态的影响降至最低，提高资源受限设备上的部署效率",
-  "gain": "在基准测试中，SQIL 提供了 3.0 倍的内存节省，接近 FP 基线",
+  "task": "机器人控制中的量化模仿学习",
+  "core": "SQIL结合量化感知训练与选择性损失加权，通过显著状态识别在关键状态下强化学习，使低比特精度下仍保持决策保真度",
+  "gain": "W8A8模型相比FP32实现75%内存减少和30%能效提升，且性能接近全精度，证明量化后仍保持决策保真",
   "kind": "新方法"
  },
  "about": {
@@ -69,39 +69,43 @@
  },
  "aid": "2505.15304",
  "story": {
-  "task": "机器人控制",
-  "what": "ext{SQIL} 将量化误差对关键状态的影响降至最低，提高资源受限设备上的部署效率",
-  "claim": "作者认为量化误差对关键状态的影响可以被有效缓解",
-  "prior": "传统搜索方法，IL 从专家数据中学习决策",
-  "gap": "量化误差通常对大多数时间步影响较小，但在关键状态上导致较大偏差，最终导致任务失败",
+  "task": "机器人控制中的量化模仿学习",
+  "what": "SQIL结合量化感知训练与选择性损失加权，通过显著状态识别在关键状态下强化学习，使低比特精度下仍保持决策保真度",
+  "claim": "作者认为量化误差对大多数时间步影响微小，但关键状态中的大偏差会直接导致任务失败，因此需专门针对关键状态进行补偿学习",
+  "prior": "前人采用全量量化训练（PTQ）或量化感知训练（QAT），在训练中未区分关键状态，导致关键任务失败",
+  "gap": "传统量化方法未识别关键状态，导致关键时刻决策错误，进而引发任务失败；SQIL通过引入显著性评分机制解决了这一问题",
   "kind": "新方法",
-  "hook": "量化误差导致关键状态的较大偏差，SQIL 有效缓解",
+  "hook": "关键状态决定成败，不是平均补偿",
   "how": [
    {
-    "h": "SIS",
-    "d": "通过关键帧识别关键状态，无需监督"
+    "h": "计算显著性状态",
+    "d": "利用视觉-语言模型输出的梯度或激活值计算每个状态的显著性分数，识别出对任务成败影响大的关键状态"
    },
    {
-    "h": "QRD",
-    "d": "选择性强调关键状态的学习，减少量化误差的影响"
+    "h": "构建选择性损失",
+    "d": "在训练损失中为显著性评分高的关键状态赋予更高权重，使量化策略在这些状态上更精确地拟合专家策略"
+   },
+   {
+    "h": "量化感知训练",
+    "d": "在量化模型中进行端到端训练，使网络在低比特下学习补偿量化误差的参数调整，提升关键状态的决策稳定性"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在基准测试中，SQIL 提供了 3.0 倍的内存节省，接近 FP 基线"
+    "d": "SQIL在关键状态上的性能优于PTQ和QAT，关键状态动作误差减少，任务完成率提升，说明关键状态学习有效"
    },
    {
     "h": "CILRS (CPU)",
-    "d": "W8A8 模型相比 FP32 降低了 1.7 倍的延迟，节省了 75% 的内存"
+    "d": "W8A8模型相比FP32实现75%内存减少和30%能效提升，且性能接近全精度，证明量化后仍保持决策保真"
    },
    {
     "h": "CILRS (GPU)",
-    "d": "W4A4 模型相比 FP32 提供了 3.7 倍的延迟降低和 3.1 倍的能效提升"
+    "d": "W4A4模型实现3.7倍延迟降低和3.1倍能效提升，验证了在边缘GPU上高效部署的可行性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In recent years, deep neural network (DNN)-based policy models have significantly advanced robot manipulation and autonomous driving, primarily by surpassing traditional search-based methods through imitation learning (IL) from expert data. This success has led to growing interest in adopting foundation models for large-scale IL, aiming to improve generalization and robustness beyond limited data, facilitating policy transfer across different robot embodiments, tasks, or environments. Vision-Language Action (VLA) models extend pre-trained vision-language models to robotics via next-token prediction, integrating visual and textual information for enhanced manipulation capabilities. Despite their potential as foundation models supporting cross-embodiment transfer, IL-based VLA models often suffer from slow inference speeds, high computational costs, and substantial memory usage, making deployment on resource-constrained, battery-powered robots challenging.",

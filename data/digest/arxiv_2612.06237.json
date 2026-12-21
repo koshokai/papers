@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型问答",
-  "core": "QAPT 提出了一种针对视觉语言模型需求的路径追踪方法",
-  "gain": "在控制合成的 VQA 数据集上，QAPT 的准确率比渲染和加速基线高，平均每个像素每帧只需 0.8 个样本",
-  "kind": "分析研究"
+  "task": "视觉-语言模型中的路径追踪优化",
+  "core": "QAPT 根据问题相关性分配采样，将渲染资源集中在对回答问题最有意义的像素和路径组件上，使渲染更高效且更贴合VLM需求",
+  "gain": "在控制合成VQA数据集上，QAPT的VLM准确率高于均匀渲染和加速基线，平均仅使用0.8个采样每像素每帧",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose QAPT, a question-aware PT pipeline that allocates samples with emphasis on the regions and path components that are most relevant to the question."
@@ -71,35 +71,39 @@
  },
  "aid": "2612.06237",
  "story": {
-  "task": "视觉语言模型问答",
-  "what": "QAPT 提出了一种针对视觉语言模型需求的路径追踪方法",
-  "claim": "作者认为视觉语言模型在回答问题时不需要全图渲染",
-  "prior": "传统路径追踪方法追求高保真渲染，但对下游模型如视觉语言模型的效率不足",
-  "gap": "传统路径追踪方法无法针对视觉语言模型的需求进行优化，导致效率低下",
-  "kind": "分析研究",
-  "hook": "针对视觉语言模型需求的路径追踪",
+  "task": "视觉-语言模型中的路径追踪优化",
+  "what": "QAPT 根据问题相关性分配采样，将渲染资源集中在对回答问题最有意义的像素和路径组件上，使渲染更高效且更贴合VLM需求",
+  "claim": "作者认为视觉渲染的完整 fidelity 并非必要，真正影响VLM回答准确性的只是与问题相关的局部区域和路径成分",
+  "prior": "前人采用路径追踪进行高保真渲染，但采样策略以全图均匀分布为主，或仅在人眼关注区域（如焦点）进行降采样，未考虑VLM对视觉证据的特定需求",
+  "gap": "传统路径追踪追求全图视觉质量，忽视了VLM仅需关键证据区域的事实，导致采样浪费且推理效率低；QAPT通过问题感知机制解决了这一不匹配问题",
+  "kind": "新方法",
+  "hook": "渲染只为回答问题，不是为看清楚",
   "how": [
    {
-    "h": "relevance",
-    "d": "预测每个像素和路径组件对问题的重要性"
+    "h": "预测相关性",
+    "d": "引入相关性模块U，预测每个像素和路径组件对问题回答的贡献程度，识别出对VLM判断最有意义的区域和路径成分"
    },
    {
-    "h": "budget",
-    "d": "预测并分配样本预算"
+    "h": "分配采样预算",
+    "d": "引入预算模块D，预测整体采样预算并根据相关性动态分配采样到关键区域，减少对无关区域的采样"
    },
    {
-    "h": "fine-tune",
-    "d": "微调样本感知的视觉语言模型"
+    "h": "训练样本感知VLM",
+    "d": "训练一个能忽略无用采样区域的样本感知VLM，使其仅基于有效样本进行推理，提升回答效率和准确性"
    }
   ],
   "proof": [
    {
-    "h": "VQA",
-    "d": "在控制合成的 VQA 数据集上，QAPT 的准确率比渲染和加速基线高，平均每个像素每帧只需 0.8 个样本"
+    "h": "controlled synthetic VQA",
+    "d": "在控制合成VQA数据集上，QAPT的VLM准确率高于均匀渲染和加速基线，平均仅使用0.8个采样每像素每帧，证明其在关键区域聚焦的有效性"
+   },
+   {
+    "h": "two agentic scenarios",
+    "d": "在两个代理场景中，QAPT相比其他渲染基线实现约+20/54的准确率提升和1.6-2.8倍的端到端速度提升，验证了其高效性与准确性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) are widely applied and evaluated on rendered images inside embodied-AI or agentic pipelines, serving as a reward or critic model. When faithful appearance and accurate light transport are crucial for answering questions, the techniques of ray tracing and path tracing (PT) are increasingly adopted in recent research. Although providing the most faithful renderings, PT requires a large number of samples per pixel (spp) to converge, especially for complex light transports; denoisers can help, but still require a basic number of samples to keep significant cues like highlights.",

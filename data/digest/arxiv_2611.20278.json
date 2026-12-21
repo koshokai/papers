@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理",
-  "core": "SelfMark让MLLM可以直接在自己的视觉特征空间中构建和使用视觉标记",
-  "gain": "比LoRA基线提高5.3点，比最强MLLM基线提高3.1点",
-  "kind": "分析研究"
+  "task": "视觉标记推理",
+  "core": "SelfMark 在模型的视觉特征空间中构建并使用视觉标记，通过定位-标记-读取流程实现与输入图像的显式空间对应",
+  "gain": "在图像细节丢失严重的基准上，SelfMark 比 LoRA 基线高出 5.3 个点，说明标记对细节感知任务有显著帮助",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce SelfMark, which enables MLLMs to construct and use spatially aligned visual marks directly in their native visual feature space."
@@ -83,39 +83,43 @@
  },
  "aid": "2611.20278",
  "story": {
-  "task": "视觉推理",
-  "what": "SelfMark让MLLM可以直接在自己的视觉特征空间中构建和使用视觉标记",
-  "claim": "作者认为视觉标记是有效的中间状态，可以直接提升视觉推理能力",
-  "prior": "前人通常使用外部绘制工具或图像生成器，或者在隐含的潜在标记中编码空间对应关系",
-  "gap": "前人方法难以处理图像中的空间状态，导致中间步骤容易出错",
-  "kind": "分析研究",
-  "hook": "MLLM直接在视觉特征空间中使用标记进行推理",
+  "task": "视觉标记推理",
+  "what": "SelfMark 在模型的视觉特征空间中构建并使用视觉标记，通过定位-标记-读取流程实现与输入图像的显式空间对应",
+  "claim": "作者认为视觉推理中的中间空间状态应以显式、可读的标记形式存在，而非依赖文本描述或隐式编码",
+  "prior": "前人依赖外部绘图工具或图像生成器，或在潜空间中隐式编码空间状态，缺乏与输入图像的直接空间对齐",
+  "gap": "前人方法难以表达和更新复杂的中间空间状态，导致推理过程易出错；SelfMark 通过在模型自身视觉特征空间中显式构建标记，解决了空间状态表达不清晰的问题",
+  "kind": "新方法",
+  "hook": "标记即推理，空间状态显式化",
   "how": [
    {
     "h": "locate",
-    "d": "预测每个像素点应标记的内容"
+    "d": "模型在单次前向传播中预测每个图像块应标记的位置，确定需要关注的区域"
    },
    {
     "h": "mark",
-    "d": "轻量编辑器将预测转换为网格上的标记特征"
+    "d": "轻量级编辑器将预测结果转化为视觉标记特征，并在视觉token网格上生成对应标记"
    },
    {
     "h": "read",
-    "d": "模型从原始视觉标记和标记中读取信息"
+    "d": "模型同时读取原始视觉特征和生成的标记特征，结合二者进行后续推理决策"
    }
   ],
   "proof": [
    {
     "h": "HR-Bench 8K",
-    "d": "比LoRA基线提高5.3点，比最强MLLM基线提高3.1点"
+    "d": "在图像细节丢失严重的基准上，SelfMark 比 LoRA 基线高出 5.3 个点，说明标记对细节感知任务有显著帮助"
    },
    {
-    "h": "Line Tracing",
-    "d": "比LoRA基线提高7.7点，比最强MLLM基线提高1.7点"
+    "h": "KLAL Line Tracing",
+    "d": "在训练图像被重绘的场景中，SelfMark 准确率提升至 82.2%，远超 LoRA 基线，表明标记有效缓解了过拟合问题"
+   },
+   {
+    "h": "Spatial Planning",
+    "d": "移除标记后性能降至基线水平，生成真实条件下的标记使准确率达到 99.1%，证明标记是关键的中间状态"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) increasingly solve visual problems through step-by-step reasoning in natural language. However, many visual reasoning tasks involve intermediate spatial states that are hard to represent and update in text alone. For instance, counting the markers in Fig. 1 requires tracking which markers have been counted and where they are, and solving a maze requires tracking the squares the route has passed through. For such tasks, reasoning in language alone is prone to errors that accumulate over successive steps. In contrast, humans often mark the image as they go, dotting each counted object or tracing the route, and then read the marks.",

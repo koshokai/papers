@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "EfficientStream，一种能实时处理移动设备上的流视频的模型",
-  "gain": "提高了7.8%，证明了模型在回答问题时的准确性",
+  "task": "实时视频理解",
+  "core": "EfficientStream将视频流分割为固定时长的片段，每片段只进行一次推理，缓存每个片段的上下文，仅在事件查询时回放历史片段的键值对，避免重复编码",
+  "gain": "在OVO-Timing基准上，通过训练流修正，模型的F1分数提升7.8%，说明模型更准确地识别事件发生时机",
   "kind": "新方法"
  },
  "about": {
@@ -63,43 +63,47 @@
  ],
  "aid": "2612.17232",
  "story": {
-  "task": "视频理解",
-  "what": "EfficientStream，一种能实时处理移动设备上的流视频的模型",
-  "claim": "作者认为，避免冗余工作是实时视频理解的关键",
-  "prior": "前人通常通过重建每个步骤的上下文来处理流视频",
-  "gap": "前人方法在每个步骤重建上下文，导致实时处理困难",
+  "task": "实时视频理解",
+  "what": "EfficientStream将视频流分割为固定时长的片段，每片段只进行一次推理，缓存每个片段的上下文，仅在事件查询时回放历史片段的键值对，避免重复编码",
+  "claim": "作者认为视频理解中的冗余计算源于训练流在回答后立即终止，未暴露模型错误，导致其提前或重复作答",
+  "prior": "现有方法在每一步重建上下文，或仅保留最近帧，导致无法检索过去事件，或因重新编码帧而延迟响应",
+  "gap": "前人方法要么实时重建上下文导致延迟，要么丢弃历史信息无法回答过去问题，或重新编码帧使响应时间大幅增加",
   "kind": "新方法",
-  "hook": "实时处理流视频，无需重建上下文",
+  "hook": "缓存历史不重编码",
   "how": [
    {
-    "h": "分块",
-    "d": "将视频流分割成固定时长的块，模型每块处理一次"
-   },
-   {
-    "h": "模式切换",
-    "d": "模型在三种模式下工作：静默模式、观察模式和回答模式"
+    "h": "分块处理",
+    "d": "将视频流按固定时长切分为连续片段，模型每处理一个片段执行一次推理动作"
    },
    {
     "h": "缓存上下文",
-    "d": "模型缓存上下文，而不是在每个步骤重建"
+    "d": "模型将每个片段的上下文缓存至内存，仅在需要时从缓存中检索，避免每次推理都重建上下文"
+   },
+   {
+    "h": "事件触发响应",
+    "d": "当用户提问涉及过去事件时，模型直接从缓存中恢复历史片段的键值对，无需重新编码任何帧"
+   },
+   {
+    "h": "训练流修正",
+    "d": "训练过程中延长流长度，覆盖模型回答后的推理路径，仅对错误回答进行重标，提升模型对事件时机的判断"
    }
   ],
   "proof": [
    {
-    "h": "OVO-Timing F1",
-    "d": "提高了7.8%，证明了模型在回答问题时的准确性"
+    "h": "OVO-Timing",
+    "d": "在OVO-Timing基准上，通过训练流修正，模型的F1分数提升7.8%，说明模型更准确地识别事件发生时机"
    },
    {
-    "h": "GPU测试",
-    "d": "在GPU上，缓存使得EfficientStream-0.8B比重建上下文快2.6倍，但精度相当"
+    "h": "iPhone 17 Pro",
+    "d": "在iPhone 17 Pro上，EfficientStream-0.8B连续播放视频一小时，耗电仅8%，时间到第一token为0.12秒，证明其在移动设备上具备实时性"
    },
    {
-    "h": "iPhone测试",
-    "d": "在iPhone 17 Pro上，缓存使得EfficientStream-0.8B流视频一小时耗电8%，延迟0.12秒"
+    "h": "GPU性能",
+    "d": "在GPU上，缓存机制使EfficientStream-0.8B比重建上下文快2.6倍，且准确率相当，验证了冗余计算的可避免性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Smart glasses and mobile phones see the world as a continuous stream. A video assistant on these devices must do three things while the video keeps playing: keep pace with the camera, retrieve events that left its view long ago, and speak only when an awaited event occurs. Running the assistant on the device keeps private video local and removes network latency, but it leaves only a mobile processor and a memory budget to meet all three. Current streaming video LLMs miss at least one of them, and each fix creates the next problem.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型",
-  "core": "POKE方法通过在线探查计算全图动作敏感性，然后将这些信息压缩到一个学生模型中，该学生模型在推理时无需反向传播即可选择当前观察中的视觉令牌",
-  "gain": "在1.85×速度下达到95.15%的成功率，超过VP 5.90个百分点",
+  "task": "视觉-语言-动作模型的视觉令牌剪枝",
+  "core": "POKE 方法在离线阶段计算所有视觉令牌对动作变化的敏感度，将其蒸馏到一个参数少于0.3M的轻量学生模型中，推理时无需反向传播或历史掩码，仅通过动作敏感度评分并结合多样性选择保留令牌",
+  "gain": "在B=32时，POKE在OpenVLA-OFT上达到95.2%的成功率，比注意力",
   "kind": "新方法"
  },
  "about": {
@@ -95,39 +95,43 @@
  },
  "aid": "2611.21033",
  "story": {
-  "task": "视觉语言动作模型",
-  "what": "POKE方法通过在线探查计算全图动作敏感性，然后将这些信息压缩到一个学生模型中，该学生模型在推理时无需反向传播即可选择当前观察中的视觉令牌",
-  "claim": "作者认为动作敏感性是决定模型动作的关键指标，而非仅依赖注意力机制",
-  "prior": "现有方法使用注意力作为决策的代理，包括视觉令牌的注意力、动作到视觉注意力的聚合以及注意力与帧间相似性的结合",
-  "gap": "现有方法在动作敏感性上依赖注意力机制，而动作敏感性不能直接衡量一个令牌对最终动作的影响",
+  "task": "视觉-语言-动作模型的视觉令牌剪枝",
+  "what": "POKE 方法在离线阶段计算所有视觉令牌对动作变化的敏感度，将其蒸馏到一个参数少于0.3M的轻量学生模型中，推理时无需反向传播或历史掩码，仅通过动作敏感度评分并结合多样性选择保留令牌",
+  "claim": "作者认为，视觉令牌的重要性不应由其在注意力中的表现来衡量，而应由其对最终动作变化的直接敏感度决定",
+  "prior": "前人使用注意力权重、动作-视觉注意力的时序聚合或帧间相似性作为令牌重要性的代理信号，这些信号反映的是令牌被关注的程度，而非对动作输出的实际影响",
+  "gap": "注意力信号无法直接衡量令牌变化对动作的影响，且基于剪枝后图结构的评分会因路径丢失导致‘评分图锁定’，使已移除的令牌被反复排除，降低策略多样性与闭环成功率",
   "kind": "新方法",
-  "hook": "在线探查计算全图动作敏感性，避免动作敏感性锁入问题",
+  "hook": "动作敏感度优于注意力",
   "how": [
    {
-    "h": "探查",
-    "d": "在线计算全图动作敏感性"
+    "h": "离线敏感度估计",
+    "d": "在完整未剪枝的图结构上，通过替换每个视觉令牌为相机均值令牌并计算动作的一阶变化，得到每个令牌的动作敏感度，所有敏感度在单次反向传播中完成计算"
    },
    {
-    "h": "压缩",
-    "d": "将全图动作敏感性压缩到一个学生模型中"
+    "h": "敏感度蒸馏",
+    "d": "将计算出的全图敏感度信息压缩并蒸馏到一个参数小于0.3M的学生模型中，该模型在推理时可直接输出每个令牌的敏感度评分"
    },
    {
-    "h": "推理",
-    "d": "在推理时无需反向传播即可选择当前观察中的视觉令牌"
+    "h": "推理阶段评分与选择",
+    "d": "推理时，学生模型对当前帧的视觉令牌进行评分，不依赖历史掩码或反向传播，基于评分进行多样性引导的令牌保留决策"
    }
   ],
   "proof": [
    {
     "h": "OpenVLA-OFT",
-    "d": "在1.85×速度下达到95.15%的成功率，超过VP 5.90个百分点"
+    "d": "在B=32时，POKE在OpenVLA-OFT上达到95.2%的成功率，比注意力、多样性及蒸馏基线方法高出5.90个百分点，说明敏感度评分更有效保留关键令牌"
    },
    {
-    "h": "π_0.5",
-    "d": "在1.26×速度下达到90.80%的成功率，超过VP 15.75个百分点"
+    "h": "π₀.₅",
+    "d": "在π₀.₅上达到90.8%成功率，比VP方法高15.75个百分点，且在所有任务中保留令牌比例达82%，显著优于其他方法的43–52%"
+   },
+   {
+    "h": "LIBERO-Plus",
+    "d": "在LIBERO-Plus上，POKE在保留32个令牌时仍保持95.2%成功率，且在速度提升1.85×时表现优于所有现有剪枝方法，证明其在复杂场景下稳定性更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models convert camera images and language instructions into robot actions. Their visual inputs often contain hundreds of tokens, making visual token pruning a practical way to reduce inference cost. Removing tokens in early layers reduces computation in every subsequent layer, so a pruner has to decide which tokens to keep while preserving the policy’s actions. Existing methods, however, use attention as a proxy for this decision, including attention received by visual tokens, temporal aggregation of action-to-visual attention, and attention combined with inter-frame similarity. These signals describe how tokens are attended to or reused. Yet the tokens a model attends to most need not be the ones that determine its actions, and none of these signals directly measures how changing a token changes the resulting action.",

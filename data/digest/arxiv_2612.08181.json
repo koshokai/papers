@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D资产对齐",
-  "core": "对比了基于不同步渲染的优化基线和基于视觉语言行动的预测模型",
-  "gain": "",
+  "core": "Feed-Forward VLA模型直接预测变换，无需参考视图或优化迭代，实现亚秒级推理",
+  "gain": "优化方法角误差52.92°，VLA模型平移误差接近，但旋转误差显著更大，说明旋转预测能力不足",
   "kind": "数据集"
  },
  "about": {
@@ -67,38 +67,42 @@
  "aid": "2612.08181",
  "story": {
   "task": "3D资产对齐",
-  "what": "对比了基于不同步渲染的优化基线和基于视觉语言行动的预测模型",
-  "claim": "作者认为预测模型比优化模型更高效且无需参考视图",
-  "prior": "前人通常使用基于不同步渲染的优化方法，需要参考视图和大量计算时间",
-  "gap": "预测模型在旋转估计上表现不佳，而优化模型在平移估计上表现良好",
+  "what": "Feed-Forward VLA模型直接预测变换，无需参考视图或优化迭代，实现亚秒级推理",
+  "claim": "作者认为旋转对齐的准确率不足是由于缺乏对方向信息的有效建模，而非整体方法失效",
+  "prior": "现有方法依赖可微渲染优化，需参考视图和分钟级计算，通过迭代优化获得高精度对齐",
+  "gap": "前人方法计算开销大、依赖参考视图，且在旋转对齐上存在系统性偏差，无法满足实时性需求",
   "kind": "数据集",
-  "hook": "预测模型比优化模型更高效且无需参考视图",
+  "hook": "旋转预测差，但平移准确",
   "how": [
    {
-    "h": "数据预训练",
-    "d": "使用机器人导向的预训练模型，降低平均交叉熵损失"
+    "h": "输入处理",
+    "d": "输入为独立生成的3D资产与基体对象，不修改几何结构，仅输出刚体变换参数"
    },
    {
-    "h": "迭代优化",
-    "d": "不同步渲染方法通过迭代优化达到最佳性能"
+    "h": "VLA预测",
+    "d": "Feed-Forward VLA模型直接从视觉-语言输入中回归变换，包含平移和旋转部分，无需迭代优化"
    },
    {
-    "h": "深度和方向线索",
-    "d": "将深度和方向线索纳入VLA条件，可能改善旋转估计"
+    "h": "旋转建模",
+    "d": "模型在训练中未充分学习方向信息，导致旋转预测偏差，尤其在复杂姿态下表现差"
    }
   ],
   "proof": [
    {
-    "h": "训练曲线",
-    "d": "机器人导向的预训练模型在平移和旋转的平均交叉熵损失上始终较低"
+    "h": "PartVerse-XL",
+    "d": "优化方法角误差52.92°，VLA模型平移误差接近，但旋转误差显著更大，说明旋转预测能力不足"
    },
    {
-    "h": "实验结果",
-    "d": "预测模型在平移估计上表现良好，但在旋转估计上表现不佳"
+    "h": "训练曲线",
+    "d": "机器人领域预训练模型在平移和旋转的交叉熵损失上更小，表明其具备更强的空间先验"
+   },
+   {
+    "h": "消融实验",
+    "d": "移除机器人预训练后，旋转预测性能下降，证明其对方向建模有关键作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Asset integration is an important problem in 3D content creation, where the goal is to place independently generated 3D assets onto a base object in a geometrically and semantically consistent manner. This capability is critical for scalable content creation in games, film, AR/VR, and simulation. Existing approaches typically rely on template bodies, reconstruct full scenes jointly, or co-generate assets and base objects in a single pass. Such strategies entangle geometry and often distort the base mesh, limiting flexibility and generalization. We instead formulate the asset integration task as rigid alignment of independently generated assets. By decoupling generation from alignment, this formulation preserves the original geometry of both objects and enables integration onto novel base objects without template-specific fine-tuning. The resulting aligned assets can be directly used for downstream tasks such as rigging and animation.",

@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "医学图像分割",
-  "core": "新的参数高效微调框架Telescopic Adapters，用于医学影像分割",
-  "gain": "在五个医学数据集上，仅使用613k可训练参数，性能优于端到端微调，验证了深度感知缩放假设",
+  "core": "Telescopic Adapters 在 CLIPSeg 的视觉和文本分支中引入轻量级适配器模块，根据层深度动态调整适配器维度，从浅层到深层逐步增加容量，将训练参数减少至 613k",
+  "gain": "在Polyp数据集上，深层层的适配器维度显著高于浅层，且视觉分支中alphaV_MLP与alphaV_A的比值平均为1.",
   "kind": "新方法"
  },
  "about": {
@@ -63,42 +63,46 @@
  "aid": "2512.13855",
  "story": {
   "task": "医学图像分割",
-  "what": "新的参数高效微调框架Telescopic Adapters，用于医学影像分割",
-  "claim": "作者认为Telescopic Adapters能更有效地适应医学影像分割",
-  "prior": "现有PEFT方法采用统一的适配器尺寸，导致参数分配不均和适应效率低下",
-  "gap": "前人方法在不同深度的层上分配参数能力不均，导致适应效率低下",
+  "what": "Telescopic Adapters 在 CLIPSeg 的视觉和文本分支中引入轻量级适配器模块，根据层深度动态调整适配器维度，从浅层到深层逐步增加容量，将训练参数减少至 613k",
+  "claim": "作者认为深层Transformer层比浅层需要更多适应能力，因此参数分配应随深度递增而非均匀分配",
+  "prior": "现有PEFT方法对所有层使用统一适配器维度，导致参数分配不合理，适应效率低下",
+  "gap": "前人采用统一适配器维度，忽略了深层层对语义变化更敏感，因此无法有效适应医学图像的复杂结构变化",
   "kind": "新方法",
-  "hook": "深度感知缩放，高效适应医学影像分割",
+  "hook": "深层需更多参数，浅层可简化",
   "how": [
    {
+    "h": "插入适配器",
+    "d": "在视觉和文本分支的Transformer编码器层中，于残差加法前插入轻量级适配器模块，用于局部调节注意力和前馈子层的表示"
+   },
+   {
     "h": "深度感知缩放",
-    "d": "动态调整适配器尺寸，基于层深度和任务相关性"
+    "d": "根据层深度和任务语义相关性，动态调整适配器维度，浅层维度小，深层维度逐步增大，形成从浅到深的递增结构"
    },
    {
-    "h": "轻量瓶颈模块",
-    "d": "在视觉和文本编码器中引入轻量瓶颈模块"
+    "h": "瓶颈结构设计",
+    "d": "每个适配器采用瓶颈投影结构，并引入可学习的残差缩放参数，以控制其对层输出的影响强度"
    },
    {
-    "h": "动态调整",
-    "d": "根据层深度和任务相关性动态调整适配器尺寸"
+    "h": "条件适配器",
+    "d": "在文本投影后添加一个条件适配器，用于响应文本输入的上下文信息，增强多模态对齐能力"
    }
   ],
   "proof": [
    {
-    "h": "polyp分割",
-    "d": "在五个医学数据集上，仅使用613k可训练参数，性能优于端到端微调，验证了深度感知缩放假设"
+    "h": "Polyp",
+    "d": "在Polyp数据集上，深层层的适配器维度显著高于浅层，且视觉分支中alphaV_MLP与alphaV_A的比值平均为1.36，表明深层层对参数调整更敏感"
    },
    {
-    "h": "皮肤病变检测",
-    "d": "在皮肤病变检测数据集上，性能提升显著，证明了方法的有效性"
+    "h": "Skin Lesion",
+    "d": "在皮肤病变数据集上，12个视觉层的适配器收敛值低于0.1，说明深层层实现了更精准的、有针对性的参数更新"
    },
    {
-    "h": "乳腺超声成像",
-    "d": "在乳腺超声成像数据集上，性能提升显著，证明了方法的有效性"
+    "h": "Breast Ultrasound",
+    "d": "在乳腺超声数据集上，视觉参数平均减少0.81%，文本参数减少0.17%，验证了视觉分支中深层层的高适应需求"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Medical image segmentation is a dense prediction task that involves labeling each pixel in an image to identify anatomical structures or areas affected by disease. With the increasing use of computer-aided diagnosis (CAD) in the last decade, it has become an important tool in diagnosis, treatment planning, and accurate patient monitoring.",

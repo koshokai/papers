@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言行动",
-  "core": "新的记忆层ReflexMem，用于增强视觉语言行动政策",
-  "gain": "在两个真实机器人任务中，ReflexMem完成60/60次试验，比最强基线高出两倍",
+  "task": "记忆增强的视觉语言动作决策",
+  "core": "ReflexMem将记忆写入与读取分离，通过轻量感知程序检测事件，验证器确认机器人动作后才写入显式任务状态，仅在状态变化时触发子目标生成，避免频繁调用大模型",
+  "gain": "在RMBench单事实任务上达到88.0%成功率，显著高于无记忆状态的26.0%，说明显式记忆对任务完成至关重要",
   "kind": "新方法"
  },
  "about": {
@@ -54,35 +54,43 @@
  "limits": [],
  "aid": "2611.38435",
  "story": {
-  "task": "视觉语言行动",
-  "what": "新的记忆层ReflexMem，用于增强视觉语言行动政策",
-  "claim": "作者认为记忆层的写入和读取需要分开处理，以提高效率和准确性",
-  "prior": "现有方法要么压缩视觉历史成可解码的标记，要么让视觉语言模型（VLM）每次决策时写入记忆，可能会遗漏决策之间的短暂事件",
-  "gap": "现有方法的写入过程需要一个大模型，导致在决策之间丢失短暂事件，且写入的内容往往与实际发生的事件不符",
+  "task": "记忆增强的视觉语言动作决策",
+  "what": "ReflexMem将记忆写入与读取分离，通过轻量感知程序检测事件，验证器确认机器人动作后才写入显式任务状态，仅在状态变化时触发子目标生成，避免频繁调用大模型",
+  "claim": "作者认为记忆的写入需要快速且可验证，而读取仅在状态变化时才需推理，这种分离能更准确地记录真实事件",
+  "prior": "前人使用视觉语言模型（VLM）在每个决策周期写入记忆，或压缩视觉历史作为隐式状态输入，导致短暂事件丢失且常记录命令而非实际发生",
+  "gap": "前人方法在写入时依赖大模型，无法捕捉短暂事件，且常记录命令而非真实结果，导致记忆失真；ReflexMem通过分离写入与读取，解决了事件丢失和记忆错误问题",
   "kind": "新方法",
-  "hook": "分离记忆写入和读取，以提高效率和准确性",
+  "hook": "写记忆要快且可验证，读记忆只在变化时才推理",
   "how": [
    {
-    "h": "感知程序",
-    "d": "轻量级感知程序处理观察流，检测候选事件"
+    "h": "事件检测",
+    "d": "轻量感知程序在CPU上实时处理视觉流，识别可能的事件候选，如灯闪烁、物体位置变化等"
    },
    {
-    "h": "验证器",
-    "d": "验证器确认由机器人引起的事件，确认后再写入明确的任务状态"
+    "h": "事件验证",
+    "d": "一个验证器检查事件是否由机器人实际动作引起，只有通过验证的事件才会被写入显式任务状态"
    },
    {
-    "h": "子目标写入器",
-    "d": "当状态变化时，子目标写入器被调用，传递一个简短的指令给VLA政策"
+    "h": "状态触发写入",
+    "d": "当任务状态发生变化时，才触发子目标生成器，生成短指令传递给VLA策略，而非在每个决策周期调用"
    }
   ],
   "proof": [
    {
+    "h": "RMBench",
+    "d": "在RMBench单事实任务上达到88.0%成功率，显著高于无记忆状态的26.0%，说明显式记忆对任务完成至关重要"
+   },
+   {
     "h": "RoboMME",
-    "d": "在两个真实机器人任务中，ReflexMem完成60/60次试验，比最强基线高出两倍，且在RoboMME中的成功率接近93%"
+    "d": "在RoboMME上完成60/60次真实机器人实验，成功率92.9%，接近真实记忆水平，表明记忆写入与真实世界事件对齐"
+   },
+   {
+    "h": "写入延迟",
+    "d": "写入路径每帧仅耗时0.16ms，比VLM调用快数个数量级，证明其在效率上具有显著优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models are rapidly becoming the default interface for general-purpose robot manipulation. Most are reactive: each chunk of actions is predicted from the current camera images and the instruction alone. A robot asked to scoop beans “as many times as the light blinked” must act on a count that is no longer visible; a robot asked for the banana must recall which of two closed bins holds it. Benchmarks for such memory-dependent manipulation quantify the gap: the reactive pi_0.5 succeeds in only 17.9% of the episodes of RoboMME and in 14.4% on the tasks of RMBench that we study.",

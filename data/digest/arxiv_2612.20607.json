@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医疗影像中的反事实生成",
-  "core": "简单的方法，通过联合岭回归从基础模型的嵌入中提取方向，用于生成胸片的反事实图像",
+  "task": "胸片反事实生成",
+  "core": "通过联合岭回归拟合发现与协变量到基础模型嵌入的映射，得到概念方向；利用嵌入预图像解码将嵌入空间编辑转换为图像空间修改，最终在原图像上叠加编辑结果",
   "gain": "",
   "kind": "新方法"
  },
@@ -70,39 +70,43 @@
  },
  "aid": "2612.20607",
  "story": {
-  "task": "医疗影像中的反事实生成",
-  "what": "简单的方法，通过联合岭回归从基础模型的嵌入中提取方向，用于生成胸片的反事实图像",
-  "claim": "作者认为，通过基础模型的嵌入，可以简单地生成反事实图像",
-  "prior": "前人通常使用深度结构因果模型或扩散模型来生成反事实图像，但这些方法需要设计和训练专门的机制或模型",
-  "gap": "前人的方法要么需要设计和训练专门的机制，要么成本高且缺乏控制能力",
+  "task": "胸片反事实生成",
+  "what": "通过联合岭回归拟合发现与协变量到基础模型嵌入的映射，得到概念方向；利用嵌入预图像解码将嵌入空间编辑转换为图像空间修改，最终在原图像上叠加编辑结果",
+  "claim": "作者认为，图像属性的反事实编辑不应依赖复杂因果结构或昂贵的扩散模型，而应基于预训练模型的嵌入空间中可解析的线性方向",
+  "prior": "前人使用深度结构因果模型显式建模属性间依赖，需为每组变量设计并训练生成器和预测器；也有人采用文本提示的扩散模型进行编辑，训练成本高且难以固定协变量",
+  "gap": "现有方法或依赖复杂设计与训练，或缺乏对协变量的控制能力，导致编辑不可控且易泄露混淆信息",
   "kind": "新方法",
-  "hook": "利用基础模型的嵌入生成胸片的反事实图像",
+  "hook": "嵌入空间线性编辑，零训练即可生成反事实",
   "how": [
    {
-    "h": "嵌入预图像解",
-    "d": "通过优化冻结解码器的输入标记，将嵌入编辑转移到图像空间"
+    "h": "拟合回归方向",
+    "d": "对发现和协变量进行联合岭回归，得到每个概念的回归系数B，这些系数定义了在嵌入空间中改变某一属性的闭式方向"
    },
    {
-    "h": "联合岭回归",
-    "d": "通过从概念到冻结嵌入的联合岭回归，获得回归系数B作为概念方向"
+    "h": "计算嵌入编辑",
+    "d": "将回归系数乘以编辑强度参数s，加到原始嵌入上，形成目标嵌入变化Delta p，保持其他发现和协变量不变"
    },
    {
-    "h": "嵌入预图像解",
-    "d": "通过优化补丁标记，解码产生与嵌入空间编辑Delta p相同的图像"
+    "h": "预图像解码优化",
+    "d": "优化嵌入解码器的输入token，使其重新编码后在嵌入空间中产生与Delta p相同的编辑效果，解码器保持冻结"
+   },
+   {
+    "h": "图像叠加",
+    "d": "将解码得到的图像变化直接加到原始胸片图像上，形成最终的反事实图像"
    }
   ],
   "proof": [
    {
     "h": "MIMIC-CXR",
-    "d": "在独立分类器上达到最高的编辑强度，而扩散基编辑如RadEdit的泄露信息显著减少"
+    "d": "在独立分类器上达到最高编辑强度，且比RadEdit等扩散模型方法泄露的混淆信息显著更少"
    },
    {
     "h": "CheXpert",
-    "d": "零样本迁移的优势转移到CheXpert上"
+    "d": "零样本迁移下仍保持高编辑效果，验证了方法在不同数据集上的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Counterfactual image generation shows what an image would look like if one of its attributes were different. In medical imaging, this could be the presence of a specific disease, or different values of confounders like the acquisition or the patient’s age. Counterfactuals can be used to identify shortcut learning in classifiers, to explain classifier decisions, or to augment training data. To be useful, an edit should only change the chosen target attribute, while keeping the rest of the image as faithful to the original as possible. In practice, this is difficult, since most attributes are correlated with others.",

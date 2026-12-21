@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "VEC-TTA提出一种新的测试时间适应框架，用于紧凑型多模态语言模型",
-  "gain": "在SmolVLM-2B上，VEC-TTA达到45.3% ROUGE-L，比最强方法高出29.4%",
+  "task": "视觉证据校准的测试时适应",
+  "core": "VEC-TTA 通过三个模块对紧凑的多模态语言模型进行实例特定的测试时适应，在不更新主干网络的前提下，利用低秩矩阵对模型参数进行临时调整，将视觉证据与语言先验的交互关系显式建模",
+  "gain": "在COCO数据集上，VEC-TTA达到45.3% ROUGE-L，比现有最强方法高29.4%",
   "kind": "新方法"
  },
  "about": {
@@ -78,43 +78,43 @@
  },
  "aid": "2612.14657",
  "story": {
-  "task": "视觉问答",
-  "what": "VEC-TTA提出一种新的测试时间适应框架，用于紧凑型多模态语言模型",
-  "claim": "作者认为模型应基于查询相关视觉证据做出预测",
-  "prior": "前人通常通过测试时间扩展或测试时间适应来增强模型性能，但这些方法不能保证答案基于给定的图像",
-  "gap": "前人方法可能忽视了视觉证据的重要性，导致模型在有图像时仍偏好无视觉证据的答案",
+  "task": "视觉证据校准的测试时适应",
+  "what": "VEC-TTA 通过三个模块对紧凑的多模态语言模型进行实例特定的测试时适应，在不更新主干网络的前提下，利用低秩矩阵对模型参数进行临时调整，将视觉证据与语言先验的交互关系显式建模",
+  "claim": "作者认为，模型预测是否依赖视觉证据不能仅由准确率判断，真正的瓶颈是视觉信息在输出层未能形成对参考答案的稳定偏好",
+  "prior": "前人采用测试时适应（TTA）方法通过低秩更新调整模型参数，但未显式约束视觉证据对预测的支撑作用，导致模型可能在无视觉输入时仍输出正确答案",
+  "gap": "前人方法无法确保模型在存在视觉证据时更倾向于依赖图像内容，存在预测结果与视觉输入脱耦的问题，VEC-TTA 通过引入视觉条件对比机制解决了这一问题",
   "kind": "新方法",
-  "hook": "基于视觉证据的测试时间适应",
+  "hook": "视觉存在才应被信任",
   "how": [
    {
-    "h": "QEE",
-    "d": "通过从当前图像-查询实例构建伪监督来提取查询条件下的证据"
+    "h": "查询条件证据提取",
+    "d": "从当前图像-查询实例中构造伪监督信号，用于指导模型在测试阶段对答案的生成"
    },
    {
-    "h": "IEC",
-    "d": "通过联合优化伪目标拟合和跨内容保持视觉视图的预测一致性来补充答案拟合"
+    "h": "视觉一致性增强",
+    "d": "联合优化伪目标拟合与在保持内容不变的多个视觉视角下的预测一致性，提升模型对图像内容的敏感性"
    },
    {
-    "h": "CEC",
-    "d": "通过比较同一答案在每个图像和全黑对照图像下的支持度来校准相对答案支持度"
+    "h": "反事实证据校准",
+    "d": "通过比较同一答案在原始图像与全黑图像下的支持强度，强制模型在有视觉输入时对答案的支撑更强，从而校准视觉证据的影响力"
    }
   ],
   "proof": [
    {
     "h": "COCO",
-    "d": "在SmolVLM-2B上，VEC-TTA达到45.3% ROUGE-L，比最强方法高出29.4%"
+    "d": "在COCO数据集上，VEC-TTA达到45.3% ROUGE-L，比现有最强方法高29.4%，说明视觉证据校准显著提升了答案相关性"
    },
    {
-    "h": "",
-    "d": "IEC在所有五个基准上均提高了性能，支持结合伪目标拟合和跨视图一致性的重要性"
+    "h": "Qwen-2B",
+    "d": "在Qwen-2B模型上，VEC-TTA在多个基准上均优于基线方法，表明其泛化能力较强"
    },
    {
-    "h": "",
-    "d": "CEC在没有IEC阶段的情况下也提高了性能，支持关联图像和全黑对照图像之间的相对答案支持度校准的实用性"
+    "h": "SmolVLM-2B",
+    "d": "在SmolVLM-2B上，IC和CEC模块分别提升性能，证明视觉一致性与反事实校准对答案依赖性有独立贡献"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) Marafioti et al. (2025); Yang et al. (2025); Lu et al. (2025) support a range of image-conditioned tasks, including visual question answering and image captioning. Beyond their pretrained capabilities, additional computation at test time provides an opportunity to improve their predictions. Test-time scaling (TTS) Wang et al. (2025); Hu et al. (2026) allocates this computation to exploring and aggregating predictions from a frozen model, whereas test-time adaptation (TTA) Lafon et al. (2026); Dastmalchi et al. ; Kaya et al. (2026) temporarily updates model parameters using inference-time signals to enable instance-specific correction. However, accuracy improvements alone do not characterize whether the prediction is grounded in the given image Sun et al. (2025). A generative MLLM may produce the correct answer without relying sufficiently on the relevant visual content Liu et al. (2025b); Shi et al. (2026).",

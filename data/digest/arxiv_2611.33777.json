@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医疗视觉问答",
-  "core": "MedPACT框架，通过即时答案支持和后续决策内容依赖指导来学习医疗视觉问答中的观察策略",
-  "gain": "在六个医疗VQA基准上，MedPACT-8B在所有基准上表现最佳，相对Qwen3-VL背板",
+  "task": "医疗视觉推理中的观察策略学习",
+  "core": "MedPACT通过即时答案支持与前瞻性指导联合信用分配，学习在医疗图像中何时观察、何处观察及何时作答",
+  "gain": "MedPACT-8B在MIMIC上比对应Qwen3-VL提升8.98个百分点，优于MedVR框架，说明观察策略更有效",
   "kind": "新方法"
  },
  "about": {
@@ -66,35 +66,43 @@
  },
  "aid": "2611.33777",
  "story": {
-  "task": "医疗视觉问答",
-  "what": "MedPACT框架，通过即时答案支持和后续决策内容依赖指导来学习医疗视觉问答中的观察策略",
-  "claim": "作者认为，通过即时答案支持和后续决策内容依赖指导，可以有效学习医疗视觉问答中的观察策略",
-  "prior": "早期RL基医疗视觉语言模型仅优化固定视觉输入的文本推理",
-  "gap": "前人方法无法明确识别每个观察的视觉内容是否对当前答案有贡献或指导后续决策",
+  "task": "医疗视觉推理中的观察策略学习",
+  "what": "MedPACT通过即时答案支持与前瞻性指导联合信用分配，学习在医疗图像中何时观察、何处观察及何时作答",
+  "claim": "作者认为观察的价值不仅在于当前答案的支撑，更在于其对后续视觉决策的引导能力",
+  "prior": "早期方法依赖固定视觉输入优化文本推理，或使用区域级标注进行显式定位，但标注稀缺且成本高；近期方法通过轨迹空间共识或评估打分获取中间监督，却无法区分单个观察内容对当前或后续决策的实际贡献",
+  "gap": "前人方法无法分离观察内容对当前答案和后续决策的真实影响，导致无法有效学习具有选择性的观察策略",
   "kind": "新方法",
-  "hook": "通过即时支持和内容依赖指导，有效学习医疗视觉问答中的观察策略",
+  "hook": "观察价值在当前与未来决策中同等重要",
   "how": [
    {
-    "h": "即时支持",
-    "d": "比较使用真实观察和匹配替代观察诱导的后续行动，隔离观察内容如何改善后续决策"
+    "h": "构建匹配视觉回报",
+    "d": "在共享真实观察历史的前提下，对比实际观察与匹配替代观察下产生的后续动作，分离出视觉内容对当前答案的直接支持"
    },
    {
-    "h": "内容依赖指导",
-    "d": "结合即时支持和内容依赖指导，将观察信用分配给对应的工具调用标记"
+    "h": "设计内容控制估计器",
+    "d": "利用匹配替代观察的行动差异，估计特定视觉观测对后续决策的前瞻性引导作用，形成内容依赖的信用信号"
    },
    {
-    "h": "联合信用",
-    "d": "将即时和前瞻信用结合到GRPO中，同时监督轨迹级结果"
+    "h": "融合信用分配至GRPO",
+    "d": "将即时答案支持与前瞻性指导的信用同时分配给对应的工具调用token，实现动作级监督与策略优化"
    }
   ],
   "proof": [
    {
-    "h": "4B和8B背板",
-    "d": "在六个医疗VQA基准上，MedPACT-8B在所有基准上表现最佳，相对Qwen3-VL背板，4B和8B规模分别提高8.55和8.98个百分点"
+    "h": "MIMIC",
+    "d": "MedPACT-8B在MIMIC上比对应Qwen3-VL提升8.98个百分点，优于MedVR框架，说明观察策略更有效"
+   },
+   {
+    "h": "ChestX-ray14",
+    "d": "MedPACT-4B在ChestX-ray14上优于Qwen3-VL-30B-A3B和MedGamma-27B，证明其策略泛化能力更强"
+   },
+   {
+    "h": "All Benchmarks",
+    "d": "MedPACT-4B相比MedVR-4B减少85.4%生成token和90.9%延迟，表明其避免冗余观察，显著降低推理成本"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Medical visual question answering (VQA) requires connecting an image to the evidence that supports its interpretation. For a visual agent, this is a sequential decision problem: inspect the image, examine a selected region, and determine whether further observation is needed before answering. In clinical practice, a similar decision process arises in medical image interpretation, where visual search is directed toward diagnostic findings. A clinician may reach a conclusion directly from an initial overview, resolve uncertainty by closely examining a selected region, or use that examination to identify where to look next. This motivates an observation policy that recognizes when existing evidence is sufficient and values further observations for both their immediate support for the answer and their prospective guidance of subsequent inspection.",

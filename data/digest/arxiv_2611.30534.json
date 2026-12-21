@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "异步执行下的视觉语言行动",
-  "core": "DelayOPSD 让异步执行的视觉语言行动模型模仿同步执行的模型",
-  "gain": "延迟为0.5秒时，延迟执行的成功率为78.7%，高于其他方法",
-  "kind": "分析研究"
+  "task": "异步策略自蒸馏",
+  "core": "DelayOPSD 用同步策略作为教师，监督延迟策略在自身延迟回放中的动作生成过程，使学生在去噪过程中学习匹配教师的输出",
+  "gain": "在10步延迟下，训练于自身回放的DelayOPSD成功率达到78.7%，优于仅使用演示数据的70.2%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We investigate this mismatch by comparing actions predicted from observations at planning and execution times."
@@ -70,35 +70,47 @@
  },
  "aid": "2611.30534",
  "story": {
-  "task": "异步执行下的视觉语言行动",
-  "what": "DelayOPSD 让异步执行的视觉语言行动模型模仿同步执行的模型",
-  "claim": "作者认为异步执行的视觉语言行动模型在延迟执行时表现不佳，可以通过模仿同步执行的模型来改进",
-  "prior": "同步执行的模型在执行延迟时表现更好，异步执行的模型在执行延迟时表现较差",
-  "gap": "异步执行的模型在执行延迟时，其生成的动作与实际执行的动作不一致，导致性能下降",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "异步策略自蒸馏",
+  "what": "DelayOPSD 用同步策略作为教师，监督延迟策略在自身延迟回放中的动作生成过程，使学生在去噪过程中学习匹配教师的输出",
+  "claim": "作者认为执行延迟导致策略在真实环境中的动作与生成时的观测严重不一致，这种差异在失败场景中尤为显著，而前人方法未关注这一动态偏差",
+  "prior": "前人通过行为克隆训练策略，或在推理时添加模块预测缺失观测，或对演示数据进行微调来缓解延迟影响",
+  "gap": "前人方法依赖外部演示数据或额外模块，无法捕捉策略在真实延迟执行中因环境演化产生的动作偏差，尤其在失败场景中缺乏有效建模",
+  "kind": "新方法",
+  "hook": "延迟执行中动作偏差，自蒸馏可解",
   "how": [
    {
-    "h": "同步教师",
-    "d": "使用执行时的观察作为教师"
+    "h": "构建同步教师",
+    "d": "从同一策略中，使用执行时刻的观测构建同步策略，作为教师模型，其输出基于当前环境状态"
    },
    {
-    "h": "延迟学生",
-    "d": "使用早期帧和正在执行的动作作为观察"
+    "h": "采样延迟学生",
+    "d": "学生策略仅观测早期帧和正在执行的动作，生成动作块时使用延迟观测初始化去噪过程"
    },
    {
-    "h": "匹配过程",
-    "d": "学生模仿教师的整个去噪过程"
+    "h": "同步去噪轨迹",
+    "d": "学生在去噪过程中，持续与教师的输出进行对比，通过损失函数对齐其生成的动作块与教师的预测"
+   },
+   {
+    "h": "自蒸馏训练",
+    "d": "在延迟回放中，学生策略在物理时间与去噪时间两个维度上，学习模仿教师在真实执行状态下的行为"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "延迟为0.5秒时，延迟执行的成功率为78.7%，高于其他方法"
+    "d": "在10步延迟下，训练于自身回放的DelayOPSD成功率达到78.7%，优于仅使用演示数据的70.2%，说明延迟执行中的动作偏差可被有效建模"
+   },
+   {
+    "h": "Kinetix",
+    "d": "在Kinetix上，DelayOPSD的平均成功率最高，表明其在不同任务中均能有效应对延迟导致的性能下降"
+   },
+   {
+    "h": "真实机器人",
+    "d": "在真实机器人上，成功从46%提升至62%，证明该方法在实际部署中显著提升了鲁棒性与任务完成率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Flow-based vision-language-action (VLA) policies such as pi_0, pi_0.5 and SmolVLA generate action chunks, short sequences of future actions, by solving a flow ODE initialized with Gaussian noise. Generating each action chunk requires a forward pass of a large vision-language backbone and multiple denoising steps, taking tens to hundreds of milliseconds on a desktop GPU and even longer on edge or networked hardware. Under synchronous execution the robot stops while each chunk is generated, increasing task completion time and preventing the robot from reacting during generation. Asynchronous execution removes these pauses by generating the next chunk while the current chunk is being executed, making it essential for VLA deployment. However, asynchronous execution introduces a mismatch between the observation used for action generation and the state at which the generated actions are executed. While a new chunk is generated, the robot continues executing the committed actions of the current chunk for K control steps (the delay). Consequently, the new chunk generated from observation o_t is executed from step t+K, when the environment has already evolved to o_t+K, which was unseen by the policy during generation (Fig. 2a). Since flow-based policies trained with behavior cloning do not account for this mismatch, executing them asynchronously leads to a drop in task success rate, which becomes more pronounced as the delay increases (Fig. 3).",

@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "长视频理解",
-  "core": "FlexSelect提出了一种灵活且高效的长视频处理策略，通过利用参考层的跨模态注意力权重来识别和保留视频中的关键视觉内容",
-  "gain": "FlexSelect-Lite在7B参数规模下比其他方法高出5.5分，证明了其有效性",
+  "core": "FlexSelect通过跨模态注意力权重估计视频token的重要性，结合轻量级排名监督选择器过滤冗余token，将长视频中的无关内容剔除，保留语义关键帧",
+  "gain": "在VideoMME上平均提升+4.5分，其中LongVB提升+3.7分",
   "kind": "新方法"
  },
  "about": {
@@ -84,30 +84,42 @@
  "aid": "2506.00993",
  "story": {
   "task": "长视频理解",
-  "what": "FlexSelect提出了一种灵活且高效的长视频处理策略，通过利用参考层的跨模态注意力权重来识别和保留视频中的关键视觉内容",
-  "claim": "作者认为FlexSelect解决了长视频理解中的计算和内存瓶颈",
-  "prior": "前人通常通过训练视频语言模型来处理长视频，但这种方法效率低下且难以扩展",
-  "gap": "前人的方法在处理长视频时面临计算和内存的挑战，FlexSelect通过动态平衡效率和性能，利用视频语言模型内部的注意力模式来解决这些问题",
+  "what": "FlexSelect通过跨模态注意力权重估计视频token的重要性，结合轻量级排名监督选择器过滤冗余token，将长视频中的无关内容剔除，保留语义关键帧",
+  "claim": "作者认为VideoLLM内部的跨模态注意力模式中存在稳定的语义相关性信号，且这种信号在中间层达到峰值，可被直接用于无需训练地识别关键视觉内容",
+  "prior": "前人采用大量训练或简单启发式规则（如时间连续性、帧频率）进行token选择，例如SF-LLaVA、TPO、Quato和ViLAMP",
+  "gap": "现有方法依赖额外训练或简单规则，难以在不牺牲性能的前提下高效压缩长视频输入，而FlexSelect利用模型自身注意力结构实现训练自由且高效的token筛选",
   "kind": "新方法",
-  "hook": "动态平衡效率和性能",
+  "hook": "无需训练，直接用注意力找关键帧",
   "how": [
    {
-    "h": "训练自由管道",
-    "d": "从最优参考层提取跨模态注意力权重，用于识别视频中的关键视觉内容"
+    "h": "识别参考层",
+    "d": "分析跨模态注意力权重在不同transformer层的变化，发现中间层的注意力权重最能反映语义对齐，因此选定该层作为参考层"
    },
    {
-    "h": "排名监督选择器",
-    "d": "训练轻量级选择器以复制参考模型层的跨模态注意力排名，实现快速准确的视觉内容过滤"
+    "h": "训练自由排名生成",
+    "d": "直接从参考层的跨模态注意力权重中提取每个视频token的重要性分数，形成无需训练的语义相关性排名"
+   },
+   {
+    "h": "轻量级选择器训练",
+    "d": "设计一个轻量级模型，通过监督学习模仿参考层的token排名，学习如何根据重要性对视频token进行过滤，实现快速准确的冗余剔除"
    }
   ],
   "proof": [
    {
     "h": "VideoMME",
-    "d": "FlexSelect-Lite在7B参数规模下比其他方法高出5.5分，证明了其有效性"
+    "d": "在VideoMME上平均提升+4.5分，其中LongVB提升+3.7分，说明在复杂多模态问题中保留关键token有效提升了理解能力"
+   },
+   {
+    "h": "LVBench",
+    "d": "在LVBench上提升+9.8分，显著优于SF-LLaVA、TPO等方法，证明其在长视频推理任务中具备更强的语义建模能力"
+   },
+   {
+    "h": "FlexSelect-Lite",
+    "d": "在保持平均+3.9分提升的同时降低计算开销，验证了轻量级选择器在效率与性能之间实现了良好平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Long-form video understanding is crucial for applications such as analyzing movies, building multimodal web agents, assisting in video surveillance tasks. Recent Video Large Language Models (VideoLLMs) have shown impressive results on short video clips, combining vision and language processing to answer questions or follow instructions about video content. However, extending these models to process long videos presents significant challenges. Long videos yield a substantial volume of visual tokens, often surpassing the context length of transformer-based LLMs. Additionally, processing entire long videos with VideoLLMs leads to excessive computational and memory overhead, making effective long video analysis infeasible.",

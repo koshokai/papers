@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "3D室内场景合成",
-  "core": "SceneCast 用于从大量未标注视频中训练3D室内场景生成模型",
-  "gain": "在3D-FRONT基准上，我们的无标注方法在场景质量上优于最先进的监督方法，FID降低10%，KID提高18%",
+  "core": "SceneCast模型基于无标注视频训练，通过序列预测物体并结合LLM奖励信号优化，将部分视图下的场景补全转化为完整且一致的3D场景",
+  "gain": "FID降低10%，KID降低18%，CKL和PIoU提升，表明生成场景在视觉保真度、多样性及空间合理性上优于现有方法",
   "kind": "新方法"
  },
  "about": {
@@ -84,30 +84,38 @@
  "aid": "2611.30345",
  "story": {
   "task": "3D室内场景合成",
-  "what": "SceneCast 用于从大量未标注视频中训练3D室内场景生成模型",
-  "claim": "作者认为无需人工标注即可训练高质量的3D室内场景生成模型",
-  "prior": "现有方法依赖于昂贵且难以扩展的高质室内标注数据集，如3D-FRONT和ScanNet",
-  "gap": "现有方法依赖于人工标注数据，导致成本高且泛化能力有限；在线视频数据质量参差不齐且缺乏控制",
+  "what": "SceneCast模型基于无标注视频训练，通过序列预测物体并结合LLM奖励信号优化，将部分视图下的场景补全转化为完整且一致的3D场景",
+  "claim": "作者认为，3D场景生成中的几何合理性并非依赖语言推理，而是需要可执行的几何验证来确保物理一致性",
+  "prior": "前人使用规则建模、深度生成框架或3D布局预测管线，依赖人工标注数据集如3D-FRONT和ScanNet进行训练",
+  "gap": "现有方法因依赖人工标注数据成本高且难以扩展，且视频数据质量不一，导致生成场景在几何上易出错、缺乏物理一致性",
   "kind": "新方法",
-  "hook": "无需标注的3D室内场景生成",
+  "hook": "几何验证比语言推理更关键",
   "how": [
    {
-    "h": "视频序列化",
-    "d": "模型按顺序预测3D物体，通过强化学习进行微调，使用语言模型提供奖励信号"
+    "h": "序列预测",
+    "d": "模型以Transformer结构预测3D物体的中心位置、旋转角度、尺寸和类别，按顺序构建场景，每个物体的属性由前一物体的布局引导"
    },
    {
-    "h": "数据剪裁",
-    "d": "引入 \trim 方法，通过控制视频生成模型生成合成室内场景，并使用熵加权策略进行质量评估，保留高质量前缀片段"
+    "h": "RL优化",
+    "d": "模型通过强化学习进行微调，LLM作为空间常识评估者，通过链式思维和可执行的几何检查提供奖励信号，修正物体配置中的不一致"
+   },
+   {
+    "h": "数据裁剪",
+    "d": "引入trim方法，利用视频生成模型合成训练视频，再通过多标准质量评估和基于熵的加权策略，保留高质量的视频前缀片段"
    }
   ],
   "proof": [
    {
     "h": "3D-FRONT",
-    "d": "在3D-FRONT基准上，我们的无标注方法在场景质量上优于最先进的监督方法，FID降低10%，KID提高18%"
+    "d": "FID降低10%，KID降低18%，CKL和PIoU提升，表明生成场景在视觉保真度、多样性及空间合理性上优于现有方法"
+   },
+   {
+    "h": "3D-FRONT",
+    "d": "启用代码执行后PIoU进一步下降0.27，说明精确的几何计算对提升场景物理一致性至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "3D indoor scene synthesis is a core form of world model, with broad applications in 3D computer vision, computer graphics, and embodied AI. Given an initial (possibly empty) set of objects placed in a scene, the task requires generating additional objects to produce a complete, coherent scene. The backbone network can be further trained with language conditions to support text-to-scene generation.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "UI 地标",
-  "core": "FocusUI，一种高效的 UI 地标框架，选择与指令相关的视觉标记，同时保留位置连续性",
-  "gain": "FocusUI-7B 在 30% 的视觉标记保留下，性能下降仅 3.2%",
-  "kind": "分析研究"
+  "task": "高效UI定位",
+  "core": "FocusUI选择与指令相关的视觉补丁，融合指令引导得分和基于规则的UI图得分，下采样大面积同质区域，同时通过PosPad策略保持位置连续性",
+  "gain": "FocusUI-7B比GUI-Actor-7B性能提升3.7%，在仅保留30%视觉token时性能仅下降3.2%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we pioneer the task of efficient UI grounding."
@@ -87,31 +87,39 @@
  },
  "aid": "2601.03928",
  "story": {
-  "task": "UI 地标",
-  "what": "FocusUI，一种高效的 UI 地标框架，选择与指令相关的视觉标记，同时保留位置连续性",
-  "claim": "作者认为，精确的 UI 地标任务需要保留视觉标记的位置连续性",
-  "prior": "前人通常通过处理高分辨率截图来完成 UI 地标任务，这些截图被分割成数千个视觉标记",
-  "gap": "前人方法在处理高分辨率截图时，由于位置信息丢失导致精确度下降",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "高效UI定位",
+  "what": "FocusUI选择与指令相关的视觉补丁，融合指令引导得分和基于规则的UI图得分，下采样大面积同质区域，同时通过PosPad策略保持位置连续性",
+  "claim": "作者认为UI定位中位置连续性比单纯减少视觉token更重要，通用剪枝方法因破坏序列结构导致精度严重下降",
+  "prior": "前人采用通用视觉token剪枝方法，在预填充阶段根据冗余性和重要性差异进行选择，但直接删除token会破坏序列位置连续性，导致UI定位精度大幅下降",
+  "gap": "通用剪枝方法在UI定位任务中因破坏位置连续性导致精度显著下降，而现有方法未考虑UI交互中位置关系的连续性需求",
+  "kind": "新方法",
+  "hook": "剪枝不破坏位置，定位更准",
   "how": [
    {
-    "h": "构建监督",
-    "d": "融合指令条件下的评分和基于规则的 UI 图评分，以选择与指令相关的视觉标记，减少冗余和大区域的权重"
+    "h": "补丁级监督",
+    "d": "构建指令条件得分与基于规则的UI图得分的融合模型，训练轻量级Query-Guided Saliency Scorer，预测每个补丁的显著性，过滤无关视觉token"
    },
    {
-    "h": "压缩标记",
-    "d": "将连续丢弃的视觉标记压缩成一个特殊标记，放置在序列的最后一个位置，以保留位置连续性"
+    "h": "PosPad策略",
+    "d": "将被删除的连续视觉token序列压缩为一个特殊标记，并放置在该序列末尾位置，从而在不破坏序列结构的前提下保留位置信息"
    }
   ],
   "proof": [
    {
     "h": "ScreenSpot-Pro",
-    "d": "FocusUI-7B 在 30% 的视觉标记保留下，性能下降仅 3.2%，而 GUI-Actor-7B 的性能提升 3.7%"
+    "d": "FocusUI-7B比GUI-Actor-7B性能提升3.7%，在仅保留30%视觉token时性能仅下降3.2%，说明位置连续性有效维持了定位精度"
+   },
+   {
+    "h": "UI-100",
+    "d": "在30% token保留下仍保持优于基线的性能，证明方法在低token场景下仍具备稳定定位能力"
+   },
+   {
+    "h": "ScreenSpot-200",
+    "d": "与GUI-Actor-7B相比，FocusUI-7B在指令相关性任务中准确率提升，表明其在复杂UI场景下更有效捕捉关键区域"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "User interface (UI) visual grounding asks a model to locate a target region in a high-resolution screenshot given a natural language instruction. Modern vision-language models (VLMs) have shown strong performance in UI tasks, including navigation and grounding, mainly driven by their abilities in processing high-resolution visual information. However, UI screenshots are typically high-resolution, and patchified into thousands of visual tokens that dominate the sequence budget (Fig. 1(b)). This extreme visual token skew causes substantial computational overhead. Although accuracy has improved rapidly, efficiency has been underexplored: naïve visual token pruning designed for natural images breaks positional continuity in multimodal sequences and yields severe accuracy drops on precise UI grounding tasks. Recent studies in token pruning strategies aim to mitigate the rapidly growing computational cost by visual tokens. It is typically achieved by exploiting redundancy and importance variance, and applying selection in prefilling stage to reduce memory and computation costs during decoding. However, directly dropping visual tokens incurs position information loss, as sequence continuity is broken, leading to severe accuracy drops on precise UI grounding.",

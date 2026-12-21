@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉信息增强",
-  "core": "SAVE通过引导SAE特征，增强模型的视觉信息处理能力，减少对象幻觉",
-  "gain": "SAVE在CHAIR上降低了CHAIR_S 32%，从31.2提升到21.4，优于所有基线，仅次于Devils",
+  "task": "缓解视觉幻觉",
+  "core": "SAVE框架通过二元物体存在性问题探针识别视觉理解特征，引导模型沿这些特征方向运行，增强视觉信息处理，从而有效减少幻觉生成",
+  "gain": "在LLaVA-1.6上CHAIR_S从31.2降至21.4，下降32%；在LLaVA-NeXT上从34.2降至28.0",
   "kind": "新方法"
  },
  "about": {
@@ -82,35 +82,43 @@
  },
  "aid": "2512.07730",
  "story": {
-  "task": "视觉信息增强",
-  "what": "SAVE通过引导SAE特征，增强模型的视觉信息处理能力，减少对象幻觉",
-  "claim": "作者认为SAVE有效缓解了MMLMs中的对象幻觉问题",
-  "prior": "前人通常通过对比增强解码和潜层引导来缓解视觉信息损失",
-  "gap": "前人方法未能明确捕捉模型的视觉理解特征，导致幻觉问题",
+  "task": "缓解视觉幻觉",
+  "what": "SAVE框架通过二元物体存在性问题探针识别视觉理解特征，引导模型沿这些特征方向运行，增强视觉信息处理，从而有效减少幻觉生成",
+  "claim": "作者认为视觉幻觉源于模型内部视觉表征的系统性偏移，而非随机失败，真正关键在于模型对视觉信息的表征能力",
+  "prior": "前人通过对比解码或潜在空间引导试图缓解视觉信息丢失，但缺乏对模型内部视觉表征结构的清晰理解",
+  "gap": "前人方法未能明确识别模型中真正反映视觉理解的内部特征，导致引导方向模糊，无法有效抑制幻觉",
   "kind": "新方法",
-  "hook": "通过引导SAE特征，SAVE有效缓解MMLMs中的对象幻觉",
+  "hook": "幻觉源于表征偏移，非语言先验",
   "how": [
    {
-    "h": "引导潜层特征",
-    "d": "通过二元物体存在性问题回答探针，识别出最能反映模型视觉信息处理的特征"
+    "h": "探针设计",
+    "d": "设计二元物体存在性问题探针，计算正确与幻觉响应在SAE激活上的分离分数，识别出最能反映视觉理解的潜在特征"
    },
    {
-    "h": "增强视觉理解",
-    "d": "通过这些特征引导模型，增强其视觉信息，使其更接近真实物体描述，减少幻觉"
+    "h": "特征提取",
+    "d": "基于探针结果，提取在正确响应中显著激活、在幻觉响应中弱激活的SAE特征，定义为视觉理解特征"
    },
    {
-    "h": "实验验证",
-    "d": "SAVE在标准基准上优于最先进的无训练方法，如CHAIR_S上CHAIRS从31.2提升到21.4，CHAIRI从40.0提升到20.2"
+    "h": "模型引导",
+    "d": "在推理阶段将模型的注意力或输出路径引导至这些视觉理解特征方向，强化对图像内容的依赖"
    }
   ],
   "proof": [
    {
     "h": "CHAIR",
-    "d": "SAVE在CHAIR上降低了CHAIR_S 32%，从31.2提升到21.4，优于所有基线，仅次于Devils"
+    "d": "在LLaVA-1.6上CHAIR_S从31.2降至21.4，下降32%；在LLaVA-NeXT上从34.2降至28.0，下降18%；在Qwen2-VL上从40.0降至20.2"
+   },
+   {
+    "h": "POPE",
+    "d": "在所有评估设置下均取得最高平均F1和准确率，表明对真实物体的识别能力更强，幻觉更少"
+   },
+   {
+    "h": "MMHal-Bench",
+    "d": "在LLaVA和Qwen2-VL上均取得最高平均得分和最低幻觉率，优于所有基线方法，验证了方法的泛化性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) have achieved strong performance across various multimodal tasks such as image captioning, visual question answering, and multimodal reasoning by aligning visual inputs with pretrained language models. However, these models are prone to object hallucination—the generation of text describing non-existent objects or attributes not grounded in the visual input. Unlike hallucination in unimodal LLMs, which mainly arises from linguistic priors, hallucination in MLLMs additionally involves failures in visual grounding, stemming from misaligned attention or suppressed visual cues.",

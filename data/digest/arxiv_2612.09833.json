@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言跟踪",
-  "core": "CatchAnything框架，结合连续局部跟踪和稀疏、基于记忆的MLLM定位",
-  "gain": "在WebUAV上，我们的方法在帧1135（IoU从0.00提升到0.90）恢复了从干扰引起的漂移",
-  "kind": "分析研究"
+  "task": "视觉-语言跟踪",
+  "core": "CatchAnything将语义理解与视觉跟踪解耦，通过稀疏记忆引导的MLLM接地和轻量级跟踪器协同工作，实现高效连续定位",
+  "gain": "在LaSOT上比SAVLT-L提升1.71% AUC，推理速度达97.37 FPS，是其四倍以上，证明高效性与准确性平衡",
+  "kind": "新方法"
  },
  "about": {
   "en": "To overcome this, we present CatchAnything, an asynchronous framework coupling continuous local tracking with sparse, memory-guided MLLM grounding."
@@ -82,39 +82,43 @@
  },
  "aid": "2612.09833",
  "story": {
-  "task": "视觉语言跟踪",
-  "what": "CatchAnything框架，结合连续局部跟踪和稀疏、基于记忆的MLLM定位",
-  "claim": "作者认为通过稀疏、异步的语义定位，可以在不牺牲实时效率的情况下实现跨域泛化",
-  "prior": "现有方法要么依赖初始框，要么使用频繁的MLLM推理引入延迟",
-  "gap": "现有方法在连续视觉定位和开放世界语义理解之间存在冲突",
-  "kind": "分析研究",
-  "hook": "异步框架解决连续视觉定位和开放世界语义理解的冲突",
+  "task": "视觉-语言跟踪",
+  "what": "CatchAnything将语义理解与视觉跟踪解耦，通过稀疏记忆引导的MLLM接地和轻量级跟踪器协同工作，实现高效连续定位",
+  "claim": "作者认为真正的瓶颈不是语义理解能力，而是频繁语义推理对高频率视觉定位的破坏，应通过异步稀疏接地来解耦二者",
+  "prior": "现有方法如SAVLT-L依赖频繁MLLM推理进行语义接地，LocateAnything则依赖专用视觉表示但缺乏全局语义恢复能力",
+  "gap": "前人方法要么因频繁语义推理导致延迟，要么因缺乏全局语义理解在严重遮挡下无法恢复，无法兼顾实时性与鲁棒性",
+  "kind": "新方法",
+  "hook": "稀疏接地，高效不牺牲精度",
   "how": [
    {
-    "h": "问题定义",
-    "d": "定义了目标跟踪问题，即在没有初始框的情况下连续预测目标框"
+    "h": "构建记忆库",
+    "d": "采用分层记忆库保存长期外观与短期观测，确保目标身份在遮挡或外观变化时仍可被识别"
    },
    {
-    "h": "稀疏记忆引导定位",
-    "d": "使用稀疏记忆引导的MLLM定位，仅在必要时进行推理"
+    "h": "压缩记忆表示",
+    "d": "使用Context-Aware Memory Encoder（CAME）将历史证据压缩为仅48个记忆token，降低MLLM推理负担"
    },
    {
-    "h": "异步捕获机制",
-    "d": "异步捕获机制利用内存中的即时信息，将延迟预测传播到当前帧"
+    "h": "异步补帧机制",
+    "d": "当跟踪器延迟时，利用记忆库中的即时记忆信息将预测结果回传至当前帧，维持时间连续性"
    }
   ],
   "proof": [
    {
-    "h": "WebUAV",
-    "d": "在WebUAV上，我们的方法在帧1135（IoU从0.00提升到0.90）恢复了从干扰引起的漂移"
+    "h": "LaSOT",
+    "d": "在LaSOT上比SAVLT-L提升1.71% AUC，推理速度达97.37 FPS，是其四倍以上，证明高效性与准确性平衡"
    },
    {
-    "h": "TLN2K",
-    "d": "在TLN2K上，内存自由定位仅获得53.33%的AUC，甚至低于初始化仅的基线（56.02%）"
+    "h": "WebUAV",
+    "d": "在帧1135处从0.00 IoU恢复到0.90，说明在干扰导致漂移后具备强恢复能力"
+   },
+   {
+    "h": "TNL2K",
+    "d": "记忆-free接地AUC仅53.33%，低于初始化基线，说明语义接地不可或缺；分层记忆库达到0.72接地IoU，优于其他策略"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Bounding box-free vision-language tracking (VLT) aims to continuously localize a target specified by natural language without relying on an initial ground-truth bounding box. For instance, in interactive sports filming, a camera may follow “the player initially controlling the ball.” After a pass or occlusion, however, other players may share similar appearances or satisfy the same semantic description. Thus, bounding box-free tracking must preserve the identity of the originally designated instance rather than repeatedly grounding the description independently.",

@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "遥感推理分割",
-  "core": "FFSeg模块将段任何模型的多尺度输出软融合，生成信任不同尺度的置信图",
-  "gain": "提高了0.03的准确率，证明了FFSeg在零样本评估中的优势",
+  "core": "FFSeg 通过 ScaleFuse 模块对 SAM 多尺度输出进行软融合，生成区域置信图；再通过 DualLook 模块在全图和裁剪图上重新提示冻结的几何 VLM，并用加权融合头合并多分支结果，最终输出分割掩码",
+  "gain": "在 EarthReason 数据集上，FFSeg 比最强基线提升 2.18% gIoU 和 8.15% cIoU",
   "kind": "新方法"
  },
  "about": {
@@ -83,34 +83,38 @@
  "aid": "2612.03399",
  "story": {
   "task": "遥感推理分割",
-  "what": "FFSeg模块将段任何模型的多尺度输出软融合，生成信任不同尺度的置信图",
-  "claim": "作者认为FFSeg解决了段任何模型多尺度输出的融合问题",
-  "prior": "当前方法通常只保留一个解码的掩码，忽视了段任何模型的多尺度假设",
-  "gap": "前人方法卡在多尺度输出的融合上，FFSeg解决了这一问题",
+  "what": "FFSeg 通过 ScaleFuse 模块对 SAM 多尺度输出进行软融合，生成区域置信图；再通过 DualLook 模块在全图和裁剪图上重新提示冻结的几何 VLM，并用加权融合头合并多分支结果，最终输出分割掩码",
+  "claim": "作者认为遥感图像中多尺度假设的隐式信息被现有方法忽视，真正关键的不是单一掩码，而是不同尺度下对目标的多角度证据",
+  "prior": "前人通常只保留 SAM 返回的一个掩码，忽略其多尺度假设，导致对小目标和复杂场景的感知能力不足",
+  "gap": "现有方法仅使用 SAM 的单个解码掩码，未能利用其多尺度输出的互补性，从而在处理大范围、尺度变化剧烈的遥感图像时表现不佳",
   "kind": "新方法",
-  "hook": "遥感推理分割的新方法",
+  "hook": "多尺度融合，反向提示，提升遥感分割精度",
   "how": [
    {
     "h": "ScaleFuse",
-    "d": "软融合段任何模型的多输出，生成信任不同尺度的置信图"
+    "d": "在问题条件引导下，对 SAM 返回的多个掩码进行软融合，生成一个区域置信图，使不同尺度的假设在对应区域中被赋予不同权重"
    },
    {
     "h": "DualLook",
-    "d": "重新提示冻结的几何VLM，生成全图和缩放视图的掩码，通过软融合头合并"
+    "d": "在原始图像和放大裁剪图上，重新提示冻结的几何 VLM，获取两个视角的预测分支，通过门控 SoftFuse 头融合两者，增强对目标结构的感知"
    }
   ],
   "proof": [
    {
-    "h": "RealWorldQA",
-    "d": "提高了0.03的准确率，证明了FFSeg在零样本评估中的优势"
+    "h": "EarthReason",
+    "d": "在 EarthReason 数据集上，FFSeg 比最强基线提升 2.18% gIoU 和 8.15% cIoU，尤其在大目标上优势明显，说明多尺度融合提升了对复杂结构的建模能力"
    },
    {
     "h": "RRSIS-D",
-    "d": "在RRSIS-D上提高了16.33%的gIoU和23.43%的cIoU，证明了FFSeg的性能提升"
+    "d": "在 RRSIS-D 上，FFSeg 提升 gIoU 2.10%、cIoU 3.30%，显著优于 VisionReasoner 原始模型，表明多视角提示增强了对细粒度目标的定位能力"
+   },
+   {
+    "h": "RISBench",
+    "d": "在 RISBench 上，FFSeg 提升 gIoU 25.00%、cIoU 21.07%，远超现有方法，证明其在零样本迁移中具备更强的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Remote sensing applications, such as disaster response and land-use analysis, increasingly require an AI assistant that localizes what a free-form instruction asks for in an overhead image. Remote sensing reasoning segmentation formalizes this need, since given an image and an implicit query, the system must return a pixel mask of the region that satisfies the intent, often relying on world knowledge and geospatial common sense rather than a closed-set category name. For example, the question may ask where rescue teams can land, rather than directly asking to segment that helipad. This setting is stricter than referring expression segmentation, where an explicit noun phrase names the target, and than Visual Question Answering (VQA), where the deliverable is a short answer rather than a spatially precise region.",

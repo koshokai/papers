@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频关键帧选择",
-  "core": "新的探索-验证框架V-Socrate，用于选择长视频中的关键帧",
-  "gain": "V-Socrate在LongVideoBench上达到66.19，比最强的帧选择基线高3.21点",
-  "kind": "分析研究"
+  "task": "长视频关键帧选择",
+  "core": "V-Socrate通过探索阶段提出候选帧，再由独立验证阶段在全分辨率下检查是否包含充分证据，将帧探索与验证解耦，从而提升选择准确性并减少传递帧数",
+  "gain": "在Qwen3-VL-8B下达到66.19准确率，比最强基线AKS高3.21点",
+  "kind": "新方法"
  },
  "about": {
   "en": "Multimodal large language models encode videos as visual tokens, but hour-long inputs quickly exceed practical context and compute budgets, motivating compact, question-relevant keyframe selection as a practical strategy for long-video question answering."
@@ -61,39 +61,39 @@
  },
  "aid": "2612.13126",
  "story": {
-  "task": "视频关键帧选择",
-  "what": "新的探索-验证框架V-Socrate，用于选择长视频中的关键帧",
-  "claim": "作者认为V-Socrate通过分离关键帧探索和验证步骤，提高了长视频问答的准确性",
-  "prior": "现有方法要么使用单一帧排序方法，要么使用迭代视频代理，但这些方法要么缺乏对视频时长的考虑，要么依赖于训练有素的模型",
-  "gap": "现有方法在选择关键帧时容易遗漏或过度覆盖关键证据，特别是在关键证据在时间上稀疏的情况下",
-  "kind": "分析研究",
-  "hook": "分离探索与验证提高长视频问答准确性",
+  "task": "长视频关键帧选择",
+  "what": "V-Socrate通过探索阶段提出候选帧，再由独立验证阶段在全分辨率下检查是否包含充分证据，将帧探索与验证解耦，从而提升选择准确性并减少传递帧数",
+  "claim": "作者认为长视频中稀疏的证据需要分阶段探索与验证，而非一次性覆盖或简单排序，真正的瓶颈是证据的充分性而非覆盖范围",
+  "prior": "前人采用检索式选择器（如Uniform、CLIP、AKS、FOCUS）或代理视频管道（如VideoTree、VideoSeek、DVD、VCA、VideoChat-A1），前者单次排序未验证证据充分性",
+  "gap": "检索式方法缺乏对证据充分性的验证，代理方法易出现搜索漂移或忽略稀疏视觉线索，导致关键证据缺失，V-Socrate通过解耦探索与验证解决了证据充分性与计算成本的矛盾",
+  "kind": "新方法",
+  "hook": "探索不等于验证，证据才真实",
   "how": [
    {
-    "h": "探索",
-    "d": "Selection Agent直接探索原始视频，提出候选帧ID"
+    "h": "探索阶段",
+    "d": "Selection Agent基于1fps索引对原始视频进行粗粒度探索，提出一组候选帧ID，不进行全分辨率验证，以降低初始计算开销"
    },
    {
-    "h": "验证",
-    "d": "Reflector Agent检查对应帧的全分辨率图像，并提供反馈或确认帧集"
-   },
-   {
-    "h": "分离",
-    "d": "将关键帧探索与验证分离，避免了探索时的遗漏和验证时的冗余"
+    "h": "验证阶段",
+    "d": "Reflector Agent对候选帧进行全分辨率视觉检查，若发现证据不足则返回反馈引导Selection Agent重新探索，否则确认帧集供下游VLM使用"
    }
   ],
   "proof": [
    {
     "h": "LongVideoBench",
-    "d": "V-Socrate在LongVideoBench上达到66.19，比最强的帧选择基线高3.21点，使用了12.5%更少的帧"
+    "d": "在Qwen3-VL-8B下达到66.19准确率，比最强基线AKS高3.21点，且仅使用12.5%少于Uniform的帧数，说明证据充分性提升显著"
    },
    {
     "h": "Video-MME",
-    "d": "在Video-MME上，V-Socrate达到67.22，比Uniform高出1.33点，且在1800个中长视频问题上表现最佳"
+    "d": "整体准确率达67.22，比Uniform高1.33点，表明在1800个中长视频问题上更稳定地捕捉关键证据"
+   },
+   {
+    "h": "匹配骨干协议",
+    "d": "在Qwen3-VL-8B下优于已复现的视频代理管道，说明其解耦设计在开放源码环境下更具可复现性和性能优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have substantially advanced video understanding, yet encoding hour-long streams as visual tokens quickly exceeds the practical context and compute budgets of standard backbones. Under a constrained frame budget, retrieval-style selectors and agentic video pipelines therefore face the same problem: deciding which frames to pass to the downstream model. This creates a tension between broad temporal coverage and precise localization of question-relevant evidence, especially when that evidence is temporally sparse.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "StreamBalance将视频流中的帧压缩到固定大小的记忆中，以保持在有限的LLM上下文预算内",
-  "gain": "+22.5的显著提升，表明平衡覆盖在证据最远的过去时最重要",
-  "kind": "分析研究"
+  "task": "流媒体视频记忆平衡",
+  "core": "StreamBalance将流媒体视频的记忆压缩问题重新定义为时间覆盖均衡问题，通过可学习的写入与保留机制，在固定大小记忆中实现内容均匀分布",
+  "gain": "在Qwen2.5-VL模型上获得+22.5的性能提升，表明在证据位于最远过去的场景下",
+  "kind": "新方法"
  },
  "about": {
   "en": "Multimodal Large Language Models (MLLMs) for streaming videos compress an unbounded stream of past frames into a fixed-size memory to stay within a limited LLM context budget."
@@ -84,35 +84,39 @@
  },
  "aid": "2612.02863",
  "story": {
-  "task": "视频问答",
-  "what": "StreamBalance将视频流中的帧压缩到固定大小的记忆中，以保持在有限的LLM上下文预算内",
-  "claim": "作者认为StreamBalance解决了视频流中记忆的不平衡问题",
-  "prior": "现有方法通常通过启发式写入产生近期偏见，导致较旧内容被粗化；通过注意力写入集中关注少数关键事件，导致远处证据丢失",
-  "gap": "前人方法在长视频流中卡在了近期偏见和远处证据丢失的问题上，StreamBalance通过平衡覆盖解决了这一问题",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "流媒体视频记忆平衡",
+  "what": "StreamBalance将流媒体视频的记忆压缩问题重新定义为时间覆盖均衡问题，通过可学习的写入与保留机制，在固定大小记忆中实现内容均匀分布",
+  "claim": "作者认为，视频流中重要但遥远的事件会因时间偏倚而被丢失，真正的瓶颈是记忆内容在时间维度上的不均衡分布",
+  "prior": "前人采用固定位置写入（如队列前端）或基于相似性的合并规则，依赖时间层级结构，导致近期内容过载、远期事件被压缩丢失",
+  "gap": "现有方法因写入策略和保留机制缺乏内容感知，产生强近期偏倚和事件冗余，使远端关键证据逐渐消失，无法维持长视频流中的持续准确推理",
+  "kind": "新方法",
+  "hook": "远端证据不被遗忘",
   "how": [
    {
-    "h": "平衡分配写入",
-    "d": "使用状态感知的最优传输形式将内容均匀分配到内存中，保持利用度"
+    "h": "平衡写入",
+    "d": "引入状态感知的熵正则化最优传输机制，根据当前记忆状态动态分配新帧内容到最合适的记忆槽位，确保各槽位写入量均衡，避免近期内容过载"
    },
    {
-    "h": "自适应衰减率保留",
-    "d": "每个槽学习自己的持久性，快速槽合并重复冗余，慢速槽保留稀有事件"
+    "h": "自适应保留",
+    "d": "每个记忆槽位学习自身衰减速率，快速槽位合并重复冗余内容，慢速槽位保留稀有事件，实现对不同时间尺度事件的差异化保护"
    }
   ],
   "proof": [
    {
     "h": "OVOBench",
-    "d": "+22.5的显著提升，表明平衡覆盖在证据最远的过去时最重要"
+    "d": "在Qwen2.5-VL模型上获得+22.5的性能提升，表明在证据位于最远过去的场景下，平衡覆盖显著缓解了近期偏倚带来的信息丢失"
    },
    {
-    "h": "VideoMME Long",
-    "d": "+7.9的显著提升，表明平衡覆盖在最长持续时间的证据整合时最重要"
+    "h": "VideoMME",
+    "d": "在Long分割上提升+7.9，验证了在超长视频中跨时间跨度整合证据的能力，证明平衡覆盖对远端事件的保留至关重要"
+   },
+   {
+    "h": "EgoLife-QA",
+    "d": "在44小时超长视频上保持稳定准确率，优于前人方法+7，说明其在极端长时长场景下仍能维持记忆完整性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have shown remarkable capabilities at video understanding, answering questions and describing events in clips spanning seconds to minutes. As videos grow longer, modeling such extensive temporal context strains their limited context length, so the content the LLM reasons over must be reduced. Recent works address this offline through adaptive frame sampling, KV-cache compression, and fixed-size external memory. Yet all share one assumption: the entire video and the query is available in advance. This breaks in the streaming setting, where frames arrive sequentially, queries may be posed at any moment, and the model can neither look ahead nor revisit the raw past. It must commit, online and irreversibly, to what it retains before knowing what will be asked; a constraint that makes streaming fundamentally harder than its offline counterpart, yet far closer to how interactive assistants, embodied agents, and live monitoring systems operate in practice.",

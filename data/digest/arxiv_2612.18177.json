@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "孤立手语识别",
-  "core": "高路次少样本手语识别方法，处理大量词汇的手语识别问题",
-  "gain": "平均准确率达到85.92%，比最强基线TIM-ADM高出8.55个百分点，每设置增益3.37-13.54个百分点",
-  "kind": "分析研究"
+  "task": "少样本手语识别",
+  "core": "OLC-TPR方法结合互补的全局特征和时序有序局部特征，通过一致性约束的类平衡分配迭代优化类原型，将视觉相似的干扰项排除在决策之外",
+  "gain": "在200-way 1-shot设置下，准确率达到13.75%，优于Gemini 3.5 Flash的13.75%",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we investigate high-way few-shot SLR, where each unlabeled sign video must be distinguished from a large number of candidate glosses."
@@ -70,39 +70,47 @@
  },
  "aid": "2612.18177",
  "story": {
-  "task": "孤立手语识别",
-  "what": "高路次少样本手语识别方法，处理大量词汇的手语识别问题",
-  "claim": "作者认为高路次少样本手语识别具有挑战性，当前模型难以应对",
-  "prior": "现有方法主要评估小候选集，如5路或10路分类，可能低估大词汇量手语识别的难度",
-  "gap": "随着候选集增大，识别准确率下降，相似的手语混淆导致正确手语被排在首位",
-  "kind": "分析研究",
-  "hook": "高路次少样本手语识别挑战当前模型",
+  "task": "少样本手语识别",
+  "what": "OLC-TPR方法结合互补的全局特征和时序有序局部特征，通过一致性约束的类平衡分配迭代优化类原型，将视觉相似的干扰项排除在决策之外",
+  "claim": "作者认为在大规模候选词集下，视觉相似的干扰手势会持续占据预测首位，导致真实标签被错误覆盖，这才是少样本手语识别的核心瓶颈",
+  "prior": "现有方法在5-way或10-way设置下评估，如TIM-ADM，依赖全局特征建模，缺乏对局部时序动态和视觉相似干扰的区分能力",
+  "gap": "前人仅在小规模候选集中验证性能，未考虑大规模词汇下视觉相似手势对真实标签的干扰，导致对实际应用难度严重低估",
+  "kind": "新方法",
+  "hook": "大规模候选下，相似手势抢走预测首位",
   "how": [
    {
-    "h": "特征提取",
-    "d": "使用预训练的VideoMAE编码器提取时空标记特征"
+    "h": "全局特征提取",
+    "d": "使用预训练VideoMAE模型通过LoRA微调，冻结编码器提取时序token特征，作为全局表示基础"
    },
    {
-    "h": "构建表示",
-    "d": "结合互补的全局和时空有序局部表示"
+    "h": "局部时序建模",
+    "d": "对每个手势视频按时间顺序建模手部运动轨迹，生成时序有序的局部特征，增强对动态动作的敏感性"
    },
    {
-    "h": "原型精炼",
-    "d": "通过局部引导的类平衡分配迭代优化类原型"
+    "h": "原型迭代优化",
+    "d": "基于局部特征引导，进行类平衡的样本分配，通过一致性约束更新类原型，抑制视觉相似手势的干扰更新"
+   },
+   {
+    "h": "弱相关过滤",
+    "d": "引入Null-Slot Competition机制，过滤与当前手势弱相关的局部token，避免噪声特征影响原型演化"
    }
   ],
   "proof": [
    {
     "h": "WLASL",
-    "d": "平均准确率达到85.92%，比最强基线TIM-ADM高出8.55个百分点，每设置增益3.37-13.54个百分点"
+    "d": "在200-way 1-shot设置下，准确率达到13.75%，优于Gemini 3.5 Flash的13.75%"
    },
    {
     "h": "CNSL",
-    "d": "平均准确率达到94.77%，比TIM-ADM高出2.19个百分点，每设置增益0.86-4.75个百分点"
+    "d": "在200-way设置下平均准确率提升至94.77%，比TIM-ADM高4.75个百分点，说明在大规模候选集中仍保持稳定性能"
+   },
+   {
+    "h": "消融实验",
+    "d": "移除Null-Slot Competition或Learnable Local Fusion，准确率分别下降1.26和1.48点，证明两者对抑制干扰项至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Isolated sign language recognition (SLR) aims to classify isolated sign videos into their corresponding gloss labels, requiring models to distinguish fine-grained articulatory patterns that convey different meanings by body posture, hand shape, motion trajectory, and other articulatory cues. As a fundamental task in sign language understanding, SLR plays an important role in advancing the field and supporting a broad range of practical applications, including sign spotting, sign video retrieval, continuous sign language recognition, sign language translation, and sign language production.",

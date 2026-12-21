@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "驾驶规划",
-  "core": "GridDriver结合了轨迹预测、结构化驾驶指示、自然语言导航、驾驶解释和场景问题回答，实现了一种高效的BEV条件LLM框架",
-  "gain": "在nuScenes上，GridDriver的平均L2误差为0.47米，碰撞率为0.15%",
-  "kind": "分析研究"
+  "task": "BEV语言规划与推理",
+  "core": "GridDriver将轻量级BEV感知与结构化空间token输入共享LLM，通过帧级调度交替进行轨迹预测与语言生成，实现端到端驾驶决策",
+  "gain": "在nuScenes上达到0.47米L2误差和0.15%碰撞率，优于OpenDriveVLA-0.5B无显式自车输入时的0",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present GridDriver, an efficient BEV-conditioned LLM framework combining trajectory prediction, structured driving indicators, natural-language navigation, driving explanations, and scene question answering."
@@ -70,35 +70,47 @@
  },
  "aid": "2611.21924",
  "story": {
-  "task": "驾驶规划",
-  "what": "GridDriver结合了轨迹预测、结构化驾驶指示、自然语言导航、驾驶解释和场景问题回答，实现了一种高效的BEV条件LLM框架",
-  "claim": "作者认为BEV条件下的LLM能够有效结合轨迹预测与自然语言理解生成",
-  "prior": "前人通常使用BEV条件下的LLM进行驾驶规划，但直接在车载设备上部署存在感知和连续规划的效率问题",
-  "gap": "前人的做法在车载设备上部署时效率低下，GridDriver通过轻量级的空间BEV感知和结构化标记，解决了这一问题",
-  "kind": "分析研究",
-  "hook": "车载BEV条件下的LLM规划",
+  "task": "BEV语言规划与推理",
+  "what": "GridDriver将轻量级BEV感知与结构化空间token输入共享LLM，通过帧级调度交替进行轨迹预测与语言生成，实现端到端驾驶决策",
+  "claim": "作者认为驾驶场景中空间结构的显式建模比压缩表示更能支持语言与规划的协同推理",
+  "prior": "BEVDriver使用Q-Former压缩BEV特征，RDADriver采用网格token保留空间结构，但缺乏对语言与规划联合生成的系统性设计",
+  "gap": "前人方法在BEV特征压缩中丢失空间结构细节，导致语言与规划对场景理解的依赖性不足，GridDriver通过结构化网格token解决了这一问题",
+  "kind": "新方法",
+  "hook": "网格token胜过压缩表示",
   "how": [
    {
-    "h": "感知",
-    "d": "采用BEVFormer融合多摄像头观察的时空特征"
+    "h": "感知编码",
+    "d": "采用BEVFormer-tiny与ResNet-50骨干网络，对多视角图像进行时空特征聚合，输出50×50×256的BEV表示，覆盖±51.2米范围"
    },
    {
-    "h": "规划",
-    "d": "使用网格标记保留空间场景结构，同时使推理过程更加高效"
+    "h": "空间建模",
+    "d": "使用网格token保留道路几何结构，每个网格单元编码空间位置与语义信息，增强场景结构的可读性与可推理性"
    },
    {
-    "h": "推理",
-    "d": "采用BEVFormer-tiny与ResNet-50作为骨干网络"
+    "h": "联合解码",
+    "d": "共享解码器同时生成轨迹 waypoints 和自然语言描述，实现规划与语言输出的同步推理与一致性"
+   },
+   {
+    "h": "帧级调度",
+    "d": "在每帧中交替执行轨迹预测与语言生成，避免长时间等待，提升推理效率与实时性"
    }
   ],
   "proof": [
    {
     "h": "nuScenes",
-    "d": "在nuScenes上，GridDriver的平均L2误差为0.47米，碰撞率为0.15%，优于OpenDriveVLA-0.5B"
+    "d": "在nuScenes上达到0.47米L2误差和0.15%碰撞率，优于OpenDriveVLA-0.5B无显式自车输入时的0.75米和0.24%，说明结构化空间建模提升规划精度"
+   },
+   {
+    "h": "NAVSIM v1",
+    "d": "在NAVSIM v1上达到87.9% PDMS，与当前主流VLA规划器相当，未经过强化学习微调即表现优异，证明方法有效性"
+   },
+   {
+    "h": "nuScenes-QA",
+    "d": "在nuScenes-QA上达到57.6%准确率，优于DriveIK的56.4%，表明语言理解能力得到增强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large language models (LLMs) have extended autonomous driving with natural-language instructions, question answering, and driving descriptions. These capabilities allow driving models to combine trajectory prediction with language understanding and generation. Grounding such models in the driving scene requires spatial information about road geometry, surrounding agents, and their motion from multiple camera views. Bird’s-eye-view (BEV) representations fuse multi-camera observations into a shared ego-centric frame, providing spatial and temporal context aligned with trajectory prediction. This makes BEV a suitable interface for language-conditioned planning."

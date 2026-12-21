@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型持续适应",
-  "core": "新的方法LoRA Residual Memory (LRM)，用于在连续的生物医学视觉-语言适应中保留先前学习的视觉调整",
-  "gain": "在所有五个QuiltNet顺序中，LRM达到了最高的最终准确率，比InfLoRA高出2.68分",
-  "kind": "分析研究"
+  "task": "连续生物医学视觉-语言适应",
+  "core": "LoRA Residual Memory（LRM）通过记录类聚合历史激活与对应的LoRA残差，保持单个固定大小的LoRA，不依赖旧图像或模型副本",
+  "gain": "在QuiltNet前五个阶段中，LRM达到最高最终准确率，比InfLoRA高2.68点，比KeepLoRA高2.07点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce LoRA Residual Memory (LRM), which pairs class-aggregated historical activations with their LoRA residuals: each activation locates domain-relevant internal context, while its residual records the learned correction."
@@ -74,39 +74,47 @@
  },
  "aid": "2612.07248",
  "story": {
-  "task": "视觉语言模型持续适应",
-  "what": "新的方法LoRA Residual Memory (LRM)，用于在连续的生物医学视觉-语言适应中保留先前学习的视觉调整",
-  "claim": "作者认为LoRA Residual Memory能够有效解决连续适应中的遗忘问题",
-  "prior": "前人通常使用任务隔离方法，如任务特定提示、适配器和专家，这些方法可能会增加模型的可训练参数和推理路径",
-  "gap": "前人的方法可能无法记录LoRA在不同任务中的调整，导致在未观察到的漂移情况下适应性脆弱",
-  "kind": "分析研究",
-  "hook": "保留LoRA而无需旧图像或先前模型副本，同时防止遗忘",
+  "task": "连续生物医学视觉-语言适应",
+  "what": "LoRA Residual Memory（LRM）通过记录类聚合历史激活与对应的LoRA残差，保持单个固定大小的LoRA，不依赖旧图像或模型副本",
+  "claim": "作者认为，历史任务中学习到的修正信息若未被显式记录，会在新任务中因领域漂移而失效，真正需要的是对内部修正过程的残差级保留",
+  "prior": "现有方法通过正则化LoRA因子或从历史特征和梯度中提取更新子空间来实现持续学习，如InfLoRA、KeepLoRA、DualLoRA",
+  "gap": "前人方法仅约束历史特征方向，未记录LoRA在历史任务中学习到的具体修正，导致新任务中对领域漂移的适应能力不足",
+  "kind": "新方法",
+  "hook": "残差记录才是关键",
   "how": [
    {
-    "h": "初始化",
-    "d": "初始化阶段，LRM将历史激活与LoRA残差配对，形成类级别的激活-残差对"
+    "h": "聚合历史激活",
+    "d": "对每个类别的历史激活进行聚合，形成类级激活向量，作为当前任务学习的内部上下文参考"
    },
    {
-    "h": "更新",
-    "d": "在每个任务更新时，LRM使用历史激活和残差来更新当前任务的内部状态"
+    "h": "记录LoRA残差",
+    "d": "在历史任务中计算每个激活的LoRA残差，记录其与原始激活的差异，表示该位置上已学习到的修正信息"
    },
    {
-    "h": "校准",
-    "d": "在优化后，使用EMA和残差校准来减少剩余的不匹配"
+    "h": "残差校准",
+    "d": "在每次更新后，通过指数移动平均（EMA）对残差进行校准，减少优化后残差与真实修正之间的不匹配"
+   },
+   {
+    "h": "临时预更新支持",
+    "d": "在新任务训练前，使用历史激活-残差对生成临时预更新特征，稳定当前任务的初始学习路径"
    }
   ],
   "proof": [
    {
-    "h": "QuiltNet",
-    "d": "在所有五个QuiltNet顺序中，LRM达到了最高的最终准确率，比InfLoRA高出2.68分"
+    "h": "QuiltNet-1",
+    "d": "在QuiltNet前五个阶段中，LRM达到最高最终准确率，比InfLoRA高2.68点，比KeepLoRA高2.07点，比DualLoRA高3.44点"
    },
    {
     "h": "BiomedCLIP",
-    "d": "在所有评估的BiomedCLIP阶段中，LRM取得了最高的平均BWT和最低的遗忘率"
+    "d": "在BiomedCLIP各阶段中，LRM获得最高平均准确率，且遗忘率最低，优于所有对比方法"
+   },
+   {
+    "h": "Unconstrained",
+    "d": "Unconstrained在前七项任务中准确率下降12.5至70.1点，而LRM的下降仅在1.1至3.5点之间，说明LRM有效抑制了知识遗忘"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Biomedical recognition spans heterogeneous modalities, acquisition protocols, and diagnostic tasks (Yang et al. 2023). Vision-language models, or VLMs, provide a shared starting point by connecting visual representations with reusable text prototypes (Radford et al. 2021; Zhang et al. 2025). Clinical deployment requires sequential adaptation as new data sources arrive, while earlier patient images may become inaccessible because of consent, retention, or governance constraints (Bayasi, Hamarneh, and Garbi 2024; Ayromlou et al. 2024). We study supervised, task-aware adaptation: labeled biomedical tasks arrive sequentially, old images cannot be retained, and the relevant class set is known at inference. The model must learn each task without joint retraining or erasing earlier knowledge. This setting reflects biomedical systems that are successively adapted to radiology, pathology, retinal imaging, and blood-cell recognition as new data become available. Their distinct modalities and label spaces require new visual knowledge to be learned without losing corrections acquired for earlier tasks.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "肝癌分类",
-  "core": "使用全量细调和参数高效细调策略，对预训练的3D医学视觉语言模型进行肝癌分类任务的适应",
-  "gain": "参数高效细调策略在更新约1%的模型参数的同时，实现了与全量细调相当的性能",
-  "kind": "分析研究"
+  "task": "HCC分类",
+  "core": "通过自监督的CT报告对比学习，对预训练的3D医学视觉语言模型进行适应，将其用于机构特异性的HCC分类任务，全微调和参数高效微调均实现了性能提升",
+  "gain": "全微调AUC达0.82，F1达0.71；PEFT在AUC为0.79、F1为0.70时表现相近，且仅更新1%参数",
+  "kind": "新方法"
  },
  "about": {
   "en": "Medical vision-language models (VLMs) have demonstrated a strong capability in capturing cross-modal relationships between image and text, yet their adaptation to institution-specific clinical tasks remains underexplored."
@@ -87,35 +87,47 @@
  },
  "aid": "2611.22504",
  "story": {
-  "task": "肝癌分类",
-  "what": "使用全量细调和参数高效细调策略，对预训练的3D医学视觉语言模型进行肝癌分类任务的适应",
-  "claim": "作者认为预训练的3D医学视觉语言模型可以高效适应机构特定的肝癌分类任务",
-  "prior": "传统方法依赖于病变级别的注释或肿瘤分割掩码进行监督训练，需要大量的放射科医生工作，并且难以在机构间扩展",
-  "gap": "预训练模型在跨机构域转移时表现不佳，而全量细调和参数高效细调策略能够显著提升性能",
-  "kind": "分析研究",
-  "hook": "3D医学视觉语言模型可高效适应机构特定的肝癌分类任务",
+  "task": "HCC分类",
+  "what": "通过自监督的CT报告对比学习，对预训练的3D医学视觉语言模型进行适应，将其用于机构特异性的HCC分类任务，全微调和参数高效微调均实现了性能提升",
+  "claim": "作者认为自监督学习在跨机构适应中比传统监督方法更可行，真正瓶颈是标注依赖而非模型设计",
+  "prior": "前人多依赖病变级标注或肿瘤分割掩码进行监督训练，如BioMedCLIP使用CT-报告配对数据，但训练效率低且难以扩展",
+  "gap": "传统监督方法需要大量放射科人力标注，难以在资源受限的机构中推广；现有方法缺乏对自监督学习在跨机构适应中的有效性验证",
+  "kind": "新方法",
+  "hook": "无需标注即可实现机构特异HCC分类",
   "how": [
    {
-    "h": "CT-报告对比学习",
-    "d": "使用全量细调和参数高效细调策略，通过CT报告对比学习提升肝癌分类性能"
+    "h": "数据准备",
+    "d": "使用机构内部的腹部CT数据集，仅选取门静脉期（PV）扫描，因其与预训练数据分布最一致，降低相位域偏移，确保适应过程更可控"
    },
    {
-    "h": "温度初始化",
-    "d": "温度初始化显著影响分类性能，初始温度tau = 10.0时效果最佳"
+    "h": "对比学习目标",
+    "d": "采用CT-报告配对数据，通过对比学习对图像和文本模态进行联合对齐，构建跨模态表征，无需任何HCC分类标签或病变标注"
+   },
+   {
+    "h": "微调策略",
+    "d": "对比全微调和参数高效微调（PEFT），其中PEFT采用ConvLoRA更新图像编码器、LoRA更新文本编码器，仅调整约1%的模型参数"
+   },
+   {
+    "h": "温度调节",
+    "d": "系统性研究对比温度初始化对嵌入结构、类间可分性及分类性能的影响，发现初始温度为10.0时类间分离最明显，表征更均匀"
    }
   ],
   "proof": [
    {
-    "h": "PEFT",
-    "d": "参数高效细调策略在更新约1%的模型参数的同时，实现了与全量细调相当的性能"
+    "h": "内部机构数据集",
+    "d": "全微调AUC达0.82，F1达0.71；PEFT在AUC为0.79、F1为0.70时表现相近，且仅更新1%参数，训练更稳定"
    },
    {
-    "h": "AUC",
-    "d": "全量细调和PEFT分别达到0.82和0.79的AUC值，证明了模型的有效性"
+    "h": "BioMedCLIP对比",
+    "d": "PEFT优于BioMedCLIP，其F1达到0.70，而BioMedCLIP仅0.62，说明自监督学习在机构特异任务中更具优势"
+   },
+   {
+    "h": "温度初始化实验",
+    "d": "初始温度tau=10.0时，类间分离最明显，嵌入结构更均匀，表明温度调节显著影响模型泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Liver cancer remains a major global health challenge, ranked as the sixth most commonly diagnosed cancer and the third leading cause of cancer-related mortality, with more than 850,000 new cases and more than 750,000 deaths recorded in 2022 Bray et al. (2024). This burden is dominated by Hepatocellular Carcinoma (HCC), which accounts for approximately 80% of primary liver cancer Rumgay et al. (2022). New cases and mortality are projected to rise by 31%-98% across different regions by 2045 Mauro et al. (2025). These trends signal an escalating global health burden, with implications for prevention, early detection, and resource allocation in both high and low-income regions.",

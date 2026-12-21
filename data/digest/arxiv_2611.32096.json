@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉语言模型量化",
-  "core": "RRQ方法，用于LVLM的量化压缩",
-  "gain": "保留率超过99%，相比基线提高显著",
+  "core": "Rotate-and-Refine Quantization（RRQ）结合局部Hadamard变换与分组量化，将通道权重和token激活的量化范围重新组织，提升低比特下的表示精度",
+  "gain": "在W4A4设置下，RRQ在32B模型上保持超过99%的全精度性能，远高于基线方法的不足8%",
   "kind": "新方法"
  },
  "about": {
@@ -54,38 +54,46 @@
  "aid": "2611.32096",
  "story": {
   "task": "视觉语言模型量化",
-  "what": "RRQ方法，用于LVLM的量化压缩",
-  "claim": "作者认为量化误差主要集中在某些模块类型，需要改进量化表示",
-  "prior": "使用等权量化（CWE）来减少量化误差",
-  "gap": "现有方法无法有效处理量化误差中的异常值，导致精度下降",
+  "what": "Rotate-and-Refine Quantization（RRQ）结合局部Hadamard变换与分组量化，将通道权重和token激活的量化范围重新组织，提升低比特下的表示精度",
+  "claim": "作者认为量化误差主要由少数异常值主导，这些值在通道和token内共享量化范围，导致大多数值被映射到零，从而限制了低比特下的表达能力",
+  "prior": "前人采用每通道权重和每token激活的量化策略（PC/PT），通过校准策略优化量化参数，但未解决异常值导致的范围过宽和分辨率不足问题",
+  "gap": "PC/PT量化中，通道内和token内共享量化范围，导致少数大值异常拉伸范围，使多数值被压缩至零，造成显著性能下降",
   "kind": "新方法",
-  "hook": "量化误差主要由异常值引起，导致精度下降",
+  "hook": "异常值主导量化误差",
   "how": [
    {
-    "h": "旋转",
-    "d": "对权重和激活进行局部旋转"
+    "h": "通道等化",
+    "d": "对线性层的激活和权重进行对角缩放，使用通道均值绝对值的归一化幂作为候选缩放因子，以平衡各通道的动态范围"
    },
    {
-    "h": "量化",
-    "d": "使用组量化"
+    "h": "局部Hadamard变换",
+    "d": "在局部区域对权重和激活进行Hadamard变换，改变其表示方式，降低异常值对整体量化的主导影响"
    },
    {
-    "h": "执行",
-    "d": "高效执行组量化"
+    "h": "分组量化",
+    "d": "将权重和激活按组划分，每组独立量化，避免单个通道或token的异常值影响整个范围的分配"
+   },
+   {
+    "h": "分组感知执行",
+    "d": "在推理时根据分组结构进行高效计算，减少冗余操作，提升推理速度和内存效率"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-32B",
-    "d": "保留率超过99%，相比基线提高显著"
+    "d": "在W4A4设置下，RRQ在32B模型上保持超过99%的全精度性能，远高于基线方法的不足8%"
    },
    {
-    "h": "128个图像-段落对",
-    "d": "NLL从10.27降低到1.14，接近FP精度"
+    "h": "128校准图像-文本对",
+    "d": "响应token负对数似然（NLL）从PC/PT下的9.36–10.27降至0.75–1.14，接近FP精度下的0.61–1.15，表明预测质量显著提升"
+   },
+   {
+    "h": "8B/32B多模态任务",
+    "d": "在8个视觉语言任务上，RRQ均实现最高性能保留，同时相对基线减少15.3–54.0%的生成时间"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large language models (LLMs) have demonstrated strong language understanding and reasoning capabilities across diverse tasks. Building on these capabilities, large vision-language models (LVLMs) connect visual encoders to language models, enabling strong performance in visual question answering, captioning, and multimodal reasoning. However, these advances come with substantial computation and memory costs, motivating research on knowledge distillation, token pruning and merging, and quantization to reduce these costs while preserving performance.",

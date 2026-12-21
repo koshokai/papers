@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉令牌选择",
-  "core": "Glance-ETD框架，用于极压缩模式语言模型的视觉令牌减少",
-  "gain": "在14个基准上保留91.6%的性能，比最强的前人方法LT-OPD高出17.3分，比DivPrune高出6.0分",
+  "task": "视觉token选择",
+  "core": "Glance-ETD在低分辨率下先扫描图像，仅对问题相关区域进行高分辨率重编码，再结合证据与多样性选择最终token，使少量token覆盖场景并保留答案",
+  "gain": "在14个基准上保持91.6%的全token性能，优于LT-OPD 17.3点，优于DivPrune 6.0点",
   "kind": "新方法"
  },
  "about": {
@@ -62,31 +62,35 @@
  "limits": [],
  "aid": "2611.20006",
  "story": {
-  "task": "视觉令牌选择",
-  "what": "Glance-ETD框架，用于极压缩模式语言模型的视觉令牌减少",
-  "claim": "作者认为视觉令牌选择是极压缩模式语言模型性能瓶颈",
-  "prior": "传统方法通过视觉编码器处理图像的每一个像素，且仅保留与问题相关的部分",
-  "gap": "在极压缩预算下，视觉编码器仍然处理整个图像，而保留的少数令牌往往无法覆盖答案所在的区域",
+  "task": "视觉token选择",
+  "what": "Glance-ETD在低分辨率下先扫描图像，仅对问题相关区域进行高分辨率重编码，再结合证据与多样性选择最终token，使少量token覆盖场景并保留答案",
+  "claim": "作者认为视觉编码器处理全图的开销在极端压缩下是主要瓶颈，而单纯依赖相关性或多样性选择会遗漏关键细小区域",
+  "prior": "前人使用LT-OPD通过自蒸馏实现token减少，DivPrune采用多样性策略选择token，但均无法有效保留细小区域中的关键信息",
+  "gap": "前人方法在极端压缩下仍需编码器处理全图，导致成本高；且选择策略要么忽略细小区域，要么丢失上下文，无法兼顾覆盖与答案保留",
   "kind": "新方法",
-  "hook": "极压缩下仅保留少数令牌即可接近全令牌性能",
+  "hook": "低分辨扫描+证据加权，覆盖与答案兼得",
   "how": [
    {
-    "h": "浏览",
-    "d": "低分辨率下浏览图像，仅编码与问题相关的区域"
+    "h": "低分辨扫描",
+    "d": "通过 glance encoder 在低分辨率下扫描图像，识别问题相关的区域，仅对这些区域进行高分辨率重编码，避免全图处理"
    },
    {
-    "h": "选择",
-    "d": "结合证据预测器的证据和多样性，选择最终的令牌"
+    "h": "证据加权选择",
+    "d": "使用轻量级问题条件评分器预测每个区域的证据强度，结合多样性约束，选择既覆盖场景又包含答案的token"
    }
   ],
   "proof": [
    {
     "h": "Qwen3.5-4B",
-    "d": "在14个基准上保留91.6%的性能，比最强的前人方法LT-OPD高出17.3分，比DivPrune高出6.0分"
+    "d": "在14个基准上保持91.6%的全token性能，优于LT-OPD 17.3点，优于DivPrune 6.0点，证明方法在答案保留和覆盖能力上更优"
+   },
+   {
+    "h": "4K图像",
+    "d": "将4K图像的首次token时间提速3.1倍，说明视觉编码开销显著降低，验证了编码器处理范围的压缩有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal LLMs spend most of their prefill on visual tokens. A high-resolution image becomes thousands of tokens, while the question about it is often answered in a few words. Visual token reduction removes most of these tokens before the language model, and LT-OPD shows that a model trained on its own rollouts against a full-token copy of itself can work with only a small fraction of them. Keeping one token in twenty is therefore a realistic operating point. We ask what limits a model at such an extreme budget and how to lift that limit.",

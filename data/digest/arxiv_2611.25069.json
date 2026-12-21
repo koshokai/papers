@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理",
-  "core": "VisAlloc提出了一种双层次框架，结合样本级视觉过滤和令牌级反事实重加权",
-  "gain": "4B和9B模型在八个基准上的平均值分别为81.44和84.92，分别比Vision-OPD复现高出0.97和0.52点",
-  "kind": "分析研究"
+  "task": "视觉自蒸馏",
+  "core": "VisAlloc 在样本层面筛选有效样本，并在token层面通过反事实重加权分配监督，将视觉引导更精准地传递给学生模型",
+  "gain": "VisAlloc得分75.43，优于Vision-OPD的74.45，提升0.98点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose VisAlloc, a dual-level framework combining sample-level visual filtering with token-level counterfactual reweighting."
@@ -83,43 +83,43 @@
  },
  "aid": "2611.25069",
  "story": {
-  "task": "视觉推理",
-  "what": "VisAlloc提出了一种双层次框架，结合样本级视觉过滤和令牌级反事实重加权",
-  "claim": "作者认为，有效的视觉特权监督需要考虑样本和令牌级的分配",
-  "prior": "传统上，视觉推理中的特权监督仅在样本级别进行，而没有考虑令牌级别的分配",
-  "gap": "样本级的特权监督可能导致某些样本无需特权信息即可正确回答问题，而令牌级的监督可能过于依赖单一的特权教师，导致监督偏向",
-  "kind": "分析研究",
-  "hook": "样本级过滤与令牌级重加权优化视觉特权监督分配",
+  "task": "视觉自蒸馏",
+  "what": "VisAlloc 在样本层面筛选有效样本，并在token层面通过反事实重加权分配监督，将视觉引导更精准地传递给学生模型",
+  "claim": "作者认为并非所有样本都需接受特权视觉指导，且单一教师的预测可能掩盖对视觉证据的依赖性",
+  "prior": "Vision-OPD 使用固定证据中心裁剪作为教师视图，对所有样本统一施加视觉监督",
+  "gap": "前人方法对样本选择缺乏过滤，导致冗余监督；且仅依赖单一教师预测，无法反映视觉证据对响应的真正影响",
+  "kind": "新方法",
+  "hook": "只对真正需要的样本和token分配视觉监督",
   "how": [
    {
     "h": "样本过滤",
-    "d": "固定配对教师过滤保留从证据中心裁剪的正确样本，但从空间移动的负裁剪中错误的样本"
+    "d": "构建几何匹配的正负裁剪，仅保留那些在证据中心裁剪下正确但在空间位移负裁剪下错误的样本，作为有效学习样本"
    },
    {
-    "h": "重加权",
-    "d": "令牌级重加权基于绝对对数概率差异测量视点敏感性，监督目标包括敏感性令牌和教师分布分歧的令牌"
+    "h": "token重加权",
+    "d": "利用两个EMA教师对同一响应的绝对对数概率差衡量token对视觉证据的敏感性，仅对敏感或教师分布不一致的token施加额外监督"
    },
    {
-    "h": "频率重分配",
-    "d": "逆频率重分配保持每个微批次的总额外权重，同时保持正教师作为唯一的蒸馏目标"
+    "h": "权重再分配",
+    "d": "通过反频率重分配，在每个微批次内保持总额外权重不变，确保监督资源的公平利用"
    }
   ],
   "proof": [
    {
-    "h": "8个基准",
-    "d": "4B和9B模型在八个基准上的平均值分别为81.44和84.92，分别比Vision-OPD复现高出0.97和0.52点"
+    "h": "MME-RealWorld EN",
+    "d": "VisAlloc得分75.43，优于Vision-OPD的74.45，提升0.98点，说明样本与token选择提升了视觉相关性"
    },
    {
-    "h": "4B设置",
-    "d": "VisAlloc在四个基准上的平均值为81.44，比我们的匹配Vision-OPD复现高出0.97点"
+    "h": "MME-RealWorld CN",
+    "d": "VisAlloc得分71.44，优于Vision-OPD的70.46，提升0.98点，表明方法在中文场景下同样有效"
    },
    {
-    "h": "9B设置",
-    "d": "VisAlloc在九个基准上的平均值为84.92，比我们的Vision-OPD复现高出0.52点"
+    "h": "八基准宏平均",
+    "d": "4B模型提升0.97点，9B模型提升0.52点，证明方法在多场景下稳定优于现有蒸馏方案"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "On-policy self-distillation (OPSD) offers a promising approach to improving visual reasoning in multimodal large language models (MLLMs). Building on on-policy distillation, which supervises a student’s own generated responses (Agarwal et al., 2024; Gu et al., 2024), OPSD derives teacher feedback from the model itself using privileged information (Zhao et al., 2026). In the visual setting, Vision-OPD transfers privileged regional perception from a crop-conditioned teacher to a full-image student (Yuan et al., 2026). This enables the student to learn from an evidence-centered view during training while requiring only the full image at inference.",

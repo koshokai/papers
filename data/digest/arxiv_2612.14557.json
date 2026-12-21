@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "细胞核分割",
-  "core": "PathClick将语言请求转化为实例集的逐步决策过程，通过视觉语言模型和冻结的提示分割器来添加、修改和删除实例",
-  "gain": "PathClick在PUMA基准上比结构化PathSegmentor提高0.414，显著提升F1分数",
-  "kind": "分析研究"
+  "task": "语言驱动的实例分割",
+  "core": "PathClick通过视觉语言模型读取用户请求，动态编辑实例集合，调用冻结的SAM2.1模型添加、修正或删除实例，最终生成完整准确的实例掩码集",
+  "gain": "在PUMA数据集上，PathClick在对象F1指标上优于结构化PathSegmentor，提升0.414",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present PathClick, which treats segmentation from language as the gradual construction and correction of an instance set."
@@ -82,35 +82,47 @@
  },
  "aid": "2612.14557",
  "story": {
-  "task": "细胞核分割",
-  "what": "PathClick将语言请求转化为实例集的逐步决策过程，通过视觉语言模型和冻结的提示分割器来添加、修改和删除实例",
-  "claim": "作者认为PathClick能够准确地从自然语言请求中分割出所有实例",
-  "prior": "现有方法要么只能分割固定的名词实例，要么无法根据用户请求进行分割",
-  "gap": "前人方法无法处理用户自由表达的多实例分割请求，且无法精确地识别和修正实例",
-  "kind": "分析研究",
-  "hook": "从自然语言请求中准确分割所有细胞核实例",
+  "task": "语言驱动的实例分割",
+  "what": "PathClick通过视觉语言模型读取用户请求，动态编辑实例集合，调用冻结的SAM2.1模型添加、修正或删除实例，最终生成完整准确的实例掩码集",
+  "claim": "作者认为，语言驱动的实例分割不应一次性预测所有实例，而应作为对实例集合的逐步构建与修正过程",
+  "prior": "现有方法要么返回单一掩码，要么仅对固定名词返回所有实例，无法处理用户自由描述的复杂请求",
+  "gap": "前人方法无法将自然语言请求转化为完整准确的多实例集合，尤其在密集排列的细胞核场景中，请求中的细节无法被充分响应",
+  "kind": "新方法",
+  "hook": "语言驱动，逐步修正，精准覆盖",
   "how": [
    {
-    "h": "阅读请求",
-    "d": "VLM读取用户请求，理解其意图"
+    "h": "读取请求",
+    "d": "视觉语言模型解析用户自然语言请求，理解其对实例的描述意图，如‘所有靠近边缘的细胞’或‘大小在10-20像素之间的核’"
    },
    {
-    "h": "检查实例",
-    "d": "VLM检查当前实例集，识别缺失和错误的实例"
+    "h": "初始化实例集",
+    "d": "使用SAM3在图像上检测并生成初始实例集合，作为后续编辑的起点，初始集合可能包含误检或遗漏的实例"
    },
    {
-    "h": "执行分割",
-    "d": "VLM调用冻结的分割器执行添加、修改和删除操作"
+    "h": "迭代编辑",
+    "d": "模型基于当前实例集和请求，调用冻结的SAM2.1模型进行添加、修正或删除操作，确保每个实例符合语言描述，保持掩码不重叠"
+   },
+   {
+    "h": "验证修正",
+    "d": "对每个实例在局部裁剪区域进行错误类型检查，确认其形态、位置和数量是否符合真实细胞核特征，提升准确性"
    }
   ],
   "proof": [
    {
     "h": "PUMA",
-    "d": "PathClick在PUMA基准上比结构化PathSegmentor提高0.414，显著提升F1分数"
+    "d": "在PUMA数据集上，PathClick在对象F1指标上优于结构化PathSegmentor，提升0.414，且在所有测试图像上表现更优"
+   },
+   {
+    "h": "MoNuSeg",
+    "d": "在MoNuSeg上，PathClick在所有测试图像上F1得分均提升，且验证步骤进一步提高了所有指标的性能"
+   },
+   {
+    "h": "MedSAM3",
+    "d": "PathClick在未参与训练的MedSAM3自动掩码输出上实现了性能提升，说明其具备跨模型迁移能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Instance segmentation gives every object in an image its own mask, the basis for counting and measuring objects. Recent models let users choose these objects with language: reasoning segmentation maps a sentence to a mask, and concept segmentation such as SAM3 returns every instance of a short noun phrase. Most of this progress concerns scenes with a few salient objects. In digital pathology, where stained tissue is scanned at high resolution, a single 256×256 tile can hold tens to hundreds of cell nuclei, the small, darkly stained structures whose size, shape and arrangement pathologists use to grade tumours and to judge the immune response. Nuclei are tiny, densely packed and often touch, and they change appearance across organs, diseases and stains. A user may want all of them, or only those of a certain type, size or location, described in their own words; turning such requests into a complete and accurate set of instances is the problem we study.",

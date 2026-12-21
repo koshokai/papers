@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像生成",
-  "core": "GDRO方法，用于优化扩散模型的群体奖励",
-  "gain": "在OCR任务中，GDRO和FLUX.1显著优于Flow-GRPO，且几乎持平",
+  "task": "扩散模型奖励对齐",
+  "core": "GDRO通过组级离线优化替代在线采样，结合隐式奖励函数，在不依赖随机采样器的情况下实现扩散模型的奖励对齐",
+  "gain": "在GenEval任务中，beta=6的设置优于beta=12，且未出现崩溃或严重奖励劫持，说明方法具有更强的稳定性",
   "kind": "新方法"
  },
  "about": {
@@ -62,39 +62,43 @@
  },
  "aid": "2601.02036",
  "story": {
-  "task": "文本到图像生成",
-  "what": "GDRO方法，用于优化扩散模型的群体奖励",
-  "claim": "作者认为GDRO解决了群体奖励在扩散模型中的效率和随机性问题",
-  "prior": "前人通常使用在线强化学习从语言模型中获取奖励，通过重复合成在线样本（rollouts）来分配奖励",
-  "gap": "前人方法依赖于在线采样和随机性，而扩散模型是确定性的",
+  "task": "扩散模型奖励对齐",
+  "what": "GDRO通过组级离线优化替代在线采样，结合隐式奖励函数，在不依赖随机采样器的情况下实现扩散模型的奖励对齐",
+  "claim": "作者认为扩散模型的确定性本质与LLM的随机性本质不同，真正需要的是离线、无采样器依赖的组级奖励优化",
+  "prior": "前人采用在线强化学习，通过反复生成图像采样（rollouts）并基于策略梯度更新，依赖ODE到SDE的近似来引入随机性",
+  "gap": "在线采样耗时严重且扩散模型本身是确定性的，导致训练效率低、依赖随机采样器，且易引发奖励劫持问题",
   "kind": "新方法",
-  "hook": "GDRO通过群体奖励优化解决了扩散模型的效率和随机性问题",
+  "hook": "离线+无采样器，真正适配扩散模型",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用初始噪声固定模型，实现确定性"
+    "h": "隐式奖励建模",
+    "d": "从扩散模型的隐式奖励函数出发，构建组级奖励信号，避免直接依赖采样过程中的随机性"
    },
    {
-    "h": "优化",
-    "d": "通过群体奖励优化模型，实现群体奖励对齐"
+    "h": "离线组级优化",
+    "d": "在完全离线环境下，对一组样本的奖励进行批量计算和更新，无需实时生成图像进行采样"
    },
    {
-    "h": "训练",
-    "d": "进行全离线训练，节省图像合成时间"
+    "h": "采样器解耦",
+    "d": "不依赖ODE到SDE的近似转换，直接利用模型的确定性特性，实现与具体采样器无关的训练流程"
+   },
+   {
+    "h": "奖励劫持检测",
+    "d": "引入修正评分机制，同时考虑原始奖励值和奖励趋势，识别并抑制潜在的奖励劫持行为"
    }
   ],
   "proof": [
    {
     "h": "OCR",
-    "d": "在OCR任务中，GDRO和FLUX.1显著优于Flow-GRPO，且几乎持平"
+    "d": "在OCR任务中，GDRO在原始评分和修正评分上均达到最高，表明其有效抑制了奖励劫持并提升了对齐质量"
    },
    {
     "h": "GenEval",
-    "d": "在GenEval任务中，beta=6优于beta=12，且没有出现崩溃或严重的奖励黑客问题"
+    "d": "在GenEval任务中，beta=6的设置优于beta=12，且未出现崩溃或严重奖励劫持，说明方法具有更强的稳定性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Post-training using group-level rewards has been widely employed in LLMs, aiming at maximizing certain types of rewards in a group-wise manner. Such great success in LLMs inspires studies that bring group-level rewards to diffusion models. These methods use online reinforcement learning (RL), where the diffusion model repeatedly synthesizes online samples (rollouts) to assign rewards at each optimization step, and gets PPO-style or GRPO-style updates with the policy gradient. However, this framework requires stochasticity on each diffusion step that contradicts the deterministic sampler of rectified flow models. Recent works overcome this constraint by approximating the ODE sampler with an SDE sampler."

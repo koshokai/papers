@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "道路理解",
-  "core": "引入Road-KSU框架，自动将高分辨率地图和行为标注转换为道路为中心的场景图，用于生成道路相关的问题回答和推理目标",
-  "gain": "在最高暴露类别中，所有基线评分均显著提高（+5.4和+10.2），但静态问题回答准确度没有变化（+0.3和+0.1）",
+  "task": "道路理解迁移",
+  "core": "Road-KSU 框架将HD地图与驾驶标注自动转换为以道路为中心的场景图，生成道路聚焦的问答与推理目标，并结合地图轨迹合规性指标进行评估",
+  "gain": "在nuPlan上，95%的测试样本距离训练样本不超过10米，且13个已发表规划器在测试路段的转弯得分随训练驱动次数增加而",
   "kind": "分析研究"
  },
  "about": {
@@ -70,35 +70,47 @@
  },
  "aid": "2611.33878",
  "story": {
-  "task": "道路理解",
-  "what": "引入Road-KSU框架，自动将高分辨率地图和行为标注转换为道路为中心的场景图，用于生成道路相关的问题回答和推理目标",
-  "claim": "作者认为，模型在推理阶段无需依赖高分辨率地图，但仍能内化道路知识",
-  "prior": "前人通常通过高分辨率地图和行为标注来获取道路知识",
-  "gap": "前人依赖高分辨率地图进行推理，但模型在推理阶段无需依赖这些地图，因此存在知识转移问题",
+  "task": "道路理解迁移",
+  "what": "Road-KSU 框架将HD地图与驾驶标注自动转换为以道路为中心的场景图，生成道路聚焦的问答与推理目标，并结合地图轨迹合规性指标进行评估",
+  "claim": "作者认为真正的道路理解并非体现在驾驶性能提升上，而是依赖地理多样性带来的场景泛化能力",
+  "prior": "前人通过端到端驾驶模型在开放环路基准上优化感知与规划，依赖HD地图进行推理，但未系统探究模型是否真正内化道路结构",
+  "gap": "前人假设驾驶性能提升意味着道路理解增强，但缺乏对语言理解与驾驶行为在不同地理场景下表现差异的分析，未揭示地理多样性对可迁移理解的影响",
   "kind": "分析研究",
-  "hook": "",
+  "hook": "驾驶变强≠理解变广",
   "how": [
    {
-    "h": "转换标注",
-    "d": "将高分辨率地图和行为标注转换为道路图"
+    "h": "构建道路图",
+    "d": "将HD地图和驾驶者标注自动转换为道路中心场景图，提取道路拓扑与几何结构，作为后续监督与评估的基础"
    },
    {
-    "h": "生成目标",
-    "d": "从道路图生成问题回答和推理目标"
+    "h": "生成问答对",
+    "d": "从道路图中构造道路聚焦的视觉问答对（KNOW），用于评估模型对道路结构的语义理解能力"
    },
    {
-    "h": "扩展评估",
-    "d": "扩展规则驱动的驾驶评估指标"
+    "h": "生成推理目标",
+    "d": "基于道路图构建任务导向的描述目标（SAY），用于测试模型对道路场景的推理能力"
+   },
+   {
+    "h": "扩展轨迹合规性",
+    "d": "引入基于规则的驾驶指标，评估轨迹在速度、转向等几何约束上的合规性，作为行动空间的评估标准（USE）"
    }
   ],
   "proof": [
    {
+    "h": "nuPlan",
+    "d": "在nuPlan上，95%的测试样本距离训练样本不超过10米，且13个已发表规划器在测试路段的转弯得分随训练驱动次数增加而显著上升，表明模型记忆了道路几何结构"
+   },
+   {
     "h": "GEOTEST",
-    "d": "在最高暴露类别中，所有基线评分均显著提高（+5.4和+10.2），但静态问题回答准确度没有变化（+0.3和+0.1）"
+    "d": "在GEOTEST上，驾驶性能随训练暴露次数提升而改善（+5.4至+10.2），但语言准确率无明显变化（+0.3和+0.1，95%置信区间包含零），说明驾驶能力提升不伴随道路理解增强"
+   },
+   {
+    "h": "nuPlan",
+    "d": "扩大训练数据覆盖范围后，更多驾驶经历同一地点提升了驾驶性能，但道路问答准确率不变；分散数据预算至更多地点则显著提升问答准确率，而驾驶性能几乎无变化，揭示了双分离效应"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "End-to-end driving models, which jointly optimize perception and planning, have made substantial progress on open-loop driving benchmarks. Recent advances in vision-language models (VLMs) have extended this approach to driving vision-language-action (VLA) models, which reason about the scene in language space and directly return driving trajectories. At the same time, many end-to-end models no longer receive explicit road representations, most prominently high-definition (HD) maps, at inference time. While such maps provide detailed road geometry, lane topology, and traffic rules, relying on them during deployment requires maintaining accurate maps wherever the vehicle operates. Removing this inference-time dependency offers practical advantages but raises a fundamental question: Can a model infer the road structure it needs from the current driving scene alone?",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "TBW是一种训练自由的框架，用于在长视频中进行有计划的证据获取",
-  "gain": "在LVBench上，TBW将有效观察的帧数量减少了23倍，同时保持了0.5的准确性损失",
-  "kind": "分析研究"
+  "task": "视频理解中的帧选择",
+  "core": "Think Before Watching 通过LLM规划器在观看视频前决定下一个要检查的时间段，并根据视觉证据动态决定何时停止，从而选择出关键帧集",
+  "gain": "在LVBench上，Qwen3-VL-32B准确率从41.3提升至52.8，绝对提升11.5点，相对提升27.8%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Think Before Watching (TBW), a training-free, planning-guided frame-selection framework that enhances video understanding without modifying the underlying model."
@@ -61,31 +61,47 @@
  },
  "aid": "2611.39331",
  "story": {
-  "task": "视频理解",
-  "what": "TBW是一种训练自由的框架，用于在长视频中进行有计划的证据获取",
-  "claim": "作者认为视频理解的关键在于选择最有用的帧，而不是处理所有的帧",
-  "prior": "前人通常通过选择关键帧来提高视频理解的准确性，但没有考虑如何选择这些帧",
-  "gap": "前人选择帧的方法往往导致计算资源的浪费，因为不必要或无关的信息帧被处理了",
-  "kind": "分析研究",
-  "hook": "思考再观看：在视频理解中，选择最有用的帧比处理所有帧更重要",
+  "task": "视频理解中的帧选择",
+  "what": "Think Before Watching 通过LLM规划器在观看视频前决定下一个要检查的时间段，并根据视觉证据动态决定何时停止，从而选择出关键帧集",
+  "claim": "作者认为视频理解中真正关键的是动态规划获取证据的过程，而非均匀采样或独立评分帧的冗余性",
+  "prior": "前人通常采用固定帧率采样或基于帧得分的独立筛选方法，如使用SoftScore进行加权采样或Top-K选择",
+  "gap": "固定采样会浪费计算资源，独立帧评分无法适应问题语义变化，导致关键信息遗漏；而动态规划能根据问题上下文调整探索路径，解决信息稀疏下的关键线索丢失问题",
+  "kind": "新方法",
+  "hook": "先思考再观看，省帧不丢信息",
   "how": [
    {
-    "h": "规划",
-    "d": "LLM规划器决定何时开始和继续检查哪些时间区域"
+    "h": "规划决策",
+    "d": "LLM规划器根据问题条件和已有证据，依次决定下一个要检查的时间段和是否继续探索，实现动态路径选择"
    },
    {
-    "h": "执行",
-    "d": "VLM执行器评估由LMP规划器提出的帧组，以确定它们是否与问题相关"
+    "h": "执行评估",
+    "d": "VLM执行器对规划器提出的帧组进行视觉证据评估，判断其与问题的相关性，并将结果反馈给规划器"
+   },
+   {
+    "h": "迭代交互",
+    "d": "规划器与执行器循环交互，基于反馈证据更新决策，直到规划器发出终止信号，形成闭环推理过程"
+   },
+   {
+    "h": "帧集整合",
+    "d": "收集所有被选中的帧，从中选取预定义数量的帧，作为最终输入提交给VLM进行答案生成"
    }
   ],
   "proof": [
    {
     "h": "LVBench",
-    "d": "在LVBench上，TBW将有效观察的帧数量减少了23倍，同时保持了0.5的准确性损失"
+    "d": "在LVBench上，Qwen3-VL-32B准确率从41.3提升至52.8，绝对提升11.5点，相对提升27.8%，证明规划能显著增强理解能力"
+   },
+   {
+    "h": "Table 2",
+    "d": "在多个基准上，TBW在显著减少帧数的同时保持或提升准确率，体现良好的准确率-效率权衡"
+   },
+   {
+    "h": "Table 6",
+    "d": "在更紧的预算下，TBW的准确率优势逐渐扩大，说明规划策略在资源受限时更具鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Understanding long-form videos requires complex reasoning about the temporal dynamics, spatial relations, and cross-modality cues that unfold over time. Unlike short clips, crucial informative segments are scattered in the long-form video and interspersed with redundant, uninformative parts. As a result, sparse sampling inevitably misses some crucial clues. Meanwhile, processing all frames uniformly provides dense coverage, but it is computationally inefficient and prohibitive. Selecting a compact yet informative subset of frames appears a paradox: selecting too few frames risks losing critical semantic cues, while processing all frames defeats the very purpose of selection. An ideal model must somehow decide what is essential without seeing everything first.",

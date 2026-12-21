@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型幻觉缓解",
-  "core": "VEGD框架，通过局部化头识别查询相关的视觉证据，削弱辅助图像中的证据，同时在生成过程中引导两个分支使用相同的证据位置",
-  "gain": "VEGD在Llava上将CHAIRS从53.0降低到48.4，提高了2.11个百分点",
-  "kind": "分析研究"
+  "task": "缓解LVLM幻觉",
+  "core": "VEGD通过定位查询相关的视觉证据，弱化其在辅助图像中的表现，并引导两个分支共同指向该证据位置，从而提升生成结果对视觉内容的依赖性",
+  "gain": "在MS-COCO上平均准确率提升，相比最强方法提升2.11，且在A-OKVQA和GQA上均保持稳定增长",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Visual Evidence-Guided Decoding (VEGD), a training-free framework that identifies query-relevant visual evidence and guides its use throughout contrastive decoding."
@@ -70,43 +70,47 @@
  },
  "aid": "2611.25524",
  "story": {
-  "task": "视觉语言模型幻觉缓解",
-  "what": "VEGD框架，通过局部化头识别查询相关的视觉证据，削弱辅助图像中的证据，同时在生成过程中引导两个分支使用相同的证据位置",
-  "claim": "作者认为通过引导视觉证据的使用，可以有效缓解视觉语言模型的幻觉问题",
-  "prior": "早期方法通过全局图像扰动或变换创建辅助分布，而后来的方法则修改选定区域或视觉标记",
-  "gap": "现有方法未确保辅助分支使用与查询相关的视觉证据，导致模型在某些情况下产生幻觉",
-  "kind": "分析研究",
-  "hook": "通过引导视觉证据，缓解LVLM幻觉",
+  "task": "缓解LVLM幻觉",
+  "what": "VEGD通过定位查询相关的视觉证据，弱化其在辅助图像中的表现，并引导两个分支共同指向该证据位置，从而提升生成结果对视觉内容的依赖性",
+  "claim": "作者认为视觉证据的使用必须与查询相关，而非依赖全局或无关区域的视觉信息",
+  "prior": "早期方法通过全局图像腐蚀或变换构建辅助预测，后期方法修改特定区域或视觉token，但均未确保两个分支使用查询相关的视觉证据",
+  "gap": "前人方法在对比解码中未控制辅助分支和主分支所依赖的视觉证据是否相关，导致幻觉仍可能源于无关或误导性的图像区域",
+  "kind": "新方法",
+  "hook": "用视觉证据锚定解码，杜绝无关幻觉",
   "how": [
    {
-    "h": "证据定位",
-    "d": "通过选择性地聚合具有强视觉响应和一致空间结构的定位头来定位查询相关的视觉证据"
+    "h": "定位相关证据",
+    "d": "聚合具有强视觉响应和一致空间结构的定位头输出，识别出与查询最相关的视觉证据区域"
    },
    {
-    "h": "证据削弱",
-    "d": "在辅助图像中选择性地削弱定位头的视觉证据"
+    "h": "弱化辅助图像",
+    "d": "在辅助图像中选择性弱化已定位的视觉证据，以形成与主分支不同的视觉输入，但保持其空间一致性"
    },
    {
-    "h": "分支锚定",
-    "d": "在生成过程中，引导两个分支朝向相同的证据位置，加强主分支对完整证据的访问，同时使辅助分支锚定其削弱的对应分支"
+    "h": "锚定分支方向",
+    "d": "在解码过程中引导主分支和辅助分支均指向同一视觉证据位置，强化主分支对完整证据的访问，锚定辅助分支到被弱化的版本"
+   },
+   {
+    "h": "融合预测分布",
+    "d": "采用自适应分布融合策略，根据两个分支预测分布的差异动态组合或对比输出，以抑制语言先验驱动的错误预测"
    }
   ],
   "proof": [
    {
     "h": "MS-COCO",
-    "d": "VEGD在Llava上将CHAIRS从53.0降低到48.4，提高了2.11个百分点"
+    "d": "在MS-COCO上平均准确率提升，相比最强方法提升2.11，且在A-OKVQA和GQA上均保持稳定增长，说明VEGD有效抑制了语言先验主导的错误生成"
    },
    {
-    "h": "A-OKVQA",
-    "d": "VEGD在InstructBLIP上将CHAIRS从56.6降低到46.0，提高了2.32个百分点"
+    "h": "CHAIRS",
+    "d": "在128个token生成中，LLaVA上CHAIRS从53.0降至48.4，InstructBLIP上从56.6降至46.0，ShareGPT4V上从29.0降至24.2"
    },
    {
-    "h": "GQA",
-    "d": "VEGD在ShareGPT4V上将CHAIRS从29.0降低到24.2，提高了2.32个百分点"
+    "h": "MME",
+    "d": "在所有三个模型上MME得分最高，LLaVA达650.00，InstructBLIP达453.33，ShareGPT4V达671.67，且召回率提升2.32，说明生成更符合视觉事实"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision-language models (LVLMs) have made remarkable progress in multimodal understanding and generation, yet they remain prone to visual hallucinations, especially when learned linguistic priors outweigh visual evidence. As shown in Fig. 1(a), these errors also occur when the model relies on irrelevant or misleading image regions and grounds its prediction in the wrong visual evidence. Reliable predictions must therefore remain faithful to the image rather than simply follow plausible linguistic or contextual patterns.",

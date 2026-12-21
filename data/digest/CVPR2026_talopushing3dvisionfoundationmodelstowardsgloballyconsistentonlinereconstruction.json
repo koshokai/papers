@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "TALO 用于在线场景中保持3D重建的一致性",
-  "gain": "RRE从0.71°降低到0.14°，显著改善了轨迹误差",
-  "kind": "分析研究"
+  "task": "3D在线重建一致性",
+  "core": "TALO通过全局传播稀疏控制点，利用薄板样条变形修正空间变化的不一致，将独立子图预测对齐为全局一致的3D结构",
+  "gain": "RRE从0.71°降至0.14°，表明轨迹偏差显著降低，验证了方法在复杂驾驶场景中的几何一致性提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we propose a higher-DOF and long-term alignment framework based on Thin Plate Spline, leveraging globally propagated control points to correct spatially varying inconsistencies."
@@ -75,35 +75,43 @@
  },
  "aid": "2512.02341",
  "story": {
-  "task": "3D重建",
-  "what": "TALO 用于在线场景中保持3D重建的一致性",
-  "claim": "作者认为现有全局对齐策略存在局限性，需要一种新的方法来保持在线场景中的3D重建一致性",
-  "prior": "现有方法依赖于局部对齐和单线性变换，无法处理全局几何误差",
-  "gap": "现有方法假设全局误差场可以由单一线性变换修正，但实际场景中存在显著差异",
-  "kind": "分析研究",
-  "hook": "基于薄板样条的在线3D重建一致性框架",
+  "task": "3D在线重建一致性",
+  "what": "TALO通过全局传播稀疏控制点，利用薄板样条变形修正空间变化的不一致，将独立子图预测对齐为全局一致的3D结构",
+  "claim": "作者认为3D视觉基础模型在在线场景中存在空间误差场非均匀的问题，单一线性变换无法有效建模这种局部差异",
+  "prior": "VGGT-Long使用Sim(3)对齐子图，VGGT-SLAM采用15-DOF SL(4) warp以应对内在不一致，但两者在户外多相机场景中稳定性差，超过60%场景出现发散",
+  "gap": "前人方法假设误差场全局均匀，依赖单一线性变换，无法处理空间上变化的几何不一致，导致在复杂户外场景中出现严重发散",
+  "kind": "新方法",
+  "hook": "薄板样条修正空间不一致",
   "how": [
    {
-    "h": "初始化",
-    "d": "初始化全局控制点"
+    "h": "全局控制点传播",
+    "d": "从每个子图中提取稀疏关键点，通过时间序列传播形成全局控制点集，用于建模空间上变化的几何偏移"
    },
    {
-    "h": "变形",
-    "d": "应用薄板样条变形以修正空间变化的不一致性"
+    "h": "薄板样条变形",
+    "d": "基于全局控制点集，使用Thin Plate Spline对子图点云进行非线性变形，以适应空间上非均匀的几何误差"
    },
    {
-    "h": "注册",
-    "d": "采用点无关的注册设计，对噪声预测具有鲁棒性"
+    "h": "点无关注册设计",
+    "d": "注册过程不依赖具体点云特征，直接对点云进行几何对齐，对噪声预测具有内在鲁棒性"
    }
   ],
   "proof": [
    {
     "h": "Waymo",
-    "d": "RRE从0.71°降低到0.14°，显著改善了轨迹误差"
+    "d": "RRE从0.71°降至0.14°，表明轨迹偏差显著降低，验证了方法在复杂驾驶场景中的几何一致性提升"
+   },
+   {
+    "h": "KITTI",
+    "d": "在多相机设置下，TALO保持稳定，而VGGT-SLAM在60%以上场景中出现发散，说明其对噪声和局部误差更鲁棒"
+   },
+   {
+    "h": "nuScenes",
+    "d": "在不同子图长度和相机数量下，TALO误差稳定，而传统方法误差随场景变化波动，体现其长期一致性优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent progress in 3D vision foundation models (3DVFMs) such as VGGT, pi3 and MapAnything has redefined the paradigm of 3D reconstruction. These models estimate camera intrinsics, poses and dense geometry directly from uncalibrated images through a single feed-forward inference, showing strong generalization across diverse scenarios. Nevertheless, most 3DVFMs are designed for offline reconstruction, where the full sequence is processed at once. When applied to online settings such as autonomous driving and robotic manipulation, predictions are made per local window (i.e., submaps), making it non-trivial to maintain consistency across submaps since each is inferred independently.",

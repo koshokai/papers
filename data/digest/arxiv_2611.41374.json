@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "MTRC框架，用于视频语言模型的高效压缩",
-  "gain": "仅保留15%的视觉令牌，仍保持100.2%的平均性能，实现5.7倍的预填充速度提升",
+  "task": "视频大语言模型 token 压缩",
+  "core": "MTRC 构建紧凑的时空基集，通过时序选择和空间过滤模块联合重建视频信息，将冗余视觉token压缩至仅15%仍保持100.2%的准确率",
+  "gain": "在15%保留率下，MTRC保持100.2%的平均准确率，且比未压缩模型快5.7倍",
   "kind": "新方法"
  },
  "about": {
@@ -62,31 +62,39 @@
  },
  "aid": "2611.41374",
  "story": {
-  "task": "视频理解",
-  "what": "MTRC框架，用于视频语言模型的高效压缩",
-  "claim": "作者认为低相似度并不意味着冗余",
-  "prior": "现有方法基于视觉令牌之间的相似性进行冗余识别",
-  "gap": "现有方法仅基于相似性识别冗余，无法充分利用视频的时空关系",
+  "task": "视频大语言模型 token 压缩",
+  "what": "MTRC 构建紧凑的时空基集，通过时序选择和空间过滤模块联合重建视频信息，将冗余视觉token压缩至仅15%仍保持100.2%的准确率",
+  "claim": "作者认为，低相似性并不等同于不可替代，视频中某些边界token虽与局部区域相似度低，但可通过其他token联合重建，因此冗余判断不能仅依赖个体相似性",
+  "prior": "现有方法基于成对token相似性进行剪枝或合并，如FlashVID通过帧间相似性判断冗余，仅考虑空间或时间维度的重复",
+  "gap": "成对相似性评估无法识别可被其他token联合表示的冗余token，导致边界等关键区域被错误保留，压缩效率受限",
   "kind": "新方法",
-  "hook": "基于时空基础构建的高效视频压缩",
+  "hook": "低相似不等于不可删",
   "how": [
    {
-    "h": "TSM",
-    "d": "通过保留前一帧的令牌来重建当前帧，添加难以重建的令牌到候选池"
+    "h": "时序选择",
+    "d": "TSM利用前帧保留的token重建当前帧，若重建误差大则将该帧中难以重建的token加入候选池，优先保留内容变化部分"
    },
    {
-    "h": "SFM",
-    "d": "使用少量同一帧的令牌联合重建候选令牌，移除可联合表示的冗余内容"
+    "h": "空间过滤",
+    "d": "SFM使用同一帧内少量token联合重建候选token，若重建误差小则判定为冗余并移除，保留能有效表征空间结构的代表token"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-OneVision",
-    "d": "仅保留15%的视觉令牌，仍保持100.2%的平均性能，实现5.7倍的预填充速度提升"
+    "d": "在15%保留率下，MTRC保持100.2%的平均准确率，且比未压缩模型快5.7倍，证明低相似性token可被有效压缩而不损失性能"
+   },
+   {
+    "h": "LIVE-Video",
+    "d": "在10%保留率下，MTRC仍保持98.1%的平均性能，说明其压缩能力在极端稀疏条件下依然稳定可靠"
+   },
+   {
+    "h": "Table 2",
+    "d": "MTRC在所有保留率下均取得最高平均得分，表明其在多基准上具有更强的通用性和鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In recent years, video large language models (VLLMs) have demonstrated remarkable video understanding capabilities. These models typically encode sampled video frames into visual tokens, which are then fed into a language model for understanding and reasoning. However, the computational complexity of attention grows quadratically with sequence length. Processing large numbers of visual tokens therefore significantly increases inference overhead. To address this challenge, token compression has emerged as a promising approach to efficient inference, substantially reducing computation by pruning or merging redundant tokens.",

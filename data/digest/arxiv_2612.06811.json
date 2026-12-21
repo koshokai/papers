@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉模型电路发现",
-  "core": "Universal Circuits (UCs)，一种跨模型电路发现方法",
-  "gain": "在大多数对中，交叉验证的交集恢复了大部分全类电路的准确性，达到78-99%（平均90%），显著优于随机子集",
+  "task": "跨模型电路发现",
+  "core": "Universal Circuits（UCs）在跨模型间扩展了跨层转码器（CLTs），通过稀疏损失促进可解释性，通过输出保真损失保证准确性，训练出共享的多层计算电路",
+  "gain": "在ImageNet上，共享特征集单独恢复了78–99%的全电路分类准确率，平均达90%，显著优于随机选取的特征子集",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,47 @@
  },
  "aid": "2612.06811",
  "story": {
-  "task": "视觉模型电路发现",
-  "what": "Universal Circuits (UCs)，一种跨模型电路发现方法",
-  "claim": "作者认为，不同模型共享的电路算法可以被发现、比较和重用",
-  "prior": "前人通常通过训练共享字典来发现共享特征，这些特征在不同模型中对相同输入产生响应",
-  "gap": "前人卡在无法比较不同模型的电路算法，无法解释模型差异对性能的影响",
+  "task": "跨模型电路发现",
+  "what": "Universal Circuits（UCs）在跨模型间扩展了跨层转码器（CLTs），通过稀疏损失促进可解释性，通过输出保真损失保证准确性，训练出共享的多层计算电路",
+  "claim": "作者认为模型决策的本质是跨层的计算电路，而非单层特征对齐，共享的电路结构才是理解模型泛化和差异的关键",
+  "prior": "前人使用单层稀疏字典进行跨模型概念对齐，或仅在单模型内追踪多层电路，无法比较不同模型间的实际计算路径",
+  "gap": "前人方法停留在单层特征对齐或单模型内部电路分析，无法揭示模型间真正共享的跨层计算算法，也缺乏跨模型电路比较的机制",
   "kind": "新方法",
-  "hook": "跨模型电路发现",
+  "hook": "共享电路才是模型真正理解世界的算法",
   "how": [
    {
-    "h": "跨层转换器",
-    "d": "跨层转换器跨层学习特征写入，用于跨层电路的追踪"
+    "h": "构建跨模型CLT",
+    "d": "将跨层转码器（CLT）扩展到多个模型之间，学习不同模型在各层间如何传递和转换特征，实现跨模型的跨层电路映射"
    },
    {
-    "h": "扩展跨模型",
-    "d": "扩展跨层转换器到两个模型上，引入损失鼓励稀疏性"
+    "h": "引入稀疏性约束",
+    "d": "通过稀疏损失鼓励共享电路中只保留少数关键特征，提升可解释性，同时保持输出的准确性"
    },
    {
-    "h": "训练UCs",
-    "d": "训练UCs，将一个模型的电路与另一个模型的电路进行比较"
+    "h": "训练共享电路",
+    "d": "在成对预训练视觉模型间训练UCs，使模型在共享概念空间中对齐，提取出跨模型的通用计算路径"
+   },
+   {
+    "h": "分离共享与专属特征",
+    "d": "识别出被两个模型共同使用的通用特征（共享电路）和仅由单个模型保留的专属特征，反映各自对概念的权重差异"
    }
   ],
   "proof": [
    {
-    "h": "交叉验证",
-    "d": "在大多数对中，交叉验证的交集恢复了大部分全类电路的准确性，达到78-99%（平均90%），显著优于随机子集"
+    "h": "ImageNet",
+    "d": "在ImageNet上，共享特征集单独恢复了78–99%的全电路分类准确率，平均达90%，显著优于随机选取的特征子集"
    },
    {
-    "h": "掩码",
-    "d": "掩码改善了对齐，但大部分掩码前就存在，平均掩码前相关性达到61-78%的掩码后值"
+    "h": "ViT–ViT对",
+    "d": "在ViT–ViT模型对中，层间一致性在深度上保持稳定，说明早期层承载了主要共享电路，深度层差异较小"
+   },
+   {
+    "h": "零样本探针迁移",
+    "d": "通过共享概念空间将线性探针从一个模型迁移到另一个模型，无需梯度更新，成功实现对新类别的分类，验证了共享电路的实用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A growing body of evidence suggests that deep neural networks, despite differences in training data and objectives, independently develop (partially) shared representations of the world. Recent work on cross-model concept discovery has given this hypothesis an interpretable footing: by jointly training sparse dictionaries across models, one can recover shared features that fire on the same inputs across architectures and objectives. As these features are aligned across models, they also make model diffing possible: by measuring which features are shared and which are model-specific, we can study how training data, objectives, and architectures can impact important model properties (e.g., generalization), or audit safety-relevant behaviours (e.g., diagnosing failure modes) (Geirhos et al., 2020; D’Amour et al., 2022; Raji and Buolamwini, 2019; Buolamwini and Gebru, 2018; Anwar et al., 2024). Yet a feature, however semantically aligned, is not how models make decisions. Instead, they compose concepts across layers into a circuit: a structured sequence of computations that turns inputs into decisions.",

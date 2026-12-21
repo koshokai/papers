@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉定位",
-  "core": "ThinkLoc将定位更新视为可执行的定位基础，并在整个推理轨迹中携带定位的演变",
-  "gain": "ThinkLoc-7B在IoU阈值为0.9时，与Qwen2.5-VL-7B相比，平均增益6.5分",
-  "kind": "分析研究"
+  "core": "ThinkLoc将定位更新建模为可执行的定位原语，在推理过程中持续携带坐标演化，使语义推理与坐标生成同步进行",
+  "gain": "在 Acc@0.5 上平均提升 +2.6 和 +2.1 点，于 IoU=0.9 时 ThinkLoc-7B",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present ThinkLoc, a paradigm that makes localization itself an explicit part of reasoning."
@@ -80,38 +80,42 @@
  "aid": "2612.09678",
  "story": {
   "task": "视觉定位",
-  "what": "ThinkLoc将定位更新视为可执行的定位基础，并在整个推理轨迹中携带定位的演变",
-  "claim": "作者认为精确的定位是推理过程中的关键部分",
-  "prior": "前人通常通过场景上下文、对象属性和空间关系来理解目标",
-  "gap": "前人定位精度不高，即使正确识别目标，预测的坐标仍然不准确",
-  "kind": "分析研究",
-  "hook": "精确定位需要推理过程中的定位更新",
+  "what": "ThinkLoc将定位更新建模为可执行的定位原语，在推理过程中持续携带坐标演化，使语义推理与坐标生成同步进行",
+  "claim": "作者认为精准定位并非仅依赖语义理解，而是需要在推理过程中显式建模坐标演进与边界证据的动态修正",
+  "prior": "现有方法通过多轮视觉交互收集新观测以修正预测，但坐标始终在推理末尾一次性预测，未在推理中持续演化",
+  "gap": "前人方法中定位是隐式预测，推理过程与坐标更新脱节，导致语义正确但坐标错误，即出现推理到定位的断裂现象",
+  "kind": "新方法",
+  "hook": "定位在推理中被显式修正",
   "how": [
    {
-    "h": "初始化定位",
-    "d": "通过初始定位阶段，强调对象内部证据"
+    "h": "建模定位动作",
+    "d": "将定位更新视为可执行的定位原语，如边界调整、区域收缩等，作为推理链中的显式步骤进行建模"
    },
    {
-    "h": "后续坐标更新",
-    "d": "在后续坐标更新阶段，强调边界证据"
+    "h": "引入边界证据",
+    "d": "发现初始定位依赖物体内部特征，后续更新则转向边界线索，据此设计动态证据权重分配机制"
    },
    {
-    "h": "信用分配",
-    "d": "结合几何进展和反事实证据分配来分配定位基础的信用"
+    "h": "设计E²RPO优化",
+    "d": "结合几何进展与反事实证据归因，为每个定位行为分配信用，引导模型在推理中逐步优化坐标"
    }
   ],
   "proof": [
    {
-    "h": "IoU 0.9",
-    "d": "ThinkLoc-7B在IoU阈值为0.9时，与Qwen2.5-VL-7B相比，平均增益6.5分，展示了其在严格定位条件下的有效性"
+    "h": "HR-Bench 8K",
+    "d": "在 Acc@0.5 上平均提升 +2.6 和 +2.1 点，于 IoU=0.9 时 ThinkLoc-7B 相比 Qwen2.5-VL-7B 提升 +6.5 点"
    },
    {
-    "h": "HR-Bench 8K",
-    "d": "ThinkLoc预测的框作为SAM提示，未进行分割训练，仍能获得竞争力的分割结果，表明精确的定位精度也能提高密集分割性能"
+    "h": "V* Bench",
+    "d": "作为插件修正 Frozen DeepEyes 模型，提升 +1.6，表明其可作为通用定位组件直接集成到现有推理系统中"
+   },
+   {
+    "h": "SAM 分割",
+    "d": "使用 ThinkLoc 预测框作为提示，获得与专门训练相当的分割效果，证明更准确的坐标可提升密集分割性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reasoning has become a defining capability of modern large models, enabling them to solve complex problems through iterative inference. In vision-language models (VLMs), such reasoning extends visual understanding beyond direct prediction by progressively gathering and integrating visual evidence. Visual grounding provides a natural setting for studying this capability, as it requires models to identify a referred target and precisely localize it in an image. Existing reasoning-based grounding methods primarily focus on understanding the target through scene context, object attributes, and spatial relations. However, identifying the correct target does not necessarily yield accurate coordinates. While semantic understanding benefits from explicit reasoning, precise localization remains largely an implicit prediction. How can reasoning directly contribute to coordinate formation?",

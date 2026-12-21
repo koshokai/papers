@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Mesh Generation",
-  "core": "SPAC，结合稀疏编码和可逆的空间合并，用于3D理解与生成",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "3D mesh generation",
+  "core": "SPAC结合稀疏编码与可逆空间合并，用共享的SDF词汇表实现几何结构的紧凑表示，将重复的面邻接模式通过相对偏移学习合并，最终生成可解码的3D网格",
+  "gain": "在43,180条数据上，SPAC的FD为23.7，优于ShapeLLM-Omni的25.9，说明在理解3D结构时更准确",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Sparse Proximity Aware Compression (SPAC), a shared sparse SDF vocabulary combining sparse encoding with reversible spatial merging."
@@ -87,35 +87,43 @@
  },
  "aid": "2611.28913",
  "story": {
-  "task": "3D Mesh Generation",
-  "what": "SPAC，结合稀疏编码和可逆的空间合并，用于3D理解与生成",
-  "claim": "作者认为通过共享稀疏SDF词汇，可以实现3D内容的紧凑表示",
-  "prior": "前人通常使用密集网格生成长序列，或使用序列化方法分离空间邻近",
-  "gap": "前人方法在增加几何细节时，序列长度也增加，且序列化方法可能忽略3D模式",
-  "kind": "分析研究",
-  "hook": "共享稀疏SDF词汇简化3D理解与生成",
+  "task": "3D mesh generation",
+  "what": "SPAC结合稀疏编码与可逆空间合并，用共享的SDF词汇表实现几何结构的紧凑表示，将重复的面邻接模式通过相对偏移学习合并，最终生成可解码的3D网格",
+  "claim": "作者认为3D几何的重复局部模式在空间邻接关系中具有强结构性，不应仅依赖序列位置或表面带宽来压缩，而应通过显式建模邻接图中的重复模式来保留空间结构",
+  "prior": "LLaMA-Mesh和ShapeLLM-Omni使用量化体素或文本网格进行统一建模；XCube、Direct3D-S2和TRELLIS聚焦表面区域但未解决局部模式重复问题",
+  "gap": "前人方法因仅依赖表面带宽或序列邻接压缩，无法有效捕捉面邻接的重复局部结构，导致序列过长且空间关系被破坏",
+  "kind": "新方法",
+  "hook": "用面邻接图压缩重复模式，空间结构不丢失",
   "how": [
    {
-    "h": "编码",
-    "d": "使用Sparse SDF VQ-VAE量化近表面特征，保留显式坐标"
+    "h": "Sparse SDF VQ-VAE",
+    "d": "对近表面特征进行稀疏SDF量化，保留显式坐标，通过重建监督保证表面保真度和细节，使几何结构在语言模型中可被准确解码"
    },
    {
-    "h": "合并",
-    "d": "3D Byte-Pair Encoding学习基于相对偏移的面邻接图合并"
+    "h": "3D-BPE",
+    "d": "在面邻接图上学习可逆合并，使用相对偏移编码重复的局部面模式，形成可复用的宏令牌，压缩序列长度并保持空间拓扑一致性"
    },
    {
-    "h": "序列化",
-    "d": "Morton序列化后，共享LLM读取几何信息并预测生成tokens"
+    "h": "Morton序列化",
+    "d": "将合并后的宏令牌与坐标按Morton序排列，确保空间邻接性在序列中得以保留，便于LLM在生成时直接解码为网格"
    }
   ],
   "proof": [
    {
-    "h": "ShapeLLM-Omni",
-    "d": "SPAC在FD和KD上优于ShapeLLM-Omni，FLOPs和延迟减少"
+    "h": "3D captioning",
+    "d": "在43,180条数据上，SPAC的FD为23.7，优于ShapeLLM-Omni的25.9，说明在理解3D结构时更准确"
+   },
+   {
+    "h": "text-to-3D generation",
+    "d": "在P95下，全参考序列长度从14,675.1降至8,483.2，减少42.2%，且FLOPs降低27.0%，证明生成效率显著提升"
+   },
+   {
+    "h": "Morton 1D-BPE对比",
+    "d": "SPAC在CLIP上从23.4提升至24.4，FD从26.9降至23.7，同时FLOPs减少27.0%，表明其在结构保留和效率上均优于传统方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Autoregressive next-token prediction offers large language models (LLMs) a common interface for understanding and generation. Models such as Emu3, Chameleon, and Transfusion extend this interface to visual content through discrete or hybrid representations. For 3D, this requires a geometry vocabulary that keeps sequences compact while retaining spatial structure for decoding. Such a vocabulary must serve both directions: the model should interpret geometric structure when describing an object and produce decodable geometry when conditioned on text. This makes token design central to unification, because the same sequence determines what the language model observes and what the geometric decoder can reconstruct. A useful representation must therefore balance sequence length, spatial organization, and recoverability.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像检索",
-  "core": "CLIMP将视觉和语言编码器替换为状态空间架构，解决了ViT的计算复杂度和自注意力中的潜在偏差问题",
-  "gain": "在ImageNet-O上，CLIMP-Mamba-1在检索准确率上达到65.5%",
+  "task": "对比语言-图像预训练",
+  "core": "CLIMP用VMamba和Mamba LLM替代CLIP中的视觉与文本编码器，通过状态空间模型实现更紧的跨模态对齐和更低的聚类中心密度",
+  "gain": "在ImageNet-O上达到最高平均准确率，超越CLIP-ViT-B/16在LAION-2B上训练（数据量大167倍）的",
   "kind": "新方法"
  },
  "about": {
@@ -91,31 +91,43 @@
  },
  "aid": "2601.06891",
  "story": {
-  "task": "图像检索",
-  "what": "CLIMP将视觉和语言编码器替换为状态空间架构，解决了ViT的计算复杂度和自注意力中的潜在偏差问题",
-  "claim": "作者认为CLIMP通过引入空间偏见，提高了跨模态对齐和减少了嵌入空间中的中心性",
-  "prior": "ViT使用自注意力机制，ViT-ViM、Simba和VMamba使用状态空间模型",
-  "gap": "ViT的自注意力机制容易受到伪相关的影响，且计算复杂度与序列长度呈二次方关系。CLIMP通过引入空间偏见，解决了这些限制",
+  "task": "对比语言-图像预训练",
+  "what": "CLIMP用VMamba和Mamba LLM替代CLIP中的视觉与文本编码器，通过状态空间模型实现更紧的跨模态对齐和更低的聚类中心密度",
+  "claim": "作者认为视觉语言对齐的真正瓶颈是注意力机制中的虚假相关性与空间诱导偏差，而非数据规模",
+  "prior": "CLIP使用Vision Transformer，其自注意力机制存在二次计算复杂度且易受虚假相关性影响；已有工作尝试混合Mamba与Transformer模块，但未构建全状态空间双编码器架构",
+  "gap": "前人方法受限于自注意力的虚假相关性和固定分辨率处理，缺乏对空间诱导偏差的系统性利用，且未在跨模态对齐、分辨率灵活性和OOD鲁棒性上全面验证",
   "kind": "新方法",
-  "hook": "CLIMP通过引入空间偏见",
+  "hook": "Mamba架构胜过数据规模",
   "how": [
    {
-    "h": "替换编码器",
-    "d": "将视觉和语言编码器替换为VMamba和Mamba LLMs"
+    "h": "视觉编码",
+    "d": "采用VMamba作为视觉编码器，利用其跨扫描机制捕捉图像的空间结构先验，避免自注意力中的虚假相关性"
    },
    {
-    "h": "引入空间偏见",
-    "d": "通过引入空间偏见，提高了嵌入空间的对齐和减少了中心性"
+    "h": "文本编码",
+    "d": "使用Mamba LLM作为文本编码器，利用其自回归特性支持任意长度文本输入，突破CLIP固定77-token上下文限制"
+   },
+   {
+    "h": "对齐学习",
+    "d": "在对比学习框架下，通过最大化图像-文本对的相似性，使嵌入空间具有更紧密的跨模态对齐和更低的聚类中心密度"
    }
   ],
   "proof": [
    {
     "h": "ImageNet-O",
-    "d": "在ImageNet-O上，CLIMP-Mamba-1在检索准确率上达到65.5%，超过最佳Transformer基线（RoPE-ViT）2.1%和4.1%"
+    "d": "在ImageNet-O上达到最高平均准确率，超越CLIP-ViT-B/16在LAION-2B上训练（数据量大167倍）的结果，说明架构诱导偏差可超越数据规模优势"
+   },
+   {
+    "h": "ImageNet-1K",
+    "d": "在检索任务中，CLIMP-Mamba-1实现65.5%图像召回率和77.0%文本召回率，优于最佳Transformer基线（RoPE-ViT）2.1%和4.1%"
+   },
+   {
+    "h": "Zero-shot分类",
+    "d": "CLIMP-Mamba-1在Acc@1上达到29.6%，比最佳Transformer基线高2.3个百分点，表明模型在零样本分类上具备更强泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Contrastive Language-Image Pre-training (CLIP) is a fundamental approach for learning transferable visual representations through natural language supervision. By aligning image and text embeddings in a shared latent space, CLIP enables zero-shot transfer across a range of downstream tasks. However, the Vision Transformer (ViT) backbone commonly employed in CLIP exhibits quadratic computational complexity with respect to sequence length, posing challenges when processing high-resolution images. Moreover, the pairwise token interactions in self-attention can be susceptible to spurious correlations, leading to fragile representations under distribution shift.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉输入压缩",
-  "core": "VCompactor学习压缩视觉输入，生成固定视觉语言模型的紧凑视觉标记",
-  "gain": "压缩6272个视觉标记到64个，平均准确率为56.3，保留96.4%的原始准确率",
+  "task": "视觉token压缩",
+  "core": "VCompactor将密集的视觉特征映射到可配置数量的紧凑视觉token，通过学习每个紧凑token应编码的内容，替代原始视觉token序列",
+  "gain": "在64个token预算下，准确率保留96.4%，优于SimpleCluster和VisionSelector",
   "kind": "新方法"
  },
  "about": {
@@ -79,35 +79,43 @@
  },
  "aid": "2612.09375",
  "story": {
-  "task": "视觉输入压缩",
-  "what": "VCompactor学习压缩视觉输入，生成固定视觉语言模型的紧凑视觉标记",
-  "claim": "作者认为学习紧凑的视觉表示可以增强冻结的视觉语言模型的理解能力",
-  "prior": "现有方法主要通过选择视觉标记或合并相似标记来压缩视觉输入",
-  "gap": "在极端压缩下，这些方法难以保留分布在多个片段中的信息，导致视频理解准确性下降",
+  "task": "视觉token压缩",
+  "what": "VCompactor将密集的视觉特征映射到可配置数量的紧凑视觉token，通过学习每个紧凑token应编码的内容，替代原始视觉token序列",
+  "claim": "作者认为极端压缩的关键不在于去除冗余，而在于学习一个冻结VLM可读的紧凑视觉表示",
+  "prior": "现有方法通过注意力选择、多样性选择或特征聚类来压缩视觉token，依赖原始token的粒度和内容进行保留或合并",
+  "gap": "原始token的表示粒度限制了信息整合能力，尤其在跨patch和帧分布的信息无法被有效集中，导致极端压缩下理解准确率显著下降",
   "kind": "新方法",
-  "hook": "学习紧凑的视觉表示可以增强冻结的视觉语言模型的理解能力",
+  "hook": "压缩不是删冗余，是学新表示",
   "how": [
    {
-    "h": "重建",
-    "d": "通过重建原始视觉特征来学习紧凑标记"
+    "h": "特征重建",
+    "d": "在训练中，VCompactor学习从紧凑token重建原始视觉特征，确保压缩后不丢失关键视觉内容"
    },
    {
-    "h": "对齐",
-    "d": "通过层间响应对齐来学习紧凑标记"
+    "h": "层间对齐",
+    "d": "通过匹配冻结VLM在各层的响应分布，使紧凑token在中间表示层面与原始输入保持一致"
    },
    {
-    "h": "匹配",
-    "d": "通过匹配模型最终输出分布来学习紧凑标记"
+    "h": "输出对齐",
+    "d": "优化紧凑token的最终输出分布，使其与完整输入下的VLM输出分布一致，保障推理结果的准确性"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-OneVision",
-    "d": "压缩6272个视觉标记到64个，平均准确率为56.3，保留96.4%的原始准确率，比SimpleCluster和VisionSelector高出4.4和6.3分"
+    "h": "LLaVA-OneVision-7B",
+    "d": "在64个token预算下，准确率保留96.4%，优于SimpleCluster和VisionSelector，说明紧凑token保留了更多视觉理解能力"
+   },
+   {
+    "h": "LLaVA-OneVision-7B",
+    "d": "在32个token预算下，准确率仍保留94.5%，POPE达到81.11%，优于SimpleCluster的68.02%，说明在极端压缩下仍保持高理解能力"
+   },
+   {
+    "h": "MME",
+    "d": "在32token预算下，VCompactor获得1081.4个感知点，远超VisionZip的723.5，表明其在感知层面更完整地保留了信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language models (VLMs) encode images and videos as vision-token sequences, enabling strong multimodal reasoning but incurring computational costs that grow with token count. Efficient inference requires condensing visual content into a limited token budget. The redundancy in vision inputs makes token compression a promising route to greater efficiency.",

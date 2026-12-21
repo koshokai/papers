@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频空间推理",
-  "core": "GeoZip将3D基础模型的隐式几何压缩成紧凑的场景摘要令牌",
-  "gain": "GeoZip-2B得分71.6，优于GeoVR-2B和GeoVR-4B，分别高出2.5和2.0分",
-  "kind": "分析研究"
+  "core": "GeoZip将3D基础模型的潜在几何特征压缩为一组场景摘要token，这些token被轻量级预测器读取以重建跨视角特征",
+  "gain": "GeoZip-2B在相对方向和路线规划任务上分别领先GeoVR-2B 4.5和3.6点，说明其在跨帧空间推理上更有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce GeoZip, a framework that compresses the latent geometry of a 3D foundation model into a compact set of tokens that summarize the scene."
@@ -71,38 +71,42 @@
  "aid": "2612.15037",
  "story": {
   "task": "视频空间推理",
-  "what": "GeoZip将3D基础模型的隐式几何压缩成紧凑的场景摘要令牌",
-  "claim": "作者认为3D几何监督不足以支持视频空间推理",
-  "prior": "前人通常通过3D基础模型恢复相机姿态、深度和点地图来提供几何监督",
-  "gap": "前人的几何监督仅局部应用，无法支持跨视点的场景理解",
-  "kind": "分析研究",
-  "hook": "无需3D编码器和长推理链，GeoZip实现计算性能平衡",
+  "what": "GeoZip将3D基础模型的潜在几何特征压缩为一组场景摘要token，这些token被轻量级预测器读取以重建跨视角特征",
+  "claim": "作者认为空间理解的关键在于对整个场景的全局感知，而非局部帧级几何监督",
+  "prior": "前人通过帧级相机姿态或深度特征对MLLM进行局部几何监督，或在训练中加入几何对齐任务，如视觉token与3D特征空间对齐",
+  "gap": "局部监督无法支持跨视角的空间推理，而前人方法在推理时仍需运行重型3D编码器，导致计算开销大且缺乏全局场景理解",
+  "kind": "新方法",
+  "hook": "全局几何压缩，无需3D推理",
   "how": [
    {
-    "h": "压缩",
-    "d": "将3D几何特征映射压缩成紧凑的令牌"
+    "h": "提取几何特征",
+    "d": "从冻结的3D基础模型中提取所有帧的潜在几何特征图，作为全局场景的表示"
    },
    {
-    "h": "预测",
-    "d": "训练轻量级预测器重建跨视点特征"
+    "h": "压缩为token",
+    "d": "将高维几何特征图压缩为一组紧凑的几何token，以总结整个场景的结构信息"
    },
    {
-    "h": "丢弃",
-    "d": "训练后丢弃3D教师和预测器"
+    "h": "训练预测器",
+    "d": "训练一个轻量级预测器，使其能根据几何token重建跨视角的视觉特征，无需访问原始3D编码器"
    }
   ],
   "proof": [
    {
     "h": "VSI-Bench",
-    "d": "GeoZip-2B得分71.6，优于GeoVR-2B和GeoVR-4B，分别高出2.5和2.0分"
+    "d": "GeoZip-2B在相对方向和路线规划任务上分别领先GeoVR-2B 4.5和3.6点，说明其在跨帧空间推理上更有效"
    },
    {
     "h": "VSI-Bench",
-    "d": "GeoZip-8B超越GeoThinker-8B，后者共享相同的Qwen3-VL-8B骨干，但训练数据更大，运行VGGT时更昂贵"
+    "d": "GeoZip-2B性能与SpatioLM-8B相当，但计算量低6.5倍，证明其在计算效率与性能之间实现了最优平衡"
+   },
+   {
+    "h": "VSI-Bench",
+    "d": "GeoZip-8B在相同骨干模型下优于GeoThinker-8B，且推理速度更快、计算开销更低，说明其推理效率显著提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) are increasingly adopted as the reasoning core of embodied agents, where they are expected not only to recognize what is in a scene, but also to understand where things are, by estimating sizes and distances, keeping track of the observer’s position, and reasoning about spatial relationships across viewpoints. Such visual spatial intelligence remains a major weakness of current models: on dedicated benchmarks, even frontier proprietary models greatly fall short against human performance. Prior analyses trace this gap back to the predominantly 2D and semantic nature of the visual representations and training data of MLLMs.",

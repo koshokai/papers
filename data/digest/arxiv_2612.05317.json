@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作政策执行",
-  "core": "Pass-Critic，一个整合语义验证和经验重用的闭环测试时间控制框架",
-  "gain": "成功率提升15.0个百分点，对比贪婪解码",
+  "task": "视觉-语言-动作策略执行",
+  "core": "Pass-Critic 对每个候选动作块进行语义分类，将其划分为进展中、过早、冗余或不可行四种状态，仅允许进展中且通过校准阈值的候选替代默认动作",
+  "gain": "Pass-Critic 在四个操作基准上将 π₀.₅ 策略的成功率提升至 15.0 个百分点，优于贪婪解码和标量评分方法",
   "kind": "新方法"
  },
  "about": {
@@ -74,31 +74,47 @@
  },
  "aid": "2612.05317",
  "story": {
-  "task": "视觉语言动作政策执行",
-  "what": "Pass-Critic，一个整合语义验证和经验重用的闭环测试时间控制框架",
-  "claim": "作者认为，通过语义验证和经验重用，可以更可靠和适应性地执行政策",
-  "prior": "现有政策依赖于单个解码产生的动作块，测试时间的选段方法仅使用单个标量评分来判断候选段",
-  "gap": "候选段的判断结果被丢弃，导致相同错误可能在后续的会话中再次出现",
+  "task": "视觉-语言-动作策略执行",
+  "what": "Pass-Critic 对每个候选动作块进行语义分类，将其划分为进展中、过早、冗余或不可行四种状态，仅允许进展中且通过校准阈值的候选替代默认动作",
+  "claim": "作者认为动作决策的失败本质是阶段语义的错配，而非单纯评分高低，不同失败类型需要不同的响应策略",
+  "prior": "现有选择器仅用单个标量分数对候选动作排序，无法区分过早、冗余、不可行等不同语义失败类型",
+  "gap": "前人方法无法表达失败的语义差异，导致相同评分下采取相同操作；且决策反馈被丢弃，无法复用历史经验提升后续判断",
   "kind": "新方法",
-  "hook": "闭环测试时间控制框架提升政策执行可靠性",
+  "hook": "失败有语义，决策有阶段",
   "how": [
    {
-    "h": "在线记忆",
-    "d": "记录执行过程中的决策和反馈"
+    "h": "候选生成",
+    "d": "在每个决策点，基于当前观测和提示生成一个默认动作块，同时采样 K 个独立噪声扰动的候选动作块"
    },
    {
-    "h": "离线记忆",
-    "d": "整合跨会话的验证经验，用于阶段感知的候选评估和生成"
+    "h": "语义分类",
+    "d": "Pass-Critic 根据任务阶段进展对每个候选动作块进行判断，输出四个状态：进展中、过早、冗余或不可行"
+   },
+   {
+    "h": "决策执行",
+    "d": "仅当候选被判定为进展中且通过校准接受测试时，才允许其替代默认动作块；其他状态触发对应恢复流程，如等待、跳过或重新采样"
+   },
+   {
+    "h": "记忆机制",
+    "d": "在线记忆记录当前执行中的决策与反馈，离线记忆聚合多轮验证过的经验，用于后续阶段感知的候选评估与生成"
    }
   ],
   "proof": [
    {
-    "h": "π_0.5",
-    "d": "成功率提升15.0个百分点，对比贪婪解码"
+    "h": "Manipulation Benchmarks",
+    "d": "Pass-Critic 在四个操作基准上将 π₀.₅ 策略的成功率提升至 15.0 个百分点，优于贪婪解码和标量评分方法"
+   },
+   {
+    "h": "Task DAGs",
+    "d": "在 2000 个测试样本中，Pass-Critic 达到 58.5% 的准确率，比最强标量方法高 6.0 个百分点，比贪婪解码高 15.0 个百分点"
+   },
+   {
+    "h": "Dual Memory",
+    "d": "离线记忆机制使强控制器的成功率从 59.0% 提升至 61.1%，在 8 个任务中实现显著提升，且交互正向性达 +5.0 个百分点"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Generalist vision-language-action (VLA) policies (Brohan et al. 2023; Zitkovich et al. 2023; Ghosh et al. 2024; Kim et al. 2024; Black et al. 2025b; Black et al. 2025a; Liu et al. 2025a) typically rely on a single decoded action chunk at each decision. However, on long-horizon manipulation, this reliance makes the pipeline brittle. A single chunk that is out of order, stale, or blocked can waste an entire episode, even when the policy could have produced a better proposal. Further training is often impractical, since it requires substantial amounts of reward-labeled data and may compromise an already validated checkpoint. A complementary line of work therefore improves such policies purely at test time, by sampling K candidate chunks, judging them, and executing the most promising one (Nakamoto et al. 2024; Kwok et al. 2025; Li et al. 2026a).",

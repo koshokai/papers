@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "工业操作",
-  "core": "LiteVA是一个9.54M参数的紧凑型视觉动作政策，用于实时工业操作",
-  "gain": "在冻结的500案例套件上，LiteVA的成功率为78.5%，比SmolVLA的30.3%高出48.2个百分点",
-  "kind": "分析研究"
+  "task": "工业操作控制",
+  "core": "LiteVA将自由形式语言替换为任务ID，结合预训练ConvNeXt V2 Atto编码器与前缀混合Transformer融合，通过流匹配生成动作块，并利用感知先验优化控制策略",
+  "gain": "在500个案例上达到78.5%的成功率，比SmolVLA的30.3%高出48.2个百分点，证明在任务明确条件下",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present LiteVA, a 9.54M-parameter task-conditioned vision-action policy that replaces free-form language with a canonical task ID and spends its capacity on perception and control."
@@ -82,35 +82,43 @@
  },
  "aid": "2612.07734",
  "story": {
-  "task": "工业操作",
-  "what": "LiteVA是一个9.54M参数的紧凑型视觉动作政策，用于实时工业操作",
-  "claim": "作者认为紧凑型政策是实现工业操作的实用途径",
-  "prior": "工业操作通常由上游调度器指定任务，控制器只需将视觉和本体感觉观察映射到动作",
-  "gap": "现有模型需要大量的参数来支持开放性语言理解、跨任务转移和泛化，而工业操作中任务已经由调度器指定，因此这种冗余的语义理解可以被省略",
-  "kind": "分析研究",
-  "hook": "紧凑型任务条件政策在工业操作中实现成功",
+  "task": "工业操作控制",
+  "what": "LiteVA将自由形式语言替换为任务ID，结合预训练ConvNeXt V2 Atto编码器与前缀混合Transformer融合，通过流匹配生成动作块，并利用感知先验优化控制策略",
+  "claim": "作者认为工业场景中任务已由调度器明确指定，无需开放语言接地，控制器应专注于视觉与本体感知到动作的直接映射",
+  "prior": "前人采用通用视觉-语言-动作模型（如SmolVLA、WorldVLA），通过大规模参数实现跨任务泛化和语言理解",
+  "gap": "通用模型在工业场景中冗余地引入语言接地，导致参数量大、推理延迟高，无法满足实时嵌入式部署需求，且难以在固定预算下兼顾泛化与效率",
+  "kind": "新方法",
+  "hook": "任务明确，无需语言接地",
   "how": [
    {
-    "h": "编码",
-    "d": "使用预训练的ConvNeXt V2 Atto编码器对多视图观察进行编码"
+    "h": "编码输入",
+    "d": "多视角观测、机器人状态和已知任务ID被编码为token序列，每个查询独立编码，上下文在流整合步骤中复用"
    },
    {
-    "h": "融合",
-    "d": "通过前缀混合变换器融合编码器和动作标记"
+    "h": "感知先验",
+    "d": "设置一个本体感知分支预测源均值，作为动作生成的先验分布，提升动作生成的物理合理性"
    },
    {
-    "h": "动作分块",
-    "d": "通过流匹配从本体感觉源先验生成动作分块"
+    "h": "动作生成",
+    "d": "动作专家通过流匹配从感知先验中采样，并结合欧拉积分进行细化，每E个动作后控制器重新规划"
    }
   ],
   "proof": [
    {
     "h": "RoboTwin 2.0",
-    "d": "在冻结的500案例套件上，LiteVA的成功率为78.5%，比SmolVLA的30.3%高出48.2个百分点，参数量减少47倍"
+    "d": "在500个案例上达到78.5%的成功率，比SmolVLA的30.3%高出48.2个百分点，证明在任务明确条件下，精简模型可显著提升性能"
+   },
+   {
+    "h": "真实物理工作台",
+    "d": "在四个真实操作任务中成功67/100次，优于SmolVLA的50/100，说明在真实环境中具备更强的鲁棒性和可靠性"
+   },
+   {
+    "h": "Jetson AGX Orin",
+    "d": "端到端推理耗时14.2ms，是SmolVLA的113.9ms的1/8，满足30Hz控制器的33.3ms周期，验证了实时性与嵌入式部署可行性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The dominant strategy in vision-language-action (VLA) research is to scale the model with its vision-language backbone, so that one policy can interpret open-ended language, transfer across tasks, and generalize beyond its robot training data. Every inference passes through that backbone, and the cost is visible: recent generalist policies need on the order of 100 ms per inference, while manipulation controllers run at 25–50 Hz. World-action models such as GR-2 and WorldVLA add future prediction: they generate future observations before decoding actions, and iterative video denoising makes inference slower still. Action chunking hides part of this latency, but it bounds how often the policy can replan, and a backbone of this size forces the cell to host a GPU-class computer or depend on a network link.",

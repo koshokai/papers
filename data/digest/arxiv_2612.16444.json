@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉压缩",
-  "core": "FocalRoute框架，用于视觉路由，平衡细节和压缩上下文",
-  "gain": "128-token模型在LIBERO上成功率为97.05%，比密集模型低1.86个百分点，且延迟最低",
-  "kind": "分析研究"
+  "task": "视觉token压缩",
+  "core": "FocalRoute根据任务动态分配视觉预算，选择关键视图中的相关视觉token，并通过聚合分支压缩广域上下文，将密集视觉输入压缩为少量有效token",
+  "gain": "在128个token下，FocalRoute达到97.05%的成功率，优于VLA-ACL的平均表现",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present FocalRoute, a task-conditioned visual routing framework that balances explicit detail with compressed context."
@@ -74,31 +74,35 @@
  "limits": [],
  "aid": "2612.16444",
  "story": {
-  "task": "视觉压缩",
-  "what": "FocalRoute框架，用于视觉路由，平衡细节和压缩上下文",
-  "claim": "作者认为，视觉压缩需要根据当前任务调整视觉预算",
-  "prior": "传统方法通过每个视图传递所有视觉令牌到政策主干，忽略任务相关证据和冗余区域",
-  "gap": "传统方法无法精确识别当前动作所需的视觉证据，且难以压缩全局上下文",
-  "kind": "分析研究",
-  "hook": "根据任务调整视觉预算，压缩视觉输入",
+  "task": "视觉token压缩",
+  "what": "FocalRoute根据任务动态分配视觉预算，选择关键视图中的相关视觉token，并通过聚合分支压缩广域上下文，将密集视觉输入压缩为少量有效token",
+  "claim": "作者认为视觉相关性不应仅依赖注意力分数，而应结合任务语义进行空间引导，以区分真正需要的细节与冗余背景",
+  "prior": "前人将所有视图的密集视觉token直接传递给策略模块，未根据任务阶段动态调整关注区域，导致计算冗余",
+  "gap": "传统方法依赖注意力得分判断重要性，但高注意力分数可能对应低信息区域或填充token，无法准确识别任务相关的视觉证据，造成资源浪费",
+  "kind": "新方法",
+  "hook": "用语义指导聚焦，而非注意力",
   "how": [
    {
-    "h": "Selector",
-    "d": "联合选择任务相关的视觉令牌，基于当前观察和指令"
+    "h": "视觉选择",
+    "d": "基于任务语义的离线标注生成空间掩码，指导视觉token选择器在多视角下联合分配固定预算，优先保留与任务目标直接相关的局部细节"
    },
    {
-    "h": "Aggregator",
-    "d": "学习合并所有有效的视觉令牌，形成紧凑的指令条件表示"
+    "h": "视觉聚合",
+    "d": "聚合分支学习将未被选中的广域视觉信息混合成紧凑的上下文表示，保持对全局场景的理解，同时不增加token数量"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "128-token模型在LIBERO上成功率为97.05%，比密集模型低1.86个百分点，且延迟最低"
+    "d": "在128个token下，FocalRoute达到97.05%的成功率，优于VLA-ACL的平均表现，且比密集策略减少75%的token，推理延迟降低至16.76ms"
+   },
+   {
+    "h": "LIBERO",
+    "d": "在64个token下，成功率达到95.60%，比密集策略减少87.5%的token，成为最低延迟方案，验证了压缩后的性能仍可保持高水准"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Consider placing an object in a basket. Before grasping, a scene camera reveals the object–goal relationship; during contact, a wrist camera exposes the gripper and object boundary. After the grasp, the robot must relate the held object to its goal again. The instruction remains unchanged, but the visual evidence needed to act shifts across regions and views. An efficient policy should allocate its visual budget accordingly.",

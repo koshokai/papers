@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "GIFT框架，通过量化帧的全局不可替代性来选择关键帧",
-  "gain": "在LLaVA-Video-7B上，GIFT平均提升12.5%",
-  "kind": "分析研究"
+  "task": "视频关键帧选择",
+  "core": "GIFT通过评估帧的内在不可替代性，选择关键帧，将冗余帧减少的同时保留任务关键信息",
+  "gain": "在32帧预算下，GIFT比均匀采样平均提升2.6（+4.3%），在4帧预算下保留93.9%原始性能，比均匀采样高8.3%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose GIFT: Global Irreplaceability Frame Targeting, a novel training-free framework that selects frames by assessing their intrinsic irreplaceability."
@@ -66,31 +66,39 @@
  },
  "aid": "2603.25072",
  "story": {
-  "task": "视频理解",
-  "what": "GIFT框架，通过量化帧的全局不可替代性来选择关键帧",
-  "claim": "作者认为通过量化帧的全局不可替代性，可以有效减少冗余帧，提高视频理解模型的性能",
-  "prior": "现有方法通过选择关键帧来缓解计算成本，但其贪婪决策和不相关性和多样性的分离评估常陷入局部最优",
-  "gap": "现有方法常选择不相关噪声帧，导致模型性能下降",
-  "kind": "分析研究",
-  "hook": "量化帧的全局不可替代性，提升视频理解模型性能",
+  "task": "视频关键帧选择",
+  "what": "GIFT通过评估帧的内在不可替代性，选择关键帧，将冗余帧减少的同时保留任务关键信息",
+  "claim": "作者认为视频中真正关键的信息并非分散在所有帧中，而是由具有不可替代性的帧构成，这些帧在全局上对理解任务至关重要",
+  "prior": "前人采用贪心策略，基于局部相关性选择关键帧，如通过查询相关性直接筛选，忽略帧间的多样性与时间连续性",
+  "gap": "贪心方法易陷入局部最优，错误选择无关噪声帧，且未统一考虑相关性、多样性和时间连贯性，导致信息丢失和冗余",
+  "kind": "新方法",
+  "hook": "不可替代性优于相关性",
   "how": [
    {
-    "h": "量化",
-    "d": "通过Directed Diversity量化帧的唯一性"
+    "h": "定义定向多样性",
+    "d": "量化每一帧在保持查询相关性的前提下对整体信息的唯一贡献，构建帧的条件独特性指标"
    },
    {
-    "h": "迭代优化",
-    "d": "采用Budget-Aware Refinement策略，动态调整选择逻辑"
+    "h": "构建不可替代性分数",
+    "d": "结合查询相关性与定向多样性，形成统一的不可替代性评分，用于全局排序帧的重要性"
+   },
+   {
+    "h": "预算感知迭代优化",
+    "d": "先选出不可替代性最高的核心帧，再随预算增加逐步扩展其周围时间上下文，动态调整选择策略"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-Video-7B",
-    "d": "在LLaVA-Video-7B上，GIFT平均提升12.5%"
+    "d": "在32帧预算下，GIFT比均匀采样平均提升2.6（+4.3%），在4帧预算下保留93.9%原始性能，比均匀采样高8.3%"
+   },
+   {
+    "h": "LLaVA-Video(64frames)",
+    "d": "在4帧预算下，GIFT性能比均匀采样高2.2%，表明其在极低预算下仍能有效保留关键信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recently, Video Large Language Models (VLMs) have demonstrated impressive abilities in video understanding, achieving significant success across a wide range of tasks. However, their powerful capabilities are often constrained by the massive number of visual tokens generated from dense video frames. Processing these visual tokens results in substantial inference latency and memory consumption due to the quadratic complexity of the self-attention mechanism, severely impeding their deployment in resource-constrained scenarios. To mitigate this, most VLMs employ uniform sampling to reduce the number of input frames. However, this naive approach treats all frames equally, ignoring the fact that crucial information is often concentrated in a few key moments, inevitably leading to the inclusion of numerous redundant, query-irrelevant frames. This not only squanders the computational budget but also distracts the model’s attention from critical information, thereby degrading its performance.",

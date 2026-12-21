@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶安全反应",
-  "core": "引入ReactBench-AD，一个基于真实驾驶场景的基准，用于测试VLAs和WAMs对潜在危险的反应能力",
-  "gain": "",
+  "task": "评估驾驶模型对路径即时危险的反应",
+  "core": "ReactBench-AD构建了真实场景与编辑后场景的像素级反事实对，通过在车辆路径上插入行人或静止车辆来测试模型对即时危险的反应行为",
+  "gain": "四款VLAs和两款WAMs对静止车的反应提升仅超过1个百分点，对站立行人反应微弱，接触速度降低不足2km/h",
   "kind": "基准评测"
  },
  "about": {
@@ -71,35 +71,43 @@
  },
  "aid": "2611.20011",
  "story": {
-  "task": "自动驾驶安全反应",
-  "what": "引入ReactBench-AD，一个基于真实驾驶场景的基准，用于测试VLAs和WAMs对潜在危险的反应能力",
-  "claim": "作者认为这些模型对潜在危险的反应能力较弱",
-  "prior": "前人通常使用模拟场景和训练数据来评估VLAs和WAMs的性能",
-  "gap": "前人的基准测试大多由名义驾驶场景组成，无法测试模型对潜在危险的反应能力",
+  "task": "评估驾驶模型对路径即时危险的反应",
+  "what": "ReactBench-AD构建了真实场景与编辑后场景的像素级反事实对，通过在车辆路径上插入行人或静止车辆来测试模型对即时危险的反应行为",
+  "claim": "作者认为，当前驾驶VLAs和WAMs在面对路径上突发的即时危险时，其反应能力被现有基准严重低估，真实场景中的因果效应难以被有效捕捉",
+  "prior": "前人使用NAVSIM、nuScenes等基准评估模型，但这些数据集以正常驾驶场景为主，缺乏对路径上突发障碍物的测试",
+  "gap": "现有基准缺乏对路径上即时危险的因果测试，无法分离危险物体对驾驶决策的真实影响，导致对模型长尾泛化能力的误判",
   "kind": "基准评测",
-  "hook": "真实场景测试揭示VLAs和WAMs对潜在危险的反应能力较弱",
+  "hook": "模型原生不反应，微调即可改善",
   "how": [
    {
-    "h": "编辑场景",
-    "d": "在真实驾驶场景中插入一个物体，使其位于自车车辆的路径上，并在所有摄像头视图和历史帧中保持一致"
+    "h": "构建反事实对",
+    "d": "基于真实NAVSIM和PhysicalAI-Autonomous-Vehicles场景，将原始场景与在车辆路径上插入行人或静止车的编辑场景配对，确保物体在所有视角和历史帧中一致出现"
    },
    {
-    "h": "形成反事实对",
-    "d": "每个编辑场景与原始场景形成像素级精确的反事实对，以便隔离插入物体对预测轨迹的因果影响"
+    "h": "确保因果可分离",
+    "d": "通过保持其他条件不变，仅改变路径上是否存在障碍物，形成精确的像素级反事实对，从而隔离障碍物对预测轨迹的因果影响"
    },
    {
-    "h": "评估模型",
-    "d": "对四个VLAs和两个WAMs进行评估，发现它们对潜在危险的反应较弱，有时几乎不反应"
+    "h": "定义反应指标",
+    "d": "评估模型是否执行制动或安全避让动作，以判断其对路径上即时危险的响应强度和及时性"
    }
   ],
   "proof": [
    {
     "h": "ReactNAV",
-    "d": "在编辑场景上进行短期微调后，ReCogDrive的反应显著改善，学习到的行为在未见过的对象和完全真实场景中也能有效泛化，且成本较低"
+    "d": "四款VLAs和两款WAMs对静止车的反应提升仅超过1个百分点，对站立行人反应微弱，接触速度降低不足2km/h，说明模型反应不足"
+   },
+   {
+    "h": "ReactPAI",
+    "d": "Alpamayo 1.5和2.0在tau≥1.5s时对穿越行人的安全提升显著高于对静止车，且接触速度降低达10.25km/h以上，表明模型对动态危险更敏感"
+   },
+   {
+    "h": "ReCogDrive微调",
+    "d": "在少量编辑场景上微调后，ReCogDrive对即时危险的制动行为显著增强，且在未见过的物体和真实场景中仍能泛化，说明可训练提升反应能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action models (VLAs) build on top of the capabilities of Vision-Language Models (VLMs), steering them from general purpose chat models to policy networks that can output low-level actions for the manipulation of robots or vehicles. The main motivation for using them in autonomous driving is that they can inherit the reasoning and generalization capabilities of VLMs to better handle long-tail and out-of-distribution (OOD) scenarios, which modular pipelines struggle with. Indeed, these models show promising results, with many of them topping open- and closed-loop benchmarks such as NAVSIM, NAVSIMv2, Bench2Drive, and nuScenes.",

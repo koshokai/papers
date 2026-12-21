@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "遥感图像适应",
-  "core": "DEFLECT方法，通过嵌入偏移策略，使GFMs能够适应多光谱卫星图像",
-  "gain": "在MADOS上，DEFLECT与DINO-MC相比，mIoU提高了53.8 mIoU",
+  "task": "卫星图像适应",
+  "core": "DEFLECT通过引入解耦嵌入层和解耦注意力块，将RGB图像的嵌入与光谱信息解耦，并通过偏移嵌入轨迹的方式融合多光谱数据，使模型在极少额外参数下提升对光谱特征的表征能力",
+  "gain": "在MADOS数据集上，DEFLECT达到53.8 mIoU，优于NormTuning（+2.2 pt）且优于Scale-",
   "kind": "新方法"
  },
  "about": {
@@ -74,35 +74,43 @@
  },
  "aid": "2503.09493",
  "story": {
-  "task": "遥感图像适应",
-  "what": "DEFLECT方法，通过嵌入偏移策略，使GFMs能够适应多光谱卫星图像",
-  "claim": "作者认为，通过引入额外的参数，可以显著提高GFMs在多光谱图像上的适应性",
-  "prior": "前人通常通过低秩适应（LoRA）等方法，对大型模型进行微调，以减少额外参数的数量",
-  "gap": "前人方法在多光谱图像上的适应性较差，尤其是在保留全局空间结构的同时，增强光谱信息方面",
+  "task": "卫星图像适应",
+  "what": "DEFLECT通过引入解耦嵌入层和解耦注意力块，将RGB图像的嵌入与光谱信息解耦，并通过偏移嵌入轨迹的方式融合多光谱数据，使模型在极少额外参数下提升对光谱特征的表征能力",
+  "claim": "作者认为，地理空间基础模型对空间维度已有强先验，通过在数据和模型层面引入诱导偏见，能更有效地适应多光谱卫星图像",
+  "prior": "前人采用端到端全微调或低秩适配（如LoRA、SLR）进行模型微调，但这些方法在处理多光谱数据时未能充分挖掘空间与光谱信息的解耦结构",
+  "gap": "传统微调方法未显式建模多光谱数据中的光谱维度，导致对光谱特征的表征能力不足；而现有低秩方法忽略了地理空间模型对空间结构的先验，无法有效融合光谱信息",
   "kind": "新方法",
-  "hook": "通过少量额外参数，显著提高GFMs在多光谱图像上的适应性",
+  "hook": "用光谱偏移激活空间先验",
   "how": [
    {
-    "h": "UPE",
-    "d": "将数据嵌入分解为RGB嵌入和光谱嵌入"
+    "h": "解耦嵌入层",
+    "d": "UPE层将输入图像的嵌入分解为独立的RGB嵌入和光谱嵌入，实现空间与光谱信息的解耦，保留原始模型的空间结构"
    },
    {
-    "h": "uAtt",
-    "d": "整合新的光谱信息，同时保持全局空间结构"
+    "h": "解耦注意力块",
+    "d": "uAtt模块在注意力机制中引入光谱嵌入，通过动态加权方式将新光谱信息融入特征提取过程，同时保持全局空间结构不变"
+   },
+   {
+    "h": "嵌入偏移",
+    "d": "在训练中对嵌入轨迹进行有控制的偏移，使模型在不改变原有空间先验的前提下，学习到多光谱数据特有的光谱响应模式"
    }
   ],
   "proof": [
    {
     "h": "MADOS",
-    "d": "在MADOS上，DEFLECT与DINO-MC相比，mIoU提高了53.8 mIoU，优于Scale-MAE的18.4 mIoU"
+    "d": "在MADOS数据集上，DEFLECT达到53.8 mIoU，优于NormTuning（+2.2 pt）且优于Scale-MAE（+32.2 pt）"
    },
    {
     "h": "ForestNet",
-    "d": "在ForestNet上，DEFLECT与Scale-MAE相比，提高了9.2 mIoU"
+    "d": "在ForestNet上，DEFLECT比全微调高出9.2点mIoU，表明其在森林监测任务中对光谱细节的捕捉能力更强"
+   },
+   {
+    "h": "Scale-MAE",
+    "d": "DEFLECT仅调优0.2%参数，性能与全微调相当，甚至优于LoRA和SLR（2.1%参数）的性能，证明其参数效率显著更高"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In recent years, the diversity and availability of satellite data have skyrocketed. This unprecedented access to multi/hyper-spectral satellite imagery has opened up new prospects for monitoring the Earth’s biosphere. Real-world applications of Remote Sensing (RS) include several tasks such as agricultural monitoring from multispectral images, canopy traits mapping from hyperspectral images, and building damage assessment from very high-resolution optical imagery. Furthermore, combining multimodal satellite data with heterogeneous spatial, spectral and temporal resolutions has proved crucial, for instance for the detection of pluvial flood-induced damages, or for the quantification of toxic plumes released by industries and power plants.",

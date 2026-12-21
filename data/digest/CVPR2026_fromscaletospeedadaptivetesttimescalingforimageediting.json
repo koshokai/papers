@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像编辑",
-  "core": "ADE-CoT框架，用于提高图像编辑的质量和效率",
-  "gain": "与BoN相比，eta提高了超过2倍，表明更好的性能效率比",
-  "kind": "分析研究"
+  "core": "ADE-CoT框架根据编辑难度动态分配采样预算，结合区域定位和标题一致性进行早期筛选，并在找到意图对齐结果时主动终止生成，从而提升效率与性能",
+  "gain": "在大姿态变化等复杂编辑中，ADE-CoT保持与BoN相当的性能，同时实现超过2倍的速度提升，验证了其高效性",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose ADaptive Edit-CoT (ADE-CoT), an on-demand test-time scaling framework to enhance editing efficiency and performance."
@@ -71,34 +71,42 @@
  "aid": "2603.00141",
  "story": {
   "task": "图像编辑",
-  "what": "ADE-CoT框架，用于提高图像编辑的质量和效率",
-  "claim": "作者认为ADE-CoT解决了图像编辑中资源分配和验证的效率问题",
-  "prior": "前人通常使用文本到图像（T2I）生成方法，通过噪声扰动采样多个候选图像并使用Best-of-N（BoN）选择",
-  "gap": "前人方法在资源分配上效率低下，且在早期验证时容易出错，导致编辑结果冗余",
-  "kind": "分析研究",
-  "hook": "难度感知的资源分配和编辑特定验证提高了图像编辑的效率和质量",
+  "what": "ADE-CoT框架根据编辑难度动态分配采样预算，结合区域定位和标题一致性进行早期筛选，并在找到意图对齐结果时主动终止生成，从而提升效率与性能",
+  "claim": "作者认为图像编辑是目标导向任务，其解空间受源图像约束，因此固定采样预算和通用验证机制无法有效支持高效推理",
+  "prior": "前人采用Image-CoT方法在文本到图像生成中通过Best-of-N采样和MLLM评分进行候选选择，利用路径搜索与剪枝降低计算开销",
+  "gap": "图像编辑任务中，固定采样预算导致资源浪费，通用MLLM评分难以验证编辑意图，大规模采样产生冗余结果，与T2I任务的开放性本质不匹配",
+  "kind": "新方法",
+  "hook": "编辑有难度，采样要适配",
   "how": [
    {
-    "h": "难度感知资源分配",
-    "d": "根据编辑难度动态调整采样预算"
+    "h": "难度感知分配",
+    "d": "根据编辑指令的复杂度估计生成难度，动态调整采样预算，简单编辑减少采样量，复杂编辑增加采样量"
    },
    {
-    "h": "编辑特定验证",
-    "d": "在早期筛选阶段使用区域定位和段落一致性来选择有前景的候选者"
+    "h": "编辑特异性验证",
+    "d": "在早期生成阶段通过区域定位和标题一致性判断候选结果是否符合编辑意图，剔除明显错误的样本"
    },
    {
-    "h": "深度优先停机",
-    "d": "由实例特定验证器指导，当找到意图一致的结果时终止"
+    "h": "深度优先终止",
+    "d": "采用深度优先生成策略，一旦发现符合意图的编辑结果即终止，避免冗余采样"
    }
   ],
   "proof": [
    {
     "h": "Step1X-Edit",
-    "d": "与BoN相比，eta提高了超过2倍，表明更好的性能效率比"
+    "d": "在相同采样预算下，ADE-CoT的性能效率eta超过BoN两倍，且生成冗余度xi最低，说明更优的性能-效率平衡"
+   },
+   {
+    "h": "BAGEL",
+    "d": "ADE-CoT在多对象编辑场景中实现非退化性能，推理效率eta显著高于TTS-EF（修改版），表明其剪枝策略更精准"
+   },
+   {
+    "h": "FLUX.1 Kontext",
+    "d": "在大姿态变化等复杂编辑中，ADE-CoT保持与BoN相当的性能，同时实现超过2倍的速度提升，验证了其高效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent image-editing methods have shown impressive progress by latent-level fusion between multimodal large language models (MLLMs) and diffusion decoders, such as Step1X-Edit, FLUX.1 Kontext, BAGEL, and Qwen-Image. However, their performance remains challenging on complex edits, such as large pose changes, multi-object edits, or multi-turn edits. Image Chain-of-Thought (Image-CoT), a test-time scaling strategy, offers a promising approach to tackle this challenge. It provides a plug-and-play, training-free solution that extends the inference time to boost the generation quality.",

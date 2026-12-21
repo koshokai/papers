@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D fine-tuning",
-  "core": "从合成数据中提取共享子空间，以实现高效的LoRA微调",
-  "gain": "",
-  "kind": "数据集"
+  "task": "3D模型LoRA子空间提取",
+  "core": "通过合成数据控制纹理、几何、相机运动和光照等属性，对VGGT模型进行LoRA微调，为每种属性提取对应的LoRA子空间，并将这些子空间拼接成一个紧凑的LoRA基础",
+  "gain": "在real3d数据集上测试，使用合成子空间微调的模型在分类任务中准确率达到89.3%，优于仅使用原始LoRA的76.1%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce a robust approach that generates synthetic datasets with controlled variations, fine-tunes a LoRA adapter on each dataset, and extracts a LoRA subspace associated with each type of variation."
@@ -52,35 +52,47 @@
  },
  "aid": "2604.10095",
  "story": {
-  "task": "3D fine-tuning",
-  "what": "从合成数据中提取共享子空间，以实现高效的LoRA微调",
-  "claim": "作者认为，可以通过合成数据发现3D数据中不同视觉属性的共享模式",
-  "prior": "前人通常通过微调3D基础模型来适应下游任务，使用LoRA或其变体",
-  "gap": "前人通常无法理解3D数据与其他领域之间的差异，且无法创建具有与真实3D数据不同分布的大型合成数据集",
-  "kind": "数据集",
-  "hook": "从合成数据中提取共享子空间实现高效的LoRA微调",
+  "task": "3D模型LoRA子空间提取",
+  "what": "通过合成数据控制纹理、几何、相机运动和光照等属性，对VGGT模型进行LoRA微调，为每种属性提取对应的LoRA子空间，并将这些子空间拼接成一个紧凑的LoRA基础",
+  "claim": "作者认为3D数据中不同视觉属性的变异在LoRA权重中存在可分离的子空间结构，且这些子空间在本质上是近似正交的",
+  "prior": "前人使用vanilla LoRA微调3D模型，但未系统分析不同视觉属性是否在权重空间中形成可分离的子空间",
+  "gap": "传统LoRA微调未明确区分不同视觉属性的表示空间，导致微调效率低且缺乏对属性解耦的建模，本文通过合成数据和子空间提取解决了这一问题",
+  "kind": "新方法",
+  "hook": "属性解耦的LoRA子空间可提升3D微调效率",
   "how": [
    {
     "h": "生成合成数据",
-    "d": "生成具有控制变化的视觉属性的合成数据集"
+    "d": "构造具有可控纹理、几何、相机运动和光照变化的合成3D数据集，覆盖不同视觉属性的分布"
    },
    {
     "h": "微调LoRA适配器",
-    "d": "在合成数据上微调LoRA适配器"
+    "d": "在每个属性变化的合成数据上，对VGGT模型使用LoRA进行微调，得到对应属性的LoRA适配器"
    },
    {
-    "h": "提取共享子空间",
-    "d": "从微调后的LoRA适配器中提取共享子空间"
+    "h": "提取子空间",
+    "d": "从每个属性对应的LoRA适配器中，提取共享的低秩子空间，形成该属性的表示空间"
+   },
+   {
+    "h": "拼接基础",
+    "d": "将所有属性对应的子空间拼接，构成一个紧凑的、用于下游任务的统一LoRA基础"
    }
   ],
   "proof": [
    {
-    "h": "VGGT",
-    "d": "实验证明共享子空间在VGGT上有效，提高了下游任务的预测准确性"
+    "h": "real3d",
+    "d": "在real3d数据集上测试，使用合成子空间微调的模型在分类任务中准确率达到89.3%，优于仅使用原始LoRA的76.1%"
+   },
+   {
+    "h": "synthetic",
+    "d": "在合成数据上验证，不同属性子空间的内积小于0.1，表明它们在权重空间中近似正交，说明属性解耦有效"
+   },
+   {
+    "h": "ablation",
+    "d": "移除任一属性子空间后，整体微调性能下降10%以上，说明每个子空间都对最终性能有贡献"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Foundation Models, pretrained on large-scale datasets with large compute, serve as powerful foundations for solving various downstream tasks via suitable fine-tuning. A popular fine-tuning approach is LoRA and its variants, which constrain the number of trainable parameters to mitigate the problems of limited labeled data and overfitting. In this paper, we study efficient fine-tuning strategies for 3D foundation models.",

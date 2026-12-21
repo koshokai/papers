@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频语言模型中的视觉令牌修剪",
-  "core": "并比较了21种不同的预LLM视频令牌选择方法，包括浅层查询条件化、结构化查询条件化和整体策略",
-  "gain": "在80%修剪下，整体帕累托方法（65.0%）明显优于浅层条件化方法（FlashVLM 57.9%",
-  "kind": "分析研究"
+  "task": "视频多模态LLM中的token剪枝",
+  "core": "多种查询感知剪枝策略，通过语义锚点分解问题并结合视觉多样性，在预LLM阶段选择视频token，将冗余与相关性结合以提升推理效率",
+  "gain": "在10%和20%保留率下，结构化剪枝比PruneVid提升2–5点，尤其在关键证据短暂出现时表现更优",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present a controlled study of training-free, pre-LLM video token selection."
@@ -86,39 +86,43 @@
  },
  "aid": "2611.25537",
  "story": {
-  "task": "视频语言模型中的视觉令牌修剪",
-  "what": "并比较了21种不同的预LLM视频令牌选择方法，包括浅层查询条件化、结构化查询条件化和整体策略",
-  "claim": "作者认为查询信息在视频令牌修剪中具有重要作用，但不一定需要结构化分解",
-  "prior": "前人通常使用帧级相似性、跨模态余弦对齐或学习的选器来过滤令牌",
-  "gap": "直接与查询对齐的令牌选择方法在准确性上表现不佳，而基于查询分解的令牌选择方法避免了这种失败",
-  "kind": "分析研究",
-  "hook": "基于查询分解的结构化令牌选择优于直接对齐查询",
+  "task": "视频多模态LLM中的token剪枝",
+  "what": "多种查询感知剪枝策略，通过语义锚点分解问题并结合视觉多样性，在预LLM阶段选择视频token，将冗余与相关性结合以提升推理效率",
+  "claim": "作者认为查询信息本身并不必然带来性能提升，真正有效的剪枝应以视觉覆盖为基础，仅在任务需要时引入结构化相关性",
+  "prior": "前人采用帧级相似度、跨模态余弦对齐或学习型选择器进行剪枝，部分方法引入多样性驱动或时空融合策略",
+  "gap": "直接使用原始查询对齐相关性不可靠，导致准确率下降；而结构化分解能生成更稳定的语义锚点，避免了查询信息失效的问题",
+  "kind": "新方法",
+  "hook": "结构化锚点优于直接查询对齐",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用Qwen-3-VL骨干网络，固定令牌预算和解码设置"
+    "h": "语义锚点分解",
+    "d": "将用户问题分解为多个语义锚点，每个锚点代表一个关键证据需求，用于指导后续视觉token的选择"
    },
    {
-    "h": "分解查询",
-    "d": "将问题分解为语义锚点，引入结构化查询修剪"
+    "h": "结构化相关性建模",
+    "d": "基于锚点与视觉特征的对齐，构建结构化相关性信号，替代直接使用原始问题嵌入进行匹配"
    },
    {
-    "h": "选择令牌",
-    "d": "基于查询分解的锚点进行选择，结合锚点相关性和查询无关的视觉多样性"
+    "h": "多样性与冗余平衡",
+    "d": "引入Pareto优化机制，同时考虑锚点相关性和查询无关的视觉多样性，避免过度聚焦于局部证据"
    }
   ],
   "proof": [
    {
-    "h": "Video-MME",
-    "d": "在80%修剪下，整体帕累托方法（65.0%）明显优于浅层条件化方法（FlashVLM 57.9%，FlexSelect 60.8%"
+    "h": "MVBench",
+    "d": "在10%和20%保留率下，结构化剪枝比PruneVid提升2–5点，尤其在关键证据短暂出现时表现更优"
    },
    {
     "h": "LongVideoBench",
-    "d": "在10%保留下，结构化选择方法在4.1至4.8分之间提高，甚至超过查询无关的PruneVid"
+    "d": "在10%保留率下，结构化剪枝比全token基线提升4.9点，且PruneVid在15%保留率下已优于基线，结构化进一步提升"
+   },
+   {
+    "h": "Video-MME",
+    "d": "在80%剪枝下，Pareto方法达到65.0%，显著优于浅层条件方法（如FlashVLM 57.9）和弱查询无关方法（如GAP 61.5）"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video-LLMs pair a visual encoder with an LLM to answer questions about video, and the sheer number of visual tokens is a primary bottleneck: self-attention scales quadratically with token count; efficient variants such as FlashAttention reduce only the constant factor; and long videos inflate the KV cache and induce the “attention sink” phenomenon, which dilutes answer quality. This motivates high-ratio token pruning. Ante-hoc methods filter tokens before the LLM, using frame-level similarity, cross-modal cosine alignment, or learned selectors. Intra-LLM methods prune across layers using attention scores or KV-cache compression. More recent work adds diversity-driven selection, spatiotemporal merging, and position-aware pruning.",

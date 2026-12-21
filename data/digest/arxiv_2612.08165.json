@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "肺炎检测",
-  "core": "使用LLM直接编写卷积神经网络的权重，用于肺炎检测",
-  "gain": "测试集AUROC 0.847，优于随机搜索",
+  "task": "儿科胸片肺炎分类",
+  "core": "LLM在无梯度条件下直接编写小CNN网络权重，通过推理网络通道功能生成可工作的分类器",
+  "gain": "GPT-6.2写入权重的测试AUROC达0.847，GPT-6写入达0.859",
   "kind": "分析研究"
  },
  "about": {
@@ -66,39 +66,47 @@
  ],
  "aid": "2612.08165",
  "story": {
-  "task": "肺炎检测",
-  "what": "使用LLM直接编写卷积神经网络的权重，用于肺炎检测",
-  "claim": "作者认为LLM可以直接编写医学图像分类器的权重",
-  "prior": "通常使用梯度下降在标注数据上训练医学图像分类器",
-  "gap": "前人方法无法直接处理医学图像，而LLM能够直接编写权重",
+  "task": "儿科胸片肺炎分类",
+  "what": "LLM在无梯度条件下直接编写小CNN网络权重，通过推理网络通道功能生成可工作的分类器",
+  "claim": "作者认为真正限制LLM写权重有效性的不是技术可行性，而是其缺乏对医学图像中边缘纹理等先验结构的敏感性",
+  "prior": "前人通常使用梯度下降在标注数据上训练CNN网络，如在儿科胸片上通过标准训练流程实现肺炎检测",
+  "gap": "传统方法依赖大量标注数据和梯度优化，而LLM直接编写权重无需训练数据，但其在真实医疗场景中的有效性与可复现性尚不清楚",
   "kind": "分析研究",
-  "hook": "LLM可以直接编写医学图像分类器的权重",
+  "hook": "LLM写权重不靠训练，靠推理",
   "how": [
    {
-    "h": "信息条件",
-    "d": "五种不同的信息条件，每次运行三次，一次聊天"
+    "h": "权重推理",
+    "d": "LLM读取网络原始权重，分析每个通道的计算功能，基于对特征响应的理解进行推理"
    },
    {
-    "h": "API调用",
-    "d": "通过API调用GPT-6.2 Astra进行三次运行，一次聊天"
+    "h": "权重生成",
+    "d": "LLM根据推理结果直接生成新的权重值，输出为完整的小CNN网络结构"
    },
    {
-    "h": "反馈",
-    "d": "实践反馈显著提升模型性能"
+    "h": "反馈优化",
+    "d": "LLM在运行过程中接收自身网络输出的反馈，用于调整权重，提升分类性能"
+   },
+   {
+    "h": "通道选择",
+    "d": "LLM识别出边缘纹理在中央肺区的响应最强，将其作为关键特征进行权重聚焦"
    }
   ],
   "proof": [
    {
-    "h": "测试集",
-    "d": "测试集AUROC 0.847，优于随机搜索"
+    "h": "pediatric_cxr",
+    "d": "GPT-6.2写入权重的测试AUROC达0.847，GPT-6写入达0.859，显著高于同CNN在782张训练图像上训练的0.734"
    },
    {
-    "h": "固定边缘滤波器",
-    "d": "固定边缘滤波器达到0.893，优于随机搜索"
+    "h": "edge_filter_bank",
+    "d": "固定边缘滤波器结合简单选择规则达到0.893，高于LLM生成模型，说明LLM的提升源于对边缘纹理的识别"
+   },
+   {
+    "h": "frozen_resnet",
+    "d": "LLM写入的头部在冻结ResNet-50上优于机械选择规则（+0.019），但未超越训练好的探针模型"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Every weight of a deployed medical classifier is normally set by an optimiser that reads labelled data. Takehi et al. recently reported a different route, weight-space programming: a general-purpose LLM, GPT-6 Astra, reads a network’s raw weights, reasons about what each part computes, and writes new values directly. In their experiments it named the game a policy network plays from its weights alone, repaired a stalled driving policy by editing 3.5 % of its weights, removed a repetition loop from a small language model, and wrote game-playing networks from an all-zero start that beat a PPO agent trained for 100 million steps."

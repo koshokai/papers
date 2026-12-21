@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "多模态搜索",
-  "core": "Search-RSI 扩展搜索世界以适应多模态搜索任务的能力边界",
-  "gain": "在9B规模上，Search-RSI提高了平均准确率9.8点，其中7.0点来自不可达任务",
+  "core": "Search-RSI通过诊断代理在任务空间中的部分掌握区域，生长新任务及其证据，并由当前策略决定这些任务如何用于后续训练，使搜索世界随能力边界扩展",
+  "gain": "准确率提升14.0点，说明在长链任务中，动态增长有效缓解了不可达负样本问题",
   "kind": "新方法"
  },
  "about": {
@@ -80,42 +80,42 @@
  "aid": "2611.27780",
  "story": {
   "task": "多模态搜索",
-  "what": "Search-RSI 扩展搜索世界以适应多模态搜索任务的能力边界",
-  "claim": "作者认为搜索世界应随搜索代理一起增长",
-  "prior": "传统方法将搜索世界视为固定，代理在缺乏证据的情况下生成问题并被惩罚",
-  "gap": "现有方法无法处理搜索世界中的不可达负例，这些负例累积并惩罚代理",
+  "what": "Search-RSI通过诊断代理在任务空间中的部分掌握区域，生长新任务及其证据，并由当前策略决定这些任务如何用于后续训练，使搜索世界随能力边界扩展",
+  "claim": "作者认为搜索世界应作为训练变量动态增长，而非固定不变，真正限制性能的是代理无法检索到证据的不可达负样本",
+  "prior": "前人通过在线任务增长训练多模态搜索代理，使用知识图谱合成多跳问题，但检索后端始终固定，当问题中的事实缺失时，代理无法检索到证据却被惩罚",
+  "gap": "现有方法将搜索世界视为固定，导致代理在提出有效问题却无证据可查时被错误惩罚，积累的不可达负样本阻碍了真实能力的提升",
   "kind": "新方法",
-  "hook": "递归自我改进扩展搜索世界以适应代理的能力边界",
+  "hook": "世界随能力生长",
   "how": [
    {
-    "h": "诊断",
-    "d": "诊断当前代理在任务空间中的部分掌握区域，包括跳层深度、关系稀有性和干扰密度"
+    "h": "诊断能力边界",
+    "d": "分析任务空间中基于跳数深度、关系稀有度和干扰项密度的区域，识别代理部分掌握但尚未完全掌握的区域"
    },
    {
-    "h": "生成任务",
-    "d": "生成这些区域中的新任务及其证据，并由当前代理决定如何使用它们"
+    "h": "生长新任务与证据",
+    "d": "在诊断出的区域生成新任务，并同步添加其支持事实到检索后端，使问题与证据共成长"
    },
    {
-    "h": "学习",
-    "d": "将代理的探针意见分歧的候选任务用于强化学习，将超出其范围的任务作为演示"
+    "h": "决策训练路径",
+    "d": "当前策略判断新任务的处理方式：若探针对任务存在分歧，则进入强化学习训练；若超出能力范围，则作为提示引导的演示用于后续训练"
    }
   ],
   "proof": [
    {
-    "h": "9B",
-    "d": "在9B规模上，Search-RSI提高了平均准确率9.8点，其中7.0点来自不可达任务"
-   },
-   {
-    "h": "27B",
-    "d": "在27B规模上，Search-RSI提高了平均准确率9.5点，其中7.0点来自不可达任务"
-   },
-   {
     "h": "BC-V3",
-    "d": "在最长链BC-V3上，Search-RSI提高了14.0点，其中5.6点来自跳层2，13.3点来自跳层4"
+    "d": "准确率提升14.0点，说明在长链任务中，动态增长有效缓解了不可达负样本问题"
+   },
+   {
+    "h": "VDR",
+    "d": "提升13.3点，表明在高跳数任务中，动态扩展显著增强代理对复杂路径的理解能力"
+   },
+   {
+    "h": "VisSearch",
+    "d": "从17.9提升至28.6，证明新生成任务中从未写入训练索引的实体也能被有效学习，体现世界动态扩展的迁移能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "One of the central drivers behind the rapid progress of multimodal large language models (MLLMs) has been their ability to search: to ground an answer in external evidence by recognizing visual entities, issuing queries, and aggregating what is retrieved. Consider the MMSearch question in Fig. 1, which shows a map of the United States with one state marked in red and asks which AI related bill that state enacted in August 2024: the agent must first recover the state and then search for a fact that no pretrained model has memorized. A commonly used approach is to train a multimodal search agent with supervised warm up and RL on retrieval actions, supplied with multi hop questions synthesized from a knowledge graph, and open recipes now sample graph paths at scale and render them into image grounded questions that continuously feed training.",

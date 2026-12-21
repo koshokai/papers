@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "交通冲突检测验证",
-  "core": "结合先前审查事件和检索器选择的类似审查事件的框架，用于验证交通冲突",
-  "gain": "召回率提高到0.85，但精确率保持在0.43，柯克西系数为0.05，与审查员的共识接近随机水平",
-  "kind": "分析研究"
+  "task": "近擦事件验证",
+  "core": "该框架通过检索相似已审核事件，为视觉语言模型提供少样本提示，结合多个VLM和规则模型进行判断，并将争议事件提交人工复核",
+  "gain": "使用300个已审核事件，100个用于测试，框架在召回率和F1上分别达到0.80和0.83，84%的事件由自动化处理",
+  "kind": "新方法"
  },
  "about": {
   "en": "Infrastructure-mounted video analytics systems flag traffic conflicts using surrogate safety measures (SSMs), which lack the scene context needed to separate genuine near-misses from false alarms."
@@ -94,39 +94,43 @@
  },
  "aid": "2612.16462",
  "story": {
-  "task": "交通冲突检测验证",
-  "what": "结合先前审查事件和检索器选择的类似审查事件的框架，用于验证交通冲突",
-  "claim": "作者认为，通过检索器选择的类似审查事件可以提高近似交通冲突的识别准确性和一致性",
-  "prior": "前人通常通过审查员培训、独立严重性评分和共识构建来生成地面真值标签",
-  "gap": "前人的做法在识别近似交通冲突时存在差距，这篇工作通过检索器解决了这一问题",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "近擦事件验证",
+  "what": "该框架通过检索相似已审核事件，为视觉语言模型提供少样本提示，结合多个VLM和规则模型进行判断，并将争议事件提交人工复核",
+  "claim": "作者认为，近擦事件的可信度瓶颈在于缺乏场景上下文，而通过检索可比事件进行提示，能有效增强模型对真实事件的判别能力",
+  "prior": "前人依赖人工复核，使用零样本提示或随机事件进行模型判断，缺乏对场景相似性的建模",
+  "gap": "前人方法因缺乏场景上下文导致模型判断随机且与专家意见不一致，检索可比事件可显著提升判别准确性与一致性",
+  "kind": "新方法",
+  "hook": "检索相似事件提升判别可信度",
   "how": [
    {
     "h": "预标注",
-    "d": "由训练好的审查员团队选择和分析一组事件，确定每个候选事件的严重性，并创建检索数据库"
+    "d": "由训练好的评审员团队对一批事件进行评估，确定其严重性并建立包含标签的检索数据库"
    },
    {
     "h": "检索",
-    "d": "每个新检测与数据库进行比较，并选择最相似的审查事件"
+    "d": "针对新检测事件，使用多模态检索器结合视频、元数据和运动学表示，通过可调权重匹配相似已审核事件，选出最相关的示例"
    },
    {
-    "h": "冲突评估",
-    "d": "视觉语言模型接收事件视频和安全措施数据作为输入，以及一个定义近似交通冲突术语和交通规则的提示"
+    "h": "评估",
+    "d": "将事件视频与SSM数据输入VLM，结合检索到的示例及其标签进行少样本提示，通过三模型集成和投票机制生成判断结果，争议事件转交人工复核"
    }
   ],
   "proof": [
    {
+    "h": "Seattle数据集",
+    "d": "使用300个已审核事件，100个用于测试，框架在召回率和F1上分别达到0.80和0.83，84%的事件由自动化处理，显著优于零样本提示和随机示例"
+   },
+   {
     "h": "Qwen3VL",
-    "d": "召回率提高到0.85，但精确率保持在0.43，柯克西系数为0.05，与审查员的共识接近随机水平"
+    "d": "在零样本提示下召回率达0.85，但精确率仅0.43，Kappa为0.05，与专家意见几乎无一致，说明缺乏上下文提示时判别能力差"
    },
    {
     "h": "Gemini-3.5 Flash",
-    "d": "召回率提高到0.83，精确率提高到0.85，柯克西系数为0.23，与审查员的共识接近随机水平"
+    "d": "模型更保守，精确率高但召回率低，且对检索的依赖性弱，表明商业模型对提示指令响应不足"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Transportation agencies have historically relied on crash records to identify hazardous locations and implement safety countermeasures. However, crashes are extremely rare, limiting agencies’ ability to proactively diagnose safety problems. This motivates the collection and analysis of less severe but more frequent safety-critical events, such as traffic conflicts and near-misses. There is no universal definition of traffic conflict or near-miss, and they are sometimes used interchangeably. Here we adopt the multi-level structure of traffic user interactions in Hydén’s safety pyramid and separate near-miss from conflict. Hereafter in this paper, a traffic conflict is defined as an interaction in which road users are at risk of collision, while a near-miss is a severe conflict with a high likelihood of collision and potentially serious consequences. Collecting near-misses offers additional opportunities for proactive safety assessment rather than solely relying on crash records, but this substitution only holds if the near-miss record is trustworthy. Reliable near-miss data enables safety analysis such as site ranking, heatmap generation, behavior-pattern analysis, countermeasure selection, and before-after studies.",

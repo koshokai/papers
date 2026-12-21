@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "动作标记",
-  "core": "ROAT框架，改进有序动作表示",
-  "gain": "在所有基准上，ROAT-8在N=16时成功率最高，比OAT-16高出10%",
+  "task": "动作令牌化",
+  "core": "ROAT通过残差校准和交错配对建模，在不扩大词汇表的前提下，提升有序动作表示的重建保真度，同时保持随时推理能力",
+  "gain": "在8个令牌预算下，ROAT-4在闭合环成功率上低于OAT-8，但整体任务成功率提升，表明残差机制在复杂场景中更稳定",
   "kind": "新方法"
  },
  "about": {
@@ -67,35 +67,39 @@
  ],
  "aid": "2612.00919",
  "story": {
-  "task": "动作标记",
-  "what": "ROAT框架，改进有序动作表示",
-  "claim": "作者认为ROAT通过残差精炼解决了量化误差问题",
-  "prior": "现有方法依赖于单一阶段的有限标量量化，导致细节丢失",
-  "gap": "现有方法在生成动作序列时需要完整序列，缺乏灵活性",
+  "task": "动作令牌化",
+  "what": "ROAT通过残差校准和交错配对建模，在不扩大词汇表的前提下，提升有序动作表示的重建保真度，同时保持随时推理能力",
+  "claim": "作者认为动作令牌化的核心瓶颈是量化过程丢失了细粒度动作细节，而这种细节可以通过残差机制在固定词汇下恢复",
+  "prior": "前人使用有序动作令牌化（OAT）通过有限标量量化实现渐进解码，但单一阶段量化导致动作细节丢失，需扩大词汇表以补偿，反而增加预测难度",
+  "gap": "OAT因单阶段量化丢失动作细节，扩大词汇表会提升预测难度并降低策略性能，因此需要一种在不扩词的前提下恢复细节的方法",
   "kind": "新方法",
-  "hook": "残差量化改进有序动作标记，提高动作重建精度",
+  "hook": "残差修复细节，不扩词",
   "how": [
    {
-    "h": "量化",
-    "d": "引入Affine残差量化，每个基础代码配对校准值"
+    "h": "残差校准",
+    "d": "为每个基础编码引入一个可学习的仿射残差项，用于校正量化过程中的偏差，恢复被丢失的细粒度动作信息"
    },
    {
-    "h": "建模",
-    "d": "采用交错对建模，保留前缀兼容性"
+    "h": "交错配对建模",
+    "d": "在解码过程中交错建模动作令牌对，确保前缀信息在任意时刻都能被兼容，支持随时推理而不依赖完整序列生成"
    }
   ],
   "proof": [
    {
-    "h": "LIBERO",
-    "d": "在所有基准上，ROAT-8在N=16时成功率最高，比OAT-16高出10%"
+    "h": "kin1",
+    "d": "在所有基准上，ROAT在每个评估位置均获得更低的重建均方误差，说明动作表示更忠实于连续动作"
    },
    {
-    "h": "MetaWorld",
-    "d": "在N=8时，ROAT-4在LIBERO和MimicGen上的平均成功率高于OAT-8，但在RoboMimic和MetaWorld上低于OAT-8"
+    "h": "LIBERO",
+    "d": "在8个令牌预算下，ROAT-4在闭合环成功率上低于OAT-8，但整体任务成功率提升，表明残差机制在复杂场景中更稳定"
+   },
+   {
+    "h": "RoboMimic",
+    "d": "ROAT在RoboMimic上优于OAT，在相同令牌数下实现更高的任务成功率，证明其在物理操作任务中更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models offer a promising approach to robot learning by connecting visual perception and language understanding with the generation of robot control actions. Among mainstream VLA paradigms, autoregressive VLA remains a widely adopted formulation because it directly aligns action generation with the next-token prediction objective of pretrained vision-language backbones. In this paradigm, action tokenizers serve as a critical interface between continuous actions and discrete token sequences. These discrete tokens provide the target representations that the VLA policy learns to predict. The performance of autoregressive VLAs therefore depends strongly on the quality of the representations produced by the action tokenizer. A key challenge is to design an action tokenizer that produces discrete tokens amenable to accurate autoregressive prediction while preserving the information needed for high-fidelity reconstruction of continuous actions.",

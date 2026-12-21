@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉决策偏见去偏",
-  "core": "将文本中的训练自由去偏移方法应用于视觉语言模型",
-  "gain": "L0方法减少了36%的顺序翻转，提高了准确性，但点值评分方法降低了准确性",
+  "task": "视觉选择决策中的训练自由去偏",
+  "core": "本文评估了文本中标准的训练自由去偏方法在视觉语言模型中的转移效果，发现选项顺序和标签偏置在视觉决策中显著存在，且去偏方法在可识别偏置时有效",
+  "gain": "L0 使翻转错误率从 0.36 降至 0.29，点估计在 24/28 个单元中提升，表明位置敏感性被有效缓解",
   "kind": "分析研究"
  },
  "about": {
@@ -44,35 +44,47 @@
  "limits": [],
  "aid": "2611.37999",
  "story": {
-  "task": "视觉决策偏见去偏",
-  "what": "将文本中的训练自由去偏移方法应用于视觉语言模型",
-  "claim": "作者认为训练自由的去偏方法在视觉语言模型中仍然有效",
-  "prior": "在文本中，通常通过平均选项列表的旋转和去除标签先验来去偏",
-  "gap": "在视觉中，选项顺序对答案有显著影响，且模型倾向于某些标签，而这些偏见在视觉中未被充分识别",
+  "task": "视觉选择决策中的训练自由去偏",
+  "what": "本文评估了文本中标准的训练自由去偏方法在视觉语言模型中的转移效果，发现选项顺序和标签偏置在视觉决策中显著存在，且去偏方法在可识别偏置时有效",
+  "claim": "作者认为视觉决策中的位置偏置只有在偏置可被识别时才会显现，而非默认存在",
+  "prior": "前人认为文本中选项顺序和标签偏置的去偏方法可直接迁移至视觉任务，且视觉模型同样存在位置敏感性",
+  "gap": "前人未区分位置效应与类别先验，也未明确去偏方法在视觉任务中何时有效，导致对偏置可识别性的判断缺失",
   "kind": "分析研究",
-  "hook": "视觉中的顺序偏见与文本中相似，但去偏方法需要更仔细地识别",
+  "hook": "偏置可识别才去偏",
   "how": [
    {
-    "h": "旋转平均",
-    "d": "对选项列表进行旋转平均，减少顺序偏见"
+    "h": "渲染输入",
+    "d": "将图像、指令和选项列表渲染为带标签的视觉输入，固定选项集并按指定顺序列出"
    },
    {
-    "h": "标签先验去除",
-    "d": "去除未使用的标签先验，减少标签偏见"
+    "h": "前向推理",
+    "d": "模型在单次前向传播中输出每个选项的原始 logits，不生成或解析答案"
    },
    {
-    "h": "点值评分",
-    "d": "使用点值评分方法，但通常会降低准确性"
+    "h": "L0平均",
+    "d": "对选项列表的循环旋转进行 log 空间平均，得到去偏后的选项分布"
+   },
+   {
+    "h": "批量先验",
+    "d": "在每个问题内估计标签先验，通过除以先验来消除类别偏置"
    }
   ],
   "proof": [
    {
     "h": "EuroSAT 2B",
-    "d": "L0方法减少了36%的顺序翻转，提高了准确性，但点值评分方法降低了准确性"
+    "d": "L0 使翻转错误率从 0.36 降至 0.29，点估计在 24/28 个单元中提升，表明位置敏感性被有效缓解"
+   },
+   {
+    "h": "CV-Bench 2B",
+    "d": "L0 使翻转错误率从 0.13 降至 0.02，且在 9 个单元中显著提升准确率，说明去偏有效"
+   },
+   {
+    "h": "Pets 2B",
+    "d": "添加批量先验后，准确率提升 1.8 个点，且在 993/1000 个固定问题中激活，说明可识别偏置时去偏有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Jev-style decision models are typed system-1 interfaces for choice. Instead of generating a rationale and parsing an answer, they expose a typed decision over a supplied option set and read it from one forward pass. AnyJev turns an instruction-tuned language model into such a model by restricting its next-token distribution to the option labels; the result is fast, parse-free, and carries a probability for every option. Visual Jev applies the same interface to a shared visual context, and PixelJev maps an image, an instruction and a runtime candidate set to a structured choice with candidate-conditioned probabilities. The appeal is operational: one prefill, no generation, and no parser.",

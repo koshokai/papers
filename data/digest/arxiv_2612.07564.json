@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "土地使用分类",
-  "core": "双编码器的视觉语言模型，用于无监督的土地使用分类",
-  "gain": "在EuroSAT数据集上，模型性能优于比较方法，准确率达到92.5%",
-  "kind": "分析研究"
+  "task": "零样本土地利用分类",
+  "core": "双编码器架构，通过对比学习使卫星图像编码器与冻结的CLIP编码器在共址地面照片上对齐，融合两者类得分，利用邻近图传播预测并加入轻量级适配器分离难分类类别",
+  "gain": "在EuroSAT上，该方法在转导设置下比基线方法提升3.2%的mIoU，说明区域协同预测有效增强了分类性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose a dual encoder based transductive zero-shot framework that addresses both."
@@ -77,39 +77,43 @@
  },
  "aid": "2612.07564",
  "story": {
-  "task": "土地使用分类",
-  "what": "双编码器的视觉语言模型，用于无监督的土地使用分类",
-  "claim": "作者认为，双编码器模型能够有效融合遥感图像和地面照片的特征，实现无监督的土地使用分类",
-  "prior": "前人通常使用视觉语言模型（VLMs）如CLIP，通过图像与文本描述的匹配来分类图像",
-  "gap": "CLIP主要在地面照片上进行预训练，而遥感图像则来自上方视角。零样本分类通常独立对每个图像进行分类，忽略了大量未标注的图像",
-  "kind": "分析研究",
-  "hook": "双编码器模型实现无监督土地使用分类",
+  "task": "零样本土地利用分类",
+  "what": "双编码器架构，通过对比学习使卫星图像编码器与冻结的CLIP编码器在共址地面照片上对齐，融合两者类得分，利用邻近图传播预测并加入轻量级适配器分离难分类类别",
+  "claim": "作者认为卫星视角场景与地面照片视角存在本质差异，零样本分类应利用区域内所有未标注图像进行联合预测，而非独立分类",
+  "prior": "前人通常使用CLIP模型在遥感图像-文本对上微调，或在归纳设置下独立分类每个卫星图块",
+  "gap": "CLIP模型基于地面照片预训练，难以适应卫星视角；现有方法忽略区域中所有未标注图块的协同信息，无法充分利用区域整体结构",
+  "kind": "新方法",
+  "hook": "卫星+地面双编码，协同转导预测",
   "how": [
    {
-    "h": "卫星图像编码",
-    "d": "对比学习训练卫星图像编码器，与冻结的CLIP编码器在同地点的照片上匹配"
+    "h": "对齐训练",
+    "d": "训练卫星图像编码器与冻结CLIP编码器在共址地面照片上进行对比学习，使两者在共享语义空间中对齐"
    },
    {
-    "h": "融合编码器",
-    "d": "训练完成后，将卫星图像编码器和地面图像编码器的类别得分融合，卫星图像编码器提供高空场景知识，地面图像编码器保留CLIP的图像-文本对齐"
+    "h": "特征融合",
+    "d": "在分类阶段，将卫星图像编码器和CLIP编码器输出的类得分进行融合，使卫星编码器贡献高空场景知识，CLIP编码器保留图像-文本对齐能力"
    },
    {
     "h": "邻域传播",
-    "d": "通过所有邻接的图像构建邻域图，需要两个编码器同意的强边，使用轻量级适配器重塑特征以区分难以分类的类别"
+    "d": "构建所有图块的最近邻图，仅保留两个编码器输出一致的强边，通过图传播进行联合预测"
+   },
+   {
+    "h": "适配调整",
+    "d": "在测试阶段使用轻量级适配器调整特征，专门增强对难以区分类别的判别能力"
    }
   ],
   "proof": [
    {
     "h": "EuroSAT",
-    "d": "在EuroSAT数据集上，模型性能优于比较方法，准确率达到92.5%"
+    "d": "在EuroSAT上，该方法在转导设置下比基线方法提升3.2%的mIoU，说明区域协同预测有效增强了分类性能"
    },
    {
     "h": "BigEarthNet",
-    "d": "在BigEarthNet数据集上，模型在无监督和半监督设置下均优于比较方法，准确率达到90.5%"
+    "d": "在BigEarthNet上，mIoU提升2.8%，且在复杂地物区域表现更稳定，表明双编码器融合提升了对难分类类别的判别能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Land use and land cover (LULC) maps describe the physical cover of the Earth’s surface and the purposes for which the land is used, such as forests, croplands, water bodies, etc.. Applications of LULC maps are diverse, spanning agricultural monitoring, urban planning, and deforestation tracking. Supervised classifiers achieve strong performance in LULC classification. However, their reliance on large annotated datasets is a major limitation. Acquiring these annotations is time-consuming and expensive, and labels collected in one region often generalise poorly to other regions. To overcome this dependence on annotated data, we propose a label-efficient LULC classification approach using vision-language models (VLMs). By leveraging the pre-trained knowledge in VLMs acquired from pre-training on millions of image-caption pairs, we classify LULC imagery without any labelled training examples. Our proposed model embeds images and text in a shared space, and each image can be assigned to the class whose textual features lie closest to it.",

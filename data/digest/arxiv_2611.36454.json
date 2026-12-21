@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型持续学习",
-  "core": "CREST解决了视觉语言模型在新任务中保留先前知识和适应新类别的挑战",
-  "gain": "在Order-I和Order-II基准上，CREST分别实现了90.1%和89.5%的Last准确率",
-  "kind": "分析研究"
+  "task": "视觉语言模型连续适应",
+  "core": "CREST 在冻结的 CLIP 特征空间中引入流匹配路由和共享适配器，将任务适配参数保持恒定，实现无示例的持续学习",
+  "gain": "在 Order-I 上 CREST 达到 90.1% Last 准确率，比 DPW 提升 1.8 个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present CREST (Continual REctified-flow with Shared Transport), a unified framework addressing parameter efficiency, routing fidelity, and zero-shot preservation within a single cohesive design."
@@ -71,39 +71,43 @@
  ],
  "aid": "2611.36454",
  "story": {
-  "task": "视觉语言模型持续学习",
-  "what": "CREST解决了视觉语言模型在新任务中保留先前知识和适应新类别的挑战",
-  "claim": "作者认为CREST解决了视觉语言模型在新任务中的性能下降问题",
-  "prior": "现有方法通过任务特定的适配器或提示池来分配参数，导致参数数量随任务线性增长；使用单个任务的高斯分布来表示多模态任务内部结构，导致分类器在新任务中表现不佳",
-  "gap": "CREST通过共享适配器和共享流匹配路由器解决了参数增长和路由质量问题，显著提高了视觉语言模型在新任务中的性能",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视觉语言模型连续适应",
+  "what": "CREST 在冻结的 CLIP 特征空间中引入流匹配路由和共享适配器，将任务适配参数保持恒定，实现无示例的持续学习",
+  "claim": "作者认为持续学习中的瓶颈并非适配器容量，而是路由质量，尤其是对分布外输入的判别能力",
+  "prior": "前人使用专用适配器或提示池，每新增任务都增加参数；也用单任务高斯模型进行路由，但随任务累积导致路由退化",
+  "gap": "前人方法参数随任务线性增长，且路由在多模态任务中退化，无法有效区分重叠特征簇，同时破坏零样本迁移能力",
+  "kind": "新方法",
+  "hook": "路由质量才是关键瓶颈",
   "how": [
    {
     "h": "共享适配器",
-    "d": "保持冻结的视觉编码器参数不变，共享一个参数集，不随任务数量增加而增长，每个任务添加一个小的秩-r_p余项"
+    "d": "保持核心参数固定，仅在每个任务添加小规模秩为 r_p 的残差，避免参数随任务数量线性增长"
    },
    {
-    "h": "流匹配路由器",
-    "d": "在冻结的全特征空间中操作，保持判别性路由随着任务的积累而保持不变"
+    "h": "流匹配路由",
+    "d": "在冻结的 512 维 CLIP 特征空间中，基于多尺度速度残差构建流匹配路由器，实现对细粒度任务结构的可靠判别"
    },
    {
-    "h": "置信驱动的旁路门",
-    "d": "在输入不属于分布时，将视觉编码器重新定向到冻结的基础部分，而无需存储示例"
+    "h": "置信度旁路门",
+    "d": "当输入属于分布外类别时，通过 z-score 判断置信度，将视觉编码器回退到冻结主干，防止适配器漂移破坏零样本能力"
    }
   ],
   "proof": [
    {
-    "h": "MTIL基准",
-    "d": "在Order-I和Order-II基准上，CREST分别实现了90.1%和89.5%的Last准确率，比DPW高出2.9个百分点"
+    "h": "MTIL",
+    "d": "在 Order-I 上 CREST 达到 90.1% Last 准确率，比 DPW 提升 1.8 个百分点，在 Class-incremental 协议中显著提升迁移性能"
    },
    {
-    "h": "MTIL基准",
-    "d": "在相同冻结的512维CLIP特征上，流匹配路由器在路由准确性上比K=8全协方差高斯混合模型和顺序训练的MLP路由器高出12.3个百分点和8.9个百分点，仅增加了0.9毫秒的延迟"
+    "h": "Flow Router",
+    "d": "在相同冻结 CLIP 特征上，流匹配路由器比 K=8 高斯混合模型和顺序训练的 MLP 路由器分别提升 12.3 和 8.9 个百分点的路由准确率，证明其能捕捉局部流形几何"
+   },
+   {
+    "h": "CIL Transfer",
+    "d": "在类增量协议下，CREST 相比 DPW 提升 2.4 个百分点，表明置信度旁路门有效抑制了视觉适配器在分布外输入上的漂移"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models trained on internet-scale data have substantially advanced visual recognition, with models such as CLIP achieving strong zero-shot generalization across diverse domains without task-specific supervision. This has motivated considerable interest in adapting these models to specialized sequential tasks, where new domains arrive one at a time and prior knowledge must be retained without retraining the full backbone.",

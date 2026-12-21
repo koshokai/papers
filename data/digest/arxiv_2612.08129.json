@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作",
-  "core": "基于流的视觉语言动作模型的候选动作采样框架",
-  "gain": "在N=16时，成功率达到56.94%，比单样本执行提高了11.80个百分点",
-  "kind": "分析研究"
+  "task": "动作采样",
+  "core": "基于似然的采样框架，利用冻结动作专家的流场速度场，对候选动作进行评分与排序，实现高效候选选择",
+  "gain": "在N=8时，pi_0的成功率从87.07%提升至89.93%，pi_0.5进一步提升，表明似然比评分对复杂任务有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce a likelihood-guided action sampling framework that derives two scoring criteria directly from the velocity field of a frozen action expert."
@@ -70,39 +70,47 @@
  },
  "aid": "2612.08129",
  "story": {
-  "task": "视觉语言动作",
-  "what": "基于流的视觉语言动作模型的候选动作采样框架",
-  "claim": "作者认为候选动作可以高效地通过流专家的冻结版本直接评分",
-  "prior": "任务特定的价值函数或基于演示的评估器",
-  "gap": "现有的选择器需要额外的训练来适应目标任务，增加了成本",
-  "kind": "分析研究",
-  "hook": "无需额外训练或外部感知模型",
+  "task": "动作采样",
+  "what": "基于似然的采样框架，利用冻结动作专家的流场速度场，对候选动作进行评分与排序，实现高效候选选择",
+  "claim": "作者认为，冻结的流式动作专家本身即可提供可靠的行动排序信号，无需额外训练或生成负样本",
+  "prior": "前人采用任务特定价值函数或演示基线评估器，需额外训练；或使用对比选择法，需生成负动作和外部视觉对齐模型",
+  "gap": "现有方法要么依赖额外训练，要么需生成负动作和外部模型，导致部署成本高，而冻结动作专家的内在流场可提供低成本、可泛化的排序能力",
+  "kind": "新方法",
+  "hook": "冻结专家自带排序能力",
   "how": [
    {
-    "h": "生成",
-    "d": "通过迭代流积分生成动作片段"
+    "h": "生成候选",
+    "d": "基于缓存的观测特征，通过迭代流积分生成多个动作候选块"
    },
    {
-    "h": "评分",
-    "d": "通过残差基于似然性和似然比身份评分候选动作"
+    "h": "计算似然",
+    "d": "利用冻结动作专家的流场速度场，计算每个候选动作的政策似然得分"
    },
    {
-    "h": "选择",
-    "d": "通过选择器从评分的候选动作中选择"
+    "h": "计算似然比",
+    "d": "对比开启与关闭视觉注意力的相同候选动作，通过隐式负分布进行评分，无需显式负动作生成"
+   },
+   {
+    "h": "选择最优",
+    "d": "根据似然或似然比得分，从候选中选择最可能成功的动作块"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-Long",
-    "d": "在N=16时，成功率达到56.94%，比单样本执行提高了11.80个百分点"
+    "d": "在N=8时，pi_0的成功率从87.07%提升至89.93%，pi_0.5进一步提升，表明似然比评分对复杂任务有效"
    },
    {
     "h": "SimplerEnv",
-    "d": "在N=16时，成功率达到67.0%，比单样本执行提高了13.50个百分点"
+    "d": "N=16时，成功率从45.14%提升至56.94%，提升11.80个百分点，说明采样策略显著增强性能"
+   },
+   {
+    "h": "RoboTwin",
+    "d": "N=16时，成功率从48.5%提升至53.9%，提升5.40个百分点，验证了在精细操作中的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "State-of-the-art vision-language-action (VLA) models increasingly adopt a mixture-of-transformers (MoT) architecture that combines a large vision-language backbone with a lightweight flow-based action expert. The backbone encodes camera observations, language instructions, and robot context, while the action expert generates continuous action chunks through iterative flow integration. Reusing cached observation features allows the action expert to generate multiple action candidates from a single backbone pass, enabling test-time scaling without much inference overhead.",

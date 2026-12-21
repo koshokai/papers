@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型加速",
-  "core": "VisHead-Spec选择固定数量的KV头来关注目标模型顶部层的图像特征，从而减少图像上下文构建和注意力成本",
-  "gain": "在Qwen3-VL-8B上，VisHead-Spec-8让8个草案KV头读取图像上下文",
+  "task": "多模态推测解码",
+  "core": "VisHead-Spec 选择固定数量的键值头关注目标模型顶层图像特征，其余头仅关注文本特征，从而降低图像注意力成本",
+  "gain": "在batch size 64下，吞吐量提升至16.0%，相比DSpark的9.5%有显著提升，且接受长度仅增加0.3%",
   "kind": "新方法"
  },
  "about": {
@@ -62,39 +62,43 @@
  },
  "aid": "2611.21839",
  "story": {
-  "task": "视觉语言模型加速",
-  "what": "VisHead-Spec选择固定数量的KV头来关注目标模型顶部层的图像特征，从而减少图像上下文构建和注意力成本",
-  "claim": "作者认为VisHead-Spec显著减少了图像上下文构建和注意力成本",
-  "prior": "传统的块扩散草案（如DFlash、DSpark）通过在一次前向传播中预测多个草案令牌来提高草案模型效率",
-  "gap": "在高并发情况下，草案模型的效率提升仍然有限，VisHead-Spec旨在解决这一问题",
+  "task": "多模态推测解码",
+  "what": "VisHead-Spec 选择固定数量的键值头关注目标模型顶层图像特征，其余头仅关注文本特征，从而降低图像注意力成本",
+  "claim": "作者认为视觉注意力在多模态推测解码中并非全局传播，仅少数关键头需要直接读取图像特征",
+  "prior": "前人使用块扩散草案模型（如DSpark）让整个drafter在每步都对完整图像上下文进行注意力计算，导致高并发下计算开销剧增",
+  "gap": "块扩散草案模型在高并发下因全图像注意力导致计算瓶颈，且图像特征在多数层中冗余，前人未识别出仅少数关键头需参与视觉注意力",
   "kind": "新方法",
-  "hook": "选择固定KV头显著减少图像上下文构建和注意力成本",
+  "hook": "只用少数头看图像，效率翻倍",
   "how": [
    {
-    "h": "选择KV头",
-    "d": "选择8个固定KV头来关注目标模型顶部层的图像特征"
+    "h": "提取顶层图像特征",
+    "d": "从目标模型的顶层两个层中提取图像特征，作为后续注意力的输入源"
    },
    {
-    "h": "限制剩余头",
-    "d": "限制剩余KV头只关注文本特征"
+    "h": "选择固定KV头",
+    "d": "仅让drafter中固定数量的键值头（如8个）直接关注顶层图像特征，其余头仅关注文本特征"
    },
    {
-    "h": "限制上下文",
-    "d": "限制上下文仅包含目标模型顶部层的图像特征"
+    "h": "限制注意力范围",
+    "d": "将非选定KV头的注意力完全限制在文本上下文中，避免图像上下文的冗余计算"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-8B",
-    "d": "在Qwen3-VL-8B上，VisHead-Spec-8让8个草案KV头读取图像上下文，保持接受长度在AR草案模型基准（即DSpark）的0.3%以内"
+    "d": "在batch size 64下，吞吐量提升至16.0%，相比DSpark的9.5%有显著提升，且接受长度仅增加0.3%"
    },
    {
     "h": "MMSpec",
-    "d": "在MMSpec上，VisHead-Spec-8在批大小为64时，通过率增益比自回归解码高出16.0%，而DSpark为9.5%"
+    "d": "在多轮对话任务中，VisHead-Spec-8和VisHead-Spec-4分别实现10.38%和11.34%的吞吐量提升，优于DSpark"
+   },
+   {
+    "h": "EAGLE-3 tree",
+    "d": "在batch size 1时，VisHead-Spec-8的吞吐量超过DSpark，且接受长度达到4.32，表明其在低并发下更高效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) such as Qwen3-VL are now widely used for image captioning, document and chart understanding, and multimodal conversation. Because responses in these tasks often span hundreds of tokens and are generated autoregressively, their generation latency grows in proportion to their length. Speculative decoding reduces this latency without altering the output: in each step, a lightweight drafter proposes several future tokens, and the target model evaluates all of them in a single forward pass and accepts the longest prefix that matches its own predictions. However, the speedup of speculative decoding diminishes as more requests are batched together. At small batch sizes, decoding is memory-bound, because each forward pass is dominated by loading the model weights from GPU memory; evaluating several draft tokens in one pass therefore takes about as long as generating a single token. At large batch sizes, decoding can become compute-bound, so the additional computation spent on drafting and on verifying tokens that are eventually rejected reduces the speedup provided by speculative decoding. In vLLM on an H100 GPU, for example, the speedup of EAGLE for Llama-3.1-8B on GSM8K falls from 1.73 ×at batch size 1 to 1.21 ×at batch size 128.",

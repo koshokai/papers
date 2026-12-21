@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型",
-  "core": "UAVLM通过内容感知的令牌修剪，减少了视觉令牌数量，同时保持了较高的准确率",
-  "gain": "在三种LLaVA变体上，90%的视觉令牌可以被丢弃，同时保持超过92%的基线准确率，推理延迟减少67.2%",
+  "task": "UAV环境下的VLM高效推理",
+  "core": "UAVLM通过在视觉编码器与投影层之间引入内容感知的令牌剪枝架构，无需修改模型权重，将视觉令牌数量减少至原量的50%至90%，同时保持高准确率并显著降低推理延迟",
+  "gain": "在50%和75%剪枝比下，LLaVA-NeXT准确率分别保持99.0%和96.9%，延迟降低31.9%和42.9%",
   "kind": "新方法"
  },
  "about": {
@@ -61,31 +61,43 @@
  },
  "aid": "2612.09590",
  "story": {
-  "task": "视觉语言模型",
-  "what": "UAVLM通过内容感知的令牌修剪，减少了视觉令牌数量，同时保持了较高的准确率",
-  "claim": "作者认为内容感知的令牌修剪是高效部署视觉语言模型的关键",
-  "prior": "传统计算机视觉依赖于大规模标注数据集，且局限于封闭类别",
-  "gap": "VLM在资源受限的无人机系统中部署受限，因为其计算需求高",
+  "task": "UAV环境下的VLM高效推理",
+  "what": "UAVLM通过在视觉编码器与投影层之间引入内容感知的令牌剪枝架构，无需修改模型权重，将视觉令牌数量减少至原量的50%至90%，同时保持高准确率并显著降低推理延迟",
+  "claim": "作者认为视觉令牌的冗余性与语义相关性是可被显式识别和分离的关键，而非所有视觉信息都必须参与语言模型推理",
+  "prior": "前人通过固定长度输入或模型压缩方法减少VLM计算量，如使用CLIP或LLaVA系列模型，但缺乏对视觉内容语义相关性的动态感知与剪枝",
+  "gap": "传统剪枝方法基于固定规则或随机裁剪，无法区分视觉令牌的语义重要性，导致关键信息丢失；UAVLM通过内容感知机制识别冗余令牌，实现了高效且语义保真的剪枝",
   "kind": "新方法",
-  "hook": "内容感知的令牌修剪显著减少无人机系统的计算延迟",
+  "hook": "剪掉90%令牌，准确率仍超92%",
   "how": [
    {
-    "h": "阶段一",
-    "d": "在视觉编码器和投影层之间引入修剪模块，不修改模型权重"
+    "h": "感知阶段",
+    "d": "利用视觉编码器中[CLS] token的注意力权重图，识别图像中语义显著区域，作为视觉令牌重要性的先验判断依据"
    },
    {
-    "h": "阶段二",
-    "d": "根据视觉编码器的注意力机制，重新分配部分令牌预算"
+    "h": "剪枝阶段",
+    "d": "在第一阶段基于[CLS]注意力图对视觉令牌进行初步筛选，保留与主体相关的区域，减少冗余输入"
+   },
+   {
+    "h": "再分配阶段",
+    "d": "在第二阶段根据随机性或冗余度重新分配剩余令牌预算，动态调整令牌数量，确保关键信息不被丢失"
    }
   ],
   "proof": [
    {
     "h": "TextVQA",
-    "d": "在三种LLaVA变体上，90%的视觉令牌可以被丢弃，同时保持超过92%的基线准确率，推理延迟减少67.2%"
+    "d": "在50%和75%剪枝比下，LLaVA-NeXT准确率分别保持99.0%和96.9%，延迟降低31.9%和42.9%，说明剪枝对性能影响极小"
+   },
+   {
+    "h": "MME-RealWorld",
+    "d": "在90%剪枝比下，LLaVA-NeXT准确率降至93.7%，延迟降低67.2%，表明在高剪枝下仍能维持较高性能，且延迟下降显著"
+   },
+   {
+    "h": "UAV视频",
+    "d": "定性分析显示，即使在90%剪枝下，场景描述仍具可读性，说明语义关键信息被有效保留"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In recent years, Unmanned Aerial Vehicles (UAVs) have developed into widely used autonomous systems. Their effectiveness in agriculture, infrastructure inspection, logistics, and disaster response depends on advanced on-board perception and the capacity to interpret unstructured environments [Ahmed et al., 2022, Mohamed et al., 2020, Krichen and Abdalzaher, 2023]. However, UAVs are constrained by limited energy and computing resources, and executing complex missions still requires skilled operators. Consequently, any intelligence integrated into these systems must not only be efficient but also capable of generalizing beyond established task categories [Elmeseiry et al., 2021].",

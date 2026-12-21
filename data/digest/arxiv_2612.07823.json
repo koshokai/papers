@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D fine-grained embo",
-  "core": "AffordHarness 提出了一种迭代主动感知的框架，用于解决3D环境中细粒度的物理交互推理问题",
-  "gain": "mAP从20.46提高到22.81，mIoU从16.82提高到19.04，表明细粒度观察是有用的",
-  "kind": "分析研究"
+  "task": "3D细粒度具身推理",
+  "core": "AffordHarness通过迭代主动感知机制，结合状态记忆与信念更新，在3D场景中动态获取关键视觉证据，将模糊的可供性区域逐步精确定位并预测对应操作动作",
+  "gain": "在SceneFun3D上，AffordHarness达到29.33 mAP和23.72 mIoU",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose AffordHarness, a training-free harness that equips a frozen MLLM with the infrastructure for iterative active perception."
@@ -103,39 +103,47 @@
  },
  "aid": "2612.07823",
  "story": {
-  "task": "3D fine-grained embo",
-  "what": "AffordHarness 提出了一种迭代主动感知的框架，用于解决3D环境中细粒度的物理交互推理问题",
-  "claim": "作者认为主动感知可以提高3D细粒度功能区域识别和动作预测的准确性",
-  "prior": "现有方法将任务视为单次感知-推理-回答问题，所有预测都基于固定的全局观察",
-  "gap": "当关键的细粒度证据远距离或视觉模糊时，额外的推理无法恢复从未感知到的信息，导致错误的功能区域识别和动作预测",
-  "kind": "分析研究",
-  "hook": "主动感知提升3D细粒度功能区域识别",
+  "task": "3D细粒度具身推理",
+  "what": "AffordHarness通过迭代主动感知机制，结合状态记忆与信念更新，在3D场景中动态获取关键视觉证据，将模糊的可供性区域逐步精确定位并预测对应操作动作",
+  "claim": "作者认为，细粒度功能区域的识别本质上依赖于对关键视觉证据的主动获取，而非仅靠固定视角下的全局观察进行推理",
+  "prior": "现有方法将任务设计为单次感知-推理-回答流程，使用预训练3D分割模型生成候选区域，再由MLLM基于全局视角进行联合推理选择最终区域",
+  "gap": "前人方法因缺乏状态记忆与主动感知能力，无法在关键证据缺失或模糊时决定何时、何地获取新视觉信息，导致无法纠正初始感知错误",
+  "kind": "新方法",
+  "hook": "主动感知比反复推理更有效",
   "how": [
    {
-    "h": "自验证",
-    "d": "识别候选功能区域中的最相关区域"
+    "h": "自我验证",
+    "d": "评估候选区域的合理性，判断其是否与自然语言指令存在语义和功能上的匹配，识别出存在歧义或不确定的区域"
    },
    {
     "h": "主动感知",
-    "d": "主动获取与目标功能区域相关的细粒度观察"
+    "d": "针对被判定为模糊的区域，主动选择新的视角或位置进行视觉观测，以获取更清晰、更具判别性的细粒度信息"
    },
    {
     "h": "视图定位",
-    "d": "将观察结果与目标功能区域关联"
+    "d": "将新获取的视觉观测与3D场景对齐，通过视图匹配和空间一致性判断，确定观测内容在3D空间中的具体位置和对应区域"
    },
    {
     "h": "信念更新",
-    "d": "根据观察结果更新对功能区域的信念分布"
+    "d": "结合新观测结果，更新对各候选区域的置信度分布，迭代优化目标区域的预测，直到达到足够可靠的判断为止"
    }
   ],
   "proof": [
    {
     "h": "SceneFun3D",
-    "d": "mAP从20.46提高到22.81，mIoU从16.82提高到19.04，表明细粒度观察是有用的"
+    "d": "在SceneFun3D上，AffordHarness达到29.33 mAP和23.72 mIoU，较前法TASA提升6.13和4.02点，表明主动感知显著提升了细粒度区域定位精度"
+   },
+   {
+    "h": "Qwen3.5-27B",
+    "d": "使用Qwen3.5-27B模型时，mAP和mIoU均优于TASA，AP50和AP25提升明显，说明迭代感知对复杂场景的判别能力更强"
+   },
+   {
+    "h": "Qwen3.5-9B",
+    "d": "9B版本也显著优于TASA，mAP提升4.40点，mIoU提升2.09点，证明轻量化模型同样受益于主动感知机制"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embodied agents operating in 3D environments need to recognize objects and also identify the fine-grained functional elements required for physical interaction. Given a natural language instruction, the agent needs to localize the target affordance, such as a door handle, drawer knob, switch, or socket, and predict its corresponding manipulation motion, including the motion type and motion axis. For example, an instruction such as close the door refers to the door as the target object, but successful manipulation depends on identifying its handle (3D mask), recognizing that the door swings rather than slides (motion type), and estimating the vertical axis about which it rotates (motion axis).",

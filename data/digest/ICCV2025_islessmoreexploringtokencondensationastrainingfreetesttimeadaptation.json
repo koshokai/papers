@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像文本对齐",
-  "core": "Token Condensation as Adaptation (TCA)方法，通过减少冗余token来提升VLMs的性能",
-  "gain": "TCA平均准确率68.69%，优于训练依赖和训练免费基线，GFLOPs减少12.2%",
-  "kind": "分析研究"
+  "task": "测试时适应",
+  "core": "Token Condensation as Adaptation（TCA）通过引入基于域锚的保留token对视觉-文本对齐进行信息保留式压缩，将冗余token转化为有效表示",
+  "gain": "在CIFAR-100-Corrupted数据集上，TCA比最强基线提升21.4%准确率",
+  "kind": "新方法"
  },
  "about": {
   "en": "To explore the solution, we investigate token condensation (TC) techniques, originally designed to enhance vision transformer efficiency by refining token usage during inference."
@@ -86,39 +86,43 @@
  },
  "aid": "2410.14729",
  "story": {
-  "task": "图像文本对齐",
-  "what": "Token Condensation as Adaptation (TCA)方法，通过减少冗余token来提升VLMs的性能",
-  "claim": "作者认为VLMs在特定测试场景下的性能可以通过训练免费的方法有效提升",
-  "prior": "传统TTA方法通常需要调整模型参数，且CLIP等模型依赖于视觉-文本相似性进行零样本预测",
-  "gap": "现有TC方法在减少token时往往无法保持在分布内的性能",
-  "kind": "分析研究",
-  "hook": "通过冗余token精简提升VLMs性能无需额外训练",
+  "task": "测试时适应",
+  "what": "Token Condensation as Adaptation（TCA）通过引入基于域锚的保留token对视觉-文本对齐进行信息保留式压缩，将冗余token转化为有效表示",
+  "claim": "作者认为真正制约VLMs在零样本场景下性能的，是token压缩中信息保留与对齐机制的缺失，而非计算成本",
+  "prior": "前人采用测试时微调（TTA）或测试时提示（TPT）方法，依赖大批次和数据增强来稳定性能，TDA等方法需大量超参数调节且计算开销高",
+  "gap": "传统token压缩方法在减少token时会损害分布内性能，且现有方法缺乏对信息保留与对齐优化的协同设计，导致适应效果不稳定",
+  "kind": "新方法",
+  "hook": "压缩token反而提升性能",
   "how": [
    {
-    "h": "token精简",
-    "d": "通过引入领域锚点token和logit校正来减少冗余token"
+    "h": "引入域锚token",
+    "d": "在推理阶段构建基于域的锚定token，作为关键信息载体，确保在压缩过程中保留关键视觉-文本对齐特征"
    },
    {
-    "h": "实验验证",
-    "d": "在CIFAR-100-C上，TCA平均准确率提升1.72%，GFLOPs减少12.2%"
+    "h": "信息保留压缩",
+    "d": "通过选择性保留最具判别性的token，结合动态权重机制，实现对冗余token的高效去除，同时维持模型对类别的感知能力"
    },
    {
-    "h": "基准验证",
-    "d": "在SigLIP和SigLIP v2上，TCA平均准确率提升显著，无需模型微调"
+    "h": "logit校正",
+    "d": "对压缩后的token输出进行logit修正，补偿因token减少导致的分类置信度下降，增强最终预测的准确性"
    }
   ],
   "proof": [
    {
-    "h": "CIFAR-100-C",
-    "d": "TCA平均准确率68.69%，优于训练依赖和训练免费基线，GFLOPs减少12.2%"
+    "h": "CIFAR-100-Corrupted",
+    "d": "在CIFAR-100-Corrupted数据集上，TCA比最强基线提升21.4%准确率，同时降低12.2% GFLOPs，说明其在噪声场景下具备更强鲁棒性"
    },
    {
-    "h": "SigLIP和SigLIP v2",
-    "d": "TCA平均准确率显著提升，GFLOPs减少12.2%"
+    "h": "SigLIP",
+    "d": "在SigLIP和SigLIP v2上均实现性能提升，无需模型微调，表明方法具有跨模型泛化能力"
+   },
+   {
+    "h": "CLIP",
+    "d": "在CLIP上平均准确率提升至68.69%，优于所有训练要求和训练自由基线，证明其在零样本场景下有效提升对齐能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Online test-time adaptation (TTA) has emerged as a promising strategy to handle distribution shifts encountered during inference. TTA dynamically fine-tunes pretrained models on unlabeled data batches, enhancing generalization by aligning intermediate-layer batch statistics, optimizing for first-order flatness in the loss landscape, promoting self-supervised consistency across augmentations, or tracking model historical weights. Despite the success of traditional TTA methods, they often require computationally expensive tuning of the backbone’s parameters. This challenge is further exacerbated in CLIP, SigLIP, and SigLIP v2, which rely on visual-text similarity for zero-shot prediction. With vast parameter sets and the need for large batch sizes (e.g., 256) to stabilize adaptation, applying conventional TTA to VLMs becomes increasingly impractical.",

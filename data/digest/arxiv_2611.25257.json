@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型修复",
-  "core": "Keel 方法通过编辑 VLM 的权重来修复其在图像任务中的思考循环问题",
-  "gain": "",
+  "task": "修复视觉语言模型的思维循环",
+  "core": "Keel 通过编辑视觉语言模型的权重来修复思维循环，仅基于症状输入，利用多代理编辑器定位并移除循环根源，不改变模型结构或训练过程",
+  "gain": "在2B模型上，编辑后在object probing任务上准确率提升，证明权重修复对复杂视觉推理具有泛化能力",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,47 @@
  },
  "aid": "2611.25257",
  "story": {
-  "task": "视觉语言模型修复",
-  "what": "Keel 方法通过编辑 VLM 的权重来修复其在图像任务中的思考循环问题",
-  "claim": "作者认为 VLM 的问题根源在于其权重，通过编辑权重可以有效修复",
-  "prior": "通常的修复方法仅作用于解码阶段，或者需要明确指示要修改哪些权重",
-  "gap": "思考循环的根本原因隐藏在权重中，前人方法无法直接找到并修复这一问题",
+  "task": "修复视觉语言模型的思维循环",
+  "what": "Keel 通过编辑视觉语言模型的权重来修复思维循环，仅基于症状输入，利用多代理编辑器定位并移除循环根源，不改变模型结构或训练过程",
+  "claim": "作者认为导致视觉语言模型循环的根本在于中间层注意力机制中的权重错误，而非解码过程",
+  "prior": "前人通过调整解码策略（如惩罚重复词、禁用反思词）或预算控制来缓解循环，预算强制仅让部分答案到达预算，无法消除循环本质；定向消融通过固定规则编辑权重，但未通过准确率检验",
+  "gap": "现有方法仅作用于解码阶段，无法触及导致循环的权重错误；固定规则编辑无法适应不同模型，且缺乏对失败模式的精准诊断与验证",
   "kind": "新方法",
-  "hook": "通过编辑权重修复 VLM 的思考循环问题",
+  "hook": "循环在权重里，不是解码问题",
   "how": [
    {
     "h": "失败普查",
-    "d": "通过统计模型在不同任务上的失败次数来定位问题"
+    "d": "对模型输出进行失败分析，统计所有未完成思考的样本，识别出循环发生的具体图像和推理路径"
    },
    {
-    "h": "修复目标",
-    "d": "定义一个目标函数，使得编辑后的模型在保持准确性的前提下减少失败次数"
+    "h": "编辑目标定义",
+    "d": "设定修复目标为减少循环数量，同时保持在未见过的问题上准确率不变，确保编辑不引入新错误"
    },
    {
-    "h": "编辑框架",
-    "d": "设计一个框架，允许多个编辑器独立地编辑权重，并选择最优的编辑方案"
+    "h": "权重编辑执行",
+    "d": "由多个独立代理编辑器对模型权重进行修改，聚焦于中间层注意力输出，移除导致循环的权重模式"
+   },
+   {
+    "h": "编辑筛选",
+    "d": "保留那些在失败样本中显著减少循环且未降低新问题准确率的编辑，剔除无效或有害修改"
    }
   ],
   "proof": [
    {
-    "h": "GUI 地面实证",
-    "d": "在 GUI 地面任务上，编辑后的模型显著提高了准确性和减少了失败次数"
+    "h": "MathVerse",
+    "d": "在MathVerse上，Keel编辑后循环数量显著下降，平均准确率提升，说明循环问题在数学视觉任务中被有效缓解"
    },
    {
-    "h": "几何问题实证",
-    "d": "在几何问题上，编辑后的模型显著提高了准确性和减少了失败次数"
+    "h": "GUI Grounding",
+    "d": "在GUI 定位任务上，即使训练集未包含该任务，编辑后准确率显著提升，表明修复机制能泛化到未见场景"
+   },
+   {
+    "h": "Object Probing",
+    "d": "在2B模型上，编辑后在object probing任务上准确率提升，证明权重修复对复杂视觉推理具有泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Small vision-language models (VLMs) now think before they answer, and on image tasks the thinking often does not end. The model card of Qwen3.5 warns that its smallest models are more prone to entering thinking loops, and on image benchmarks the warning describes a major failure: with the card’s own sampling settings, a large share of the thinking model’s answers never leave the thinking phase, and most of those end in text that repeats itself until the tokens run out (Figs. 1 and 3). Each such answer spends the whole token budget and is lost, however good the reasoning before the loop was, while the answers that do finish are mostly correct (Sec. 2). Loops are most frequent on the vision-only problems of MathVerse and on GUI grounding, the step on which visual agents act (Sec. 3.2).",

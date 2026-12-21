@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "遥感基础模型训练",
-  "core": "自动化的训练框架，可以在训练过程中提供中间检查点的性能评估",
-  "gain": "m-pv4ger在早期阶段表现出快速的性能提升，而m-forestnet在中间阶段表现更好，但后期性能下降",
+  "task": "遥感基础模型训练评估",
+  "core": "该框架在训练过程中周期性评估中间检查点，通过物体检测、语义分割等下游任务衡量表示质量，将模型行为与实际任务性能关联起来",
+  "gain": "m-pv4ger在早期快速提升后趋于稳定，m-forestnet在中期改善后下降，说明不同架构的训练轨迹差异显著",
   "kind": "分析研究"
  },
  "about": {
@@ -75,39 +75,43 @@
  },
  "aid": "2612.11413",
  "story": {
-  "task": "遥感基础模型训练",
-  "what": "自动化的训练框架，可以在训练过程中提供中间检查点的性能评估",
-  "claim": "作者认为自动评估可以提供可靠的模型性能证据，帮助识别需要进一步调查的训练配置",
-  "prior": "前人通常手动配置、提交和监控下游评估任务，导致评估延迟和比较困难",
-  "gap": "前人评估延迟，无法在训练过程中及时获得性能反馈，导致无法识别需要进一步调查的训练配置",
+  "task": "遥感基础模型训练评估",
+  "what": "该框架在训练过程中周期性评估中间检查点，通过物体检测、语义分割等下游任务衡量表示质量，将模型行为与实际任务性能关联起来",
+  "claim": "作者认为仅依赖训练损失无法判断模型表示的有效性，下游任务性能才是衡量训练进展的真正标准",
+  "prior": "前人通常在训练完成后再进行下游任务评估，依赖训练损失判断模型是否收敛，忽视了表示质量的实际可用性",
+  "gap": "手动评估耗时耗力，且无法及时反馈；训练完成后再评估会错过优化过程中的关键转折点，导致无法及时调整实验配置",
   "kind": "分析研究",
-  "hook": "自动评估提供实时性能反馈，支持模型开发的效率和可靠性",
+  "hook": "训练损失不够，下游才是真标准",
   "how": [
    {
-    "h": "初始化检查点",
-    "d": "自动保存训练过程中的中间检查点"
+    "h": "周期检查点采集",
+    "d": "在训练过程中定期保存中间检查点，确保每个训练阶段都有可评估的模型状态"
    },
    {
-    "h": "任务选择",
-    "d": "重复选择下游任务，避免手动选择带来的偏差"
+    "h": "任务并行评估",
+    "d": "对物体检测、语义分割、图像分类和重建等下游任务进行自动化评估，覆盖GEO-Bench、DIOR-R和fMoW数据集"
    },
    {
-    "h": "异步执行",
-    "d": "支持异步Slurm执行，减轻手动监控负担"
+    "h": "结果可追溯记录",
+    "d": "为每个检查点和实验配置生成可追溯的评估日志，记录任务性能和训练状态，支持跨实验对比"
+   },
+   {
+    "h": "异步执行支持",
+    "d": "通过Slurm异步调度系统并行运行评估任务，避免阻塞训练流程，提升评估效率"
    }
   ],
   "proof": [
    {
-    "h": "分类任务",
-    "d": "m-pv4ger在早期阶段表现出快速的性能提升，而m-forestnet在中间阶段表现更好，但后期性能下降"
+    "h": "GEO-Bench",
+    "d": "m-pv4ger在早期快速提升后趋于稳定，m-forestnet在中期改善后下降，说明不同架构的训练轨迹差异显著，下游性能可反映训练动态"
    },
    {
-    "h": "重建质量",
-    "d": "通过纠正GDAL版本配置和重新训练，提高了重建质量，验证了下游任务的性能"
+    "h": "fMoW",
+    "d": "GDAL v3.4.1输出图像与参考图位移明显，像素值范围扩大64倍，修正配置后重建质量显著提升，证明输入尺度错误会严重劣化性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Foundation model training involves numerous design choices, including backbone size, training token budget, dataset composition, sampling strategy, and optimization settings, each of which may require systematic ablation. However, completing a full training run for every candidate configuration can be prohibitively expensive. Researchers therefore need evidence not only that optimization is progressing, but also that the learned representations are becoming increasingly useful for the intended downstream tasks. Evaluating downstream performance throughout training provides this evidence and can help identify configurations that warrant further investigation or continued training before committing additional computational resources.",

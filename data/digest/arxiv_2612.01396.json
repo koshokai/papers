@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "物理世界多模态推理",
-  "core": "新的视觉记忆架构，用于解决物理世界中多模态推理中的问题",
-  "gain": "在严格过滤的基准上，我们的插件框架在17种方法中获得了+25.59%至+27.18%的总体增益",
+  "core": "将视觉场景记忆重构为时序拓扑结构，通过时序拓扑子图扩展与冲突感知门控，实现对遮挡、越界及历史变化对象的可靠推理",
+  "gain": "在30,113个地点的严格盲滤基准上，相比17种传统VPR+MLLM方法，准确率提升25.59%至27.18%",
   "kind": "分析研究"
  },
  "about": {
@@ -95,34 +95,42 @@
  "aid": "2612.01396",
  "story": {
   "task": "物理世界多模态推理",
-  "what": "新的视觉记忆架构，用于解决物理世界中多模态推理中的问题",
-  "claim": "作者认为，多模态语言模型在物理环境中推理被遮挡的物体时存在不可克服的观察边界",
-  "prior": "传统的视觉识别方法仅关注图像的表面特征，而忽略了物理位置的记忆",
-  "gap": "当前的视觉识别方法在处理遮挡、视野外和城市演变等场景时存在严重的局限性",
+  "what": "将视觉场景记忆重构为时序拓扑结构，通过时序拓扑子图扩展与冲突感知门控，实现对遮挡、越界及历史变化对象的可靠推理",
+  "claim": "作者认为视觉检索的表面相似性并不等同于语义正确性，真正的物理世界记忆应基于时序与拓扑结构而非单纯外观匹配",
+  "prior": "前人使用标准VPR进行外观最大匹配检索，依赖相似度最高的视图作为参考，直接输入MLLM进行推理",
+  "gap": "外观最大匹配检索易受视觉别名干扰，导致错误记忆；且无法区分真实历史场景与外观相似的虚假视图，造成推理偏差",
   "kind": "分析研究",
-  "hook": "压缩44.29点的检索召回@1差距",
+  "hook": "外观相似≠真实存在",
   "how": [
    {
-    "h": "Chrono-Topological S",
-    "d": "将时间-空间子图扩展，使模型能够从持久的物理位置记忆中检索到未被遮挡的信息"
+    "h": "拓扑子图扩展",
+    "d": "从Top-1位置锚点出发，沿角度和时间维度扩展邻近视图，构建包含历史与相邻方向的时序拓扑子图，增强对遮挡区域的覆盖能力"
    },
    {
-    "h": "Scale-Invariant Neur",
-    "d": "创建一个不变尺度的神经视觉冲突解决门，以验证跨视图的4*4像素相关性，独立于检索器的相似度尺度"
+    "h": "尺度不变冲突门控",
+    "d": "在4×4图像块层面验证跨视图一致性，独立于检索相似度尺度，判断视图间是否构成真实物理关联，过滤虚假匹配"
    },
    {
-    "h": "Conflict-Aware LoRA ",
-    "d": "物理抑制不可靠的检索，同时对多模态推理进行校准"
+    "h": "冲突感知LoRA校准",
+    "d": "对高相似度但低物理一致性的视图施加抑制，调整多模态注意力权重，使模型聚焦于可信的时空记忆路径"
    }
   ],
   "proof": [
    {
-    "h": "CHRONOVPR-VQA-our",
-    "d": "在严格过滤的基准上，我们的插件框架在17种方法中获得了+25.59%至+27.18%的总体增益，峰值为73.75%的准确率，使用MegaLoc"
+    "h": "CHRONOVPR-VQA",
+    "d": "在30,113个地点的严格盲滤基准上，相比17种传统VPR+MLLM方法，准确率提升25.59%至27.18%，峰值达73.75%，证明时序拓扑结构显著提升推理可靠性"
+   },
+   {
+    "h": "CHRONOVPR-VQA",
+    "d": "在80%视觉别名污染下，下游VQA准确率下降幅度减半，说明模型对干扰视图具有更强鲁棒性"
+   },
+   {
+    "h": "CHRONOVPR-VQA",
+    "d": "原始检索Recall@1跨度达44.29点，下游VQA方差仅压缩至2.59点，表明视觉相似性与推理正确性之间存在强压缩关系"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Human spatial reasoning rarely operates on an isolated retinal frame. When standing in front of a construction barrier obscuring a street-level shop, anticipating what lies around a 90circ corner, or assessing how a neighborhood facade evolved over a decade, humans anchor their immediate visual perception onto a persistent chrono-topological memory of the physical location, mentally recalling unoccluded passes, adjacent headings, or historical appearances. Contemporary Multimodal Large Language Models (MLLMs), by contrast, remain fundamentally stateless single-view observers. Regardless of parameter count or pre-training scale, any MLLM conditioned solely on a single street-view observation faces an irreducible observational horizon: visual facts that are physically occluded, outside the camera frustum, or temporally displaced cannot be deduced without external place-grounded visual memory. As illustrated in Fig. 1, when an occlusion barrier conceals a queried storefront in a 2019 street-view observation, naive appearance-based VPR is easily misled by a perceptually aliased facade (Memory 1, r=0.04), causing an unfiltered MLLM to hallucinate an incorrect answer; by contrast, our Chrono-Topological Sub-Graph Expansion (CTSE) retrieves the unoccluded 2009 historical memory (Memory N, r=0.98) while our Conflict Resolution Gate suppresses the aliased distractor to recover the exact grounded answer.",

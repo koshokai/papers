@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "病理诊断",
-  "core": "BayesPath将病理诊断过程中的扫描、观察、评估和决策步骤建模为贝叶斯推理",
-  "gain": "在五个任务中，平均准确率为58.6%，比第二好的代理高出24.5个百分点",
-  "kind": "分析研究"
+  "task": "WSI诊断推理",
+  "core": "BayesPath通过可靠性感知的贝叶斯推理，在获取滑片区域描述后，对候选诊断更新信念，将观察过程建模为路径医生的Scan-Look-Weigh-Decide流程",
+  "gain": "在五个任务上平均准确率达到58.6%，显著高于PathAgent的34.1%，在滑片分类任务中提升明显",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce BayesPath, a training-free WSI agent that casts the pathologist’s Scan–Look–Weigh–Decide process as reliability-aware Bayesian reasoning."
@@ -74,43 +74,47 @@
  },
  "aid": "2611.33935",
  "story": {
-  "task": "病理诊断",
-  "what": "BayesPath将病理诊断过程中的扫描、观察、评估和决策步骤建模为贝叶斯推理",
-  "claim": "作者认为BayesPath通过贝叶斯推理整合证据，指导观察选择和停止标准",
-  "prior": "现有WSI代理通常使用大型语言模型聚合区域描述，缺乏对候选者的明确信念和对观察可靠性的考虑",
-  "gap": "现有代理将每个观察视为独立可靠的证据，而BayesPath则考虑模型偏见、相关观察和无标签的诊断混淆",
-  "kind": "分析研究",
-  "hook": "贝叶斯推理整合证据，纠正模型偏见",
+  "task": "WSI诊断推理",
+  "what": "BayesPath通过可靠性感知的贝叶斯推理，在获取滑片区域描述后，对候选诊断更新信念，将观察过程建模为路径医生的Scan-Look-Weigh-Decide流程",
+  "claim": "作者认为诊断过程中的证据可靠性是关键，而非简单叠加，模型的偏差和观测相关性会系统性影响判断",
+  "prior": "前人使用大语言模型（LLM）聚合区域描述，通过LLM聚合观察，但未考虑证据的可靠性，将每次观察视为独立且可信的证据",
+  "gap": "现有训练免费WSI代理将所有观察视为可靠且独立，忽略了模型回答偏差、观测相关性以及诊断混淆，导致错误证据反复累积",
+  "kind": "新方法",
+  "hook": "可靠性比数量更重要",
   "how": [
    {
-    "h": "扫描",
-    "d": "形成候选诊断列表"
+    "h": "Scan",
+    "d": "从滑片缩略图和组织网格的5×字段开始，形成初始候选诊断列表，作为后续推理的起点"
    },
    {
-    "h": "观察",
-    "d": "使用MLLM描述每个观察区域"
+    "h": "Look",
+    "d": "在指定区域选取视图，获取其描述，作为一次观察，用于更新当前信念分布"
    },
    {
-    "h": "评估",
-    "d": "通过可靠性调整的似然函数更新信念"
+    "h": "Weigh",
+    "d": "使用可靠性感知似然函数评估每个观察的可信度，修正模型回答偏差，抑制相关观测的重复影响，并建模无标签的诊断混淆"
    },
    {
-    "h": "决策",
-    "d": "根据更新的信念选择下一个观察区域"
+    "h": "Decide",
+    "d": "当信念分布收敛到足够置信的候选时，停止探索并输出最终诊断，形成可解释的证据轨迹"
    }
   ],
   "proof": [
    {
     "h": "MultiPathQA",
-    "d": "在五个任务中，平均准确率为58.6%，比第二好的代理高出24.5个百分点"
+    "d": "在五个任务上平均准确率达到58.6%，显著高于PathAgent的34.1%，在滑片分类任务中提升明显，证明可靠性感知推理更有效"
    },
    {
     "h": "TCGA",
-    "d": "在30种癌症类型中，平衡准确率为75.3%，比第二好的代理高出14.5个百分点"
+    "d": "在30种癌症类型上平衡准确率达到75.3%，远超PathAgent的14.5%，说明其对诊断混淆和重复观测的建模显著提升性能"
+   },
+   {
+    "h": "Bayesian vs LLM",
+    "d": "在相同观察下，贝叶斯更新优于LLM聚合，即使使用更大模型，说明可靠性建模比简单聚合更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Whole-slide image (WSI) analysis is central to computational pathology, yet a single slide can span 100,000×100,000 pixels, making exhaustive high-resolution inspection impractical. Diagnosis therefore requires locating sparse diagnostic regions and integrating evidence across magnifications. Pathologists do this through a hypothesis-driven process: they first scan the slide at low magnification to form a differential diagnosis (a short list of candidates), then look for findings that distinguish them, weigh their reliability, and decide when the evidence is sufficient. Each finding updates the differential, which guides what to examine next and when to stop.",

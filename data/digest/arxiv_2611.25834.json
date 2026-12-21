@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像识别",
-  "core": "Rank2Replace将预训练的视觉-语言模型的槽位相关性排名应用于小预测器，以增强对分布偏移的泛化能力",
-  "gain": "Rank2Replace达到80.43%的平均组精度，比原始图像嵌入高出4.87%",
+  "task": "OOD图像分类",
+  "core": "Rank2Replace利用VLM对物体中心槽位进行任务相关性排序，并根据排名实现跨图像槽位嵌入替换，将VLM的显式任务证据知识迁移到小规模预测器中",
+  "gain": "在CIFAR-10-OOD上，Rank2Replace达到80.43%平均组准确率和65.28%最差组准确率",
   "kind": "新方法"
  },
  "about": {
@@ -61,35 +61,39 @@
  },
  "aid": "2611.25834",
  "story": {
-  "task": "图像识别",
-  "what": "Rank2Replace将预训练的视觉-语言模型的槽位相关性排名应用于小预测器，以增强对分布偏移的泛化能力",
-  "claim": "作者认为预训练的视觉-语言模型可以提供任务相关的槽位信息，用于增强泛化能力",
-  "prior": "传统方法主要关注减少对偶然线索的依赖，而忽略了任务相关的证据",
-  "gap": "前人方法依赖于诊断过程中发现的偏见，无法直接识别任务相关的区域，而Rank2Replace通过视觉-语言模型提供任务相关的槽位信息",
+  "task": "OOD图像分类",
+  "what": "Rank2Replace利用VLM对物体中心槽位进行任务相关性排序，并根据排名实现跨图像槽位嵌入替换，将VLM的显式任务证据知识迁移到小规模预测器中",
+  "claim": "作者认为真正阻碍OOD泛化的是模型对偶然线索的依赖，而非任务相关证据的缺失",
+  "prior": "前人通过IRM、错误梯度干预或插值等间接方式减少对偶然线索的依赖，但未明确识别应保留的任务相关区域",
+  "gap": "前人方法缺乏对任务相关区域的显式识别与保留，导致无法有效引导模型在分布偏移下维持对关键证据的依赖",
   "kind": "新方法",
-  "hook": "",
+  "hook": "用VLM排名指导槽位替换，显式保留任务证据",
   "how": [
    {
-    "h": "排序",
-    "d": "VLM对槽位进行排序，定义槽位的位置和捐赠对应关系"
+    "h": "槽位排序",
+    "d": "使用VLM对图像中物体中心槽位按任务相关性进行排名，确定每个槽位的优先级和位置顺序"
    },
    {
-    "h": "替换",
-    "d": "根据排名依赖的概率，确定替换的接收者嵌入"
-   },
-   {
-    "h": "增强",
-    "d": "通过替换图像中的槽位嵌入，保留原始图像的标签，鼓励依赖保留的任务证据作为偶然线索变化的辅助线索"
+    "h": "排名依赖替换",
+    "d": "根据槽位排名设置替换概率，仅当目标槽位排名与源图像中同排名槽位一致时，才进行跨图像嵌入替换"
    }
   ],
   "proof": [
    {
-    "h": "平均组精度",
-    "d": "Rank2Replace达到80.43%的平均组精度，比原始图像嵌入高出4.87%"
+    "h": "CIFAR-10-OOD",
+    "d": "在CIFAR-10-OOD上，Rank2Replace达到80.43%平均组准确率和65.28%最差组准确率，优于全局图像嵌入方法11.39%的最差组提升"
+   },
+   {
+    "h": "SVHN-OOD",
+    "d": "在SVHN-OOD上，加入槽位排序后平均组准确率提升4.24%，最差组提升7.71%，说明显式任务证据识别有效增强鲁棒性"
+   },
+   {
+    "h": "ImageNet-OOD",
+    "d": "与AFR和SagNet相比，Rank2Replace在所有指标上均表现更优，尤其在最差组准确率上达到65.28%，优于SagNet的62.07%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Image recognition models often exploit correlations between class labels and incidental cues, such as backgrounds and textures, induced by dataset biases. When these correlations change, high in-distribution accuracy can conceal severe failures on underrepresented groups. Consequently, robust out-of-distribution (OOD) generalization requires both preserving task evidence and reducing reliance on incidental cues.",

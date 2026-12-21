@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本生成",
-  "core": "TWEO，一种防止极端激活值的损失函数",
-  "gain": "峰值激活值从6402降至35.2，减少99.4%",
+  "task": "FP8训练中的极端激活异常抑制",
+  "core": "TWEO通过一个简单损失项抑制极端激活值，将激活峰值从上万降至不足20，使LLM和ViT在无需架构修改的情况下完成全模型FP8预训练",
+  "gain": "训练峰值从6402降至35.2，降幅达99.4%，说明极端激活被有效抑制，模型稳定性显著提升",
   "kind": "新方法"
  },
  "about": {
@@ -59,35 +59,43 @@
  ],
  "aid": "2511.23225",
  "story": {
-  "task": "文本生成",
-  "what": "TWEO，一种防止极端激活值的损失函数",
-  "claim": "作者认为极端激活值是数据无关的机械现象，可以通过损失函数抑制",
-  "prior": "现有方法依赖于复杂的混合精度工程或侵入性架构修改",
-  "gap": "现有方法无法有效抑制极端激活值，导致训练不稳定和性能下降",
+  "task": "FP8训练中的极端激活异常抑制",
+  "what": "TWEO通过一个简单损失项抑制极端激活值，将激活峰值从上万降至不足20，使LLM和ViT在无需架构修改的情况下完成全模型FP8预训练",
+  "claim": "作者认为极端激活异常并非由数据特性引起，而是训练动态中权重矩阵结构导致的机械性产物",
+  "prior": "前人将极端激活归因于输入数据特征，如token频率或no-op假设，认为注意力模块试图学习无操作从而引发高幅值输出",
+  "gap": "前人认为异常源于数据分布或模型学习行为，但未识别其本质为训练过程中的结构性机械产物，导致无法在不改变架构的前提下实现稳定FP8训练",
   "kind": "新方法",
-  "hook": "通过损失函数抑制极端激活值，实现FP8训练",
+  "hook": "极端异常来自模型结构，非数据问题",
   "how": [
    {
-    "h": "定义",
-    "d": "定义一个惩罚极端激活值的损失函数"
+    "h": "识别异常源",
+    "d": "分析发现极端激活源于权重矩阵的列相关性，是训练动态中固有的机械产物，而非数据驱动"
    },
    {
-    "h": "训练",
-    "d": "在训练过程中应用该损失函数"
+    "h": "设计损失项",
+    "d": "在损失函数中加入对激活值绝对值的惩罚项，直接抑制超过阈值的极端激活值"
    },
    {
-    "h": "",
-    "d": "在Swin-S和Swin-T上实验，峰值激活值从6402和1556降至35.2和21.6"
+    "h": "训练执行",
+    "d": "在训练过程中实时监控激活分布，通过损失项动态抑制峰值，防止数值溢出"
    }
   ],
   "proof": [
    {
     "h": "Swin-S",
-    "d": "峰值激活值从6402降至35.2，减少99.4%"
+    "d": "训练峰值从6402降至35.2，降幅达99.4%，说明极端激活被有效抑制，模型稳定性显著提升"
+   },
+   {
+    "h": "Swin-T",
+    "d": "训练峰值从1556降至21.6，降幅达98.6%，验证了TWEO在不同模型结构中的普适性与有效性"
+   },
+   {
+    "h": "FP8训练对比",
+    "d": "在标准FP8训练崩溃的情况下，TWEO模型性能接近BF16基线，训练吞吐量提升36%，证明其在硬件效率上的优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Computational demands of AI are growing at an unprecedented rate. In response, modern chips have introduced native support for 8-bit floating-point (FP8) computation, supported by software libraries such as the Transformer Engine, which aims to double training throughput while significantly reducing memory bandwidth requirements. But, it is still restricted by a core algorithmic barrier: the emergence of activation outliers, which are activation values whose magnitudes far exceed the average level.",

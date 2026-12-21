@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "GeoFocus重新分配视觉标记，使其集中在模型关注的区域",
-  "gain": "GeoFocus比训练后的ZoomEye高出5.90点",
-  "kind": "分析研究"
+  "task": "UHR遥感图像视觉问答",
+  "core": "GeoFocus将视觉token预算重新分配到MLLM关注的区域，通过模型注意力图生成聚焦地图，结合上下文保持的变形与原生细节锚定，实现细小证据的高分辨率呈现同时保留场景上下文",
+  "gain": "平均准确率达到53.87，优于训练自由的ZoomEye（47.97），提升5.90点，说明在复杂场景下聚焦分配更有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "Inspired by human perception, which resolves fine detail where the eye fixates while peripheral vision keeps the surrounding scene in view, this work presents an Attention-Guided Geospatial Focusing framework (GeoFocus), which reallocates the token budget toward where the model looks."
@@ -70,39 +70,43 @@
  },
  "aid": "2612.16608",
  "story": {
-  "task": "视觉问答",
-  "what": "GeoFocus重新分配视觉标记，使其集中在模型关注的区域",
-  "claim": "作者认为模型关注的区域是关键证据所在",
-  "prior": "现有方法要么扩大图像以填充标记预算，要么仔细检查证据",
-  "gap": "现有方法容易丢失小证据的上下文，训练后的聚焦方法受其基础架构限制，而直接放大证据的方法可能放大细节",
-  "kind": "分析研究",
-  "hook": "聚焦模型关注区域以解决小证据细节",
+  "task": "UHR遥感图像视觉问答",
+  "what": "GeoFocus将视觉token预算重新分配到MLLM关注的区域，通过模型注意力图生成聚焦地图，结合上下文保持的变形与原生细节锚定，实现细小证据的高分辨率呈现同时保留场景上下文",
+  "claim": "作者认为模型自身注意力模式中隐含了证据位置信号，但传统方法因忽略这一信号导致细小证据被淹没",
+  "prior": "前人通过动态分辨率调整或裁剪放大处理，如GeoLLaVA-8K、UHR-BAT、ZoomEye、AttWarp等方法，但这些方法要么丢失上下文，要么依赖训练或粗粒度放大",
+  "gap": "传统方法因固定token预算下盲目分配导致细小证据细节不足，且模型真实关注区域被注意力沉底掩盖，无法有效利用模型自身感知信号",
+  "kind": "新方法",
+  "hook": "模型看哪里，就放大哪里",
   "how": [
    {
-    "h": "预算重新分配",
-    "d": "将标记预算转向模型关注的区域"
+    "h": "生成关注图",
+    "d": "利用中间层相对注意力图，去除sink主导的注意力，将每个问题的注意力除以问题无关默认值，对中间层进行平均，得到模型关注的区域分布图"
    },
    {
-    "h": "焦点平均化",
-    "d": "将注意力平均化到模型关注的区域"
+    "h": "上下文保持变形",
+    "d": "对关注区域进行连续空间变形，增强该区域token分配，同时保持整体场景结构和物体相对位置不变，避免上下文断裂"
    },
    {
-    "h": "场景锚定",
-    "d": "将焦点区域的预算扩展到整个场景"
+    "h": "原生细节锚定",
+    "d": "在聚焦视图中锚定原生图像细节，结合置信度判断，确保关键区域的细节与模型回答一致性"
    }
   ],
   "proof": [
    {
     "h": "LRS-GRO",
-    "d": "GeoFocus比训练后的ZoomEye高出5.90点"
+    "d": "平均准确率达到53.87，优于训练自由的ZoomEye（47.97），提升5.90点，说明在复杂场景下聚焦分配更有效"
    },
    {
-    "h": "平均精度",
-    "d": "GeoFocus平均精度为53.87，超过训练后的ZoomEye"
+    "h": "MME-RealWorld",
+    "d": "在开放性与选择性任务上均取得领先，表明方法在不同问题类型中稳定提升性能"
+   },
+   {
+    "h": "XLRS-Bench",
+    "d": "在多模型对比中，GeoFocus在所有基线方法上均表现更优，尤其在细小证据识别上提升显著"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) and their remote sensing variants are increasingly applied to ultra-high-resolution (UHR) remote sensing visual question answering (VQA), as benchmarked by LRS-GRO, MME-RealWorld, LRS-VQA, and XLRS-Bench. The evidence in such questions is often tiny, such as an athletics track covering 0.05% of a 6,928×4,278 -pixel image (Fig. 1), so the difficulty may lie as much in how a fixed budget of visual tokens is allocated as in resolution. Resized uniformly into this budget, the image leaves only a few tokens for the evidence, while a crop restores its detail but cuts it out of its scene. A key challenge is thus how to allocate the budget so that the evidence is resolved in fine detail while its surrounding scene stays in view. Existing methods fall into two categories. Methods of the first category fit more of the image into the budget, through dynamic resolution and tiling or token pruning and patch retrieval as in GeoLLaVA-8K, UHR-BAT, DualComp, Coarse-to-Fine, and ImageRAG. The second category inspects the evidence closely through three paradigms, from zoom by training, which teaches the MLLM to crop or call tools in DeepEyes, Chain-of-Focus, ZoomEarth, GeoEyes, and GeoLens, to zoom by cropping with a pre-trained MLLM in ViCrop, ZoomEye, and ZoomSearch, and further to zoom by warping, which enlarges the evidence within the scene in AttWarp. Under a fixed budget, pruned tokens and crops may lose the context of small evidence, trained zooming is tied to its backbone, and raw-attention warps may magnify it coarsely, as raw attention often peaks away from it.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型适应",
-  "core": "CAMA解决了视觉语言模型在测试时间适应时的特征压缩问题，防止了预测崩溃",
-  "gain": "在15种压缩程度不同的CIFAR-10-C上，CAMA保持了零样本准确率的提升，证明了其效果",
-  "kind": "分析研究"
+  "task": "测试时适应",
+  "core": "CAMA通过最大化批内互信息，在保持单张图像预测信心的同时维持批次间预测多样性，并利用早期估计的参考类别分布对批次平均预测进行对齐",
+  "gain": "在CIFAR-10-C上，CAMA的准确率比基线高0.6%，在15种图像腐蚀中，特征压缩越强，零样本准确率下降越多",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we first analyze why entropy minimization fails for VLMs."
@@ -67,39 +67,43 @@
  },
  "aid": "2611.28461",
  "story": {
-  "task": "视觉语言模型适应",
-  "what": "CAMA解决了视觉语言模型在测试时间适应时的特征压缩问题，防止了预测崩溃",
-  "claim": "作者认为CAMA解决了特征压缩导致的预测崩溃问题",
-  "prior": "熵最小化方法在图像压缩下倾向于集中预测少数类别",
-  "gap": "熵最小化方法放大了特征压缩带来的偏差，导致预测崩溃",
-  "kind": "分析研究",
-  "hook": "CAMA防止了特征压缩导致的预测崩溃",
+  "task": "测试时适应",
+  "what": "CAMA通过最大化批内互信息，在保持单张图像预测信心的同时维持批次间预测多样性，并利用早期估计的参考类别分布对批次平均预测进行对齐",
+  "claim": "作者认为特征压缩会引入类别预测偏差，而熵最小化会放大这种偏差导致预测坍缩，真正需要的是在偏差存在前提下进行有效对齐",
+  "prior": "ClipTTA用熵最小化替代损失函数，Mint和BATCLIP通过增强类别间特征方差或对齐图像原型与文本特征来适应，但这些方法基于被压缩特征产生的偏置标签，无法纠正根本偏差",
+  "gap": "前人方法因未识别特征压缩导致的预测偏置，直接在偏置标签上操作，导致修正过程继承偏差，无法真正防止预测坍缩",
+  "kind": "新方法",
+  "hook": "防坍缩的互信息对齐",
   "how": [
    {
-    "h": "压缩分析",
-    "d": "分析特征压缩如何导致预测偏向少数类别"
+    "h": "估计参考分布",
+    "d": "在测试流早期估计一个参考类别分布，作为后续批次预测对齐的基准，该分布反映真实类别分布而非被压缩后的预测分布"
    },
    {
-    "h": "熵最小化",
-    "d": "熵最小化如何放大特征压缩的偏差"
+    "h": "最大化批内互信息",
+    "d": "在每个批次中最大化模型预测之间的互信息，鼓励对单张图像做出自信预测，同时保持批次内预测的多样性，避免所有样本趋于相同类别"
    },
    {
-    "h": "CAMA设计",
-    "d": "CAMA设计如何避免特征压缩带来的偏差"
+    "h": "对齐批次平均预测",
+    "d": "将每个批次的平均预测分布与早期估计的参考类别分布对齐，确保适应过程不放大原始特征压缩带来的类别偏置"
    }
   ],
   "proof": [
    {
     "h": "CIFAR-10-C",
-    "d": "在15种压缩程度不同的CIFAR-10-C上，CAMA保持了零样本准确率的提升，证明了其效果"
+    "d": "在CIFAR-10-C上，CAMA的准确率比基线高0.6%，在15种图像腐蚀中，特征压缩越强，零样本准确率下降越多，CAMA的增益也越大（相关系数r=0.93）"
+   },
+   {
+    "h": "CIFAR-100-C",
+    "d": "在CIFAR-100-C上，CAMA的持续准确率达到50.68，优于基线的48.77，表明其在更复杂场景下有效缓解了性能下降"
    },
    {
     "h": "CLIP ViT-B/16",
-    "d": "在CLIP ViT-B/16上，CAMA获得了21.0%的在线准确率提升，证明了其有效性"
+    "d": "当批次规模减小时，CAMA的准确率提升可达21.0%，且在足够大批次下保持不变，说明其在小批量下仍能稳定维持预测多样性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Test-time adaptation (TTA), which updates a pre-trained model on test data, faces two main challenges, the lack of labels and the shift between training and test distributions. Because entropy minimization addresses both, it is a key component in many widely used TTA methods. Entropy minimization uses only the model’s own predictions, so it needs no labels, and by sharpening these predictions it restores the confidence that the shift lowers. Due to its effectiveness, entropy minimization has been widely applied for improving model performance in face of distribution shifts in application of image classification, semantic segmentation and object detection.",

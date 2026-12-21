@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉上下文压缩",
-  "core": "NaCo方法，用于压缩原生大语言模型的视觉上下文",
-  "gain": "在50%、75%和90%的压缩率下，NaCo和NaCo-Free分别比所有适配基线高出6.5和9.0平均分（NaCo）和",
-  "kind": "分析研究"
+  "core": "NaCo 方法将视觉token分为聚类或单例单元，通过单元平滑重要性减去局部冗余，保留单例并稀疏采样聚类，从而实现高效压缩",
+  "gain": "在50%、75%、90%压缩率下，NaCo比最佳基线分别提升6.5和9.0平均点，证明其在高压缩下仍保持更强性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "To understand why, we explore the native spaces of continuous-token SenseNova-U1-8B and discrete-token LongCat-Next-74B."
@@ -68,34 +68,42 @@
  "aid": "2612.19903",
  "story": {
   "task": "视觉上下文压缩",
-  "what": "NaCo方法，用于压缩原生大语言模型的视觉上下文",
-  "claim": "作者认为原生大语言模型的视觉上下文存在冗余，但查询相关性在输入层不存在",
-  "prior": "前人方法依赖于特定的适配器阶段信号，如预训练的视觉编码器的类标记注意力、学习的重采样器或浅层跨模态注意力",
-  "gap": "原生大语言模型缺乏这些信号，即使通过输入代理或浅层注意力适配，前人的方法在高压缩率下也会显著下降",
-  "kind": "分析研究",
-  "hook": "原生大语言模型的视觉上下文冗余，但查询相关性在输入层不存在",
+  "what": "NaCo 方法将视觉token分为聚类或单例单元，通过单元平滑重要性减去局部冗余，保留单例并稀疏采样聚类，从而实现高效压缩",
+  "claim": "作者认为视觉上下文中互为冗余的区域在输入阶段并无查询相关性，相关性仅在深层网络中涌现",
+  "prior": "现有方法依赖适配器阶段的特定信号，如类令牌注意力、学习投影器或浅层交叉注意力对齐，无法适用于无适配器的原生模型",
+  "gap": "原生模型缺乏适配器阶段的中间信号，且现有压缩方法在高压缩率下因单独评分token和依赖浅层查询相关性而性能急剧下降",
+  "kind": "新方法",
+  "hook": "输入无相关性，冗余在聚类中",
   "how": [
    {
-    "h": "分析空间",
-    "d": "探索连续标记的SenseNova-U1-8B和离散标记的LongCat-Next-74B的原生空间，发现视觉同质区域形成紧密集群，而不同的区域保持单体"
+    "h": "识别结构",
+    "d": "分析连续token模型SenseNova-U1-8B和离散token模型LongCat-Next-74B的视觉空间，发现视觉同质区域形成紧密聚类，异质区域保持为单例"
    },
    {
-    "h": "构建NaCo",
-    "d": "将每个集群或单体视为原子单位，通过单位平滑重要性减去局部重复来保留前K个标记，同时稀疏采样集群"
+    "h": "构建单元重要性",
+    "d": "将每个聚类或单例视为原子单元，基于单元平滑重要性减去局部冗余，选择保留top-K的单元，实现冗余过滤与关键token保留"
    },
    {
-    "h": "蒸馏重要性评分",
-    "d": "通过深层梯度归因蒸馏成一个块的重要性评分器，以预测输入相关性，同时保持骨干冻结"
+    "h": "蒸馏深层重要性",
+    "d": "通过蒸馏深层梯度归因信息，训练单块重要性评分器，用于预测输入token的相关性，且不改变模型主干结构"
+   },
+   {
+    "h": "设计无训练变体",
+    "d": "提出NaCo-Free，仅利用嵌入范数和离散码稀有性等内在token统计量，实现无需训练的压缩方案"
    }
   ],
   "proof": [
    {
     "h": "SenseNova-U1-8B",
-    "d": "在50%、75%和90%的压缩率下，NaCo和NaCo-Free分别比所有适配基线高出6.5和9.0平均分（NaCo）和5.5和8.6分（NaCo-Free）"
+    "d": "在50%、75%、90%压缩率下，NaCo比最佳基线分别提升6.5和9.0平均点，证明其在高压缩下仍保持更强性能"
+   },
+   {
+    "h": "压缩率对比",
+    "d": "在90%压缩率下，NaCo和NaCo-Free均显著优于所有适配器基线，说明原生空间中的冗余结构可被有效利用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Native multimodal large language models (MLLMs) are trained jointly on images and text in a unified representation space without adapters. Two paradigms of native MLLMs have emerged: continuous-token models that embed patches as continuous vectors (e.g., SenseNova-U1), and discrete-token models that quantize them via a hierarchical codebook (e.g., LongCat-Next). However, the central bottleneck of MLLMs remains: a single image is encoded into thousands of visual tokens, far outnumbering text, so quadratic self-attention over them dominates inference cost. Their number also rises with image resolution, making high-resolution documents and charts the most expensive inputs. Because these tokens are heavily redundant, filtering them out before the backbone processes them is essential for saving computation in every layer.",

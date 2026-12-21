@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "StreamDLM，首个针对流视频理解的块扩散视觉语言模型",
-  "gain": "StreamDLM-8B在StreamingBench-PO上达到65.60%准确率",
+  "task": "流视频理解",
+  "core": "StreamDLM 采用块扩散机制，将响应决策与答案去噪解耦，通过类平衡监督实现响应时机控制，并通过分块管理上下文保持一致性",
+  "gain": "StreamDLM-8B在该基准上达到65.60%准确率，优于MOSS-VL-Realtime（49.20%）16.40",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,43 @@
  },
  "aid": "2611.38688",
  "story": {
-  "task": "视频理解",
-  "what": "StreamDLM，首个针对流视频理解的块扩散视觉语言模型",
-  "claim": "作者认为，块扩散模型能有效解决流视频理解中的响应延迟和上下文一致性问题",
-  "prior": "现有系统依赖于顺序自回归（AR）模型进行响应生成",
-  "gap": "AR模型响应延迟与序列长度相关，导致响应完成时间敏感交互中的瓶颈",
+  "task": "流视频理解",
+  "what": "StreamDLM 采用块扩散机制，将响应决策与答案去噪解耦，通过类平衡监督实现响应时机控制，并通过分块管理上下文保持一致性",
+  "claim": "作者认为响应时机的决策不应与答案生成过程耦合，否则会因未掩码的答案导致信息泄露和捷径学习",
+  "prior": "前人使用自回归视觉语言模型，逐token生成响应，响应延迟与序列长度强相关，且难以实现低延迟交互",
+  "gap": "自回归方法因逐token生成导致延迟高，且响应决策与答案生成耦合，造成信息泄露；块扩散模型在训练中暴露响应时机信息，导致捷径学习",
   "kind": "新方法",
-  "hook": "块扩散模型有效降低响应延迟，保持上下文一致性",
+  "hook": "响应决策与生成解耦",
   "how": [
    {
-    "h": "预答题门控",
-    "d": "通过独立的门控步骤，基于当前上下文快照条件化，消除未遮蔽答案令牌的信息泄露和捷径学习"
+    "h": "预响应门控",
+    "d": "在每帧输入后，基于当前上下文快照独立判断是否生成响应，通过类平衡监督避免响应决策被答案信息污染"
    },
    {
-    "h": "块级上下文管理",
-    "d": "冻结每个块内的上下文，跨块刷新上下文，压缩并淘汰旧历史"
+    "h": "分块上下文管理",
+    "d": "每个响应块内部冻结上下文，跨块时刷新上下文，对历史信息进行压缩和驱逐，确保上下文一致性且不冗余"
    },
    {
     "h": "共享上下文打包",
-    "d": "通过共享KV前缀重复删除，减少计算冗余"
+    "d": "将多个连续块的上下文合并为一个去重的共享KV前缀，减少重复计算，提升长时序训练效率"
    }
   ],
   "proof": [
    {
     "h": "StreamingBench-PO",
-    "d": "StreamDLM-8B在StreamingBench-PO上达到65.60%准确率，比最强11B流模型MOSS-VL-Realtime高出16.40%"
+    "d": "StreamDLM-8B在该基准上达到65.60%准确率，优于MOSS-VL-Realtime（49.20%）16.40个百分点，证明其在主动响应中表现更优"
    },
    {
     "h": "OVO-Timing",
-    "d": "StreamDLM-8B在OVO-Timing上的平均F1值达到36.14，比基线模型高出20.13%"
+    "d": "达到36.14的最高平均F1，说明其在实时交互中对事件时机的感知更精准"
+   },
+   {
+    "h": "OVO-Bench",
+    "d": "相比预训练Bard-VL-8B提升20.13%，表明其在多轮交互中对历史信息的利用更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Streaming video understanding supports interactive applications such as wearable assistants and assistive robots. These systems continuously receive video streams to perceive ongoing events, retain relevant historical context, and respond to queries grounded in accumulated visual evidence. Fig. 1 (a) illustrates these capabilities through proactive response to specified events, real-time question answering via continuous tracking, and historical question answering by recalling earlier attributes.",

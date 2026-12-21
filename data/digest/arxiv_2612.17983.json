@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本生成",
-  "core": "C2F-GRPO方法，通过替换粗粒度提示中的选定短语，扩展训练时间探索",
-  "gain": "相比预训练的SD-3.5，C2F-GRPO提高了1.038%的CLIP Vendi Score，显著提升多样性",
+  "task": "文本到图像生成多样性优化",
+  "core": "C2F-GRPO通过在粗粒度提示中替换子句为更具体的描述进行细粒度探索，将筛选后的轨迹通过加权前向KL投影选择性地注入原提示条件下的策略中",
+  "gain": "C2F-GRPO在Pick-a-Pic上提升PickScore至0.858，优于DiverseGRPO的0.854",
   "kind": "新方法"
  },
  "about": {
@@ -66,35 +66,43 @@
  },
  "aid": "2612.17983",
  "story": {
-  "task": "文本生成",
-  "what": "C2F-GRPO方法，通过替换粗粒度提示中的选定短语，扩展训练时间探索",
-  "claim": "作者认为通过选择性投影粗粒度提示下的有利轨迹，可以提高生成多样性，同时保持人类偏好一致性",
-  "prior": "使用粗粒度提示进行采样，难以直接学习到原提示下很少探索的视觉模式",
-  "gap": "现有方法难以直接学习到原提示下很少探索的视觉模式，导致生成分布集中在少数视觉模式上",
+  "task": "文本到图像生成多样性优化",
+  "what": "C2F-GRPO通过在粗粒度提示中替换子句为更具体的描述进行细粒度探索，将筛选后的轨迹通过加权前向KL投影选择性地注入原提示条件下的策略中",
+  "claim": "作者认为，单纯扩大探索范围并不能提升原提示下的生成质量，真正关键的是如何筛选出对原提示有效且符合人类偏好的探索轨迹",
+  "prior": "前人通过设计多样性奖励信号来引导生成多样性，如DiverseGRPO通过奖励机制鼓励视觉模式变化",
+  "gap": "前人方法中，基于采样图像的奖励信号对稀有视觉模式缺乏有效反馈，且盲目扩展探索会损害原提示下的偏好对齐",
   "kind": "新方法",
-  "hook": "通过选择性投影粗粒度提示下的有利轨迹，提高生成多样性",
+  "hook": "细粒度探索+选择性投影",
   "how": [
    {
-    "h": "替换短语",
-    "d": "用更具体的描述替换粗粒度提示中的选定短语"
+    "h": "粗粒度探索",
+    "d": "在原始粗粒度提示基础上，替换部分短语为更具体的描述，生成细粒度提示下的图像轨迹，以发现原提示下未覆盖的视觉模式"
+   },
+   {
+    "h": "轨迹筛选",
+    "d": "通过原始提示生成的图像奖励与细粒度轨迹的奖励对比，保留原始提示奖励高于细粒度轨迹均值和对应原始提示采样奖励的轨迹"
    },
    {
     "h": "选择性投影",
-    "d": "通过奖励和接受率加权的向前KL投影，将选定的细粒度提示轨迹转移到原提示条件下的策略"
-   },
-   {
-    "h": "Flow-GRPO更新",
-    "d": "使用Flow-GRPO的滚动轨迹计算Flow-GRPO目标"
+    "d": "使用奖励和接受率加权的前向KL投影，将筛选后的轨迹选择性地注入原提示条件下的策略更新中，仅参与投影目标，不参与Flow-GRPO主目标"
    }
   ],
   "proof": [
    {
+    "h": "Pick-a-Pic",
+    "d": "C2F-GRPO在Pick-a-Pic上提升PickScore至0.858，优于DiverseGRPO的0.854，说明在人类偏好对齐上更优"
+   },
+   {
     "h": "CLIP Vendi",
-    "d": "相比预训练的SD-3.5，C2F-GRPO提高了1.038%的CLIP Vendi Score，显著提升多样性"
+    "d": "在CLIP Vendi上得分1.849，优于DiverseGRPO的1.775，表明生成内容在语义一致性上更优"
+   },
+   {
+    "h": "HPSv3",
+    "d": "HPSv3得分9.911，显著高于DiverseGRPO的8.852，说明在复杂偏好对齐任务中表现更稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reinforcement learning (RL)-based post-training has become a prominent approach to aligning text-to-image models with human preferences. However, optimizing for human preferences can concentrate the generation distribution on a limited set of favored visual modes, thereby reducing diversity among images generated from the same prompt.",

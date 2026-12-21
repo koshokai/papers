@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D医学视觉语言预训练",
-  "core": "数据筛选方法，利用小规模高质量参考集来优化大规模未筛选数据集的性能",
-  "gain": "匹配性能为零样本疾病分类，使用3.3倍少的训练数据和5k参考样本",
-  "kind": "分析研究"
+  "task": "3D医学视觉语言预训练中的数据筛选",
+  "core": "基于小规模高质量参考集，通过视觉和文本k-NN对齐提取质量信号，经秩聚合生成样本排序，指导从大规模未整理数据池中选择高质量样本",
+  "gain": "在35k CT数据池中，经参考引导筛选后，模型零样本疾病分类性能达到Merlin基准水平，训练数据量减少3.3倍",
+  "kind": "新方法"
  },
  "about": {
   "en": "We address this challenge of data curation for improving 3D VLM pretraining by proposing an offline, training-free, reference-guided data curation recipe."
@@ -62,35 +62,43 @@
  },
  "aid": "2611.23484",
  "story": {
-  "task": "3D医学视觉语言预训练",
-  "what": "数据筛选方法，利用小规模高质量参考集来优化大规模未筛选数据集的性能",
-  "claim": "作者认为通过参考集可以有效地筛选高质量的3D医学视觉语言预训练数据",
-  "prior": "前人通常使用大规模未筛选的图像报告对对齐数据集来训练3D视觉语言模型",
-  "gap": "未筛选数据集存在冗余、类别不平衡和跨机构异质性问题，影响模型性能",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "3D医学视觉语言预训练中的数据筛选",
+  "what": "基于小规模高质量参考集，通过视觉和文本k-NN对齐提取质量信号，经秩聚合生成样本排序，指导从大规模未整理数据池中选择高质量样本",
+  "claim": "作者认为数据质量的瓶颈不在于数据量，而在于如何通过参考集识别出真正具有判别性的样本，真正有效的数据筛选应基于模态间的对齐信号而非简单类别平衡",
+  "prior": "前人通常直接使用全量未整理数据池进行训练，或通过简单类别重采样实现标签平衡，如Merlin模型在3D CT上使用15k样本进行训练",
+  "gap": "前人做法忽视了模态间对齐质量与跨机构分布差异，导致冗余和类别失衡问题严重；本文通过参考集引导的对齐机制，解决了数据筛选中对真实判别能力的忽视问题",
+  "kind": "新方法",
+  "hook": "用小参考集筛出大池子中的真金",
   "how": [
    {
-    "h": "k-NN对齐",
-    "d": "对每个模态从参考集进行k-近邻对齐"
+    "h": "视觉k-NN对齐",
+    "d": "将3D CT体积数据与参考集中的体积样本进行k-NN匹配，计算每个样本在视觉特征空间中的相似度，形成视觉质量评分"
    },
    {
-    "h": "融合排名",
-    "d": "将每个模态的排名融合成一个综合排名"
+    "h": "文本k-NN对齐",
+    "d": "将报告文本与参考集中的报告进行k-NN匹配，计算每个样本在文本语义空间中的相似度，形成文本质量评分"
+   },
+   {
+    "h": "秩聚合",
+    "d": "对视觉和文本质量评分分别进行排序，通过相互排名融合（reciprocal rank fusion）生成综合质量排名，作为最终样本选择依据"
    }
   ],
   "proof": [
    {
-    "h": "3D CT",
-    "d": "匹配性能为零样本疾病分类，使用3.3倍少的训练数据和5k参考样本"
+    "h": "3D CT数据集",
+    "d": "在35k CT数据池中，经参考引导筛选后，模型零样本疾病分类性能达到Merlin基准水平，训练数据量减少3.3倍，仅用5k参考样本"
    },
    {
-    "h": "2D 胸部X射线",
-    "d": "匹配或超过全数据集的零样本疾病分类，使用10倍少的训练数据和74个参考样本"
+    "h": "2D胸片数据集",
+    "d": "在58k胸片数据池中，模型零样本性能匹配或超越全池训练模型，训练数据量减少达10倍，仅用74个参考样本"
+   },
+   {
+    "h": "稀有病灶分析",
+    "d": "稀有病灶的平均F1分数下降9.3%（k=57）和8.0%（k=118），说明类别平衡反而损害了对罕见病灶的识别能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language Models (VLMs) are emerging as a promising technology in radiology, capable of performing complex downstream tasks such as findings classification, report generation, and cross-modal retrieval. High-performing Computed Tomography (CT) VLMs typically require training on large datasets of paired volumes and reports, a demand supported by the steady growth of routinely acquired imaging data (with CT exam volumes increasing by 90% over a 16-year period) coupled with a shortage of radiologists. Considering the growing data pool and large-scale datasets becoming accessible for pretraining, achieving performant 3D VLM pretraining depends on effective data curation that filters redundancy and mitigates class imbalance, rather than on naive scaling.",

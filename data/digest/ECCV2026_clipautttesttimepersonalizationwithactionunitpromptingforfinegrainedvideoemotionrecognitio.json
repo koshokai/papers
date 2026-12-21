@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频情感识别",
-  "core": "CLIP-AU和CLIP-AUTT方法，利用动作单元（AU）作为结构化文本提示，以捕捉细粒度面部表情",
-  "gain": "在BioVid数据集上，CLIP-AUTT提高了81.5/78.0，显著提升了F1值（+13.5%）",
-  "kind": "分析研究"
+  "core": "CLIP-AUTT通过动态调整动作单元提示，结合熵引导的时间窗口选择，在推理阶段实现对未见主体的个性化适配，将细粒度面部表情识别从静态模板转向个体化表达建模",
+  "gain": "CLIP-AUTT在F1上达到77.9，比现有方法提升14.0%，表明其在类别不平衡场景下更均衡地预测细粒度表情",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, Action Units (AUs) are leveraged as structured textual prompts within CLIP to model fine-grained facial expressions."
@@ -86,38 +86,46 @@
  "aid": "2603.27999",
  "story": {
   "task": "视频情感识别",
-  "what": "CLIP-AU和CLIP-AUTT方法，利用动作单元（AU）作为结构化文本提示，以捕捉细粒度面部表情",
-  "claim": "作者认为CLIP-AU和CLIP-AUTT能够有效识别细粒度和微妙的面部表情",
-  "prior": "前人通常使用CLIP的对比预训练或大型语言模型生成描述性文本提示，这些提示通常不准确且计算成本高",
-  "gap": "前人方法依赖于CLIP的对比预训练或大型语言模型生成描述性文本提示，导致性能下降",
-  "kind": "分析研究",
-  "hook": "",
+  "what": "CLIP-AUTT通过动态调整动作单元提示，结合熵引导的时间窗口选择，在推理阶段实现对未见主体的个性化适配，将细粒度面部表情识别从静态模板转向个体化表达建模",
+  "claim": "作者认为，细粒度面部表情的个体差异源于局部肌肉激活的动态变化，而非通用语义提示所能捕捉的宏观情感标签",
+  "prior": "前人使用CLIP模型结合通用文本模板或大语言模型生成的描述性提示进行情感识别，依赖大量微调或静态类提示，难以建模局部肌肉活动带来的细微表达差异",
+  "gap": "通用文本提示无法准确反映局部肌肉激活的动态特征，且静态方法缺乏对个体表达差异的适应能力，导致在细粒度情感识别中表现不佳",
+  "kind": "新方法",
+  "hook": "用动作单元动态适配，让模型看懂每个人的微表情",
   "how": [
    {
-    "h": "AU引导学习",
-    "d": "将动作单元（AU）作为结构化文本提示集成到CLIP模型中，学习通用且不依赖于特定主体的表示"
+    "h": "提取动作单元",
+    "d": "从视频帧中检测面部关键点，依据标准动作单元（AU）编码体系，提取与局部肌肉激活相关的结构化提示，作为可解释的语义输入"
    },
    {
-    "h": "动态适应",
-    "d": "结合熵引导的时间窗口选择与提示调整，实现针对未见目标主体的动态适应"
+    "h": "时间窗口选择",
+    "d": "采用熵引导机制，自动选择表达最显著的时间片段，确保所选窗口包含关键表情动态，提升提示与真实表达的对齐度"
    },
    {
-    "h": "实验验证",
-    "d": "在三个挑战性的视频情感识别数据集上进行实验，CLIP-AU和CLIP-AUTT优于最先进的CLIP基线"
+    "h": "提示微调",
+    "d": "在测试阶段，根据目标主体的视频内容动态优化AU提示权重，使模型在推理时适应个体特有的表情演化模式"
+   },
+   {
+    "h": "时序一致性保持",
+    "d": "通过约束相邻帧间的AU变化平滑性，防止提示突变，确保动态调整过程中的时间连续性与稳定性"
    }
   ],
   "proof": [
    {
-    "h": "BioVid",
-    "d": "在BioVid数据集上，CLIP-AUTT提高了81.5/78.0，显著提升了F1值（+13.5%）"
+    "h": "StressID",
+    "d": "CLIP-AUTT在F1上达到77.9，比现有方法提升14.0%，表明其在类别不平衡场景下更均衡地预测细粒度表情，显著优于静态提示方法"
    },
    {
-    "h": "StressID",
-    "d": "在StressID数据集上，CLIP-AUTT提高了80.8/77.9，显著提升了F1值（+12.9%）"
+    "h": "BioVid",
+    "d": "在BioVid上F1提升至78.0，比基线方法高10.2%，说明个性化提示能有效捕捉个体差异，提升对微弱表情的识别能力"
+   },
+   {
+    "h": "BAH",
+    "d": "在BAH数据集上F1达到80.8，显著优于CLIP-based基线，验证了方法在真实医疗场景中对个体化表达的适应能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large-scale vision–language models (VLMs) have demonstrated remarkable success across diverse multimodal tasks. Among them, CLIP has emerged as a powerful VLM that learns a unified representation space between vision and language, enabling flexible cross-modal understanding and adaptation to downstream tasks such as image classification and retrieval. However, despite their versatility, CLIP-based models often struggle with specialized tasks such as recognizing subtle and fine-grained facial expressions. Unlike coarse emotion classification, subtle expressions are low-intensity and arise from localized facial muscle activations, which are difficult to capture using generic semantic prompts commonly used in CLIP-based approaches. Several recent studies have explored the use of CLIP for facial expression recognition (FER), demonstrating the effectiveness of multimodal alignment for macro-level emotion classification. However, these approaches primarily target prototypical basic emotions and often rely on extensive fine-tuning on emotion-labeled datasets, which limits generalization and increases computational cost. Other methods rely on static class-prompts or large language models to generate textual prompts (Fig. 1a), introducing noisy or overly generic supervision that is less suitable for modeling subtle and fine-grained facial expressions.",

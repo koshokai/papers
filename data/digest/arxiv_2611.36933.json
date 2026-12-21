@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型安全对齐",
-  "core": "联合安全对齐框架DuoAlign，用于平衡视觉语言模型的思考模式",
-  "gain": "提高双模式安全-有用性调和均值从55.1%/55.3%/58.0%提高到74.0%/74.5%/72.5%",
-  "kind": "分析研究"
+  "task": "多模式安全对齐",
+  "core": "DuoAlign 通过共享输入采样两种模式响应，分别对最终答案和推理轨迹进行轨迹感知奖励，并以更安全的OFF模式作为参考引导ON模式，实现了双模式的安全联合对齐",
+  "gain": "DuoAlign将安全-有用性调和均值从55.1%提升至74.0%，提升18.9个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-language models (VLMs) now serve a wide range of multimodal tasks, which differ in how much reasoning they require."
@@ -61,39 +61,43 @@
  },
  "aid": "2611.36933",
  "story": {
-  "task": "视觉语言模型安全对齐",
-  "what": "联合安全对齐框架DuoAlign，用于平衡视觉语言模型的思考模式",
-  "claim": "作者认为，混合思考的视觉语言模型需要同时对思考模式和非思考模式进行安全对齐",
-  "prior": "前人通常通过训练自由防御、安全微调和偏好优化来对齐视觉语言模型的安全性",
-  "gap": "前人方法主要针对单一模式的模型，而混合思考的模型需要同时对思考模式和非思考模式进行安全对齐",
-  "kind": "分析研究",
-  "hook": "联合安全对齐解决混合思考视觉语言模型的安全性问题",
+  "task": "多模式安全对齐",
+  "what": "DuoAlign 通过共享输入采样两种模式响应，分别对最终答案和推理轨迹进行轨迹感知奖励，并以更安全的OFF模式作为参考引导ON模式，实现了双模式的安全联合对齐",
+  "claim": "作者认为，混合思考模式下两种模式的安全性存在系统性差异，且仅单独对齐单一模式无法保证整体安全一致性",
+  "prior": "前人主要针对单一模式（直接回答或显式推理）进行安全对齐，如通过安全微调、偏好优化或安全推理引导方法",
+  "gap": "现有方法忽视了混合思考模型中两种模式间安全性的不一致，导致有害输入在不同模式下产生冲突输出，且推理轨迹可能包含有害内容却最终响应安全",
+  "kind": "新方法",
+  "hook": "ON模式更危险，安全需双管齐下",
   "how": [
    {
-    "h": "Paired-Mode Rollout",
-    "d": "为两种模式共享输入，生成对应的输出"
+    "h": "共享输入采样",
+    "d": "为ON和OFF模式提供相同输入，确保两种模式在相同上下文下的响应对比，便于发现模式间安全差异"
    },
    {
-    "h": "Trace-Aware Reward",
-    "d": "分别对最终答案和完整的思考输出进行评分"
+    "h": "轨迹感知奖励",
+    "d": "分别对最终回答和完整推理过程进行奖励建模，使模型在生成响应时同时关注输出安全性和推理过程的合规性"
    },
    {
-    "h": "Mode-Coupled Advanta",
-    "d": "让更安全的模式指导较弱的模式"
+    "h": "模式耦合优势",
+    "d": "当OFF模式更安全时，将其作为参考，通过共享优势函数引导ON模式调整行为，实现安全对齐"
    }
   ],
   "proof": [
    {
     "h": "USB-Hard",
-    "d": "提高双模式安全-有用性调和均值从55.1%/55.3%/58.0%提高到74.0%/74.5%/72.5%，提升18.9/19.2/14.5个百分点"
+    "d": "DuoAlign将安全-有用性调和均值从55.1%提升至74.0%，提升18.9个百分点，说明在复杂场景下实现了更优的安全与性能平衡"
    },
    {
-    "h": "USB-Base",
-    "d": "在USB-Base上，DuoAlign的双模式安全-有用性调和均值最高，达到79.9%/79.1%/77.0%"
+    "h": "USB-Hard",
+    "d": "交叉模式攻击成功率（DeltaASR）从19.7%降至2.8%，显著缩小了两种模式间的安全差距，表明ON模式的脆弱性被有效缓解"
+   },
+   {
+    "h": "Qwen3.5-4B",
+    "d": "在Qwen3.5-4B上WMB从61.5%提升至81.3%，说明DuoAlign显著提升了弱模式下的安全表现，且达到最高水平"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) integrate visual encoders with language backbones, extending the capabilities of large language models (LLMs) beyond text. They can interpret charts and documents, ground responses in fine-grained image regions, and solve tasks where critical information resides in pixels. Recent multimodal models further incorporate explicit reasoning, achieving substantial gains in mathematical, scientific, and visual reasoning tasks. However, these advances also introduce new safety challenges. Harmful intent can be embedded in images, distributed across visual and textual inputs, or concealed within seemingly benign visual contexts, making safety behaviors learned from text-only interactions difficult to transfer to multimodal settings.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理",
-  "core": "YOTO方法通过直接回答和最多一次思考来解决混合视觉语言模型在思考过程中丢失问题的问题",
-  "gain": "在4B规模上，YOTO提高了73.7%，超过了Qwen3.5-9B的思考，同时保持了更快的速度和更低的令牌消耗",
-  "kind": "分析研究"
+  "task": "视觉语言模型推理",
+  "core": "YOTO先生成直接答案，仅在问题未决时触发一次思考，失败时立即返回直接答案，避免无效推理",
+  "gain": "在MathVision基准上，YOTO使Qwen3.5-2B准确率从40.1%提升至57.3%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Based on this, we propose YOTO (You Only Think Once), a method that answers first and thinks at most once."
@@ -71,39 +71,43 @@
  ],
  "aid": "2611.28100",
  "story": {
-  "task": "视觉推理",
-  "what": "YOTO方法通过直接回答和最多一次思考来解决混合视觉语言模型在思考过程中丢失问题的问题",
-  "claim": "作者认为混合视觉语言模型在思考过程中容易丢失问题，直接回答比思考更有效",
-  "prior": "现有方法通过固定预算、回答置信度或稳定性、学习信念监控器或隐藏状态准备探测来缩短过思考，但这些方法仍然会提取未形成的猜测",
-  "gap": "混合视觉语言模型在思考过程中容易丢失问题，因为长期思考会导致模型在多步骤推理中失去方向",
-  "kind": "分析研究",
-  "hook": "直接回答比思考更有效，解决混合视觉语言模型在思考过程中的问题",
+  "task": "视觉语言模型推理",
+  "what": "YOTO先生成直接答案，仅在问题未决时触发一次思考，失败时立即返回直接答案，避免无效推理",
+  "claim": "作者认为视觉语言模型真正的问题不是思考时间过长，而是思考链无法终止导致答案丢失，应优先依赖直接回答",
+  "prior": "现有方法如早期退出策略在思考链未收敛时强行输出答案，或完全放弃思考依赖直接投票，均无法保证有效推理",
+  "gap": "前人方法要么在思考链失败时强行输出未成熟答案，要么完全放弃思考，导致推理质量下降；YOTO通过答案优先机制解决了思考链失效后无有效输出的问题",
+  "kind": "新方法",
+  "hook": "答案优先，思考一次",
   "how": [
    {
-    "h": "直接回答",
-    "d": "模型首先直接回答问题，直到探测权重的投票确定答案"
+    "h": "直接投票",
+    "d": "模型首先基于冻结权重生成多个直接答案，通过探针加权投票决定初始输出，覆盖大多数可直接解决的问题"
    },
    {
-    "h": "思考一次",
-    "d": "如果问题未解决，模型将仅进行一次思考，由隐藏状态的失败头监测并立即停止"
+    "h": "问题探针",
+    "d": "对未被直接答案解决的问题进行探针加权判断，仅当问题仍不确定时才触发一次完整思考链生成"
    },
    {
-    "h": "手递",
-    "d": "失败的思考链将被直接投票接管，直接投票将决定问题的最终答案"
+    "h": "失败监测",
+    "d": "在隐藏状态上部署失败头，实时监控思考链是否预测失败，一旦判断失败即终止思考并返回直接答案"
    }
   ],
   "proof": [
    {
     "h": "MathVision",
-    "d": "在4B规模上，YOTO提高了73.7%，超过了Qwen3.5-9B的思考，同时保持了更快的速度和更低的令牌消耗"
+    "d": "在MathVision基准上，YOTO使Qwen3.5-2B准确率从40.1%提升至57.3%，Qwen3.5-4B从68.3%提升至73.7%"
    },
    {
-    "h": "MathVision",
-    "d": "在2B规模上，YOTO提高了10.7个百分点，超过了八样本自我一致性"
+    "h": "Qwen3.5-4B",
+    "d": "在4B模型上，YOTO在保持推理速度的同时达到73.7%准确率，超越9B模型的72.8%，且运行速度是9B的1.9倍"
+   },
+   {
+    "h": "多基准",
+    "d": "在五个额外基准和另一模型家族上均取得性能提升，表明方法具有泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have progressed from basic visual perception to complex visual reasoning on diagrams, geometry and scientific charts. Because answering in a single concise pass often falls short on multi-step deduction, hybrid VLMs such as Qwen3.5, InternVL3.5 and Ovis2.5 serve two decoding modes from one set of weights, either answering directly or generating a long chain of thought, bringing test-time deliberation down to compact parameter scales.",

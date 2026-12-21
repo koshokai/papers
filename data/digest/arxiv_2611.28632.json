@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "错误检测",
-  "core": "利用模型的隐藏状态预测错误的边界框，从而提高错误检测的准确性",
-  "gain": "在1200个RefCOCOg测试项上，平均加权自预测残差提高了错误检测的AUROC，从0.026到0.049",
+  "task": "wrong-object box",
+  "core": "自预测残差通过读取模型生成前的隐藏状态，与写出的框进行对比，标记出位于其他物体上的错误框",
+  "gain": "在1200个测试项上，残差使15个单次推理指标的AUROC提升0.026至0.049，表明对错框的识别能力显著增强",
   "kind": "分析研究"
  },
  "about": {
@@ -94,39 +94,43 @@
  },
  "aid": "2611.28632",
  "story": {
-  "task": "错误检测",
-  "what": "利用模型的隐藏状态预测错误的边界框，从而提高错误检测的准确性",
-  "claim": "作者认为，通过利用模型的隐藏状态，可以有效检测出边界框错误",
-  "prior": "前人通常通过比较生成的边界框和标注的边界框来判断错误，但这种方法在检测边界框错误时效果不佳",
-  "gap": "前人方法在检测边界框错误时效果不佳，特别是当边界框错误涉及其他对象时，前人方法难以识别",
+  "task": "wrong-object box",
+  "what": "自预测残差通过读取模型生成前的隐藏状态，与写出的框进行对比，标记出位于其他物体上的错误框",
+  "claim": "作者认为模型生成的坐标框本身精度不足，无法可靠判断是否为错框，真正需要的是对生成前隐藏状态的观测来识别错误",
+  "prior": "前人通过重采样、扰动视图或使用其他模型进行验证，但这些方法在模型重复错误时表现弱，且成本高",
+  "gap": "前人方法在检测模型重复错误时效果差，且依赖标注数据训练，无法在单次推理中低成本识别错框，尤其对‘错在其他物体’的错误难以捕捉",
   "kind": "分析研究",
-  "hook": "利用隐藏状态预测错误边界框",
+  "hook": "残差不修正框，只标记错误",
   "how": [
    {
-    "h": "隐藏状态读取",
-    "d": "使用线性映射读取生成过程中的隐藏状态"
+    "h": "读取隐藏状态",
+    "d": "在模型生成框之前，通过线性映射从隐藏状态中读取一个框的预测，该映射是针对每个模型单独拟合的"
    },
    {
-    "h": "自预测残差",
-    "d": "计算隐藏状态与生成边界框之间的差异，即自预测残差"
+    "h": "计算残差",
+    "d": "将读取的隐藏状态预测框与实际写出的框进行比较，得到差异即为自预测残差，该残差用于标记可能位于其他物体上的错误框"
    },
    {
-    "h": "权重固定",
-    "d": "通过标签训练固定自预测残差的权重"
+    "h": "加权融合",
+    "d": "残差的权重由在两个模型上标注的错框数据确定，用于调整其在最终判断中的影响力"
    }
   ],
   "proof": [
    {
-    "h": "复制列表",
-    "d": "在1200个RefCOCOg测试项上，平均加权自预测残差提高了错误检测的AUROC，从0.026到0.049"
+    "h": "RefCOCOg",
+    "d": "在1200个测试项上，残差使15个单次推理指标的AUROC提升0.026至0.049，表明对错框的识别能力显著增强"
    },
    {
-    "h": "无标签探针",
-    "d": "在无标签探针上，平均加权自预测残差提高了AUROC，从0.518到0.524，提高了0.006"
+    "h": "replication list",
+    "d": "在所有错误中，错误检出率从0.518提升至0.524，错在其他物体的错误检出率从0.505提升至0.607，说明残差改变了错误分类的分布"
+   },
+   {
+    "h": "cost-weighted recall",
+    "d": "当错框成本约为另一类错误的0.86倍时，残差在成本加权召回中持平；在等成本下，其收益为正，说明其在实际应用中具有成本效益"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Grounded vision-language models (VLMs) answer a referring expression with a bounding box written as text. Some uses of such a box need it only to pick out the object: a grasp or a crop handed to the next step may tolerate a loose box but not a box around another object. Evaluations of this kind count a prediction as right when it falls in the annotated region, as in the pointing game. For such uses we treat a box on another object as the failure to catch. Deciding which outputs to trust is the problem of classification with a reject option and of failure prediction. Averaged over the coordinate tokens, the model’s own probability says little about whether a box is right: it separates wrong from right boxes with an area under the receiver operating characteristic curve (AUROC) of 0.612 to 0.665 on the models we test, on the replication list of Section 4; weighting the digits by place value helps, and a digit-weighted coordinate uncertainty is among our baselines . Querying the model again, by resampling, with perturbed views or with another model, at least doubles the cost ( and). Checks of whether the answer changes are also weak on errors that the model repeats, as reported for text models: on the four Qwen models, 0.208 to 0.476 of the errors on the new items keep their box (intersection over union, IoU, at least 0.5) under all seven perturbed views . Probes on hidden states are cheap at test time but are usually trained on correctness labels, which need gold boxes for the training items."

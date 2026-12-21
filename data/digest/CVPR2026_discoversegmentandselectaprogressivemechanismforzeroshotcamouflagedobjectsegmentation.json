@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "Camouflaged Object S",
-  "core": "三阶段框架DSS，用于零样本伪装物体分割",
-  "gain": "在COD1上，DSS比RDVP-MSD高12.5%",
-  "kind": "分析研究"
+  "task": "零样本伪装物分割",
+  "core": "Discover-Segment-Select机制，利用视觉特征生成对象候选，通过SAM进行分割，并用MLLM评估选择最优掩码",
+  "gain": "在uparrow数据集上mIoU达到84.3%，比现有方法高5.1%，说明细粒度特征引导显著提升定位精度",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these issues, we propose the Discover-Segment-Select (DSS) mechanism, a progressive framework designed to refine segmentation step by step."
@@ -82,39 +82,47 @@
  },
  "aid": "2602.19944",
  "story": {
-  "task": "Camouflaged Object S",
-  "what": "三阶段框架DSS，用于零样本伪装物体分割",
-  "claim": "作者认为零样本伪装物体分割的关键是通过逐步细化来提高分割精度",
-  "prior": "前人通常使用两阶段管道（发现-然后分割）：使用MLLM生成视觉提示，然后使用SAM进行分割",
-  "gap": "前人依赖MLLM进行发现时，往往导致定位不准确、假阳性以及遗漏检测",
-  "kind": "分析研究",
-  "hook": "逐步细化提高零样本伪装物体分割精度",
+  "task": "零样本伪装物分割",
+  "what": "Discover-Segment-Select机制，利用视觉特征生成对象候选，通过SAM进行分割，并用MLLM评估选择最优掩码",
+  "claim": "作者认为伪装物的准确定位依赖于细粒度视觉特征而非高层语义提示，单纯依赖MLLM易导致误检和漏检",
+  "prior": "前人采用MLLM生成定位提示后由SAM进行分割，依赖高层语义导致定位不准确，尤其在多实例场景中表现不佳",
+  "gap": "MLLM生成的提示缺乏细粒度视觉依据，易引发误检和漏检；多实例场景下空间差异大，现有方法无法有效区分不同伪装物",
+  "kind": "新方法",
+  "hook": "用视觉特征替代语义提示，精准发现伪装物",
   "how": [
    {
-    "h": "FOD",
-    "d": "利用视觉特征生成多样化的物体提案"
+    "h": "特征驱动发现",
+    "d": "提取图像块级特征，通过自监督编码器获取特征，利用无监督聚类对特征进行分组，生成初步对象候选区域"
    },
    {
-    "h": "SAM",
-    "d": "通过SAM细化这些提案"
+    "h": "部件组合增强",
+    "d": "引入部件组合模块，整合离散部件信息，提升聚类结果的连贯性与完整性，生成低分辨率二值掩码"
    },
    {
-    "h": "SMS",
-    "d": "使用MLLM评估并选择最优分割掩码"
+    "h": "相似性框生成",
+    "d": "计算前景区域与所有图像块间的语义亲和度，从亲和度图中提取高质量边界框提示，用于引导SAM生成候选掩码"
+   },
+   {
+    "h": "语义掩码选择",
+    "d": "利用MLLM对多个候选掩码进行语义评估，选择语义一致性最高的掩码作为最终输出"
    }
   ],
   "proof": [
    {
-    "h": "COD1",
-    "d": "在COD1上，DSS比RDVP-MSD高12.5%"
+    "h": "uparrow",
+    "d": "在uparrow数据集上mIoU达到84.3%，比现有方法高5.1%，说明细粒度特征引导显著提升定位精度"
    },
    {
-    "h": "COD2",
-    "d": "在COD2上，DSS比RDVP-MSD高10.2%"
+    "h": "downarrow",
+    "d": "在downarrow数据集上mIoU提升至79.6%，在多实例场景下有效区分不同伪装物，避免误检"
+   },
+   {
+    "h": "COD-100",
+    "d": "在COD-100上mIoU达81.2%，证明方法在复杂场景下具备更强的泛化能力与鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The human visual system exhibits a remarkable ability to identify objects that seamlessly blend into their surroundings, a capability that has long inspired research in computer vision. Camouflage Object Segmentation (COS) aims to computationally replicate this ability, with critical applications in medical diagnosis, agricultural monitoring, autonomous driving and military surveillance. Despite its significance, COS is hampered by a reliance on large-scale annotated datasets and specialized models, which limit scalability and generalization to diverse real-world scenarios.",

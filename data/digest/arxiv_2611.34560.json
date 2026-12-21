@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操作",
-  "core": "结合视觉和力矩记忆的多模态视觉-语言-动作模型M$^{2}$AdaptVLA",
-  "gain": "实验表明，预测测试时间适应提高了对接触动态变化的鲁棒性，平均成功率为82.71%",
-  "kind": "分析研究"
+  "task": "机器人操作中的多模态记忆与自适应",
+  "core": "M$^{2}$AdaptVLA整合视觉与力矩记忆，并通过预测式测试时自适应更新策略，在运行中动态调整动作策略",
+  "gain": "在进度追踪任务中，M$^{2}$AdaptVLA成功率达到80%，优于仅使用视觉记忆的基线方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "To this end, we introduce M2AdaptVLA, a vision-language-action model that integrates visual and wrench memories with predictive test-time adaptation."
@@ -71,39 +71,43 @@
  ],
  "aid": "2611.34560",
  "story": {
-  "task": "机器人操作",
-  "what": "结合视觉和力矩记忆的多模态视觉-语言-动作模型M$^{2}$AdaptVLA",
-  "claim": "作者认为多模态记忆能够显著提升机器人操作任务的性能",
-  "prior": "前人通常只保留视觉或力矩历史，而M$^{2}$AdaptVLA结合了两者",
-  "gap": "单一记忆模态的政策可能错过另一种模态的关键线索，导致任务执行困难",
-  "kind": "分析研究",
-  "hook": "多模态记忆增强机器人操作",
+  "task": "机器人操作中的多模态记忆与自适应",
+  "what": "M$^{2}$AdaptVLA整合视觉与力矩记忆，并通过预测式测试时自适应更新策略，在运行中动态调整动作策略",
+  "claim": "作者认为，仅依赖单一模态记忆会丢失关键线索，真正有效的策略需在视觉与力反馈之间建立动态耦合关系",
+  "prior": "现有方法如DAM-VLA使用固定大小的缓冲区存储视觉或力观测，但无法保留早期关键信息；部分方法直接注入力历史，缺乏对记忆模态的动态控制",
+  "gap": "前人方法因记忆缓冲区有限，导致早期线索丢失；且力历史注入方式固定，无法适应接触状态变化，无法实现动态感知融合",
+  "kind": "新方法",
+  "hook": "多模态记忆+动态门控=更强鲁棒性",
   "how": [
    {
-    "h": "TTT训练",
-    "d": "使用TTT训练将观察历史压缩到快权重中，保留超过窗口范围的线索"
+    "h": "视觉记忆银行",
+    "d": "利用测试时训练（TTT）快权重对历史视觉帧进行压缩编码，每帧特征与快权重读出融合，保留超出窗口的早期视觉线索"
    },
    {
-    "h": "力矩门控",
-    "d": "力矩门控调节近期力矩历史对专家的影响，同时预测未来动作和力矩"
+    "h": "力历史上下文门控",
+    "d": "引入上下文门控机制，调节力历史对动作专家的贡献程度，在联合去噪动作与力预测中动态控制力信息的使用强度"
    },
    {
-    "h": "预测测试时间适应",
-    "d": "通过仅更新最后的去噪步骤来更新策略适配器，提供在线自我监督"
+    "h": "预测式测试时自适应",
+    "d": "以实际测得的力为监督信号，仅通过最终去噪步骤反向传播力预测损失，更新低秩策略适配器，实现在线自监督优化"
    }
   ],
   "proof": [
    {
-    "h": "视觉记忆",
-    "d": "TTT训练的视觉记忆银行结合了当前帧的特征和快权重的读取，保留超过窗口范围的线索"
+    "h": "progress tracking",
+    "d": "在进度追踪任务中，M$^{2}$AdaptVLA成功率达到80%，优于仅使用视觉记忆的基线方法，说明多模态记忆增强了任务理解能力"
    },
    {
-    "h": "预测测试时间适应",
-    "d": "实验表明，预测测试时间适应提高了对接触动态变化的鲁棒性，平均成功率为82.71%"
+    "h": "contact-sensitive tasks",
+    "d": "在接触敏感任务中，带上下文门控的力历史策略成功率达到82.71%，比直接注入或门控交叉注意力方法高出明显幅度，表明动态控制更有效"
+   },
+   {
+    "h": "real-world deployment",
+    "d": "在接触动态变化的部署场景中，预测式自适应策略显著提升鲁棒性，表明其能有效应对运行时环境突变"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent work has incorporated memory into vision-language-action (VLA) models and demonstrated its effectiveness on robotic manipulation tasks in which the next action depends on sensory information gathered over time. Many memory-augmented policies focus on a single sensory history, using either visual memory to retain earlier observations or wrench memory to retain the forces and torques measured during contact. However, a policy that relies on a single memory modality may miss key cues from the other modality, making it difficult to perform tasks that require both.",

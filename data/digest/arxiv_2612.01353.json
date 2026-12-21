@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频压缩",
-  "core": "NOVATE 将视频压缩问题转化为固定帧数预算下的特征-失真最小化问题",
-  "gain": "NOVATE 在 LongVideoBench 上比 FlashVID 提高了 4.5 分，展示了其在长视频中的优势",
+  "task": "视频令牌压缩",
+  "core": "NOVATE将视频令牌压缩建模为在固定令牌预算下最小化特征失真，通过闭环帧级预算分配和失真引导令牌选择实现高效压缩",
+  "gain": "在仅使用10%视觉令牌时，保留了98.1%的原始性能，优于FlashVID的95.8%",
   "kind": "新方法"
  },
  "about": {
@@ -74,35 +74,43 @@
  },
  "aid": "2612.01353",
  "story": {
-  "task": "视频压缩",
-  "what": "NOVATE 将视频压缩问题转化为固定帧数预算下的特征-失真最小化问题",
-  "claim": "作者认为通过优化帧预算和选择失真成本最高的帧，可以有效减少视频中的冗余信息",
-  "prior": "现有方法通常采用固定预算分配冗余帧和冗余帧的冗余度估计",
-  "gap": "现有方法在冗余度估计和帧预算分配上存在不足，导致信息保留不准确",
+  "task": "视频令牌压缩",
+  "what": "NOVATE将视频令牌压缩建模为在固定令牌预算下最小化特征失真，通过闭环帧级预算分配和失真引导令牌选择实现高效压缩",
+  "claim": "作者认为信息保留的关键不在于均匀分配令牌，而在于根据内容变化动态调整预算并基于失真成本选择关键令牌",
+  "prior": "现有方法采用统一帧预算分配，依赖注意力分数或特征相似性估计冗余，无法反映实际内容变化和关键信息丢失",
+  "gap": "前人方法因预算分配僵化和冗余估计不准，导致动态场景下信息丢失严重，关键事件内容被忽略，无法适应视频内容的时序变化",
   "kind": "新方法",
-  "hook": "",
+  "hook": "动态预算胜过均匀分配",
   "how": [
    {
     "h": "初始化预算",
-    "d": "CFBA 根据帧间变化初始化帧预算，并通过历史保留反馈进行调整"
+    "d": "闭环帧级预算分配（CFBA）根据帧间视觉变化初始化各帧的令牌预算，使变化剧烈的帧获得更高预算"
    },
    {
-    "h": "选择帧",
-    "d": "DTS 选择失真成本最高的帧，更新保留历史以指导后续帧的预算分配和帧选择"
+    "h": "选择令牌",
+    "d": "失真引导令牌选择（DTS）依据被丢弃令牌的失真成本，选择保留那些其移除将造成最大信息损失的令牌"
+   },
+   {
+    "h": "反馈更新",
+    "d": "被选中的令牌更新保留的历史，作为后续帧预算分配和令牌选择的反馈信息，形成闭环优化"
    }
   ],
   "proof": [
    {
+    "h": "LLaVA-OneVision-7B",
+    "d": "在仅使用10%视觉令牌时，保留了98.1%的原始性能，优于FlashVID的95.8%，说明动态预算分配更有效保留关键信息"
+   },
+   {
     "h": "LongVideoBench",
-    "d": "NOVATE 在 LongVideoBench 上比 FlashVID 提高了 4.5 分，展示了其在长视频中的优势"
+    "d": "在160帧场景下得分从55.2提升至58.6，比FlashVID提升更多，表明在长视频中动态调整更适应复杂时序变化"
    },
    {
     "h": "MLVU",
-    "d": "NOVATE 在 MLVU 上比 FlashVID 提高了 1.0 分，展示了其在视频中的优势"
+    "d": "在短视频上得分提升0.7，长视频上下降0.8，说明方法在动态事件处理上表现更优，但对静态段落存在资源浪费"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (VideoLLMs) have demonstrated strong capabilities in video understanding, but processing dense visual token sequences incurs substantial computational and memory costs. The key challenge is to preserve essential visual information using few visual tokens, making the choice of which tokens to retain especially important. Training-free token compression methods have emerged as a promising solution to alleviate this burden. However, they often struggle to balance information preservation and token reduction, revealing the following limitations:",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D-LLM解题能力",
-  "core": "利用3D-LLM的点云序列和问题条件，判断是否需要拒绝回答",
-  "gain": "在3D-FRONT数据集上，拒绝率显著提高，标准准确率变化不大",
+  "task": "3D-LLM 是否应拒绝回答",
+  "core": "引入证据头聚合投影点-token序列与问题，判断是否应拒绝回答，从而在不修改主干网络的前提下实现对无解问题的识别",
+  "gain": "在Crops3D上，仅靠问题文本的拒绝率较低，加入点-token后无解准确率显著提升，说明点云信息增强了拒绝能力",
   "kind": "分析研究"
  },
  "about": {
@@ -45,39 +45,43 @@
  "limits": [],
  "aid": "2612.00479",
  "story": {
-  "task": "3D-LLM解题能力",
-  "what": "利用3D-LLM的点云序列和问题条件，判断是否需要拒绝回答",
-  "claim": "作者认为3D-LLM的点云序列和问题条件足以决定是否回答",
-  "prior": "前人通常通过训练3D-LLM识别解题能力，但未明确指出如何判断是否拒绝回答",
-  "gap": "前人方法无法明确判断3D-LLM是否能回答问题，导致在无法解答的问题上可能给出错误答案",
+  "task": "3D-LLM 是否应拒绝回答",
+  "what": "引入证据头聚合投影点-token序列与问题，判断是否应拒绝回答，从而在不修改主干网络的前提下实现对无解问题的识别",
+  "claim": "作者认为，点云中的几何信息比问题文本本身更能反映问题是否可解，问题文本不足以独立触发拒绝行为",
+  "prior": "前人通过训练主干模型直接输出答案或在后处理中判断是否拒绝，依赖问题文本判断无解情况",
+  "gap": "问题文本无法捕捉几何不匹配等关键信息，导致模型在无解场景下仍会随意猜测，缺乏对不可解性的可靠判断",
   "kind": "分析研究",
-  "hook": "3D-LLM的点云序列和问题条件足以决定是否拒绝回答",
+  "hook": "点云信息比问题文本更可靠地判断是否应拒绝",
   "how": [
    {
-    "h": "预处理",
-    "d": "将点云和问题映射到token序列"
+    "h": "冻结主干",
+    "d": "将3D-LLM主干网络冻结，仅使用其对点云和问题的投影点-token序列作为输入"
    },
    {
-    "h": "证据头",
-    "d": "将点云token与问题token组合，评估回答或拒绝"
+    "h": "构建证据头",
+    "d": "设计一个头模块，将点-token序列与问题文本拼接后，通过分类器输出回答或拒绝的得分"
    },
    {
-    "h": "决策",
-    "d": "根据组合结果决定是否拒绝"
+    "h": "决策机制",
+    "d": "若得分低于阈值则输出固定拒绝，否则保留原始解码过程，实现对无解问题的显式拒绝"
    }
   ],
   "proof": [
    {
-    "h": "3D-FRONT",
-    "d": "在3D-FRONT数据集上，拒绝率显著提高，标准准确率变化不大"
+    "h": "Crops3D",
+    "d": "在Crops3D上，仅靠问题文本的拒绝率较低，加入点-token后无解准确率显著提升，说明点云信息增强了拒绝能力"
    },
    {
-    "h": "Crops3D",
-    "d": "在Crops3D数据集上，拒绝率提高，标准准确率变化不大"
+    "h": "3D-FRONT",
+    "d": "在3D-FRONT上，问题文本单独无法覆盖所有无解场景，点-token头有效识别了因几何缺失导致的无解情况"
+   },
+   {
+    "h": "GreenPLM",
+    "d": "训练的GreenPLM在3D-FRONT上未生成缺失答案的拒绝，而该方法能稳定输出此类拒绝，说明点云信息提供了缺失的判断能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Point-cloud language models map a 3D observation and a natural-language query to text. That interface is not trustworthy on unsolvable questions unless the model can also abstain. A crop cloud with no valid multiple-choice option, a room asked about an object that is not there, or a grocery scene paired with a question written for a different aisle should not yield an arbitrary guess. Deploying 3D-LLMs that cannot abstain is not conservative; it is confidently wrong."

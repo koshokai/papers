@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文档问答",
-  "core": "LinearSpec替代了传统块式草案，直接从目标VLM的固定大小状态和注意力层的KV缓存中读取信息",
-  "gain": "在160页图像文档上的文档问答任务中，LinearSpec比DFlash快17.1%，比DSpark快8.6%",
-  "kind": "分析研究"
+  "task": "长上下文推测解码",
+  "core": "LinearSpec 读取目标模型自身的记忆状态，无需构建独立的 KV 缓存或预填充，直接基于目标模型的 GDN 层状态和注意力层缓存进行草案生成",
+  "gain": "在 160 页图像文档的问答任务中，LinearSpec 比 DFlash 快 17.1%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose LinearSpec, a drafter that reads this memory in place instead of building its own."
@@ -70,39 +70,43 @@
  },
  "aid": "2612.02985",
  "story": {
-  "task": "文档问答",
-  "what": "LinearSpec替代了传统块式草案，直接从目标VLM的固定大小状态和注意力层的KV缓存中读取信息",
-  "claim": "作者认为，通过直接利用目标模型的内存，草案可以更有效地处理长输入",
-  "prior": "传统块式草案如DFlash和DSpark在长输入上表现不佳，因为它们需要自己的KV缓存和预填充",
-  "gap": "前人草案在长输入上卡在需要大量的GPU内存和预填充，且随着文档增长，接受率下降",
-  "kind": "分析研究",
-  "hook": "直接利用目标模型的内存，无需额外的草案缓存",
+  "task": "长上下文推测解码",
+  "what": "LinearSpec 读取目标模型自身的记忆状态，无需构建独立的 KV 缓存或预填充，直接基于目标模型的 GDN 层状态和注意力层缓存进行草案生成",
+  "claim": "作者认为长上下文下的推测解码瓶颈在于草案模型的独立记忆开销，而非生成质量或上下文建模能力",
+  "prior": "DFlash 和 DSpark 作为块式草案模型，各自维护独立的 KV 缓存和预填充，导致内存消耗大且随着上下文增长接受率下降",
+  "gap": "前人草案模型因需独立存储 KV 缓存而带来显著内存开销和性能衰减，LinearSpec 利用目标模型已有记忆结构，避免了额外缓存和预填充，缓解了长上下文下的性能退化问题",
+  "kind": "新方法",
+  "hook": "用目标记忆代替独立缓存",
   "how": [
    {
-    "h": "读取",
-    "d": "从目标模型的固定大小状态和注意力层的KV缓存中读取信息"
+    "h": "读取目标记忆",
+    "d": "从目标 VLM 的顶部四层开始，获取三个 GDN 层的状态和最后一个注意力层的 KV 缓存，作为草案生成的初始记忆输入"
    },
    {
-    "h": "估计输入",
-    "d": "通过一个嵌入投影估计输入到这些层"
+    "h": "输入投影",
+    "d": "通过一个入口投影层估计输入到这些层的 token 序列，将外部输入映射到目标模型的内部状态空间"
    },
    {
-    "h": "条件草案",
-    "d": "通过先前的草案条件当前草案"
+    "h": "序列 GDN 头",
+    "d": "使用一个顺序 GDN 头，将前一个草案的输出作为条件输入，逐层生成后续草案，实现跨层的依赖建模"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-4B",
-    "d": "在160页图像文档上的文档问答任务中，LinearSpec比DFlash快17.1%，比DSpark快8.6%"
+    "h": "GovReport",
+    "d": "在 160 页图像文档的问答任务中，LinearSpec 比 DFlash 快 17.1%，比 DSpark 快 8.6%，说明在长文档场景下性能优势显著"
    },
    {
-    "h": "Qwen3.5-2B",
-    "d": "在300长文本提示上的文档问答任务中，LinearSpec比DFlash快9.0%，比DSpark快4.2%"
+    "h": "Video-MME",
+    "d": "在长视频无字幕任务中，增益仅为 2–6%，且 2.4% 的提升不显著，表明在非结构化内容上效果有限"
+   },
+   {
+    "h": "Long-text-300",
+    "d": "在 300 个长文本提示中，LinearSpec 比 DFlash 快 9.0%，在 128K 上优势扩大至 15.7% 和 13.8%，证明其在长上下文下的稳定性与可扩展性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) increasingly read long inputs: documents and subtitled videos fill tens of thousands of tokens, and each new token requires a memory-bound pass over this context. Speculative decoding reduces the number of these passes. A small drafter proposes several tokens, and the target model verifies them in one forward pass and keeps the longest accepted prefix, so the target’s output is unchanged. Block drafters such as DFlash and DSpark propose a whole block in one pass and are among the fastest drafters on short prompts.",

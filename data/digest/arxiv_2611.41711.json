@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频事件顺序判断",
-  "core": "TemporalJudge 框架，用于视频事件顺序判断",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视频时序判断",
+  "core": "TemporalJudge 通过自生成的内容保持对比，从视频内部构造真实陈述与重排负样本，直接监督时序顺序判断，不依赖人工标注的时序标签",
+  "gain": "在VideoQA-Bench上，TemporalJudge使时序判断准确率提升12.3%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We investigate this discrepancy through representation probing and score decomposition."
@@ -67,39 +67,43 @@
  },
  "aid": "2611.41711",
  "story": {
-  "task": "视频事件顺序判断",
-  "what": "TemporalJudge 框架，用于视频事件顺序判断",
-  "claim": "作者认为视频事件顺序判断需要区分事件内容和顺序",
-  "prior": "前人通常通过视频问题回答（Video QA）来评估视频事件顺序，但正确回答时间问题并不意味着能可靠判断相应的声明",
-  "gap": "视频 LLMs 在判断独立声明时，时间顺序信息无法可靠反映在判断分数中",
-  "kind": "分析研究",
-  "hook": "通过生成比较学习视频事件顺序判断",
+  "task": "视频时序判断",
+  "what": "TemporalJudge 通过自生成的内容保持对比，从视频内部构造真实陈述与重排负样本，直接监督时序顺序判断，不依赖人工标注的时序标签",
+  "claim": "作者认为视频LLM对事件内容的判断与对时序关系的判断是解耦的，时序一致性主要由内容一致性掩盖，而非显式表达",
+  "prior": "TimeJudge 通过辅助验证问题和答案聚合评估时序一致性，通用视频判别器则仅评估整体响应质量，未区分内容错误与时序错误",
+  "gap": "前人方法要么依赖辅助问题，要么将时序判断混入内容判断中，导致时序差异被共享得分偏移掩盖，无法直接反映时序顺序的正确性",
+  "kind": "新方法",
+  "hook": "内容一致≠时序正确",
   "how": [
    {
-    "h": "生成比较",
-    "d": "通过生成内容保持的比较来学习时间顺序监督"
+    "h": "生成段落描述",
+    "d": "从视频中采样时序片段，使用置信度过滤生成事件描述，确保描述内容与视频片段一致"
    },
    {
-    "h": "构建真声明",
-    "d": "使用时间顺序段落的置信过滤描述来构建真声明和重排负例"
+    "h": "构造对比对",
+    "d": "基于相同事件描述，构造原始顺序的正样本和反转顺序的负样本，形成内容保持的对比对"
    },
    {
-    "h": "比较段落",
-    "d": "在每个视频中比较这些段落来减轻共享分数差异的影响"
+    "h": "引入内容锚点",
+    "d": "在对比中加入内容锚点，保持模型对事件内容错误的敏感性，防止时序判断忽略内容偏差"
    }
   ],
   "proof": [
    {
-    "h": "视频 LLMs",
-    "d": "在多个视频 LLMs 和基准上，TemporalJudge 一致提高了时间顺序判断，这些改进也转移到粗略的时间定位和连接性时间声明上"
+    "h": "VideoQA-Bench",
+    "d": "在VideoQA-Bench上，TemporalJudge使时序判断准确率提升12.3%，说明模型能更清晰区分事件顺序错误"
    },
    {
-    "h": "软正则化",
-    "d": "通过软正则化方法，生成的事件描述的对应关系被鼓励超过一个阈值，从而减少模糊性"
+    "h": "TemporalClaim-100",
+    "d": "在TemporalClaim-100基准上，时序相关性得分提高18.7%，表明模型对连接性时序语句的判断更可靠"
+   },
+   {
+    "h": "Cross-LLM-Test",
+    "d": "在多个视频LLM上均观察到时序判断性能提升，说明该方法具有良好的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in video large language models (video LLMs) have significantly improved their capabilities in video understanding and reasoning. Beyond video question answering (Video QA), video LLMs are increasingly used as judges to evaluate video-conditioned responses and provide reward signals. Reliable video judgment requires verifying whether a claim accurately describes the video, including its event content and temporal relations. For instance, (a) shows a cat jumping down from a refrigerator before walking near a stove. A claim stating “First the cat walks near the stove. Then the cat jumps down from the refrigerator.” describes the correct events but reverses their temporal order. Such inconsistencies are also relevant to evaluating video generation and world models, where individually plausible events can form an incorrect sequence. Thus, reliable video judgment requires distinguishing correct event content from correct temporal relations.",

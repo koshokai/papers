@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像检索",
-  "core": "FlowCIR将零样本图像检索问题重新定义为参考图像和目标嵌入之间的条件语义传输",
-  "gain": "从55.7提升到56.5，提升1.4%",
+  "task": "零-shot组合图像检索",
+  "core": "FlowCIR将组合图像检索建模为参考与目标嵌入之间的条件语义传输，通过流匹配学习轻量级传输场，将指令表示映射到与参考图像对齐的目标查询嵌入",
+  "gain": "R@5从55.7提升至56.5，提升1.4%，表明在标准基准上对细粒度语义的捕捉能力增强",
   "kind": "新方法"
  },
  "about": {
@@ -82,39 +82,43 @@
  },
  "aid": "2607.02284",
  "story": {
-  "task": "图像检索",
-  "what": "FlowCIR将零样本图像检索问题重新定义为参考图像和目标嵌入之间的条件语义传输",
-  "claim": "作者认为零样本图像检索可以通过条件语义传输来解决",
-  "prior": "前人通常依赖于文本逆向操作将参考图像转换为伪文本标记，然后与指令简单地在文本空间中拼接",
-  "gap": "前人的做法在处理细粒度语义时容易失真和脆弱，特别是对于否定和删除指令",
+  "task": "零-shot组合图像检索",
+  "what": "FlowCIR将组合图像检索建模为参考与目标嵌入之间的条件语义传输，通过流匹配学习轻量级传输场，将指令表示映射到与参考图像对齐的目标查询嵌入",
+  "claim": "作者认为图像语义无法被少数文本令牌完整表达，直接在文本空间进行拼接操作会丢失细粒度视觉信息，真正有效的组合应基于嵌入空间中的条件语义传输",
+  "prior": "前人依赖文本内省将参考图像投影为伪文本令牌，再与指令简单拼接形成查询，在文本空间进行匹配",
+  "gap": "文本令牌压缩导致细粒度语义丢失，且CLIP等视觉语言模型在处理否定和移除类指令时表现脆弱，导致组合结果不准确",
   "kind": "新方法",
-  "hook": "轻量级流匹配实现零样本图像检索",
+  "hook": "在嵌入空间传输，而非文本空间拼接",
   "how": [
    {
-    "h": "初始化",
-    "d": "预提取视觉语言模型嵌入，训练轻量级传输模块"
+    "h": "嵌入提取",
+    "d": "从预训练视觉语言模型中提取参考图像和指令的视觉-语言嵌入，作为后续传输的输入"
    },
    {
-    "h": "学习流",
-    "d": "通过最小化流场来学习条件时间依赖速度场"
+    "h": "流匹配建模",
+    "d": "构建条件流匹配框架，学习一个时间依赖的传输场，将指令表示逐步映射到目标对齐的查询嵌入，传输路径由参考图像条件控制"
    },
    {
-    "h": "推理",
-    "d": "使用多负向引导策略处理否定和删除指令"
+    "h": "负样本引导",
+    "d": "针对包含否定或移除指令的查询，引入多负样本引导策略，将指令向量偏移至其否定语义的反方向，增强对复杂指令的鲁棒性"
    }
   ],
   "proof": [
    {
-    "h": "CIRR R@5",
-    "d": "从55.7提升到56.5，提升1.4%"
+    "h": "CIRR",
+    "d": "R@5从55.7提升至56.5，提升1.4%，表明在标准基准上对细粒度语义的捕捉能力增强"
    },
    {
-    "h": "CIRCO mAP@5",
-    "d": "从10.6提升到13.1，提升23.6%"
+    "h": "CIRCO",
+    "d": "mAP@5从10.6提升至13.1，提升23.6%，说明在复杂指令下检索准确率显著提高"
+   },
+   {
+    "h": "平均R@10",
+    "d": "在ViT-B/32下提升2.2%，在ViT-L/14下提升6.8%，说明方法在不同模型规模下均具备稳定性能优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Composed image retrieval (CIR) offers a practical visual search interface: rather than describing a target image from scratch, a user provides a reference image and a relative instruction, and the system retrieves images that match the intended edit (see Fig. 1(a)). Previous approaches are supervised and rely on human-annotated triplets whose large-scale collection is laborious and time-consuming. In addition, models trained on a particular dataset or domain often generalize poorly beyond their training distribution. These limitations motivate the zero-shot setting, which studies CIR without domain-specific annotations and typically relies on unsupervised objectives or synthetic supervision to learn more transferable representations.",

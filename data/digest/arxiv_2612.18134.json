@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像编辑",
-  "core": "Critique-to-Credit (C2C) 框架，将 VLM 的诊断批评转化为空间缺陷热图，用于强化学习图像编辑",
-  "gain": "C2C 在 FLUX.2-klein-9B 和 Qwen-Image-Edit-2511 上的总体评分从 4.37 提高",
-  "kind": "分析研究"
+  "task": "图像编辑中的空间信用分配",
+  "core": "C2C框架将VLM的文本批评转化为密集的空间缺陷热图，通过注意力机制提取缺陷描述词的激活，过滤噪声后生成精确缺陷区域分布",
+  "gain": "在FLUX.2-klein-9B上整体得分从4.01提升至4.05",
+  "kind": "新方法"
  },
  "about": {
   "en": "Motivated by this insight, we propose Critique-to-Credit (C2C), a framework that grounds VLM textual critiques into dense spatial credit for RL-based image editing."
@@ -63,39 +63,47 @@
  },
  "aid": "2612.18134",
  "story": {
-  "task": "图像编辑",
-  "what": "Critique-to-Credit (C2C) 框架，将 VLM 的诊断批评转化为空间缺陷热图，用于强化学习图像编辑",
-  "claim": "作者认为 VLM 的批评性评估可以提供精细的空间线索，用于图像编辑的强化学习",
-  "prior": "前人通常通过定义预设的编辑和保留区域来分配空间奖励，但这些区域不明确地定位具体缺陷",
-  "gap": "前人方法要么将奖励分配给固定的区域，要么依赖于需要密集注释的专门空间奖励模型，导致复杂且昂贵的训练过程",
-  "kind": "分析研究",
-  "hook": "将 VLM 的批评性评估转化为空间缺陷热图",
+  "task": "图像编辑中的空间信用分配",
+  "what": "C2C框架将VLM的文本批评转化为密集的空间缺陷热图，通过注意力机制提取缺陷描述词的激活，过滤噪声后生成精确缺陷区域分布",
+  "claim": "作者认为图像编辑中的局部缺陷应由文本批评中的空间语义线索直接定位，而非依赖预设区域或人工标注的掩码",
+  "prior": "前人采用固定区域划分分配奖励，或训练专用空间评估模型生成局部评分，但前者无法定位真实缺陷，后者依赖昂贵的密集标注",
+  "gap": "传统方法无法区分实际缺陷与有效编辑区域，导致负反馈均匀分布，抑制了局部细节的正确修改；C2C利用VLM自身注意力机制实现缺陷本地化，避免了人工标注和额外模型训练",
+  "kind": "新方法",
+  "hook": "用VLM批评直接生成缺陷热图",
   "how": [
    {
-    "h": "缺陷标记",
-    "d": "从源图像和编辑图像中提取缺陷描述标记的注意力图，过滤掉噪声激活，聚合成精细的缺陷热图"
+    "h": "提取缺陷注意力",
+    "d": "从源图和编辑图中提取描述缺陷的文本token的注意力图，分别记录其在空间上的激活强度"
    },
    {
-    "h": "信用重分配",
-    "d": "对于表现不佳的样本，使用这些热图将负面信用重新分配到与缺陷相关的区域，同时通过辅助的像素级目标减轻其他区域的过度抑制"
+    "h": "过滤噪声激活",
+    "d": "通过阈值或聚类方法去除低强度或不相关的注意力激活，保留与缺陷相关的显著空间响应"
    },
    {
-    "h": "无监督操作",
-    "d": "C2C 不需要地面真实掩码、区域注释或辅助定位模型"
+    "h": "生成缺陷热图",
+    "d": "将过滤后的注意力图聚合为密集的缺陷热图，突出显示实际缺陷所在区域"
+   },
+   {
+    "h": "重分配负信用",
+    "d": "在低质量样本中，将负信用定向分配至缺陷热图区域，同时通过辅助的补丁级目标防止对正常区域的过度抑制"
    }
   ],
   "proof": [
    {
     "h": "ImgEdit-Bench",
-    "d": "C2C 在 FLUX.2-klein-9B 和 Qwen-Image-Edit-2511 上的总体评分从 4.37 提高到 4.38，表明改进了局部细节"
+    "d": "在FLUX.2-klein-9B上整体得分从4.01提升至4.05，在Qwen-Image-Edit-2511上从4.37提升至4.38，表明编辑质量整体提升"
    },
    {
     "h": "GEdit-Bench-EN",
-    "d": "C2C 在两个基础架构上提高了语义一致性，偏好差距在大多数情况下偏向 C2C，提供了额外的证据"
+    "d": "在两个主干模型上均提升语义一致性，说明C2C能更准确捕捉编辑意图"
+   },
+   {
+    "h": "Gemini-3.1-Pro偏好对比",
+    "d": "多数设置中偏好偏向C2C，表明其在局部细节保留、缺陷去除和编辑完成度方面优于Flow-GRPO"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reinforcement learning (RL) has emerged as a promising paradigm for improving instruction adherence and human preference alignment in image editing. However, optimizing editing models with image-level rewards suffers from coarse spatial credit assignment. Edited results are rarely uniformly successful or flawed; rather, desirable semantic modifications often coexist with incomplete transformations, localized artifacts, or unintended background changes within the same output canvas. For flawed samples, a single scalar advantage distributes negative credit uniformly across the image without distinguishing defect-associated regions from properly edited areas. This indiscriminate penalty can suppress valid editing behaviors alongside actual defects. Resolving these localized failures therefore calls for fine-grained spatial credit assignment that concentrates penalties on defect-associated regions while reducing unnecessary suppression elsewhere.",

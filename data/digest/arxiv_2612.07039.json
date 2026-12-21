@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理可靠性",
-  "core": "CLEG提出了一种证据充分性判别器，用于视觉语言模型的推理决策",
-  "gain": "在SpaceNet-8德国数据集上，CLEG保留了99.13%的清晰样本，将证据不足的提交率从3.95%降至3.95%",
-  "kind": "分析研究"
+  "task": "视觉语言模型证据充分性判断",
+  "core": "CLEG 使用 ClaimZoom 对齐局部视图，并通过 Aperture-Conditioned Witness Statistics 聚合多环可见性、遮挡、几何覆盖和上下文残差线索，建立单向安全门",
+  "gain": "CLEG 保留 99.13% 清晰样本，将证据不足的提交率从 7.74% 降至 3.95%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose CLEG (Claim-Level Evidence Gating), which uses ClaimZoom for aperture-aligned local views and Aperture-Conditioned Witness Statistics (ACWS) to aggregate multi-ring visibility, occlusion, geometric coverage, and context-residual cues, then places a one-way safety gate behind a frozen answerer to retain YES/NO only when evidence suffices and downgrade unsupported guesses to UNKNOWN."
@@ -70,39 +70,47 @@
  ],
  "aid": "2612.07039",
  "story": {
-  "task": "视觉语言模型推理可靠性",
-  "what": "CLEG提出了一种证据充分性判别器，用于视觉语言模型的推理决策",
-  "claim": "作者认为视觉语言模型在高风险场景下必须是决策可靠的，而不仅仅是准确的",
-  "prior": "VLMs通常依赖于预事件图像和先验地图来判断特定区域是否可见",
-  "gap": "VLMs在高风险场景下，如灾害响应中的遥感任务中，经常因局部遮挡而无法获得足够的视觉证据，导致错误决策",
-  "kind": "分析研究",
-  "hook": "视觉语言模型在证据不足时应承认无知而非编造答案",
+  "task": "视觉语言模型证据充分性判断",
+  "what": "CLEG 使用 ClaimZoom 对齐局部视图，并通过 Aperture-Conditioned Witness Statistics 聚合多环可见性、遮挡、几何覆盖和上下文残差线索，建立单向安全门",
+  "claim": "作者认为视觉语言模型在证据不足时应主动承认无知而非强行猜测，真正的瓶颈是将语义推理与证据审计耦合在同一个生成流程中",
+  "prior": "前人采用答案置信度或整图质量过滤，或依赖预事件影像和先验地图进行判断，但无法在局部遮挡下有效识别证据缺失",
+  "gap": "前人方法无法区分局部视觉证据是否充分，模型在遮挡严重时仍强行输出答案，导致危险误判；CLEG 通过解耦推理与证据审计，实现了对证据充分性的显式判断",
+  "kind": "新方法",
+  "hook": "证据不足时主动说 UNKNOWN",
   "how": [
    {
-    "h": "ClaimZoom",
-    "d": "使用ClaimZoom获取局部视图，通过调整视图角度以对齐局部视图"
+    "h": "定位主张",
+    "d": "将空间查询形式化为 (o,r,ell)，其中 o 为地理锚点，r 为验证半径，ell 为灾害谓词，定义证据视窗为以 o 为中心、半径为 r 的圆形区域"
    },
    {
-    "h": "ACWS",
-    "d": "利用Aperture-Conditioned Witness Statistics聚合多环视图的可见性、遮挡、几何覆盖和上下文残差线索"
+    "h": "视窗分析",
+    "d": "使用 ClaimZoom 对齐局部视图，提取视窗内可见区域的几何覆盖、遮挡状态和变化特征，构建多环可见性结构"
    },
    {
-    "h": "安全闸门",
-    "d": "通过一个单向安全闸门，仅在证据充分时保留YES/NO答案，将不充分证据的猜测降级为UNKNOWN"
+    "h": "证据聚合",
+    "d": "通过 Aperture-Conditioned Witness Statistics (ACWS) 聚合多环区域的可见性、遮挡、几何覆盖和上下文残差信息，形成证据充分性评分"
+   },
+   {
+    "h": "安全门控制",
+    "d": "在冻结的 VLM 生成 YES/NO 后，由 CLEG 模块判断证据是否充分，若不足则将答案降级为 UNKNOWN，实现单向安全门机制"
    }
   ],
   "proof": [
    {
     "h": "SpaceNet-8 Germany",
-    "d": "在SpaceNet-8德国数据集上，CLEG保留了99.13%的清晰样本，将证据不足的提交率从3.95%降至3.95%"
+    "d": "CLEG 保留 99.13% 清晰样本，将证据不足的提交率从 7.74% 降至 3.95%，说明有效抑制了无证据支持的猜测"
    },
    {
     "h": "xBD-SoCal",
-    "d": "在xBD-SoCal数据集上，CLEG将回答错误率从7.74%降至4.39%，并提升了平衡准确率（BAcc）至95.75%（95.24%加上CLEG-Student）"
+    "d": "在 80.00% 覆盖率下，答案错误率从 7.74% 降至 4.39%，回答平衡准确率（BAcc）提升至 95.75%，验证了证据充分性判断的有效性"
+   },
+   {
+    "h": "xBD-Dev",
+    "d": "相比 CRC 基线，CLEG-A 在 BAcc 上提升 2.11 点，错误率下降约 38%，说明其在证据审计上优于现有方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) in high-stakes settings must be decision-reliable, not merely accurate: a blind answer can misdirect an entire response. Disaster-response remote sensing exemplifies this need. During floods, wildfires, or earthquakes, dispatchers query co-registered pre-/post-event imagery at specific coordinates, such as “Is any main road within 30 m of this intersection flooded?” or “Has the target building suffered structural damage?”, and each YES/NO governs human review and rescue deployment.",

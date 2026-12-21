@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "场景图生成",
-  "core": "无需任务特定训练的开放词汇场景图生成方法",
-  "gain": "在PSG测试集上，GeoSGG比ASMv2和LLaVA-SpaceSGG提高13.9个百分点",
-  "kind": "分析研究"
+  "task": "开放词汇场景图生成",
+  "core": "GeoSGG将视觉基础模型的分割结果通过几何规则标准化为独立场景节点，并结合图像平面几何关系引导关系推理，最终通过逻辑推导构建出场景图",
+  "gain": "在PredCls任务上R@100达到27.8，优于ASMv2和LLaVA-SpaceSGG",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present an approach for open-vocabulary SGG that needs no task-specific training."
@@ -87,35 +87,43 @@
  },
  "aid": "2612.07312",
  "story": {
-  "task": "场景图生成",
-  "what": "无需任务特定训练的开放词汇场景图生成方法",
-  "claim": "作者认为无需任务特定训练的场景图生成方法可以超越现有的训练方法",
-  "prior": "传统方法依赖于固定词汇和标注集进行训练，而现代方法则依赖于标注的场景图进行微调或强化学习",
-  "gap": "现有方法依赖于标注的场景图进行训练，无法在新的领域或标注惯例发生变化时进行适应",
-  "kind": "分析研究",
-  "hook": "无需训练的开放词汇场景图生成",
+  "task": "开放词汇场景图生成",
+  "what": "GeoSGG将视觉基础模型的分割结果通过几何规则标准化为独立场景节点，并结合图像平面几何关系引导关系推理，最终通过逻辑推导构建出场景图",
+  "claim": "作者认为空间几何约束比依赖标注数据的语义推理更能保障关系的准确性和可泛化性",
+  "prior": "前人使用MLLMs进行监督微调或强化学习，依赖标注的场景图数据训练，导致方法难以迁移至新领域",
+  "gap": "现有训练-free方法缺乏对空间几何关系的显式建模，导致关系推理不准确，无法有效泛化到新词汇和新场景",
+  "kind": "新方法",
+  "hook": "几何关系比标注更可靠",
   "how": [
    {
-    "h": "节点阶段",
-    "d": "将图像转换为节点，固定区域"
+    "h": "节点标准化",
+    "d": "将MLLM识别的可见物体与背景类别，通过视觉基础模型分割并利用stuff区域合并与尺寸排序，生成互不重叠的场景节点"
    },
    {
-    "h": "关系阶段",
-    "d": "使用MLLM确定节点之间的关系"
+    "h": "几何引导关系提示",
+    "d": "基于像素级接触和尺寸相对间隙，从图像平面中提取候选关系对，作为MLLM推理的输入提示，增强空间一致性"
    },
    {
-    "h": "图阶段",
-    "d": "检查答案，完成声明的对称性并排名关系"
+    "h": "确定性图构建",
+    "d": "每对节点保留一个方向的谓词，通过答案集编程实现对称关系的闭包，确保图结构的逻辑完整性"
    }
   ],
   "proof": [
    {
-    "h": "PredCls",
-    "d": "在PSG测试集上，GeoSGG比ASMv2和LLaVA-SpaceSGG提高13.9个百分点"
+    "h": "PSG",
+    "d": "在PredCls任务上R@100达到27.8，优于ASMv2和LLaVA-SpaceSGG，说明几何引导显著提升关系预测准确率"
+   },
+   {
+    "h": "PSG",
+    "d": "在SGDet任务上mR@100达到26.0，超越NeuroSGG等方法，证明其在开放词汇下具备更强的泛化能力"
+   },
+   {
+    "h": "VG150",
+    "d": "在SGDet任务上表现优于近期微调方法，表明无需训练即可达到甚至超越有监督方法的性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A scene graph describes an image as a set of objects and their relations, such as person riding bicycle (Fig. 1). Each node is tied to the pixels that show the object, and each directed edge carries a predicate. This structure supports visual question answering, image captioning and embodied navigation, because these tasks need to know who interacts with whom and in what way.",

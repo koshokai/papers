@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "服务模型适应",
-  "core": "新的服务模型适应方法AReS，通过一次初始化和后续的白盒重编程来减少API调用",
-  "gain": "在GPT-4o上，AReS比零初始化方法提高27.8%",
+  "task": "服务模型本地重编程",
+  "core": "AReS 通过一次交互对本地编码器进行预训练，使其对后续白盒重编程敏感，之后所有适应和推理均在本地完成，无需再调用API",
+  "gain": "在GPT-4o上AReS比零样本基线提升27.8%，而ZOO方法几乎无改善，说明输入扰动不敏感问题被有效缓解",
   "kind": "新方法"
  },
  "about": {
@@ -50,39 +50,39 @@
  ],
  "aid": "2604.01474",
  "story": {
-  "task": "服务模型适应",
-  "what": "新的服务模型适应方法AReS，通过一次初始化和后续的白盒重编程来减少API调用",
-  "claim": "作者认为AReS提供了一种高效且实用的解决方案来适应现代封闭盒模型",
-  "prior": "传统方法依赖于零阶优化（ZOO）进行重编程，且可能涉及大量的API调用和计算成本",
-  "gap": "现代服务模型可能对ZOO依赖的输入扰动不敏感，导致性能提升有限",
+  "task": "服务模型本地重编程",
+  "what": "AReS 通过一次交互对本地编码器进行预训练，使其对后续白盒重编程敏感，之后所有适应和推理均在本地完成，无需再调用API",
+  "claim": "作者认为，现代服务模型对输入扰动不敏感，直接依赖零阶优化的闭包重编程方法难以获得性能提升，而通过一次预训练建立本地代理可有效缓解这一问题",
+  "prior": "前人采用零阶优化（ZOO）方法，如BAR和BlackVIP，在仅能访问输入输出的闭包设置下进行视觉重编程，依赖多次API调用进行优化",
+  "gap": "传统ZOO方法因模型对输入扰动不敏感而优化缓慢且不稳定，且API调用成本极高，尤其在现代API（如GPT-4o）中表现不佳，无法实现有效性能提升",
   "kind": "新方法",
-  "hook": "一次初始化，后续白盒重编程，消除API调用",
+  "hook": "一次调用，永久本地化",
   "how": [
    {
-    "h": "初始化",
-    "d": "单次与服务模型交互，训练轻量层"
+    "h": "预训练阶段",
+    "d": "对目标域数据集中的每张图像x_i调用服务模型获取预测概率p_S(x_i)，仅使用一次API交互，训练一个轻量级线性层在本地编码器F_L之上，使其对后续输入敏感"
    },
    {
-    "h": "重编程",
-    "d": "直接在本地模型上进行白盒重编程"
-   },
-   {
-    "h": "推理",
-    "d": "仅使用本地代理，无需进一步API调用"
+    "h": "白盒重编程阶段",
+    "d": "在本地编码器基础上，直接对本地模型进行梯度优化，利用可访问的模型参数进行高效、稳定的参数更新，完成任务适配"
    }
   ],
   "proof": [
    {
     "h": "GPT-4o",
-    "d": "在GPT-4o上，AReS比零初始化方法提高27.8%"
+    "d": "在GPT-4o上AReS比零样本基线提升27.8%，而ZOO方法几乎无改善，说明输入扰动不敏感问题被有效缓解"
    },
    {
-    "h": "VLMs",
-    "d": "在10个多样本数据集上，AReS比现有方法提高2.5%"
+    "h": "十类数据集",
+    "d": "在十类不同数据集上，AReS平均准确率65.4%，优于BAR（61.4%）和BlackVIP（62.9%），且API调用减少超过99.99%"
+   },
+   {
+    "h": "推理阶段",
+    "d": "推理阶段仅需约0.12M API调用，AReS仅用1/6用于预训练，其余完全无需API调用，仍比零样本基线平均提升8.2%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In recent years, Model-as-a-Service (MaaS) has emerged as a dominant paradigm for deploying and accessing state-of-the-art (SOTA) machine learning models. Companies and research institutions often release their large pre-trained models (which we refer to as service models in this work) as inference APIs, allowing users to query these powerful models without direct access to model parameters or architecture details. This closed-box nature creates a significant challenge for transfer learning. Unlike some approaches that may assume access to intermediate features or token embeddings (see Table 1 for a detailed comparison), this work focuses on the most restrictive closed-box setting, where only raw input-prediction access to the service model is available. In this challenging scenario, adapting models to downstream tasks, which typically requires gradient information, becomes particularly difficult. Model Reprogramming (MR), known as Visual Reprogramming (VR) or Visual Prompting (VP) in vision domains, has been developed as one solution, enabling adaptation of MaaS models through input-level modifications optimized using zeroth-order optimization (ZOO) based solely on model outputs.",

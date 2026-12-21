@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "Cambrian-P 引入了相机姿态监督，使视频理解模型能够连接帧中的共享空间",
-  "gain": "在VSI-Bench上达到最先进的空间视频问答性能，比基线提高4.5-6.5%",
-  "kind": "分析研究"
+  "task": "视频姿态感知理解",
+  "core": "Cambrian-P 在每个视频帧特征中加入可学习的相机姿态标记，并通过轻量级投影头回归姿态参数，将孤立的2D图像帧连接到共享的空间坐标系中",
+  "gain": "在VSI-Bench上提升4.5–6.5%的准确率，表明姿态信息显著增强空间推理能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "Camera pose matters."
@@ -61,35 +61,43 @@
  },
  "aid": "2605.22819",
  "story": {
-  "task": "视频理解",
-  "what": "Cambrian-P 引入了相机姿态监督，使视频理解模型能够连接帧中的共享空间",
-  "claim": "作者认为姿态信号对视频理解至关重要",
-  "prior": "传统视频理解模型将帧视为孤立的二维快照，而人类感知的是持久的场景",
-  "gap": "传统方法缺乏相机姿态信号，导致视频理解模型难以处理空间推理和视频问答任务",
-  "kind": "分析研究",
-  "hook": "姿态信号使视频理解模型能够处理空间推理和视频问答",
+  "task": "视频姿态感知理解",
+  "what": "Cambrian-P 在每个视频帧特征中加入可学习的相机姿态标记，并通过轻量级投影头回归姿态参数，将孤立的2D图像帧连接到共享的空间坐标系中",
+  "claim": "作者认为相机姿态是连接视频帧空间关系的底层信号，而非可有可无的辅助信息",
+  "prior": "前人将视频帧视为独立的2D快照，使用标准多模态大语言模型（MLLMs）进行理解，忽略帧间空间一致性",
+  "gap": "前人方法因缺乏姿态监督导致帧间空间关系断裂，无法建立共享坐标系；而直接回归姿态会因采样策略不当导致模型记忆而非理解",
+  "kind": "新方法",
+  "hook": "姿态才是视频理解的根基",
   "how": [
    {
-    "h": "帧特征",
-    "d": "在每个帧的视觉特征中添加一个相机姿态标记，标记由一个学习的查询实例化"
+    "h": "添加姿态标记",
+    "d": "在每个视频帧的视觉特征后附加一个可学习的相机姿态标记，该标记由两个可学习查询之一实例化"
    },
    {
-    "h": "姿态预测",
-    "d": "轻量级投影器和头预测来自LLM隐藏状态的姿态参数"
+    "h": "姿态回归头",
+    "d": "设计轻量级投影模块和回归头，从LLM隐藏状态中预测相机位姿参数（位置和方向）"
+   },
+   {
+    "h": "优化采样策略",
+    "d": "采用针对性的帧采样方案，避免均匀时间采样带来的姿态记忆偏差，防止数据增强干扰语义理解"
    }
   ],
   "proof": [
    {
     "h": "VSI-Bench",
-    "d": "在VSI-Bench上达到最先进的空间视频问答性能，比基线提高4.5-6.5%"
+    "d": "在VSI-Bench上提升4.5–6.5%的准确率，表明姿态信息显著增强空间推理能力"
    },
    {
     "h": "VSTI-Bench",
-    "d": "在VSTI-Bench上达到竞争力的流视频姿态估计性能，比最先进的方法"
+    "d": "在VSTI-Bench上实现跨场景泛化，验证了姿态监督对通用视频问答的适用性"
+   },
+   {
+    "h": "ScanNet",
+    "d": "在ScanNet上达到当前最优的实时姿态估计性能，说明模型具备强姿态建模能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video is the projection of a dynamic 3D scene from a coherent sequence of viewpoints. Each viewpoint is defined by the observer’s pose, i.e., its 3D position ( R3) and orientation ( SO(3)), specifying how the camera is embedded in the physical world Hartley and Zisserman (2003); Ma et al. (2005). Pose provides the link between pixels and geometry, serving as a global anchor that relates distinct views to a shared coordinate frame Hartley and Zisserman (2003); Schonberger and Frahm (2016). With pose, a video is no longer a collection of ambiguous image projections, but a coherent 3D scene Schonberger and Frahm (2016); Szeliski (2022).",

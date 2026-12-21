@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "肿瘤跟踪和响应评估",
-  "core": "LesionAgent 无需训练即可完成从 CT 扫描到响应评估的整个过程",
-  "gain": "在 HCUCH 数据集上，LesionAgent 的检测 F1 值比自动基线高出 16 点，且测量误差仅为自动方法的一半",
-  "kind": "分析研究"
+  "task": "肿瘤随访评估",
+  "core": "LesionAgent 无需任务特定训练，直接读取CT扫描，完成从病灶检测到治疗响应的全流程判断，利用冻结的3D模型作为工具，在3D坐标视图中操作并维护病灶注册表",
+  "gain": "检测F1比基于相同3D模型的流水线高16点，测量误差低于其一半，证明其在感知与跟踪一致性上显著优于现有方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce LesionAgent, an LLM agent that performs this read end to end without task-specific training."
@@ -66,39 +66,47 @@
  ],
  "aid": "2611.27876",
  "story": {
-  "task": "肿瘤跟踪和响应评估",
-  "what": "LesionAgent 无需训练即可完成从 CT 扫描到响应评估的整个过程",
-  "claim": "作者认为 LesionAgent 无需训练即可完成复杂的临床读片任务",
-  "prior": "前人通常通过手动读片完成肿瘤跟踪和响应评估，包括识别、分割、匹配和决策",
-  "gap": "手动读片过程耗时且易出错，且不同读者的判断存在差异",
-  "kind": "分析研究",
-  "hook": "无需训练的 LLM 能完成复杂的临床读片任务",
+  "task": "肿瘤随访评估",
+  "what": "LesionAgent 无需任务特定训练，直接读取CT扫描，完成从病灶检测到治疗响应的全流程判断，利用冻结的3D模型作为工具，在3D坐标视图中操作并维护病灶注册表",
+  "claim": "作者认为，肿瘤随访评估的核心瓶颈并非感知，而是决策过程中的多步骤组合与一致性判断，这些应由具备推理能力的代理完成而非依赖单一模型训练",
+  "prior": "前人使用3D基础模型分别完成病灶检测、分割、配准和跟踪，但需人工链式组合，依赖固定规则判断进展，无法统一决策流程",
+  "gap": "前人方法因缺乏端到端决策机制，导致病灶识别不一致、进展误判频繁，且无法在不同扫描间保持病灶连续性判断，LesionAgent通过代理推理解决了这一组合与验证问题",
+  "kind": "新方法",
+  "hook": "代理推理胜过模型训练",
   "how": [
    {
-    "h": "定义任务",
-    "d": "定义了从 CT 扫描到响应评估的整个任务流程"
+    "h": "感知阶段",
+    "d": "调用冻结的3D基础模型对每帧CT进行病灶检测与分割，输出坐标标注的3D视图，作为后续决策的输入"
    },
    {
-    "h": "使用工具",
-    "d": "使用 3D 基础模型感知肿瘤，使用 LLM 作为工具"
+    "h": "注册与跟踪",
+    "d": "在3D空间中通过坐标标注的视图进行跨时间点配准，将同一病灶在不同时间点的发现关联起来，构建持续的病灶注册表"
    },
    {
-    "h": "自我验证",
-    "d": "通过自我验证确保模型输出的准确性"
+    "h": "决策验证",
+    "d": "对每个模型输出进行自验证，确保病灶匹配和新发现判断符合临床指南逻辑，防止误判和错误归因"
    },
    {
-    "h": "选择靶病变",
-    "d": "选择每个随访的靶病变"
+    "h": "目标选择",
+    "d": "依据RECIST 1.1规则，从所有病灶中选择最多五个目标病灶，用于后续测量与响应评估，确保决策可复现"
    }
   ],
   "proof": [
    {
     "h": "HCUCH",
-    "d": "在 HCUCH 数据集上，LesionAgent 的检测 F1 值比自动基线高出 16 点，且测量误差仅为自动方法的一半"
+    "d": "检测F1比基于相同3D模型的流水线高16点，测量误差低于其一半，证明其在感知与跟踪一致性上显著优于现有方法"
+   },
+   {
+    "h": "TumorMap",
+    "d": "在三次重复读取中，最弱的TumorMap读取仍优于所有自动方法，在检测、跟踪和响应评估上均表现更优，说明其稳定性强"
+   },
+   {
+    "h": "DeepLesion",
+    "d": "未训练于DeepLesion的LesionAgent在病灶召回率上达到89.0%，高于所有基于DeepLesion训练的追踪器（87.4%），说明其泛化能力更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Patients with cancer are scanned every few months, and at every scan a radiologist decides whether the disease responds, is stable or progresses. This decision determines whether the treatment is continued, modified or changed. Under the clinical guideline RECIST 1.1, this read means a) finding all lesions in a 3D volume, b) selecting up to five target lesions and measuring them, c) matching each lesion across scans with different fields of view, contrast and anatomy, d) deciding whether a new finding is a new lesion, and e) applying the guideline’s rules. The read is manual and slow, and it varies between readers: two radiologists choose the same target lesions in only 41% of patients and often disagree on the response. Small lesions are easily missed, even by radiologists, whose sensitivity for lung nodules ranges from 51 to 83%.",

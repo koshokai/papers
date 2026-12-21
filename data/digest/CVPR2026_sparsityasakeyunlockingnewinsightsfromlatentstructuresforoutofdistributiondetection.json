@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "出界检测",
-  "core": "使用稀疏自动编码器分解ViT [CLS] token，揭示内在结构",
-  "gain": "我们的方法在所有比较方法中平均AUROC最高，达到0.93",
+  "task": "out-of-distribution ",
+  "core": "Top-k SAE将ViT的[CLS]token稀疏分解为结构化潜在空间，将纠缠的密集特征转化为可解释的类特定激活模式",
+  "gain": "平均FPR95为40.96%，优于所有对比方法，表明在安全敏感场景下具有更强鲁棒性",
   "kind": "分析研究"
  },
  "about": {
@@ -91,39 +91,47 @@
  },
  "aid": "2604.26409",
  "story": {
-  "task": "出界检测",
-  "what": "使用稀疏自动编码器分解ViT [CLS] token，揭示内在结构",
-  "claim": "作者认为稀疏特征揭示内在结构，增强OOD检测能力",
-  "prior": "传统方法依赖于特征的全局统计，忽视内部结构",
-  "gap": "ID数据内在结构稳定，OOD数据破坏结构",
+  "task": "out-of-distribution ",
+  "what": "Top-k SAE将ViT的[CLS]token稀疏分解为结构化潜在空间，将纠缠的密集特征转化为可解释的类特定激活模式",
+  "claim": "作者认为深度模型中特征的纠缠本质是导致OOD检测失效的关键，真正的判别依据在于内部结构的稳定性而非整体距离",
+  "prior": "前人使用MSP、ODIN、Mahalanobis距离或KNN等方法，依赖整体特征向量的统计量，忽略内部语义结构的差异",
+  "gap": "现有方法将特征视为整体实体，无法区分虚假几何邻近与真实语义相似，因未解耦内部语义导致对OOD样本的误判",
   "kind": "分析研究",
-  "hook": "稀疏编码揭示内在结构，增强OOD检测",
+  "hook": "结构稳定才是关键",
   "how": [
    {
-    "h": "训练",
-    "d": "训练在ID数据上的Top-k SAE，将密集特征分解为稀疏潜在空间"
+    "h": "提取[CLS]特征",
+    "d": "从ViT模型中提取训练集上的[CLS]分类token，作为稀疏解码的输入特征"
    },
    {
-    "h": "解构",
-    "d": "通过稀疏编码，潜在空间中显现出语义结构"
+    "h": "训练Top-k SAE",
+    "d": "在ImageNet-1k训练集上训练Top-k Sparse Autoencoder，对[CLS]特征进行稀疏重建，强制模型只保留最显著的激活成分"
    },
    {
-    "h": "评分",
-    "d": "基于核心能量谱的结构差异评分，衡量与理想激活谱的偏差"
+    "h": "构建CAPs",
+    "d": "通过分析重建结果，提取每类数据在稀疏空间中的稳定激活模式，形成类激活轮廓（CAPs）作为ID数据的结构参考"
+   },
+   {
+    "h": "计算结构偏离",
+    "d": "对OOD样本的[CLS]特征进行相同解码，计算其核心能量分布与CAPs的结构差异，作为OOD得分依据"
    }
   ],
   "proof": [
    {
-    "h": "AUROC",
-    "d": "我们的方法在所有比较方法中平均AUROC最高，达到0.93"
+    "h": "FID-1k",
+    "d": "平均FPR95为40.96%，优于所有对比方法，表明在安全敏感场景下具有更强鲁棒性"
    },
    {
-    "h": "FPR95",
-    "d": "我们的方法平均FPR95最低，为40.96%，显著优于其他方法"
+    "h": "SSB-Hard",
+    "d": "FPR95显著低于基线方法，说明在复杂OOD样本上能有效识别结构破坏"
+   },
+   {
+    "h": "Textures",
+    "d": "在纹理类OOD数据上表现突出，验证了CAPs对语义结构变化的敏感性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "The Vision Transformer (ViT) has achieved remarkable success across a wide range of computer vision tasks. This success, however, largely depends on the assumption that inference data is drawn from the same distribution as the training set, referred to as in-distribution (ID) data. In real-world scenarios such as autonomous driving or medical diagnosis, this assumption is frequently violated. Models inevitably encounter out-of-distribution (OOD) inputs that fall outside their training domain. Detecting such OOD samples is therefore essential for developing trustworthy AI systems.",

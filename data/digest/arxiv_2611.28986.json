@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "零样本OOD检测",
-  "core": "CLASP框架通过联合视觉编码层和提示响应，实现零样本OOD检测",
-  "gain": "在MIDOG近OOD上，CLASP AUROC达到87.54%，优于基于置信度的方法",
-  "kind": "分析研究"
+  "core": "CLASP联合建模层-提示响应与视觉特征，通过高斯条件互信息选择视觉编码层，并结合PCA压缩的视觉嵌入，拟合单个收缩正则化高斯分布，计算平方马氏距离作为OOD得分",
+  "gain": "在UniMedCLIP上达到87.54% AUROC，显著优于基于置信度的基线方法，说明层-提示交互对OOD判别至关重要",
+  "kind": "新方法"
  },
  "about": {
   "en": "We investigate these limitations and show that low in-distribution (ID) confidence entropy does not necessarily translate into improved OOD discrimination."
@@ -96,38 +96,46 @@
  "aid": "2611.28986",
  "story": {
   "task": "零样本OOD检测",
-  "what": "CLASP框架通过联合视觉编码层和提示响应，实现零样本OOD检测",
-  "claim": "作者认为CLASP通过互补层选择和特征提取，显著提升零样本OOD检测性能",
-  "prior": "现有方法依赖于最终层的置信度或熵",
-  "gap": "低ID置信度熵不能可靠预测OOD区分",
-  "kind": "分析研究",
-  "hook": "零样本下，仅凭ID数据，CLASP显著提升OOD检测",
+  "what": "CLASP联合建模层-提示响应与视觉特征，通过高斯条件互信息选择视觉编码层，并结合PCA压缩的视觉嵌入，拟合单个收缩正则化高斯分布，计算平方马氏距离作为OOD得分",
+  "claim": "作者认为低ID置信度熵无法可靠预测OOD判别，真正关键的是层与提示之间的互补响应及其跨特征依赖关系",
+  "prior": "现有方法依赖最终层置信度或熵引导的层选择，如MCM通过最大softmax相似度估计置信度，仅利用最终层表示",
+  "gap": "前人方法忽视了层与提示响应的互补性，且层选择依赖固定预算，缺乏对分布变化的鲁棒性，导致在不同分布偏移下性能不稳定",
+  "kind": "新方法",
+  "hook": "层-提示互补胜过置信度熵",
   "how": [
    {
-    "h": "层熵计算",
-    "d": "使用Gaussian条件互信息计算层熵"
+    "h": "层响应建模",
+    "d": "使用高斯条件互信息（Gaussian CMI）对视觉编码层进行排名，衡量层响应与提示之间的信息关联，而非依赖置信度熵"
    },
    {
-    "h": "层选择",
-    "d": "通过带锚定的谱选确定紧凑的视觉编码层子集"
+    "h": "锚定谱选择",
+    "d": "通过锚定谱选择自动确定一个紧凑的视觉编码层子集，仅使用无标签ID数据，不预设层数量，实现动态层集构建"
    },
    {
-    "h": "特征融合",
-    "d": "将选择的层-提示响应与PCA压缩的视觉嵌入融合"
+    "h": "层-提示配对建模",
+    "d": "保留被选层与提示的完整响应结构，而非简化为标量置信度，将其与PCA压缩的视觉嵌入联合建模"
+   },
+   {
+    "h": "统一高斯拟合",
+    "d": "在仅含无标签ID数据上拟合单个收缩正则化高斯分布，用于计算输入样本的平方马氏距离作为OOD得分"
    }
   ],
   "proof": [
    {
-    "h": "UniMedCLIP",
-    "d": "在MIDOG近OOD上，CLASP AUROC达到87.54%，优于基于置信度的方法"
+    "h": "MIDOG",
+    "d": "在UniMedCLIP上达到87.54% AUROC，显著优于基于置信度的基线方法，说明层-提示交互对OOD判别至关重要"
    },
    {
     "h": "Chest L5",
-    "d": "在Chest L5语义OOD上，CLASP与最大和平均聚合方法相比，AUROC提高1.79个百分点"
+    "d": "在语义OOD场景下，完整保留层-提示响应的模型表现优于逐层最大值和均值聚合，说明跨层响应互补性不可忽视"
+   },
+   {
+    "h": "MIDOG",
+    "d": "与视觉-only马氏距离方法相比，CLASP在UniMedCLIP上表现更优，但在BioMedCLIP上略逊，表明方法对语义偏移敏感"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Deep learning has demonstrated considerable potential in medical image analysis, including disease classification, segmentation, and computer-aided diagnosis. However, its reliability remains challenged by distribution shifts arising from variations in imaging devices, acquisition protocols, and patient populations. Such shifts can lead to unreliable predictions, even when models exhibit high confidence. Out-of-distribution (OOD) detection seeks to identify inputs that deviate from the in-distribution (ID) population before their predictions are used for clinical decision-making. Vision-language models (VLMs), particularly medical adaptations such as BioMedCLIP and UniMed-CLIP, offer a promising direction by enabling zero-shot OOD detection through image–text alignment without requiring additional task-specific classifier training.",

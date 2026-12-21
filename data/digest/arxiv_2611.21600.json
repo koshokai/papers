@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像描述",
-  "core": "机制来解释VLM如何决定描述图像中的下一个部分",
-  "gain": "",
+  "task": "VLM图像描述顺序规划",
+  "core": "论文揭示了VLM在描述图像时如何决定下一个观察区域，通过绑定、传递和注视头的协同机制实现顺序规划",
+  "gain": "从2B到32B模型中均检测到绑定、传递和注视头，表明该机制是模型架构的通用组成部分",
   "kind": "分析研究"
  },
  "about": {
@@ -48,39 +48,47 @@
  },
  "aid": "2611.21600",
  "story": {
-  "task": "图像描述",
-  "what": "机制来解释VLM如何决定描述图像中的下一个部分",
-  "claim": "作者认为VLM通过一个结构化的计划来描述图像，该计划在每个答案后重新计算，以决定下一个要描述的图像区域",
-  "prior": "前人通过绑定机制解释了语言模型如何找到图像中的匹配项",
-  "gap": "前人未能解释VLM如何处理多个答案对应多个图像区域的任务，需要跟踪已经描述的区域",
+  "task": "VLM图像描述顺序规划",
+  "what": "论文揭示了VLM在描述图像时如何决定下一个观察区域，通过绑定、传递和注视头的协同机制实现顺序规划",
+  "claim": "作者认为图像描述的顺序并非随机，而是由模型内部的指针传递机制动态规划，且该机制在不同输入格式和语言中保持一致",
+  "prior": "前人通过绑定头匹配文本与图像区域，发现模型能定位特定区域；但未解决如何在多步描述中跟踪已描述区域的问题",
+  "gap": "前人方法无法解释模型如何在多步描述中避免重复并保持顺序，因为自回归模型无法在每步更新状态以记录已描述区域",
   "kind": "分析研究",
-  "hook": "揭示了VLM如何通过结构化计划来描述图像",
+  "hook": "顺序来自指针传递，非随机选择",
   "how": [
    {
-    "h": "绑定",
-    "d": "匹配文本与图像，生成指向匹配图像区域的指针"
+    "h": "绑定阶段",
+    "d": "绑定头将用户请求的文本（如‘star’）与图像中的区域匹配，生成指向匹配区域的指针"
    },
    {
-    "h": "传递",
-    "d": "将指针传递到当前答案，由注视头执行并检索视觉内容"
+    "h": "传递阶段",
+    "d": "同一绑定头将匹配到的指针传递至当前生成的token位置，形成一个进度信号，即模型已描述的区域边界"
    },
    {
-    "h": "注视",
-    "d": "执行指针，检索图像中的形状"
+    "h": "选择阶段",
+    "d": "选择头在进度信号之后寻找最近未被描述的区域，若无则停止生成，从而决定下一次观察的目标"
+   },
+   {
+    "h": "注视阶段",
+    "d": "注视头执行选定区域的指针，读取该区域的视觉内容，经语言头和MLP转换为对应文本输出"
    }
   ],
   "proof": [
    {
-    "h": "RTPK",
-    "d": "实验结果表明，模型能够正确地描述图像中的形状和字母，验证了绑定和注视机制的有效性"
+    "h": "合成视觉检索任务",
+    "d": "在合成图像任务中，模型每次生成答案后重新计算指针，正确选择未描述区域，且避免重复，验证了机制的因果有效性"
    },
    {
-    "h": "Qwen3-VL-8B-Instruct",
-    "d": "实验结果显示，模型能够正确地描述图像中的形状和字母，验证了绑定和注视机制的有效性"
+    "h": "多输入格式测试",
+    "d": "在自然照片和合成图像上均观察到相同机制，说明其泛化能力，不依赖特定输入类型"
+   },
+   {
+    "h": "多模型规模验证",
+    "d": "从2B到32B模型中均检测到绑定、传递和注视头，表明该机制是模型架构的通用组成部分"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "How does a vision-language model decide which part of an image to describe next? Unlike pure language models, VLMs take two modalities of input, with an inherent mismatch between them. Nothing in a two-dimensional image imposes a one-dimensional order on its contents. Somewhere inside the model, a plan must turn the image into a sequence of words. When a VLM describes an image, it names several objects one after another and rarely names any of them twice, so this plan must both choose what comes next and keep track of what has been said. In this work, we characterize the mechanism inside a VLM that makes this plan, in a controlled task where each step can be tested causally.",

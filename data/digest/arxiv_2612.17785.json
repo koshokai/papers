@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文档信息提取",
-  "core": "READ通过双重阶段缓解了视觉证据驱动的模型记忆问题",
-  "gain": "在4B基础架构上，READ提高了准确性和减少了记忆，准确率从0.659提高到0.802",
-  "kind": "分析研究"
+  "task": "文档关键信息提取",
+  "core": "READ结合缩放监督微调适配器与保留文档格式的反事实图像，削弱模板-值关联，促使模型基于当前视觉证据生成输出",
+  "gain": "未见模板宏准确率提升至0.802，记忆化降至1.28%，优于LoRA SFT的0.576准确率和8.90%记忆化",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Routed Evidence-grounded ADaptation (READ), an evidence-grounding framework with two complementary stages."
@@ -71,35 +71,39 @@
  },
  "aid": "2612.17785",
  "story": {
-  "task": "文档信息提取",
-  "what": "READ通过双重阶段缓解了视觉证据驱动的模型记忆问题",
-  "claim": "作者认为记忆问题源于模型对训练数据中固定模板和固定值的过度依赖",
-  "prior": "传统方法使用低秩适应（LoRA）和监督微调（SFT）来增强模型性能",
-  "gap": "模型在弱视觉证据下会依赖训练数据中的固定模板和固定值，而不是当前的视觉证据",
-  "kind": "分析研究",
-  "hook": "通过双重证据支持的适应缓解记忆问题",
+  "task": "文档关键信息提取",
+  "what": "READ结合缩放监督微调适配器与保留文档格式的反事实图像，削弱模板-值关联，促使模型基于当前视觉证据生成输出",
+  "claim": "作者认为记忆化是证据定位的失败，而非知识删除问题，真正的瓶颈在于模型对训练数据中稳定模板与固定值的关联依赖",
+  "prior": "前人使用低秩适应（LoRA）结合监督微调（SFT）进行微调，但未有效削弱模板与训练值之间的关联，导致模型在弱视觉证据下依赖记忆输出",
+  "gap": "传统方法仅通过参数修改抑制记忆化，无法真正打破训练数据中模板与值的关联，且可能误删有用知识；READ将记忆化视为证据定位失败，提出基于反事实和风险路由的解决方案",
+  "kind": "新方法",
+  "hook": "记忆化是证据缺失，不是知识丢失",
   "how": [
    {
-    "h": "适应",
-    "d": "结合缩放的监督微调（SFT）适配器和保留文档图像格式的反事实图像，改变选定字段值及其对应的标签"
+    "h": "反事实适应",
+    "d": "在微调阶段引入保留文档格式但改变特定字段值和标签的反事实图像，通过扰动训练数据中的字段值，破坏模板与固定值之间的强关联"
    },
    {
-    "h": "推理",
-    "d": "学习风险路由器选择性地从图像中获取额外证据，使用来自多样证据来源的共识来接受、纠正或不预测"
+    "h": "风险路由推理",
+    "d": "在推理阶段，通过学习的风险路由模块选择性地从多个视觉证据源获取补充信息，依据多源一致性决定接受、修正预测或放弃预测"
    }
   ],
   "proof": [
    {
     "h": "MIDV",
-    "d": "在4B基础架构上，READ提高了准确性和减少了记忆，准确率从0.659提高到0.802，记忆率从8.90%降低到1.28%"
+    "d": "未见模板宏准确率提升至0.802，记忆化降至1.28%，优于LoRA SFT的0.576准确率和8.90%记忆化"
    },
    {
     "h": "DocXPand",
-    "d": "在DocXPand数据集上，READ提高了准确性和减少了记忆，准确率从0.576提高到0.923，记忆率从8.90%降低到0.52%"
+    "d": "未见模板宏准确率提升至0.923，记忆化降至0.52%，显著优于基线方法在准确率和记忆化上的表现"
+   },
+   {
+    "h": "MLLU-Bench",
+    "d": "在跨任务评估中，READ在所有基准上同时降低记忆化并提升准确率，优于四种近期去记忆化方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) can turn image information into structured records, replacing detection, optical character recognition (OCR) and per-template parsers. Domain-specific extraction often uses low-rank adaptation (LoRA) with supervised fine-tuning (SFT). We study a data-dependent risk: repeated views of a training identity pair the same template and stable visual cues with the same field values. Both reading the content on images and recalling cue-associated values fit these labels, so SFT alone need not favour evidence-based reading. When blur or glare weakens test-image evidence, the model may instead output another training record’s value. For identity-bearing fields, this is both a reading error and a disclosure of another person’s data (Fig. a). On MIDV, plain SFT of a 4B backbone lowers unseen-template macro accuracy from 0.659 to 0.576 while driving memorization to 8.90%.",

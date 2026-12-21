@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "工业缺陷检测",
-  "core": "新的训练自由的FSAD框架，用于通过去偏置位置来改进DINOv3特征的局部子空间建模",
-  "gain": "与SubspaceAD相比，DPLM-AD在3.93倍推理速度下提高了复合性能",
-  "kind": "分析研究"
+  "task": "训练-free 少样本异常检测",
+  "core": "DPLM-AD框架通过位置去偏投影和局部仿射子空间建模，将跨图像外观建模与图像内空间细化分离，从而提升异常检测性能",
+  "gain": "DPLM-AD使I-AUROC提升1.35%，PRO提升1.28%，复合指标提升1.10%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this problem, we propose Debiased Piecewise-Linear Manifold Anomaly Detection (DPLM-AD), a training-free framework that separates cross-image appearance modeling from intra-image spatial refinement."
@@ -99,35 +99,43 @@
  },
  "aid": "2611.35541",
  "story": {
-  "task": "工业缺陷检测",
-  "what": "新的训练自由的FSAD框架，用于通过去偏置位置来改进DINOv3特征的局部子空间建模",
-  "claim": "作者认为去偏置位置可以显著提高FSAD性能",
-  "prior": "传统方法依赖于大量正常样本训练，而FSAD方法则使用少量正常参考图像",
-  "gap": "直接应用局部子空间到DINOv3特征上会导致性能下降，因为位置信息对特征空间的影响显著",
-  "kind": "分析研究",
-  "hook": "通过去偏置位置改进FSAD性能",
+  "task": "训练-free 少样本异常检测",
+  "what": "DPLM-AD框架通过位置去偏投影和局部仿射子空间建模，将跨图像外观建模与图像内空间细化分离，从而提升异常检测性能",
+  "claim": "作者认为特征空间中低维位置成分主导了方差，导致patch按空间位置聚类而非外观，使局部建模对物体姿态变化敏感",
+  "prior": "SubspaceAD使用全局PCA子空间对正常patch特征进行建模，通过全局线性子空间压缩正常特征分布",
+  "gap": "全局线性子空间建模受位置信息干扰，导致对物体姿态变化敏感，无法有效捕捉异质外观模式",
+  "kind": "新方法",
+  "hook": "去偏位置信息，反而提升检测精度",
   "how": [
    {
-    "h": "位置去偏置",
-    "d": "使用语义无关的探针图像估计位置子空间，并将其投影到其正交补中"
+    "h": "位置去偏",
+    "d": "使用语义无关探针图像估计位置子空间，将patch特征投影到其正交补空间，消除位置主导的特征方差"
    },
    {
-    "h": "局部子空间拟合",
-    "d": "对投影后的特征拟合局部仿射子空间，以保留特征范数信息"
+    "h": "局部仿射建模",
+    "d": "在去偏后的未归一化特征上拟合局部仿射子空间，保留特征范数信息，增强外观差异表达能力"
    },
    {
-    "h": "图扩散",
-    "d": "利用原始特征指导图扩散，以利用局部空间连续性"
+    "h": "图像内扩散",
+    "d": "利用原始特征引导异常分数的图扩散过程，利用局部空间连续性提升检测一致性"
    }
   ],
   "proof": [
    {
+    "h": "All-27",
+    "d": "DPLM-AD使I-AUROC提升1.35%，PRO提升1.28%，复合指标提升1.10%，显著优于SubspaceAD在不同shot数量下的表现"
+   },
+   {
     "h": "MVTec-AD",
-    "d": "与SubspaceAD相比，DPLM-AD在3.93倍推理速度下提高了复合性能"
+    "d": "DPLM-AD在DINOv3-L下性能优于SubspaceAD在DINOv2-G上的表现，推理速度提升3.93倍，验证了方法的有效性"
+   },
+   {
+    "h": "VisA",
+    "d": "在VisA数据集上，DPLM-AD在1-shot场景下PRO达到95.24%，优于4-shot SubspaceAD的94.37%，说明去偏操作显著提升性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Automated visual anomaly detection (AD) plays an important role in industrial quality inspection, where the objective is to identify defects such as scratches, solder bridges, broken components, and structural abnormalities. Since defective samples are often scarce and difficult to collect, most industrial anomaly detection methods model the distribution of normal samples and identify deviations from this distribution during inference. While conventional approaches rely on a relatively large number of normal training images, collecting such data may be impractical when production lines frequently introduce new products or configurations. Few-shot anomaly detection (FSAD) addresses this problem by using only a small number of normal reference images, typically kin1,2,4.",

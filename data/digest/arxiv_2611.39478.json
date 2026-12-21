@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D结构重建",
-  "core": "FoundationCov框架，将几何基础模型的预测结果转化为概率测量",
-  "gain": "旋转和平移误差降低11%-61%，优于Heuristic",
+  "task": "几何基础模型不确定性建模",
+  "core": "FoundationCov 在不修改原有模型的前提下，为 VGGT、VGGT-Omega 和 Depth Anything 3 预测的深度、姿态和内参添加了像素级深度不确定性、6-DoF 相对位姿协方差和内参协方差",
+  "gain": "在所有数据集上，FoundationCov 的旋转和翻译误差均低于 Heuristic 方法",
   "kind": "新方法"
  },
  "about": {
@@ -83,35 +83,47 @@
  },
  "aid": "2611.39478",
  "story": {
-  "task": "3D结构重建",
-  "what": "FoundationCov框架，将几何基础模型的预测结果转化为概率测量",
-  "claim": "作者认为几何基础模型的预测结果应附带不确定性估计",
-  "prior": "前人通常使用直接回归方法预测相机姿态、内参和密集几何",
-  "gap": "前人预测结果缺乏不确定性估计，导致无法可靠地将其融入下游的几何估计和传感器融合管道",
+  "task": "几何基础模型不确定性建模",
+  "what": "FoundationCov 在不修改原有模型的前提下，为 VGGT、VGGT-Omega 和 Depth Anything 3 预测的深度、姿态和内参添加了像素级深度不确定性、6-DoF 相对位姿协方差和内参协方差",
+  "claim": "作者认为几何基础模型的预测本质上是概率性的，其不确定性应被显式建模以支持下游感知系统的鲁棒融合",
+  "prior": "前人使用 DUSt3R、VGGT、VGGT-Omega 和 Depth Anything 3 等模型进行直接回归预测，但仅输出确定性结果，缺乏对预测误差分布的建模",
+  "gap": "现有模型输出缺乏不确定性信息，导致下游系统无法建立可靠的测量似然，限制了多视图重建和视觉惯性融合的精度与鲁棒性",
   "kind": "新方法",
-  "hook": "将几何基础模型转化为概率测量",
+  "hook": "不确定性建模无需改模型",
   "how": [
    {
-    "h": "冻结模型",
-    "d": "保持模型冻结，仅训练轻量级头网络预测协方差"
+    "h": "冻结主干模型",
+    "d": "保持 VGGT、VGGT-Omega 和 Depth Anything 3 的主干网络不变，不更新其权重，仅训练新增的协方差预测头"
    },
    {
-    "h": "预测协方差",
-    "d": "为VGGT、VGGT-Omega和Depth Anything 3预测协方差"
+    "h": "预测深度协方差",
+    "d": "基于密集解码器特征，训练一个轻量级头预测每个像素的深度预测不确定性，以像素级协方差形式输出"
+   },
+   {
+    "h": "预测姿态协方差",
+    "d": "利用冻结的相机姿态头输出的特征，训练一个头预测 6-DoF 相对位姿的全协方差矩阵"
+   },
+   {
+    "h": "预测内参协方差",
+    "d": "基于冻结的焦距和主点头的特征，训练一个头预测相机内参（焦距、主点）的协方差"
    }
   ],
   "proof": [
    {
-    "h": "Sim(3)对齐",
-    "d": "旋转和平移误差降低11%-61%，优于Heuristic"
+    "h": "Sim(3) Alignment",
+    "d": "在所有数据集上，FoundationCov 的旋转和翻译误差均低于 Heuristic 方法，翻译误差降低 11–61%，表明其姿态预测更稳定"
    },
    {
-    "h": "环路闭合",
-    "d": "平均ATE减少43%-85%，优于Heuristic和Identity"
+    "h": "Loop Closure",
+    "d": "在开放轨迹中，FoundationCov 将平均 ATE 降低 43–85%，在 Identity 和 Heuristic 方法恶化的情况下仍保持优势"
+   },
+   {
+    "h": "VGGT-Bridge",
+    "d": "在完整系统中，ATE 降低 17–64%，尤其在 Spires 数据集上，DA3 模型的 ATE 从 30.17 降至 3.23 米，证明不确定性建模显著提升重建精度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Feed-forward geometric foundation models (GFMs) have changed how 3D structure is recovered from images. Building on the direct regression paradigm introduced by DUSt3R, models such as VGGT, VGGT- Omega and Depth Anything 3 predict camera poses, intrinsics, and dense geometry from a set of images in a single forward pass. These models combine strong geometric prediction capabilities with efficient inference, achieving impressive results in camera pose estimation, depth estimation, and multi-view reconstruction. This combination of accuracy and efficiency has led to their growing adoption in 3D perception, mapping, and state estimation systems. Within these systems, the predictions of geometric feed-forward models are rarely used in isolation. They are fused with measurements from other sensors, predictions from different views or time steps, and prior constraints on scene structure and motion. Such fusion is often formulated as maximum a posteriori (MAP) estimation, in which the influence of each constraint is determined by its associated error distribution. Effective fusion therefore requires both geometric predictions and uncertainty estimates that characterize the distributions of their prediction errors.",

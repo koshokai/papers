@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型优化",
-  "core": "RLTR方法，通过强化学习直接从目标VLM反馈中学习视觉令牌选择",
-  "gain": "在Qwen3-VL上，RLTR比VisionSelector和GlimpsePrune分别提高4.3和0.7性能点",
+  "task": "视觉语言模型视觉token剪枝",
+  "core": "RLTR通过文本残差校正机制，将视觉基础得分与指令条件残差结合，构建出更稳定的token重要性评估，从而实现高效且一致的剪枝",
+  "gain": "在Qwen3-VL上优于VisionSelector和GlimpsePrune，性能提升4.3和0.7点",
   "kind": "新方法"
  },
  "about": {
@@ -71,35 +71,43 @@
  },
  "aid": "2612.10406",
  "story": {
-  "task": "视觉语言模型优化",
-  "what": "RLTR方法，通过强化学习直接从目标VLM反馈中学习视觉令牌选择",
-  "claim": "作者认为强化学习可以直接学习视觉令牌的重要性",
-  "prior": "前人通常使用固定启发式方法来估计令牌的重要性，但其效果在架构和压缩预算上差异很大",
-  "gap": "前人方法依赖于固定启发式，无法适应不同架构和压缩预算，且无法捕捉指令依赖的重要性",
+  "task": "视觉语言模型视觉token剪枝",
+  "what": "RLTR通过文本残差校正机制，将视觉基础得分与指令条件残差结合，构建出更稳定的token重要性评估，从而实现高效且一致的剪枝",
+  "claim": "作者认为视觉token的重要性本质上可分解为视觉基础贡献与指令依赖的残差修正，而非整体联合建模",
+  "prior": "前人使用固定启发式规则或仅依赖视觉特征进行剪枝，或采用联合视觉-文本建模的方法，但缺乏对指令依赖性的有效捕捉",
+  "gap": "现有方法要么依赖固定启发式规则，要么在不同压缩预算下产生不一致的token选择，无法统一建模指令相关的视觉相关性",
   "kind": "新方法",
-  "hook": "通过强化学习直接学习令牌重要性，提高视觉语言模型的效率和性能",
+  "hook": "残差修正，指令感知剪枝",
   "how": [
    {
-    "h": "文本-残差路径",
-    "d": "将令牌重要性分解为视觉基础评分和文本条件化残差，视觉路径提供稳定排名，文本路径根据指令调整残差评分"
+    "h": "残差建模",
+    "d": "将token重要性分解为视觉基础得分与文本条件残差，视觉路径提供稳定排序，残差分支动态调整以响应指令内容"
    },
    {
-    "h": "Gumbel采样",
-    "d": "使用Gumbel扰动采样令牌排名，通过前缀构建从温和到激进的修剪轨迹"
+    "h": "多预算轨迹构建",
+    "d": "通过Gumbel扰动从Plackett-Luce策略采样token排名，生成从温和到激进的渐进剪枝路径，使不同预算下的选择相互关联"
    },
    {
-    "h": "目标模型评估",
-    "d": "目标VLM评估中间选择，收集各阶段奖励，优化整个修剪轨迹"
+    "h": "目标模型反馈",
+    "d": "冻结的目标VLM对中间剪枝结果进行评估并提供奖励，多阶段累积奖励联合优化整个剪枝轨迹"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL",
-    "d": "在Qwen3-VL上，RLTR比VisionSelector和GlimpsePrune分别提高4.3和0.7性能点，同时减少3.2和5.1个FLOPs点"
+    "d": "在Qwen3-VL上优于VisionSelector和GlimpsePrune，性能提升4.3和0.7点，FLOPs减少3.2和5.1点，证明在不同预算下保持性能优势"
+   },
+   {
+    "h": "LLaVA-1.5",
+    "d": "在30%保留率下实现95.1%性能保留，比PDrop提升1.6点性能，且FLOPs减少12.4点，体现更优的效率-性能平衡"
+   },
+   {
+    "h": "TextVQA",
+    "d": "在10%保留率下达到70.3分，优于最强基线4.0点，说明在极端压缩下仍能保持高质量响应"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language models (VLMs) have achieved remarkable progress in visual question answering, OCR, and document understanding, including academic literature parsing. However, the large number of visual tokens substantially increases the language model’s context length, leading to considerable computational and memory overhead. Prior work has shown that many of these tokens are redundant and contribute little to the final response. Visual token pruning therefore offers a promising way to improve inference efficiency while preserving model performance.",

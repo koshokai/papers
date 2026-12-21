@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉基础模型训练",
-  "core": "SigLino，一种同时从SigLIP2和DINOv3中提取知识的高效视觉基础模型",
-  "gain": "200M图像数据集展示了多教师蒸馏的优越效率，结果优于从头开始训练的模型",
-  "kind": "分析研究"
+  "task": "多教师蒸馏视觉基础模型",
+  "core": "SigLino通过同时蒸馏SigLIP2和DINOv3的知识，将多教师信息融合到Dense和Mixture-of-Experts学生模型中，实现了高效且高质量的视觉表示学习",
+  "gain": "SigLino在RefCOCO上达到54.72，优于SigLIP2-only（40.69）和DINOv3-only（45",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we systematically study multi-teacher distillation for vision foundation models and identify key factors that enable training at lower computational cost."
@@ -82,39 +82,47 @@
  },
  "aid": "2512.20157",
  "story": {
-  "task": "视觉基础模型训练",
-  "what": "SigLino，一种同时从SigLIP2和DINOv3中提取知识的高效视觉基础模型",
-  "claim": "作者认为SigLino能以更低的计算成本训练视觉基础模型",
-  "prior": "前人通常通过多教师蒸馏训练视觉基础模型，但学习动态和数据效率未被充分探索",
-  "gap": "前人卡在如何以更低的计算成本高效训练多教师蒸馏模型上，SigLino解决了这一问题",
-  "kind": "分析研究",
-  "hook": "SigLino以更低的计算成本高效训练视觉基础模型",
+  "task": "多教师蒸馏视觉基础模型",
+  "what": "SigLino通过同时蒸馏SigLIP2和DINOv3的知识，将多教师信息融合到Dense和Mixture-of-Experts学生模型中，实现了高效且高质量的视觉表示学习",
+  "claim": "作者认为多教师蒸馏的瓶颈在于忽视了教师嵌入的几何结构与数据采样的层次性，真正的效率来自对知识关系的显式建模与分层数据调度",
+  "prior": "前人通常采用单教师蒸馏或随机采样训练，依赖大量数据和复杂分辨率处理，难以在不同教师间实现有效知识融合",
+  "gap": "前人方法在处理多教师分辨率差异和知识融合时效率低，且缺乏对教师嵌入几何结构的保护，导致表示对齐和泛化能力受限",
+  "kind": "新方法",
+  "hook": "几何对齐胜过数据堆叠",
   "how": [
    {
-    "h": "分层聚类",
-    "d": "使用分层聚类对训练数据进行采样，提高样本效率"
+    "h": "ARKD损失",
+    "d": "设计不对称关系知识蒸馏损失，保留教师嵌入间的几何关系，使全局与密集特征在不同教师空间中对齐，同时不破坏kNN聚类质量"
    },
    {
-    "h": "平衡批处理",
-    "d": "采用平衡批处理技术，使不同分辨率的图像序列具有均匀的标记预算"
+    "h": "token平衡批处理",
+    "d": "将不同分辨率图像打包进统一token预算的序列中，通过每张图像的损失归一化，稳定跨分辨率表示学习，防止灾难性遗忘"
    },
    {
-    "h": "关系知识蒸馏",
-    "d": "引入不对称关系知识蒸馏损失，保持每个教师的几何特性并实现有效知识转移"
+    "h": "分层聚类采样",
+    "d": "基于层次聚类对数据进行采样，替代随机等量采样，显著提升细粒度识别任务的样本效率"
+   },
+   {
+    "h": "MoE架构集成",
+    "d": "采用Mixture-of-Experts结构，使不同教师信号在专家层中自然解耦，实现模态特异化，支持早期融合接地VLM的初始化"
    }
   ],
   "proof": [
    {
-    "h": "OpenLVD200M",
-    "d": "200M图像数据集展示了多教师蒸馏的优越效率，结果优于从头开始训练的模型"
+    "h": "RefCOCO",
+    "d": "SigLino在RefCOCO上达到54.72，优于SigLIP2-only（40.69）和DINOv3-only（45.06），说明多教师蒸馏显著提升图像-文本对齐能力"
    },
    {
-    "h": "SigLino-MoE",
-    "d": "初始化的早期融合基础视觉语言模型在性能上优于从头开始训练的模型"
+    "h": "kNN聚类",
+    "d": "ARKD在保持kNN聚类质量的同时提升对齐性能，而传统RKD导致聚类质量下降，证明几何关系保护对表示稳定性至关重要"
+   },
+   {
+    "h": "OpenLVD200M",
+    "d": "该数据集在多教师蒸馏中表现出更优的训练效率，验证了分层采样和token平衡对样本效率的提升作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Learning universal visual representations that excel across diverse perception tasks remains a fundamental challenge. Recent progress has followed one of two paths: modular vision–language models that pair a text-aligned vision encoder with a language model, or specialized models trained on single sources of supervision. While VLMs are effective for instruction-following, they aren’t natively multi-modal and often underperform on dense prediction tasks. Single-source foundation models, conversely, excel at their target objective but lack the depth required for general-purpose vision-language understanding.",

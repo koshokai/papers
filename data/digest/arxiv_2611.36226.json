@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型优化",
-  "core": "SA-MoD是一个单阶段的后训练框架，通过密集到稀疏的过渡逐步学习内容适应的视觉令牌路由",
-  "gain": "在12个图像和5个视频理解基准上，SA-MoD保留了99.60%和95.57%的图像任务性能",
+  "task": "视觉-语言模型中的视觉令牌路由",
+  "core": "SA-MoD通过密集到稀疏的渐进过渡，学习内容自适应的层间视觉令牌路由，将固定预算的令牌减少方法转变为动态适应输入复杂度的路由机制",
+  "gain": "在仅保留5.18%视觉令牌时，性能保留达95.57%，显著优于其他基线方法，说明自适应路由能有效维持模型能力",
   "kind": "新方法"
  },
  "about": {
@@ -83,35 +83,47 @@
  },
  "aid": "2611.36226",
  "story": {
-  "task": "视觉语言模型优化",
-  "what": "SA-MoD是一个单阶段的后训练框架，通过密集到稀疏的过渡逐步学习内容适应的视觉令牌路由",
-  "claim": "作者认为SA-MoD能够通过稀疏令牌路由保持高效的视觉语言模型性能",
-  "prior": "现有方法要么使用固定的预算，要么采用预先定义的训练计划，缺乏内容适应性",
-  "gap": "前人方法在处理长视觉上下文时，视觉令牌处理成为主要瓶颈，且缺乏对稀疏令牌路由的适应性",
+  "task": "视觉-语言模型中的视觉令牌路由",
+  "what": "SA-MoD通过密集到稀疏的渐进过渡，学习内容自适应的层间视觉令牌路由，将固定预算的令牌减少方法转变为动态适应输入复杂度的路由机制",
+  "claim": "作者认为视觉令牌的稀疏性应根据输入内容动态调整，而非依赖固定预算或预设训练策略",
+  "prior": "前人采用固定预算的预设稀疏方法（如Top-K剪枝）或学习式路由模块，但这些方法在不同视觉复杂度输入下缺乏自适应性，导致性能下降",
+  "gap": "固定预算策略无法应对不同输入内容的信息密度差异，导致稀疏化过程与实际需求脱节，而现有自适应方法存在训练-推理不一致或难以兼容渐进稀疏化的问题",
   "kind": "新方法",
-  "hook": "通过稀疏令牌路由保持高效视觉语言模型性能",
+  "hook": "动态路由胜过固定剪枝",
   "how": [
    {
-    "h": "阈值化机制",
-    "d": "集成参数化阈值化机制，用于动态调整视觉令牌的路由"
+    "h": "密集到稀疏过渡",
+    "d": "在训练阶段从全密度状态开始，逐步向稀疏状态过渡，使模型在不同输入下学习动态的视觉令牌选择策略"
    },
    {
-    "h": "路由器规范化",
-    "d": "引入路由器规范化，用于动态调整视觉令牌的路由"
+    "h": "参数化阈值机制",
+    "d": "为每一层引入可学习的阈值，根据输入内容动态决定哪些视觉令牌被保留，实现内容自适应的路由决策"
+   },
+   {
+    "h": "RouterNorm",
+    "d": "在每层路由模块中引入归一化层，稳定路由输出的分布，提升稀疏化过程中的表示一致性"
    },
    {
     "h": "密度感知正则化",
-    "d": "引入密度感知正则化，用于动态调整视觉令牌的路由"
+    "d": "在训练中加入正则项，鼓励模型在高信息密度区域保留更多令牌，在低密度区域进行更激进的稀疏化，增强适应性"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-4B",
-    "d": "在12个图像和5个视频理解基准上，SA-MoD保留了99.60%和95.57%的图像任务性能，同时保留了97.78%和96.77%的视频任务性能，分别在25%和5%的视觉令牌保留下"
+    "h": "Qwen3.5-4B-Image",
+    "d": "在仅保留5.18%视觉令牌时，性能保留达95.57%，显著优于其他基线方法，说明自适应路由能有效维持模型能力"
+   },
+   {
+    "h": "Qwen3.5-4B-Video",
+    "d": "在25.89%和10.76%令牌保留下，性能保留分别达到97.78%和96.77%，表明方法在视频理解中同样有效"
+   },
+   {
+    "h": "端到端速度",
+    "d": "实现最高3.95倍的端到端加速，证明稀疏化路由在推理效率上具有显著优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have achieved remarkable progress in visual understanding and multimodal reasoning Qwen Team (2026); Comanici et al. (2025); Kimi Team et al. (2026); Xu et al. (2026a). However, processing high-resolution images and long videos introduces massive visual token sequences, resulting in substantial computational overhead during prefilling. As visual context grows, visual token processing becomes a major bottleneck for VLM inference Shao et al. (2025); Yao et al. (2026); Jin et al. (2025). Previous studies Chen et al. (2024a); Zhang et al. (2025f); Li et al. (2025); Yang et al. (2025); Ye et al. (2025a) have revealed substantial redundancy among visual tokens, motivating the development of various token reduction methods.",

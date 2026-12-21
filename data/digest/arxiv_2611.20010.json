@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言行动",
-  "core": "PlanDiv引入了一个新的行动头，使得候选行动的不同之处在于计划，而不是噪声",
-  "gain": "从56.9%提高到69.9%，8个计划条件候选者比8个无计划候选者高出5%",
+  "task": "测试时扩展",
+  "core": "PlanDiv 通过轻量级规划器生成 K 个潜在计划，共享掩码扩散执行器从单个主干网络中为每个计划解码一个动作片段，策略选择自身概率最高的动作片段",
+  "gain": "八组计划条件候选使五任务链成功率从56.9%提升至69.9%，而同计划采样最多达到64.9%，说明计划差异带来显著提升",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,43 @@
  },
  "aid": "2611.20010",
  "story": {
-  "task": "视觉语言行动",
-  "what": "PlanDiv引入了一个新的行动头，使得候选行动的不同之处在于计划，而不是噪声",
-  "claim": "作者认为计划是行动候选者之间差异的关键所在",
-  "prior": "前人通常通过重复查询一个解码器来生成行动候选者，候选者之间的差异主要源于噪声",
-  "gap": "前人的做法在行动候选者生成上存在瓶颈，PlanDiv通过引入轻量级规划器解决了这一问题",
+  "task": "测试时扩展",
+  "what": "PlanDiv 通过轻量级规划器生成 K 个潜在计划，共享掩码扩散执行器从单个主干网络中为每个计划解码一个动作片段，策略选择自身概率最高的动作片段",
+  "claim": "作者认为测试时扩展的收益主要来自候选动作的计划多样性，而非采样噪声",
+  "prior": "RoboMonkey 通过温度采样生成多个动作并用学习验证器评分；RoVer 引入过程奖励模型；MG-Select 通过与掩码参考的差异性评分；CoVer 通过指令重述扩大候选池",
+  "gap": "前人方法均从同一解码器采样，候选动作仅在噪声层面差异，导致后续选择器无法发现不同策略路径，且增加采样数量收益迅速衰减",
   "kind": "新方法",
-  "hook": "PlanDiv通过计划差异显著提升VLAs的测试时间扩展能力",
+  "hook": "计划多样性胜过采样噪声",
   "how": [
    {
-    "h": "规划",
-    "d": "引入轻量级规划器生成K个计划假设"
+    "h": "规划生成",
+    "d": "轻量级规划器基于演示数据学习生成 K 个潜在计划，无需计划标签或奖励信号"
    },
    {
-    "h": "执行",
-    "d": "共享掩码扩散解码器从单一主干中解码一个行动片段，政策选择执行片段"
+    "h": "计划解码",
+    "d": "共享掩码扩散执行器在单次主干网络前向传播中，为每个计划独立解码一个动作片段"
    },
    {
-    "h": "选择",
-    "d": "政策选择其自身似然性排名最高的片段"
+    "h": "策略选择",
+    "d": "策略根据每个动作片段的自身生成概率，选择最终执行的动作片段"
    }
   ],
   "proof": [
    {
     "h": "CALVIN ABC→D",
-    "d": "从56.9%提高到69.9%，8个计划条件候选者比8个无计划候选者高出5%"
+    "d": "八组计划条件候选使五任务链成功率从56.9%提升至69.9%，而同计划采样最多达到64.9%，说明计划差异带来显著提升"
    },
    {
     "h": "LIBERO-Long",
-    "d": "4个计划减少40%的单候选失败，8个计划候选者最多减少21%的失败"
+    "d": "四组计划消除40%的单候选失败，而同计划采样仅消除最多21%的失败，说明计划多样性有效缓解失败"
+   },
+   {
+    "h": "Franka实机",
+    "d": "在允许多解任务中，PlanDiv 在54次试验中成功51次，而单解任务上与OpenVLA-OFT+基线持平，显示其在多解场景中优势明显"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models map observations and an instruction to robot actions with a single pretrained backbone, and the optimized fine-tuning (OFT) recipe made them fast through parallel decoding and action chunking. Test-time scaling has recently begun to improve these policies without retraining them: instead of executing the policy’s single output, the robot draws several action candidates and executes the best one. RoboMonkey samples N actions and ranks them with a learned verifier, RoVer adds a process reward model, MG-Select removes the verifier and ranks samples by their divergence from a condition-masked reference, and CoVer widens the pool by rephrasing the instruction.",

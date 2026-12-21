@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像编辑",
-  "core": "$R^2$LR 方法，用于可靠奖励学习，解决参考图像编辑的监督瓶颈",
-  "gain": "非.tie准确率从 0.716 提高到 0.756，其中源保留准确率从 0.763 提高到 0.831",
-  "kind": "分析研究"
+  "task": "参考图像编辑中的奖励学习",
+  "core": "R²LR通过可靠性引导的标签修复机制，将自动评分的可靠性与偏差校正解耦，利用少量人工标注样本训练EM模型，为每个方面建立可靠性门控和指令条件混淆矩阵，并对高风险标注进行上下文检索重评分，最终训练出单次通过的四维度奖励模型",
+  "gain": "在Qwen-Image上，R²LR将源区域保留得分从3.0175提升至4.6660",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present Reliability-Guided Reward Label Repair (R2LR), which decouples whether an automatic score is informative (reliability) from how it should be calibrated (bias correction)."
@@ -63,35 +63,47 @@
  ],
  "aid": "2611.35658",
  "story": {
-  "task": "图像编辑",
-  "what": "$R^2$LR 方法，用于可靠奖励学习，解决参考图像编辑的监督瓶颈",
-  "claim": "作者认为 $R^2$LR 能有效减少奖励注释错误",
-  "prior": "前人通常使用人工评分或商业视觉语言模型（VLMs）进行奖励注释，但存在系统偏见和无信息猜测的问题",
-  "gap": "前人注释存在系统偏见和无信息猜测，导致奖励学习困难，且低可靠注释常出现在边界案例上",
-  "kind": "分析研究",
-  "hook": "可靠奖励学习修复人工注释，提高图像编辑性能",
+  "task": "参考图像编辑中的奖励学习",
+  "what": "R²LR通过可靠性引导的标签修复机制，将自动评分的可靠性与偏差校正解耦，利用少量人工标注样本训练EM模型，为每个方面建立可靠性门控和指令条件混淆矩阵，并对高风险标注进行上下文检索重评分，最终训练出单次通过的四维度奖励模型",
+  "claim": "作者认为，自动评分中的系统性偏差与无信息猜测是相互耦合的噪声源，真正需要的是对评分可靠性的显式建模而非简单过滤",
+  "prior": "前人使用开源VLM或商业VLM直接提供评分，如Qwen-VL和GPT、Gemini等，但这些模型存在系统性偏差与无信息猜测混合的问题，难以有效区分可靠与不可靠的评分",
+  "gap": "开源VLM评分中系统性偏差与无信息猜测交织，导致评分不可信；传统过滤方法在关键边界案例上误删了有价值的监督信号，无法提升奖励学习的鲁棒性",
+  "kind": "新方法",
+  "hook": "可靠性解耦，胜过所有VLM评分",
   "how": [
    {
-    "h": "锚定",
-    "d": "使用 20K 人工评分样本，学习方面特定的可靠性门和指令条件混淆矩阵"
+    "h": "构建可靠性门控",
+    "d": "基于20K人工标注样本，使用EM模型学习每个评估维度的可靠性门控，判断自动评分是否具有信息量"
    },
    {
-    "h": "重评分",
-    "d": "高风险注释通过检索的人类演示重评分，过滤后保留注释"
+    "h": "建立指令条件混淆矩阵",
+    "d": "针对不同指令条件，建模评分之间的混淆关系，用于识别系统性偏差来源"
    },
    {
-    "h": "校准",
-    "d": "通过信息通道后验校准高风险注释"
+    "h": "高风险重评分",
+    "d": "对低可靠性标注进行上下文检索，调用人工演示样本进行在上下文中的重评分，提升关键边界案例的准确性"
+   },
+   {
+    "h": "后验校准",
+    "d": "利用可靠通道的后验分布对保留的评分进行校准，消除系统性尺度偏差"
    }
   ],
   "proof": [
    {
     "h": "Qwen-Image",
-    "d": "非.tie准确率从 0.716 提高到 0.756，其中源保留准确率从 0.763 提高到 0.831"
+    "d": "在Qwen-Image上，R²LR将源区域保留得分从3.0175提升至4.6660，参考一致性从3.0175提升至4.1640，说明可靠性建模显著改善了关键维度的性能"
+   },
+   {
+    "h": "FLUX.2-klein-4B",
+    "d": "在FLUX.2-klein-4B上，R²LR使非绑定偏好准确率从0.716提升至0.756，其中源保留和视觉质量分别提升至0.831和0.690，系统性偏差被有效缓解"
+   },
+   {
+    "h": "human preference alignment",
+    "d": "在人类偏好对齐实验中，R²LR优于开源和商业VLM（如GPT-5.6、Gemini-3.1-pro），说明其评分更接近人类判断"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reference-based image editing modifies a source image according to a language instruction and a visual exemplar. Unlike text-only generation or editing, it must transfer requested reference attributes—such as identity, appearance, or style—while keeping unrelated source regions intact. Since a visually plausible output may still copy the wrong attribute or alter the background, a faithful reward must jointly assess four aspects: reference consistency, instruction adherence, source preservation, and visual quality.",

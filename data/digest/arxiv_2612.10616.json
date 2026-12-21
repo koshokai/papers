@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "JoyInside-Perception-VL，一种基于编码器的视频语言模型，保留参考帧的原始视觉标记并用紧凑的标记表示预测帧",
-  "gain": "学生在所有八项基准中的准确率超过AdaCodec的1/7设置，增加约0.9-1.7个百分点",
-  "kind": "分析研究"
+  "task": "视频语言理解",
+  "core": "JoyInside-Perception-VL 保留参考帧的原始视觉token，用运动和预测残差编码预测帧，通过两阶段自蒸馏训练学生模型的预测编码器",
+  "gain": "学生模型在TempCompass上达到76.8%的准确率，优于AdaCodec在1/7采样率下的表现",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce JoyInside-Perception-VL, a codec-based VLM that retains native visual tokens for reference frames and represents predictive frames with compact tokens encoding motion and prediction residuals."
@@ -75,35 +75,39 @@
  },
  "aid": "2612.10616",
  "story": {
-  "task": "视频理解",
-  "what": "JoyInside-Perception-VL，一种基于编码器的视频语言模型，保留参考帧的原始视觉标记并用紧凑的标记表示预测帧",
-  "claim": "作者认为，通过减少冗余视觉标记，可以实现视频理解的性能与完整帧序列的性能相当",
-  "prior": "现有方法通过合并相似视觉标记、修剪不重要标记或保留与指令相关的特征来压缩视频",
-  "gap": "独立编码每个帧会导致冗余视觉标记，这会增加响应延迟，并且丢失短暂的动作或状态转换",
-  "kind": "分析研究",
-  "hook": "减少冗余标记，保持视频理解性能",
+  "task": "视频语言理解",
+  "what": "JoyInside-Perception-VL 保留参考帧的原始视觉token，用运动和预测残差编码预测帧，通过两阶段自蒸馏训练学生模型的预测编码器",
+  "claim": "作者认为视频理解中冗余视觉token的根源在于对连续帧间运动的建模不足，而非内容信息缺失",
+  "prior": "AdaCodec保留I帧原始token，用运动和残差编码P帧；RESUME利用残差更新后续帧的隐状态；CRAFT和Foveated Compression在冻结VLM前提下训练压缩器",
+  "gap": "前人方法在训练预测编码器时缺乏对单个预测帧的直接监督，导致编码器无法有效保留动态变化信息",
+  "kind": "新方法",
+  "hook": "预测帧用运动残差编码，不丢信息",
   "how": [
    {
-    "h": "Stage A",
-    "d": "将学生在每个预测帧结束时的隐藏状态与教师的隐藏状态对齐"
+    "h": "阶段A对齐隐藏状态",
+    "d": "在每个预测帧结束时，将学生模型最终层隐藏状态与教师模型在对应帧边界处的隐藏状态对齐"
    },
    {
-    "h": "Stage B",
-    "d": "通过从教师处提取下一个标记分布并监督标注答案来微调相同的预测编码器"
+    "h": "阶段B蒸馏下一token分布",
+    "d": "基于共享前缀，从教师模型和标注或学生生成的回答中蒸馏下一token的分布，并最小化与标注答案的交叉熵"
    }
   ],
   "proof": [
    {
     "h": "TempCompass",
-    "d": "学生在所有八项基准中的准确率超过AdaCodec的1/7设置，增加约0.9-1.7个百分点"
+    "d": "学生模型在TempCompass上达到76.8%的准确率，优于AdaCodec在1/7采样率下的表现，说明压缩后仍保持良好理解能力"
    },
    {
     "h": "MLVU",
-    "d": "学生在所有外部8B-9B开源模型的严格评分中超过所有外部8B-9B开源模型，减少84.23%的视觉标记"
+    "d": "在MLVU上学生模型得分超过所有外部8B-9B开源VLM，表明压缩结构未牺牲任务性能"
+   },
+   {
+    "h": "1200例评估",
+    "d": "学生模型使用视觉token比教师少84.23%，在相同token上限下，其加权得分比最强压缩基线高3.04个百分点，证明压缩有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video understanding and proactive interaction can require vision–language models (VLMs) to process long sequences of visual observations. VLMs commonly encode each sampled frame independently, producing redundant visual tokens for objects and backgrounds that persist across frames. These tokens lengthen the visual prefix that the language model processes during prefill and can increase response latency. A lower frame sampling rate reduces the number of input tokens at the risk of missing brief actions or state transitions relevant to the task. The challenge is therefore to design a sparse video representation and train its encoder efficiently so that a VLM can achieve video understanding performance comparable to that obtained with the full visual token sequence.",

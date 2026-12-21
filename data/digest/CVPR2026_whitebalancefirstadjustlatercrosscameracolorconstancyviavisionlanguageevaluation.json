@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "颜色恒常性",
-  "core": "反馈引导的框架，将颜色恒常性视为迭代精炼过程",
-  "gain": "在所有评估指标上均优于先前的学习方法，特别是Worst-25%指标，表明显著减少了大误差案例",
-  "kind": "分析研究"
+  "task": "跨相机颜色恒常性",
+  "core": "VLM-CC通过迭代白平衡修正，利用视觉语言模型评估图像的色偏，将色偏反馈映射为红绿蓝方向并更新照明估计，最终实现跨相机的颜色一致性",
+  "gain": "在Gehler-Shi数据集上，Worst-25%误差显著降低，说明在极端场景下鲁棒性提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose VLM-CC, a feedback-guided framework that formulates color constancy as an iterative refinement process."
@@ -70,39 +70,47 @@
  },
  "aid": "2605.19613",
  "story": {
-  "task": "颜色恒常性",
-  "what": "反馈引导的框架，将颜色恒常性视为迭代精炼过程",
-  "claim": "作者认为颜色恒常性可以通过视觉语言模型的反馈来解决，而不是直接回归RGB",
-  "prior": "学习方法通常直接从原始数据中估计照明，而忽略了不同相机的差异",
-  "gap": "学习方法在不同相机上的表现不佳，因为它们容易过拟合到训练相机的色彩响应特性",
-  "kind": "分析研究",
-  "hook": "通过视觉语言模型的反馈，实现跨相机颜色恒常性",
+  "task": "跨相机颜色恒常性",
+  "what": "VLM-CC通过迭代白平衡修正，利用视觉语言模型评估图像的色偏，将色偏反馈映射为红绿蓝方向并更新照明估计，最终实现跨相机的颜色一致性",
+  "claim": "作者认为颜色恒常性本质上是感知反馈问题，而非直接的RGB照明回归，人类视觉调整依赖可识别物体的语义判断",
+  "prior": "前人通常直接从原始图像回归照明，如GCC、CCMNet等方法依赖像素级回归或生成扩散先验，忽略人类对场景中物体的语义判断",
+  "gap": "现有学习方法因过度拟合训练相机的响应特性，在面对不同相机时泛化能力差，缺乏对感知层面色偏的显式反馈机制",
+  "kind": "新方法",
+  "hook": "用语义反馈迭代修正，而非直接回归照明",
   "how": [
    {
-    "h": "白平衡",
-    "d": "使用当前估计的白平衡值对图像进行迭代修正"
+    "h": "初始白平衡",
+    "d": "从原始图像出发，使用当前照明估计进行白平衡处理，得到伪sRGB图像"
    },
    {
-    "h": "评估反馈",
-    "d": "使用轻量级LoRA调优的视觉语言模型评估修正后的图像"
+    "h": "VLM评估",
+    "d": "将白平衡后的图像输入轻量LoRA微调的视觉语言模型，判断图像是否存在红、绿或蓝色偏，并输出语义反馈"
    },
    {
-    "h": "更新估计",
-    "d": "根据视觉语言模型反馈更新照明估计，直到收敛"
+    "h": "方向映射",
+    "d": "将VLM识别出的色偏转化为红、绿或蓝通道的残差方向，作为照明估计更新的指导信号"
+   },
+   {
+    "h": "迭代更新",
+    "d": "基于残差方向调整照明估计，重复上述过程直至收敛，形成闭环反馈迭代流程"
    }
   ],
   "proof": [
    {
     "h": "Gehler-Shi",
-    "d": "在所有评估指标上均优于先前的学习方法，特别是Worst-25%指标，表明显著减少了大误差案例"
+    "d": "在Gehler-Shi数据集上，Worst-25%误差显著降低，说明在极端场景下鲁棒性提升"
    },
    {
-    "h": "NUS-8",
-    "d": "在所有报告的指标上均优于先前的学习方法，特别是在跨传感器协议下"
+    "h": "NUS-8 cross-dataset",
+    "d": "在跨数据集设置中，所有指标均优于现有方法，尤其在跨传感器迁移中表现稳定"
+   },
+   {
+    "h": "Cube+",
+    "d": "在Cube+数据集上，各项误差均最低，验证了在复杂光照下对不同相机的泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Color constancy aims to maintain consistent object colors under varying illumination, ensuring that perceived colors remain stable regardless of lighting changes. Over the past decades, many computational color constancy (CC) methods have been developed, which can broadly be categorized into physics-based, statistical, and learning-based methods.",

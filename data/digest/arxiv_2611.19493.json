@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "RGB-T多模态决策",
-  "core": "RelMLLM，一种能学习利用RGB-T跨模态关系的多模态大型语言模型",
-  "gain": "在GRPO上，关系指导训练使Degraded-1K Overall提高约30分，表明关系指导目标主要贡献了鲁棒性提升",
+  "task": "RGB-T跨模态决策",
+  "core": "RelMLLM通过显式建模模态可靠性、跨模态关系和主导模态，将跨模态关系转化为可验证的决策状态，并利用任务级监督引导多模态证据与决策的一致性",
+  "gain": "在Degraded-1K Overall上提升约30个点，且三种变体仅相差0.60点",
   "kind": "新方法"
  },
  "about": {
@@ -69,39 +69,43 @@
  },
  "aid": "2611.19493",
  "story": {
-  "task": "RGB-T多模态决策",
-  "what": "RelMLLM，一种能学习利用RGB-T跨模态关系的多模态大型语言模型",
-  "claim": "作者认为，有效利用跨模态关系能显著提升RGB-T决策的准确性和鲁棒性",
-  "prior": "现有方法通常通过专门设计的CNN或Transformer融合模块结合RGB和TIR模态",
-  "gap": "现有方法往往未能充分利用跨模态关系，导致跨模态信息未能转化为具体的任务决策",
+  "task": "RGB-T跨模态决策",
+  "what": "RelMLLM通过显式建模模态可靠性、跨模态关系和主导模态，将跨模态关系转化为可验证的决策状态，并利用任务级监督引导多模态证据与决策的一致性",
+  "claim": "作者认为，模态可靠性与跨模态关系的显式建模比依赖光照条件的加权融合更能支持鲁棒且准确的任务决策",
+  "prior": "现有方法通过CNN或Transformer融合模块结合RGB-T输入，常基于光照条件调整模态权重，如低光下增强热红外模态，但光照与传感器质量变化独立时，此类先验易导致错误证据主导决策",
+  "gap": "前人方法依赖光照先验调整模态权重，当光照与传感器质量独立变化时，易产生不可靠的决策；RelMLLM通过显式建模关系状态，解决了跨模态信息在复杂场景下无法有效转化为决策的问题",
   "kind": "新方法",
-  "hook": "有效利用跨模态关系显著提升RGB-T决策准确性和鲁棒性",
+  "hook": "关系状态比光照先验更可靠",
   "how": [
    {
-    "h": "模态可靠性表示",
-    "d": "模态可靠性表示为可验证的决策状态，通过RGB和TIR单独任务结果对比得出"
+    "h": "构建关系状态",
+    "d": "将模态可靠性、跨模态关系和主导模态表示为可验证的决策状态，该状态由RGB-only、TIR-only和配对RGB-T任务结果的对比构建"
    },
    {
-    "h": "关系指导奖励",
-    "d": "关系指导奖励监督模态特定证据、关系状态预测和最终任务输出，鼓励证据、关系和决策的一致性"
+    "h": "设计层级奖励",
+    "d": "采用层级关系引导奖励，监督模态证据、关系状态预测和最终任务输出，确保证据、关系与决策之间的一致性"
    },
    {
-    "h": "跨模态融合",
-    "d": "跨模态融合通过比较RGB和TIR单独任务结果，以及RGB-T联合任务结果来实现"
+    "h": "引入任务级监督",
+    "d": "通过比较单模态与配对输入的输出差异，为关系状态提供任务相关的监督信号，使模型学习到有效的跨模态关联"
    }
   ],
   "proof": [
    {
     "h": "GRPO",
-    "d": "在GRPO上，关系指导训练使Degraded-1K Overall提高约30分，表明关系指导目标主要贡献了鲁棒性提升"
+    "d": "在Degraded-1K Overall上提升约30个点，且三种变体仅相差0.60点，说明鲁棒性提升主要来自关系引导目标而非具体强化学习方法"
    },
    {
     "h": "RGB-TH-Bench",
-    "d": "在RGB-TH-Bench上，模型规模增大均提高了Overall QAcc，特别是RelMLLM-4B在RGB-thermal-text推理方面提高了68.74"
+    "d": "RelMLLM-4B在RGB-thermal-text推理任务中准确率从63.13提升至68.74，表明关系建模显著增强了复杂场景下的推理能力"
+   },
+   {
+    "h": "DV-1K-Balanced",
+    "d": "RelMLLM-8B性能从77.4提升至78.3，提升0.9个百分点，且优于Qwen3-VL基线，证明关系引导训练在保持通用性能的同时提升了鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "RGB and thermal infrared (TIR) sensors provide complementary observations of the same scene (Brenner et al. 2023; Gade and Moeslund 2014). RGB images contain color, texture, and appearance details, while TIR images capture heat-related information and remain useful under poor illumination. This complementarity supports many applications, including autonomous driving (Roszyk, Nowicki, and Skrzypczyński 2022; González et al. 2016), robotics (Sun, Zuo, and Liu 2019; Shivakumar et al. 2019), surveillance (Gade and Moeslund 2014; Lu et al. 2020), and search and rescue (Broyles, Hayner, and Leung 2022; Gallego et al. 2019). Existing approaches to exploiting RGB-T complementarity usually combine the two modalities through specially designed CNN- (Zhou, Chen, and Cao 2020; Li et al. 2019) or Transformer-based (Shen et al. 2024; Guo et al. 2024; Tan et al. 2026) fusion modules. Many of these methods use illumination cues to adjust the contribution of each modality, such as assigning more weight to TIR in low-light scenes. However, illumination does not always reflect sensor reliability. When illumination and sensor quality vary independently, such priors may cause unreliable evidence to dominate the final prediction.",

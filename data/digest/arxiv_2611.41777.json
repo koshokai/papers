@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频压缩",
-  "core": "CoverFold和Timestamp Evidence Consolidation（TEC）模块，用于压缩视频中的视觉信息，同时保留时间戳",
-  "gain": "在12.5%保留率下，CoverFold提高到53.05 mIoU",
-  "kind": "分析研究"
+  "task": "视频流视觉证据压缩",
+  "core": "CoverFold选择关键视觉token并融合相似被丢弃的特征，TEC将原始丢弃token的证据迁移到时间戳中，使压缩后仍保留完整视觉证据",
+  "gain": "在12.5%保留率下，CoverFold达到49.13 mIoU，TEC进一步提升至53.05 mIoU",
+  "kind": "新方法"
  },
  "about": {
   "en": "To make retained visual tokens effective evidence carriers, we propose CoverFold, a causal pruner that protects temporal changes, selects representatives spanning diverse visual content, and folds similar discarded features into them."
@@ -70,35 +70,47 @@
  },
  "aid": "2611.41777",
  "story": {
-  "task": "视频压缩",
-  "what": "CoverFold和Timestamp Evidence Consolidation（TEC）模块，用于压缩视频中的视觉信息，同时保留时间戳",
-  "claim": "作者认为压缩时应保留视觉证据，而不是简单地丢弃",
-  "prior": "现有压缩方法主要优化保留或合并视觉令牌，而忽略时间戳",
-  "gap": "丢弃的视觉信息可能包含关键的时空证据，但现有方法通常不考虑这些信息",
-  "kind": "分析研究",
-  "hook": "从丢弃视觉信息到整合时空证据",
+  "task": "视频流视觉证据压缩",
+  "what": "CoverFold选择关键视觉token并融合相似被丢弃的特征，TEC将原始丢弃token的证据迁移到时间戳中，使压缩后仍保留完整视觉证据",
+  "claim": "",
+  "prior": "现有方法如NovaCov和ToMe仅选择保留视觉token，合并操作会模糊细节，且不利用时间戳路径，导致被丢弃的视觉信息无法被后续查询使用",
+  "gap": "前人方法在压缩过程中直接丢弃视觉token，导致关键细节丢失，且未利用时间戳作为证据载体，使被丢弃信息无法参与后续推理",
+  "kind": "新方法",
+  "hook": "用时间戳存证据，不丢信息",
   "how": [
    {
-    "h": "覆盖保护",
-    "d": "保护时间变化，选择代表并折叠相似丢弃特征"
+    "h": "视觉编码",
+    "d": "每帧由视觉编码器转换为N_t=h×w的视觉token X_t，同时生成文本时间戳S_t，包含起止标记"
    },
    {
-    "h": "证据整合",
-    "d": "利用冻结LLM的现有时间戳-注意力路径将原始丢弃证据转移到时间戳前"
+    "h": "因果剪裁",
+    "d": "在保留率r下，保留所有时间戳S_t，并选择q_t=r(N_t+m_t)-m_t个视觉token R_t，其余被丢弃"
+   },
+   {
+    "h": "特征折叠",
+    "d": "CoverFold将相似被丢弃的视觉特征通过加权平均融合到选定的保留token中，以保持视觉内容的多样性"
+   },
+   {
+    "h": "时间戳证据迁移",
+    "d": "TEC模块利用冻结LLM中已有的时间戳注意力路径，将原始被丢弃token的特征信息迁移至时间戳中，实现证据的显式保留"
    }
   ],
   "proof": [
    {
     "h": "Charades-STA",
-    "d": "在12.5%保留率下，CoverFold提高到53.05 mIoU，比NovaCov和ToMe分别提高9.13和7.59 mIoU"
+    "d": "在12.5%保留率下，CoverFold达到49.13 mIoU，TEC进一步提升至53.05 mIoU，比NovaCov和ToMe分别高5.12和5.59 mIoU"
    },
    {
-    "h": "Charades-STA",
-    "d": "对于占据帧不到1%的对象，TEC将CoverFold从45.55提高到50.25 mIoU，减少与未压缩性能的差距至2.89"
+    "h": "小物体场景",
+    "d": "对于小于1%帧面积的物体，TEC将mIoU从45.55提升至50.25，缩小与未压缩性能的差距从7.59到2.89"
+   },
+   {
+    "h": "极端压缩",
+    "d": "在仅保留一个视觉token的极端场景下，TEC使mIoU从24.23提升至50.58，优于保留九个token的性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Streaming video assistants enable real-time temporal understanding in robotics, smart glasses, and live monitoring, answering questions about what happened and when as video unfolds. Streaming video LLMs must continuously process incoming frames while preserving past visual evidence. To this end, they accumulate a historical key–value (KV) cache that every subsequent frame must attend to and future questions rely on. However, the growing history increases both memory consumption and per-frame attention cost. After one hour, a 4B model requires 57.2 GiB of memory and 4.4 seconds to process each new frame, making real-time streaming impractical. Low-bit KV-cache quantization reduces memory usage but leaves attention costs largely unchanged and may introduce dequantization overhead. To curb this growth, token compression prunes or merges redundant visual tokens, reducing LLM processing and KV-cache consumption. Yet aggressive compression risks discarding evidence crucial to temporal reasoning, raising the challenge of preserving task-relevant visual information under tight memory constraints.",

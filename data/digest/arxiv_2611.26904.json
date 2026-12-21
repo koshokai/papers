@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型细粒度问题",
-  "core": "研究了视觉语言模型在不同放大倍数下的细粒度问题，拆解了模型卡在何处以及如何解决",
-  "gain": "在17倍放大下，重插入像素解决了47-73%的失败案例，显著优于随机区域的1-3%",
+  "task": "分解视觉语言模型的细粒度感知失败",
+  "core": "将视觉语言模型在缩放后纠正错误的失败归因于具体因素，通过控制变量分析，识别出哪些失败源于已有像素的再编码而非新增像素",
+  "gain": "在17倍下采样时，对已有像素进行重编码修复了47-73%的失败，远高于随机区域的1-3%",
   "kind": "分析研究"
  },
  "about": {
@@ -65,39 +65,47 @@
  ],
  "aid": "2611.26904",
  "story": {
-  "task": "视觉语言模型细粒度问题",
-  "what": "研究了视觉语言模型在不同放大倍数下的细粒度问题，拆解了模型卡在何处以及如何解决",
-  "claim": "作者认为视觉语言模型在细粒度问题上卡在了背景干扰和像素细节上",
-  "prior": "前人通常通过放大细节区域来解决视觉语言模型的细粒度问题，但忽略了背景干扰的影响",
-  "gap": "前人认为视觉语言模型缺乏细节像素，而实际问题可能是背景干扰或模型未能充分利用已有的信息",
+  "task": "分解视觉语言模型的细粒度感知失败",
+  "what": "将视觉语言模型在缩放后纠正错误的失败归因于具体因素，通过控制变量分析，识别出哪些失败源于已有像素的再编码而非新增像素",
+  "claim": "作者认为视觉语言模型的错误并非源于缺乏像素，而是更多源于对已有像素的重新编码不足，模型更需要对已见区域进行再编码而非获取新像素",
+  "prior": "前人认为缩放修复错误是因为模型第一次扫描时未保留细节，或因细节太小而无法识别，或因背景干扰导致误判",
+  "gap": "前人将缩放修复归因于像素缺失或背景干扰，但未区分缩放操作中多个变量的独立影响，导致对失败本质的判断片面且缺乏可验证性",
   "kind": "分析研究",
-  "hook": "视觉语言模型更需要利用已有的信息而非新像素",
+  "hook": "多数错误源于已有像素未被重编码",
   "how": [
    {
-    "h": "重插入",
-    "d": "将已有的像素重新插入到目标区域，解决了47-73%的失败案例"
+    "h": "隔离区域",
+    "d": "仅改变输入区域，保留原始第一阶段编码，通过裁剪目标区域并重新编码，观察是否能修复错误"
    },
    {
-    "h": "隔离",
-    "d": "隔离目标区域，解决了23-50%的失败案例"
+    "h": "重编码已见像素",
+    "d": "对模型已计算的像素进行高密度再编码，不引入新像素，仅提升像素密度，验证是否能修复原有错误"
    },
    {
-    "h": "重新编码",
-    "d": "重新编码已有的像素，解决了23-50%的失败案例"
+    "h": "引入新像素",
+    "d": "在缩放后加入从未见过的新像素区域，判断是否需要新增视觉信息来纠正错误"
    },
    {
-    "h": "新像素",
-    "d": "获取新像素，解决了12-23%的失败案例"
+    "h": "移除背景",
+    "d": "用常数色替换背景区域，消除背景干扰，验证背景是否是导致错误的关键因素"
    }
   ],
   "proof": [
    {
     "h": "V*",
-    "d": "在17倍放大下，重插入像素解决了47-73%的失败案例，显著优于随机区域的1-3%"
+    "d": "在17倍下采样时，对已有像素进行重编码修复了47-73%的失败，远高于随机区域的1-3%，说明多数错误源于已有像素未被充分利用"
+   },
+   {
+    "h": "ZoomBench",
+    "d": "在17倍下采样时，23-50%的失败需要新像素，而在4倍下采样时降至12-23%，表明第一阶段预算影响新像素需求"
+   },
+   {
+    "h": "TextVQA",
+    "d": "对文本内容的重编码在4倍放大时已饱和，而物体区域在6-12倍放大时仍有效，说明不同对象类型对细节感知的敏感性不同"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Is a vision-language model (VLM) that misses a small detail near-sighted, distracted, inattentive, or blind? The question arises whenever a zoom helps: a VLM that answers a fine-grained question wrongly on the full image will frequently answer it correctly after a zoom, in which the relevant region is cropped out of the image and the crop is rendered with more visual tokens than the region occupied on the first pass. This observation underlies an active line of work, from training-free crop selection and learned zoom policies to methods that revisit already-computed visual tokens instead of encoding anything new. They rest on different beliefs about why the zoom helps. One account holds that the first visual pass simply did not preserve the detail. A second holds that the detail was there but too small, since enlarging the same pixels already helps. A third holds that zooming works mostly by removing background interference. A fourth holds that the evidence is already present in the tokens the model computed, so that the zoom helps only by making the model use what it has, and routing those tokens to the answer would do as well. Each account is backed by gains in benchmark averages, which cannot tell for a given failure which account applies, and each implies a different system design.",

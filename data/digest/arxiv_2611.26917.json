@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉编码",
-  "core": "视觉信息增益（VIG）概念，用于评估视觉编码在无编码器模型中的作用",
-  "gain": "与编码器模型相比，无编码器模型在五种图像类型上布局信息增加0.53到0.76 nats",
+  "task": "视觉编码器价值分析",
+  "core": "通过对比真实图像、打乱图像和均匀图像的文本生成损失，量化了图像对语言模型的贡献，拆分为全局信息和布局信息两部分",
+  "gain": "在文档数据上获得0.53到0.76 nats的布局信息，表明生产规模模型已具备部分布局感知能力",
   "kind": "分析研究"
  },
  "about": {
@@ -57,35 +57,43 @@
  },
  "aid": "2611.26917",
  "story": {
-  "task": "视觉编码",
-  "what": "视觉信息增益（VIG）概念，用于评估视觉编码在无编码器模型中的作用",
-  "claim": "作者认为视觉编码的主要贡献在于布局信息，特别是读取图像中的文本能力",
-  "prior": "无编码器模型直接从图像中提取信息，而编码器模型则通过布局信息提供额外优势",
-  "gap": "无编码器模型在布局信息上落后，编码器模型则通过布局信息提供优势",
+  "task": "视觉编码器价值分析",
+  "what": "通过对比真实图像、打乱图像和均匀图像的文本生成损失，量化了图像对语言模型的贡献，拆分为全局信息和布局信息两部分",
+  "claim": "作者认为视觉编码器的核心价值在于提取图像的布局信息，而非全局图像统计信息",
+  "prior": "Shukor等人从头训练模型，发现无编码器模型初始落后但增长更快；Chen等人比较无编码器与有编码器模型，发现前者在训练中表现更优",
+  "gap": "前人仅通过文本生成损失比较模型性能，未区分图像贡献的类型；忽略了布局信息在模型训练中的关键作用",
   "kind": "分析研究",
-  "hook": "布局信息是无编码器模型的短板",
+  "hook": "编码器优势全在布局信息",
   "how": [
    {
-    "h": "替换图像",
-    "d": "用均匀图像替换原始图像，保持文本位置不变"
+    "h": "构建三类图像条件",
+    "d": "设置真实图像（L_real）、打乱图像（L_perm）、均匀图像（L_unif）三种场景，分别计算文本生成损失"
    },
    {
-    "h": "打乱图像",
-    "d": "打乱图像中的像素块，保持文本位置不变"
+    "h": "计算视觉信息增益",
+    "d": "用L_unif减去L_real得到视觉信息增益，进一步拆分为全局信息和布局信息两部分"
    },
    {
-    "h": "训练过程",
-    "d": "通过训练过程评估布局信息的增长"
+    "h": "分析布局信息演化",
+    "d": "观察打乱图像下损失变化，判断布局信息是否被破坏，验证其在模型训练中的存在性"
    }
   ],
   "proof": [
    {
-    "h": "GEMMA 4 12B",
-    "d": "与编码器模型相比，无编码器模型在五种图像类型上布局信息增加0.53到0.76 nats，而编码器模型为0.65到0.82 nats，无编码器模型的训练阶段显示布局信息增长"
+    "h": "Gemma 4 12B",
+    "d": "在文档数据上获得0.53到0.76 nats的布局信息，表明生产规模模型已具备部分布局感知能力"
+   },
+   {
+    "h": "Mono-InternVL",
+    "d": "在相同文档上获得0.53到0.76 nats布局信息，与Gemma 4 12B一致，说明无编码器模型也能学习布局信息"
+   },
+   {
+    "h": "SigLIP 2 + decoder",
+    "d": "在打乱图像上，有编码器与无编码器模型损失差异缩小至0.04 nats，说明编码器优势仅来自布局信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Encoder-free vision-language models drop the pretrained vision encoder and feed pixel patches to the language decoder through a lightweight patch embedding. One transformer then handles both modalities, any resolution and any interleaving of images and text, and no separate vision pretraining is needed. Production models now take this route, and whether the visual encoder is still needed has become a scaling question. Shukor et al. train models with and without a separate encoder from scratch and find no inherent advantage of the encoder. Chen et al. compare encoder-free models with models built on a pretrained encoder and find that the encoder-free models start behind and improve faster with compute. Both studies, like other scaling studies of decoders that read images, compare the two families on the next-token loss of the text in image-text data, the multimodal loss."

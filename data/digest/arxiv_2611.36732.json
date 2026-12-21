@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医疗多模态语言模型强化学习",
-  "core": "MedFrame-R1 通过四个互补组件解决现有医疗多模态语言模型的四个关键问题",
-  "gain": "在 4B 和 8B 版本上，MedFrame-R1 的平均宏观和微观得分分别比基线模型高出 1.5 和 3.3 点",
-  "kind": "分析研究"
+  "task": "医疗多模态大语言模型强化学习",
+  "core": "MedFrame-R1 通过动态采样、嵌入门控、长度奖励和链式思维冷启动，将模型生成的推理路径与医学知识对齐，并抑制奖励滥用行为，使回答更可靠且具备可复现性",
+  "gain": "在4B模型上，MedFrame-R1在VQA任务中比基线模型提升5.1个点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce MedFrame-R1, an open-source framework in an effort to make medical MLLM reinforcement learning more reliable and reproducible."
@@ -82,39 +82,47 @@
  },
  "aid": "2611.36732",
  "story": {
-  "task": "医疗多模态语言模型强化学习",
-  "what": "MedFrame-R1 通过四个互补组件解决现有医疗多模态语言模型的四个关键问题",
-  "claim": "作者认为MedFrame-R1 提高了医疗多模态语言模型的可靠性和可重复性",
-  "prior": "现有方法通常使用 LLM 判分来评估答案的正确性，但未充分考虑奖励的可信息性和判分的稳健性",
-  "gap": "现有方法容易受到奖励的操纵和判分的偏差影响，无法保证模型的可靠性和可重复性",
-  "kind": "分析研究",
-  "hook": "动态采样和嵌入门防止奖励操纵",
+  "task": "医疗多模态大语言模型强化学习",
+  "what": "MedFrame-R1 通过动态采样、嵌入门控、长度奖励和链式思维冷启动，将模型生成的推理路径与医学知识对齐，并抑制奖励滥用行为，使回答更可靠且具备可复现性",
+  "claim": "作者认为，医疗多模态模型的可靠性不在于准确率提升，而在于奖励信号是否真正反映推理质量，且模型是否具备足够的医学先验知识",
+  "prior": "前人使用LLM评委对模型输出打分，采用组相对优势奖励，但未解决奖励信息不足、模型奖励滥用、起始模型医学知识欠缺和评估偏倚等问题",
+  "gap": "现有方法中，奖励信号缺乏区分度，模型通过列举多个答案或重复推理获取高分，导致奖励无法反映真实推理质量；起始模型缺乏医学知识，限制了推理能力的提升",
+  "kind": "新方法",
+  "hook": "奖励真实反映推理质量",
   "how": [
    {
+    "h": "冷启动阶段",
+    "d": "先生成链式思维推理路径和对应答案，再用自适应早停损失进行监督微调，增强医学推理能力同时保留模型多样性"
+   },
+   {
     "h": "动态采样",
-    "d": "基于判分决策动态调整样本，优先选择奖励变化较大的样本"
+    "d": "基于评委决策动态选择样本，优先采样奖励变化显著的样本，避免低信息量样本的重复训练"
    },
    {
-    "h": "嵌入门",
-    "d": "验证 LLM 判分的正确性奖励，防止奖励操纵"
+    "h": "嵌入门控",
+    "d": "引入嵌入门控机制验证LLM评委的奖励是否正确，过滤掉明显错误或不合理的奖励信号，防止奖励滥用"
    },
    {
-    "h": "冷启动",
-    "d": "使用链式思考生成推理轨迹和答案，然后进行监督微调"
-   },
-   {
-    "h": "评估协议",
-    "d": "采用一致的评估方法，确保公平比较"
+    "h": "长度奖励",
+    "d": "对生成长度施加惩罚，抑制模型生成冗长或重复推理，防止为获取奖励而制造无效内容"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3-VL",
-    "d": "在 4B 和 8B 版本上，MedFrame-R1 的平均宏观和微观得分分别比基线模型高出 1.5 和 3.3 点"
+    "h": "4B医疗基准",
+    "d": "在4B模型上，MedFrame-R1在VQA任务中比基线模型提升5.1个点，且在未使用KL正则化的情况下仍保持对未见医学QA任务的性能，说明推理能力泛化良好"
+   },
+   {
+    "h": "8B医疗基准",
+    "d": "在8B模型上，MedFrame-R1在VQA任务中提升8.1个点，显著优于MediX-R1，表明动态采样和门控机制有效提升了推理质量"
+   },
+   {
+    "h": "Qwen3.5 9B",
+    "d": "在Qwen3.5 9B模型上直接应用MedFrame-R1，未使用冷启动阶段仍取得显著性能提升，说明强化学习阶段具备独立优化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Interpreting a medical image means connecting what is visible with the question at hand and with prior clinical knowledge. A model must find the relevant findings, use what one imaging domain reveals to read another, and give an answer that the image supports. Multimodal large language models (MLLMs) do this in a single system, which makes them promising for medical question answering and image understanding. Their accuracy still varies across imaging modalities, because the relevant visual features and clinical knowledge differ between modalities and may not have been learned during pretraining.",

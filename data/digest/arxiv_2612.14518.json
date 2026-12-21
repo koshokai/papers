@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "BiSeek将视频理解中的证据寻找和推理分离，共享相同的中间目标",
-  "gain": "在1小时长的StreamArena上，BiSeek提高了反应性查询的准确率从15.1%到18.8%",
-  "kind": "分析研究"
+  "task": "流视频理解",
+  "core": "BiSeek 用一个冻结的多模态嵌入器检索证据，一个冻结的多模态大语言模型进行推理。对反应式查询，从历史帧中检索匹配片段；对预判式查询，先生成视觉证据目标，再根据相似度上升选择候选时刻",
+  "gain": "反应式查询准确率从15.1提升至18.8，预判式查询准确率从13.4提升至20.3，优于所有基线模型",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present BiSeek, a lightweight and training-free framework that decouples evidence seeking from reasoning: one frozen multimodal embedder seeks the evidence for both kinds of query, and a frozen multimodal large language model (MLLM) reasons over it."
@@ -71,39 +71,47 @@
  },
  "aid": "2612.14518",
  "story": {
-  "task": "视频理解",
-  "what": "BiSeek将视频理解中的证据寻找和推理分离，共享相同的中间目标",
-  "claim": "作者认为BiSeek解决了视频理解中证据寻找和推理分离的问题",
-  "prior": "现有方法主要通过不同的管道处理反应性查询和主动性查询，分别保持历史记忆和训练模型以决定何时响应",
-  "gap": "BiSeek解决了现有方法在处理反应性查询和主动性查询时的分离问题，通过共享相同的中间目标来提高性能",
-  "kind": "分析研究",
-  "hook": "BiSeek将视频理解中的证据寻找和推理分离",
+  "task": "流视频理解",
+  "what": "BiSeek 用一个冻结的多模态嵌入器检索证据，一个冻结的多模态大语言模型进行推理。对反应式查询，从历史帧中检索匹配片段；对预判式查询，先生成视觉证据目标，再根据相似度上升选择候选时刻",
+  "claim": "作者认为，证据检索与推理应解耦，因为两者可独立优化，且证据的感知过程无需训练即可持续进行",
+  "prior": "ReKV 和 StreamKV 为反应式查询保留 MLLM 的键值缓存，仅向后检索；ViSpeak 为预判式查询添加分类头，联合微调判断响应时机；Response-G1 在每帧提示 MLLM 判断，导致计算开销高",
+  "gap": "前人方法要么依赖训练微调，要么在推理时频繁调用模型，导致效率低或无法实时响应；预判式查询缺乏对事件外观的描述，难以提前检测",
+  "kind": "新方法",
+  "hook": "解耦感知与推理，一个嵌入器服务所有查询",
   "how": [
    {
-    "h": "编码",
-    "d": "将视频流和查询编码为段嵌入和查询嵌入，通过相似性找到证据"
+    "h": "编码流",
+    "d": "流视频实时输入到冻结的多模态嵌入器，生成帧级嵌入，形成可搜索的段级索引，用于后续证据检索"
    },
    {
-    "h": "证据寻找",
-    "d": "反应性查询：从过去最相似的片段中检索；主动性查询：片段相似度上升时标记候选时刻"
+    "h": "生成VET",
+    "d": "对预判式查询，由冻结的MLLM生成视觉证据目标（VETs），即事件可能的视觉描述，作为检索依据"
    },
    {
-    "h": "推理",
-    "d": "使用相同的冻结嵌入器选择片段，MMLM在候选时刻回答查询"
+    "h": "检索证据",
+    "d": "反应式查询直接匹配历史段索引，找到最相似的过去片段；预判式查询监控当前帧与VET的相似度上升，标记候选时刻"
+   },
+   {
+    "h": "推理回答",
+    "d": "在检索到的片段或候选时刻，冻结的MLLM基于视频内容进行推理并生成最终答案，不进行任何训练"
    }
   ],
   "proof": [
    {
     "h": "StreamArena",
-    "d": "在1小时长的StreamArena上，BiSeek提高了反应性查询的准确率从15.1%到18.8%，主动性查询的准确率从13.4%到20.3%，超过最强基线"
+    "d": "反应式查询准确率从15.1提升至18.8，预判式查询准确率从13.4提升至20.3，优于所有基线模型"
    },
    {
-    "h": "内存占用",
-    "d": "BiSeek平均占用2.27MiB的嵌入，保持实时流"
+    "h": "Em-Garde",
+    "d": "在相同MLLM基础上，BiSeek在所有评估指标上均超越所有训练型模型，证明解耦架构更高效"
+   },
+   {
+    "h": "PO",
+    "d": "性能随嵌入器能力提升而线性增长，从CLIP到Qwen3-VL-Embedding，验证了嵌入器质量对整体性能的直接贡献"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Streaming video understanding requires identifying visual evidence relevant to a user’s query as the video unfolds. Depending on the query, this evidence may lie in either temporal direction. For a reactive query, such as asking which of two people seen an hour ago was carrying a bag, the evidence lies in the observed history. For a proactive query, such as asking to be notified when a pool player wins the game, it has yet to appear and must be detected in the incoming video.",

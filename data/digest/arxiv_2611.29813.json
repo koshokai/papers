@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人控制",
-  "core": "HR-AH，一种轻量级的递归动作头部，用于VLA模型",
-  "gain": "在LIBERO基准上，HR-AH达到97.0%的成功率，比其他方法低4.40个平均链长",
+  "task": "视觉语言动作决策",
+  "core": "HR-AH将动作推理拆分为两个频率不同的潜态：低层级快速更新以响应运动指令，高层级缓慢更新以融合视觉理解，通过嵌套推理循环交换信息，实现轻量级分层决策",
+  "gain": "在LIBERO上达到97.0%的成功率，优于RD-VLA和OpenVLA，说明分层结构提升了任务完成率",
   "kind": "新方法"
  },
  "about": {
@@ -85,35 +85,47 @@
  },
  "aid": "2611.29813",
  "story": {
-  "task": "机器人控制",
-  "what": "HR-AH，一种轻量级的递归动作头部，用于VLA模型",
-  "claim": "作者认为HR-AH通过在低频和高频状态之间交换信息，实现了有效的递归计算",
-  "prior": "现有方法要么使用单一的未分化状态，要么使用链式推理",
-  "gap": "单一状态的递归头部无法同时处理任务上下文和运动命令，导致效率低下",
+  "task": "视觉语言动作决策",
+  "what": "HR-AH将动作推理拆分为两个频率不同的潜态：低层级快速更新以响应运动指令，高层级缓慢更新以融合视觉理解，通过嵌套推理循环交换信息，实现轻量级分层决策",
+  "claim": "作者认为，任务级上下文与运动指令的演化速率差异导致单一潜态状态难以有效建模，显式分离二者可提升推理效率与准确性",
+  "prior": "前人采用单一潜态的递归动作头，统一编码任务上下文与运动指令，导致状态需同时表示变化速率差异大的信息",
+  "gap": "单一潜态必须同时承载缓慢演化的任务状态和快速变化的运动指令，造成状态空间过载；本文通过分层潜态解耦，解决了状态表示冲突与效率瓶颈",
   "kind": "新方法",
-  "hook": "轻量级递归头部实现高效推理",
+  "hook": "分层潜态，快慢分离",
   "how": [
    {
-    "h": "分解",
-    "d": "将状态分解为低频和高频两个组件，分别处理任务上下文和运动命令"
+    "h": "初始化潜态",
+    "d": "初始化低层级潜态基于初始动作令牌和本体感知状态，高层级潜态基于视觉理解与指令信息初始化，两者初始值独立设置"
    },
    {
-    "h": "迭代",
-    "d": "在低频状态下迭代，高频状态下决策，迭代发生在头部而不是骨干网络"
+    "h": "低频更新",
+    "d": "高层级潜态以较慢频率更新，融合视觉输入与指令引导的低层级状态，用于长期任务规划与上下文建模"
    },
    {
-    "h": "交换",
-    "d": "低频状态和高频状态通过嵌套的推理循环交换信息"
+    "h": "高频更新",
+    "d": "低层级潜态以高频频率更新，直接响应动作令牌和实时本体感知，用于快速调整运动指令"
+   },
+   {
+    "h": "信息交换",
+    "d": "在嵌套推理循环中，高层级状态向低层级提供任务级指导，低层级状态将执行反馈传递给高层级，形成双向信息流"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在LIBERO基准上，HR-AH达到97.0%的成功率，比其他方法低4.40个平均链长"
+    "d": "在LIBERO上达到97.0%的成功率，优于RD-VLA和OpenVLA，说明分层结构提升了任务完成率"
+   },
+   {
+    "h": "CALVIN ABC->D",
+    "d": "平均链长达到4.40，优于RD-VLA（3.39）和OpenVLA（3.27），表明分层推理增强了长链任务的稳定性"
+   },
+   {
+    "h": "推理延迟",
+    "d": "推理延迟最低为49.63ms，是所有方法中最低，证明分层结构在保持性能的同时显著降低计算开销"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models attach an action decoder to a pretrained vision-language backbone, bringing general-purpose robotic manipulation directly from raw images and natural-language commands within reach. However, deploying these models onboard at control frequency demands a compact backbone. A growing line of tiny VLAs delivers this by shrinking the backbone to a fraction of the original scale, but a smaller backbone has less capacity available for deliberation at inference time. Chain-of-Thought decoding at 3–8.5B parameters and dual-system designs that distribute modalities across large VLM subsystems can restore deliberation, but they reintroduce the very costs that a tiny backbone was chosen to avoid. Recurrent action heads offer a lighter path by iterating in latent space before committing to an action. Latent iteration suits chunked continuous control well, since the objective is to refine a motor plan rather than to generate tokens sequentially. However, latent recurrence alone does not determine how computation should be organized. Within an action chunk, task-level context remains relatively steady while concrete motor commands must be jointly refined across timesteps. Refining them in a single recurrent state forces it to represent quantities that evolve at different rates, analogous to running a task planner at servo rate. This raises a central question: can explicitly separating the two improve the effectiveness and efficiency of recurrent computation without increasing the backbone’s computational burden?",

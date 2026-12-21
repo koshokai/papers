@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "几何问题解决",
-  "core": "MSPO框架，解决模块间信用纠缠问题",
-  "gain": "MSPO平均准确率为37.21%，比GRPO高2.01个百分点，比PAPO高1.71个百分点",
-  "kind": "新方法"
+  "task": "多模态强化学习中的模块级信用纠缠问题",
+  "core": "MSPO框架为视觉编码器设计独立的感知奖励信号，基于检查列表回答生成CaPR，同时保留投影器和LLM模块的最终答案导向更新",
+  "gain": "3B模型在Geo3K上平均准确率达37.21%，比GRPO高2.01个百分点，优于PAPO和VPPO",
+  "kind": "分析研究"
  },
  "about": {
   "en": "To address this limitation, we propose Module-Specific Policy Optimization (MSPO), a framework that separates perceptual and outcome-based learning signals across model modules."
@@ -79,39 +79,47 @@
  },
  "aid": "2611.32687",
  "story": {
-  "task": "几何问题解决",
-  "what": "MSPO框架，解决模块间信用纠缠问题",
-  "claim": "作者认为MSPO解决了模块间信用纠缠问题，提高了模型的多模态推理能力",
-  "prior": "现有方法共享一个优势信号，用于优化视觉编码器、投影器和LLM模块",
-  "gap": "前人方法无法区分视觉感知错误和逻辑推理错误，导致模块间信用纠缠",
-  "kind": "新方法",
-  "hook": "通过感知奖励区分视觉感知错误和逻辑推理错误",
+  "task": "多模态强化学习中的模块级信用纠缠问题",
+  "what": "MSPO框架为视觉编码器设计独立的感知奖励信号，基于检查列表回答生成CaPR，同时保留投影器和LLM模块的最终答案导向更新",
+  "claim": "作者认为视觉感知错误与推理错误应被分离评估，模块间的信用分配不应由统一的最终答案信号主导",
+  "prior": "PEARL使用感知检查列表评估视觉正确性，MoCA通过文本推理器区分感知与推理错误，为不同模块分配不同优势信号",
+  "gap": "前人方法在训练中使用统一的最终答案优势信号，导致视觉编码器与推理模块的更新相互干扰，无法区分错误来源",
+  "kind": "分析研究",
+  "hook": "感知与推理错误分开训练",
   "how": [
    {
-    "h": "生成检查清单",
-    "d": "根据任务相关事实生成检查清单，包含每个图像中可直接观察到的信息"
+    "h": "构建感知检查列表",
+    "d": "设计覆盖图像中可观察事实的检查列表问题，模型独立生成对原任务和每个检查列表问题的回答"
    },
    {
-    "h": "生成响应",
-    "d": "分别生成对原始任务问题和每个检查清单问题的响应"
+    "h": "计算CaPR",
+    "d": "通过阈值判断检查列表准确率获得感知符号，利用Beta分布对潜在感知准确率的后验置信度调节奖励强度"
    },
    {
-    "h": "计算感知奖励",
-    "d": "从检查清单的正确性及后验置信计算感知奖励CaPR"
+    "h": "构造视觉优势",
+    "d": "对CaPR进行组相对归一化，并根据主任务成功率缩放，形成用于视觉编码器训练的模块特定优势信号"
+   },
+   {
+    "h": "保留推理更新",
+    "d": "投影器和LLM模块仍使用基于最终答案正确性的GRPO优势信号进行更新"
    }
   ],
   "proof": [
    {
-    "h": "3B模型",
-    "d": "MSPO平均准确率为37.21%，比GRPO高2.01个百分点，比PAPO高1.71个百分点"
+    "h": "Geo3K",
+    "d": "3B模型在Geo3K上平均准确率达37.21%，比GRPO高2.01个百分点，优于PAPO和VPPO"
    },
    {
-    "h": "3B模型",
-    "d": "MSPO在Geo3K上训练，仍能取得84.37%的A-OKVQAMC准确率和38.40%的SimpleVQA-EN准确率，优于GRPO和DAPO"
+    "h": "MMMU-Pro",
+    "d": "在MMMU-Pro上达到最高准确率，表明MSPO在通用推理任务中也有效"
+   },
+   {
+    "h": "A-OKVQAMC",
+    "d": "在A-OKVQAMC上准确率达84.37%，显著优于GRPO和DAPO"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal reasoning is a fundamental capability of multimodal large language models (MLLMs) for addressing complex vision-language tasks, such as geometric problem solving and chart interpretation. Recently, to enhance the multimodal reasoning capabilities of MLLMs, reinforcement learning with verifiable rewards (RLVR) methods based on Group Relative Policy Optimization (GRPO) have been widely adopted.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人操作记忆",
-  "core": "MotionMEM 方法通过自监督运动标记扩展了帧记忆，记录了采样帧之间的变化",
-  "gain": "MotionMEM 比 2048 个帧的帧记忆表现更好，但额外的帧没有帮助",
+  "task": "机器人操作中的过程记忆",
+  "core": "MotionMEM在稀疏采样帧记忆基础上，引入自监督运动令牌，通过运动编码器捕捉帧间变化，将过程信息编码为单个运动令牌",
+  "gain": "在BinFill任务中，MotionMEM达到54%成功率，而增加帧数量至八倍后成功率为45%，说明运动令牌优于额外帧",
   "kind": "新方法"
  },
  "about": {
@@ -66,39 +66,43 @@
  },
  "aid": "2611.36715",
  "story": {
-  "task": "机器人操作记忆",
-  "what": "MotionMEM 方法通过自监督运动标记扩展了帧记忆，记录了采样帧之间的变化",
-  "claim": "作者认为运动标记能更准确地记录过程变化",
-  "prior": "前人通常使用帧记忆来保存过去场景的外观、对象身份和空间布局",
-  "gap": "帧记忆无法区分同一场景的不同过程，而 MotionMEM 能捕捉变化",
+  "task": "机器人操作中的过程记忆",
+  "what": "MotionMEM在稀疏采样帧记忆基础上，引入自监督运动令牌，通过运动编码器捕捉帧间变化，将过程信息编码为单个运动令牌",
+  "claim": "作者认为，机器人操作中真正需要记忆的是场景的变化过程，而非静态的外观快照",
+  "prior": "前人使用稀疏采样帧记忆，仅记录场景外观，无法反映帧间动态变化",
+  "gap": "静态帧记忆无法区分相似帧之间的过程差异，导致政策无法理解场景演变，因而无法完成依赖过程推理的任务",
   "kind": "新方法",
-  "hook": "运动标记比帧记忆更有效地记录过程变化",
+  "hook": "记忆过程而非外观",
   "how": [
    {
-    "h": "编码",
-    "d": "使用冻结的视频 VAE 建立运动编码器，将每个视频窗口总结为一个标记"
+    "h": "构建帧记忆",
+    "d": "从稀疏采样的视频帧中提取外观令牌，保留场景的外观和物体布局"
    },
    {
-    "h": "训练",
-    "d": "运动编码器训练目标是重建从第一个帧到整个窗口的内容"
+    "h": "生成运动令牌",
+    "d": "基于冻结的视频VAE构建运动编码器，对每个视频窗口进行处理，从首帧重建其余帧，输出反映变化的运动令牌"
    },
    {
-    "h": "读取",
-    "d": "VLA 政策读取两个流作为时间顺序的序列"
+    "h": "融合记忆流",
+    "d": "将外观令牌与运动令牌按时间顺序拼接，作为VLA策略的输入记忆流，统一处理过程与状态信息"
    }
   ],
   "proof": [
    {
     "h": "BinFill",
-    "d": "MotionMEM 比 2048 个帧的帧记忆表现更好，但额外的帧没有帮助"
+    "d": "在BinFill任务中，MotionMEM达到54%成功率，而增加帧数量至八倍后成功率为45%，说明运动令牌优于额外帧"
    },
    {
     "h": "RouteStick",
-    "d": "MotionMEM 在 RouteStick 上比 512 个帧的帧记忆高出约 14 分，且增加帧数没有帮助"
+    "d": "MotionMEM在RouteStick上比512帧记忆高出14个百分点，且增加帧数量不再提升性能，表明运动令牌更有效"
+   },
+   {
+    "h": "RoboMME-16",
+    "d": "在16个通用记忆任务中，MotionMEM保持优势，说明其过程建模能力具有泛化性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Many manipulation tasks cannot be solved from the current observation alone. A robot asked to retrace a route it was shown, or to find an object after two objects have swapped places must remember what happened earlier. Vision-language-action (VLA) models, however, act mostly on the current or very recent observations, which has motivated explicit memory for robot control. A widely used memory mechanism is a sparse set of sampled frames, which preserve appearance, object identity, and spatial layout. However, frames are snapshots, so when two frames look alike, the policy cannot tell which process connected them (Fig. 1a) – the policy needs to remember the process, not just snapshots."

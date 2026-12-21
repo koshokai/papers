@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D CT Vision-languag",
-  "core": "新的审计方法，通过在CT图像中插入和移除肺结节来评估模型是否真正关注结节",
-  "gain": "",
+  "task": "3D CT VLM 找瘤能力审计",
+  "core": "在公共胸CT上插入合成结节、胸腔积液和气胸，对比模型对修改前后图像的回答差异，用对数几率比衡量结节存在性判断",
+  "gain": "MedGemma 1.5和Qwen3-VL对20mm结节的响应显著提升，但AUC仅达0.72和0.76",
   "kind": "分析研究"
  },
  "about": {
@@ -83,39 +83,43 @@
  },
  "aid": "2611.40796",
  "story": {
-  "task": "3D CT Vision-languag",
-  "what": "新的审计方法，通过在CT图像中插入和移除肺结节来评估模型是否真正关注结节",
-  "claim": "作者认为VLMs可能没有真正关注CT图像中的结节",
-  "prior": "现有评估方法仅关注模型与报告的匹配度，未评估模型是否真正理解结节",
-  "gap": "现有模型在插入和移除结节后的表现差异不大，且对结节的响应不一致",
+  "task": "3D CT VLM 找瘤能力审计",
+  "what": "在公共胸CT上插入合成结节、胸腔积液和气胸，对比模型对修改前后图像的回答差异，用对数几率比衡量结节存在性判断",
+  "claim": "作者认为，仅通过报告一致性评估无法验证模型是否真正感知到图像中的病变，真正的检测能力需通过控制的图像修改来验证",
+  "prior": "前人使用报告匹配作为评估标准，如MedGemma 1.5、CT-CHAT等模型仅通过与报告的语义一致来判断性能",
+  "gap": "报告匹配无法区分模型是基于图像中真实病变作答还是依赖其他信息，前人未进行图像干预下的响应对比，导致评估结果可能高估模型的病变感知能力",
   "kind": "分析研究",
-  "hook": "VLMs可能未真正关注CT图像中的结节",
+  "hook": "模型答对不等于看见病灶",
   "how": [
    {
-    "h": "插入",
-    "d": "在55个CT图像中插入20mm结节，评估模型对这些图像的响应"
+    "h": "插入合成病变",
+    "d": "在TotalSegmentator数据集的55个CT中，插入大小和衰减可控的肺结节、胸腔积液和气胸，生成带病变和无病变的对照图像"
    },
    {
-    "h": "移除",
-    "d": "移除30个真实结节，评估模型对这些图像的响应"
+    "h": "移植真实病变",
+    "d": "将30个来自LIDC-IDRI的真实结节移植到相同CT中，形成有结节和无结节的版本，用于验证模型对真实病变的响应"
    },
    {
-    "h": "比较",
-    "d": "比较插入和移除结节后的模型响应，验证模型是否真正关注结节"
+    "h": "移除真实病变",
+    "d": "从LIDC-IDRI和CT-RATE数据集中移除真实结节，比较模型在有结节和无结节状态下的表现变化"
    }
   ],
   "proof": [
    {
     "h": "TotalSegmentator",
-    "d": "四模型在所有大小的结节上均未表现出一致的响应，且响应变化小"
+    "d": "MedGemma 1.5和Qwen3-VL对20mm结节的响应显著提升，但AUC仅达0.72和0.76，说明响应增强幅度远小于患者间差异，模型对结节的感知能力有限"
    },
    {
     "h": "LIDC-IDRI",
-    "d": "移除结节后，模型的响应变化更大，且AUC值降低"
+    "d": "移除真实结节后，NV-Reason-CT和MedGemma 1.5的AUC下降，且在LIDC-IDRI上降幅更大，表明模型对真实结节存在依赖性"
+   },
+   {
+    "h": "CT-RATE",
+    "d": "结节移除导致模型响应下降，且真实AUC与合成AUC在14个模型-发现对中呈显著正相关（Spearman rho=0.79），说明合成审计可反映真实性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language Models (VLMs) now process whole CT volumes and are usually evaluated with questions derived from radiology reports. Such evaluations measure agreement with the report. Yet VLMs have shown near-chance spatial reasoning and correct answers without the image. Agreement therefore does not show whether an answer is based on the finding in the image. In medical physics, model observers measure the detectability of known objects in known backgrounds as a function of size and contrast. For frozen CT encoders, detection performance has been related to lesion size and contrast. iTRIALSPACE inserted synthetic nodules into CT volumes, evaluated VLMs on selected slices, compared host and donor contexts, and found that the host anatomy can matter more than the nodule. In 2D mammography, removing annotated lesions, using a lesion-free edit as control, showed that accuracy overstates the use of lesion evidence. For VLMs that answer questions about the whole volume, a corresponding analysis has, to our knowledge, not been reported."

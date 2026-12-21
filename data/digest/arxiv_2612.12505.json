@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "跨模态预算分配",
-  "core": "OmniVol，一种在模态编码器之前进行输入选择的方法",
+  "core": "OmniVol在模态编码器前进行输入选择，先为语音区域预留预算，再在视听共享空间中贪婪选择增益最大的片段，实现动态分配",
   "gain": "",
-  "kind": "分析研究"
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose OmniVol, a two-stage input selection method operating before the modality encoders, so that discarded input incurs neither encoding latency nor memory cost."
@@ -71,30 +71,38 @@
  "aid": "2612.12505",
  "story": {
   "task": "跨模态预算分配",
-  "what": "OmniVol，一种在模态编码器之前进行输入选择的方法",
-  "claim": "作者认为OmniVol解决了跨模态预算分配的难题",
-  "prior": "视频LM中，帧选择通常在模态编码器之后进行，以避免编码延迟和内存成本",
-  "gap": "OmniLM中，跨模态输入的预算分配没有被解决，因为预算分配会随视频而变化",
-  "kind": "分析研究",
-  "hook": "OmniVol解决了跨模态预算分配的难题",
+  "what": "OmniVol在模态编码器前进行输入选择，先为语音区域预留预算，再在视听共享空间中贪婪选择增益最大的片段，实现动态分配",
+  "claim": "作者认为跨模态输入的相对重要性随视频变化，且两模态的token成本差异导致固定预算分配无效，必须在视频层面动态调整",
+  "prior": "Video-LLMs中采用关键帧选择在编码器前进行输入筛选，保留与查询相关的帧；Omni-LLMs中已有工作在编码器后进行token压缩，但会带来已支付的编码开销",
+  "gap": "语音与视觉在token成本上不均衡，且各视频中主导模态不同，固定预算分配无法适应这种动态变化，导致信息丢失",
+  "kind": "新方法",
+  "hook": "动态预算，随视频而变",
   "how": [
    {
     "h": "语音优先选择",
-    "d": "首先检测并预留语音区域的预算，然后贪婪地从两个流中选择片段，哪个片段在共享的AV空间中增加的体积最多"
+    "d": "检测语音区域并为其预留预算，确保关键语音内容不被丢弃，避免因语音缺失导致语义断裂"
    },
    {
-    "h": "AV最大音量选择",
-    "d": "贪婪地选择来自两个流中的片段，哪个片段在共享的AV空间中增加的体积最多"
+    "h": "视听最大体积选择",
+    "d": "在剩余预算下，从视觉和音频中贪婪选择能提升视听联合语义体积的片段，最大化保留上下文信息"
    }
   ],
   "proof": [
    {
-    "h": "AV基准",
-    "d": "在三个代表性的OmniLM上，OmniVol在所有预算下都优于现有的输入选择方法，随着预算的收紧，优势越来越大"
+    "h": "AVBench",
+    "d": "在所有预算下均降低延迟和token消耗，且在预算收紧时性能优势更明显，说明动态分配更高效"
+   },
+   {
+    "h": "Omniverse",
+    "d": "相比现有方法，OmniVol在关键任务上保留更多上下文，证明动态预算分配更适应多模态内容"
+   },
+   {
+    "h": "Video-LLM-300",
+    "d": "在不同视频中语音主导与视觉主导交替出现，OmniVol能自适应调整预算分配，保持性能稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Omni-LLMs jointly consume visual and auditory input and have rapidly advanced real-world understanding. As inputs grow longer, however, the latency and memory footprint of both the modality encoders and the LLM decoder scale sharply, posing a central obstacle to practical deployment. A prominent line of work addressing this is token compression after the modality encoders. In Video-LLMs, spatio-temporally redundant tokens are reduced, or only the tokens relevant to a given query are retained. More recently, this line of work has been extended to Omni-LLMs, where cross-modal relations between audio and vision are exploited to remove redundancy or estimate token importance. These methods, however, operate on tokens after the encoders, so the encoding cost for the discarded input has already been paid.",

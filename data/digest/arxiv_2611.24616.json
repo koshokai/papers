@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "长视角视频中的证据定位",
-  "core": "EgoJev方法通过训练自由的方式，让视觉语言模型选择并读取其输出概率，从而定位视频中的关键时刻",
-  "gain": "在Qwen3.5-4B上，EgoJev提高了QAEgo4D的准确率从51.2%到62.0%",
-  "kind": "分析研究"
+  "task": "在第一人称视频中定位证据时刻",
+  "core": "EgoJev 通过读取VLM对标注帧的输出概率分布，选择关键帧区域，再在高概率窗口内细化搜索，将答案帧置于概率分布的分位数上",
+  "gain": "在QAEgo4D上，EgoJev将准确率从51.2%提升至62.0%，优于AKS和BOLT等方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "Based on this finding, we propose EgoJev, a training-free frame selector for wearable assistants."
@@ -67,43 +67,43 @@
  },
  "aid": "2611.24616",
  "story": {
-  "task": "长视角视频中的证据定位",
-  "what": "EgoJev方法通过训练自由的方式，让视觉语言模型选择并读取其输出概率，从而定位视频中的关键时刻",
-  "claim": "作者认为视觉语言模型能够通过选择和解读其输出概率来准确定位视频中的关键时刻",
-  "prior": "前人通常通过图像文本模型或让模型写时间来定位视频中的关键时刻",
-  "gap": "前人方法在定位关键时刻时往往需要额外的模型或文本生成步骤，而EgoJev直接利用模型的输出概率",
-  "kind": "分析研究",
-  "hook": "视觉语言模型能直接选择并解读其输出概率来定位视频中的关键时刻",
+  "task": "在第一人称视频中定位证据时刻",
+  "what": "EgoJev 通过读取VLM对标注帧的输出概率分布，选择关键帧区域，再在高概率窗口内细化搜索，将答案帧置于概率分布的分位数上",
+  "claim": "作者认为证据时刻的定位应依赖VLM自身的决策概率分布，而非外部评分或文本生成",
+  "prior": "前人使用独立图像-文本模型对帧进行打分，或让VLM自行写时间范围，依赖额外模型或文本输出",
+  "gap": "传统方法需额外模型或文本生成，无法在单模型下高效定位短时证据；VLM自身决策概率分布更准确地反映真实证据位置",
+  "kind": "新方法",
+  "hook": "VLM自己选帧，比打分更准",
   "how": [
    {
-    "h": "读标签",
-    "d": "从每个候选帧中选择一个标签，根据其概率分布来决定答案的位置"
+    "h": "读取粗粒度标签",
+    "d": "从每个视频段读取一个标注的缩略图，作为候选帧的初始划分"
    },
    {
-    "h": "读窗口",
-    "d": "在高概率的候选帧中再次读取，以确定答案的范围"
+    "h": "细化高概率窗口",
+    "d": "根据VLM对标签的输出概率，优先查看概率最高的窗口区域，再在其中进一步搜索"
    },
    {
-    "h": "量化分布",
-    "d": "将答案帧放置在分布的量化位置，以反映模型的确定性"
-   },
-   {
-    "h": "返回时间",
-    "d": "返回模型选择的证据时间，无需额外的文本生成步骤"
+    "h": "置帧于分布分位数",
+    "d": "将最终答案帧放置在概率分布的分位数上，使高置信度时刻集中，低置信度时分散"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-4B",
-    "d": "在Qwen3.5-4B上，EgoJev提高了QAEgo4D的准确率从51.2%到62.0%，显著优于其他训练自由的帧选择方法"
+    "h": "QAEgo4D",
+    "d": "在QAEgo4D上，EgoJev将准确率从51.2%提升至62.0%，优于AKS和BOLT等方法"
    },
    {
     "h": "MyEgo",
-    "d": "在MyEgo上，EgoJev提高了准确率，展示了其在不同数据集上的有效性"
+    "d": "在MyEgo数据集上，EgoJev优于近期训练自由的帧选择器，准确率提升明显"
+   },
+   {
+    "h": "速度对比",
+    "d": "相比A.I.R方法，EgoJev每题快3.1倍，且无需第二模型"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Smart glasses can record what their wearer sees and later answer questions about it, such as “Where did I put the scissors?” or “What did I take out of the fridge?”. Such an assistant works under three limits. First, it can afford only a few frames per question. The device has little compute, and sending video to a server costs bandwidth and privacy. Second, a single small model must do the work, since a second network that watches every frame adds memory and power. Third, the answer should come with the moment it was taken from, because a user who asks about the past wants to see that moment.",

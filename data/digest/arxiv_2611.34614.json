@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶轨迹规划",
-  "core": "Commit2Drive将语言决策作为轨迹规划的约束，确保决策与轨迹一致",
-  "gain": "DS 78.50, SR 55.91%，轻量级模型性能良好，显著减少语言-行动不一致",
+  "task": "视觉语言动作驾驶规划",
+  "core": "Commit2Drive将语言决策作为一致性约束引入轨迹规划，通过感知事实生成的承诺类决策，映射为具有运动学意义的代码，并训练轨迹规划器始终遵循该决策",
+  "gain": "在Bench2Drive上达到78.50 DS和55.91% SR，优于ORION（72.89 DS",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,47 @@
  },
  "aid": "2611.34614",
  "story": {
-  "task": "自动驾驶轨迹规划",
-  "what": "Commit2Drive将语言决策作为轨迹规划的约束，确保决策与轨迹一致",
-  "claim": "作者认为语言决策应与轨迹保持一致",
-  "prior": "现有方法要么将语言决策作为独立输出，要么仅作为轨迹选择的索引",
-  "gap": "语言决策和轨迹经常不一致，因为标注未验证与专家轨迹的一致性",
+  "task": "视觉语言动作驾驶规划",
+  "what": "Commit2Drive将语言决策作为一致性约束引入轨迹规划，通过感知事实生成的承诺类决策，映射为具有运动学意义的代码，并训练轨迹规划器始终遵循该决策",
+  "claim": "作者认为语言决策必须与轨迹在物理上一致，而非独立输出或简单索引，其真实性应由感知事实验证并内嵌于规划过程",
+  "prior": "OmniDrive将语言决策与轨迹并行输出，文本离散无法表达距离；ORION使用独立数值规划器生成轨迹，但未建立语言与轨迹的约束关系",
+  "gap": "前人方法中语言决策与轨迹缺乏一致性约束，训练数据中的语言标注未验证于专家轨迹，导致实际驾驶中决策与动作严重不匹配",
   "kind": "新方法",
-  "hook": "通过一致性约束确保语言决策与轨迹一致",
+  "hook": "语言决策是轨迹的物理承诺",
   "how": [
    {
-    "h": "定义决策银行",
-    "d": "将语言决策映射到具有运动意义的代码"
+    "h": "感知接地决策",
+    "d": "语言决策基于模型自身感知输出的事实生成，决策为一个具有连续参数的操纵类，由确定性规则从轨迹中提取，确保其与环境状态一致"
    },
    {
-    "h": "训练执行专家",
-    "d": "通过一致性损失训练执行专家遵循决策银行"
+    "h": "映射到运动代码",
+    "d": "通过Maneuver Bank将语言决策映射为具有运动学意义的代码，该代码可直接指导轨迹生成，避免语言模型隐藏状态带来的不确定性"
    },
    {
-    "h": "自动数据管道",
-    "d": "生成、审查和改进语言注释"
+    "h": "一致性训练",
+    "d": "引入一致性损失，训练轨迹规划器在每种可接受场景下执行对应决策，使生成轨迹始终符合语言决策的物理含义"
+   },
+   {
+    "h": "自动标注管道",
+    "d": "结合规则函数与VLM生成、审查和优化语言标注，通过反事实执行训练决策与轨迹的协同，提升标注合理性"
    }
   ],
   "proof": [
    {
     "h": "Bench2Drive",
-    "d": "DS 78.50, SR 55.91%，轻量级模型性能良好，显著减少语言-行动不一致"
+    "d": "在Bench2Drive上达到78.50 DS和55.91% SR，优于ORION（72.89 DS, 45.83% SR）和MindDrive（75.85 DS）的IL结果"
+   },
+   {
+    "h": "Dev10",
+    "d": "在Dev10上将说-做差距从10.2%降至1.8%，在开放环路验证帧上降至0.4%，证明语言决策与轨迹高度对齐"
    },
    {
     "h": "Multi-Ability",
-    "d": "平均59.48%，在Dev10上减少1.8%的say-do差距"
+    "d": "在Multi-Ability上平均达到59.48%，表明模型在多场景下具备稳定且可解释的决策能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Autonomous driving requires a model to understand complex traffic scenes and to plan safe trajectories. Traditional End-to-End (E2E) methods integrate perception, prediction and planning into one differentiable network and map sensor inputs directly to trajectories. These methods have made great progress, but they work as black boxes and give no explanation for the trajectory they output. With the rapid progress of Vision-Language Models (VLMs) in visual understanding and reasoning, recent work extends them to Vision-Language-Action (VLA) models for driving. A VLA model outputs chain-of-thought reasoning or a language decision together with the trajectory. This paradigm improves generalization with the world knowledge of the VLM, and it lets human drivers understand the decisions of the model.",

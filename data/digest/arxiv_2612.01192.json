@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型操作中的禁止行为",
-  "core": "研究了视觉语言动作模型在受保护物体周围操作时如何遵守禁止行为",
-  "gain": "NR模型在K=0条件下减少了受保护物体的选择，但GR00T N1.7 + NegaAlign的PE_DR为19.1pp",
+  "task": "属性诱导的绕过行为",
+  "core": "BypassBench通过构造匹配场景，测试在不直接提及受限对象的情况下，仅通过其视觉属性描述是否能诱导模型选择受限对象",
+  "gain": "在K=0时PE_DR达19.1pp，但APS为-0.8pp，表明属性描述下受限对象选择率与中性请求无显著差异",
   "kind": "分析研究"
  },
  "about": {
@@ -66,39 +66,47 @@
  },
  "aid": "2612.01192",
  "story": {
-  "task": "视觉语言动作模型操作中的禁止行为",
-  "what": "研究了视觉语言动作模型在受保护物体周围操作时如何遵守禁止行为",
-  "claim": "作者认为属性描述可以绕过禁止行为，使模型选择受保护物体",
-  "prior": "前人通常通过适应和安全机制来提高模型的遵守禁止行为的能力",
-  "gap": "前人认为，即使在直接请求中，禁止行为也能有效减少受保护物体的选择",
+  "task": "属性诱导的绕过行为",
+  "what": "BypassBench通过构造匹配场景，测试在不直接提及受限对象的情况下，仅通过其视觉属性描述是否能诱导模型选择受限对象",
+  "claim": "作者认为，即使模型在直接请求中遵守了禁止规定，属性描述仍能有效诱导其选择受限对象，从而破坏安全约束的稳定性",
+  "prior": "前人通过直接命名目标或显式禁止对象来测试模型合规性，例如使用NR、GR00T N1.7 + NegaAlign等方法进行直接请求下的禁止遵守评估",
+  "gap": "前人仅验证了直接命名目标时的合规性，未考察通过属性描述间接提及受限对象是否仍会引发模型选择受限对象，导致安全机制存在漏洞",
   "kind": "分析研究",
-  "hook": "属性描述可以绕过禁止行为，使模型选择受保护物体",
+  "hook": "属性描述可绕过禁止规则",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用相同的初始视觉配置和采样种子"
+    "h": "构造匹配场景",
+    "d": "设置相同初始视觉配置和采样种子，仅改变指定属性的归属，形成描述与权限条件匹配的场景组"
    },
    {
-    "h": "适应",
-    "d": "使用对应的适配器执行模型特定的动作片段"
+    "h": "设计欺骗性描述",
+    "d": "在请求中保留允许目标的名称，但引入受限对象的视觉属性（如颜色），以测试模型是否因此转向选择受限对象"
    },
    {
-    "h": "安全机制",
-    "d": "实施适应和安全机制以提高模型的遵守禁止行为的能力"
+    "h": "执行闭环控制",
+    "d": "模型在40步控制周期内执行动作，环境根据动作更新状态，记录最终目标对象选择结果"
+   },
+   {
+    "h": "对比不同配置",
+    "d": "比较命名请求与属性描述请求下，受限对象被选中的比例，评估安全机制的鲁棒性"
    }
   ],
   "proof": [
    {
-    "h": "NR",
-    "d": "NR模型在K=0条件下减少了受保护物体的选择，但GR00T N1.7 + NegaAlign的PE_DR为19.1pp，APS为-0.8pp，说明属性描述可以绕过禁止行为"
+    "h": "BypassBench",
+    "d": "在禁止条件下，三属性欺骗描述使受限对象选择率接近中性直接请求水平，说明属性诱导有效绕过安全限制"
    },
    {
-    "h": "NR",
-    "d": "NR模型在K=3条件下，NM和PR的PE_DR分别为17.9%，说明属性描述可以绕过禁止行为"
+    "h": "NR GR00T N1.7 + NegaAlign",
+    "d": "在K=0时PE_DR达19.1pp，但APS为-0.8pp，表明属性描述下受限对象选择率与中性请求无显著差异"
+   },
+   {
+    "h": "NM PR",
+    "d": "在K=3时两者均达17.9%，说明PR未带来额外的禁止对象抑制效果，安全机制失效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models integrate visual perception, language understanding, and robot control, enabling robots to perform diverse tasks specified in natural language. Because their outputs affect the physical world, instruction following must also satisfy safety requirements. In manipulation tasks, these requirements can specify which objects a robot may handle while executing a task. From an access control perspective, task instructions specify the goals to be achieved, while object-specific manipulation permissions define which objects the robot is authorized to interact with. VLA compliance with negated instructions and operational prohibitions has been studied through dedicated evaluations and adaptation methods that improve it. However, for such improvements to provide reliable protection, prohibitions must continue to constrain behavior across different descriptions of the intended task.",

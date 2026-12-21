@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人动作控制",
-  "core": "VSpark 方法利用轻量级草案模型在一次平行验证中提出多个未来动作标记，加速了连续动作的生成",
-  "gain": "平均速度提升1.93倍，最长接受长度3.90，与DSpark相比，速度提升1.95倍",
+  "task": "机器人动作生成",
+  "core": "VSpark 使用轻量级草案模型并行生成多个动作token，通过与目标VL模型的精确匹配验证，仅接受完全一致的前缀，从而在保持解码无损的前提下提升推理速度",
+  "gain": "VSpark平均接受长度达3.90，速度提升1.95×，优于DSpark的3.48和1.75×",
   "kind": "新方法"
  },
  "about": {
@@ -62,35 +62,43 @@
  ],
  "aid": "2611.22666",
  "story": {
-  "task": "机器人动作控制",
-  "what": "VSpark 方法利用轻量级草案模型在一次平行验证中提出多个未来动作标记，加速了连续动作的生成",
-  "claim": "作者认为动作标记的相似性可以被利用来提高动作草案的质量",
-  "prior": "前人通常使用一个动作维度对应一个动作标记的策略，而最近的策略则将未来动作压缩成更短的标记序列",
-  "gap": "草案在验证阶段接受的标记数量较少，因为许多不同的标记可以表示几乎相同的动作",
+  "task": "机器人动作生成",
+  "what": "VSpark 使用轻量级草案模型并行生成多个动作token，通过与目标VL模型的精确匹配验证，仅接受完全一致的前缀，从而在保持解码无损的前提下提升推理速度",
+  "claim": "作者认为机器人动作的相似性应在草案生成阶段被利用，而非在验证阶段判断",
+  "prior": "早期方法使用自回归草案模型逐个生成token，DSpark通过并行草案提升速度但接受率低；现有方法仅依赖token标签训练草案",
+  "gap": "机器人动作中大量token编码相同运动，导致草案接近正确动作仍被拒绝，限制了加速效果",
   "kind": "新方法",
-  "hook": "利用动作标记的相似性加速机器人动作生成",
+  "hook": "动作相似性在生成时利用，而非验证时判断",
   "how": [
    {
-    "h": "草案收集",
-    "d": "使用校准噪声的滚动轨迹暴露草案到更广泛的机器人状态"
+    "h": "引入噪声采样",
+    "d": "通过校准的动作噪声收集rollout，使草案模型暴露于更广泛的机器人状态分布，增强对连续动作空间的覆盖能力"
    },
    {
-    "h": "特征对齐",
-    "d": "训练草案以匹配目标VLAs的隐藏特征，而不是仅匹配输出标记"
+    "h": "特征对齐训练",
+    "d": "训练草案模型使其隐藏特征与目标VL模型的隐藏特征对齐，而非仅匹配输出token，提升动作语义一致性"
    },
    {
-    "h": "延续重用",
-    "d": "保留目标VLAs已经计算过的拒绝草案中的预测作为下一个验证步骤的候选"
+    "h": "延续复用",
+    "d": "保留目标模型在被拒绝草案路径中已计算的预测结果，作为后续验证的候选，避免重复计算"
    }
   ],
   "proof": [
    {
-    "h": "pi_0 -FAST",
-    "d": "平均速度提升1.93倍，最长接受长度3.90，与DSpark相比，速度提升1.95倍"
+    "h": "pi_0-FAST",
+    "d": "VSpark平均接受长度达3.90，速度提升1.95×，优于DSpark的3.48和1.75×，说明更长的接受长度带来显著加速"
+   },
+   {
+    "h": "ActionCodec",
+    "d": "在四个模型上均取得最高tau值和速度提升，平均速度提升达2.04×，验证了方法在不同token化策略下的鲁棒性"
+   },
+   {
+    "h": "G0.5",
+    "d": "速度提升达1.28×，在所有任务中保持最高速度，表明方法在不同基准下均有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action models (VLAs) control robots by mapping camera images and a language instruction to actions, building on pretrained vision-language models. Autoregressive VLAs represent continuous actions as discrete tokens and generate them by the next-token prediction used in pretraining, which lets them inherit the generalization and visual-language understanding of the underlying model. The cost is speed: every action token requires a forward pass of a large model, limiting the control frequency.",

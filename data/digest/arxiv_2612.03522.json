@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉-语言-动作记忆",
-  "core": "SnapAct提出一种轻量且信息丰富的视觉动作记忆框架",
-  "gain": "在单任务和三个重复任务中，平均成功率为44.0%，超过FrameSamp",
+  "task": "长时程视觉-动作记忆",
+  "core": "SnapAct 通过视觉锚点和自监督动作模块，将执行的动作总结为单个动作令牌，构建轻量且信息丰富的记忆",
+  "gain": "在单任务上平均成功率 44.0%，优于 FrameSamp 的 38.5%，说明动作记忆显著提升任务完成率",
   "kind": "新方法"
  },
  "about": {
@@ -91,35 +91,47 @@
  },
  "aid": "2612.03522",
  "story": {
-  "task": "视觉-语言-动作记忆",
-  "what": "SnapAct提出一种轻量且信息丰富的视觉动作记忆框架",
-  "claim": "作者认为SnapAct通过视觉动作标记，使记忆框架既轻量又信息丰富",
-  "prior": "现有方法通过附加记忆模块来维持视觉历史，但增加了计算和存储开销",
-  "gap": "现有方法无法记录机器人执行的动作，且仅保存最近的帧，无法保持任务所需的历史信息",
+  "task": "长时程视觉-动作记忆",
+  "what": "SnapAct 通过视觉锚点和自监督动作模块，将执行的动作总结为单个动作令牌，构建轻量且信息丰富的记忆",
+  "claim": "作者认为，机器人在长时程任务中真正需要记忆的不仅是视觉历史，更是其执行过的动作序列",
+  "prior": "MemER 和 MEM 依赖额外的视觉语言模型判断哪些帧保留，FrameSamp 存储所有历史帧导致存储爆炸，HAMLET 仅保留视觉观测，忽略动作历史",
+  "gap": "前人方法要么依赖额外大模型，要么存储开销随时间线性增长，且均未记录机器人实际执行的动作，导致记忆不完整且效率低下",
   "kind": "新方法",
-  "hook": "通过视觉动作标记，SnapAct实现轻量且信息丰富的记忆框架",
+  "hook": "记忆不仅看看到，也看做到",
   "how": [
    {
-    "h": "定义设置",
-    "d": "定义每个政策调用和时间点的设置"
+    "h": "设定锚点",
+    "d": "在每个策略调用时刻 t=iH 设置视觉锚点，使用当前帧作为记忆的视觉参考点"
    },
    {
-    "h": "设计记忆框架",
-    "d": "引入自我监督的动作模块，将执行的动作总结为一个标记"
+    "h": "动作总结",
+    "d": "在每个锚点之间，训练自监督动作模块，将执行的 H 个连续动作重构为一个动作令牌，实现动作历史的压缩表示"
    },
    {
-    "h": "保持历史信息",
-    "d": "通过动作重构将标记解码回动作"
+    "h": "记忆构建",
+    "d": "将视觉锚点和动作令牌联合存储，形成包含视觉与动作信息的轻量记忆结构，保持基础 VLA 模型冻结"
+   },
+   {
+    "h": "动作解码",
+    "d": "通过动作重建模块，可将动作令牌还原为原始动作序列，确保历史动作可追溯和可复现"
    }
   ],
   "proof": [
    {
-    "h": "SnapAct",
-    "d": "在单任务和三个重复任务中，平均成功率为44.0%，超过FrameSamp"
+    "h": "Single",
+    "d": "在单任务上平均成功率 44.0%，优于 FrameSamp 的 38.5%，说明动作记忆显著提升任务完成率"
+   },
+   {
+    "h": "RouteStick",
+    "d": "在 RouteStick 任务中 SnapAct 达到 64.0%，而其他基线均低于 20.0%，表明动作记忆对复杂路径任务至关重要"
+   },
+   {
+    "h": "Imitation",
+    "d": "CAMP 在模仿任务中仅达 5.0%，而 SnapAct 显著提升模仿能力，说明动作令牌有效支持动作级模仿"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have recently achieved impressive progress in robotic manipulation by leveraging large-scale pretrained vision-language models (VLMs) and diverse robot demonstrations collected across multiple embodiments. These models primarily predict actions from current observations and language instructions and perform well on tasks requiring only information from the present scene. However, non-Markovian tasks require the robot to recall what it has seen and what it has done, such as counting repeated actions or locating an occluded object. Since re-training the entire VLA for such tasks is computationally expensive, recent works attach a memory module to a pretrained VLA. Despite their effectiveness, keeping more of the history increases the computation and storage of these memory modules, yet longer context does not necessarily improve the policy. Keeping only the most recent frames avoids this cost but forgets the earlier frames that the task relies on.",

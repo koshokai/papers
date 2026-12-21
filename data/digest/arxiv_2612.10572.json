@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医学图像分割",
-  "core": "SAM2Seq提出了一种新的方法，通过多路径推理来解决在仅用一个支持样本进行1-shot序列分割时的挑战",
-  "gain": "平均Dice系数为83.74%，优于最强训练基线5.21个百分点",
-  "kind": "分析研究"
+  "task": "few-shot医学图像分割",
+  "core": "SAM2Seq构建多条独立分割路径，通过多模态大语言模型选择最符合解剖结构的路径，并双向重建路径以抑制干扰项，实现序列级连贯分割",
+  "gain": "在腹部MRI数据集上，SAM2Seq比MAUP提升12.46个百分点，Dice达83.74%",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we propose SAM2Seq, a training-free object-aware multi-path reasoning framework."
@@ -82,35 +82,43 @@
  },
  "aid": "2612.10572",
  "story": {
-  "task": "医学图像分割",
-  "what": "SAM2Seq提出了一种新的方法，通过多路径推理来解决在仅用一个支持样本进行1-shot序列分割时的挑战",
-  "claim": "作者认为，多路径推理能够克服单路径推理的局限性，提高分割的准确性和一致性",
-  "prior": "现有方法通常通过共享特征编码器和空间提示来预测查询序列的分割结果",
-  "gap": "单路径推理容易受到跨患者、设备和成像协议导致的外观差异的影响，同时相似的视觉模式也可能导致目标结构的混淆",
-  "kind": "分析研究",
-  "hook": "多路径推理克服了单路径推理的局限性",
+  "task": "few-shot医学图像分割",
+  "what": "SAM2Seq构建多条独立分割路径，通过多模态大语言模型选择最符合解剖结构的路径，并双向重建路径以抑制干扰项，实现序列级连贯分割",
+  "claim": "作者认为在单支持图像引导下，视觉相似但解剖不同的结构会误导单一路径传播，真正关键的是保留多个候选路径并基于解剖一致性进行选择",
+  "prior": "前人使用SAM2的单路径传播机制，通过共享特征编码器提取支持与查询图像的视觉对应，直接生成空间提示进行分割",
+  "gap": "单路径传播易被视觉相似但解剖不同的结构误导，导致目标表示混乱和干扰项主导，无法有效区分真实目标与假阳性结构",
+  "kind": "新方法",
+  "hook": "多路径对抗干扰，解剖优先",
   "how": [
    {
-    "h": "Object-aware Multi-p",
-    "d": "保持多个分割假设，避免单路径推理的局限性"
+    "h": "多路径构建",
+    "d": "为每个对象假设保留独立的SAM2记忆路径，避免在早期阶段就锁定单一预测路径，从而保留解剖结构的多样性"
    },
    {
-    "h": "MLLM-guided Path Sel",
-    "d": "通过比较代表帧来选择最符合支持样本解剖结构的路径"
+    "h": "路径选择",
+    "d": "利用多模态大语言模型比较代表性帧，判断哪个路径最符合支持图像中指定的解剖结构，从而确定主路径"
    },
    {
-    "h": "Distractor-aware Bid",
-    "d": "从可靠的锚点传播，同时拒绝与竞争路径对齐的提议"
+    "h": "路径重建",
+    "d": "从可靠锚点双向传播，拒绝与竞争路径对齐的提议，生成连贯且目标明确的序列掩码"
    }
   ],
   "proof": [
    {
-    "h": "腹部MRI",
-    "d": "平均Dice系数为83.74%，优于最强训练基线5.21个百分点"
+    "h": "abdominal MRI",
+    "d": "在腹部MRI数据集上，SAM2Seq比MAUP提升12.46个百分点，Dice达83.74%，说明在复杂解剖结构中能有效抑制干扰并保持目标一致性"
+   },
+   {
+    "h": "cardiac MRI",
+    "d": "在心脏MRI数据集上，SAM2Seq显著优于训练基线方法，Dice提升达26.3个百分点，表明其在解剖结构变化下仍保持稳定性能"
+   },
+   {
+    "h": "abdominal CT",
+    "d": "在腹部CT数据集上，SAM2Seq实现83.74%的平均Dice，比DIFD提升5.21个百分点，验证了其在跨模态场景下的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Few-shot medical image segmentation (FSMIS) focuses on identifying anatomical structures or lesions with only a limited number of annotated support samples (Lim et al. 2025; Dissanayake and others 2026; Guha Roy et al. 2020; Hansen et al. 2022; Tang et al. 2021). It is particularly appealing for medical imaging applications, where obtaining pixel-level annotations requires substantial clinical expertise and annotation effort (Ma and others 2024; Ma et al. 2025; Xie et al. 2024; Leng et al. 2024). Nevertheless, large variations caused by different patients, acquisition devices, and imaging protocols may lead to significant appearance discrepancies within the same anatomical category, whereas distinct structures can exhibit similar visual patterns, making robust support–query matching highly challenging (Teng and others 2024; Tang and others 2025; Cheng et al. 2025; Huang et al. 2023; Bo et al. 2026; Li et al. 2026). In this work, we consider a more challenging training-free 1-way 1-shot setting, where an entire query sequence is segmented using only a single annotated support image, while the target structure appears only within a short contiguous interval of the sequence.",

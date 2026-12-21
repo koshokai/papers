@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉知识中毒",
-  "core": "新的视觉知识中毒攻击方法Vis-Poison",
-  "gain": "ASR-G达到73.1%，展示了攻击的转移性",
+  "task": "视觉知识中毒攻击",
+  "core": "Vis-Poison 通过篡改图像中的事实细节实现纯视觉攻击，使检索到的图像在不改变检索相关性的情况下误导生成模型输出错误答案",
+  "gain": "在六种MLLM上，加入实体名和问题上下文后，视觉事实性F1从27.1%提升至47.6%",
   "kind": "分析研究"
  },
  "about": {
@@ -82,39 +82,47 @@
  "limits": [],
  "aid": "2612.12639",
  "story": {
-  "task": "视觉知识中毒",
-  "what": "新的视觉知识中毒攻击方法Vis-Poison",
-  "claim": "作者认为视觉知识可以被巧妙地操纵以误导模型",
-  "prior": "前人主要通过文本payload来攻击RAG系统",
-  "gap": "前人忽视了视觉内容在模型决策中的重要性",
+  "task": "视觉知识中毒攻击",
+  "what": "Vis-Poison 通过篡改图像中的事实细节实现纯视觉攻击，使检索到的图像在不改变检索相关性的情况下误导生成模型输出错误答案",
+  "claim": "作者认为，视觉内容中的事实错误若未被验证，即使在检索阶段保持相关性，也会在生成阶段被模型直接采纳并导致错误回答",
+  "prior": "前人主要通过篡改图像文本（如标题、元数据）或嵌入图像的文本内容进行攻击，依赖文本载体传递恶意信息",
+  "gap": "现有攻击依赖文本载体，无法在自动检索场景中生效；且缺乏对图像事实性与上下文交互的系统性评估，导致攻击效果和模型脆弱性被低估",
   "kind": "分析研究",
-  "hook": "视觉知识可以被巧妙地操纵以误导模型",
+  "hook": "纯视觉图像可误导生成",
   "how": [
    {
-    "h": "构造",
-    "d": "通过修改图像中的事实细节，同时保持其检索相关性"
+    "h": "构造视觉毒害图像",
+    "d": "在图像中修改事实性细节（如鸟喙宽度），但保持图像整体结构和检索相关性，确保图像仍能被系统正确检索到"
    },
    {
-    "h": "评估",
-    "d": "定义知识领域，评估模型在不同实体和问题上下文下的表现"
+    "h": "设计知识感知评估框架",
+    "d": "根据生成答案是否依赖检索内容，将知识分为两种状态：无需检索即正确回答，和依赖检索才正确回答，用于区分事实性判断的来源"
    },
    {
-    "h": "防御",
-    "d": "在生成之前筛选检索到的图像，以识别事实错误"
+    "h": "引入VEF-Bench基准",
+    "d": "构建包含1260个事实-反事实图像对的基准，覆盖不同实体和问题上下文，用于系统评估模型对视觉事实的辨别能力"
+   },
+   {
+    "h": "提出视觉事实性筛查防御",
+    "d": "在生成前对检索图像进行事实性校验，若发现图像内容与事实不符则拒绝使用，从而阻断错误证据的传播"
    }
   ],
   "proof": [
    {
-    "h": "COCO",
-    "d": "ASR-G达到73.1%，展示了攻击的转移性"
+    "h": "VEF-Bench",
+    "d": "在六种MLLM上，加入实体名和问题上下文后，视觉事实性F1从27.1%提升至47.6%，说明上下文增强了模型对图像事实的判断能力"
    },
    {
-    "h": "Hard样本",
-    "d": "PIR达到78.6%，显著高于CHR"
+    "h": "COCO",
+    "d": "在生成器已知场景下，Gemma 4-31B在COCO上达到57.4%的攻击成功率，表明模型对视觉误导信息存在显著脆弱性"
+   },
+   {
+    "h": "Flickr30k",
+    "d": "在Flickr30k上，Gemma 4-31B攻击成功率达64.1%，且在难样本上P1达到78.6%，说明低先验知识模型更易被视觉毒害影响"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Retrieval-augmented generation (RAG) enables large language models (LLMs) to answer questions using relevant evidence retrieved from an external knowledge base. With the development of multimodal large language models (MLLMs), RAG has expanded beyond text to incorporate visual content from web pages and documents. Such images can provide details that are difficult to capture in textual descriptions, particularly when questions concern visual attributes or relationships. For example, given the query “Is the beak of a male blue-chinned sapphire bird thicker than its eye is wide?”, a retrieved image can provide more direct evidence than a textual payload. In such cases, the generated answer may depend directly on what the retrieved image shows.",

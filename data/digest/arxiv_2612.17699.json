@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "详细人体活动理解",
-  "core": "Video-GRASP，一种工具增强的推理模型，用于回答关于详细人体活动的问题",
-  "gain": "在HanDyVQA上，Video-GRASP在所有问题类别中都取得了显著的提升（图5）",
+  "task": "详细人类活动理解",
+  "core": "Video-GRASP通过动态组合工具调用，获取关于人体关节、手部动作和时间窗口的细粒度证据，将隐含在视频帧中的关键运动信息显式化",
+  "gain": "在MotionBench上与Open-o3 Video等SOTA基线竞争，且在动作排序任务中表现出更强的感知敏感性",
   "kind": "新方法"
  },
  "about": {
@@ -90,39 +90,47 @@
  },
  "aid": "2612.17699",
  "story": {
-  "task": "详细人体活动理解",
-  "what": "Video-GRASP，一种工具增强的推理模型，用于回答关于详细人体活动的问题",
-  "claim": "作者认为，详细的人体活动理解需要能够选择和执行特定的测量",
-  "prior": "前人通常通过选择固定的视频特征或执行场景级别的工具来回答详细的人体活动问题",
-  "gap": "前人的方法无法选择和执行特定的测量，即使执行了测量，也可能不相关或不相关",
+  "task": "详细人类活动理解",
+  "what": "Video-GRASP通过动态组合工具调用，获取关于人体关节、手部动作和时间窗口的细粒度证据，将隐含在视频帧中的关键运动信息显式化",
+  "claim": "作者认为，现有工具调用仅关注泛化场景信息，忽略了对具体问题中关键证据的敏感性与相关性",
+  "prior": "前人通过密集采样帧、添加姿态输入或使用通用工具（如分割、深度图）获取感知信息，工具调用多为固定特征选择或简单场景级属性检索",
+  "gap": "前人工具调用缺乏对证据与答案之间因果关系的评估，导致即使获取了相关证据，也可能被模型自身判断所忽略，无法有效支持细粒度推理",
   "kind": "新方法",
-  "hook": "",
+  "hook": "细粒度证据敏感性才是关键",
   "how": [
    {
-    "h": "定义任务",
-    "d": "提出详细的人体活动理解任务，包括身体运动、重复计数和手-物体交互"
+    "h": "任务建模",
+    "d": "将详细人类活动理解建模为组合式证据获取问题，需决定具体测量对象（如某个人、某关节、某手部、某时间窗口）及测量方式"
    },
    {
-    "h": "工具",
-    "d": "引入工具，包括身体部位、关节、时间窗口和接触时刻的测量"
+    "h": "工具定义",
+    "d": "定义可调用的细粒度工具，包括人体关节、手部接触、时间窗口等，支持在推理过程中动态选择并执行具体测量"
    },
    {
-    "h": "推理步骤",
-    "d": "在推理过程中，模型决定在何时执行哪些测量"
+    "h": "调用决策",
+    "d": "模型在推理时根据问题内容实时决定哪些工具需要调用，而非依赖预设或固定特征，实现对关键证据的针对性获取"
+   },
+   {
+    "h": "联合训练",
+    "d": "先通过监督微调学习教师模型生成的轨迹，再通过强化学习优化，奖励函数同时包含答案正确性提升和对证据的敏感性"
    }
   ],
   "proof": [
    {
     "h": "HanDyVQA",
-    "d": "在HanDyVQA上，Video-GRASP在所有问题类别中都取得了显著的提升（图5）"
+    "d": "在HanDyVQA上所有问题类别均取得显著提升，尤其在手部交互和动作细节问题上，准确率明显高于工具调用基线，说明对证据的敏感性增强有效提升了答案质量"
    },
    {
     "h": "MotionBench",
-    "d": "在MotionBench上，Video-GRASP与显式训练以在轨迹上进行视频推理的最新基准Open-o3 Video相当"
+    "d": "在MotionBench上与Open-o3 Video等SOTA基线竞争，且在动作排序任务中表现出更强的感知敏感性，证明其对身体运动细节的建模能力更优"
+   },
+   {
+    "h": "Tab.1",
+    "d": "在表格中，加入证据敏感性奖励后，答案对工具返回证据的响应显著增强，且准确率最高，表明模型真正学会了依赖关键证据进行推理"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have advanced rapidly in video understanding, describing events, localizing them in time, and reasoning about how they unfold. Yet questions about detailed human activity remain challenging: which knee was bent before takeoff? Which hand released the cup first? How many repetitions did the actor complete? Such questions arise wherever people are observed, from assessing skill to teaching robots from human video, and state-of-the-art models struggle on even simple questions in this domain.",

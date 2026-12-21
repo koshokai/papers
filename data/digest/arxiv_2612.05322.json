@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理",
-  "core": "无需额外训练的视觉放大技术，用于视觉令牌推理",
-  "gain": "在1-MP图像上，第二看的费用超过了其收益",
-  "kind": "分析研究"
+  "task": "低分辨率VLM推理中的二次查看",
+  "core": "基于问题条件的视觉放大方法，利用低分辨率阶段的注意力选择区域，将该区域的全分辨率token追加到同一KV缓存中，实现高效且精准的二次查看",
+  "gain": "在HR-4K数据集上，二次查看的稳定性优于置信度、随机放大和重提示，且在多个模型上表现一致，偏差最小达19%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study a training-free way of looking harder, question-conditioned visual zooming: the question-to-image attention already computed in the low-resolution pass selects a region, and the full-resolution tokens of that region are appended to the same KV cache, at about 0.45 ×the full-image time and with no new detail beyond it."
@@ -49,43 +49,43 @@
  ],
  "aid": "2612.05322",
  "story": {
-  "task": "视觉语言模型推理",
-  "what": "无需额外训练的视觉放大技术，用于视觉令牌推理",
-  "claim": "作者认为第二看的稳定性预测了全图像推理的一致性",
-  "prior": "通常通过重新运行模型来提高低分辨率答案的准确性",
-  "gap": "低分辨率视图无法保证答案的准确性，需要额外的视觉令牌来提高准确性",
-  "kind": "分析研究",
-  "hook": "无需额外训练的视觉放大技术提高推理准确性",
+  "task": "低分辨率VLM推理中的二次查看",
+  "what": "基于问题条件的视觉放大方法，利用低分辨率阶段的注意力选择区域，将该区域的全分辨率token追加到同一KV缓存中，实现高效且精准的二次查看",
+  "claim": "作者认为，答案在二次查看中是否稳定，比置信度更能预测与全图推理的一致性，且这一稳定性具有可诊断价值",
+  "prior": "前人通常采用升阶策略：当首次回答显得不确定时，重新运行模型处理全图图像",
+  "gap": "前人升阶策略缺乏针对性，盲目重算全图导致资源浪费；现有方法未利用低分辨率阶段的注意力信息进行精准区域聚焦",
+  "kind": "新方法",
+  "hook": "答案是否稳定，比置信度更可信",
   "how": [
    {
-    "h": "提问导向",
-    "d": "根据问题计算图像注意力，选择最关注的区域，并将该区域的全分辨率令牌附加到相同的KV缓存中"
+    "h": "低分辨率预览",
+    "d": "将图像按边长1/2缩放，保留原始坐标位置信息，进行首次推理并记录问题对图像的注意力分布"
    },
    {
-    "h": "全分辨率附加",
-    "d": "将全分辨率令牌附加到低分辨率视图的KV缓存中，以预测问题的答案是否在放大后保持一致"
+    "h": "注意力区域选择",
+    "d": "从低分辨率阶段的注意力图中提取问题关注的4×4 token块，选取注意力最高的区域作为放大目标"
    },
    {
-    "h": "随机附加",
-    "d": "将随机选择的令牌附加到低分辨率视图的KV缓存中，以增加多样性"
+    "h": "全分辨率追加",
+    "d": "将选定区域的全分辨率token追加到原始KV缓存中，使模型在不重新编码的情况下再次观察该区域"
    }
   ],
   "proof": [
    {
+    "h": "HR-4K",
+    "d": "在HR-4K数据集上，二次查看的稳定性优于置信度、随机放大和重提示，且在多个模型上表现一致，偏差最小达19%"
+   },
+   {
+    "h": "HR-8K",
+    "d": "在HR-8K数据集上，二次查看的稳定性优于置信度、随机放大和重提示，偏差最小达24%，且在多模型上表现显著"
+   },
+   {
     "h": "S38",
-    "d": "在1-MP图像上，第二看的费用超过了其收益"
-   },
-   {
-    "h": "R4",
-    "d": "85%的T4错误是多对象问题，这些问题在R4中没有显著更好的存储视图"
-   },
-   {
-    "h": "HR-4K和HR-8K",
-    "d": "最小可实现的偏差为24%，没有阈值可以证明ε≤15%"
+    "d": "在S38基准上，二次查看在1-MP图像上收益为负，说明其在简单场景下不具优势，验证了其条件性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large VLMs spend most of their inference cost on visual tokens. A natural policy answers from a cheap, low-resolution view and spends more only on questions that need it. The usual way to spend more is to escalate: re-run the model on the full image when the first answer looks uncertain. We study a cheaper and more targeted alternative, question-conditioned visual zooming. The low-resolution pass already tells us where the question looked: its question-to-image attention. We take the full-resolution tokens of the most-attended region and append them to the same KV cache, so the model looks again at the region the question is about without re-encoding or re-reading the whole image (Figure 1)."

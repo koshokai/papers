@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "机器人演示保护",
-  "core": "Mute方法，保护机器人演示，同时保留其作为离线政策评估的基准价值",
-  "gain": "成功从74.2%降至7.0%，误差变化接近10%",
+  "core": "Mute 将连续动作窗口编码为共享噪声模式的权重，选择能强烈激活预训练视觉编码器却对冻结策略响应弱的噪声模式，并将其部署在最不敏感的图像区域",
+  "gain": "训练成功从74.2%降至7.0%，动作误差变化小于2%，说明训练价值被大幅削弱而评估预测保持稳定",
   "kind": "基准评测"
  },
  "about": {
@@ -82,42 +82,46 @@
  "aid": "2611.35392",
  "story": {
   "task": "机器人演示保护",
-  "what": "Mute方法，保护机器人演示，同时保留其作为离线政策评估的基准价值",
-  "claim": "作者认为保护机器人演示可以防止未经授权的政策训练，同时保持其作为离线评估基准的价值",
-  "prior": "现有方法只能通过改变冻结政策的预测来保护演示，但无法保证其预测与原始演示一致",
-  "gap": "现有方法无法同时保护演示的外观和预测，导致保护的演示在评估时表现不佳",
+  "what": "Mute 将连续动作窗口编码为共享噪声模式的权重，选择能强烈激活预训练视觉编码器却对冻结策略响应弱的噪声模式，并将其部署在最不敏感的图像区域",
+  "claim": "作者认为，即使视觉外观不变，微小的扰动仍可能成为训练中的捷径，因此保护演示的关键在于诱导训练捷径的同时抑制冻结策略的预测变化",
+  "prior": "前人通过离线评估暴露演示给未经授权的训练，仅保留视觉外观无法防止训练中的捷径利用",
+  "gap": "前人认为保持视觉外观即可，但实际中微小扰动会成为训练捷径，导致冻结策略预测偏差，从而破坏评估的公平性",
   "kind": "基准评测",
-  "hook": "保护机器人演示防止未经授权的训练",
+  "hook": "视觉不变，训练却崩溃",
   "how": [
    {
-    "h": "编码动作窗口",
-    "d": "将每个动作窗口嵌入成动作条件噪声的系数"
+    "h": "嵌入动作窗口",
+    "d": "将每个动作窗口的轨迹嵌入作为动作条件噪声的系数，用于生成扰动"
    },
    {
-    "h": "生成噪声模式",
-    "d": "生成弱响应模式，使预训练编码器响应强，参考政策响应弱"
+    "h": "生成无响应模式",
+    "d": "构造噪声模式使其在预训练视觉编码器中产生强响应，但在冻结策略中产生弱响应"
    },
    {
-    "h": "放置噪声",
-    "d": "将噪声放置在参考政策响应最弱的图像区域"
+    "h": "自适应空间支持",
+    "d": "将噪声模式放置在冻结策略响应最弱的图像区域，以最小化对策略预测的影响"
+   },
+   {
+    "h": "验证评估一致性",
+    "d": "在发布前检查动作误差变化和预测漂移，确保评估结果的稳定性"
    }
   ],
   "proof": [
    {
     "h": "Spatial",
-    "d": "成功从74.2%降至7.0%，误差变化接近10%"
+    "d": "训练成功从74.2%降至7.0%，动作误差变化小于2%，说明训练价值被大幅削弱而评估预测保持稳定"
    },
    {
     "h": "Object",
-    "d": "成功从74.4%降至0.0%，误差变化接近10%"
+    "d": "训练成功从74.4%降至0.0%，动作误差变化极小，表明Mute有效抑制了训练中的捷径"
    },
    {
     "h": "Goal",
-    "d": "成功从85.4%降至0.4%，误差变化接近10%"
+    "d": "训练成功从85.4%降至0.4%，且动作误差变化不超过2%，验证了对连续动作的保护有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action models (VLAs) translate visual observations and language instructions into robot actions. Recent models such as RT-2, OpenVLA and pi_0 rely on substantial collections of robot demonstrations. Collecting these demonstrations requires considerable effort, motivating shared resources such as Open X-Embodiment and LIBERO. However, public access also exposes these demonstrations to unauthorized training. As shown in Fig. 1, a data owner may wish to release demonstrations as an evaluation-only benchmark: researchers can compare existing policies by measuring their action predictions against the demonstrated actions, without using these observation-action pairs for training. Such a benchmark supports reproducible policy comparisons, maintains the separation between evaluation and training data, and preserves the owner’s control over training use. The central challenge is to prevent unauthorized policy training on released demonstrations while preserving their utility as an offline evaluation benchmark.",

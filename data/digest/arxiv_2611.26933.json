@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频语言模型加速",
-  "core": "ESSENCE方法，通过在视频帧间采样和视觉标记器类别的基础上分配令牌预算来训练自由地分配令牌预算",
-  "gain": "在匹配的平均TTFT下，ESSENCE比基准方法高出3.4分",
-  "kind": "分析研究"
+  "task": "视频LLM加速",
+  "core": "ESSENCE将视频划分为相似帧组成的时刻段，而非直接采样帧，根据采样间隔和tokenizer类型设定token网格数量与维度，再从后期LLM层释放视觉token",
+  "gain": "在匹配TTFT条件下，ESSENCE在58/60对比中准确率更高，其中46项显著优于基线，最大提升达3.4点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose ESSENCE, a training-free method that tokenizes moments, segments within which frames remain similar, rather than frames."
@@ -79,35 +79,47 @@
  },
  "aid": "2611.26933",
  "story": {
-  "task": "视频语言模型加速",
-  "what": "ESSENCE方法，通过在视频帧间采样和视觉标记器类别的基础上分配令牌预算来训练自由地分配令牌预算",
-  "claim": "作者认为视频语言模型的准确性在标记选择之前受到帧采样和标记器处理的影响",
-  "prior": "8个模型将每两个帧编码成一个网格，而8个模型将每个帧独立编码",
-  "gap": "在长视频中，帧之间的相关性随时间迅速减弱，导致标记选择前的准确性损失",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视频LLM加速",
+  "what": "ESSENCE将视频划分为相似帧组成的时刻段，而非直接采样帧，根据采样间隔和tokenizer类型设定token网格数量与维度，再从后期LLM层释放视觉token",
+  "claim": "作者认为视频理解的精度损失发生在帧采样之前，而非token剪枝或合并阶段，关键在于帧如何被分组和编码",
+  "prior": "Qwen-VL等3D补丁tokenizer将每两帧合并为一个token网格，导致无关场景混合；InternVL等固定大小tokenizer独立编码每帧，但对分辨率和帧数的调整策略不同",
+  "gap": "前人方法在帧采样阶段未考虑token化器对帧相似性的处理方式，导致对稀疏视频的处理出现双曝光式错误，精度损失源于帧分组逻辑而非剪枝操作",
+  "kind": "新方法",
+  "hook": "精度损失在采样前就已发生",
   "how": [
    {
-    "h": "采样间隔",
-    "d": "根据视频帧间的相似性，确定每个网格的帧数和维度"
+    "h": "分析帧退相关",
+    "d": "通过分析帧间相似性变化，确定视频中帧在多大时间间隔后开始显著退相关，以此定义时刻段的边界"
    },
    {
-    "h": "视觉标记器类",
-    "d": "根据视觉标记器类型设置网格数和维度"
+    "h": "匹配tokenizer特性",
+    "d": "根据3D补丁或固定大小tokenizers的不同行为，设计针对两类tokenizers的采样策略和token网格配置规则"
    },
    {
-    "h": "释放令牌",
-    "d": "将视觉标记从后续的LLM层释放"
+    "h": "设定token网格",
+    "d": "基于采样间隔和tokenizer类别，使用闭式公式计算token网格的宽度和高度，确保每个时刻段内帧的语义一致性"
+   },
+   {
+    "h": "释放后期token",
+    "d": "在编码后，从LLM后期层逐步释放部分视觉token，以降低计算开销而不牺牲关键信息"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL",
-    "d": "在匹配的平均TTFT下，ESSENCE比基准方法高出3.4分"
+    "d": "在匹配TTFT条件下，ESSENCE在58/60对比中准确率更高，其中46项显著优于基线，最大提升达3.4点"
+   },
+   {
+    "h": "Qwen2.5-VL",
+    "d": "在相同token预算下，ESSENCE比其他加速器更准确，平均准确率领先，TTFT快1.6倍"
+   },
+   {
+    "h": "InternVL3.5",
+    "d": "在42%预算下，ESSENCE保持80% token，准确率与全模型相当，TTFT提升1.6倍，优于五种现有方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (LLMs) have advanced complex video understanding, but their computational cost limits deployment. On Qwen3-VL, 32 frames enter the LLM as about 3000 visual tokens, which account for most of the time to first token (TTFT). A deployment can therefore afford only a limited token budget, which bounds the number of frames regardless of the video length.",

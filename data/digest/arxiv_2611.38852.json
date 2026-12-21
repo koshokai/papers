@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "手写数学转录",
-  "core": "DiploMat 是一个用于评估 VLMs 转录和校正手写数学问题准确性的基准",
-  "gain": "在混淆测试中，VLMs 的修复率在 1.0% 到 10.4% 之间",
+  "task": "手写算术忠实转录",
+  "core": "DiploMat基准通过构造已知正确书写的手写算术方程，对比模型实际修复错误与基于自身笔误预测的期望值，评估其转录的忠实性",
+  "gain": "9个开放VLMs的O/E比值均超过2，表明实际修复远超自身笔误预测，说明存在算术驱动的修正行为",
   "kind": "基准评测"
  },
  "about": {
@@ -58,39 +58,47 @@
  ],
  "aid": "2611.38852",
  "story": {
-  "task": "手写数学转录",
-  "what": "DiploMat 是一个用于评估 VLMs 转录和校正手写数学问题准确性的基准",
-  "claim": "作者认为VLMs 在转录和校正手写数学问题时容易出错",
-  "prior": "前人通常通过记录手写数学问题的笔迹来识别错误",
-  "gap": "前人方法无法区分 VLMs 在识别单个数字和整个数学表达式时的差异",
+  "task": "手写算术忠实转录",
+  "what": "DiploMat基准通过构造已知正确书写的手写算术方程，对比模型实际修复错误与基于自身笔误预测的期望值，评估其转录的忠实性",
+  "claim": "作者认为模型在转录时会无意识地修正书写错误，这种修正并非源于对笔迹的正确识别，而是源于对算术逻辑的依赖",
+  "prior": "前人使用VLMs直接转录手写算术，仅验证结果是否正确，未区分是笔误识别还是算术推理导致的修正",
+  "gap": "前人未检验模型是否在读取单个数字时正确，却在完整方程转录时自动修正，从而掩盖了转录的忠实性问题",
   "kind": "基准评测",
-  "hook": "VLMs 在转录和校正手写数学问题时容易出错",
+  "hook": "模型会自动修正错误，不是因为看懂了，而是因为算对了",
   "how": [
    {
-    "h": "生成",
-    "d": "根据 CROHME 竞赛记录的笔迹生成虚假的手写数学问题"
+    "h": "构造虚假方程",
+    "d": "从CROHME竞赛记录的笔迹中构建已知正确答案的错误算术方程，如37×9=533，确保书写数字可被验证"
    },
    {
-    "h": "比较",
-    "d": "比较 VLMs 的转录结果与预期的修复次数"
+    "h": "定义修复计数",
+    "d": "统计模型转录中将错误数字修正为正确值的次数（O），并计算基于模型自身笔误率的预期值（E），形成O/E比值"
    },
    {
-    "h": "测试",
-    "d": "在固定标准的测试对中，9/10 的 VLMs 修复了错误的数学问题"
+    "h": "控制上下文环境",
+    "d": "在相同笔迹下改变方程的上下文环境，观察模型是否仍会修复错误，以分离算术推理与视觉识别的影响"
+   },
+   {
+    "h": "对比文本输入",
+    "d": "将相同笔迹以纯文本形式输入模型，发现其复制时修复率极低，说明修复依赖于视觉-算术交互而非文本生成"
    }
   ],
   "proof": [
    {
-    "h": "混淆测试",
-    "d": "在混淆测试中，VLMs 的修复率在 1.0% 到 10.4% 之间"
+    "h": "CROHME-Handwritten",
+    "d": "9个开放VLMs的O/E比值均超过2，表明实际修复远超自身笔误预测，说明存在算术驱动的修正行为"
    },
    {
-    "h": "相同笔迹测试",
-    "d": "在相同笔迹测试中，VLMs 的修复率在 10% 到 32% 之间"
+    "h": "Same-Glyph Test",
+    "d": "当仅查询单个数字时，模型读出正确笔迹，但完整方程转录时仍会修复，说明修复发生在整体算术推理中而非局部识别"
+   },
+   {
+    "h": "Photographed Solutions",
+    "d": "在照片退化场景下，7-32%的VLMs将错误值替换为正确值，而随机值仅出现3次，说明模型存在系统性错误校正，且未校准"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) are used to transcribe and to grade handwritten mathematics. A reading that reports what should have been written instead of what was written hides the errors that grading is meant to detect. For example, suppose that a student has written 37×9=533 on a page. In the failure we study, a VLM asked to transcribe the page writes 37×9=333, the correct product, although the digit written in that position is a 5. Asked only for that digit, the same VLM reads the same pixels as written."

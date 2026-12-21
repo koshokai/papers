@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D医学特征",
-  "core": "VoxForge是一个统一的3D医学基础模型，整合了最新的3D架构、自我蒸馏和跨模态课程，从许可的MRI和CT体积中学习可转移特征",
-  "gain": "在PET分类任务中，VoxForge的性能与顶级模型平局，使用了1/10的标签",
-  "kind": "分析研究"
+  "task": "3D医学特征提取",
+  "core": "VoxForge利用细粒度83-voxel tokens和自蒸馏机制，从MRI、CT数据中学习可迁移的3D特征，实现跨模态、跨任务的通用特征提取",
+  "gain": "",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present VoxForge, a single encoder that integrates recent advances in 3D architecture, self-distillation and cross-modal curricula to learn transferable features from permissively licensed MRI and CT volumes."
@@ -63,39 +63,43 @@
  ],
  "aid": "2611.25309",
  "story": {
-  "task": "3D医学特征",
-  "what": "VoxForge是一个统一的3D医学基础模型，整合了最新的3D架构、自我蒸馏和跨模态课程，从许可的MRI和CT体积中学习可转移特征",
-  "claim": "作者认为，一个单一的冻结3D编码器可以达到专家级的性能，跨越模态",
-  "prior": "前人通常使用卷积网络进行3D分割，使用自我蒸馏进行跨模态学习",
-  "gap": "前人需要单独的编码器来处理局部和全局任务，专家模型局限于单一模态，跨模态学习可能忽视了细微解剖结构，两者都依赖于端到端微调来保持竞争力",
-  "kind": "分析研究",
-  "hook": "一个单一的冻结3D编码器可以达到专家级的性能",
+  "task": "3D医学特征提取",
+  "what": "VoxForge利用细粒度83-voxel tokens和自蒸馏机制，从MRI、CT数据中学习可迁移的3D特征，实现跨模态、跨任务的通用特征提取",
+  "claim": "作者认为，3D医学基础模型的关键在于同时保留局部细节与全局一致性，而无需为不同任务或模态单独设计骨干网络",
+  "prior": "Primus使用ViT在细粒度83-voxel tokens上实现3D分割，SPECTRE和VoxelFM采用自蒸馏，MedCoSS发现联合预训练模态会冲突，需分阶段处理",
+  "gap": "前人方法要么缺乏跨模态一致性，要么在局部细节与全局结构之间权衡不足，且多数依赖端到端微调，无法实现真正可复用的冻结特征",
+  "kind": "新方法",
+  "hook": "冻结即可用，跨模态不降级",
   "how": [
    {
-    "h": "整合架构",
-    "d": "结合了Primus ViT的精细83-voxel标记和扩展的Primus ViT，用于密集3D预测"
+    "h": "构建基础编码器",
+    "d": "基于Primus ViT设计细粒度83-voxel tokens，保留局部解剖细节，通过增加位置表征和更宽编码器提升空间感知能力"
    },
    {
-    "h": "自我蒸馏",
-    "d": "使用类标记、更宽的编码器和位置表，随着裁剪增长，为标记提供全局一致性"
+    "h": "引入自蒸馏",
+    "d": "采用DINOv3自蒸馏方案，结合Gram锚点机制，使特征在局部和全局层面保持一致性，增强冻结特征的泛化能力"
    },
    {
-    "h": "跨模态课程",
-    "d": "通过许可的MRI和CT体积进行跨模态课程"
+    "h": "设计跨模态课程学习",
+    "d": "在MRI到CT的课程学习中，逐步引入不同模态数据，使模型在训练过程中适应多模态解剖结构差异，提升跨模态泛化能力"
    }
   ],
   "proof": [
    {
-    "h": "MRI和CT分割",
-    "d": "在MRI和CT分割任务中，VoxForge的平均排名最好或平局最好，性能达到专家级"
+    "h": "TotalSegmentator CT",
+    "d": "在CT分割任务上达到与顶尖专家模型相当的性能，仅使用其十分之一的标注数据，证明其在局部任务上的高效性"
    },
    {
-    "h": "PET分类",
-    "d": "在PET分类任务中，VoxForge的性能与顶级模型平局，使用了1/10的标签"
+    "h": "MRI-CT注册任务",
+    "d": "在MRI与CT之间的配准任务中表现最优，平均排名第一，说明其具备跨模态解剖对齐能力"
+   },
+   {
+    "h": "PET分类任务",
+    "d": "在从未见过的PET数据上实现与专家模型相当的分类性能，验证了其跨模态泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A radiologist recognizes the liver on MRI and on CT, on any scanner and under any contrast. A 3D medical foundation model promises the same of its frozen features: a single encoder, trained once, that segments, classifies and matches anatomy across tasks, scanners and modalities. In recent years, several insights toward this vision have emerged, each in its own line of work. Primus showed that a plain ViT on fine 83 -voxel tokens matches convolutional networks on 3D segmentation. In 2D, frozen self-distilled features rival a fine-tuned masked autoencoder, and in 3D, self-distillation has become a strong recipe for foundation models. For example, it underlies the CT specialists SPECTRE and VoxelFM, as well as 3DINO, whose multimodal features generalize across organs and tasks. MedCoSS found that modalities conflict when pretrained jointly and resolved the conflict by giving each modality its own stage. Even within a single modality, MRI presents the same anatomy with different intensities across sequences, scanners and sites, so useful features must separate anatomy from intensity.",

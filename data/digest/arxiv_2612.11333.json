@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "StreamAPD，一种单阶段自监督代理政策蒸馏方法",
-  "gain": "总体性能提升7.63，基准提升13.47，证明了意图匹配问题的解决",
+  "task": "视频流交互理解",
+  "core": "StreamAPD 方法利用 StreamAgent 作为教师模型，通过自监督策略蒸馏，将多步推理行为直接内化到基础 MLLM 中，实现端到端的流式交互能力增强",
+  "gain": "整体得分提升 +13.13，表明模型在意图对齐和响应时机控制上显著改善，尤其在需要当前帧判断的场景中表现更优",
   "kind": "新方法"
  },
  "about": {
@@ -61,35 +61,47 @@
  },
  "aid": "2612.11333",
  "story": {
-  "task": "视频理解",
-  "what": "StreamAPD，一种单阶段自监督代理政策蒸馏方法",
-  "claim": "作者认为StreamAPD解决了意图和主动性匹配问题",
-  "prior": "现有方法通常依赖于专门的记忆机制、推理时间控制器或大规模后训练",
-  "gap": "现有离线视频理解模型在流式互动中遇到意图和主动性匹配问题",
+  "task": "视频流交互理解",
+  "what": "StreamAPD 方法利用 StreamAgent 作为教师模型，通过自监督策略蒸馏，将多步推理行为直接内化到基础 MLLM 中，实现端到端的流式交互能力增强",
+  "claim": "作者认为视频模型在流式交互中表现不佳的根本原因并非感知能力不足，而是存在意图错配与主动沉默缺失的行为偏差",
+  "prior": "前人采用记忆机制扩展历史上下文，或依赖手工地规则设计的推理控制器，也有人通过大规模后训练提升流式能力，但均需额外数据标注或复杂推理流程",
+  "gap": "传统方法因依赖外部记忆或人工规则导致细粒度视觉信息丢失或响应时机控制不当，且难以在不改变模型架构的前提下实现自然的主动沉默与实时意图对齐",
   "kind": "新方法",
-  "hook": "通过代理政策蒸馏解决意图和主动性匹配问题",
+  "hook": "流式交互不靠训练，靠行为对齐",
   "how": [
    {
-    "h": "StreamAgent",
-    "d": "设计训练自由框架，指导离线MLLM进行当前帧证据选择和主动响应控制"
+    "h": "观察输入",
+    "d": "模型在每个时间戳接收当前帧序列 x 和用户查询 q，以当前时刻为锚点进行意图判断"
    },
    {
-    "h": "StreamAPD",
-    "d": "将StreamAgent的行为内化到基础模型中，实现端到端推理"
+    "h": "证据充分性检查",
+    "d": "在响应前先评估当前帧是否足以回答问题，若不足则触发对历史帧的按需检索，避免过早或错误调用历史信息"
+   },
+   {
+    "h": "主动响应控制",
+    "d": "模型在判断当前帧信息充分时主动输出响应，否则保持沉默，实现与真实交互场景中‘适时响应’的对齐"
+   },
+   {
+    "h": "策略蒸馏",
+    "d": "以 StreamAgent 为教师，通过自监督方式将多步决策过程中的行为模式直接蒸馏进基础模型权重中，形成端到端推理路径"
    }
   ],
   "proof": [
    {
     "h": "OVBench",
-    "d": "总体性能提升7.63，基准提升13.47，证明了意图匹配问题的解决"
+    "d": "整体得分提升 +13.13，表明模型在意图对齐和响应时机控制上显著改善，尤其在需要当前帧判断的场景中表现更优"
    },
    {
     "h": "SB-Pro",
-    "d": "总体性能提升28.40，证明了主动性匹配问题的解决"
+    "d": "主动交互得分提升 +28.40，证明模型在正确判断何时沉默、何时响应方面具备更强的自适应能力"
+   },
+   {
+    "h": "IPIBench",
+    "d": "感知与记忆任务平均提升 +22.20，说明模型在细粒度视觉理解与历史信息调用之间实现了更合理的平衡"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent Multimodal Large Language Models (MLLMs) have achieved remarkable progress in offline video understanding. In practice, real-world applications such as live-stream assistants and embodied agents demand streaming video understanding, where models must continuously process untrimmed video streams and interact with users in real time. However, a counter-intuitive gap persists: strong offline video capability does not naturally translate into effective streaming interaction, where even frontier MLLMs frequently struggle.",

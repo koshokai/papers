@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言行动",
-  "core": "MOSAIC-VLA，解决视觉信息合并导致的注意力分配问题",
-  "gain": "在64和128个视觉令牌的总预算下，Tree +!log|G|的最高成功率为95.0%和97.5%",
-  "kind": "分析研究"
+  "task": "视觉语言动作控制",
+  "core": "MOSAIC-VLA将视觉token合并，并在读出路径中加入成员数量对数偏置，使保留的视觉信息在注意力中获得更公平的权重",
+  "gain": "在统一合并策略下，加入log|G|偏置使π₀.₅成功率从12.0%提升至67.5%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Visual token merging accelerates vision-language-action (VLA) policies but can reduce the attention allocated to retained visual information."
@@ -59,39 +59,43 @@
  ],
  "aid": "2611.40787",
  "story": {
-  "task": "视觉语言行动",
-  "what": "MOSAIC-VLA，解决视觉信息合并导致的注意力分配问题",
-  "claim": "作者认为视觉信息合并会降低视觉信息的注意力权重",
-  "prior": "现有方法要么通过修剪低注意力或行动相关的视觉令牌，要么将视觉令牌合并为更少的代表",
-  "gap": "MOSAIC-VLA通过加入成员计数到注意力标记中，提高了π0.5的成功率",
-  "kind": "分析研究",
-  "hook": "视觉信息合并导致注意力分配偏差",
+  "task": "视觉语言动作控制",
+  "what": "MOSAIC-VLA将视觉token合并，并在读出路径中加入成员数量对数偏置，使保留的视觉信息在注意力中获得更公平的权重",
+  "claim": "作者认为视觉token合并导致的注意力稀释是闭合环控制退化的独立原因，而非仅由表示失真引起",
+  "prior": "前人通过剪枝低注意力或行动相关性token，或简单合并视觉token为少数代表来压缩输入，但未考虑合并后视觉与非视觉token在注意力中的竞争关系",
+  "gap": "视觉token合并会因一个区域代表多个patch而降低其注意力权重，导致视觉信息被稀释，从而损害闭合环控制，而此前方法未识别并修正这一读出路径的注意力失衡",
+  "kind": "新方法",
+  "hook": "合并token会稀释注意力，加偏置可恢复控制",
   "how": [
    {
-    "h": "合并",
-    "d": "将每个相机视图的256个投影视觉令牌替换为B个区域代表，并保留所有非视觉令牌"
+    "h": "合并视觉token",
+    "d": "每个16×16网格区域由B个视觉patch合并为一个代表，保留原始位置和成员数量，特征取平均"
    },
    {
-    "h": "计数修正",
-    "d": "加入成员计数到注意力标记中，提高了π0.5的成功率"
+    "h": "添加成员数对数偏置",
+    "d": "在合并token的注意力logits中加入log|G|项，提升其相对于非视觉token的相对权重"
    },
    {
-    "h": "分区",
-    "d": "使用自适应空间分区来减少合并偏差"
+    "h": "自适应空间分区",
+    "d": "根据patch分布动态调整分区策略，减少合并带来的表示扭曲，提升区域代表性"
    }
   ],
   "proof": [
    {
-    "h": "Uniform",
-    "d": "在64和128个视觉令牌的总预算下，Tree +!log|G|的最高成功率为95.0%和97.5%"
+    "h": "LIBERO",
+    "d": "在统一合并策略下，加入log|G|偏置使π₀.₅成功率从12.0%提升至67.5%，且在16个token/相机时保持接近未压缩策略的性能"
    },
    {
     "h": "OpenVLA-OFT",
-    "d": "在64个总预算下，Uniform +!log|G|的成功率和平均请求延迟都高于ADP设置"
+    "d": "MOSAIC-VLA在64和128视觉token预算下，成功率达到95.0%和97.5%，优于ADP等压缩方法，且请求延迟更低"
+   },
+   {
+    "h": "pi_0.5",
+    "d": "在LIBERO-Long任务中，MOSAIC-VLA在长周期任务中提升成功率达+3.6点，且在2000个条件中保持稳定表现"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language–action (VLA) policies now perform many manipulation tasks from camera images and a language instruction. At each policy query, every camera view contributes hundreds of visual tokens, which dominate the policy’s input sequence. Processing these tokens limits how often the policy can incorporate new observations. We ask what a frozen VLA loses when these tokens are merged, and how much of that loss is avoidable without training.",

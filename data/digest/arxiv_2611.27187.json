@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "动作专家预训练",
-  "core": "SCAP方法通过随机遮罩视觉和文本标记，防止视觉捷径，同时保持视觉-语言联合建模",
-  "gain": "在Clean设置下，SCAP达到56.48%的整体成功率，优于Full、VA→Full和VL-Mask→Full",
-  "kind": "分析研究"
+  "core": "SCAP在动作专家预训练阶段随机掩码视觉和文本token，将单模态预训练中的视觉捷径问题转化为联合视觉-语言建模的可维持状态",
+  "gain": "SCAP在Clean设置下整体成功率达56.48%，比全模态训练（Full）高14.42个百分点，说明有效抑制了视觉捷径",
+  "kind": "新方法"
  },
  "about": {
   "en": "Single-modality action-expert pretraining controls competition from visual shortcuts before vision–language–action (VLA) adaptation."
@@ -75,38 +75,42 @@
  "aid": "2611.27187",
  "story": {
   "task": "动作专家预训练",
-  "what": "SCAP方法通过随机遮罩视觉和文本标记，防止视觉捷径，同时保持视觉-语言联合建模",
-  "claim": "作者认为SCAP可以减少对视觉捷径的依赖，增加对语言指令的依赖",
-  "prior": "现有方法通过控制专家看到的模态来抑制视觉捷径，如VA预训练和LA预训练",
-  "gap": "单模态预训练可能损害联合建模的路径，导致视觉和语言之间的交互受损",
-  "kind": "分析研究",
-  "hook": "SCAP通过随机遮罩防止视觉捷径，同时保持联合建模",
+  "what": "SCAP在动作专家预训练阶段随机掩码视觉和文本token，将单模态预训练中的视觉捷径问题转化为联合视觉-语言建模的可维持状态",
+  "claim": "作者认为视觉-语言交互路径在单模态预训练中会被破坏，而真正的关键在于预训练阶段是否保留了联合建模的动态能力",
+  "prior": "APT和BayesVLA采用视觉-动作（VA）预训练，先学习视觉动作先验再引入语言；LA4VLA采用语言-动作（LA）预训练，不使用视觉信息学习指令-动作关联",
+  "gap": "前人单模态预训练会破坏视觉与语言联合建模路径，即使后续全模态训练也无法恢复，导致政策对语言指令的依赖性下降",
+  "kind": "新方法",
+  "hook": "随机掩码保留联合建模路径",
   "how": [
    {
-    "h": "遮罩",
-    "d": "在进入VLM之前随机遮罩视觉和文本标记"
+    "h": "随机掩码",
+    "d": "在动作专家预训练阶段，随机采样一个内容无关的掩码M~Q，对视觉和文本token进行掩码处理，防止模态间信息直接耦合"
    },
    {
-    "h": "冻结参数",
-    "d": "冻结专家和投影参数在预训练阶段"
+    "h": "冻结VLM参数",
+    "d": "在预训练过程中冻结VLM的参数phi，避免其通过反向传播被视觉捷径污染，确保语言与视觉的联合路径未被破坏"
    },
    {
-    "h": "优化",
-    "d": "优化专家和投影参数，同时平均数据"
+    "h": "优化专家参数",
+    "d": "优化动作专家及其投影参数theta，以监督目标Y进行学习，同时在期望值上对数据分布进行平均，实现对联合条件分布的建模"
    }
   ],
   "proof": [
    {
     "h": "Clean",
-    "d": "在Clean设置下，SCAP达到56.48%的整体成功率，优于Full、VA→Full和VL-Mask→Full"
+    "d": "SCAP在Clean设置下整体成功率达56.48%，比全模态训练（Full）高14.42个百分点，说明有效抑制了视觉捷径"
+   },
+   {
+    "h": "Articulated",
+    "d": "在Articulated类别中SCAP达到58.60%成功率，优于VA→Full和VL-Mask→Full，表明其在复杂动作中保留了语言依赖性"
    },
    {
     "h": "Pick-and-Place",
-    "d": "在Pick-and-Place类别中，SCAP达到58.60%的整体成功率，优于Full、VA→Full和VL-Mask→Full"
+    "d": "在Pick-and-Place任务中，SCAP比全模态训练提升11.18个百分点，验证了其在基础操作中对语言指令的更强响应"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language–action (VLA) models build robot policies on pretrained vision–language models (VLMs), using an action expert to turn the observed scene and the instruction into continuous actions. Recent embodied foundation models further strengthen spatial grounding and planning through specialized pretraining and adaptation. However, scene–instruction correlations in demonstrations can encourage visual shortcuts, allowing policies to ignore language. Because the action expert is randomly initialized, it can readily inherit these biases and may, in turn, degrade the pretrained VLM’s representations through backpropagation during joint fine-tuning. Action expert pretraining is thus worth exploring to foster language dependence.",

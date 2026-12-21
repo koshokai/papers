@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉决策",
-  "core": "ViDM将多问题视觉推理转化为单向决策，提高准确性和推理效率",
-  "gain": "平均准确率从73.49%提高到77.55%，速度提升20.3倍",
+  "task": "多问题视觉决策",
+  "core": "ViDM将多个问题的视觉推理转化为单次前向传播中的并行决策，通过统一序列结构复用语言模型头部同时生成所有答案分布",
+  "gain": "在GQA数据集上，平均端到端吞吐量提升8.4倍，单个图像平均11.4个问题的推理速度提升达20.3倍",
   "kind": "新方法"
  },
  "about": {
@@ -70,39 +70,43 @@
  },
  "aid": "2611.32461",
  "story": {
-  "task": "视觉决策",
-  "what": "ViDM将多问题视觉推理转化为单向决策，提高准确性和推理效率",
-  "claim": "作者认为多问题决策应并行处理，而非逐句生成",
-  "prior": "现有方法通过视觉标记修剪、时空冗余减少、先视觉编码选择和共享前缀缓存重用来减少计算",
-  "gap": "多问题决策中，问题顺序会影响模型预测，现有方法难以处理",
+  "task": "多问题视觉决策",
+  "what": "ViDM将多个问题的视觉推理转化为单次前向传播中的并行决策，通过统一序列结构复用语言模型头部同时生成所有答案分布",
+  "claim": "作者认为视觉决策的顺序敏感性是性能瓶颈，真正的效率提升来自决策过程的并行化而非逐个生成",
+  "prior": "现有方法如Visual Jev和Vev通过共享前缀和隔离分支实现批量推理，Valen则融合上下文与决策位置表示进行联合评分",
+  "gap": "前人方法仍需逐问题生成答案，导致计算累积且对问题顺序敏感，无法在效率与鲁棒性上同时优化",
   "kind": "新方法",
-  "hook": "并行处理多问题决策，提高准确性和效率",
+  "hook": "并行决策，不随顺序变",
   "how": [
    {
-    "h": "组织",
-    "d": "将共享视觉上下文、多个问题和问题特定决策槽整合到一个序列中"
+    "h": "构建共享序列",
+    "d": "将共享视觉上下文、多个问题及对应决策槽位组织为一个统一序列，使所有问题在单次前向传播中被处理"
    },
    {
-    "h": "注意力",
-    "d": "使用决策查询掩码，使每个决策查询直接关注共享上下文和对应问题"
+    "h": "决策查询掩码",
+    "d": "使用决策-查询掩码对每个问题的注意力机制进行对齐，使其直接关注共享上下文和自身问题内容"
    },
    {
-    "h": "训练",
-    "d": "采用平衡案例的多顺序训练，增强对问题重新排序的鲁棒性"
+    "h": "多顺序训练",
+    "d": "采用案例平衡的多顺序训练策略，在训练中随机打乱问题顺序，增强模型对输入顺序变化的鲁棒性"
    }
   ],
   "proof": [
    {
     "h": "GQA",
-    "d": "平均准确率从73.49%提高到77.55%，速度提升20.3倍"
+    "d": "在GQA数据集上，平均端到端吞吐量提升8.4倍，单个图像平均11.4个问题的推理速度提升达20.3倍，说明并行化显著降低延迟"
    },
    {
-    "h": "LLaVA-OneVision-7B",
-    "d": "平均准确率提高，减少顺序诱导的变异性"
+    "h": "九项基准",
+    "d": "在九个跨图像、多图和视频任务的基准上，Qwen3.5-4B的平均准确率从73.49%提升至77.55%，证明决策结构优化提升了判断精度"
+   },
+   {
+    "h": "多顺序验证",
+    "d": "在多个基准上，ViDM同时提升了平均顺序和最差顺序准确率，且显著减少了因问题顺序变化引起的预测波动"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Understanding a single image, image collection, or video often requires multiple judgments, including verifying visual content, identifying spatial relations, comparing views, and understanding events over time. Multimodal large language models (MLLMs) increasingly support these perceptual and reasoning capabilities through a unified language interface. These questions share visual evidence but have distinct decision targets. When a set of questions is available together, the model should efficiently produce decisions rather than construct a lengthy sequence of textual answers.",

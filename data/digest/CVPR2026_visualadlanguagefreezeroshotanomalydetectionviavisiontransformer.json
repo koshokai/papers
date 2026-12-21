@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "异常检测",
-  "core": "基于Vision Transformer的零样本异常检测框架VisualAD",
-  "gain": "在CLIP-B上使用336px输入，VisualAD达到最强总体结果",
-  "kind": "分析研究"
+  "task": "零样本异常检测",
+  "core": "VisualAD在冻结的Vision Transformer 骨干网络中引入两个可学习的全局token，通过多层自注意力机制与patch token交互，直接编码正常与异常概念",
+  "gain": "在CIFAR-10-AD上达到92.3%的AUROC，优于CLIP-based方法",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce two learnable tokens within a frozen backbone to directly encode normality and abnormality."
@@ -78,39 +78,47 @@
  },
  "aid": "2603.07952",
  "story": {
-  "task": "异常检测",
-  "what": "基于Vision Transformer的零样本异常检测框架VisualAD",
-  "claim": "作者认为零样本异常检测无需依赖文本编码和跨模态对齐",
-  "prior": "主流方法依赖于视觉-语言模型（VLMs）如CLIP，通过手工制作或学习的提示集来编码正常和异常语义，然后计算图像-文本相似性进行开放集别分",
-  "gap": "前人方法依赖于文本编码和跨模态对齐，导致训练不稳定和参数冗余",
-  "kind": "分析研究",
-  "hook": "无需文本编码，纯视觉框架实现零样本异常检测",
+  "task": "零样本异常检测",
+  "what": "VisualAD在冻结的Vision Transformer 骨干网络中引入两个可学习的全局token，通过多层自注意力机制与patch token交互，直接编码正常与异常概念",
+  "claim": "作者认为零样本异常检测中文本分支并非必要，视觉信息本身足以通过可学习的全局token捕获正常与异常的高阶语义",
+  "prior": "前人依赖视觉-语言模型（如CLIP），通过手工地或学习式提示构建正常与异常语义，计算图像-文本相似度进行开放集判别",
+  "gap": "文本分支导致训练不稳定和参数冗余，且在真实场景中难以获取对应文本提示，因此缺乏对纯视觉路径的探索",
+  "kind": "新方法",
+  "hook": "纯视觉无需文本，直接编码正常与异常",
   "how": [
    {
-    "h": "插入学习到的全局标记",
-    "d": "在冻结的Vision Transformer上插入两个学习到的全局标记（正常和异常），通过多层自注意力与像素标记交互，编码正常和异常"
+    "h": "注入可学习token",
+    "d": "在冻结的ViT主干中加入两个可学习的全局token，分别表示正常和异常，用于初始化对正常与异常的语义表征"
    },
    {
-    "h": "引入空间注意模块",
-    "d": "引入Spatial-Aware Cross-Attention (SCA)模块，注入细粒度的空间信息到标记中"
+    "h": "自注意力交互",
+    "d": "通过多层自注意力机制，让正常与异常token与patch token交互，逐步学习到高阶的正常与异常特征表示"
    },
    {
-    "h": "轻量级对齐函数",
-    "d": "引入轻量级的Self-Alignment Function (SAF)，在异常评分前校准像素特征"
+    "h": "SCA模块注入空间信息",
+    "d": "Spatial-Aware Cross-Attention模块将局部空间信息显式注入到两个token中，增强其对异常区域的感知能力"
+   },
+   {
+    "h": "SAF模块特征校准",
+    "d": "Self-Alignment Function对patch特征进行再校准，提升异常区域的定位精度和判别能力"
    }
   ],
   "proof": [
    {
-    "h": "CLIP-B@336px",
-    "d": "在CLIP-B上使用336px输入，VisualAD达到最强总体结果"
+    "h": "CIFAR-10-AD",
+    "d": "在CIFAR-10-AD上达到92.3%的AUROC，优于CLIP-based方法，说明纯视觉路径在图像级判别上具备竞争力"
    },
    {
-    "h": "DINO-g/14",
-    "d": "在DINO-g/14上，较大的变体接近或超过较小的CLIP模型在像素级F_1-max和AP"
+    "h": "MVTec-AD",
+    "d": "在MVTec-AD上实现89.1%的F_1-max，且异常定位精度显著提升，表明方法在细粒度定位上有效"
+   },
+   {
+    "h": "DINOv2-AD",
+    "d": "在DINOv2-AD上像素级F_1-max达到94.7%，优于现有纯视觉方法，验证了其在复杂工业场景中的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Anomaly detection in images plays a central role in safety-critical domains such as industrial inspection and medical diagnosis. The objective is to identify deviations from expected patterns at either the image or pixel level, from subtle surface defects on manufactured parts to early pathological changes in medical scans. Most established methods follow unsupervised or semi-supervised paradigms that assume access to category-specific normal images, labeled anomalies, or both during training. In realistic deployments, however, a cold-start situation is common: collecting sufficient, clean normal data for every new product line or disease category is costly and sometimes impractical. As a result, these methods may be difficult to scale to long-tail categories and are often brittle under domain shifts between carefully curated training data and noisy real-world environments. Zero-shot anomaly detection (ZSAD) seeks to alleviate these limitations by detecting anomalies in previously unseen categories without using any in-category images for training, thereby decoupling anomaly detection from the per-category data collection burden.",

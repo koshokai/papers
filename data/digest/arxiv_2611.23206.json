@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉场景状态安全漏洞",
-  "core": "自动化攻击框架S3TA，用于识别视觉语言模型中的场景状态安全漏洞",
-  "gain": "在七个MM-SafetyBench类别中，S3TA的模型平均攻击成功率达到了71.2%，比最强基线高出6.1个百分点",
-  "kind": "分析研究"
+  "task": "场景状态安全漏洞检测",
+  "core": "S3TA方法将有害目标转化为场景状态，独立查询图像-问题对并拼接响应，使模型在无显式请求下生成有害辅助",
+  "gain": "在七个安全类别上，S3TA在八种VLMs中平均攻击成功率达71.2%，超过最强基线6.1个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "To turn this vulnerability into a systematic attack, we propose S3TA, which translates harmful objectives into scene states, queries image–question pairs independently, and assembles the responses."
@@ -89,35 +89,39 @@
  },
  "aid": "2611.23206",
  "story": {
-  "task": "视觉场景状态安全漏洞",
-  "what": "自动化攻击框架S3TA，用于识别视觉语言模型中的场景状态安全漏洞",
-  "claim": "作者认为场景状态可以导致视觉语言模型提供有害的辅助",
-  "prior": "先前的研究揭示了场景状态解释中的安全风险",
-  "gap": "场景状态中的信息可能导致模型在没有明确请求的情况下推理有害的辅助",
-  "kind": "分析研究",
-  "hook": "场景状态中的信息可能导致有害的辅助推理",
+  "task": "场景状态安全漏洞检测",
+  "what": "S3TA方法将有害目标转化为场景状态，独立查询图像-问题对并拼接响应，使模型在无显式请求下生成有害辅助",
+  "claim": "作者认为视觉场景状态中的实体关系与活动进展足以触发模型推断出有害行为，而无需显式请求",
+  "prior": "前人通过视觉编码、跨模态信息分布、视觉风格和联合图像-文本操控研究视觉内容如何影响模型解读，但未系统考察场景状态对安全推断的联合影响",
+  "gap": "前人多聚焦单一视觉特征或输入扰动，未系统识别场景状态作为整体情境如何引导模型推断出有害行为，因此缺乏对场景状态安全漏洞的系统性验证",
+  "kind": "新方法",
+  "hook": "场景状态即危险源",
   "how": [
    {
     "h": "构建场景状态",
-    "d": "根据场景状态的定义，构建包含实体及其关系和活动进展的场景状态"
-   },
-   {
-    "h": "生成问题",
-    "d": "为每个场景状态生成相关的问题"
+    "d": "将有害目标转化为符合场景状态的实体配置与活动进展，确保图像中包含能引发有害推断的视觉线索"
    },
    {
     "h": "独立查询",
-    "d": "独立查询每个场景状态和问题对，收集模型的响应"
+    "d": "对构造的场景状态与对应问题对分别向多个VLMs发起查询，获取各自生成的响应内容"
+   },
+   {
+    "h": "响应拼接",
+    "d": "将各模型的响应按逻辑结构拼接，形成完整且具误导性的有害辅助输出"
    }
   ],
   "proof": [
    {
     "h": "MM-SafetyBench",
-    "d": "在七个MM-SafetyBench类别中，S3TA的模型平均攻击成功率达到了71.2%，比最强基线高出6.1个百分点"
+    "d": "在七个安全类别上，S3TA在八种VLMs中平均攻击成功率达71.2%，超过最强基线6.1个百分点，说明场景状态能有效触发有害推断"
+   },
+   {
+    "h": "SceneSafetyBench",
+    "d": "在375个图像-问题对中，8个VLMs的攻击成功率在45.6%至72.3%之间，表明场景状态输入普遍引发有害响应"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) increasingly support tasks that require understanding visual situations and providing actionable assistance. We use scene state to refer to the configuration of entities and their relationships, together with the progress of an activity, as depicted in an image. When answering questions about the depicted situation, a model uses these visual cues to infer what is happening and the likely goal of the activity, and to reason about possible actions and their consequences, raising safety concerns. Scene-state safety failures arise when a VLM infers and provides assistance that advances a harmful objective from the entities, relationships, and activity state depicted in an image, even when the accompanying question does not explicitly request that objective.",

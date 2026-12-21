@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉标记修剪",
-  "core": "RSPrune 训练自由的视觉标记修剪方法，用于减少超高清遥感图像处理中的计算成本",
-  "gain": "在三个数据集上，RSPrune的平均准确率从41.6%提高到47.1%",
-  "kind": "分析研究"
+  "task": "视觉token剪枝",
+  "core": "RSPrune在中间视觉编码层进行视觉token剪枝，通过模拟组删除估计查询条件下的移除敏感性，指导token选择，并将固定预算下的选择建模为空间受限的证据覆盖问题",
+  "gain": "平均准确率从41.6%提升至47.1%，说明剪枝未损害语义理解能力",
+  "kind": "新方法"
  },
  "about": {
   "en": "Motivated by these observations, we propose RSPrune, a training-free method for Removal-Sensitivity-guided visual token pruning at an intermediate ViT layer."
@@ -87,35 +87,43 @@
  },
  "aid": "2612.06109",
  "story": {
-  "task": "视觉标记修剪",
-  "what": "RSPrune 训练自由的视觉标记修剪方法，用于减少超高清遥感图像处理中的计算成本",
-  "claim": "作者认为修剪视觉标记可以显著减少遥感图像处理的计算成本，同时保持语义相关性",
-  "prior": "现有方法通常在视觉编码阶段之后修剪视觉标记，以减少下游推理成本",
-  "gap": "在视觉编码阶段修剪标记可能破坏后续特征交互，且仅通过语义相关性难以识别哪些标记需要修剪",
-  "kind": "分析研究",
-  "hook": "训练自由的视觉标记修剪，减少超高清遥感图像处理的计算成本",
+  "task": "视觉token剪枝",
+  "what": "RSPrune在中间视觉编码层进行视觉token剪枝，通过模拟组删除估计查询条件下的移除敏感性，指导token选择，并将固定预算下的选择建模为空间受限的证据覆盖问题",
+  "claim": "作者认为，仅依赖文本-视觉相关性无法识别对后续特征编码有显著影响的视觉组，真正关键的是这些组在下游推理中的移除敏感性",
+  "prior": "GeoLLaVA-8K聚类相似背景token保留显著物体token；UHR-BAT使用问题引导的重要性分数保留信息token并合并区域内的冗余token，均在视觉编码后进行剪枝",
+  "gap": "前人方法在视觉编码后剪枝，未考虑中间编码层中token移除对后续特征交互的破坏；且仅凭语义相关性无法发现对下游推理敏感的视觉区域",
+  "kind": "新方法",
+  "hook": "中间层剪枝更有效，敏感性胜过相关性",
   "how": [
    {
-    "h": "模拟修剪",
-    "d": "通过模拟标记删除来估计查询条件下的修剪敏感性，指导标记选择"
+    "h": "估计移除敏感性",
+    "d": "利用查询条件模拟组删除，评估每个视觉组在移除后的下游推理影响，得到查询条件下的移除敏感性得分"
    },
    {
-    "h": "固定预算选择",
-    "d": "将标记选择问题形式化为具有空间约束的证据覆盖问题，同时保留语义相关性和修剪敏感性信息"
+    "h": "定义任务相关查询",
+    "d": "基于问题内容定义任务相关的视觉查询，用于指导敏感性评估和后续token选择"
+   },
+   {
+    "h": "空间证据覆盖选择",
+    "d": "将固定预算下的token选择建模为空间受限的证据覆盖问题，同时保留语义相关性和移除敏感性的上下文信息"
    }
   ],
   "proof": [
    {
     "h": "LRS-VQA",
-    "d": "在三个数据集上，RSPrune的平均准确率从41.6%提高到47.1%，相比未修剪的Qwen3-VL-8B提高了6.5个百分点"
+    "d": "平均准确率从41.6%提升至47.1%，说明剪枝未损害语义理解能力"
+   },
+   {
+    "h": "MME-RealWorld-RS",
+    "d": "在80%剪枝下实现6.43倍推理加速和55.8%的FLOPs减少，验证了剪枝的有效性与效率"
    },
    {
     "h": "XLRS-Bench",
-    "d": "在80%修剪下，RSPrune实现了6.43倍的推理速度提升和55.8%的相对FLOPs减少"
+    "d": "在80%剪枝下准确率提升，且推理延迟降低84.5%，表明剪枝在保持性能的同时显著降低计算开销"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Ultra-high-resolution (UHR) remote sensing images provide rich, fine-grained visual evidence for complex visual question answering (VQA). Recent remote sensing foundation models have made significant progress in understanding and reasoning over remote sensing imagery. However, processing UHR images with these models generates excessively long visual token sequences, resulting in substantial computational and memory overhead.",

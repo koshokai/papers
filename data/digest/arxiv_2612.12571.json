@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频视觉语言模型压缩",
-  "core": "Query-Aware Recoverability，一种两阶段管道，用于从视频VLM中去除块层以保留准确性",
-  "gain": "1.28倍加速，91%的MMBench-Video得分保留",
+  "task": "视频VLM层剪枝",
+  "core": "Query-Aware Recoverability方法通过评估每个解码器层块在恢复训练后的查询依赖性，选择移除后仍能保持高准确性的层块，从而实现高效剪枝",
+  "gain": "Qwen3-VL-4B剪枝后保留91%原始分数，MiniCPM-V-4.7-1B保留93–99%原始分数",
   "kind": "新方法"
  },
  "about": {
@@ -75,43 +75,47 @@
  },
  "aid": "2612.12571",
  "story": {
-  "task": "视频视觉语言模型压缩",
-  "what": "Query-Aware Recoverability，一种两阶段管道，用于从视频VLM中去除块层以保留准确性",
-  "claim": "作者认为选择合适的层块可以显著提高模型在嵌入式设备上的部署性能",
-  "prior": "前人通常通过训练轻量级模型或压缩预训练模型来解决资源限制问题",
-  "gap": "前人方法在去除层块后无法恢复查询依赖性，而Query-Aware Recoverability通过自我蒸馏恢复模型",
+  "task": "视频VLM层剪枝",
+  "what": "Query-Aware Recoverability方法通过评估每个解码器层块在恢复训练后的查询依赖性，选择移除后仍能保持高准确性的层块，从而实现高效剪枝",
+  "claim": "作者认为模型在部署后的真实性能取决于其对查询的依赖性，而非剪枝前的损失或隐藏状态相似性",
+  "prior": "前人通常基于剪枝前的损失值或隐藏状态相似性选择层块，优先移除造成即时退化的层",
+  "gap": "前人方法评估的是剪枝前的退化程度，忽略了恢复训练后模型对查询的依赖性，因此无法保证实际部署性能",
   "kind": "新方法",
-  "hook": "选择合适的层块决定模型性能",
+  "hook": "剪枝后仍依赖查询才是关键",
   "how": [
    {
     "h": "枚举候选块",
-    "d": "遍历所有可能的层块组合"
+    "d": "遍历所有连续的解码器层块，作为潜在移除的候选区域"
    },
    {
     "h": "评分候选块",
-    "d": "使用recoverability评分每个候选块"
+    "d": "使用ρ_q指标，将查询与描述指令代入原模型和剪枝后模型，比较答案概率下降程度，衡量查询依赖性"
    },
    {
-    "h": "选择最佳块",
-    "d": "选择评分最高的块进行去除"
+    "h": "移除最优块",
+    "d": "选择ρ_q得分最高的层块进行移除，形成剪枝后的模型结构"
    },
    {
-    "h": "恢复模型",
-    "d": "通过自我蒸馏恢复被去除的块"
+    "h": "自蒸馏恢复",
+    "d": "通过自蒸馏训练恢复模型，使剪枝后模型在保持语义一致性的前提下恢复推理能力"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3-VL-4B",
-    "d": "1.28倍加速，91%的MMBench-Video得分保留"
+    "h": "MMBench-Video",
+    "d": "Qwen3-VL-4B剪枝后保留91%原始分数，MiniCPM-V-4.7-1B保留93–99%原始分数，说明ρ_q选择的块在恢复后性能更优"
    },
    {
-    "h": "MiniCPM-V-4.7-1B",
-    "d": "20%更少参数，93-99%的得分保留"
+    "h": "MiniCPM-V",
+    "d": "ρ_q选择的块保留93%原始分数，而基于相似性或损失的块仅保留81%，说明查询依赖性是关键判据"
+   },
+   {
+    "h": "验证NLL",
+    "d": "块4–7的验证NLL最低，但MMBench-Video得分最差，说明低NLL不等于高推理能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video vision-language models (Video VLMs) have demonstrated strong capabilities in video understanding, and post-training keeps extending them to video reasoning and grounding, providing a foundation for visual intelligence on edge devices. Deploying these models on resource-constrained hardware, however, remains challenging: video inputs typically contain massive visual tokens, which leads to substantial computation, memory, and KV cache overhead. This challenge motivates the development of efficient compression methods.",

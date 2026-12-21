@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "安全关键性确定性路线规划",
-  "core": "SafeRoute-MoE，结合空间关键性门和未惩罚的安全专家重置，以提高实时驾驶VLAs的安全性",
-  "gain": "在Qwen-Drive Tier S上降低碰撞率61.95%至61.81%，显著提高（p=3.32×10^-14）",
+  "task": "驾驶场景安全路由",
+  "core": "SafeRoute-MoE 引入双通道确定性路由头，将空间注意力关键性门控与语义技能路由解耦，通过确定性方式覆盖安全专家，避免常规路由对突发危险的误判",
+  "gain": "在SHOT基准上，SafeRoute-MoE将突发危险误路由率从Std-MoE的85.3%降至0",
   "kind": "新方法"
  },
  "about": {
@@ -75,43 +75,43 @@
  ],
  "aid": "2612.03080",
  "story": {
-  "task": "安全关键性确定性路线规划",
-  "what": "SafeRoute-MoE，结合空间关键性门和未惩罚的安全专家重置，以提高实时驾驶VLAs的安全性",
-  "claim": "作者认为，安全关键性路由是实时驾驶VLAs中的关键瓶颈",
-  "prior": "标准语义MoE路由器在训练数据不平衡的情况下无法区分局部紧急情况",
-  "gap": "标准语义MoE路由器在紧急情况下的路由失败导致碰撞率高，尤其是在紧急制动截止线附近",
+  "task": "驾驶场景安全路由",
+  "what": "SafeRoute-MoE 引入双通道确定性路由头，将空间注意力关键性门控与语义技能路由解耦，通过确定性方式覆盖安全专家，避免常规路由对突发危险的误判",
+  "claim": "作者认为真实驾驶中的安全风险源于罕见突发障碍物，而现有语义路由因训练数据中常规驾驶占比过高，无法识别局部突发危险",
+  "prior": "前人采用标准语义MoE路由（如Std-MoE、Spat-MoE）在Qwen-Drive和AutoVLA中训练，依赖全局语义池化，将稀疏的突发障碍物信息平均化，导致大量突发危险被误路由至非紧急专家",
+  "gap": "前人方法因训练数据中常规驾驶占主导，导致路由系统无法感知局部突发障碍，误将突发危险分配给非紧急专家，使误判率高达77.6%至85.3%，且在紧急情况下碰撞率高出一倍以上",
   "kind": "新方法",
-  "hook": "实时驾驶VLAs中的安全关键性路由",
+  "hook": "突发危险不靠语义，靠空间关键性",
   "how": [
    {
-    "h": "空间关键性门",
-    "d": "将4个查询用于计算关键性概率"
+    "h": "空间关键性门控",
+    "d": "构建4查询空间注意力模块，检测每个视觉token在空间位置上的突发性，生成关键性概率p_crit，用于判断是否触发安全专家激活"
    },
    {
-    "h": "安全专家重置",
-    "d": "重置语义路由以激活隔离的安全专家"
+    "h": "安全专家覆盖",
+    "d": "在关键性概率超过阈值时，强制绕过语义技能路由，直接激活独立的安全专家路径，确保突发危险被正确处理"
    },
    {
-    "h": "温度缩放",
-    "d": "在浮点64精度下调整关键性概率"
+    "h": "浮点64温度校准",
+    "d": "对不同深度骨干层输出的临界概率进行浮点64精度温度缩放，提升关键性判断的稳定性与可解释性"
    }
   ],
   "proof": [
    {
-    "h": "Col@2%FB",
-    "d": "在Qwen-Drive Tier S上降低碰撞率61.95%至61.81%，显著提高（p=3.32×10^-14）"
+    "h": "SHOT",
+    "d": "在SHOT基准上，SafeRoute-MoE将突发危险误路由率从Std-MoE的85.3%降至0，且在Tier M上正确路由的碰撞率降至11.79%，误路由碰撞率降至26.00%"
    },
    {
-    "h": "Haz/Ctrl AUC",
-    "d": "在AutoVLA Tier M上提高碰撞率7.55个百分点至68.45%，显著提高（p=3.32×10^-14）"
+    "h": "Qwen-Drive",
+    "d": "在Qwen-Drive各层级中，SafeRoute-MoE在Col@2%FB上在7个设置中排名第一，Haz/Ctrl AUC提升至0.944，优于ReflexVLA"
    },
    {
-    "h": "Haz/Ctrl AUC",
-    "d": "在Impromptu-VLA Tier L上提高碰撞率8.82个百分点至43.20%，显著提高（p=3.96×10^-14）"
+    "h": "AutoVLA",
+    "d": "在AutoVLA Tier M上，SafeRoute-MoE将Col@2%FB从76.01%降至68.45%，降低7.55个百分点，显著优于MoD和Spat-MoE"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Driving vision-language-action (VLA) models unify scene understanding and trajectory planning inside a single foundation architecture. Recent driving frameworks adopt Mixture-of-Experts (MoE) layers to scale capacity without proportional inference cost. These routers dispatch inputs to specialized sub-networks across diverse traffic maneuvers. However, real-world driving safety is governed by rare sudden hazards near physical braking deadlines. Routine driving logs consist overwhelmingly of steady lane-following and turning trajectories. Standard semantic MoE routers trained on these imbalanced logs fail to isolate localized emergency cues.",

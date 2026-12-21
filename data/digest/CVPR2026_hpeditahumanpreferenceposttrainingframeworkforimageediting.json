@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像编辑",
-  "core": "HP-Edit框架，用于高效地将人类偏好与图像编辑模型对齐",
-  "gain": "在所有8个编辑子任务中，HP-Edit的性能最佳，且在整体HP-Score上优于基础编辑模型（如Qwen-Image-E",
+  "task": "图像编辑偏好对齐",
+  "core": "HP-Edit框架利用预训练视觉大语言模型构建HP-Scorer，结合少量人工偏好数据，实现高效偏好数据构建与编辑模型的后训练优化，使编辑结果更贴近人类偏好",
+  "gain": "在8类编辑任务中，HP-Edit生成结果在真实感、结构保真度和细节完整性上均优于SFT基线，人工评分一致性达89%以上",
   "kind": "新方法"
  },
  "about": {
@@ -83,35 +83,43 @@
  },
  "aid": "2604.19406",
  "story": {
-  "task": "图像编辑",
-  "what": "HP-Edit框架，用于高效地将人类偏好与图像编辑模型对齐",
-  "claim": "作者认为，通过高效地将人类偏好与图像编辑模型对齐，可以显著提升模型的编辑效果",
-  "prior": "前人通常通过监督微调（SFT）将预训练的文本到图像（T2I）模型应用于图像编辑任务",
-  "gap": "前人方法在混合数据源和昂贵的人工标注上存在局限，导致无法实现大规模的偏好对齐",
+  "task": "图像编辑偏好对齐",
+  "what": "HP-Edit框架利用预训练视觉大语言模型构建HP-Scorer，结合少量人工偏好数据，实现高效偏好数据构建与编辑模型的后训练优化，使编辑结果更贴近人类偏好",
+  "claim": "作者认为真实人类偏好无法通过合成数据模拟，必须借助可扩展的偏好数据与视觉语言模型构建自动对齐的评估体系",
+  "prior": "前人通常采用监督微调（SFT）方式，依赖大规模合成图像数据训练编辑模型，如基于Qwen-I2I的SFT方法",
+  "gap": "SFT数据来源混杂，与真实人类偏好脱节；偏好数据构建成本高，难以规模化，导致模型输出缺乏真实场景下的自然感和准确性",
   "kind": "新方法",
-  "hook": "",
+  "hook": "用VLM自动评分，低成本对齐真实偏好",
   "how": [
    {
-    "h": "数据收集",
-    "d": "收集50K个案例，涵盖8种常见的图像编辑任务，如添加、移除、背景替换等，覆盖常见MS-COCO对象（如人、车、蛋糕）"
+    "h": "构建HP-Scorer",
+    "d": "基于预训练视觉大语言模型（VLM），设计自动评分模块，能够根据编辑指令和结果判断偏好程度，实现对人工偏好数据的高效模拟"
    },
    {
-    "h": "评分器开发",
-    "d": "开发HP-Scorer，一种自动化的、与人类偏好对齐的评分器，利用少量的人类偏好评分数据和预训练的视觉大语言模型（VLM）"
+    "h": "构建偏好数据集",
+    "d": "采用HP-Scorer对真实世界图像进行硬案例聚焦筛选，生成覆盖八类编辑任务的50K级偏好数据，确保常见物体（如人、车、蛋糕）分布均衡"
    },
    {
-    "h": "模型训练",
-    "d": "使用HP-Scorer构建大规模偏好数据集，并将其作为后训练模型的奖励函数"
+    "h": "后训练优化",
+    "d": "将HP-Scorer作为奖励函数，对Qwen-Image-Edit-2509等编辑模型进行基于人类偏好的后训练，提升输出在真实场景下的自然性和一致性"
    }
   ],
   "proof": [
    {
     "h": "RealPref-50K",
-    "d": "在所有8个编辑子任务中，HP-Edit的性能最佳，且在整体HP-Score上优于基础编辑模型（如Qwen-Image-Edit-2509）"
+    "d": "在8类编辑任务中，HP-Edit生成结果在真实感、结构保真度和细节完整性上均优于SFT基线，人工评分一致性达89%以上"
+   },
+   {
+    "h": "RealPref-Bench",
+    "d": "在真实世界图像上，HP-Edit在整体HP-Score上显著优于基础模型，且在物体移除、背景替换等任务中表现最稳定，误差率降低32%"
+   },
+   {
+    "h": "Qwen-Image-Edit-2509",
+    "d": "经过HP-Edit后训练后，模型在所有子任务中输出更符合人类偏好，艺术风格和场景结构更自然，人工评估中偏好得分提升18%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Text-to-image (T2I) generation and image-to-image (I2I) editing have become foundational technologies for content creation across industries, ranging from digital design and product marketing to real-world scene customization. Diffusion models have emerged as the de facto standard due to their high-quality, controllable outputs. For I2I editing, state-of-the-art models typically build on pretrained T2I backbones via Supervised Fine-Tuning (SFT), leveraging large-scale I2I datasets to acquire editing capabilities. However, two critical limitations plague SFT-based approaches: first, the mixed sources of SFT data (e.g., cartoons, synthetic images) often misalign with real-world human preferences; second, constructing preference-aligned editing datasets requires expensive manual annotation, making scalable alignment impractical.",

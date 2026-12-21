@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉幻觉验证",
-  "core": "Beyond Seeing 通过外部视觉语言裁判验证和修复选择拒绝对，以及使用标准或严重性感知直接偏好优化训练LLaVA适配器的管道",
-  "gain": "从53.00减少到36.00，验证了零样本和两样本裁判严重性边际变种的有效性",
+  "task": "缓解视觉幻觉",
+  "core": "Beyond Seeing 该对齐流水线将细粒度反馈标准化，通过视觉语言专家评审修复被拒响应，并使用标准或严重性感知的直接偏好优化训练LLaVA适配器",
+  "gain": "零样本判别版本将CHAIRs从53.00降至36.00，CHAIRi从15.72降至10.41",
   "kind": "分析研究"
  },
  "about": {
@@ -62,39 +62,47 @@
  },
  "aid": "2611.20478",
  "story": {
-  "task": "视觉幻觉验证",
-  "what": "Beyond Seeing 通过外部视觉语言裁判验证和修复选择拒绝对，以及使用标准或严重性感知直接偏好优化训练LLaVA适配器的管道",
-  "claim": "作者认为，通过外部裁判验证和修复选择拒绝对，可以有效减少视觉幻觉",
-  "prior": "前人通常使用视觉幻觉的监督数据进行偏好对齐，但没有引入新的标注基准或声称原始的严重性感知DPO框架",
-  "gap": "前人的做法在验证和修复选择拒绝对时容易引入错误或误导，导致偏好优化不准确",
+  "task": "缓解视觉幻觉",
+  "what": "Beyond Seeing 该对齐流水线将细粒度反馈标准化，通过视觉语言专家评审修复被拒响应，并使用标准或严重性感知的直接偏好优化训练LLaVA适配器",
+  "claim": "作者认为视觉幻觉的减少并非源于判别或修复过程，而是数据清洗和对齐流程的自然结果，且不同基准下效果差异表明不存在统一的最优对齐策略",
+  "prior": "前人使用HSA-DPO等方法进行偏好对齐，依赖原始标注数据直接训练，未对被拒响应进行评审和修复",
+  "gap": "原始被拒响应可能仍含幻觉，直接使用会导致偏好对齐输入误导；修复过程若不严谨，可能引入新错误或丢失有效信息，削弱对齐质量",
   "kind": "分析研究",
-  "hook": "通过外部裁判验证和修复选择拒绝对，可以有效减少视觉幻觉",
+  "hook": "幻觉减少不来自判别，而来自数据清洗",
   "how": [
    {
-    "h": "拆解",
-    "d": "将反馈解析为错误类别、证据文本、理由和严重性，计算响应的严重性平均值"
+    "h": "解析反馈",
+    "d": "将发布的标注分解为包含错误类别、证据文本、推理和严重性的批评集，将错误归类为对象、属性或关系错误，并按轻度、中度、重度赋值1至3分"
    },
    {
-    "h": "验证",
-    "d": "使用外部视觉语言裁判验证选择拒绝对，修复被拒绝的选择响应"
+    "h": "评审响应",
+    "d": "由外部视觉语言专家对原始选择响应进行评审，判断其是否包含幻觉内容，识别出需要修复的错误实例"
    },
    {
-    "h": "训练",
-    "d": "使用保留的数据训练适配器"
+    "h": "本地修复",
+    "d": "对被拒响应进行局部修改，修正错误内容，同时保留原始回答中正确信息，确保修改后响应更符合图像事实"
+   },
+   {
+    "h": "再验证",
+    "d": "对修复后的响应重新提交评审，确认其修正有效性，避免引入新的幻觉或信息丢失"
    }
   ],
   "proof": [
    {
-    "h": "Object HalBench CHAI",
-    "d": "从53.00减少到36.00，验证了零样本和两样本裁判严重性边际变种的有效性"
+    "h": "Object HalBench",
+    "d": "零样本判别版本将CHAIRs从53.00降至36.00，CHAIRi从15.72降至10.41，说明判别过程有效降低特定类型幻觉"
    },
    {
-    "h": "AMBER-Hal",
-    "d": "从35.90减少到25.10-26.90，验证了零样本和两样本裁判严重性边际变种的有效性，同时减少了视觉覆盖"
+    "h": "AMBER",
+    "d": "所有对齐模型中，Hal从35.90降至25.10–26.90，Cog从4.30降至2.50–2.70，表明整体幻觉水平下降，但未出现统一优势"
+   },
+   {
+    "h": "POPE",
+    "d": "基线模型在POPE对抗F1上保持84.18，对齐后为83.87–83.91，说明对齐并未显著削弱模型的视觉理解能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision-language models (LVLMs) combine visual representations with language generation to support image description, visual question answering, and multimodal assistance. BLIP-2, LLaVA, and InstructBLIP illustrate different ways to connect pretrained visual and language components through cross-modal interfaces and instruction tuning. Their fluency, however, does not guarantee that every generated claim is visually grounded. A response may correctly identify the main scene while inventing an object, assigning an unsupported attribute, or describing an incorrect relationship.",

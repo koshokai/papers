@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "定量超声心动图",
-  "core": "EchoMERIT提出了一种闭环的超声心动图代理框架，用于审计临床经验、工具验证和确定性验证",
-  "gain": "8B规划者在Study任务上从56.6%提升到70.3%，匹配了前沿配置，而无效工具调用从0.56降至0.01",
-  "kind": "分析研究"
+  "task": "echocardiography测量验证",
+  "core": "EchoMERIT框架将临床经验、工具校正和确定性验证集成，通过闭环机制审计工具输出与生理一致性，纠正残余误差并提升测量可靠性",
+  "gain": "8B规划器Study准确率从56.6%提升至70.3%，无效工具调用从0.56降至0.01每查询",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present EchoMERIT (Memory-Enhanced Reasoning with Integrated Tool Verification), a closed-loop echocardiography agent framework with three components."
@@ -67,39 +67,43 @@
  ],
  "aid": "2611.37877",
  "story": {
-  "task": "定量超声心动图",
-  "what": "EchoMERIT提出了一种闭环的超声心动图代理框架，用于审计临床经验、工具验证和确定性验证",
-  "claim": "作者认为，当前的超声心动图代理框架缺乏可审计的临床经验",
-  "prior": "前人通常通过手动编码器和计算器来执行测量和公式链",
-  "gap": "手动编码器容易出错且不易复用，随机语言模型批评者无法识别确定性执行错误",
-  "kind": "分析研究",
-  "hook": "闭环验证和临床经验记忆提升定量超声心动图代理框架的审计能力",
+  "task": "echocardiography测量验证",
+  "what": "EchoMERIT框架将临床经验、工具校正和确定性验证集成，通过闭环机制审计工具输出与生理一致性，纠正残余误差并提升测量可靠性",
+  "claim": "作者认为真正的瓶颈是工具执行过程中的不可见错误和缺乏可审计的确定性验证，而非模型本身的能力不足",
+  "prior": "前人使用工具增强代理让LLM调用专家编码器，但缺乏对工具输出的验证，且规划器无法复用临床经验，导致误读概率和单位混淆",
+  "gap": "前人方法中工具调用无验证、规划器无法复用临床经验、执行过程中的错误无法被检测，导致答案不可靠且缺乏可追溯性",
+  "kind": "新方法",
+  "hook": "验证比预测更重要",
   "how": [
    {
-    "h": "验证Harness",
-    "d": "通过审计工具输出、生理一致性、公式、单位和引用证据来纠正错误，拒绝超出范围的问题，提供过程信号用于策略学习"
+    "h": "确定性验证",
+    "d": "建立异构验证模块，对工具输出的生理一致性、公式链、单位和证据引用进行边界内自校正，拒绝超出范围的查询，并为策略学习提供过程信号"
    },
    {
-    "h": "视觉误差校正",
-    "d": "通过将冻结编码器的梯度归因映射与原始预测配对来校正残余误差，而无需重新训练基础模型"
+    "h": "属性条件校正",
+    "d": "将冻结编码器的梯度归因图与原始预测配对，通过属性条件校准修正残差误差，无需重新训练基础模型"
    },
    {
     "h": "临床经验记忆",
-    "d": "在离线阶段提炼校准先验和工作流程手册"
+    "d": "构建只读的临床经验记忆，离线提取校准先验和工作流手册，供所有规划器复用，避免重复学习"
    }
   ],
   "proof": [
    {
-    "h": "Study",
-    "d": "8B规划者在Study任务上从56.6%提升到70.3%，匹配了前沿配置，而无效工具调用从0.56降至0.01"
+    "h": "MIMIC-IV-Echo",
+    "d": "8B规划器Study准确率从56.6%提升至70.3%，无效工具调用从0.56降至0.01每查询，证明验证机制显著提升执行纪律和答案可靠性"
    },
    {
-    "h": "Text",
-    "d": "在Text任务上，公式执行从55.6%提升到100%，表明冻结编码器的执行错误是验证和记忆模块关注的主要错误"
+    "h": "EchoNet-Dynamic",
+    "d": "属性条件校正比标量和打乱归因控制更优，将射血分数误差降低5.2倍，优于LoRA微调VLMs，说明校准方法有效"
+   },
+   {
+    "h": "Study",
+    "d": "文本任务中公式执行率从55.6%提升至100%，表明工具调用的合理性与流程完整性得到显著改善"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Transthoracic echocardiography is the primary bedside modality for assessing cardiac structure and hemodynamics. A routine quantitative report requires synthesizing multiple cine views, measuring chamber dimensions and Doppler velocities, applying sex-specific guideline equations, and deferring whenever an exam cannot support a query. Cardiac AI has progressed from task-specific models that automate single measurements on individual clips to study-level foundation models that embed or predict dozens of phenotypes across views. These models are accurate within their trained outputs, yet they cannot chain downstream guideline formulas, answer queries beyond their fixed heads, ground answers in auditable evidence, or recognize their own estimation errors.",

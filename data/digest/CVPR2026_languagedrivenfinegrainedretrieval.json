@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像检索",
-  "core": "新的语言驱动的细粒度图像检索框架LaFG",
-  "gain": "LaFG在CUB-200-2011上达到87.2%的召回率@1，比L_ali和L_aux的87.2%有1.4%的提升",
+  "task": "细粒度图像检索",
+  "core": "LaFG将类别名称转化为属性级监督，通过大语言模型生成属性描述，并利用视觉-语言模型对齐视觉空间，构建跨类别的共享属性词汇，用语言原型替代one-hot标签来指导检索",
+  "gain": "仅使用L_aux训练达到82.6% Recall@1，但无法建模细节可比性",
   "kind": "新方法"
  },
  "about": {
@@ -75,35 +75,47 @@
  },
  "aid": "2512.06255",
  "story": {
-  "task": "图像检索",
-  "what": "新的语言驱动的细粒度图像检索框架LaFG",
-  "claim": "作者认为通过将类别名称转换为属性级别的监督，可以更好地捕捉细粒度的比较能力",
-  "prior": "现有方法依赖于类别名称的一维编码作为监督信号，缺乏对细粒度细节的比较能力",
-  "gap": "现有方法缺乏细粒度细节的比较能力，导致无法区分未见过类别的细粒度相似部分",
+  "task": "细粒度图像检索",
+  "what": "LaFG将类别名称转化为属性级监督，通过大语言模型生成属性描述，并利用视觉-语言模型对齐视觉空间，构建跨类别的共享属性词汇，用语言原型替代one-hot标签来指导检索",
+  "claim": "作者认为类别名称本身蕴含丰富的语义信息，真正需要的是对细节可比性的建模，而非简单的一热标签",
+  "prior": "前人使用类别名称的one-hot标签作为监督信号，仅关注类别边界，无法建模跨类别细节间的可比性",
+  "gap": "one-hot监督缺乏对细节可比性的建模，导致未见类别的细节难以区分，视觉特征在跨类别间坍缩，限制了泛化能力",
   "kind": "新方法",
-  "hook": "通过类别名称转换为属性级别的监督，实现细粒度的比较能力",
+  "hook": "类别名是语义锚点，不是索引",
   "how": [
    {
-    "h": "类别名称转换",
-    "d": "将类别名称转换为属性级别的描述，通过大语言模型生成"
+    "h": "生成描述",
+    "d": "给定类别名称，大语言模型生成面向属性的详细描述，体现类别中潜在的视觉细节"
    },
    {
-    "h": "属性聚类",
-    "d": "使用冻结的视觉语言模型将描述编码为语义银行，并进行类别间的聚类"
+    "h": "视觉对齐",
+    "d": "冻结的视觉-语言模型将属性描述编码到视觉对齐空间，形成语义银行，实现文本与视觉的初步对齐"
    },
    {
-    "h": "原型生成",
-    "d": "生成类别特定的语义原型，作为替代一维标签的监督信号"
+    "h": "构建词汇",
+    "d": "跨类别聚类生成紧凑的共享属性词汇，融合相关类别的互补属性，形成统一的属性表达体系"
+   },
+   {
+    "h": "构建原型",
+    "d": "全局提示选择每个类别的稀疏、判别性属性集，并聚合为类别特定的语言原型，替代one-hot标签"
    }
   ],
   "proof": [
    {
     "h": "CUB-200-2011",
-    "d": "LaFG在CUB-200-2011上达到87.2%的召回率@1，比L_ali和L_aux的87.2%有1.4%的提升"
+    "d": "仅使用L_aux训练达到82.6% Recall@1，但无法建模细节可比性；加入L_ali和L_aux后提升至87.2% Recall@1，说明细节可比性建模有效"
+   },
+   {
+    "h": "CUB-200-2011",
+    "d": "在CUB上比SEE提升1.4%，比DDML提升1.2%，证明语义丰富监督优于one-hot标签"
+   },
+   {
+    "h": "Stanford Cars-196",
+    "d": "在Cars上达到91.5% Recall@1，比SEE提升2.7%，比DDML提升2.0%，验证了在细粒度检索中的泛化优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Fine-grained image retrieval (FGIR) aims to retrieve visually similar images from the same subcategory, even for categories unseen during training. This capability is pivotal to real-world applications, such as fashion recommendation (e.g., fine-grained clothing retrieval) and ecological monitoring (e.g., endangered-species recognition). Motivated by its practical value, a large body of research has focused on learning representations that are both discriminative and generalizable to advance FGIR performance.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像描述中的物体幻觉检测",
-  "core": "J-List的闭形式Jacobian镜头，用于解码视觉令牌，使其与监督文本目标解耦",
-  "gain": "JAMES在COCO上达到95.6 AUROC，比14个最近的竞争者表现更好",
+  "task": "物体幻觉检测",
+  "core": "J-List通过计算视觉token对文本输出的敏感性，将中间层视觉表示映射到词汇空间，实现了对图像内容的准确解码；JAMES结合视觉解码信号与文本解码状态，构建轻量级幻觉检测器",
+  "gain": "JAMES在COCO上达到95.6 AUROC，优于14个近期方法，且在多个MLLM后端上表现最优",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,43 @@
  },
  "aid": "2612.04517",
  "story": {
-  "task": "图像描述中的物体幻觉检测",
-  "what": "J-List的闭形式Jacobian镜头，用于解码视觉令牌，使其与监督文本目标解耦",
-  "claim": "作者认为J-List能更准确地解码图像片段中的视觉内容",
-  "prior": "现有方法依赖于文本解码状态或视觉-文本注意力模式，未充分解码图像片段中的语义",
-  "gap": "现有方法在解码视觉令牌时，由于中间层与词汇表不一致，导致视觉证据未被充分解码，尤其是在早期和中间层",
+  "task": "物体幻觉检测",
+  "what": "J-List通过计算视觉token对文本输出的敏感性，将中间层视觉表示映射到词汇空间，实现了对图像内容的准确解码；JAMES结合视觉解码信号与文本解码状态，构建轻量级幻觉检测器",
+  "claim": "作者认为视觉token在中间层的语义信息被训练过程掩盖，其分布与文本token不一致，因此直接依赖文本输出或相似性判断无法有效还原真实视觉内容",
+  "prior": "前人方法依赖文本解码状态或视觉-文本注意力模式，或使用Logit Lens对中间层状态进行无意义读出，无法解码图像token的语义内容",
+  "gap": "现有方法因忽略视觉token的分布特性，无法准确解码中间层视觉内容，导致对物体是否存在缺乏真实语义支撑的判断，尤其在早期和中间层失效",
   "kind": "新方法",
-  "hook": "J-List解码视觉令牌比现有方法更准确，适用于早期和中间层",
+  "hook": "视觉token的敏感性才是真相",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用标准J镜头（J-Lens）作为基础"
+    "h": "构建J-Lens基础",
+    "d": "基于标准J-Lens框架，通过计算监督输出对中间视觉状态的梯度，建立视觉状态到文本空间的映射关系"
    },
    {
-    "h": "调整",
-    "d": "将J-Lens调整为适用于视觉令牌的J-List"
+    "h": "适配视觉token",
+    "d": "在物体列表提示下，对视觉token进行解耦建模，利用其对文本输出的因果敏感性，获得闭式解码表达，形成J-List"
    },
    {
-    "h": "验证",
-    "d": "通过验证J-List在早期和中间层的准确性"
+    "h": "融合文本状态",
+    "d": "将J-List解码的视觉证据与每个物体提及的文本解码状态结合，通过逻辑回归构建轻量级检测器JAMES"
    }
   ],
   "proof": [
    {
     "h": "COCO",
-    "d": "JAMES在COCO上达到95.6 AUROC，比14个最近的竞争者表现更好"
+    "d": "JAMES在COCO上达到95.6 AUROC，优于14个近期方法，且在多个MLLM后端上表现最优，说明其对幻觉的判别能力更强"
    },
    {
-    "h": "Objects365和Pascal VO",
-    "d": "JAMES在零样本转移中达到95.6 AUROC，比14个最近的竞争者表现更好"
+    "h": "Objects365",
+    "d": "在零样本迁移中，JAMES在11/12任务中排名第一，表明其泛化能力优于现有方法"
+   },
+   {
+    "h": "Qwen3.5-4B",
+    "d": "J-List单独使用时，AUROC比最强零样本基线提升3.7至12.5，证明其视觉解码能力已超越传统方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) have achieved remarkable fluency in visual reasoning and open-ended image description. Yet, their reliability remains undermined by object hallucinations, the tendency to confidently generate descriptions of entities that are absent from the visual input. A growing body of work suggests that these failures can be traced back to how the language backbone processes and reads intermediate visual tokens across layers: if the model fails to extract or attend to the visual evidence encoded in image patches, generation drifts toward unimodal language priors and spurious co-occurrences. Detecting which mentions are hallucinated is thus key to deploying MLLMs reliably.",

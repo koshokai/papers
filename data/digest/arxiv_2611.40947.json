@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型搜索",
-  "core": "TAR方法通过比较交互轨迹支持最终回答的程度来惩罚不充分支持的搜索",
-  "gain": "相对于基线模型，TAR提高了30.15%的平均准确率，达到最高准确率",
-  "kind": "分析研究"
+  "task": "搜索高效多模态代理训练",
+  "core": "TAR方法在训练时根据交互轨迹对最终回答的支持强度，为搜索调用分配差异化惩罚，仅抑制支持弱的正确搜索，不增加推理时的开销",
+  "gain": "搜索率从95%降至76%，平均准确率保持在0.5%以内，说明在不牺牲准确率前提下显著降低冗余搜索",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Tool-Attributed Regularization (TAR), a training-time method that assigns search penalties according to how strongly the interaction trace supports the final response."
@@ -79,35 +79,43 @@
  },
  "aid": "2611.40947",
  "story": {
-  "task": "视觉语言模型搜索",
-  "what": "TAR方法通过比较交互轨迹支持最终回答的程度来惩罚不充分支持的搜索",
-  "claim": "作者认为TAR能有效减少不必要的搜索，同时保持准确率",
-  "prior": "现有方法要么只奖励答案正确性，要么直接惩罚工具使用成本",
-  "gap": "现有方法无法区分有用的检索和冗余的检索，导致检索频率过高",
-  "kind": "分析研究",
-  "hook": "通过交互轨迹支持程度惩罚搜索，减少冗余检索",
+  "task": "搜索高效多模态代理训练",
+  "what": "TAR方法在训练时根据交互轨迹对最终回答的支持强度，为搜索调用分配差异化惩罚，仅抑制支持弱的正确搜索，不增加推理时的开销",
+  "claim": "作者认为真正的问题不是搜索成本过高，而是现有方法无法区分检索对回答的有用性，导致既抑制了有益检索又浪费了冗余调用",
+  "prior": "前人采用Search-R1、ReSearch、DeepMMSearch-R1等仅基于答案正确性或搜索成本的奖励机制，统一惩罚所有正确搜索，忽视了检索对回答的支撑差异",
+  "gap": "现有方法对相同搜索成本的正确路径一视同仁，无法区分哪些检索是真正有助于回答的，从而同时抑制了有用检索和冗余调用",
+  "kind": "新方法",
+  "hook": "用回答本身判断检索价值",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用监督学习初始化，提高准确率27.20%和17.30%"
+    "h": "构建响应对比",
+    "d": "在相同多模态输入下，使用代理自身模型比较包含与不包含交互轨迹的最终回答的生成概率，得到支持强度的量化指标"
    },
    {
-    "h": "训练",
-    "d": "在GRPO训练中，TAR比较交互轨迹支持最终回答的程度，惩罚不充分支持的搜索"
+    "h": "计算工具信用分数",
+    "d": "基于概率差异计算工具信用分数，分数越高表示轨迹对回答的支持越强，从而定义出支持弱的搜索路径"
    },
    {
-    "h": "推理",
-    "d": "在推理时没有额外成本，保持准确率75.92%和78.97%"
+    "h": "施加差异化惩罚",
+    "d": "仅对信用分数低的正确搜索路径施加惩罚，其他路径无论是否搜索均不额外计费，避免对有效检索的压制"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5-35B-A3B",
-    "d": "相对于基线模型，TAR提高了30.15%的平均准确率，达到最高准确率"
+    "h": "SimpleVQA",
+    "d": "搜索率从95%降至76%，平均准确率保持在0.5%以内，说明在不牺牲准确率前提下显著降低冗余搜索"
+   },
+   {
+    "h": "DynVQA",
+    "d": "相比Vanilla GRPO，平均准确率提升1.94%-13.60%，证明TAR在保留有用检索的同时提升了回答质量"
+   },
+   {
+    "h": "MMSearch",
+    "d": "在Qwen3.5-35B-A3B上准确率最高，Qwen3.5-9B上接近最优，表明方法在不同模型架构下均具有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal agents built on large vision-language models (LVLMs) use image and web search to acquire up-to-date information beyond their parametric knowledge. Retrieved evidence enables these agents to identify unfamiliar visual entities and answer knowledge-intensive questions. With reinforcement learning (RL), agents can learn search strategies directly through interaction, so how rewards are designed shapes when they invoke external tools.",

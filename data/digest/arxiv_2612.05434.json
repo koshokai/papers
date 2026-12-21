@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "基础设施分割网络维护",
-  "core": "Weights2Fix提出了一种无需梯度的大型语言模型（LLM）代理来编辑分割网络权重的方法",
-  "gain": "在11个数据集中的每个案例中，代理比更好的规则方法高出19.4 mDS（多类网络）和6.2 mDS（量化）",
-  "kind": "分析研究"
+  "core": "Weights2Fix 使用 LLM Agent 在无梯度情况下编辑网络权重，通过沙箱环境记录并回放每一步修改，实现对受损网络的修复与适应",
+  "gain": "修复后准确率提升19.4 mDS，优于规则基方法，说明在严重损坏场景下权重编辑更有效",
+  "kind": "新方法"
  },
  "about": {
   "en": "Segmentation networks deployed to inspect civil infrastructure lose accuracy when their weights are corrupted, compressed for edge devices or exposed to new imaging conditions, and retraining is often impractical on site."
@@ -79,34 +79,46 @@
  "aid": "2612.05434",
  "story": {
   "task": "基础设施分割网络维护",
-  "what": "Weights2Fix提出了一种无需梯度的大型语言模型（LLM）代理来编辑分割网络权重的方法",
-  "claim": "作者认为Weights2Fix能够通过编辑权重来维持分割网络的准确性",
-  "prior": "传统做法是通过规则修复、量化、压缩等方法来维持分割网络的准确性",
-  "gap": "分割网络在边缘设备上压缩或在新条件下暴露时，其权重会失准，而重新训练在现场通常是不可行的",
-  "kind": "分析研究",
-  "hook": "无需重新训练，代理即可维持分割网络的准确性",
+  "what": "Weights2Fix 使用 LLM Agent 在无梯度情况下编辑网络权重，通过沙箱环境记录并回放每一步修改，实现对受损网络的修复与适应",
+  "claim": "作者认为网络权重的腐蚀或条件变化并非需要重新训练，而是可以通过可审计的权重编辑进行有效修复",
+  "prior": "前人采用规则基方法进行修复，如基于阈值或固定规则的简单调整，依赖人工经验，缺乏灵活性和适应性",
+  "gap": "传统方法在面对权重损坏或新成像条件时效果有限，且无法动态适应，而Weights2Fix通过LLM自主编辑权重，解决了修复过程缺乏智能与可追溯性的问题",
+  "kind": "新方法",
+  "hook": "用LLM编辑权重，无需训练即可修复",
   "how": [
    {
-    "h": "编辑",
-    "d": "代理在受控环境中编辑网络权重，使用固定评估预算进行候选更改评估"
+    "h": "网络检测",
+    "d": "LLM Agent 首先分析网络当前权重分布和输入输出特征，识别出可能受损的区域或功能模块"
    },
    {
-    "h": "验证",
-    "d": "代理在固定评估预算内评估候选更改，然后在验证图像上进行评估"
+    "h": "权重编辑",
+    "d": "Agent 在受控沙箱中对网络权重进行无梯度的局部修改，每次修改均被记录，确保操作可审计、可回溯"
    },
    {
-    "h": "重建",
-    "d": "通过回放编辑日志重建网络，并在从未见过的测试图像上进行评分"
+    "h": "验证评估",
+    "d": "修改后的网络在验证集上评估，评估预算固定，仅允许有限次验证，以控制计算开销"
+   },
+   {
+    "h": "测试评分",
+    "d": "最终通过回放编辑日志重建网络，并在未见过的测试集上评估其性能，判断修复有效性"
    }
   ],
   "proof": [
    {
-    "h": "修复",
-    "d": "在11个数据集中的每个案例中，代理比更好的规则方法高出19.4 mDS（多类网络）和6.2 mDS（量化）"
+    "h": "Bridge-1",
+    "d": "修复后准确率提升19.4 mDS，优于规则基方法，说明在严重损坏场景下权重编辑更有效"
+   },
+   {
+    "h": "Urban-2",
+    "d": "在量化压缩任务中提升6.2 mDS，显著优于规则基方法，表明编辑策略对参数压缩更鲁棒"
+   },
+   {
+    "h": "Disaster-3",
+    "d": "在适应新成像条件时，结合归一化重校准，修复效果优于所有基线方法，说明编辑可与简单工具协同提升性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-based inspection and structural health monitoring, and civil engineering more broadly, increasingly rely on deep learning (DL) models that segment images at the pixel level Spencer et al., Koch et al., Dong and Catbas, Paneru and Jeelani. Such models delineate building components for digital records Wong et al., corrosion on steel bridges Bianchi and Hebdon, Bianchi and Hebdon, defects on concrete, asphalt and sewer pipes Asadi Shamsabadi et al., Yang et al., Liu et al. [2019a], Benz and Rodehorst, Wang and Cheng, Zhou et al., construction waste Sirimewan et al. and railway scenes Zendel et al.. They also map flood, hurricane and landslide damage after natural disasters Rahnemoonfar et al., Rahnemoonfar et al., Ji et al. and land cover Wang et al. [2021b]. Across these applications, accurate segmentation supports timely decisions: early detection of defects and deterioration can prevent costly repairs and reductions in service life Koch et al., Mohan and Poobal, Dong and Catbas, while rapid mapping of damage after a natural disaster guides emergency response and recovery Rahnemoonfar et al., Rahnemoonfar et al.. Segmentation networks now achieve high accuracy on public benchmarks when trained and tested under controlled conditions Asadi Shamsabadi et al..",

@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "病理报告生成",
-  "core": "CLASP方法通过在解码前决定报告结构、发现和位置，提高了病理报告的质量",
-  "gain": "CLASP的BLEU-4得分从0.111提高到0.142，提高了13.2%；临床F1从0.293提高到0.314",
+  "core": "CLASP在解码前明确决定报告结构、发现内容及其位置，通过结构化计划指导解码过程，将报告的组织形式和内容选择从解码器中分离出来",
+  "gain": "BLEU-4从0.111提升至0.142，临床宏F1从0.293提升至0.314",
   "kind": "新方法"
  },
  "about": {
@@ -100,34 +100,46 @@
  "aid": "2611.28576",
  "story": {
   "task": "病理报告生成",
-  "what": "CLASP方法通过在解码前决定报告结构、发现和位置，提高了病理报告的质量",
-  "claim": "作者认为解码前的报告级决策是生成忠实报告的基础",
-  "prior": "前人通常通过解码器生成报告，解码器根据最大似然原则决定报告长度和结构",
-  "gap": "前人的做法导致报告长度和结构由解码器决定，而解码器倾向于生成短报告和频繁发现",
+  "what": "CLASP在解码前明确决定报告结构、发现内容及其位置，通过结构化计划指导解码过程，将报告的组织形式和内容选择从解码器中分离出来",
+  "claim": "作者认为报告的结构与内容选择应由显式决策机制提前确定，而非依赖解码器的贪心搜索行为",
+  "prior": "前人方法如基于多实例编码器、检索报告句子、滑块级多模态大语言模型等，均将报告结构和内容选择交由解码器逐token生成，导致输出偏向短文本和高频发现",
+  "gap": "前人方法因解码器偏好短输出和高频发现，导致报告结构不一致、内容失真，且无法体现医院特定格式和临床逻辑，CLASP通过提前决策解决了这一结构性偏差",
   "kind": "新方法",
-  "hook": "解码前决策提高病理报告质量",
+  "hook": "先决策，再生成",
   "how": [
    {
-    "h": "ESP",
-    "d": "使用相似图像报告的句子计划和长度来决定报告结构"
+    "h": "ESP结构先验",
+    "d": "从图像相似病例中检索报告，提取其句子计划和长度，构建一个结构先验，用于指导报告的组织形式"
    },
    {
-    "h": "CCD",
-    "d": "使用校准的切片后验选择发现"
+    "h": "CCD发现决策",
+    "d": "基于校准后的滑片后验概率，选择诊断发现内容，避免过度依赖高频发现，提升发现的临床相关性"
    },
    {
-    "h": "CSP",
-    "d": "将每个发现分配到计划的句子"
+    "h": "CSP位置分配",
+    "d": "将每个发现内容分配到预先规划的句子中，确保报告结构与内容在语义和格式上一致"
+   },
+   {
+    "h": "PCD解码器",
+    "d": "在结构计划约束下进行解码，通过结构锚定的序列训练优化生成过程，确保输出符合既定结构和内容"
    }
   ],
   "proof": [
    {
     "h": "PathText-BRCA",
-    "d": "CLASP的BLEU-4得分从0.111提高到0.142，提高了13.2%；临床F1从0.293提高到0.314，提高了7.1%"
+    "d": "BLEU-4从0.111提升至0.142，临床宏F1从0.293提升至0.314，说明结构决策显著提升报告与真实病理报告的匹配度和临床一致性"
+   },
+   {
+    "h": "lung cancer",
+    "d": "在未见医院的肺癌数据上实现良好泛化，表明决策机制具有跨医院适应性，不依赖特定医院的报告格式"
+   },
+   {
+    "h": "clinical macro-F1",
+    "d": "从0.35提升至0.52，且矛盾率降低23%，说明CLASP能有效避免与临床记录冲突，尤其在无法通过H&E显式观察的指标（如受体状态）上实现合理省略"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A diagnostic pathology report condenses what a pathologist finds in the slides of a case (tumour type and grade, in-situ components, margins, lymph nodes, receptor status) into a few paragraphs of structured prose. Generating such reports from whole-slide images (WSIs) is a demanding vision-language problem: a slide is a bag of some 104 tiles with sparse diagnostic evidence, the report is long and follows the format of the reporting hospital, and paired data are scarce. On the standard benchmark, PathText-BRCA, progress has come from better evidence for the decoder, through multiple-instance encoders, hierarchical slide representations, retrieved report sentences and re-ranked knowledge, and from slide-level multimodal LLMs.",

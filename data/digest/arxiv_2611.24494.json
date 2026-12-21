@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉对抗补丁防御",
-  "core": "RECLAIM 无需额外训练或推理的机器人视觉-语言-行动政策防御方法",
-  "gain": "从0.00%提高到52.92%，超过加速PAD 12.08个百分点",
-  "kind": "分析研究"
+  "task": "对抗性补丁防御",
+  "core": "RECLAIM利用冻结VLA模型的注意力响应和动作概率，在推理阶段选择局部视觉干预，结合机器人几何信息精确定位补丁并优化净化策略，从而在闭环操作中恢复任务执行",
+  "gain": "在无防御情况下成功率达0%，RECLAIM将成功率提升至70.0%，说明其能有效恢复指令遵循控制",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce RECLAIM, a training-free, inference-time defense that uses a frozen VLA’s own attention response to local visual interventions to guide purification during closed-loop embodied manipulation."
@@ -82,43 +82,47 @@
  },
  "aid": "2611.24494",
  "story": {
-  "task": "视觉对抗补丁防御",
-  "what": "RECLAIM 无需额外训练或推理的机器人视觉-语言-行动政策防御方法",
-  "claim": "作者认为政策引导的视觉净化是有效防御机器人对抗补丁的方法",
-  "prior": "现有防御方法依赖于政策适应或辅助模型，需要额外训练或推理",
-  "gap": "现有方法依赖于额外训练或推理，无法在不训练的情况下防御",
-  "kind": "分析研究",
-  "hook": "无需额外训练的视觉补丁防御",
+  "task": "对抗性补丁防御",
+  "what": "RECLAIM利用冻结VLA模型的注意力响应和动作概率，在推理阶段选择局部视觉干预，结合机器人几何信息精确定位补丁并优化净化策略，从而在闭环操作中恢复任务执行",
+  "claim": "作者认为视觉注意力对局部扰动的响应能够直接反映感知污染程度，因此可作为指导净化决策的内在反馈信号",
+  "prior": "PAD通过预训练分割模型精确定位补丁，BYOVLA依赖外部场景理解探测政策敏感区域，均需额外模型或推理步骤",
+  "gap": "现有防御方法依赖额外训练或外部模型，无法在部署时实时响应；前人忽视了VLA自身注意力变化可提供直接、可操作的反馈信号",
+  "kind": "新方法",
+  "hook": "注意力变化指导净化，无需训练",
   "how": [
    {
-    "h": "选择干预",
-    "d": "使用VLA政策的注意力和动作概率选择视觉干预"
+    "h": "注意力响应分析",
+    "d": "在每一步接收被污染的RGB图像和指令，提取冻结VLA模型对局部视觉干预的注意力权重变化，识别高响应区域作为潜在补丁位置"
    },
    {
-    "h": "净化干预",
-    "d": "利用机器人几何信息和注意力反馈进行局部干预"
+    "h": "几何引导定位",
+    "d": "结合机器人几何参数和相机投影，对注意力响应区域进行空间约束，过滤非物理可达或非操作区域，提升定位准确性"
    },
    {
-    "h": "验证干预",
-    "d": "在机器人动作改变观察场景时重新验证干预"
+    "h": "响应引导净化",
+    "d": "根据注意力变化幅度和动作预测概率，选择最可能影响行为的区域进行局部图像净化，避免过度修改"
+   },
+   {
+    "h": "动作反馈验证",
+    "d": "在机器人执行动作后，重新观察场景并验证净化效果，若动作改变环境则更新净化策略，实现闭环自适应"
    }
   ],
   "proof": [
    {
-    "h": "SR",
-    "d": "从0.00%提高到52.92%，超过加速PAD 12.08个百分点"
+    "h": "LIBERO-Object",
+    "d": "在无防御情况下成功率达0%，RECLAIM将成功率提升至70.0%，说明其能有效恢复指令遵循控制"
    },
    {
-    "h": "ARR",
-    "d": "从59.39%提高到76.97%，恢复更多攻击诱导的性能差距"
+    "h": "LIBERO-Action",
+    "d": "任务覆盖率达到95.00%，优于PAD的80.00%，表明其在多样任务中具备更强鲁棒性"
    },
    {
-    "h": "APEX",
-    "d": "在Object任务上提高28.33个百分点，在Goal任务上提高11.67个百分点"
+    "h": "Object",
+    "d": "在APEX基准上，RECLAIM达到65.00%成功率，比APEX的41.67%高出23.33个百分点，说明净化策略更精准有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models use visual observations and language instructions to predict robot actions. Their visual representations determine the scene information available for action prediction, so corrupted perception can change how the robot interacts with its surroundings. The security of embodied deployment therefore depends on the integrity of visual perception. Adversarial patches introduce localized patterns to redirect visual predictions. In VLA control, they exploit this dependence by altering the camera observation: the altered pixels change the encoded visual features and can redirect action predictions without changing policy parameters. The resulting interference can propagate through the perception–action loop. An erroneous movement changes the robot and object state, altering the next observation and potentially compounding the initial disturbance. Protecting VLA deployment thus requires recovering instruction-following control as interaction continues.",

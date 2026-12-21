@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医学专家模型统一",
-  "core": "HuluOPD将五种医学专家模型统一为一个轻量级模型",
-  "gain": "平均增益14.2分，从75%到93%接近教师的平均值",
+  "task": "统一异构医学专家模型",
+  "core": "HuluOPD 使用无标签提示，将五个异构医学专家模型蒸馏为一个轻量级VLM，通过学生模型自身生成响应并由对应模态专家监督，利用延续对齐的跨分词损失实现架构和分词器差异下的对齐",
+  "gain": "在47k测试项上，HuluMed-4B和Qwen3.5-0.8B的平均准确率分别提升至93%和90%",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,43 @@
  },
  "aid": "2611.32021",
  "story": {
-  "task": "医学专家模型统一",
-  "what": "HuluOPD将五种医学专家模型统一为一个轻量级模型",
-  "claim": "作者认为HuluOPD能统一多种异构医学专家模型",
-  "prior": "各专家模型独立开发，没有共享架构",
-  "gap": "各专家模型架构和分词器不同，无法直接比较",
+  "task": "统一异构医学专家模型",
+  "what": "HuluOPD 使用无标签提示，将五个异构医学专家模型蒸馏为一个轻量级VLM，通过学生模型自身生成响应并由对应模态专家监督，利用延续对齐的跨分词损失实现架构和分词器差异下的对齐",
+  "claim": "作者认为真正的统一瓶颈在于模态专家间的架构与分词器差异，而非数据或模型规模",
+  "prior": "前人采用离线蒸馏，使用预生成的教师响应，但存在暴露偏差；现有跨分词器方法仅适用于文本单教师场景，无法处理多模态异构专家间的架构差异",
+  "gap": "传统蒸馏方法依赖共享架构和分词器，无法适配不同模态专家的独立架构与分词器；离线蒸馏引入暴露偏差，且缺乏对多专家异构性的有效对齐机制",
   "kind": "新方法",
-  "hook": "无需专家训练数据，统一多种异构模型",
+  "hook": "无数据、无架构，仅靠提示对齐统一专家",
   "how": [
    {
-    "h": "预热",
-    "d": "使用预热的教师响应"
+    "h": "预热阶段",
+    "d": "在蒸馏初期，使用缓存的教师模型响应进行离线预训练，使学生模型初步掌握各模态的表达风格"
    },
    {
-    "h": "训练",
-    "d": "每个提示由其模态的专家监督"
+    "h": "模态路由",
+    "d": "每个提示根据其模态匹配到对应的专家模型，由该专家模型监督学生对该提示的响应生成"
    },
    {
-    "h": "损失",
-    "d": "通过文本完成的候选者配对损失"
+    "h": "跨分词器对齐",
+    "d": "通过响应文本的延续内容对齐，构建学生与专家模型的响应对齐损失，实现不同分词器和架构下的文本语义匹配"
    }
   ],
   "proof": [
    {
-    "h": "HuluMed-4B",
-    "d": "平均增益14.2分，从75%到93%接近教师的平均值"
+    "h": "HuluOPDBench",
+    "d": "在47k测试项上，HuluMed-4B和Qwen3.5-0.8B的平均准确率分别提升至93%和90%，较原始学生模型提升14.2和16.4个百分点，接近专家水平"
    },
    {
-    "h": "Qwen3.5-0.8B",
-    "d": "平均增益16.4分，从69%到90%，接近73%和68%的教师差距"
+    "h": "Dental Imaging",
+    "d": "在牙科成像任务上提升24.5个百分点，表明该方法可直接使用公开的DentVLM作为教师，无需修改或共享数据"
+   },
+   {
+    "h": "参数效率",
+    "d": "参数仅为五个专家模型总和的2%和10%时，仍分别保持89%和94%的问答性能，验证了轻量化统一的有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A common way to build medical vision-language models (VLMs) is to train one model per specialty, such as ultrasound, pathology, ophthalmology, or dentistry (Fig. 1a). Each such model performs strongly within its specialty but covers only that specialty’s modality and question types, so serving many specialties requires many large models. Their labeled training data, curated with substantial clinician effort, are rarely released for ethical and privacy reasons, leaving the weights as the main carrier of this expertise. Moreover, specialist teams develop their models independently, without coordinating on a shared architecture or tokenizer.",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "自动驾驶轨迹规划",
-  "core": "WAM-Flow 将轨迹规划问题建模为离散流匹配问题，利用结构化标记空间",
-  "gain": "PDMS 从 88.7 提升到 90.3，证明了离散流匹配的有效性",
+  "task": "ego-trajectory",
+  "core": "WAM-Flow将驾驶轨迹规划建模为结构化token空间上的离散流匹配问题，通过并行双向去噪实现粗到细的迭代优化，将连续控制转化为离散token的几何一致表示",
+  "gain": "5步推理达到90.3 PDMS，优于所有自回归和扩散基线，证明并行去噪在闭环性能上的优势",
   "kind": "新方法"
  },
  "about": {
@@ -79,39 +79,47 @@
  },
  "aid": "2512.06112",
  "story": {
-  "task": "自动驾驶轨迹规划",
-  "what": "WAM-Flow 将轨迹规划问题建模为离散流匹配问题，利用结构化标记空间",
-  "claim": "作者认为离散流匹配是解决自动驾驶轨迹规划的新方法",
-  "prior": "前人通常使用自回归视觉语言模型作为辅助模块，通过迭代优化生成平滑复杂的动作分布",
-  "gap": "前人方法在表达推理能力、高精度连续控制和鲁棒闭环性能方面存在不足",
+  "task": "ego-trajectory",
+  "what": "WAM-Flow将驾驶轨迹规划建模为结构化token空间上的离散流匹配问题，通过并行双向去噪实现粗到细的迭代优化，将连续控制转化为离散token的几何一致表示",
+  "claim": "作者认为轨迹规划的本质是连续空间中几何一致的离散表示，而非依赖序列生成的因果推理过程",
+  "prior": "前人使用自回归视觉语言模型（如EMMA、DrivingGPT）将轨迹预测转化为文本生成任务，依赖扩散模型迭代优化，存在累积暴露偏差且难以保证闭环安全",
+  "gap": "自回归方法因顺序生成导致暴露偏差和控制不一致，且难以在闭环中有效融合安全与舒适性约束，离散流匹配通过并行去噪解决了这一问题",
   "kind": "新方法",
-  "hook": "离散流匹配为自动驾驶提供了一种新的有效方法",
+  "hook": "并行去噪优于序列生成",
   "how": [
    {
-    "h": "Tokenizer",
-    "d": "引入基于三元组-边际学习的度量对连续标量进行离散化，学习嵌入表示"
+    "h": "构建数值化分词器",
+    "d": "设计一个度量对齐的数值分词器，将连续标量通过三元组边界学习映射到共享码本，使潜在空间距离反映真实数值差异"
    },
    {
-    "h": "Flow Objective",
-    "d": "几何感知流目标，确保生成过程中的几何一致性"
+    "h": "定义几何感知流目标",
+    "d": "建立几何感知的流目标函数，确保token空间中的运动变化与实际道路几何结构保持一致，提升轨迹连续性与合理性"
    },
    {
-    "h": "GRPO",
-    "d": "模拟器引导的GRPO，通过在线强化学习确保安全和性能"
+    "h": "引入模拟器引导的GRPO",
+    "d": "通过模拟器引导的GRPO在线强化学习，对安全、车辆前进和舒适性等关键指标进行闭环对齐，增强实际驾驶中的鲁棒性"
+   },
+   {
+    "h": "实现自回归到流模型转换",
+    "d": "将预训练的自回归骨干模型（Janus-1.5B）从因果解码转换为非因果流模型，并通过多阶段持续多模态预训练增强道路场景理解能力"
    }
   ],
   "proof": [
    {
     "h": "NAVSIM v1",
-    "d": "PDMS 从 88.7 提升到 90.3，证明了离散流匹配的有效性"
+    "d": "5步推理达到90.3 PDMS，优于所有自回归和扩散基线，证明并行去噪在闭环性能上的优势"
    },
    {
     "h": "NAVSIM v1",
-    "d": "EPDMS 从 84.7 提升到 88.7，表明几何一致性对规划质量的重要性"
+    "d": "替换专用数值分词器使PDMS提升4.9至81.1，说明专用数值表示对规划精度至关重要"
+   },
+   {
+    "h": "NAVSIM v1",
+    "d": "引入度量对齐嵌入使PDMS进一步提升2.3至83.4，表明token空间几何一致性显著改善规划质量"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language–action models for end-to-end autonomous driving aim to map egocentric driving-view video inputs and natural-language instructions into both causal reasoning and precise ego-vehicle motion planning, while satisfying stringent efficiency and safety requirements. A fundamental challenge in this domain is the design of a policy representation that effectively balances three critical aspects: expressive reasoning capabilities, high-fidelity continuous control, and robust closed-loop performance. Existing approaches can be broadly categorized into dual-system and single-system paradigms. Dual-system methods typically employ autoregressive vision-language models (VLMs) as auxiliary reasoning modules to provide high-level driving intent, scene summaries, or linguistic guidance for downstream motion planning networks, which often utilize diffusion-based iterative optimization to generate smooth, complex action distributions. In contrast, single-system approaches such as EMMA and DrivingGPT reformulate trajectory or action prediction as a text generation problem within the VLM, enabling reasoning and planning directly in the linguistic space. This work investigates a novel alternative based on discrete flow matching (DFM), which offers distinct advantages for autonomous driving applications.",

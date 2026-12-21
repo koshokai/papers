@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "膝关节MRI分类",
-  "core": "使用LLM从报告中提取结构化标签，用于膝关节MRI分类任务",
-  "gain": "LLM配置六种模型在GT58上达到82.2%到83.8%的准确率，与GT58验证集的AUC为0.800到0.825",
+  "task": "多标签膝关节MRI分类",
+  "core": "利用LLM从自由文本报告中提取标签，并在RSNA 2026挑战赛数据上进行多轮验证，发现不同提示策略和模型配置对分类性能的影响",
+  "gain": "六种LLM配置在GT58上准确率82.2%~83.8%，宏观AUC 0.800~0.825",
   "kind": "分析研究"
  },
  "about": {
@@ -53,39 +53,47 @@
  ],
  "aid": "2612.03312",
  "story": {
-  "task": "膝关节MRI分类",
-  "what": "使用LLM从报告中提取结构化标签，用于膝关节MRI分类任务",
-  "claim": "作者认为LLM从报告中提取的标签质量有限，但仍然可以显著提高图像模型的性能",
-  "prior": "使用手动标注的报告标签作为监督信号训练图像分类模型",
-  "gap": "手动标注的报告标签与MRI图像的自动标注标签之间存在显著差异，且缺乏独立验证集",
+  "task": "多标签膝关节MRI分类",
+  "what": "利用LLM从自由文本报告中提取标签，并在RSNA 2026挑战赛数据上进行多轮验证，发现不同提示策略和模型配置对分类性能的影响",
+  "claim": "作者认为临床报告与图像判读标准存在结构性差异，报告标签的噪声结构和校准方式比简单准确率更能决定下游模型表现",
+  "prior": "前人使用规则引擎如NegBio和CheXpert标签器，后转向学习型标签器，普遍认为更强的报告标签器能直接提升图像模型性能",
+  "gap": "报告标签与图像真实标签不一致，且标签噪声结构、校准和来源相关性被忽视，导致对报告标签质量的误判",
   "kind": "分析研究",
-  "hook": "LLM从报告中提取的标签质量有限",
+  "hook": "报告标签噪声结构比准确率更重要",
   "how": [
    {
-    "h": "报告提取",
-    "d": "使用LLM从报告中提取结构化标签"
+    "h": "提示消融",
+    "d": "通过对比不同提示策略（如是否排除小积液）发现，排除小积液显著降低假阳性（Effusion FPs从16降至1），但增加假阴性（从0升至12），说明阈值设定影响显著"
    },
    {
-    "h": "模型训练",
-    "d": "使用提取的标签训练图像分类模型"
+    "h": "序数标签方案",
+    "d": "采用{0,1,2}序数结构识别中间状态，发现37/58个中间案例被暴露，宏观AUC从0.812提升至0.843，而滑膜炎AUC保持稳定，表明中间状态可被有效建模"
    },
    {
-    "h": "验证集",
-    "d": "使用GT58验证集进行验证"
+    "h": "教师控制实验",
+    "d": "在DINOv2上进行7种模型×3种子的教师控制实验，发现温度匹配仅实现3源组合增益的54%，冗余第四源无Qwen模型增益微小，说明模型间协同有限"
+   },
+   {
+    "h": "多折重训练",
+    "d": "在CoAtNet上对两轮读报告进行平均，发现单读与平均读的性能差异小于±0.005，说明报告一致性对模型影响有限"
    }
   ],
   "proof": [
    {
     "h": "GT58",
-    "d": "LLM配置六种模型在GT58上达到82.2%到83.8%的准确率，与GT58验证集的AUC为0.800到0.825，且错误率较低"
+    "d": "六种LLM配置在GT58上准确率82.2%~83.8%，宏观AUC 0.800~0.825，所有配置共错92/696个单元，说明报告标签噪声普遍存在且稳定"
    },
    {
-    "h": "prompt ablation",
-    "d": "prompt ablation实验表明，排除小积液可以降低FPs 16到1，但同时增加FN 0到12，且Synovitis的AUC保持不变"
+    "h": "DINOv2-3seed",
+    "d": "教师软AUC跨度0.0037（0.8883~0.8920），3源温度匹配仅达组合增益54%，说明模型间协同冗余，增益不显著"
+   },
+   {
+    "h": "CoAtNet-2read",
+    "d": "单读与两读平均性能差小于±0.005，说明报告读取一致性对模型性能影响微弱，存在冗余"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Many public imaging datasets rely on labels extracted from radiology reports, whereas knee MRI classifiers have mostly been trained on a few findings with curated labels. Rule-based labelers such as NegBio and the CheXpert labeler were followed by learned labelers, and general-purpose LLMs now extract structured findings from free text with little task-specific engineering. In practice, this encourages treating report-label accuracy as a primary lever: spend more compute on a stronger model, a verification pass or a multi-step agent, and expect downstream image models to improve proportionally.",

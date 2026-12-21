@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "对抗攻击",
-  "core": "SPARK，一种轻量级的循环对抗扰动生成器，用于从源-目标图像对中学习生成对抗扰动",
-  "gain": "SPARK使PRAFAttack的平均攻击成功率提高7.4个百分点，且即使经过600步优化",
+  "task": "对抗攻击初始化",
+  "core": "SPARK学习源目标图像对生成对抗扰动，通过循环优化在少量前向传播中产生有效扰动，替代随机初始化",
+  "gain": "SPARK初始化使PRAFAttack、MPCAttack和MAttack-v2的攻击成功率分别提升7.4",
   "kind": "新方法"
  },
  "about": {
@@ -58,39 +58,39 @@
  },
  "aid": "2611.33414",
  "story": {
-  "task": "对抗攻击",
-  "what": "SPARK，一种轻量级的循环对抗扰动生成器，用于从源-目标图像对中学习生成对抗扰动",
-  "claim": "作者认为SPARK能提供更好的初始扰动，显著提高对抗攻击的成功率",
-  "prior": "前人通常使用随机扰动初始化，并通过多个代理视觉编码器的梯度更新扰动",
-  "gap": "随机初始化的扰动缺乏源和目标图像的信息，导致需要数百次优化步骤才能达到高攻击成功率",
+  "task": "对抗攻击初始化",
+  "what": "SPARK学习源目标图像对生成对抗扰动，通过循环优化在少量前向传播中产生有效扰动，替代随机初始化",
+  "claim": "作者认为随机初始化缺乏源目标图像信息，导致攻击迭代步数多，而基于数据学习的初始化能提供更合理的起点",
+  "prior": "前人使用MAttack-v2、MPCAttack、PRAFAttack等方法，通过梯度优化从随机扰动开始，每次独立求解优化问题",
+  "gap": "随机初始化不包含源目标图像信息，导致每次攻击需大量迭代；本文通过学习生成扰动，解决了初始化信息缺失的问题",
   "kind": "新方法",
-  "hook": "轻量级学习生成对抗扰动，显著提高攻击成功率",
+  "hook": "随机初始化是瓶颈，预训练扰动更高效",
   "how": [
    {
-    "h": "学习",
-    "d": "通过学习源-目标图像对，生成对抗扰动，无需每次从头优化扰动"
+    "h": "学习映射函数",
+    "d": "训练一个网络模型，将源图像和目标图像对映射为对抗扰动，通过大量图像对学习扰动生成规律"
    },
    {
-    "h": "循环应用",
-    "d": "反复应用同一网络来细化扰动，无需通过代理视觉编码器的梯度进行优化"
-   },
-   {
-    "h": "轻量级",
-    "d": "仅需几轮前向传递即可生成有效的对抗扰动"
+    "h": "循环优化生成",
+    "d": "SPARK反复应用同一网络对扰动进行微调，通过循环迭代逐步提升扰动质量，无需梯度反向传播"
    }
   ],
   "proof": [
    {
     "h": "ID-test",
-    "d": "SPARK使PRAFAttack的平均攻击成功率提高7.4个百分点，且即使经过600步优化，SPARK初始化的PRAFAttack在ID-test上的ASR仍为70.2%"
+    "d": "SPARK初始化使PRAFAttack、MPCAttack和MAttack-v2的攻击成功率分别提升7.4、11.4和15.3个百分点，说明扰动更有效"
    },
    {
     "h": "ObjectNet-test",
-    "d": "SPARK初始化的PRAFAttack在ObjectNet-test上的ASR提高9.0个百分点，即使经过600步优化，其ASR仍为70.2%"
+    "d": "SPARK初始化的PRAFAttack在ObjectNet-test上攻击成功率提升9.0个百分点，表明泛化能力更强"
+   },
+   {
+    "h": "ID-test-600步",
+    "d": "SPARK初始化下PRAFAttack在ID-test上达到70.2%攻击成功率，远高于随机初始化的66.8%，说明收敛更快更稳定"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) enable AI agents to interpret visual content at scale, from extracting product information on websites to solving visual CAPTCHAs. While these capabilities support useful applications, they also enable automated scraping and can bypass mechanisms intended to restrict automated access. Adversarial image perturbations offer a potential defense by disrupting how VLMs interpret visual content, with applications including CAPTCHA hardening, facial privacy protection, and preventing unauthorized AI training. Adversarial perturbations are also used to improve model robustness through adversarial training. In many of these applications, we do not know which models will process the images. The perturbations must therefore transfer across different VLMs, including proprietary models whose parameters and gradients are inaccessible. Protecting large collections of images also requires generating adversarial perturbations at scale, making computational efficiency an important practical consideration.",

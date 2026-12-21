@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型点击",
-  "core": "低成本的训练方法，使通用模型能够像专家模型一样简洁地输出点击坐标",
-  "gain": "点击输出使PointArena准确率提高4.5-18.4点，精度提高50.3%",
-  "kind": "分析研究"
+  "task": "点位输出优化",
+  "core": "LoRA适配器在5万公开数据上训练，将点位输出从JSON格式改为两个专用坐标token，使单点请求耗时降低24-60%，后续点位耗时减少91-93%",
+  "gain": "在PointArena上，经过三轮训练后，准确率提升4.5至18.4点，接近JSON微调水平",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that a current generalist can learn a compact output cheaply and keep its other skills."
@@ -65,39 +65,43 @@
  },
  "aid": "2612.06627",
  "story": {
-  "task": "视觉语言模型点击",
-  "what": "低成本的训练方法，使通用模型能够像专家模型一样简洁地输出点击坐标",
-  "claim": "作者认为通用模型可以学习简洁的点击输出格式，同时保留其他能力",
-  "prior": "专家模型需要数百万训练样本和数千小时GPU时间来学习点击输出",
-  "gap": "通用模型通常需要数千小时的训练来学习点击输出，且训练过程会损害其他能力",
-  "kind": "分析研究",
-  "hook": "低成本通用模型也能像专家模型一样点击",
+  "task": "点位输出优化",
+  "what": "LoRA适配器在5万公开数据上训练，将点位输出从JSON格式改为两个专用坐标token，使单点请求耗时降低24-60%，后续点位耗时减少91-93%",
+  "claim": "",
+  "prior": "前人如Rex-Omni和LocateAnything在专精模型上构建专用坐标token，Moondream则通过独立头读取坐标，均需百万级训练数据和全模型微调",
+  "gap": "前人方法依赖大规模训练和全模型微调，导致通用能力退化；且点位输出的专用性与通用能力之间存在不可调和的矛盾",
+  "kind": "新方法",
+  "hook": "轻量适配器，专精输出不牺牲通用能力",
   "how": [
    {
-    "h": "训练适配器",
-    "d": "使用50,000个公共点击示例训练低秩适配器，在一个H100 GPU上不超过两天完成训练"
+    "h": "标准化输入输出",
+    "d": "统一输入为point: <target>，输出固定为两个专用坐标token，所有数据转换为该格式以保证模型可学习一致的点位表达"
    },
    {
-    "h": "自我复现",
-    "d": "通过自我复现，模型恢复了被点击训练去除的通用能力"
+    "h": "LoRA适配器训练",
+    "d": "在Gemma 4和Qwen3.5模型上训练低秩适配器（LoRA），使用5万公开点位数据，每轮训练耗时8-13小时，共训练1-3轮"
    },
    {
-    "h": "验证",
-    "d": "验证方法在四个通用模型上有效，点击输出时间减少24-60%，精度提高4.5-18.4点"
+    "h": "自反馈恢复",
+    "d": "在训练后对模型自身历史回答进行自回放，恢复因仅训练点位而丢失的通用能力"
    }
   ],
   "proof": [
    {
     "h": "PointArena",
-    "d": "点击输出使PointArena准确率提高4.5-18.4点，精度提高50.3%"
+    "d": "在PointArena上，经过三轮训练后，准确率提升4.5至18.4点，接近JSON微调水平，说明点位输出能有效提升定位精度"
    },
    {
-    "h": "COCO",
-    "d": "点击输出使COCo照片中物体缺失的回答准确率提高2.3点"
+    "h": "响应时间",
+    "d": "单点请求耗时比原模型减少24-60%，后续点位请求减少91-93%，表明输出格式优化显著提升效率"
+   },
+   {
+    "h": "自回放恢复",
+    "d": "自回放后模型恢复了多数被点位训练削弱的通用能力，证明专用输出未破坏基础功能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "–: not reported. GPUs: the largest number used in one training stage. GPU-hours: the sum over all training stages that the authors report, rounded to the nearest thousand. Ours is for one epoch. Table 1: Training cost of earlier pointing and grounding models and of ours. Where the cost is reported, earlier work trains all weights on millions of examples for thousands of GPU-hours. We train a LoRA adapter on 50k examples in 8 to 13 hours per epoch on one H100, for one to three epochs.",

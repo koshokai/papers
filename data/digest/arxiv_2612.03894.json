@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "程序错误检测",
-  "core": "NEON 方法将正常执行视频用于验证程序中的每个要求",
-  "gain": "NEON 提高了 9.0 点，显著优于最强方法",
-  "kind": "分析研究"
+  "core": "NEON将每个步骤的要求与正常执行中的观测值进行对比，通过在任务图中定位要求并按正常视频中该要求的值排序，为每帧生成统一评分",
+  "gain": "帧级AUC提升9.0点，从73.8提升至82.8，说明对微小偏差更敏感",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present NEON, which verifies each requirement of a procedure against normal executions."
@@ -75,30 +75,46 @@
  "aid": "2612.03894",
  "story": {
   "task": "程序错误检测",
-  "what": "NEON 方法将正常执行视频用于验证程序中的每个要求",
-  "claim": "作者认为 NEON 能够有效检测程序中的错误",
-  "prior": "结构和视觉语言模型（VLM）用于识别步骤和子步骤，而基于视觉的方法则通过比较执行与正常执行来判断错误",
-  "gap": "现有方法通常将执行与正常执行进行整体比较，而 NEON 则将每个步骤的要求与正常执行进行比较",
-  "kind": "分析研究",
-  "hook": "NEON 将正常执行视频用于验证程序中的每个要求",
+  "what": "NEON将每个步骤的要求与正常执行中的观测值进行对比，通过在任务图中定位要求并按正常视频中该要求的值排序，为每帧生成统一评分",
+  "claim": "作者认为正常执行中的具体条件值才是判断错误的真正依据，而非整体外观或结构匹配",
+  "prior": "外观类方法通过重建正常执行外观来判断偏差；结构类方法依赖任务图结构判断是否违规；VLM方法通过提问获取答案作为决策依据",
+  "gap": "前人方法无法对单个条件（如工具、位置）的微小偏差敏感，因为整体匹配会掩盖局部错误，且缺乏统一的评分尺度",
+  "kind": "新方法",
+  "hook": "用正常值排序替代整体匹配",
   "how": [
    {
-    "h": "对齐",
-    "d": "将测试视频与任务图对齐，以定位每个步骤"
+    "h": "定位要求",
+    "d": "将测试视频与任务图对齐，仅用于识别当前帧属于哪个步骤，不用于结构判断"
    },
    {
-    "h": "评分",
-    "d": "将每个帧的评分与正常执行的值进行比较，以判断其偏离程度"
+    "h": "获取正常值",
+    "d": "从正常视频中提取每个步骤下各条件（如工具、位置）的观测值，形成该要求的参考分布"
+   },
+   {
+    "h": "排序评分",
+    "d": "将测试视频中对应步骤的观测值在正常值中排序，其排名作为该帧的评分，所有观测共享同一尺度"
+   },
+   {
+    "h": "统一阈值",
+    "d": "无需错误标签即可设定阈值，因为所有帧的评分在统一尺度下可直接比较"
    }
   ],
   "proof": [
    {
     "h": "EgoPER",
-    "d": "NEON 提高了 9.0 点，显著优于最强方法"
+    "d": "帧级AUC提升9.0点，从73.8提升至82.8，说明对微小偏差更敏感"
+   },
+   {
+    "h": "CaptainCook4D",
+    "d": "错误段落识别率提升，从23.2%提升至30.4%，表明对局部错误更准确"
+   },
+   {
+    "h": "HoloAssist",
+    "d": "错误帧识别能力提升，优于现有方法，且在无重训练下表现更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Procedural error detection aims to identify the errors that a person makes while carrying out a prescribed procedure, such as a recipe or an assembly manual, and to localize them in egocentric videos. It is a core capability for task assistants, since an unnoticed error can propagate to subsequent steps. Following prior work, we distinguish two levels of deviation from a procedure. At the sequence level, an action is inserted, or a step is skipped or performed out of order. At the execution level, the correct step is performed at the right point but with a wrong tool, object, or location. Since these errors are diverse and rare, collecting labeled examples of each is infeasible, and the task is commonly formulated as learning from error-free videos only. Therefore, how normal videos are used largely determines what a detector can judge.",

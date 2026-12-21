@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频语言模型压缩",
-  "core": "训练自由的视频帧级预算分配和帧内标记选择方法，用于视频语言模型压缩",
-  "gain": "在25%预算下，性能保留101.0%，显著优于其他压缩方法",
-  "kind": "分析研究"
+  "task": "视频语言模型token压缩",
+  "core": "TimeTD根据帧间时间新颖性动态分配token预算，并基于马氏距离在每帧内筛选最具判别性的token，实现压缩下的信息保留",
+  "gain": "在25% token预算下，性能保留达101.0%，优于其他压缩方法，说明时间新颖性建模有效保留了关键结构信息",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose TimeTD, a training-free video token compression method that performs adaptive frame-wise budget allocation and intra-frame token selection under a fixed compression ratio."
@@ -66,35 +66,39 @@
  },
  "aid": "2612.03269",
  "story": {
-  "task": "视频语言模型压缩",
-  "what": "训练自由的视频帧级预算分配和帧内标记选择方法，用于视频语言模型压缩",
-  "claim": "作者认为通过联合建模帧间异质性和帧内标记独特性，可以实现高效的视频语言模型推理",
-  "prior": "前人通常通过静态图像的标记压缩方法来减少标记数量，但视频中的帧间异质性和帧内冗余使得这种方法在视频理解任务中效果有限",
-  "gap": "前人的方法无法有效处理视频中的帧间异质性和帧内冗余，导致模型在长视频场景中的推理成本过高",
-  "kind": "分析研究",
-  "hook": "联合建模帧间异质性和帧内标记独特性，实现高效视频语言模型推理",
+  "task": "视频语言模型token压缩",
+  "what": "TimeTD根据帧间时间新颖性动态分配token预算，并基于马氏距离在每帧内筛选最具判别性的token，实现压缩下的信息保留",
+  "claim": "作者认为视频帧间的动态变化才是关键信息源，而非所有帧都需同等保留，应通过时间上下文建模来识别结构重要帧",
+  "prior": "前人通常采用固定比例裁剪或基于余弦相似度的随机筛选方法，如L2距离、随机选择等，忽略帧间动态差异",
+  "gap": "前人方法未区分帧间时间异质性，导致冗余帧和冗余token被一概处理，无法有效保留结构关键帧中的信息",
+  "kind": "新方法",
+  "hook": "时间新颖性决定token保留",
   "how": [
    {
-    "h": "预算分配",
-    "d": "根据当前帧与历史分布的Hellinger距离分配预算"
+    "h": "分配预算",
+    "d": "计算当前帧与历史帧token分布的有界Hellinger距离，用该值决定该帧的token预算，新颖性越高预算越大"
    },
    {
-    "h": "标记选择",
-    "d": "使用Mahalanobis距离对帧内标记进行排序，保留最具区分性的标记"
+    "h": "筛选token",
+    "d": "在每帧内，使用马氏距离对token进行排序，保留距离历史分布最远的前k个token，以保留最具判别性的视觉内容"
    }
   ],
   "proof": [
    {
     "h": "LongVideoBench",
-    "d": "在25%预算下，性能保留101.0%，显著优于其他压缩方法"
+    "d": "在25% token预算下，性能保留达101.0%，优于其他压缩方法，说明时间新颖性建模有效保留了关键结构信息"
    },
    {
-    "h": "NExT-QA",
-    "d": "在NExT-QA上，性能保留99.2%，优于其他压缩方法"
+    "h": "LLaVA-Video",
+    "d": "在99.2%和97.0%预算下，平均得分分别领先最强基线0.9和0.6点，证明方法在实际推理中更高效且不失信息"
+   },
+   {
+    "h": "MVBench",
+    "d": "马氏距离优于余弦相似度、L2距离和随机选择，表明协方差感知的判别性评估更准确"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In recent years, Large Language Models (LLMs) have demonstrated remarkable capabilities in natural language processing, which have further inspired the development of Video Large Language Models (Video-LLMs) that extend such abilities to video understanding (Li et al. 2024a; Zhang et al. 2024; Lin et al. 2024; Tang et al. 2025b; Shu et al. 2025). Compared with static images, videos continuously capture scene dynamics, object interactions, and event evolution over extended temporal horizons, thereby offering richer information and greater application potential in tasks such as video question answering, long-video understanding, event reasoning, and temporal localization (Liang et al. 2026; Ye et al. 2025; Dhouib et al. 2025; Shao et al. 2026; Cao et al. 2025). By integrating multi-frame visual perception with language-based reasoning, Video-LLMs enable fine-grained semantic understanding of dynamic visual content across both spatial and temporal dimensions. However, this capacity comes at a substantial computational cost. A video is composed of numerous consecutive frames, each of which produces a long sequence of visual tokens. Since all visual tokens must be processed by the LLM, Video-LLMs often suffer from high memory consumption, increased inference latency, and limited scalability, especially in long-video scenarios (Huang, Zhou, and Han 2025; Song et al. 2024; Dao et al. 2022).",

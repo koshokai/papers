@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型多视角集成",
-  "core": "Edge-Expert VLA 通过轻量级视觉专家处理额外摄像头观察，减少计算开销",
-  "gain": "五摄像头EE-VLA成功率为66.3%，优于单摄像头基准51.2%",
+  "task": "多视角视觉-语言-动作集成",
+  "core": "Edge-Expert VLA 通过轻量级视觉专家提取单个紧凑令牌，直接条件化动作生成，将多视角视觉信息解耦处理，避免进入大型视觉-语言模型",
+  "gain": "五摄像头EE-VLA在GR00T N1.7上达到66.3%成功率，优于传统方法的66.1%和单摄像头基线的51.2%",
   "kind": "新方法"
  },
  "about": {
@@ -78,35 +78,47 @@
  },
  "aid": "2612.15996",
  "story": {
-  "task": "视觉语言动作模型多视角集成",
-  "what": "Edge-Expert VLA 通过轻量级视觉专家处理额外摄像头观察，减少计算开销",
-  "claim": "作者认为EE-VLA显著减少多视角处理的计算开销",
-  "prior": "传统方法是通过扩展原VLM视觉路径来处理额外摄像头图像",
-  "gap": "传统方法引入大量视觉令牌，增加训练和推理的计算负担",
+  "task": "多视角视觉-语言-动作集成",
+  "what": "Edge-Expert VLA 通过轻量级视觉专家提取单个紧凑令牌，直接条件化动作生成，将多视角视觉信息解耦处理，避免进入大型视觉-语言模型",
+  "claim": "作者认为多视角信息的处理不应依赖于扩展大型视觉-语言模型的视觉路径，而应通过轻量级专家直接作用于动作生成",
+  "prior": "前人将多个摄像头的图像直接输入到主机VLA的视觉-语言路径中，导致视觉编码负担加重，产生大量视觉令牌，显著增加训练和推理的计算开销",
+  "gap": "传统方法因将多视角图像并行送入大型VLM，导致计算成本急剧上升，且无法有效解耦视觉与动作处理，本文通过轻量专家解耦处理解决了这一瓶颈",
   "kind": "新方法",
-  "hook": "轻量级视觉专家显著减少多视角处理的计算开销",
+  "hook": "多视角不进大模型，直接驱动动作",
   "how": [
    {
-    "h": "专家提取",
-    "d": "每个专家提取一个紧凑的条件令牌，直接影响动作生成"
+    "h": "构建视觉专家",
+    "d": "为每个附加摄像头设计轻量级视觉专家，仅提取单个紧凑的视觉表示，不参与主机VLA的视觉-语言路径"
    },
    {
-    "h": "专家并行",
-    "d": "专家可以与原VLA的视觉-语言路径并行处理或靠近摄像头部署"
+    "h": "专家独立处理",
+    "d": "每个视觉专家独立处理对应摄像头输入，提取的紧凑令牌直接用于动作生成，不经过大型VLM的视觉编码流程"
    },
    {
-    "h": "推理加速",
-    "d": "五摄像头EE-VLA在推理时FLOPs增加25.0%，远低于传统方法的214.5%"
+    "h": "动作侧条件化",
+    "d": "动作生成模块接收来自各专家的紧凑令牌作为输入，实现视觉信息对动作的直接条件化，避免冗余视觉编码"
+   },
+   {
+    "h": "并行部署",
+    "d": "专家可与主机VLA的视觉-语言处理并行运行，或部署在摄像头附近，进一步降低中心计算负载"
    }
   ],
   "proof": [
    {
-    "h": "GR00T N1.7",
-    "d": "五摄像头EE-VLA成功率为66.3%，优于单摄像头基准51.2%"
+    "h": "RoboCasa-GR1-Tabletop-Task",
+    "d": "五摄像头EE-VLA在GR00T N1.7上达到66.3%成功率，优于传统方法的66.1%和单摄像头基线的51.2%，说明多视角有效提升性能"
+   },
+   {
+    "h": "RoboCasa-GR1-Tabletop-Task",
+    "d": "在pi_0.5模型上，EE-VLA达到59.2%成功率，显著优于传统方法的45.2%，证明其在复杂任务中更高效"
+   },
+   {
+    "h": "FLOPs增长对比",
+    "d": "从单到五摄像头，EE-VLA推理FLOPs仅增加25.0%，而传统方法增加214.5%，说明计算开销大幅降低"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-Language-Action (VLA) models have emerged as a promising approach to general-purpose robotic manipulation, leveraging large-scale vision-language pretraining to translate visual observations and natural language instructions into robot actions Brohan et al. (2023); Kim et al. (2025); Black et al. (2025b); Black et al. (2025a); NVIDIA et al. (2025b); Gemini Robotics Team et al. (2025); Wu et al. (2026). However, robotic manipulation often requires visual information from multiple viewpoints, as a single camera provides limited visual coverage and can leave task-relevant objects and interactions occluded or outside its field of view Jangir et al. (2022); Li et al. (2026b); Fan et al. (2026). By providing complementary observations from different viewpoints, multiple cameras can overcome these visibility limitations while supporting richer spatial understanding of objects and their relationships within the environment Fan et al. (2026); Feng et al. (2026); Jeong et al. (2026). Effectively incorporating these complementary views into VLA models is therefore important for complex robotic manipulation.",

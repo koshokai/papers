@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "连续视觉语言导航",
-  "core": "PHAR框架，解决导航过程中因进展错觉导致的失败",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "视觉-语言导航中的路径偏差恢复",
+  "core": "PHAR框架在测试阶段检测路径偏差，通过验证模块检查跨模态证据一致性，发现异常后由引导模块动态调整指令进度指针以实现在线恢复",
+  "gain": "PHAR在不微调导航模型的情况下，将SR从60.2%提升至60.7%，SPL从50.0%提升至52.1%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We investigate this limitation through the lens of instruction progress, and trace it to a phenomenon we term progress hallucination: agents misinterpret off-route observations as evidence of task progress, causing their internal instruction progress to advance beyond the actual task stage and hindering recovery based on earlier sub-instructions."
@@ -83,31 +83,39 @@
  },
  "aid": "2611.32400",
  "story": {
-  "task": "连续视觉语言导航",
-  "what": "PHAR框架，解决导航过程中因进展错觉导致的失败",
-  "claim": "作者认为进展错觉是导航失败的主要原因",
-  "prior": "现有方法通过额外的偏离路线轨迹来训练导航策略，或使用显式的推理能力来指导恢复",
-  "gap": "进展错觉导致导航代理的内部任务进度超前于实际任务阶段，阻碍基于早期子指令的恢复决策",
-  "kind": "分析研究",
-  "hook": "通过验证和校正解决进展错觉导致的导航失败",
+  "task": "视觉-语言导航中的路径偏差恢复",
+  "what": "PHAR框架在测试阶段检测路径偏差，通过验证模块检查跨模态证据一致性，发现异常后由引导模块动态调整指令进度指针以实现在线恢复",
+  "claim": "作者认为导航失败的根本原因在于代理错误地将偏离路径的观测视为任务进展证据，导致内部指令进度超越实际阶段",
+  "prior": "现有方法依赖训练阶段收集的偏移轨迹进行模仿学习或强化学习，或通过显式推理引导恢复过程",
+  "gap": "前人方法在未见环境中仍无法有效应对路径偏差，因为代理误判观测为任务进展，使指令进度提前推进，从而无法基于早期子指令进行恢复",
+  "kind": "新方法",
+  "hook": "误判观测为进展，导致越界恢复",
   "how": [
    {
-    "h": "验证",
-    "d": "通过评估轨迹上积累的跨模态证据的一致性来检测导航失败"
+    "h": "验证模块",
+    "d": "基于视觉-语言模型的残差流表示，检测轨迹中跨模态证据的一致性，利用分割置信校准控制误报，判断是否存在路径偏差"
    },
    {
-    "h": "校正",
-    "d": "拦截提议的停止动作，调用适应性进展校正模块来调整指令进度指针mu_T"
+    "h": "引导模块",
+    "d": "当验证模块触发警报时，使用上下文带宽机制自适应选择回退指令进度的幅度，实现在线恢复"
    }
   ],
   "proof": [
    {
     "h": "R2R-CE",
-    "d": "在验证集上，PHAR框架在三个导航基准上始终优于三个导航基线，同时保持VLM冻结和保留单目RGB输入"
+    "d": "PHAR在不微调导航模型的情况下，将SR从60.2%提升至60.7%，SPL从50.0%提升至52.1%，表明路径偏差恢复显著增强导航可靠性"
+   },
+   {
+    "h": "RxR-CE",
+    "d": "PHAR将SPL从50.0%提升至52.1%，SR从60.3%提升至60.7%，验证了在不同数据集上恢复能力的稳定性"
+   },
+   {
+    "h": "R2R-CE",
+    "d": "验证模块AUROC从78.35%提升至85.09%，显著优于单纯MLP方法，说明其能更准确识别失败轨迹"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-and-Language Navigation (VLN) requires an embodied agent to follow natural-language instructions and reach a target location in an unseen environment based on visual observations. Recent approaches use pretrained vision-language models (VLMs) to predict navigation actions from the instruction, the current observation, and the interaction history. Yet long-horizon navigation remains vulnerable to action errors. A single wrong action can take the agent off the intended route, even leading to task failure. Reliable navigation agents need to recover from route deviations. Most existing methods collect additional off-route trajectories and use imitation or reinforcement learning to teach navigation policies how to recover during training. Others guide recovery with explicit reasoning capability. Despite these advances, route deviations can still lead to navigation failures in unseen environments.",

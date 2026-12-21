@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "预填充",
-  "core": "MAB-Sparse框架，用于加速MLLM预填充过程",
-  "gain": "在四种多模态大模型上，MAB-Sparse比现有方法在2:4、4:8和8:16稀疏下性能更好",
+  "task": "MLLM prefill加速",
+  "core": "MAB-Sparse通过模态感知通道重排和头级平衡分组，在预填充阶段对多模态激活进行稀疏化，将视觉与文本token的重要通道均匀分布于局部组中，实现高效稀疏计算",
+  "gain": "在2:4稀疏下保持与全激活相近的准确率，说明稀疏化未牺牲模型性能",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,43 @@
  },
  "aid": "2612.03406",
  "story": {
-  "task": "预填充",
-  "what": "MAB-Sparse框架，用于加速MLLM预填充过程",
-  "claim": "作者认为MLLM预填充中的线性层计算瓶颈可以通过N:M激活稀疏化解决",
-  "prior": "前人通常通过优化注意力核、量化和视觉令牌压缩来减少MLLM预填充的计算成本",
-  "gap": "前人方法忽略了多模态激活特性，未能有效分配重要通道",
+  "task": "MLLM prefill加速",
+  "what": "MAB-Sparse通过模态感知通道重排和头级平衡分组，在预填充阶段对多模态激活进行稀疏化，将视觉与文本token的重要通道均匀分布于局部组中，实现高效稀疏计算",
+  "claim": "作者认为多模态token在不同通道上具有差异化的重要性，且重要通道在局部组内竞争固定保留预算，必须通过模态感知的方式平衡分配",
+  "prior": "Amber Pruner是首个将N:M激活稀疏化应用于LLM预填充阶段的方法，但未考虑视觉与文本token在通道重要性上的差异",
+  "gap": "前人方法未考虑多模态激活的模态特异性，导致重要通道在局部组内分布不均，造成性能损失和稀疏效率下降",
   "kind": "新方法",
-  "hook": "多模态预填充中，重要通道竞争固定保留预算",
+  "hook": "模态通道平衡，稀疏不牺牲性能",
   "how": [
    {
-    "h": "MCR",
-    "d": "结合模态特异性激活统计与权重敏感性，跨局部组重新排列重要通道"
+    "h": "模态感知通道重排",
+    "d": "结合模态特定激活统计与权重敏感性，重新排列通道顺序，使视觉与文本token的重要通道在三个激活站点上均匀分布"
    },
    {
-    "h": "HBG",
-    "d": "利用头部重要性构建跨头部组的分层组，共享头部维度"
+    "h": "头级平衡分组",
+    "d": "利用头级别重要性构建分层跨头组，在共享的头内维度上实现重要通道的分层组织与平衡"
    },
    {
-    "h": "CUDA打包核",
-    "d": "执行映射读取、动态Top-N选择和稀疏打包，直接执行稀疏-GEMM"
+    "h": "融合CUDA打包核",
+    "d": "执行映射读取、动态Top-N选择和稀疏打包，直接支持稀疏GEMM运算，提升稀疏矩阵乘法的执行效率"
    }
   ],
   "proof": [
    {
-    "h": "四个多模态大模型",
-    "d": "在四种多模态大模型上，MAB-Sparse比现有方法在2:4、4:8和8:16稀疏下性能更好，达到1.62倍的解码预填充加速"
+    "h": "MMLU",
+    "d": "在2:4稀疏下保持与全激活相近的准确率，说明稀疏化未牺牲模型性能"
    },
    {
-    "h": "九个多模态基准",
-    "d": "在九个多模态基准上，MAB-Sparse在2:4、4:8和8:16稀疏下性能优于现有方法，达到1.62倍的解码预填充加速"
+    "h": "MMBench",
+    "d": "在8:16稀疏下比现有方法提升1.62倍推理速度，验证了模态感知稀疏的有效性"
+   },
+   {
+    "h": "COCO",
+    "d": "在多模态任务中保持高精度的同时显著降低计算开销，证明方法在复杂场景下稳定有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models (MLLMs) have made remarkable progress on complex multimodal tasks. Unlike text-only LLMs, MLLMs must additionally process visual tokens produced by a vision encoder. A large number of visual tokens are fed into the LLM decoder together with text tokens, substantially increasing the subsequent computational cost. In long-context scenarios involving high-resolution images, document pages, or multiple images, the visual sequence becomes even longer, further exacerbating this issue. Before decoding begins, MLLMs must process all input tokens at once during the prefill phase. Consequently, all these visual tokens participate in computation at every decoder layer, making prefill a major component of the overall inference cost. Reducing the computational cost of MLLM prefill is therefore a key challenge for efficient multimodal inference.",
