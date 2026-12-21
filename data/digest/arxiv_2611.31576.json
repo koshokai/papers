@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型专家依赖性",
-  "core": "“限定性病变”概念，用于识别视觉语言模型中依赖于特定专家的区域",
-  "gain": "图像位置的专家移除导致性能下降3点，文本位置的专家移除导致性能下降45点",
+  "task": "多模态MoE模型专家依赖性分析",
+  "core": "通过有选择的专家切除实验，揭示了多模态MoE模型中专家在不同模态位置上的实际依赖关系，发现部分视觉专属专家在特定位置下无实际功能",
+  "gain": "移除所有视觉专属专家，性能损失小于1个百分点；在图像位置切除导致3点损失，文本位置切除导致45点损失",
   "kind": "分析研究"
  },
  "about": {
@@ -81,35 +81,43 @@
  },
  "aid": "2611.31576",
  "story": {
-  "task": "视觉语言模型专家依赖性",
-  "what": "“限定性病变”概念，用于识别视觉语言模型中依赖于特定专家的区域",
-  "claim": "作者认为视觉语言模型中的专家依赖性主要集中在文本专家上",
-  "prior": "模型通过路由记录专家对图像和文本令牌的响应来确定专家",
-  "gap": "前人仅通过路由记录识别视觉专家，未能识别依赖于特定专家的区域",
+  "task": "多模态MoE模型专家依赖性分析",
+  "what": "通过有选择的专家切除实验，揭示了多模态MoE模型中专家在不同模态位置上的实际依赖关系，发现部分视觉专属专家在特定位置下无实际功能",
+  "claim": "作者认为专家激活图反映的并非真实依赖，真正关键的依赖存在于模态交互区域，而非视觉专属专家所覆盖的区域",
+  "prior": "前人基于路由记录直接将视觉专属专家视为有效视觉专家，用于专家微调和路由引导",
+  "gap": "前人误将高激活的视觉专属专家视为必要组件，忽略了这些专家在实际任务中可能无依赖，且依赖集中在文本模态位置的双模态专家上",
   "kind": "分析研究",
-  "hook": "病变揭示视觉语言模型中依赖于特定专家的区域",
+  "hook": "视觉专家激活≠实际依赖",
   "how": [
    {
-    "h": "图像病变",
-    "d": "移除图像位置的所有专家，导致性能下降3点"
+    "h": "切除专家",
+    "d": "在Qwen3-VL、Kimi-VL和Gemma-4中，移除所有视觉专属专家，观察模型性能变化"
    },
    {
-    "h": "文本病变",
-    "d": "移除文本位置的所有专家，导致性能下降45点"
+    "h": "位置限定切除",
+    "d": "分别在图像位置和文本位置上仅切除专家，分析模型在不同模态输入下的性能损失"
    },
    {
-    "h": "双重病变",
-    "d": "移除双用专家（图像和文本都使用的专家），导致性能下降26点"
+    "h": "负载平衡机制分析",
+    "d": "研究专家被激活的分布与负载平衡策略的关系，发现平衡机制诱导了视觉专属专家的生成"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3-VL-30B-A3B",
-    "d": "图像位置的专家移除导致性能下降3点，文本位置的专家移除导致性能下降45点"
+    "h": "Qwen3-VL",
+    "d": "移除所有视觉专属专家，性能损失小于1个百分点；在图像位置切除导致3点损失，文本位置切除导致45点损失，说明依赖集中在文本模态"
+   },
+   {
+    "h": "Kimi-VL",
+    "d": "图像位置切除损失2点，文本位置切除损失更高，表明模型在文本任务中依赖双模态专家"
+   },
+   {
+    "h": "Gemma-4",
+    "d": "图像位置切除损失26点，说明其对图像位置专家有较强依赖，且依赖程度显著高于其他模型"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A cortical region that lights up during a task is not always a region the task depends on. Whether the same holds for the experts of a multimodal large language model is the question of this paper. The models we study run on mixture-of-experts (MoE) decoders, in which a router scores each token against a pool of expert feed-forward networks, sends it to the few with the highest scores, and sums their outputs. Because the router chooses for every token at every layer, which experts image tokens and text tokens visit is observable in the forward pass. Hundreds of experts turn out to be visited almost only by image tokens, and recent work reads them off the routing statistics as vision experts that guide expert fine-tuning and routing."

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "工具调用代理",
-  "core": "轻量级验证器架构，用于在主LLM调用前检查计划，从而降低验证成本",
-  "gain": "4B规划器与GPT-4o+o3-mini审查器相比，相关性为91.2 vs 91.8，且高于GPT-4o单独的90.9",
+  "task": "工具调用规划",
+  "core": "JEV架构在规划阶段生成带数据引用和返回类型的中间表示，并通过轻量级概率验证器筛选计划，仅在发现问题时调用大型编辑器和裁判模型",
+  "gain": "4B规划器在相关性上达到91.2，优于GPT-4o+o3-mini（91.8），使用9.5倍更少的审查调用",
   "kind": "新方法"
  },
  "about": {
@@ -69,43 +69,43 @@
  },
  "aid": "2612.17231",
  "story": {
-  "task": "工具调用代理",
-  "what": "轻量级验证器架构，用于在主LLM调用前检查计划，从而降低验证成本",
-  "claim": "作者认为轻量验证器可以确保计划的确定性，同时显著减少验证调用",
-  "prior": "现有工作依赖于大型审查模型，或使用图结构和搜索方法来结构化问题",
-  "gap": "现有方法成本高昂且不可预测，因为审查模型可能会误判",
+  "task": "工具调用规划",
+  "what": "JEV架构在规划阶段生成带数据引用和返回类型的中间表示，并通过轻量级概率验证器筛选计划，仅在发现问题时调用大型编辑器和裁判模型",
+  "claim": "作者认为真正的瓶颈在于规划的验证成本与不确定性，而非规划本身，应通过轻量、概率化验证机制替代重模型审查",
+  "prior": "前人通过大型审查模型（如o3-mini）检查每个计划提案，或使用图结构和搜索方法进行问题建模",
+  "gap": "现有方法成本高，每次调用都运行重模型，且存在幻觉风险导致计划被错误批准或破坏，无法提前预测结果",
   "kind": "新方法",
-  "hook": "轻量验证器使小型规划器能与大型审查器竞争，且具有更低的成本",
+  "hook": "轻量验证胜过重模型审查",
   "how": [
    {
-    "h": "IR生成",
-    "d": "生成包含明确数据引用、返回类型和安全/危险标签的类型化中间表示"
+    "h": "生成类型化中间表示",
+    "d": "Qwen3-4B规划器输出包含明确数据引用、返回类型和安全/危险标签的类型化中间表示（IR），使计划具备可验证结构"
    },
    {
-    "h": "验证",
-    "d": "使用固定阈值的决策验证器来筛选计划并在执行后每步后进行验证"
+    "h": "轻量级概率验证",
+    "d": "JEV作为决策仅验证器，输出标签概率并以固定阈值判断计划是否安全，仅在验证失败时触发后续处理"
    },
    {
-    "h": "编辑和裁判",
-    "d": "仅在验证器标记问题或编辑器需要时运行大型编辑器和裁判"
+    "h": "选择性调用大型模型",
+    "d": "当JEV标记问题时，才调用27B编辑器和裁判模型，避免在正常情况下运行大型模型"
    }
   ],
   "proof": [
    {
     "h": "BFCL Non-Live",
-    "d": "4B规划器与GPT-4o+o3-mini审查器相比，相关性为91.2 vs 91.8，且高于GPT-4o单独的90.9，使用9.5倍更少的审查调用"
-   },
-   {
-    "h": "BFCL Non-Live",
-    "d": "LoRA微调后相关性为94.9，类型化IR比图计划更少被审查器误判（帮助：伤害比9.1:1 vs 3.7:1）"
+    "d": "4B规划器在相关性上达到91.2，优于GPT-4o+o3-mini（91.8），使用9.5倍更少的审查调用，危害率降至0.6%（前为11.7%）"
    },
    {
     "h": "TaskBench",
-    "d": "在TaskBench上，类型化计划与大型审查器匹配，且具有更高的帮助：伤害比"
+    "d": "在TaskBench上表现与GPT-4o+大型审查系统相当，验证了轻量验证在多任务场景下的有效性"
+   },
+   {
+    "h": "UltraTool",
+    "d": "在UltraTool上达到52.0，优于42.8，且规划器检索3个示例，而基线仅检索1个，说明类型化IR增强了计划的可解释性与鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Tool-calling agents are language models that plan and issue calls to external tools and APIs, and agentic systems built on them are increasingly how LLMs do real work: booking, searching, editing records and running workflows. They are needed because a model alone cannot reach live data or change the world, and because tool calls have side effects, a wrong plan costs more than a wrong sentence. The idea grew in steps. Chain-of-thought prompting showed that models reason better when they write out intermediate steps, ReAct interleaved that reasoning with actions and observations, and LLMCompiler turned the steps into a dependency-aware plan that can run in parallel."

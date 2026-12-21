@@ -3,68 +3,119 @@
  "t": "Performance- and Memory-Aware GPU Acceleration of HEALPix Spherical Convolution",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "GPU spherical",
-  "core": "基于HEALPix图的球面卷积在GPU上加速，通过分析算术强度模型识别三种计算模式，提出两种融合后端并在不同场景下实现性能提升",
-  "gain": "在HEALPix-1024数据集上，融合后端比密集实现快14.4倍，说明融合策略显著提升效率",
+  "core": "两种融合后端，将邻域查找、加权、乘法和输出写入融合为单个内核，避免中间张量存储，同时在不同计算阶段匹配最优实现",
+  "gain": "在1152MiB内存上限下，获得1.95倍加速，且峰值内存无额外增长；在1536MiB上限下，达到2.5倍加速",
   "kind": "新方法"
  },
  "about": {
   "en": "We study the acceleration of GPU spherical convolution on HEALPix graphs."
  },
- "abs_zh": "全景信号出现在多种应用场景中，包括沉浸式成像、机器人技术和宇宙学数据处理，在高分辨率下于内存受限的GPU上处理时成本较高。我们研究了在HEALPix图上GPU球面卷积的加速方法。我们推导出一个解析的算术强度模型，并利用该模型识别出三种不同的计算模式。我们提出了两种融合后端，并将其与第三种稠密矩阵实现进行评估。在各自的目标模式下，融合内核分别实现了相对于稠密后端高达14.4×和14.7×的速度提升。我们提出了一种闭式后端选择逻辑，用于在给定输入配置下估计最优实现方案，并校准了一个动态调度器，使其在97.42%的情况下运行时间不超过最快后端的10%。我们为调度器配备了一种内存感知的选择规则，若所选后端的估计临时内存分配超过上限，则拒绝该后端。我们在端到端的全景图像去噪场景中展示了内存感知选择器，以控制速度与内存之间的权衡：在1152 MiB的内存上限下，实现了1.95×的速度提升且无需额外的峰值内存；在1536 MiB的上限下，实现了约1.5 GiB更高峰值内存下的2.5×速度提升。",
- "contrib": [],
+ "abs_zh": "全景信号出现在多种应用场景中，包括沉浸式成像、机器人技术和宇宙学数据处理，在内存受限的GPU上以高分辨率处理时成本较高。我们研究了在HEALPix图上GPU球面卷积的加速方法。我们推导出一个解析的算术强度模型，并利用该模型识别出三种不同的计算模式。我们提出了两种融合后端，并将其与第三种稠密矩阵实现进行评估。融合内核在各自的目标模式下分别实现了相对于稠密后端高达14.4×和14.7×的速度提升。我们提出了一种闭式后端选择逻辑，用于在给定输入配置下估计最优实现，并校准了一个动态调度器，使其在97.42%的情况下保持在最快后端的10%以内。我们为调度器配备了一种内存感知的选择规则，如果所选后端的估计临时内存分配超过上限，则拒绝该后端。我们在端到端的全景图像去噪场景中展示了内存感知选择器，作为控制速度与内存权衡的手段：在1152 MiB的内存上限下，实现了1.95×的速度提升且无需额外的峰值内存；而在1536 MiB的上限下，实现了2.5×的速度提升，峰值内存约高出1.5 GiB。",
+ "contrib": [
+  {
+   "en": "We introduce an adaptive OSLO dispatcher which combines the analytical characterization with empirical calibration to select a suitable backend under the given input configuration.",
+   "zh": "我们提出一种自适应的OSLO调度器，它结合了分析表征与经验校准，以在给定输入配置下选择合适的后端。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "GPU spherical",
-  "what": "基于HEALPix图的球面卷积在GPU上加速，通过分析算术强度模型识别三种计算模式，提出两种融合后端并在不同场景下实现性能提升",
-  "claim": "",
-  "prior": "前人通常采用密集矩阵实现球面卷积，未考虑计算与内存的权衡",
-  "gap": "密集矩阵实现导致高内存开销和低效率，缺乏对不同输入规模下性能与内存的联合优化",
-  "kind": "新方法",
-  "hook": "算术强度决定最优后端",
-  "how": [
+  "title": "Proposed GPU Backend Design",
+  "paras": [
    {
-    "h": "建模算术强度",
-    "d": "推导球面卷积的算术强度模型，识别出三种不同计算模式：稀疏、中等、密集"
+    "en": "We first implement a direct fused element-parallel kernel as a simple baseline. The kernel assigns one thread to one output element Y_v,o. Each thread evaluates the self contribution and all K ordered-neighbor contributions, performing the full weighted reduction over F_in locally. Thus, the kernel follows the OSLO definition directly (eq. 5) while fusing neighbor lookup, neighbor weighting, multiplication by the slot-specific filter coefficients, input-channel reduction, and output writeback into a single kernel launch. This avoids materializing intermediate gathered or weighted tensors, but it also does not benefit from highly tuned library GEMM routines. We therefore use it as a diagnostic fused baseline rather than as the expected fastest implementation.",
+    "zh": "我们首先实现一个直接的融合元素并行内核作为简单的基线。该内核为每个输出元素 Y_v,o 分配一个线程。每个线程计算自身的贡献以及所有 K 个有序邻域元素的贡献，并在本地执行对 F_in 的完整加权归约。因此，该内核直接遵循 OSLO 的定义（式 5），将邻域查找、邻域加权、乘以槽特定的滤波系数、输入通道归约以及输出写回融合到单个内核启动中。这避免了中间聚合或加权张量的显式生成，但同时也无法受益于高度优化的库 GEMM 程序。因此，我们将其用作诊断用的融合基线，而非预期最快的实现方式。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "IV-A Baseline Implementation: Element-parallel kernel",
+    "zh": "IV-A 基线实现：元素并行核"
    },
    {
-    "h": "设计融合后端",
-    "d": "为每种计算模式设计融合核，将卷积与内存访问融合，减少冗余计算和数据搬移"
+    "en": "IV-B Output-expansion regime: Halo kernel",
+    "zh": "IV-B 输出扩展阶段：边缘核"
+   },
+   {
+    "en": "IV-C Input-reduction regime: Cooperative kernel",
+    "zh": "IV-C 输入缩减阶段：协作核"
+   },
+   {
+    "en": "IV-D Large channel regime: GEMM implementation",
+    "zh": "IV-D 大通道阶段：GEMM 实现"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "As shown in section VI, no single implementation is optimal across all graph resolutions and input and output channel counts. Moreover, profiling showed that each backend implementation is optimal in the computational regime it targets, by addressing different bottlenecks and optimization opportunities. The analytical arithmetic intensity model can inform the backend dispatch logic, after following empirical calibration on the target device.",
+   "zh": "如第六节所示，没有单一实现能在所有图分辨率及输入输出通道数配置下均达到最优。此外，性能分析表明，每个后端实现都在其目标计算范围内最优，通过解决不同的性能瓶颈和优化机会。经过在目标设备上进行经验校准后，分析性算术强度模型可指导后端调度逻辑。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "As shown in section VI, no single implementation is optimal across all graph resolutions and input and output channel counts. Moreover, profiling showed that each backend implementation is optimal in the computational regime it targets, by addressing different bottlenecks and optimization opportunities. The analytical arithmetic intensity model can inform the backend dispatch logic, after following empirical calibration on the target device.",
+   "zh": "如第六节所示，没有单一实现能在所有图分辨率及输入输出通道数配置下均达到最优。此外，性能分析表明，每个后端实现都在其目标计算范围内最优，通过解决不同的瓶颈和优化机会。经过在目标设备上的实证校准后，分析性算术强度模型可指导后端调度逻辑。"
+  }
+ ],
+ "story": {
+  "task": "GPU spherical",
+  "what": "两种融合后端，将邻域查找、加权、乘法和输出写入融合为单个内核，避免中间张量存储，同时在不同计算阶段匹配最优实现",
+  "claim": "作者认为内存消耗的瓶颈源于密集矩阵运算的资源错配，真正关键在于根据输入规模动态选择计算范式",
+  "prior": "前人使用密集矩阵运算（GEMM）实现球面卷积，直接调用标准库，导致临时内存占用巨大，难以在内存受限设备上运行",
+  "gap": "密集矩阵实现内存消耗过高，尤其在输入通道减少时临时内存可达24MiB，而输出仅0.375MiB，造成严重资源浪费；缺乏针对不同计算阶段的定制化优化",
+  "kind": "新方法",
+  "hook": "内存与速度可调，动态选最优",
+  "how": [
+   {
+    "h": "分析模型",
+    "d": "建立算术强度分析模型，识别出三种计算区域：输出扩展区、输入缩减区和大通道区，每个区域对应不同的性能瓶颈"
+   },
+   {
+    "h": "设计融合内核",
+    "d": "实现直接融合内核，每个线程处理一个输出元素，本地完成邻域查找、加权、输入通道归约和输出写入，避免中间张量存储"
    },
    {
     "h": "构建选择逻辑",
-    "d": "提出闭式后端选择逻辑，根据输入配置估计最优实现，结合动态调度器在运行时选择最高效方案"
+    "d": "设计闭环选择逻辑，结合分析模型与实测数据，在给定输入下估计最优后端，并通过动态调度器在97.42%情况下保持在最快实现10%以内"
    },
    {
     "h": "加入内存约束",
-    "d": "引入内存感知选择规则，若估计临时内存超过阈值则拒绝该后端，确保运行在安全内存范围内"
+    "d": "引入内存感知选择规则，若估计临时内存超过设定上限则拒绝该后端，实现速度与内存的显式权衡"
    }
   ],
   "proof": [
    {
-    "h": "HEALPix-1024",
-    "d": "在HEALPix-1024数据集上，融合后端比密集实现快14.4倍，说明融合策略显著提升效率"
+    "h": "VR图像去噪场景",
+    "d": "在1152MiB内存上限下，获得1.95倍加速，且峰值内存无额外增长；在1536MiB上限下，达到2.5倍加速，峰值内存提升约1.5GiB"
    },
    {
-    "h": "Omnidirectional denoising",
-    "d": "在端到端去噪场景中，内存上限1152 MiB时获得1.95倍加速，且峰值内存不变，验证了内存安全与性能提升的平衡"
+    "h": "几何平均加速",
+    "d": "Halo内核在目标区域实现4.78倍加速，Coop-4实现5.76倍加速，说明专用内核在对应场景下显著提升效率"
    },
    {
-    "h": "Omnidirectional denoising",
-    "d": "当内存上限提升至1536 MiB时，实现2.5倍加速，峰值内存增加约1.5 GiB，体现性能与内存的可调权衡"
+    "h": "总内存占用",
+    "d": "所有配置下，专用内核相比GEMM平均降低5.00倍内存，非GEMM区域更达7.49倍，体现内存优化的广泛有效性"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "In recent years, multimedia technology advancements and the focus on providing immersive visual experience have lead to increasing development of Virtual Reality (VR)/Augmented Reality (AR) applications. Specifically, 360circ images and videos, also characterized as panoramic, spherical or omnidirectional multimedia, have been prominent due to their gradual adoption by major content platforms such as YouTube or Meta. Besides, spherical signals arise in environment maps, cosmology, geophysical data, and other applications where the signal is naturally defined on the sphere rather than on a planar image grid, shifting the research directions towards omnidirectional vision. So, the need for effective and efficient processing tools naturally becomes crucial and relevant.",
+   "Existing OSLO formulations focus primarily on the operator definition and applications rather than assessing its execution under performance and memory constraints. Straightforward implementations based on dense matrix routines will be shown to exhibit large memory allocation sizes (section VI-D), which poses infeasibility concerns under executions on memory-constrained environments. Consequently, the need for optimization of the operator both in terms of runtime as well as memory consumption is relevant."
+  ],
+  "exp": [
+   "These are consistent with the qualitative regimes predicted in section III-C: Halo for the output-expansion regime, Coop-4 for the input-reduction regime, and GEMM for the large channel regime.",
+   "In the rest of the channel parameter space, the Halo and Coop-4 oracles achieve significant speedup over GEMM, which illustrates that the specialized kernels provide substantial practical benefit in the regimes observed in section VI-B, and not mere boundary effects.",
+   "Halo gives a geometric mean speedup of 4.78×in its oracle region, while Coop-4 achieves 5.76×in its own oracle region.",
+   "The effect is most visible in the input-reduction case, where the output is only 0.375 MiB but GEMM allocates 24.0 MiB of temporary memory.",
+   "Across all configurations, the oracle reduces total forward allocation by 5.00×geometric mean relative to GEMM.",
+   "On the non-GEMM oracle subset, the reduction increases to 7.49×."
+  ]
+ },
+ "aid": "2612.31001"
 }

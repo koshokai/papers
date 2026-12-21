@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "CT interpretation",
-  "core": "新的3D视觉语言模型ReViCT，用于CT扫描的解释",
-  "gain": "在LIDC上，ReViCT的AUROC从0.687提高到0.948，显著优于全局扫描的0.687",
+  "task": "CT异常检测",
+  "core": "ReViCT在推理过程中先粗略编码整个CT体积以获取全局上下文，再根据问题选择特定区域返回原扫描进行细粒度3D采样，仅在需要时获取局部高分辨率细节",
+  "gain": "在LIDC数据集上，ReViCT将AUROC从0.687提升至0.948，优于全局编码和NV-FT的0.808",
   "kind": "新方法"
  },
  "about": {
@@ -74,43 +74,43 @@
  },
  "aid": "2612.06672",
  "story": {
-  "task": "CT interpretation",
-  "what": "新的3D视觉语言模型ReViCT，用于CT扫描的解释",
-  "claim": "作者认为，通过适应性3D检查，可以在有限的视觉令牌数量内提供所需的详细信息",
-  "prior": "现有CT视觉语言模型要么固定整个CT扫描的视觉输入，要么在推理时选择性地检查部分区域",
-  "gap": "现有模型要么无法提供所需的小异常细节，要么在推理时无法返回扫描以进行详细检查",
+  "task": "CT异常检测",
+  "what": "ReViCT在推理过程中先粗略编码整个CT体积以获取全局上下文，再根据问题选择特定区域返回原扫描进行细粒度3D采样，仅在需要时获取局部高分辨率细节",
+  "claim": "作者认为，CT解读中真正关键的不是整体体积的精细采样，而是通过选择性区域重检来获取必要细节，这种动态聚焦比全局均匀采样更有效",
+  "prior": "现有CT VLMs要么使用2D切片输入，如UniReason-Med通过裁剪重编码获取细节；要么采用全体积编码，如NV-Reason-CT，但均对整个体积进行固定采样，无法动态调整细节密度",
+  "gap": "前人方法要么因固定采样导致小异常被遗漏，要么因全局精细采样造成token成本过高，未能实现根据问题需求动态获取局部细节",
   "kind": "新方法",
-  "hook": "通过局部检查，CT解释可以更有效地使用有限的视觉令牌",
+  "hook": "细粒度局部检查胜过全局精细采样",
   "how": [
    {
-    "h": "粗略扫描",
-    "d": "首先粗略扫描整个CT扫描，以获得整体上下文"
+    "h": "全局粗编码",
+    "d": "首先将整个CT体积以低分辨率进行3D编码，构建全局空间网格，保留解剖结构上下文，为后续推理提供初始理解基础"
    },
    {
-    "h": "返回扫描",
-    "d": "在推理过程中返回扫描，以便在需要时详细检查选定区域"
+    "h": "问题驱动选择",
+    "d": "根据问题内容和已有观察，模型自动选择一个或多个可疑区域作为重点检查目标，形成局部关注区域"
    },
    {
-    "h": "局部采样",
-    "d": "在推理过程中返回扫描，对选定区域进行局部采样以获取详细信息"
+    "h": "局部细采样",
+    "d": "返回原始CT体积，在选定区域以更高空间分辨率（如1mm）进行局部3D采样，获取该区域的精细结构信息，仅在必要处增加细节"
    }
   ],
   "proof": [
    {
     "h": "LIDC",
-    "d": "在LIDC上，ReViCT的AUROC从0.687提高到0.948，显著优于全局扫描的0.687"
+    "d": "在LIDC数据集上，ReViCT将AUROC从0.687提升至0.948，优于全局编码和NV-FT的0.808，尤其在小于6mm的微小结节上提升显著，达到0.946"
    },
    {
     "h": "ReX",
-    "d": "在ReX上，ReViCT的AUROC从0.720提高到0.872，显著优于全局扫描的0.720"
+    "d": "在ReX数据集上，ReViCT将AUROC从0.720提升至0.872，优于NV-FT的0.802，表明局部细采样对复杂问题的判断能力更强"
    },
    {
-    "h": "小结节",
-    "d": "对于小于6mm的小结节，ReViCT的AUROC从0.795提高到0.946，显著优于NV-FT的0.795"
+    "h": "小结节分析",
+    "d": "在小于6mm结节检测中，将采样间距从4mm优化到1mm，AUROC提升0.17，说明局部高分辨率采样对微小异常的识别至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Computed tomography (CT) is central to diagnostic imaging, representing anatomy in three dimensions. A CT scan typically contains hundreds of axial slices, yet clinically significant abnormalities may occupy only a small fraction of the volume. Interpreting CT therefore requires both the context of the entire volume and the fine detail of small abnormalities. Beyond task-specific models for lesion detection, anatomical segmentation, and lung cancer risk prediction, vision-language models (VLMs) support more flexible, language-based CT interpretation. They encode the CT as visual tokens that a language model uses to answer questions. A central problem for CT VLMs is how to provide the detail that a question needs within a limited number of visual tokens.",

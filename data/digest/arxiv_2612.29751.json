@@ -3,64 +3,99 @@
  "t": "Turn or Move? Vision-Language Models Cannot Tell When the Camera Does Both",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
-  "task": "相机动作区分",
-  "core": "CameraShortcut数据集通过真实姿态标注，构建了相机旋转与平移冲突的配对样本，揭示了VLMs在动作解耦上的系统性偏差",
-  "gain": "四强VLMs在运动不一致对上准确率下降至少17.8点，且在旋转主导的配对中预测方向与真实旋转一致",
+  "task": "相机运动判断",
+  "core": "论文揭示了视觉语言模型在判断相机运动时依赖净图像位移的捷径，通过构造运动一致与不一致的配对数据进行验证",
+  "gain": "在运动匹配配对中，当转向与平移方向冲突时，所有四个VLMs得分下降至少17.8点，且在纯转向情况下位置判断低于偶然水平",
   "kind": "分析研究"
  },
  "about": {
   "en": "Vision-language models (VLMs) are trained and scored on how the camera moved between two views."
  },
- "abs_zh": "视觉-语言模型（VLMs）是在相机在两个视图之间移动的方式上进行训练和评分的。相机旋转和侧向平移都会导致图像变化。强大的VLMs的回答仿佛只是读取了图像侧移的那部分。基准准确率掩盖了这种捷径，因为当两种运动朝同一方向时，净位移始终是正确的。我们建模了这种捷径，推导出可检验的预测，并在CameraShortcut上进行了测试，该数据集基于ScanNet和ARKitScenes的真值姿态进行标注。数据集包含运动匹配的配对以及仅改变旋转的渲染或扭曲视图。在运动匹配的配对中，四个强大的VLMs在旋转与平移方向不一致时，准确率至少下降17.8点。当旋转与平移方向相反时，其位置回答低于偶然水平，且四个模型在大多数此类配对中对两个问题都给出相同的方向。GPT-6.1 Sol在真实冲突配对中部分分离了两种运动。姿态网络VGGT几乎对所有渲染配对给出了正确回答。仅在姿态标注配对上进行答案仅微调，使Qwen3.5-9B的差距从33.0点降至6.7点，且在MindCube的四项移动选择题上未提升准确率。在MindCube和GRPO上从基础模型进行微调，经过48次更新后，仍保留了该捷径。基于策略的自蒸馏训练模型使其朝着在视图中包含答案时的自身预测方向发展。我们还发现教师跟随现象：当错误的学生在某个token首次命名方向时，教师（即在视图中包含答案的同一模型）在大多数前缀中仍偏好该方向，因为书写前缀的影响力超过了特权。相比之下，教师自身的持续回答大多得以恢复。相机基准测试应报告运动匹配配对中运动方向一致与不一致之间的差距、旋转主导位置准确率以及仅改变旋转时的影响。",
+ "abs_zh": "视觉-语言模型（VLMs）是在相机在两个视图之间移动的方式上进行训练和评分的。相机旋转和侧向平移都会导致图像变化。强大的VLMs的回答仿佛只是读取了图像侧移的那部分。基准准确率掩盖了这种捷径，因为当两种运动朝同一方向时，净位移始终是正确的。我们建模了这种捷径，推导出可验证的预测，并在CamShortcut上进行了测试，该数据集基于ScanNet和ARKitScenes的真值姿态进行标注。数据集包含运动匹配的配对以及仅改变旋转的渲染或扭曲视图。在运动匹配的配对中，四个强大的VLMs在旋转与平移方向不一致时，准确率至少下降17.8点。当旋转与平移方向相反时，其位置回答低于偶然水平，且四个模型在大多数此类配对中对两个问题都给出相同的方向。GPT-6.1 Sol在真实冲突配对中部分分离了两种运动。姿态网络VGGT几乎对所有渲染配对给出了正确回答。仅在姿态标注配对上进行答案仅微调，使得Qwen3.5-9B的差距从33.0点降至6.7点，且在MindCube的四项移动选择题上未提升准确率。在MindCube和GRPO上从基础模型进行微调，经过48次更新后，捷径依然存在。基于策略的自蒸馏训练模型使其朝着在视图中包含答案时的自身预测方向发展。我们还发现教师跟随现象：当一个错误的学生首次命名方向时，在该token位置，教师模型（同样在视图中包含答案）在大多数前缀中仍偏好该方向，因为书写前缀的影响力超过了特权。相比之下，教师自身的持续回答大多得以恢复。相机基准测试应报告运动匹配配对中运动方向一致与不一致之间的差距、旋转主导位置准确率以及仅改变旋转时的影响。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "A Model of Two-View Camera Reasoning",
+  "paras": [
+   {
+    "en": "A model sees two views of a static scene and answers a turn question (did camera 2 turn left or right of camera 1) or a position question (is camera 2 to the left or right of camera 1, in camera 1’s frame). Camera 2 differs from camera 1 by a turn psi about the vertical axis and a sideways translation t, both counted positive to the right. The turn question asks for the turn side rho=operatornamesignpsi and the position question for the position side z=operatornamesignt. A pair is consistent when rho=z and conflict when rhoneq z, as Fig. 3a illustrates. The typical conflict pair is an orbit. The direction of a static point that both cameras see moves to the left by the angle",
+    "zh": "一个模型看到静态场景的两个视角，并回答转向问题（相机2相对于相机1是向左还是向右转动了）或位置问题（在相机1的坐标系中，相机2是在左侧还是右侧）。相机2与相机1相比，绕垂直轴转动角度psi，并发生向右为正的侧向平移t。转向问题询问转向方向rho=sign(ψ)，位置问题询问位置方向z=sign(t)。当rho=z时，该组合是一致的，当rho≠z时，该组合是冲突的，如图3a所示。典型的冲突组合是轨道。两个相机都观测到的静止点的运动方向，会以角度向左偏移。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "What two views reveal",
+    "zh": "两个视角揭示"
+   },
+   {
+    "en": "Predictions",
+    "zh": "预测"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Strong VLMs answer camera questions as if they read only the net image shift, a shortcut that benchmark accuracy hides and CamShortcut exposes. All four VLMs lose at least 17.8 points when turn and translation conflict on motion-matched pairs, and the dominant motion wins both questions. A rendered turn against the translation drives every VLM below chance on position, and all four give both questions the same side on most such pairs.",
+   "zh": "强视觉-语言模型（VLMs）在回答相机问题时，仿佛仅读取了网络图像位移，这是一种被基准准确率掩盖而被CamShortcut揭示的捷径。所有四个VLMs在运动匹配配对中出现转向与平移冲突时，至少损失17.8分，且主导运动在两个问题上均获胜。一个渲染的转向与平移相抗衡，使每个VLM在位置问题上均低于随机水平，且所有四个模型在大多数此类配对中对两个问题给出相同的结果。"
+  },
+  {
+   "en": "Answer-only training moves this shortcut without removing it.",
+   "zh": "仅答案训练使这一捷径得以移动而并未将其移除。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "MindCube labels raise that score while the rendered failure stays, and GRPO and on-policy self-distillation keep the shortcut.",
+   "zh": "MindCube标签提升了该分数，而渲染失败仍然存在，且GRPO和基于策略的自蒸馏保持了捷径。"
+  }
+ ],
  "story": {
-  "task": "相机动作区分",
-  "what": "CameraShortcut数据集通过真实姿态标注，构建了相机旋转与平移冲突的配对样本，揭示了VLMs在动作解耦上的系统性偏差",
-  "claim": "作者认为VLMs实际依赖图像整体位移而非真实动作类型，将相机旋转与平移混淆为同一运动信号",
-  "prior": "前人通过图像位移判断相机运动，如使用VLMs在ScanNet等数据集上判断视角变化，仅关注净位移方向",
-  "gap": "前人方法因净位移在旋转和平移中一致而误判，未识别出当旋转与平移方向冲突时模型的系统性错误，导致对真实动作的感知缺失",
+  "task": "相机运动判断",
+  "what": "论文揭示了视觉语言模型在判断相机运动时依赖净图像位移的捷径，通过构造运动一致与不一致的配对数据进行验证",
+  "claim": "作者认为视觉语言模型真正理解相机转向与平移的区别是被几何结构所掩盖的，它们实际只读取了位移的总和而非独立解析两个运动分量",
+  "prior": "前人将相机运动问题建模为净图像位移，用VLMs判断图像变化方向，未区分转向与平移的独立贡献",
+  "gap": "前人评估中净位移正确率掩盖了模型对转向和平移的混淆，未暴露模型在运动冲突时的判断偏差，本文通过构造运动矛盾配对揭示了这一捷径",
   "kind": "分析研究",
-  "hook": "VLMs看的是净位移，不是动作本身",
+  "hook": "模型看的是总位移，不是真实运动",
   "how": [
    {
-    "h": "构建冲突配对",
-    "d": "基于ScanNet和ARKitScenes的真实姿态，生成运动一致与运动不一致的图像对，其中旋转与平移方向冲突，形成CameraShortcut数据集"
+    "h": "构造冲突配对",
+    "d": "生成运动匹配但转向与平移方向相反的配对，例如转向左而平移右，使净位移方向一致，但实际运动不同"
    },
    {
-    "h": "渲染旋转变化",
-    "d": "在保持平移不变的前提下，仅改变旋转角度，生成仅旋转变化的视图，用于测试模型对纯旋转的识别能力"
+    "h": "渲染转向变化",
+    "d": "在保持平移不变的情况下，仅改变转向角度，生成仅转向变化的视图对，测试模型对纯转向的识别能力"
    },
    {
-    "h": "模型预测分析",
-    "d": "在运动匹配对中，对比模型在旋转与平移方向一致和不一致时的预测结果，观察其对动作类型的区分能力"
+    "h": "分析答案一致性",
+    "d": "观察模型在转向与平移冲突时对两个问题（转向和位置）的回答是否一致，判断其是否混淆两个运动分量"
    }
   ],
   "proof": [
    {
     "h": "CameraShortcut",
-    "d": "四强VLMs在运动不一致对上准确率下降至少17.8点，且在旋转主导的配对中预测方向与真实旋转一致，说明其依赖净位移而非动作类型"
+    "d": "在运动匹配配对中，当转向与平移方向冲突时，所有四个VLMs得分下降至少17.8点，且在纯转向情况下位置判断低于偶然水平"
    },
    {
-    "h": "GPT-6.1 Sol",
-    "d": "在真实冲突对中部分分离旋转与平移，表明其具备一定动作解耦能力，但效果有限"
+    "h": "ARKitScenes",
+    "d": "在真实场景中，当转向与平移方向相反时，模型对两个问题的回答趋于一致，表明其未区分转向与平移"
    },
    {
-    "h": "VGGT",
-    "d": "姿态网络VGGT在所有渲染旋转对中给出正确答案，说明其能感知纯旋转变化，而VLMs无法做到"
+    "h": "ScanNet",
+    "d": "在真实姿态标注数据上，模型在转向与平移冲突时仍给出相同答案，说明其依赖净位移而非独立运动解析"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Strong vision-language models (VLMs) answer questions about camera motion between two views as if they read only one net image shift, a shortcut that benchmark accuracy hides. We show this for four VLMs, on left or right questions about a camera turn and a sideways translation, in two indoor datasets, where the ARKitScenes check covers three of the four VLMs. Such models are now trained and evaluated on how the camera moved. A camera turn slides the whole image, and a camera translation slides near content more than far content. Both add up to one net image shift. When the camera turns toward the side it moves to, both motions slide the image the same way, so the side of the net shift answers both “which way the camera turned” and “which side it moved to”. Separating the two causes of the shift is a classical problem of structure from motion, and a model can skip this step. Neural networks often succeed through such a shortcut. Here the shortcut is the sum of the two correct features. Unlike shortcuts found in data, it follows from geometry: the camera poses and scene depth give the net shift for a given weighting of the content and tell on which pairs it fails, and the turn can be changed alone to test it. Fig. 1 previews the three findings: a rendered turn against the translation defeats the VLMs (a), the motion with the larger share of the shift wins both questions (b), and a teacher that sees the answer still follows a wrong student (c).",
+   "Answer labels move the shortcut but do not remove it. We fine-tune Qwen3.5-9B on answers alone (supervised fine-tuning, SFT) with three kinds of labels (Sec. 6)."
+  ],
+  "exp": []
+ },
+ "aid": "2612.29751"
 }

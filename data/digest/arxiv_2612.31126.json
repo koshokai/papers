@@ -3,56 +3,79 @@
  "t": "A VLM and SAM 3 Pipeline for the VistaQA Zero-Shot Grounding Challenge",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
-  "task": "零样本定位接地",
-  "core": "该系统使用Gemini 4 Argon进行推理，识别问题前提、答案和证据区域，再通过SAM 3将区域转为实例掩码，前提失败则返回空掩码集",
-  "gain": "在1,157个样本上达到GROVE 80.61，优于最强基线45.53，且在所有三个楼层均领先",
+  "task": "零样本视觉定位",
+  "core": "系统通过单次推理调用Gemini 4 Argon判断问题前提、生成答案并框出证据区域，再由SAM 3将框转化为实例掩码，错误前提返回空掩码集",
+  "gain": "GROVE得分从45.53提升至80.61，掩码得分从41.98升至81.54，说明证据定位显著改善",
   "kind": "新方法"
  },
  "about": {
   "en": "VistaQA asks a vision-language system to answer a free-form question and to segment the pixels that support the answer."
  },
- "abs_zh": "VistaQA 要求一个视觉-语言系统回答自由形式的问题，并对支持该答案的像素进行分割。其 GROVE 指标取每个样本的答案正确性与掩码质量的几何平均值，因此两者无法相互补偿。我们描述了在 VLM4RWD 工作坊的 VistaQA 零样本定位挑战中提交的系统。单次推理调用 Gemini 4 Argon 检查问题的前提、答案，并对答案所引用的证据进行框选。SAM 3 将这些框转换为实例掩码，若前提验证失败则返回空掩码集。在 1,157 个 VistaQA 样本上，该系统在 epsilon = 0.1 时达到 80.61 的 GROVE 得分，优于最强已发表基线的 45.53，且在基准所使用的三个层级上均取得领先。",
+ "abs_zh": "VistaQA 要求一个视觉-语言系统回答自由形式的问题，并对支持该答案的像素进行分割。其 GROVE 指标取每个样本的答案正确性与掩码质量的几何平均值，因此两者无法相互补偿 [Nasr Azadani et al., 2026]。我们描述了在 VLM4RWD 工作坊的 VistaQA 零样本定位挑战中提交的系统。对 Gemini 4 Argon 进行一次推理调用，用于验证问题的前提、生成答案，并框出答案所引用的证据区域。SAM 3 [Carion et al., 2026] 将这些框转换为实例掩码，若前提验证失败则返回空掩码集。在 1,157 个 VistaQA 样本上，该系统在 ε=0.1 时达到 80.61 的 GROVE 得分，优于已发表的最强基线 45.53，且在基准所使用的三个层级上均取得领先。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "零样本定位接地",
-  "what": "该系统使用Gemini 4 Argon进行推理，识别问题前提、答案和证据区域，再通过SAM 3将区域转为实例掩码，前提失败则返回空掩码集",
-  "claim": "作者认为问题的正确性与掩码质量应独立评估，不能相互补偿，因此必须在推理阶段明确验证前提并分离证据定位",
-  "prior": "前人通常依赖端到端视觉语言模型直接生成掩码，未对问题前提进行显式验证",
-  "gap": "前人方法将答案生成与证据定位耦合，无法保证前提正确性，导致掩码质量下降；本文通过显式前提验证分离了推理与定位环节",
-  "kind": "新方法",
-  "hook": "前提验证决定掩码是否生成",
-  "how": [
+  "title": "Task and Metric",
+  "paras": [
    {
-    "h": "前提验证",
-    "d": "调用Gemini 4 Argon检查问题前提，判断其是否成立，若失败则返回空掩码集"
+    "en": "VistaQA contains 1,157 expert-curated samples over six task types and six visual domains, from indoor and driving scenes to robotics, science and math. Of these, 314 are hallucination-aware samples whose target is absent or whose question cannot be answered from the image [Nasr Azadani et al., 2026]. For sample i, an LLM judge assigns a binary answer score S_a,i. The mask score S_m,i matches predicted and ground-truth instance masks one to one and sums their IoU over the larger of the two instance counts. It is 1 when both sets are empty and 0 when exactly one is. GROVE averages the floored geometric mean",
+    "zh": "VistaQA 包含 1,157 个专家精心整理的样本，涵盖六种任务类型和六种视觉领域，从室内场景和驾驶场景到机器人、科学和数学。其中，314 个样本是意识幻觉的样本，其目标缺失或问题无法从图像中回答 [Nasr Azadani et al., 2026]。对于样本 i，一个 LLM 判定模型分配一个二值答案得分 S_a,i。掩码得分 S_m,i 一对一匹配预测掩码和真值掩码，并对两个掩码集合中较大的掩码数量求 IoU 之和。当两个集合均为空时得分为 1，当恰好一个集合为空时得分为 0。GROVE 取地板后的几何平均值"
    },
    {
-    "h": "证据定位",
-    "d": "若前提成立，Gemini 4 Argon框出答案所引用的证据区域"
+    "en": "with varepsilonin0.01,0.05,0.1 as in the VistaQA paper.",
+    "zh": "以 ε 在 0.01、0.05、0.1 的范围内，如 VistaQA 论文所述。"
+   },
+   {
+    "en": "Three properties of the metric shape the system. A wrong answer caps a sample at sqrtvarepsilon however good its masks are.",
+    "zh": "三个属性决定了系统的度量形状。一个错误的答案会将样本限制在sqrtε范围内，尽管其掩码质量良好。"
+   }
+  ],
+  "parts": []
+ },
+ "concl": [
+  {
+   "en": "One reasoning call that decides on abstention, answer and evidence boxes, followed by SAM 3 on the boxes, nearly doubles the mask score of the published pipelines on VistaQA. Spatial questions and the robotics domain remain the weakest parts of the system. The same structure suits deployments that need verifiable answers. A general-purpose model decides what the answer refers to, a dedicated segmenter draws it, and a premise check lets the system decline when the target is not there.",
+   "zh": "一个决定回避、答案框和证据框的推理调用，随后在框上应用 SAM 3，几乎将 VistaQA 上已发布流程的掩码得分翻倍。空间类问题和机器人领域仍然是系统中最薄弱的部分。相同的结构适用于需要可验证答案的部署场景。一个通用模型决定答案所指的内容，一个专用分割器绘制该内容，前提检查使系统在目标不存在时拒绝回答。"
+  }
+ ],
+ "limits": [],
+ "story": {
+  "task": "零样本视觉定位",
+  "what": "系统通过单次推理调用Gemini 4 Argon判断问题前提、生成答案并框出证据区域，再由SAM 3将框转化为实例掩码，错误前提返回空掩码集",
+  "claim": "作者认为视觉语言模型的证据定位才是瓶颈，而非答案生成或掩码质量",
+  "prior": "前人使用MLLM + SAM 3管道，答案正确率53–62%，掩码得分仅35–42",
+  "gap": "前人方法在证据定位上表现差，掩码得分低，且未对不存在目标进行有效处理，导致整体GROVE得分受限",
+  "kind": "新方法",
+  "hook": "证据先行，答案后置",
+  "how": [
+   {
+    "h": "前提检查",
+    "d": "Gemini 4 Argon判断问题前提，若目标不存在则返回 abstention，避免错误定位"
    },
    {
     "h": "掩码生成",
-    "d": "使用SAM 3将框出的证据区域转换为高精度的实例掩码"
+    "d": "SAM 3接收框信息，将其转换为高精度的实例掩码，空前提则输出空掩码集"
    }
   ],
   "proof": [
    {
     "h": "VistaQA",
-    "d": "在1,157个样本上达到GROVE 80.61，优于最强基线45.53，且在所有三个楼层均领先"
+    "d": "GROVE得分从45.53提升至80.61，掩码得分从41.98升至81.54，说明证据定位显著改善"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "A vision-language model deployed to answer questions about images should also show where its answer comes from, so that a user can check it. Scoring the answer alone misses a model that answers correctly but points to the wrong pixels, and scoring masks alone misses the reverse. VistaQA scores both at once. Every sample asks for a free-form answer together with instance masks of the visual evidence, and GROVE combines the two per sample [Nasr Azadani et al., 2026]. More than a quarter of the samples ask about something that is not in the image, where the correct output states the absence and returns no mask.",
+   "In the published results, the evidence is the bottleneck. The strongest MLLM + SAM 3 pipelines answer 53–62% of the questions correctly, but their mask scores stay between 35 and 42 (Table 1). Our system is therefore built around the evidence. One reasoning call to Gemini 4 Argon checks the question’s premise, answers, and boxes each instance of the evidence, and SAM 3 turns the boxes into instance masks [Carion et al., 2026]. The premise check turns absent targets into abstentions, and the boxes leave the instance count and the localization to the answering model. The system reaches 80.61 GROVE at varepsilon=0.1."
+  ],
+  "exp": [
+   "Both components improve, and the mask score gains the most, from 41.98 to 81.54."
+  ]
+ },
+ "aid": "2612.31126"
 }

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像扩散模型的LoRA适配器理解",
-  "core": "LoRA Scope将每个LoRA表示为它在CLIP空间中改变的内容，通过诊断提示和生成图像连接三个互补组件",
-  "gain": "在6,635个LoRA和53,817对匹配的弱提示/替换对上，Stage-2提高了平均激活从0.0849到0.1971",
+  "task": "LoRA语义变化探测",
+  "core": "LoRA Scope通过CLIP空间中的差异向量表示每个LoRA的语义变化，利用LLM和VLM构建诊断提示集，测量变化的稳定性与精度，并建立LoRA权重与CLIP嵌入的对齐框架",
+  "gain": "最终提示集覆盖87%的未见使用场景，优于PartiPrompts的43%，且覆盖率在停止轮次后趋于平稳",
   "kind": "分析研究"
  },
  "about": {
@@ -91,39 +91,43 @@
  },
  "aid": "2612.14821",
  "story": {
-  "task": "文本到图像扩散模型的LoRA适配器理解",
-  "what": "LoRA Scope将每个LoRA表示为它在CLIP空间中改变的内容，通过诊断提示和生成图像连接三个互补组件",
-  "claim": "作者认为LoRA适配器的行为可以通过CLIP空间中的差异向量来准确描述",
-  "prior": "前人通常通过生成图像来评估LoRA适配器的行为",
-  "gap": "前人的做法无法准确描述LoRA适配器的行为，尤其是无法捕捉其全部行为",
+  "task": "LoRA语义变化探测",
+  "what": "LoRA Scope通过CLIP空间中的差异向量表示每个LoRA的语义变化，利用LLM和VLM构建诊断提示集，测量变化的稳定性与精度，并建立LoRA权重与CLIP嵌入的对齐框架",
+  "claim": "",
+  "prior": "Stylus通过文本描述检索LoRA，需完整文档；CARLoS依赖生成图像进行行为建模，每项检索需生成图像，效率低且无法覆盖全部行为",
+  "gap": "现有方法要么依赖不完整的文档，要么在检索时生成图像，无法高效、可扩展地捕捉LoRA在真实提示下的行为变化，且缺乏对语义变化的可解释性评估",
   "kind": "分析研究",
-  "hook": "",
+  "hook": "语义变化才是LoRA的真面目",
   "how": [
    {
-    "h": "差分向量构建",
-    "d": "从CLIP空间的差异向量开始，逐步构建诊断提示和生成图像"
+    "h": "构建诊断提示",
+    "d": "采用LLM引导探索与VLM引导优化的两阶段流程，动态生成能激发LoRA特定行为的提示，确保提示复盖多样且有效的语义场景"
    },
    {
-    "h": "诊断提示生成",
-    "d": "使用LLM引导的探索和VLM引导的精炼来构建适配器特定的诊断提示"
+    "h": "计算语义变化",
+    "d": "基于匹配的基模型与LoRA适配生成图像在CLIP空间中的差异向量，量化每个LoRA在不同提示下的语义偏移程度"
    },
    {
-    "h": "质量评分",
-    "d": "通过测量诱导变化的稳定性、精确性和强度来评估适配器的质量，并与人类评分进行验证"
+    "h": "建立权重对齐",
+    "d": "通过学习查询适配器，将LoRA权重表示与提示的CLIP嵌入及生成图像的CLIP嵌入对齐，实现无需扩散生成的检索"
    }
   ],
   "proof": [
    {
-    "h": "LoUPE Score验证",
-    "d": "在6,635个LoRA和53,817对匹配的弱提示/替换对上，Stage-2提高了平均激活从0.0849到0.1971，增加了0.1122（2.32倍）"
+    "h": "6635 LoRAs",
+    "d": "最终提示集覆盖87%的未见使用场景，优于PartiPrompts的43%，且覆盖率在停止轮次后趋于平稳，说明提示集具有良好的泛化能力"
    },
    {
-    "h": "人类评分验证",
-    "d": "LoUPE的结果支持适应性探查，并且最终的提示集在不同运行之间可重复，覆盖了大部分保留的社区使用（附录B.7）"
+    "h": "LoUPE Score",
+    "d": "平均激活值从0.0849提升至0.1971，增幅达0.1122（2.32倍），99.98%的LoRA在所有提示下均呈现正增长，显著优于仅使用弱提示的方案"
+   },
+   {
+    "h": "人类评估",
+    "d": "LoUPE Score与人类对稳定性和精确性的评分高度一致，表明其能有效反映LoRA在实际使用中的可复现性和实用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Low-rank adaptation (LoRA) makes it easy to personalize large generative models without retraining all of their parameters. In text-to-image diffusion, this has created a rapidly growing ecosystem of community LoRAs for characters, artistic styles, objects, and visual concepts. Yet the infrastructure for using this ecosystem has not kept pace. Users seeking a particular visual effect often browse thumbnails, titles, tags, and short creator descriptions, even though these artifacts are incomplete proxies for adapter behavior. The core question remains under-specified: what does this LoRA actually change about generation, and under which prompts does that change reliably appear?",

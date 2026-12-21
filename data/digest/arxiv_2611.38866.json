@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型点指",
-  "core": "新的方法，让视觉语言模型直接输出坐标，而不需要逐个生成坐标",
-  "gain": "读取坐标比逐个生成坐标快2.4到2.8倍，且错误率更低",
-  "kind": "分析研究"
+  "task": "视觉语言模型指针决策",
+  "core": "将坐标数字作为模型输出，直接读取每个轴的数字概率分布，构建整个网格的概率图，无需额外训练或新头结构",
+  "gain": "读取方式比生成点快2.4到2.8倍，准确率提升，且在最自信决策上错误更少",
+  "kind": "新方法"
  },
  "about": {
   "en": "We show that a VLM that writes coordinates as digits is already an accurate pointing decision model."
@@ -78,35 +78,47 @@
  },
  "aid": "2611.38866",
  "story": {
-  "task": "视觉语言模型点指",
-  "what": "新的方法，让视觉语言模型直接输出坐标，而不需要逐个生成坐标",
-  "claim": "作者认为视觉语言模型可以直接作为决策模型来点指",
-  "prior": "传统方法是逐个生成坐标，或者使用多选题的方式进行决策",
-  "gap": "传统方法在生成坐标时需要多次前向传播，且生成的坐标概率只能作为粗略的判断依据",
-  "kind": "分析研究",
-  "hook": "直接输出坐标，无需多次前向传播",
+  "task": "视觉语言模型指针决策",
+  "what": "将坐标数字作为模型输出，直接读取每个轴的数字概率分布，构建整个网格的概率图，无需额外训练或新头结构",
+  "claim": "作者认为，视觉语言模型在生成坐标时，其数字前缀的条件概率本身就足以形成一个完整的指针决策模型，无需额外的解码或多轮交互",
+  "prior": "前人采用生成式方法，逐个生成坐标，或通过多轮提问在粗粒度网格中选择答案，如在10×10网格中选择位置，准确率仅达40.6%",
+  "gap": "现有决策模型在指针任务中要么准确率低，要么需要多轮交互，而模型生成的坐标本身蕴含了完整决策信息，但未被有效利用",
+  "kind": "新方法",
+  "hook": "坐标数字自带决策能力",
   "how": [
    {
-    "h": "生成坐标",
-    "d": "直接输出坐标，而不是逐个生成坐标"
+    "h": "读取数字前缀",
+    "d": "利用模型输出的三位数字坐标（如143），其每一位的条件概率在已知前缀下计算，形成每个轴上所有可能值的概率分布"
    },
    {
-    "h": "读取坐标",
-    "d": "读取坐标概率，选择最高概率的坐标作为最终答案"
+    "h": "构建概率地图",
+    "d": "将每个轴的数字概率乘积转化为整个1000×1000网格上的概率分布，直接得到最优指针位置"
    },
    {
-    "h": "自我检查",
-    "d": "训练模型识别自己的正确性，作为额外的决策依据"
+    "h": "自检机制",
+    "d": "模型自身判断是否能精确指针，以自身概率分布的置信度作为自检标签，用于过滤高置信但错误的决策"
+   },
+   {
+    "h": "训练优化",
+    "d": "将每个坐标框训练为包含正确答案的集合，而非仅中心点，提升定位准确性；同时对每个轴单独提问，实现单次前向传播完成决策"
    }
   ],
   "proof": [
    {
     "h": "Qwen3.5",
-    "d": "读取坐标比逐个生成坐标快2.4到2.8倍，且错误率更低"
+    "d": "读取方式比生成点快2.4到2.8倍，准确率提升，且在最自信决策上错误更少"
+   },
+   {
+    "h": "Rex-Omni-3B",
+    "d": "相比生成点，准确率提升2.9个点，验证了不同坐标格式下方法的普适性"
+   },
+   {
+    "h": "A100基准",
+    "d": "4B模型读取完整地图比生成点快1.7到1.9倍，证明了决策模型在速度和精度上的优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A decision model reads the probability of every possible answer from the model’s forward pass and acts on the most probable one, instead of generating its answer token by token. It can be seen as multiple-choice answering: the probabilities of the option letters are read and the highest is taken, with no decoding and with a probability that says how sure the model is. Because nothing is decoded, the input is processed once and many questions about it are answered in parallel, which makes such models fast and cheap to serve, down to a small vision-language model (VLM) on an edge device. For agents and robots the decision that matters is often where to act: a GUI agent clicks an element, a drone flies toward its target, and a robot grasps at a point.",

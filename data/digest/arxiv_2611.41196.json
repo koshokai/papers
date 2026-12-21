@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "深度伪造检测",
-  "core": "条件感知框架LITE，用于在社交媒体和重新数字化图像上检测深度伪造",
-  "gain": "在B-RRDataset上，LITE达到0.967准确率和0.966 F1分数，超越了同协议训练的最先进的深度伪造检测器",
+  "task": "深伪检测",
+  "core": "LITE框架根据图像获取条件估计结果，将输入图像路由至对应条件专用的轻量级VLM专家，实现条件感知的检测",
+  "gain": "LITE在B-RRDataset上达到0.967准确率和0.966 F1-score，显著优于最强基线模型",
   "kind": "分析研究"
  },
  "about": {
@@ -53,31 +53,43 @@
  },
  "aid": "2611.41196",
  "story": {
-  "task": "深度伪造检测",
-  "what": "条件感知框架LITE，用于在社交媒体和重新数字化图像上检测深度伪造",
-  "claim": "作者认为不同条件下的视觉语言模型具有互补的鲁棒性",
-  "prior": "当前深度伪造检测主要依赖于CNN和Vision Transformers学习视觉特征",
-  "gap": "现有模型在面对现实世界图像变换时鲁棒性不足",
+  "task": "深伪检测",
+  "what": "LITE框架根据图像获取条件估计结果，将输入图像路由至对应条件专用的轻量级VLM专家，实现条件感知的检测",
+  "claim": "作者认为不同VLM对不同图像退化条件的鲁棒性存在互补性，而非单一模型可覆盖全部场景",
+  "prior": "前人使用CNN和Vision Transformer模型检测深伪，近期也尝试用VLM进行零样本检测，但未考虑图像退化条件对模型性能的影响",
+  "gap": "现有VLM在面对压缩、重数字化等真实场景退化时表现不稳定，且未探索不同VLM在不同退化条件下的互补性，导致整体鲁棒性不足",
   "kind": "分析研究",
-  "hook": "",
+  "hook": "不同退化用不同专家，互补胜于单一",
   "how": [
    {
-    "h": "图像条件分类",
-    "d": "使用图像条件分类器估计输入图像的条件"
+    "h": "条件估计",
+    "d": "通过训练一个分类器判断输入图像属于原始、社交媒体传输或重数字化三种获取条件之一"
    },
    {
-    "h": "路由专家",
-    "d": "根据估计的图像条件将图像路由到相应的条件特定VLM专家"
+    "h": "专家路由",
+    "d": "根据估计的条件，将图像动态路由至对应条件专用的VLM专家，如原始图像由Qwen2.5-VL-7B处理，重数字化图像由Pixtral-12B处理"
+   },
+   {
+    "h": "专家推理",
+    "d": "每个VLM专家在各自条件下的视觉推理任务中进行零样本判断，输出深伪检测结果"
    }
   ],
   "proof": [
    {
     "h": "B-RRDataset",
-    "d": "在B-RRDataset上，LITE达到0.967准确率和0.966 F1分数，超越了同协议训练的最先进的深度伪造检测器"
+    "d": "LITE在B-RRDataset上达到0.967准确率和0.966 F1-score，显著优于最强基线模型，且在原始和社交传输图像上分别达到0.982和0.976准确率"
+   },
+   {
+    "h": "SID-Set",
+    "d": "LITE在SID-Set上达到当前最优性能，表明其在不同数据集上具备良好的泛化能力"
+   },
+   {
+    "h": "TrueFake",
+    "d": "LITE在TrueFake数据集上表现出强泛化能力，说明其对真实世界退化具有鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "With the rapid advancements of Generative Artificial Intelligence, the quality and accessibility of AI-generated visual content have significantly improved. State-of-the-art models such as DALL-E 3, FLUX.1, and Nano Banana Pro can now generate highly realistic images, commonly known as deepfakes. Although these technologies offer new opportunities for content creation, they have also enabled the misuse of deepfakes for misinformation, political manipulation, and fabricated visual evidence, posing serious risks to public trust and information integrity. Consequently, reliable detection of AI-generated images has become increasingly important. However, real-world deepfake detection remains challenging, as social media compression suppresses forensic traces, while re-digitization processes, such as screen recapture, introduce additional artifacts including geometric distortions, color changes, and resolution loss. Current deepfake detectors mainly rely on CNNs and Vision Transformers to learn visual features. Although recent architectures have improved generalization, their performance still degrades under distribution shifts. Vision-Language Models (VLMs) have recently emerged as a promising alternative due to their strong visual reasoning and zero-shot capabilities, motivating their adoption for deepfake detection. Nevertheless, recent studies indicate that such powerful models remain vulnerable to real-world image transformations, suggesting that their reasoning capabilities alone are insufficient to ensure robust detection in real-world scenarios. However, it remains unexplored whether different VLMs exhibit complementary robustness to different types of image degradation and whether such complementarity can be exploited to improve detection performance."

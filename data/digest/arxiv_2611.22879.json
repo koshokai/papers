@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "病理学视觉问答",
-  "core": "SlideJev框架，解决候选答案顺序敏感和视觉证据利用不足的问题",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "全片病理视觉问答",
+  "core": "SlideJev通过并行验证候选答案并结合组织证据学习，将候选选项的判断与视觉证据学习连接起来，实现了答案选择与视觉推理的协同",
+  "gain": "在四个选项顺序下均取得最高平均整体准确率，且在所有顺序中保持100%答案一致性，表明对选项顺序不敏感",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we introduce SlideJev, a framework that separately verifies candidate answers against the slide and learns to ground these judgments in tissue evidence."
@@ -82,35 +82,47 @@
  },
  "aid": "2611.22879",
  "story": {
-  "task": "病理学视觉问答",
-  "what": "SlideJev框架，解决候选答案顺序敏感和视觉证据利用不足的问题",
-  "claim": "作者认为SlideJev通过结合候选验证和视觉证据学习，解决了病理学视觉问答中的关键问题",
-  "prior": "传统VLM依赖于语言先验，候选答案顺序敏感且容易通过绕过组织证据的捷径获得答案",
-  "gap": "候选答案顺序敏感且视觉证据未充分利用，导致预测答案不稳定和不准确",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "全片病理视觉问答",
+  "what": "SlideJev通过并行验证候选答案并结合组织证据学习，将候选选项的判断与视觉证据学习连接起来，实现了答案选择与视觉推理的协同",
+  "claim": "作者认为病理决策中答案的可靠性不应依赖于候选选项的顺序，而应建立在对组织证据的直接验证之上",
+  "prior": "现有方法使用常规视觉语言模型，在多选问题中依赖候选选项的顺序信息，且答案判断常通过语言捷径绕过组织证据",
+  "gap": "前人方法因依赖选项顺序导致答案不一致，且未充分利用组织图像中的真实形态证据，从而影响诊断可靠性",
+  "kind": "新方法",
+  "hook": "答案不依赖选项顺序",
   "how": [
    {
-    "h": "平行候选输入",
-    "d": "每个候选答案与相同问题和共享视觉前缀配对，保持验证上下文不受选项顺序影响"
+    "h": "并行候选输入",
+    "d": "为每个候选选项构建相同问题和共享视觉前缀的提示，不包含选项位置标签，确保在重新排序时仍能保持验证上下文"
    },
    {
-    "h": "条件阅读",
-    "d": "基于共享区域记忆检索证据，跨候选答案比较评估共享组织区域的响应差异"
+    "h": "候选条件读取",
+    "d": "通过候选条件引导从共享补丁记忆中检索组织证据，实现不同候选对同一组织区域响应的对比分析"
    },
    {
-    "h": "视觉注入",
-    "d": "基于候选答案引导视觉模块更新，将组织证据纳入判断"
+    "h": "门控视觉注入",
+    "d": "根据候选选项的差异性，动态更新解码器层中的视觉token，使视觉表示更贴近对应候选的组织证据"
+   },
+   {
+    "h": "Jev读出头",
+    "d": "使用Jev机制计算每个候选的支撑与拒绝对数似然差，作为答案选择与视觉学习的共享信号"
    }
   ],
   "proof": [
    {
     "h": "SlideBench-VQA",
-    "d": "SlideJev在四个选项顺序下均获得最高平均总体准确率，表明其对组织证据的依赖更强"
+    "d": "在四个选项顺序下均取得最高平均整体准确率，且在所有顺序中保持100%答案一致性，表明对选项顺序不敏感"
+   },
+   {
+    "h": "SlideBench-VQA",
+    "d": "在四个选项顺序下平均准确率和平均置信度均最高，说明模型在多任务中表现稳定且鲁棒"
+   },
+   {
+    "h": "Figure 4",
+    "d": "在正确图像与错配图像或无图像输入之间，准确率提升最大，说明模型更依赖于真实组织图像中的具体证据"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Pathological decision-making relies on interpreting cellular morphology and tissue architecture in hematoxylin and eosin (H&E) whole-slide images (WSIs) to support diagnosis and phenotypic assessment. Whole-slide visual question answering (VQA) provides a natural-language interface to this process, predicting an answer from a WSI and a pathology-related question. A common form is multiple-choice VQA, where the model selects among candidate diagnostic or phenotypic interpretations. However, pathology questions span diverse medical concepts, and the relevant visual findings vary with what is being asked. Answering them requires understanding medical language, recognizing morphological patterns, and relating these patterns to the diagnostic or phenotypic concepts expressed in the question.",

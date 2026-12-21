@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉谜题推理",
-  "core": "PLAR将训练中的精确解器的计划执行转化为视觉代理的连续隐变量链，代理仅输出动作",
-  "gain": "在七种谜题类型中，PLAR相对于动作仅微调提高了6到11分，并且相对于最强的替代方案提高了4到6分",
-  "kind": "分析研究"
+  "task": "视觉迷题长时推理",
+  "core": "PLAR将精确求解器的计划推理过程蒸馏到视觉代理的潜在向量中，每组潜在向量被训练以解码下一个计划动作后的棋盘状态，形成多步前瞻推理",
+  "gain": "PLAR在11x11迷宫上达到60%成功率，优于仅依赖动作微调的32%和文本世界模型的49%，说明前瞻推理显著提升性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce PLAR, which distills this privileged reasoner into the latent reasoning of a visual agent."
@@ -91,35 +91,47 @@
  },
  "aid": "2612.15943",
  "story": {
-  "task": "视觉谜题推理",
-  "what": "PLAR将训练中的精确解器的计划执行转化为视觉代理的连续隐变量链，代理仅输出动作",
-  "claim": "作者认为，通过训练中的精确解器的计划执行，可以将隐变量转化为视觉代理的多步前瞻",
-  "prior": "传统方法依赖于代理在执行动作前进行显式推理，而PLAR则通过训练中的精确解器的计划执行来替代这种推理",
-  "gap": "传统方法在执行动作前需要进行显式推理，而PLAR通过训练中的精确解器的计划执行来替代这种推理，从而避免了显式推理的高昂成本",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "视觉迷题长时推理",
+  "what": "PLAR将精确求解器的计划推理过程蒸馏到视觉代理的潜在向量中，每组潜在向量被训练以解码下一个计划动作后的棋盘状态，形成多步前瞻推理",
+  "claim": "作者认为真正的推理瓶颈在于代理是否能访问未来状态的正确路径，而非是否生成文本描述，而训练中可获得的精确求解路径是构建有效潜在推理的关键",
+  "prior": "前人通过文本链式思维或未来帧的近似视觉特征监督潜在向量，但这些方法缺乏对精确未来状态的建模，导致推理模糊且泛化能力差",
+  "gap": "前人方法依赖文本或模糊的视觉特征作为监督信号，无法捕捉精确的未来状态变化，导致潜在推理内容空洞、实际使用率低，无法实现真正的前瞻推理",
+  "kind": "新方法",
+  "hook": "用潜在向量看未来，不写一句话也能推理",
   "how": [
    {
-    "h": "训练中的解器",
-    "d": "训练期间，精确解器访问真实游戏状态，执行最优计划，每一步计划后的棋盘被转化为一组隐变量"
+    "h": "蒸馏计划",
+    "d": "在训练阶段，精确求解器按最优路径执行，每一步后的棋盘状态被蒸馏为一组潜在向量，用于训练潜在向量对后续状态的预测"
    },
    {
-    "h": "隐变量瓶颈",
-    "d": "隐变量瓶颈隐藏了图像和文本，使得代理在执行动作时必须通过这个隐变量推理"
+    "h": "引入潜在瓶颈",
+    "d": "在推理路径中设置潜在瓶颈，使动作决策必须经过潜在向量，从而强制代理依赖潜在推理而非直接观察当前画面"
    },
    {
-    "h": "强化学习",
-    "d": "强化学习使代理在自己的游戏中学习，进一步优化其表现"
+    "h": "记忆传递",
+    "d": "在地图类迷题中，少量潜在向量被跨步携带作为记忆，用于保留关键路径信息，在后续动作中持续参考"
+   },
+   {
+    "h": "强化学习优化",
+    "d": "在真实游戏过程中通过强化学习进一步优化代理策略，提升其在未见过的复杂迷题上的表现"
    }
   ],
   "proof": [
    {
-    "h": "七种谜题类型",
-    "d": "在七种谜题类型中，PLAR相对于动作仅微调提高了6到11分，并且相对于最强的替代方案提高了4到6分，赢得了所有家族和所有更难的集合中的所有情况"
+    "h": "11x11迷宫",
+    "d": "PLAR在11x11迷宫上达到60%成功率，优于仅依赖动作微调的32%和文本世界模型的49%，说明前瞻推理显著提升性能"
+   },
+   {
+    "h": "记忆迷题",
+    "d": "在记忆类迷题中，加入记忆模块使成功率从34%提升至72%，证明潜在记忆对路径保持至关重要"
+   },
+   {
+    "h": "未来板预测",
+    "d": "将潜在向量监督目标从当前板改为未来四帧板，成功率提升5到9个百分点，表明精确未来状态比模糊图像特征更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Success in many visual tasks depends not on what is on the screen but on what will be there a few moves later. In Sokoban, where an agent pushes boxes onto target squares, a box pushed into a corner can never be moved again, long before the failure is visible; in sliding-tile puzzles such as the 15-puzzle, where numbered tiles slide into one empty cell until they are in order, the right move often makes the board look worse first. Puzzles and games have therefore become a standard testbed for the reasoning of vision-language model (VLM) agents, and they expose a consistent weakness: small VLM agents act on the current screen and rarely anticipate the consequences of their moves.",

@@ -3,64 +3,120 @@
  "t": "Ansight: Answer-Sensitive, Spatially Diverse Visual Token Pruning",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "视觉token剪枝",
-  "core": "Ansight利用答案敏感性与空间多样性，从冻结模型生成的答案中提取梯度×激活信号，作为视觉token选择的监督信号，将视觉token数量减少至5%仍保持94.9%的性能",
-  "gain": "在5%视觉token下保持94.9%的完整模型性能，计算开销降低8.6倍，KV-cache内存减少94%",
+  "core": "Ansight基于冻结模型自生成答案的梯度×激活信号，构建一个轻量级问题条件选择器，在语言模型前预测视觉token相关性，并结合区域分配与全局多样性策略，实现高效且互补的视觉证据保留",
+  "gain": "在5%保留率下，Ansight+RCGD比最强方法平均相对性能高出5.4个点，证明其在答案准确性上优于现有方法",
   "kind": "新方法"
  },
  "about": {
-  "en": "We show that the sensitivity of a VLM's answer to each visual representation can provide effective supervision for token selection."
+  "en": "We show that the sensitivity of a VLM’s answer to each visual representation can provide effective supervision for token selection."
  },
- "abs_zh": "现代视觉-语言模型为每个查询处理数百到数千个视觉token，使得推理在计算和内存方面成本高昂。token剪枝方法旨在降低这一成本，但它们通常使用的token重要性代理并非明确设计用于捕捉真正影响模型回答的视觉表示。我们证明，视觉表示对VLM回答的敏感性可为token选择提供有效的监督。我们识别出梯度×激活（Gradient × Activation）作为从冻结模型自身生成的回答中导出的有效、无需答案标签的信号，并将其蒸馏为Ansight，一种轻量级的、基于问题条件的token选择器，其在语言模型之前运行。然而，仅凭相关性可能将有限的token预算分配给单一空间区域或冗余证据。因此，我们结合Ansight与区域空间覆盖和全局特征多样性，保留那些紧凑且互补的视觉证据。在多个主干网络、基准测试和保留预算设置下进行的广泛实验表明，Ansight在15个主干-预算设置中的13个中实现了最高的平均相对性能，将最强先验方法的性能损失降低了26%。在LLaVA-NeXT-7B上，Ansight仅使用5%的视觉token即可保留94.9%的全模型性能，计算开销降低8.6倍，KV-cache内存减少94%，端到端推理速度提升2.7倍。我们进一步证明，Ansight无需针对视频内容进行重新训练即可迁移到长视频问答任务，并扩展到固定图像上的多轮对话场景。",
- "contrib": [],
+ "abs_zh": "现代视觉-语言模型为每个查询处理数百到数千个视觉token，使得推理在计算和内存方面成本高昂。token剪枝方法旨在降低这一成本，但它们通常使用的token重要性代理并非明确设计用于捕捉真正影响模型回答的视觉表示。我们证明，视觉表示对VLM回答的敏感性可为token选择提供有效的监督信号。我们识别出梯度×激活（Gradient × Activation）作为从冻结模型自身生成的回答中导出的有效、无需答案标签的信号，并将其蒸馏为Ansight，一种轻量级的、基于问题条件的token选择器，其在语言模型之前运行。然而，仅凭相关性可能将有限的token预算分配到单一空间区域或冗余证据上。因此，我们结合Ansight与区域空间覆盖和全局特征多样性，保留那些紧凑且互补的视觉证据。在多个主干网络、基准测试和保留预算设置下进行的广泛实验表明，Ansight在15个主干-预算设置中的13个中实现了最高的平均相对性能，将最强先验方法的性能损失降低了26%。在LLaVA-NeXT-7B上，Ansight仅使用5%的视觉token即可保留94.9%的全模型性能，计算开销降低8.6倍，KV缓存内存减少94%，端到端推理速度提升2.7倍。我们进一步证明，Ansight无需针对视频内容进行重新训练即可迁移到长视频问答任务，并可扩展至固定图像上的多轮对话。https://peymoon.github.io/ansight/",
+ "contrib": [
+  {
+   "en": "We introduce Regional Allocation to distribute a fixed token budget across spatial regions according to predicted answer-relevance mass, and region-constrained global diversity to select complementary evidence while preserving those regional budgets exactly.",
+   "zh": "我们提出区域分配，根据预测的答案相关性质量将固定token预算分配到空间区域，并提出区域约束下的全局多样性选择，以在精确保留各区域预算的同时选择互补的证据。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We train a lightweight question-conditioned selector to preserve a frozen VLM’s full-image answer. Offline, we construct answer-attribution targets from self-generated answers. At inference, Ansight predicts token relevance before the language model, regional allocation assigns regional budgets, and region-constrained global diversity selects complementary tokens subject to those budgets before token compaction. Figure 2 summarizes the offline and inference paths.",
+    "zh": "我们训练一个轻量级的问题条件选择器，以保留冻结的视觉-语言模型的全图答案。在线下阶段，我们从自生成的答案中构建答案归因目标。在推理阶段，Ansight在语言模型之前预测token的相关性，区域分配为各区域分配预算，区域约束下的全局多样性则在满足这些预算的前提下，选择互补的token，再进行token压缩。图2总结了线下构建和推理过程。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation",
+    "zh": "问题定义"
+   },
+   {
+    "en": "Answer-Sensitive Supervision and Distillation",
+    "zh": "答案敏感的监督与蒸馏"
+   },
+   {
+    "en": "Region-Aware Diverse Selection",
+    "zh": "区域感知的多样化选择"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We introduced Ansight, a visual-token selector distilled from G×A attributions of the frozen model’s own answers, together with two selection rules that spread the token budget over the image (RA) and remove redundant evidence within it (RCGD). Across five backbones, six benchmarks, and three budgets, Ansight is the best or second-best pruning method in 79 of 90 settings, with the largest gains at 5% retention, and it transfers without retraining to long video and extends to multi-turn dialog.",
+   "zh": "我们提出了 Ansight，一种从冻结模型自身答案的 G×A 属性中蒸馏出的视觉-token 选择器，结合了两种选择规则：一种将 token 预算在图像上进行分配（RA），另一种在图像内移除冗余证据（RCGD）。在五个主干网络、六个基准测试和三种预算设置下，Ansight 在 90 种设置中的 79 种中是最佳或第二佳的剪枝方法，其在 5% 保留率下的提升最大，并且无需重新训练即可迁移到长视频场景，且可扩展至多轮对话。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Ansight already outperforms prior pruning methods at matched budgets, and several directions could extend its gains. It scores tokens after the vision encoder, so the encoder still processes every patch. At 4,104 visual tokens this limits the raw-image speedup to 1.20×, against 4.22×from cached features (Appendix G.3). Predicting relevance inside or before the encoder would remove much of this cost.",
+   "zh": "Ansight 在相同预算下已经优于先前的剪枝方法，且多个方向可以进一步提升其性能。它在视觉编码器之后对 token 进行评分，因此编码器仍需处理每个 patch。在 4,104 个视觉 token 的情况下，这将图像处理速度提升限制在 1.20×，而基于缓存特征的速度提升可达 4.22×（附录 G.3）。在编码器内部或编码器之前预测相关性将大幅减少此类开销。"
+  }
+ ],
  "story": {
   "task": "视觉token剪枝",
-  "what": "Ansight利用答案敏感性与空间多样性，从冻结模型生成的答案中提取梯度×激活信号，作为视觉token选择的监督信号，将视觉token数量减少至5%仍保持94.9%的性能",
-  "claim": "作者认为视觉表示对答案的敏感性比通用重要性度量更能反映真正关键的视觉内容",
-  "prior": "前人使用梯度权重、激活值或注意力热图等通用指标进行token重要性评估，但这些指标未与具体答案形成直接关联",
-  "gap": "前人方法依赖的通用重要性代理无法精准捕捉对答案敏感的视觉表示，导致剪枝后保留的token缺乏互补性和空间覆盖，出现冗余或遗漏",
+  "what": "Ansight基于冻结模型自生成答案的梯度×激活信号，构建一个轻量级问题条件选择器，在语言模型前预测视觉token相关性，并结合区域分配与全局多样性策略，实现高效且互补的视觉证据保留",
+  "claim": "作者认为，视觉表示对答案的敏感度才是决定性的重要信号，而非传统代理信号如注意力或冗余度",
+  "prior": "前人使用注意力权重、文本引导相关性、显著性或特征冗余作为代理信号进行token剪枝，这些信号未直接反映剪枝对答案的影响",
+  "gap": "传统代理信号与模型答案变化脱节，容易集中于单一空间区域或冗余证据，导致剪枝后信息丢失严重，无法保证视觉证据的多样性和覆盖性",
   "kind": "新方法",
-  "hook": "答案敏感性剪枝，不靠冗余覆盖",
+  "hook": "答案敏感度比注意力更准",
   "how": [
    {
-    "h": "提取敏感信号",
-    "d": "从冻结VLM生成的答案中计算梯度×激活，作为每个视觉token对答案的敏感性代理，无需标注答案标签"
+    "h": "构建G×A信号",
+    "d": "通过冻结模型自生成答案，计算每个视觉token对答案log-probability的梯度×激活值，得到回答敏感度的无标签监督信号"
    },
    {
-    "h": "空间覆盖约束",
-    "d": "引入区域空间覆盖机制，确保剪枝后保留的token在图像中分布均匀，避免集中于单一区域"
+    "h": "训练Ansight选择器",
+    "d": "训练一个轻量级问题条件网络，基于G×A信号预测每个token的 relevance，用于在语言模型前进行token筛选"
    },
    {
-    "h": "全局特征多样性",
-    "d": "通过全局特征分布的多样性约束，防止剪枝后保留的token在语义上高度重复，增强视觉证据的互补性"
+    "h": "区域分配（RA）",
+    "d": "根据预测的相关性质量将固定token预算分配到不同空间区域，确保各区域都有代表性证据"
+   },
+   {
+    "h": "全局多样性（RCGD）",
+    "d": "在满足区域预算的前提下，进一步筛选互补的视觉token，避免冗余，提升整体信息多样性"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-NeXT-7B",
-    "d": "在5%视觉token下保持94.9%的完整模型性能，计算开销降低8.6倍，KV-cache内存减少94%，端到端推理加速2.7倍"
+    "h": "Qwen3-VL",
+    "d": "在5%保留率下，Ansight+RCGD比最强方法平均相对性能高出5.4个点，证明其在答案准确性上优于现有方法"
    },
    {
-    "h": "13/15设置",
-    "d": "在13个骨干网络与预算组合中，Ansight的平均相对性能最高，比最强前法性能损失降低26%"
-   },
-   {
-    "h": "长视频问答",
-    "d": "无需视频特定微调即可迁移到长视频问题回答任务，证明其泛化能力"
+    "h": "LLaVA-1.5",
+    "d": "在11%保留率下，批处理容量提升2.17倍，批处理32时在H100和L40S上分别提升1.65倍和2.39倍，说明其显著提升推理效率"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) encode images/videos into hundreds or thousands of visual tokens before passing them to a language model. The cost of processing these tokens makes efficient inference challenging, particularly when computational resources are limited or visual context is long. At the same time, many questions require only a small fraction of the full visual context, suggesting that processing the entire sequence is often unnecessary. Visual-token pruning aims to reduce this cost by retaining a smaller subset of tokens. The central challenge is to determine which tokens can be removed without changing the frozen model’s answer.",
+   "Existing visual-token pruning methods use proxy signals such as attention, text-guided relevance, saliency, or feature redundancy to guide token retention. These signals can indicate visual importance, but they are not directly tied to the effect of pruning on the model’s answer. Recent work has shown that explanation-derived relevance scores can also be distilled into lightweight input-stage token selectors. We therefore study which supervision signal best identifies the visual tokens needed to preserve the frozen model’s answer.",
+   "We investigate answer attributions as a supervision signal for visual-token pruning. We assign each visual token a score based on the sensitivity of the frozen model’s answer log-probability to its representation, measured by Gradient ×Activation; this allows one teacher-forced backward pass to score every token at once. We distill this scoring into Ansight (Answer + hindsight), a small question-conditioned network that predicts relevance before the language model.",
+   "Transfer and reuse across visual contexts."
+  ],
+  "exp": [
+   "At 5% retention, Ansight + RCGD exceeds the strongest competing methods by 5.4 and 4.5 pp in average relative benchmark performance on Qwen3-VL and Qwen2.5-VL, respectively, while Ansight + RA outperforms SCOPE by 3.0 pp on LLaVA-OneVision.",
+   "Inside the released code of the baselines, Ansight + RCGD is better than or within 0.9 pp of each one at 5% retention (Table 10).",
+   "On LLaVA-OneVision, it achieves the highest average relative performance while accelerating inference by up to 2.81×(Figure 3).",
+   "At 11% retention, Ansight increases LLaVA-1.5’s batch capacity by at least 2.17×on an H100 (118 to 256), and improves batch-32 throughput by 1.65×on H100 and 2.39×on L40S (Appendix Table 14).",
+   "At 5% retention on an L40S, LLaVA-1.5 achieves 1.37×speedup and Qwen2.5-VL 1.06×, while Qwen3-VL incurs a slight slowdown ( 0.98×)."
+  ]
+ },
+ "aid": "2612.29796",
+ "teaser": {
+  "num": 1,
+  "cap": "Answer-sensitive visual-token selection. Proxy-based selectors retain evidence that can miss the queried content. Ansight combines (a) answer-sensitive relevance with (b) regional allocation, with numbers indicating the tokens assigned to each spatial region, and (c) global feature diversity to retain compact, complementary evidence needed for the answer.",
+  "imgs": [
+   "https://arxiv.org/html/2612.29796v1/figures/teaser.png"
+  ],
+  "cap_zh": "答案敏感的视觉token选择。基于代理的选择器保留的证据可能遗漏查询内容。Ansight结合了（a）答案敏感的相关性、（b）区域分配，其中数字表示分配给每个空间区域的token数量，以及（c）全局特征多样性，以保留用于回答的紧凑且互补的证据。"
+ }
 }

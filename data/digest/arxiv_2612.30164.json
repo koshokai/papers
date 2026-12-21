@@ -3,64 +3,141 @@
  "t": "DARL: Efficient Document-to-Markup Generation via Look-Ahead Diffusion Trajectory Sampling",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "文档到标记生成",
-  "core": "DARL通过滑动扩散块维持正确语法前缀，同时并行推测局部未来标记，结合在线蒙特卡洛路径生成与扩散轨迹偏好优化，实现了高效且结构正确的解析",
-  "gain": "在该基准上达到与自回归基线相当的准确率，同时实现2.3倍速度提升，证明了结构正确性与效率的协同提升",
+  "core": "DARL通过滑动扩散块维持语法正确性，同时并行生成局部未来标记，在保持结构依赖的前提下提升推理速度",
+  "gain": "在该基准上实现2.31倍速度提升，准确率与自回归基线持平，证明并行生成未牺牲结构正确性",
   "kind": "新方法"
  },
  "about": {
   "en": "To bridge this gap, we propose DARL (Diffusion AutoRegression with Look-ahead), a novel hybrid decoding framework."
  },
- "abs_zh": "尽管自回归（AR）多模态大语言模型（MLLMs）在复杂文档到标记生成方面表现优异，其序列解码却导致严重的延迟。相反，现有并行和基于扩散的方法虽然加速了推理过程，但往往难以维持严格的结构依赖关系，从而导致显著更高的解析错误。为弥合这一差距，我们提出DARL（基于前瞻的扩散自回归），一种新颖的混合解码框架。DARL引入了滑动扩散块（SDB），在保持验证过的AR前缀以确保严格语法正确性的同时，并行地推测生成一个局部未来token窗口。为优化这些离散的扩散轨迹，我们提出了在线蒙特卡洛轨迹生成（OMTG）和扩散轨迹偏好优化（DTPO）。OMTG基于模型的实时状态动态采样候选路径，有效缓解了静态启发式方法中固有的暴露偏差。DTPO结合即时和前瞻奖励，以优化当前准确性并促进未来正确性，确保预测轨迹空间的稳定且快速收敛。在OmniDocBench-1.5和olmOCR-Bench上的实验表明，DARL在文档解析中建立了新的帕累托前沿。它实现了最高达2.3倍的速度提升，同时在准确率上匹配或超越了AR基线的最先进水平。代码和模型可访问于https://github.com/SCUT-DLVCLab/DARL。",
- "contrib": [],
+ "abs_zh": "尽管自回归（AR）多模态大语言模型（MLLMs）在复杂文档到标记生成方面表现优异，其序列解码却导致严重的延迟。相反，现有并行和基于扩散的方法虽然加速了推理过程，但往往难以维持严格的结构依赖关系，从而导致显著更高的解析错误。为弥合这一差距，我们提出DARL（基于前瞻的扩散自回归），一种新颖的混合解码框架。DARL引入了一个滑动扩散块（SDB），在保持验证过的AR前缀以确保严格语法正确性的同时，并行地推测生成一个局部未来token窗口。为优化这些离散的扩散轨迹，我们提出了在线蒙特卡洛轨迹生成（OMTG）和扩散轨迹偏好优化（DTPO）。OMTG基于模型的实时状态动态采样候选路径，有效缓解了静态启发式方法中固有的暴露偏差。DTPO结合即时和前瞻奖励，以优化当前准确性并促进未来正确性，确保预测轨迹空间的稳定且快速收敛。在OmniDocBench-1.5和olmOCR-Bench上的实验表明，DARL在文档解析中建立了新的帕累托前沿。它实现了最高达2.3倍的速度提升，同时在准确率上匹配或超越了AR基线的最先进水平。代码和模型可访问于https://github.com/SCUT-DLVCLab/DARL。",
+ "contrib": [
+  {
+   "en": "We propose DARL, a novel hybrid decoding paradigm that synergizes autoregressive modeling with Sliding Diffusion Blocks (SDB), successfully adapting diffusion-based parallel generation to the rigorous structural demands of complex document parsing.",
+   "zh": "我们提出DARL，一种新颖的混合解码范式，将自回归建模与滑动扩散块（SDB）相结合，成功地将基于扩散的并行生成适应于复杂文档解析的严格结构需求。"
+  },
+  {
+   "en": "We introduce Online Monte Carlo Trajectory Generation (OMTG) to dynamically sample candidate paths based on the model’s real-time state, effectively mitigating the exposure bias inherent in static heuristics during training.",
+   "zh": "我们提出在线蒙特卡洛轨迹生成（OMTG），基于模型的实时状态动态采样候选路径，有效缓解了静态启发式方法在训练过程中固有的暴露偏差。"
+  },
+  {
+   "en": "We design Diffusion Trajectory Preference Optimization (DTPO), which integrates immediate and look-ahead rewards to optimize current accuracy and facilitate future correctness, ensuring stable and rapid convergence of the predictive trajectory space.",
+   "zh": "我们设计了扩散轨迹偏好优化（DTPO），它整合了即时奖励和前瞻奖励，以优化当前准确性并促进未来正确性，确保预测轨迹空间的稳定和快速收敛。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Autoregressive decoding in MLLMs suffers from inherent latency bottlenecks due to sequential token generation, yet naive parallel decoding methods often compromise generation quality in structured tasks like document parsing. To this end, we propose DARL (Diffusion AutoRegression with Look-ahead), a hybrid framework that strategically combines diffusion-based parallelism with autoregressive priors.",
+    "zh": "在多模态大语言模型（MLLMs）中，自回归解码由于token序列生成而存在固有的延迟瓶颈，然而简单的并行解码方法在如文档解析等结构化任务中往往会损害生成质量。为此，我们提出DARL（带有前瞻的扩散自回归），一种将基于扩散的并行性与自回归先验策略相结合的混合框架。"
+   },
+   {
+    "en": "Our approach addresses three core challenges: (1) How to parallelize token generation without breaking semantic coherence? We introduce Sliding Diffusion Blocks (SDB, §4.1) that generate tokens within bounded windows while maintaining cross-window dependencies. (2) How to train diffusion models to match hybrid decoding behavior?",
+    "zh": "我们的方法解决了三个核心挑战：(1) 如何在不破坏语义连贯性的前提下并行生成 token？我们引入了滑动扩散块（SDB，§4.1），在有限窗口内生成 token，同时保持跨窗口的依赖关系。(2) 如何训练扩散模型以匹配混合解码行为？"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Sliding Diffusion Block",
+    "zh": "滑动扩散块"
+   },
+   {
+    "en": "Online Monte Carlo Trajectory Generation (OMTG)",
+    "zh": "在线蒙特卡洛轨迹生成 (OMTG)"
+   },
+   {
+    "en": "Diffusion Trajectory Preference Optimization (DTPO)",
+    "zh": "扩散轨迹偏好优化 (DTPO)"
+   },
+   {
+    "en": "Reward Modeling",
+    "zh": "奖励建模"
+   },
+   {
+    "en": "Policy Optimization",
+    "zh": "策略优化"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "In this paper, we introduce DARL, a hybrid diffusion-autoregressive framework that achieves 2.3 ×inference speedup on document parsing tasks while maintaining state-of-the-art accuracy. By introducing Online Monte Carlo Trajectory Generation (OMTG) and Diffusion Trajectory Preference Optimization (DTPO), DARL addresses key challenges in parallel decoding: exposure bias, convergence efficiency, and cross-architecture generalization.",
+   "zh": "本文提出DARL，一种混合扩散-自回归框架，在文档解析任务上实现了2.3倍的推理加速，同时保持最先进精度。通过引入在线蒙特卡洛轨迹生成（OMTG）和扩散轨迹偏好优化（DTPO），DARL解决了并行解码中的关键挑战：暴露偏差、收敛效率和跨架构泛化。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Despite its efficiency, DARL has several limitations. First, its performance on highly open-ended tasks (e.g., image captioning) remains unverified, as current rewards based on prefix matching may be too restrictive for high-entropy generation with multiple valid trajectories. Our experiments focus on models up to 14B parameters due to computational constraints.",
+   "zh": "尽管其效率较高，DARL 仍存在若干局限性。首先，其在高度开放性任务（例如图像描述）上的表现尚未得到验证，因为当前基于前缀匹配的奖励机制可能对具有高熵且包含多条有效轨迹的生成过于严格。我们的实验由于计算限制，聚焦于最多 14B 参数的模型。"
+  }
+ ],
  "story": {
   "task": "文档到标记生成",
-  "what": "DARL通过滑动扩散块维持正确语法前缀，同时并行推测局部未来标记，结合在线蒙特卡洛路径生成与扩散轨迹偏好优化，实现了高效且结构正确的解析",
-  "claim": "作者认为结构正确性的维持比单纯速度提升更重要，未来标记的推测应与当前语法前缀动态协同",
-  "prior": "前人采用自回归方法逐token生成，或并行扩散方法忽略结构依赖，导致准确率与速度难以兼顾",
-  "gap": "自回归方法延迟高，平行方法破坏结构依赖，导致解析错误多，缺乏在速度与结构正确性之间平衡的机制",
+  "what": "DARL通过滑动扩散块维持语法正确性，同时并行生成局部未来标记，在保持结构依赖的前提下提升推理速度",
+  "claim": "作者认为严格结构依赖不能被完全并行化，必须在生成过程中保留自回归前缀以确保语法正确性",
+  "prior": "前人使用纯自回归方法生成文档标记，或采用完全并行的扩散模型，但前者延迟高，后者破坏结构依赖导致解析错误",
+  "gap": "纯并行扩散方法破坏语法结构，导致括号错配和表格对齐错误；自回归方法虽结构正确但存在严重延迟，无法满足实时需求",
   "kind": "新方法",
-  "hook": "并行推测不破坏结构",
+  "hook": "并行不破坏结构，速度提升且准确率不降",
   "how": [
    {
-    "h": "维护语法前缀",
-    "d": "使用滑动扩散块（SDB）保留已验证的自回归前缀，确保生成过程符合文档的语法结构"
+    "h": "滑动扩散块",
+    "d": "在固定窗口内并行生成未来标记，同时保留前缀自回归序列，确保生成过程中的语法结构一致性"
    },
    {
-    "h": "并行推测未来",
-    "d": "在局部窗口内并行生成未来标记，通过扩散模型进行推测，提升推理效率而不牺牲结构一致性"
+    "h": "OMTG采样",
+    "d": "基于模型实时状态动态采样候选路径，避免静态启发式规则带来的暴露偏差，提升生成路径的多样性与合理性"
    },
    {
-    "h": "动态采样路径",
-    "d": "OMTG根据模型实时状态动态采样候选路径，避免静态启发式带来的暴露偏差"
-   },
-   {
-    "h": "优化轨迹偏好",
-    "d": "DTPO融合即时与前瞻奖励，同时优化当前生成准确性和未来结构正确性，稳定收敛轨迹空间"
+    "h": "DTPO优化",
+    "d": "融合即时奖励与前瞻奖励，同时优化当前生成准确性和未来结构正确性，使预测轨迹空间稳定收敛"
    }
   ],
   "proof": [
    {
     "h": "OmniDocBench-1.5",
-    "d": "在该基准上达到与自回归基线相当的准确率，同时实现2.3倍速度提升，证明了结构正确性与效率的协同提升"
+    "d": "在该基准上实现2.31倍速度提升，准确率与自回归基线持平，证明并行生成未牺牲结构正确性"
    },
    {
     "h": "olmOCR-Bench",
-    "d": "在该数据集上准确率不劣于现有方法，推理速度提升显著，验证了方法在真实文档场景中的有效性"
+    "d": "在多个类别中优于自回归基线和其他并行方法，说明其在复杂文档解析中具备更强鲁棒性"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Mainstream Multimodal Large Language Models (MLLMs) have revolutionized document parsing, enabling the end-to-end translation of dense visual inputs into structured text. This paradigm relies heavily on autoregressive (AR) decoding to handle complex document-to-markup generation tasks, including the conversion of scanned pages into intricate LaTeX formulas or structurally rigid HTML tables. While AR generation effectively captures the rigorous token dependencies required for high-accuracy structural parsing, its sequential next-token prediction mechanism imposes a severe latency bottleneck. In high-density document parsing, where a single visual patch can translate to thousands of formatting tokens, this sequential dependency becomes the primary obstacle to real-time deployment.",
+   "To mitigate AR latency, various parallel decoding strategies and Diffusion Large Language Models (dLLMs) have been proposed. Yet, applying these methods to multimodal document parsing reveals critical structural bottlenecks. Standard speculative decoding relies on relaxed heuristic priors (e.g., n -gram matching) that work well for casual text but fail spectacularly when faced with strict markup constraints, where a single error can silently corrupt an entire layout. Conversely, fully parallel diffusion architectures (as illustrated in Figure 1) attempt to predict all tokens simultaneously. While this maximizes throughput, it destroys the rigorous structural dependencies inherent in code and markup languages. Without a strict directional context, fully diffusion models frequently generate mismatched brackets or corrupted table alignments, yielding fundamentally broken outputs and inferior parsing quality compared to AR baselines."
+  ],
+  "exp": [
+   "DARL achieves the highest speedup (2.31 ×) while maintaining or exceeding the recognition accuracy of the AR expert model. ∗ denotes the AR baseline further fine-tuned on our curated dataset for a fair comparison.",
+   "DARL achieves a state-of-the-art speedup of 2.27 ×and consistently outperforms both the autoregressive baseline and other parallel decoding methods across most categories. ∗ denotes the AR baseline further fine-tuned on our curated dataset for a fair comparison.",
+   "As detailed in Table 1, DARL establishes a new state-of-the-art for efficient document parsing, achieving a 2.31 ×wall-time speedup while marginally improving parsing accuracy to 87.69.",
+   "By penalizing trajectories that are locally plausible but globally inconsistent, r_2 ensures a stable semantic foundation for subsequent windows, reducing the average iteration count to a record of 485.6."
+  ]
+ },
+ "aid": "2612.30164",
+ "fig": {
+  "num": 4,
+  "cap": "Overview of the DARL training pipeline. (a) Online Monte Carlo Trajectory Generation (OMTG): The model generates multiple candidate Diffusing Trajectories $\\{\\hat{\\mathbf{h}}^{(1)},\\dots,\\hat{\\mathbf{h}}^{(K)}\\}$ through multinomial sampling with temperature scaling. These trajectories are then fed back into the model as input to compute the DAR Loss (top-left), training the model to reconstruct ground truth from speculative noise. (b) Diffusion Trajectory Preference Optimization (DTPO): The same sampled trajectories are evaluated to compute the DTPO Loss. An Immediate Reward ( $r_{1}$ ) measures the Longest Common Prefix (LCP) between the trajectory and the ground truth, while a Look-ahead Reward ( $r_{2}$ ) assesses how well the trajectory facilitates the prediction of the subsequent window.",
+  "imgs": [
+   "https://arxiv.org/html/2612.30164v1/main-cropped.png"
+  ],
+  "cap_zh": "DARL 训练流程概述。(a) 在线蒙特卡洛轨迹生成（OMTG）：模型通过多项式采样并结合温度缩放生成多个候选扩散轨迹。这些轨迹随后被反馈至模型作为输入，以计算 DAR 损失（左上角），从而训练模型从推测噪声中重建真值。(b) 扩散轨迹偏好优化（DTPO）：对同一组采样的轨迹进行评估以计算 DTPO 损失。即时奖励（r_1）衡量轨迹与真值之间的最长公共前缀（LCP），而前瞻奖励（r_2）评估轨迹在促进后续窗口预测方面的表现。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Qualitative Mechanics of Decoding Paradigms in Structured Parsing. Autoregressive decoding maintains high structural accuracy but suffers from high latency. Fully parallel diffusion maximizes throughput but destroys rigid contextual dependencies (e.g., matching brackets in formulas). Our DARL framework introduces a Sliding Diffusion Block that maintains a verified AR prefix while speculatively refining future tokens in parallel, ensuring both absolute syntactic correctness and high speed.",
+  "imgs": [
+   "https://arxiv.org/html/2612.30164v1/intro2.png"
+  ],
+  "cap_zh": "结构解析中解码范式的定性机制。自回归解码保持高结构准确性，但存在高延迟。完全并行扩散模型最大化吞吐量，却破坏了严格的上下文依赖关系（例如公式中的括号匹配）。我们的DARL框架引入了一个滑动扩散块，在保持已验证的自回归前缀的同时，并行地推测性地优化未来token，从而确保绝对的语法正确性与高速度。"
+ }
 }

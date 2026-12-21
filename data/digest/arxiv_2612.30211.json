@@ -3,60 +3,138 @@
  "t": "R$^2$-VLA: From Post-training to Representation Repair for Driving VLAs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "驾驶轨迹优化",
-  "core": "R$^2$-VLA 利用已有训练数据中的失败案例，通过特征差异构建修复操作库，并基于场景观测选择修复操作，对VLA中间特征进行修复以生成最终轨迹",
-  "gain": "在NAVSIM数据集上，PDMS从90.48提升至92.76，ePDMS从86.30提升至91.04",
+  "core": "R$^2$-VLA 通过在中间视觉-语言特征上进行表示修复，利用已有训练数据中的失败案例，将不合理的轨迹预测修正为高质量轨迹，且不更新基础视觉-语言模型或动作头",
+  "gain": "PDMS从90.48提升至92.76，ePDMS从86.30提升至91.04，平均提升47.9点",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose R2-VLA, the first framework for efficient trajectory optimization through Representation Repair on intermediate VLA features."
  },
- "abs_zh": "视觉-语言-动作（VLA）模型已成为端到端自动驾驶轨迹规划中一个有前景的范式，训练后阶段在纠正规划失败方面发挥关键作用。然而，其有效性受到显著的计算开销以及收集额外长尾失败数据成本高的限制。为应对这些挑战，我们提出R2-VLA，首个通过中间VLA特征的表示修复实现高效轨迹优化的框架。该框架仅利用现有训练数据中的失败案例，同时保持视觉-语言模型（VLM）和动作头完全冻结。具体而言，我们首先设计了一个对比修复凝聚（CRC）模块，构建一个修复操作集，以捕捉不同场景间的共享模式。这些操作源自通过对比基础VLA模型的失败轨迹预测与对应真值轨迹所获得的特征偏移，完全基于现有训练集。随后，我们引入修复预览路由（RPR），一个轻量级路由网络，根据场景观测和轨迹预览选择合适的修复操作。选定的操作应用于VLM表示，随后该表示被输入到动作头以生成最终轨迹。在NAVSIM上的大量实验表明，R2-VLA将PDMS从90.48提升至92.76，ePDMS从86.30提升至91.04，在1,251个失败场景中实现了平均47.9点的提升，且无需对VLM或动作头进行微调。",
- "contrib": [],
+ "abs_zh": "视觉-语言-动作（VLA）模型已成为端到端自动驾驶轨迹规划中一种有前景的范式，训练后的优化在纠正规划失败方面起着关键作用。然而，其有效性受到显著的计算开销以及收集额外长尾失败数据成本高的限制。为应对这些挑战，我们提出R2-VLA，首个通过中间VLA特征上的表示修复实现高效轨迹优化的框架。该框架仅利用现有训练数据中的失败案例，同时保持视觉-语言模型（VLM）和动作头完全冻结。具体而言，我们首先设计了一个对比修复凝聚（CRC）模块，用于构建一组修复操作符，以捕捉不同场景间的共享模式。这些操作符源自通过对比基础VLA模型的失败轨迹预测与对应真值轨迹所获得的特征偏移，全部基于现有训练集。随后，我们引入了修复预览路由（RPR），一个轻量级的路由网络，根据场景观测和轨迹预览选择合适的修复操作符。选定的操作符应用于VLM表示，随后该表示被输入到动作头以生成最终轨迹。在NAVSIM上的大量实验表明，R2-VLA将PDMS从90.48提升至92.76，ePDMS从86.30提升至91.04，在1,251个失败场景中实现了平均47.9点的提升，且无需对VLM或动作头进行微调。",
+ "contrib": [
+  {
+   "en": "In this paper, we propose R2-VLA, a novel trajectory optimization framework that dynamically repairs planning representations while keeping the underlying vision-language action model frozen, as shown in Fig. 1c.",
+   "zh": "本文提出 R2-VLA，一种新型轨迹优化框架，该框架在保持底层视觉-语言动作模型冻结的前提下，动态修复规划表示，如图 1c 所示。"
+  },
+  {
+   "en": "We propose R2-VLA, a novel framework that improves failed driving plans through VLM representation repair, utilizing solely existing datasets while keeping the base model completely frozen.",
+   "zh": "我们提出 R2-VLA，一种通过视觉-语言模型表示修复来改进失败驾驶计划的新型框架，仅利用现有数据集，且保持基础模型完全冻结。"
+  },
+  {
+   "en": "We introduce Contrastive Repair Consolidation (CRC) to construct generalized repair operators, capturing the essential latent residuals of successful planning.",
+   "zh": "我们提出对比修复凝聚（Contrastive Repair Consolidation, CRC）来构建通用的修复算子，捕捉成功规划中的本质潜在残差。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We propose R2-VLA to predict high-quality driving trajectories by repairing the planning representations fed to the action head. Formally, given the sensor input I_cam, historical trajectories H_traj, navigation commands C_nav, and ego status S_ego, the driving VLA first provides a planning representation ZinRl×d through the VLM, where l is the number of tokens and d is the feature dimension. Then the action head G outputs the trajectory tau based on the planning representation Z, which can be formulated as",
+    "zh": "我们提出 R2-VLA 以通过修复输入至动作头的规划表示来预测高质量的驾驶轨迹。形式上，给定传感器输入 I_cam、历史轨迹 H_traj、导航指令 C_nav 以及车辆状态 S_ego，驾驶 VLA 首先通过视觉-语言模型（VLM）提供一个规划表示 ZinRl×d，其中 l 是 token 的数量，d 是特征维度。然后动作头 G 基于规划表示 Z 输出轨迹 tau，这可以表示为"
+   },
+   {
+    "en": "where denotes the predicted ego trajectory over the next T time steps, with (x_t,y_t) representing the ego position and theta_t the heading angle in the current ego-centric coordinate frame. As outlined in Fig. 2, R2-VLA consists of two core modules.",
+    "zh": "其中表示在接下来 T 个时间步内预测的车辆轨迹，(x_t,y_t) 表示当前车辆中心坐标系下的车辆位置，theta_t 表示车辆朝向角。如图 2 所示，R2-VLA 由两个核心模块组成。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Contrastive Repair Consolidation",
+    "zh": "对比修复凝聚"
+   },
+   {
+    "en": "Repair-Preview Routing",
+    "zh": "Repair-Preview 路由"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "In this paper, we presented R2-VLA, a trajectory optimization framework that improves failed driving plans through intermediate representation repair without fine-tuning the original VLM or action head. Rather than relying on repeated policy updates or additional privileged teachers, R2-VLA exploits existing driving logs to recover planning capabilities within a frozen VLA.",
+   "zh": "本文提出 R2-VLA，一种轨迹优化框架，通过中间表示修复来改进失败的驾驶计划，而无需对原始视觉-语言模型（VLM）或动作头进行微调。与依赖重复策略更新或额外的特权教师不同，R2-VLA 利用现有的驾驶日志，在冻结的视觉-语言智能体（VLA）中恢复规划能力。"
+  },
+  {
+   "en": "R2-VLA currently selects a single repair operator from a fixed bank.",
+   "zh": "R2-VLA 当前从一个固定的操作库中选择单一的修复操作符。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "In this paper, we presented R2-VLA, a trajectory optimization framework that improves failed driving plans through intermediate representation repair without fine-tuning the original VLM or action head.",
+   "zh": "本文提出了R2-VLA，一种轨迹优化框架，通过中间表示修复来改进失败的驾驶计划，而无需对原始视觉-语言模型或动作头进行微调。"
+  },
+  {
+   "en": "These results highlight representation repair as an effective alternative to further policy optimization for recovering failed driving plans.",
+   "zh": "这些结果表明，表示修复作为一种有效的替代方案，可以用于恢复失败的驾驶计划，而无需进一步的策略优化。"
+  }
+ ],
  "story": {
   "task": "驾驶轨迹优化",
-  "what": "R$^2$-VLA 利用已有训练数据中的失败案例，通过特征差异构建修复操作库，并基于场景观测选择修复操作，对VLA中间特征进行修复以生成最终轨迹",
-  "claim": "作者认为轨迹规划中的失败本质是中间表征的偏差，而非模型参数的错误，因此只需在表征层面进行局部修正即可提升性能",
-  "prior": "前人通过端到端微调或收集长尾失败数据进行后训练，依赖大量额外数据和模型更新",
-  "gap": "传统方法需要大量新数据和模型微调，导致成本高且难以扩展；R$^2$-VLA 仅使用已有训练数据，冻结VLM和动作头，实现高效修复",
+  "what": "R$^2$-VLA 通过在中间视觉-语言特征上进行表示修复，利用已有训练数据中的失败案例，将不合理的轨迹预测修正为高质量轨迹，且不更新基础视觉-语言模型或动作头",
+  "claim": "作者认为规划失败源于视觉-语言表示的次优条件，而非动作生成器本身的固有缺陷",
+  "prior": "前人采用强化学习通过轨迹采样与奖励反馈更新策略，或使用知识蒸馏依赖特权标注和多阶段训练，均需大量计算和额外监督信号",
+  "gap": "传统方法依赖昂贵的重训练和额外标注，而本文通过仅使用现有训练数据中的失败案例，在不更新基础模型的前提下，直接修复表示特征，解决了计算开销大和数据获取成本高的问题",
   "kind": "新方法",
-  "hook": "修复表征，不微调模型",
+  "hook": "不更新模型，仅修复表示",
   "how": [
    {
-    "h": "特征对比",
-    "d": "通过对比基础VLA模型预测失败轨迹与真实轨迹的中间特征，提取特征偏移，形成可复用的特征变化模式"
+    "h": "特征对比分析",
+    "d": "通过对比基础VLA模型在失败轨迹预测与真实轨迹之间的特征差异，提取出特征偏移，构建用于修复的潜在模式"
    },
    {
-    "h": "构建修复库",
-    "d": "将特征偏移模式组织为修复操作库，每个操作对应一种常见场景下的表征修正方式，基于共享模式归纳生成"
+    "h": "构建修复操作库",
+    "d": "基于特征偏移，设计对比修复凝聚（CRC）模块，归纳出跨场景共享的修复操作，形成可复用的修复算子集合"
    },
    {
-    "h": "路由选择",
-    "d": "引入Repair-Preview Routing网络，根据当前场景观测和轨迹预览，动态选择最匹配的修复操作进行应用"
+    "h": "路由选择机制",
+    "d": "引入修复预览路由（RPR）网络，根据场景观测和轨迹预览动态选择最合适的修复操作进行应用"
    },
    {
-    "h": "表征修复",
-    "d": "将选定的修复操作应用于VLM的中间表征，修正其表征偏差，再将修复后的表征输入动作头生成最终轨迹"
+    "h": "特征修复与推理",
+    "d": "将选定的修复操作应用于视觉-语言表示，再将修复后的表示输入动作头，生成最终的轨迹输出"
    }
   ],
   "proof": [
    {
     "h": "NAVSIM",
-    "d": "在NAVSIM数据集上，PDMS从90.48提升至92.76，ePDMS从86.30提升至91.04，平均提升47.9点，覆盖1251个失败场景"
+    "d": "PDMS从90.48提升至92.76，ePDMS从86.30提升至91.04，平均提升47.9点，在1251个失败场景中未对VLM或动作头进行微调"
+   },
+   {
+    "h": "Qwen3-VL",
+    "d": "PDMS从88.90提升至91.45，表明在不同视觉-语言模型上均能有效提升轨迹质量"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Vision-language-action (VLA) models advance end-to-end autonomous driving by bridging visual understanding and linguistic reasoning with trajectory planning. Despite extensive imitation learning for VLA, serious planning failures still exist in long-tail cases.",
+   "To address this challenge, post-training has emerged as a crucial paradigm for enhancing VLA planning capabilities, primarily through reinforcement learning and knowledge distillation, as shown in Fig. 1(a,b). Reinforcement learning evaluates generated trajectories via driving rewards to update the policy. Repeated trajectory sampling, scoring, and optimization incur prohibitive computational overhead, while persistently unsuccessful rollouts yield little informative feedback. Alternatively, knowledge distillation leverages privileged teacher models to supervise student features or action predictions, which requires costly privileged annotations and multi-stage training. Both paradigms rely heavily on costly policy retraining and extra supervised signals, such as reward engineering or privileged annotations, which motivates us to explore a tuning-free alternative for the foundation model: leveraging existing driving experience to guide planning without updating the original VLA.",
+   "Inspired by hidden-state interventions in language models, multimodal models, and robotic VLAs, we investigate whether representation repair can elicit the intrinsic planning capabilities of a frozen driving model. Since trajectory quality hinges heavily on the vision-language model (VLM) representations supplied to the action generator, we posit that planning failures stem primarily from suboptimal conditioning features rather than an inherent inability of the generator itself."
+  ],
+  "exp": [
+   "Acceptance requires a repaired score above 90 and a positive marginal gain.",
+   "Table 2: Comparison with state-of-the-art methods on the NAVSIM v2 with ePDMS.",
+   "R2-VLA raises ReCogDrive-RL from 90.48 to 92.76 PDMS (+2.28), exceeding the reported DriveIK (92.2), ELF-VLA (91.0), and ReflectDrive (91.1) scores.",
+   "Ego progress increases from 85.8 to 88.3, alongside improved collision and road compliance, rather than trading progress for more conservative behavior.",
+   "On Qwen3-VL with a flow-matching head, PDMS also improves from 88.90 to 91.45 (+2.55).",
+   "Table 2 shows that R2-VLA improves ReCogDrive-IL from 86.30 to 91.04 ePDMS (+4.74), compared with 90.6 for DriveIK, 89.7 for DriveFine, and 87.1 for ELF-VLA.",
+   "Drivable-area compliance increases from 94.5 to 98.6, while collision and time-to-collision scores also improve.",
+   "Failure Gain averages gains on Base <70 scenes."
+  ]
+ },
+ "aid": "2612.30211",
+ "teaser": {
+  "num": 1,
+  "cap": "Post-training versus Representation Repair. (a) Reinforcement learning improves policy behavior in failure scenarios through reward-guided updates. (b) Knowledge distillation relies on a teacher model to transfer privileged information that helps improve performance in failure cases to a student model. (c) R2-VLA mines the model’s intrinsic failure-recovery capability at the representation level to construct repair operators. A learned routing module then enables cross-scene trajectory improvement while keeping the original model frozen and requiring no additional privileged information.",
+  "imgs": [
+   "https://arxiv.org/html/2612.30211v1/fig1_comparison.png"
+  ],
+  "cap_zh": "训练后方法与表征修复。(a) 强化学习通过奖励引导的更新，在失败场景中改进策略行为。(b) 知识蒸馏依赖于一个教师模型，将有助于在失败情况下提升性能的特权信息传递给学生模型。(c) R2-VLA 在表征层面挖掘模型的内在失败恢复能力，以构建修复操作符。一个学习到的路由模块则能够在不冻结原始模型、无需额外特权信息的情况下，实现跨场景轨迹的改进。"
+ }
 }

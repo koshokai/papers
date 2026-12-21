@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型压缩",
-  "core": "LoopZip是一种训练自由的视觉标记压缩算法，用于减少反复处理长视觉序列的计算和GPU内存成本",
-  "gain": "在50%压缩比下保留97.16%的原始模型性能，87.5%压缩比下超过最强基线5.36%",
+  "task": "视觉令牌压缩",
+  "core": "LoopZip通过早期聚合构建候选池，并利用前两次调用的注意力平均值进行跨调用选择，再通过权重共享的值校正联合优化输出，将长视觉序列压缩为短序列",
+  "gain": "在50%剪枝比下保留97.16%原始模型性能，在87.5%剪枝比下超越最强基线5.36个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -62,39 +62,43 @@
  "limits": [],
  "aid": "2611.22728",
  "story": {
-  "task": "视觉语言模型压缩",
-  "what": "LoopZip是一种训练自由的视觉标记压缩算法，用于减少反复处理长视觉序列的计算和GPU内存成本",
-  "claim": "作者认为LoopZip解决了视觉标记在反复调用中的重要性变化和输出偏差问题",
-  "prior": "现有方法主要通过直接选择原始标记或结合选择与聚合来减少标记数量",
-  "gap": "直接标记选择可能忽略标记重要性随调用变化的情况，而聚合选择缺乏对共享注意力层前两次调用输出变化的联合考虑",
+  "task": "视觉令牌压缩",
+  "what": "LoopZip通过早期聚合构建候选池，并利用前两次调用的注意力平均值进行跨调用选择，再通过权重共享的值校正联合优化输出，将长视觉序列压缩为短序列",
+  "claim": "作者认为视觉令牌的重要性在不同调用间是动态变化的，仅依赖单次调用的注意力或静态选择无法保留跨调用所需的信息",
+  "prior": "FastV直接选择原始令牌，CDPruner考虑指令条件多样性，V2Drop基于跨层隐藏状态变化，VisionZip通过编码器注意力选令牌并合并相似项，VisionTrim结合全局重要性和局部空间关系",
+  "gap": "直接选择方法忽略调用间视觉令牌重要性的变化，可能丢弃后续调用所需信息；聚合方法缺乏对多调用输出差异的联合考量，导致信息保留不足",
   "kind": "新方法",
-  "hook": "训练自由压缩减少循环视觉语言模型的计算和内存成本",
+  "hook": "跨调用选择比单次选择更懂视觉需求",
   "how": [
    {
-    "h": "视觉聚合",
-    "d": "在循环骨干之前构建紧凑候选池"
+    "h": "早期聚合",
+    "d": "在循环骨干网络前构建紧凑的候选令牌池，通过编码器注意力机制筛选并聚合相似视觉令牌，形成初始候选集"
    },
    {
     "h": "跨调用选择",
-    "d": "平均来自前两次相同共享注意力层调用的指令注意力，保留需要的标记"
+    "d": "利用同一共享注意力层前两次调用的指令注意力平均值，选择在两个状态中均被需要的令牌，确保信息在不同调用间持续保留"
    },
    {
-    "h": "权重绑定值修正",
-    "d": "联合调整共享视觉-价值调整，以适应两个预选择层输出"
+    "h": "值校正",
+    "d": "采用权重共享机制，联合拟合共享的视觉-值调整参数，使两个预选层输出在值层面趋于一致，降低跨状态输出偏差"
    }
   ],
   "proof": [
    {
     "h": "LoopVL-1B",
-    "d": "在50%压缩比下保留97.16%的原始模型性能，87.5%压缩比下超过最强基线5.36%"
+    "d": "在50%剪枝比下保留97.16%原始模型性能，在87.5%剪枝比下超越最强基线5.36个百分点，证明信息保留能力优于现有方法"
    },
    {
-    "h": "Hugging Face Transfo",
-    "d": "在三种剪枝比例下，LoopVL-1B与LoopZip相比，峰值分配GPU内存减少58.36%-58.98%，实现2.01-2.47倍的端到端加速"
+    "h": "RESTORE",
+    "d": "在11个基准中平均领先RESTORE 2.70个百分点，且在9个基准上排名第一，说明跨调用选择有效提升了输出一致性"
+   },
+   {
+    "h": "Prefill",
+    "d": "预填充加速达2.76–3.23倍，缓存解码加速1.16–1.62倍，表明推理延迟和GPU内存占用显著降低"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision–language models (VLMs) excel in image understanding, visual question answering, and multimodal reasoning, with progress partly driven by greater parameter counts and network depth. However, stacking independent layers increases parameter storage and deployment costs. Looped VLMs repeatedly execute shared layers and update visual and language representations, approaching larger models’ performance with fewer parameters. Yet long visual sequences from high-resolution images still require repeated processing, incurring high computation and GPU memory costs.",

@@ -3,47 +3,92 @@
  "t": "IterUI: Learning DOM-Grounded Local Visual Code Editing for UI-to-Code",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
-  "task": "UI到代码的局部视觉修正",
-  "core": "IterUI 基于DOM组件与视觉差异的对应关系，生成针对性的代码补丁，并在完整页面渲染后验证其效果，将局部视觉错误修正与代码更新直接关联",
-  "gain": "在UIHTML上，VLM评分从66.80提升至69.12，说明局部修正显著提升了视觉一致性",
+  "task": "局部视觉代码编辑",
+  "core": "IterUI 基于视觉差异检测，将局部视觉错误与具体 DOM 组件关联，生成可执行的代码补丁，并在完整页面渲染后验证其效果，从而实现精准的局部修复",
+  "gain": "VLM分数从66.80提升至69.12，说明局部编辑显著提升视觉一致性",
   "kind": "新方法"
  },
  "about": {
   "en": "Based on this formulation, we propose IterUI, a closed-loop framework that detects discrepancies between a reference screenshot and the current rendering, grounds them to DOM components, and generates targeted patches from localized visual evidence, component code, and ancestor layout context."
  },
- "abs_zh": "视觉-语言模型（VLMs）能够从用户界面截图生成可执行网页，但纠正其残留的视觉差异仍具挑战性。现有全页优化将每项修正视为另一页生成步骤，导致局部视觉错误与其负责代码之间的对应关系隐式且可能干扰已正确区域。我们将其提出为局部视觉代码编辑，其中每个操作配对一个可定位的DOM组件与一个可执行的代码更新，其效果在完整页面渲染后进行评估。基于此建模，我们提出IterUI，一个闭环框架，用于检测参考截图与当前渲染之间的差异，将其定位到DOM组件，并从局部视觉证据、组件代码和祖先布局上下文中生成针对性补丁。IterUI在掩蔽非目标像素的同时保留原始图像画布，以维持视觉修正所需的定位与尺度信息。每个补丁被重新整合到完整页面中，并仅在基于渲染的验证后被接受。由于该框架仅需可编辑源代码、浏览器渲染结果以及渲染后的DOM，因此也可用于优化现有VLM输出，而无需更新其参数。我们进一步在优化轨迹上训练IterUI-Coder-8B，并使用分组评分相对策略优化（GSRPO）优化其代码生成动作，该方法通过联合评估一组渲染候选结果来构建对比视觉奖励。在四个UI到代码基准测试中，使用与训练奖励模型不同的测试时间评判者，IterUI-Coder-8B在评估的开源模型中取得了最高的VLM分数。在UIHTML数据集上，IterUI进一步将VLM分数从66.80提升至69.12。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）能够从用户界面截图生成可执行网页，然而纠正其残留的视觉差异仍具挑战性。现有全页优化将每项修正视为另一页生成步骤，导致局部视觉错误与其对应代码之间的关系隐含且可能干扰已正确区域。我们提出将UI优化视为局部视觉代码编辑，其中每个操作配对一个可定位的DOM组件与一个可执行的代码更新，其效果在完整页面渲染后进行评估。基于此建模方式，我们提出IterUI，一个闭环框架，该框架检测参考截图与当前渲染之间的差异，将这些差异定位到DOM组件，并从局部视觉证据、组件代码以及祖先布局上下文生成针对性补丁。IterUI在掩蔽非目标像素的同时保留原始图像画布，从而保留用于视觉修正的位置与尺度信息。每个补丁被重新整合到完整页面中，并仅在基于渲染的验证后被接受。由于该框架仅需可编辑源代码、浏览器渲染结果以及渲染后的DOM，因此也可用于优化现有VLM的输出，而无需更新其参数。我们进一步在优化轨迹上训练IterUI-Coder-8B，并采用分组评分相对策略优化（GSRPO）优化其代码生成动作，该方法通过联合评估一组渲染候选结果来构建对比视觉奖励。在四个UI到代码基准测试中，使用与训练奖励模型不同的测试判别器，IterUI-Coder-8B在评估的开源模型中取得了最高的VLM分数。在UIHTML数据集上，IterUI进一步将VLM分数从66.80提升至69.12。11footnotetext: 通讯作者。",
+ "contrib": [
+  {
+   "en": "We propose IterUI, which realizes this formulation through localized discrepancy detection, DOM grounding, context-aware component editing, and full-page visual verification, while remaining applicable to existing VLMs.",
+   "zh": "我们提出 IterUI，通过局部差异检测、DOM 定位、上下文感知的组件编辑以及全页视觉验证来实现这一公式，同时保持对现有视觉-语言模型的兼容性。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Before presenting our formulation, we first examine whether explicitly connecting a visual discrepancy to its editable code scope improves repair. We use 171 single-edit examples collected from real editing trajectories, each pairing a clean reference with a singly modified implementation. Four configurations progressively expose the correspondence: A provides full screenshots and HTML; B additionally specifies where to look through the oracle region; C specifies where to edit by adding the corresponding code fragment; and D requests a local update to that fragment. All four configurations retain the full screenshots and full HTML. We report full-page and local DINO score gains, target-region repair, and off-target damage; Appendix C.1 provides the complete metric definitions.",
+    "zh": "在呈现我们的建模方法之前，我们首先考察是否显式地将视觉差异与其可编辑的代码范围关联能够提升修复效果。我们使用了从真实编辑轨迹中收集的171个单次编辑示例，每个示例配对一个干净的参考实现与一个仅单次修改的实现。四种配置逐步暴露了这种对应关系：A 提供完整的截图和HTML代码；B 在A的基础上，通过oracle区域指定需要关注的位置；C 通过添加相应的代码片段来指定编辑位置；D 请求对该代码片段进行局部更新。所有四种配置均保留完整的截图和完整的HTML代码。我们报告了全页和局部DINO得分提升、目标区域修复效果以及非目标区域的损伤情况；附录C.1提供了完整的指标定义。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminary Study: Making Visual-to-Code Correspondence Explicit",
+    "zh": "初步研究：使视觉到代码的对应关系显式化"
+   },
+   {
+    "en": "Problem Formulation: Local Visual Code Editing",
+    "zh": "问题表述：局部视觉代码编辑"
+   },
+   {
+    "en": "IterUI framework",
+    "zh": "IterUI 框架"
+   },
+   {
+    "en": "Learning the Local Visual Code Editor",
+    "zh": "学习局部视觉代码编辑器"
+   },
+   {
+    "en": "Group-Scored Relative Policy Optimization",
+    "zh": "组评分相对策略优化"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We formulate visual refinement for UI-to-code as local visual code editing, where each refinement action couples a grounded DOM component with an executable code update and is evaluated through its full-page rendered effect. Based on this formulation, we propose IterUI, a closed-loop framework that connects discrepancy detection, DOM grounding, localized component editing, and render-based verification.",
+   "zh": "我们将 UI 到代码的视觉优化建模为局部视觉代码编辑，其中每个优化动作将一个有依据的 DOM 组件与一个可执行的代码更新耦合，并通过其全页面渲染效果进行评估。基于这一建模，我们提出 IterUI，一个闭环框架，将差异检测、DOM 定位、局部组件编辑和基于渲染的验证相连接。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Although IterUI improves high-fidelity UI-to-code generation through localized visual refinement, it has several limitations.",
+   "zh": "尽管 IterUI 通过局部视觉优化提升了高保真度的界面到代码生成，但它仍存在若干局限性。"
+  },
+  {
+   "en": "First, the current framework focuses on static webpage rendering. Our experiments evaluate HTML/CSS outputs rendered as screenshots, and do not consider dynamic JavaScript behavior, interactive states, animations, or scrolling behavior. Extending localized refinement to dynamic and interactive UI states is an important direction for future work.",
+   "zh": "首先，当前框架专注于静态网页渲染。我们的实验评估了以截图形式渲染的 HTML/CSS 输出，未考虑动态 JavaScript 行为、交互状态、动画或滚动行为。将局部优化扩展到动态和交互式 UI 状态是未来工作的重要方向。"
+  }
+ ],
  "story": {
-  "task": "UI到代码的局部视觉修正",
-  "what": "IterUI 基于DOM组件与视觉差异的对应关系，生成针对性的代码补丁，并在完整页面渲染后验证其效果，将局部视觉错误修正与代码更新直接关联",
-  "claim": "作者认为视觉错误的根源在于局部DOM组件，而非整体页面重生成，因此局部、可验证的代码编辑比全局重生成更高效且更精准",
-  "prior": "现有方法将修正视为完整页面生成过程，通过全页重生成来修复视觉偏差，缺乏对局部错误与具体代码的明确映射",
-  "gap": "前人方法隐式关联视觉错误与代码，可能扰动已正确区域；本文通过DOM组件定位与渲染验证，实现了局部、可追溯的代码更新",
+  "task": "局部视觉代码编辑",
+  "what": "IterUI 基于视觉差异检测，将局部视觉错误与具体 DOM 组件关联，生成可执行的代码补丁，并在完整页面渲染后验证其效果，从而实现精准的局部修复",
+  "claim": "作者认为视觉偏差与代码修改之间的对应关系是修复的关键，而非整体页面重生成",
+  "prior": "现有方法通过全页面重生成进行修正，隐式处理视觉错误与代码位置的对应关系，导致局部错误未解决且可能引入副作用",
+  "gap": "前人方法因全页面重生成而丢失局部错误与代码修改的明确映射，无法定位具体修改位置，且易扰动已正确区域；本文通过局部补丁与渲染验证建立了清晰的视觉-代码对应",
   "kind": "新方法",
-  "hook": "局部修正比全局重生成更精准",
+  "hook": "局部修正是关键，不是重做整个页面",
   "how": [
    {
     "h": "检测差异",
-    "d": "比较参考截图与当前渲染结果，识别出局部视觉偏差区域"
+    "d": "比较参考截图与当前渲染结果，识别局部视觉偏差，定位具体错误区域"
    },
    {
-    "h": "定位DOM",
-    "d": "将视觉差异映射到具体的DOM组件，建立视觉错误与组件的对应关系"
+    "h": "DOM定位",
+    "d": "将视觉偏差锚定到对应的 DOM 组件，确保修改目标与视觉问题一致"
    },
    {
     "h": "生成补丁",
-    "d": "结合局部视觉证据、组件代码和祖先布局上下文，生成可执行的代码修改"
+    "d": "结合局部视觉证据、组件代码和祖先布局上下文，生成可执行的代码更新片段"
    },
    {
     "h": "渲染验证",
@@ -53,14 +98,48 @@
   "proof": [
    {
     "h": "UIHTML",
-    "d": "在UIHTML上，VLM评分从66.80提升至69.12，说明局部修正显著提升了视觉一致性"
+    "d": "VLM分数从66.80提升至69.12，说明局部编辑显著提升视觉一致性"
    },
    {
-    "h": "四基准测试",
-    "d": "在四个UI到代码基准上，IterUI-Coder-8B获得最高VLM分数，优于其他开源模型"
+    "h": "Design2Code",
+    "d": "DINOv3相似度从91.58升至94.35，VLM分数从58.98升至66.94，证明局部修复优于全页面重生成"
+   },
+   {
+    "h": "All Roles",
+    "d": "在三个编辑器上比迭代基线提升4.00–5.39个VLM点，且减少28–34%的token使用，表明局部方法更高效"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Recent vision-language models (VLMs) have made substantial progress in generating HTML code from UI design mockups. Given a reference screenshot, these models can often produce a complete webpage with a plausible layout and component structure. However, the rendered result may still differ from the reference in spacing, typography, alignment, colors, and element proportions. Correcting these residual errors is essential for high-fidelity UI generation, but requires a model to connect what looks wrong in the rendered page with where and how the underlying code should be changed.",
+   "The central difficulty is translating visual discrepancies into effective code edits. A model may recognize a mismatch in the rendered page while still needing to determine which code controls it and what update would correct it. Existing refinement approaches commonly request an entirely revised page, leaving this visual-to-code correspondence implicit within a long implementation. As illustrated in Figure 1, full-page revisions can leave local errors unresolved and introduce unintended changes elsewhere. Moreover, the visually mismatched element is not always the correct edit target: fixing a button’s alignment may require modifying its parent container’s layout rules. Effective refinement therefore calls for an action that connects the visual discrepancy to an explicit code target and update.",
+   "Therefore, we formulate visual refinement for UI-to-code as local visual code editing. Instead of predicting a complete revised page, each refinement action couples a grounded DOM component with an executable code update, whose effect is evaluated after reintegration into the full page."
+  ],
+  "exp": [
+   "Claude Sonnet 5 achieves 76.4% pairwise agreement with human preference and an Elo Pearson correlation of 0.9837 (Appendix B.2).",
+   "Applying IterUI further improves both metrics on every dataset: the UIHTML VLM score rises from 66.80 to 69.12.",
+   "On Design2Code, IterUI-Coder-8B improves over Qwen3-VL-32B-Instruct on both metrics, increasing DINOv3 similarity from 91.58 to 94.35 and the VLM score from 58.98 to 66.94.",
+   "IterUI (All Roles) improves over the iterative baseline by 4.00–5.39 VLM points across the three editors while reducing token usage by roughly 28–34%, despite requiring more calls.",
+   "Replacing only the component editor yields positive gains over the shared Direct starting point (+1.23 and +3.75) and outperforms full-page iterative revision in both cases, while keeping IterUI’s feedback, DOM grounding, and acceptance modules fixed."
+  ]
+ },
+ "aid": "2612.30813",
+ "fig": {
+  "num": 2,
+  "cap": "The IterUI paradigm. The pipeline achieves high-fidelity UI alignment via vision-driven, component-level code patching, while the model is trained through an SFT and GSRPO pipeline.",
+  "imgs": [
+   "https://arxiv.org/html/2612.30813v1/fig3.png"
+  ],
+  "cap_zh": "IterUI范式。该流程通过视觉驱动的组件级代码补丁实现高保真UI对齐，而模型则通过SFT和GSRPO流程进行训练。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Comparison of global and localized visual refinement. In the illustrated example, full-page revisions leave local discrepancies unresolved. IterUI identifies mismatched regions, grounds them to DOM components, and applies targeted code patches with visual verification.",
+  "imgs": [
+   "https://arxiv.org/html/2612.30813v1/fig1.png"
+  ],
+  "cap_zh": "全局与局部视觉优化的对比。在示例中，全页修改未能解决局部差异。IterUI 识别出不匹配区域，将其关联到 DOM 组件，并应用针对性的代码补丁，同时进行视觉验证。"
+ }
 }

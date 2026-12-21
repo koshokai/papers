@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "机器人政策",
-  "core": "CLOSURE-VLA 将视觉位置分为宽窄两部分，宽部分保持全宽计算，窄部分生成独立状态",
-  "gain": "平均减少23.38点，1.35%更多FLOPs，7.47-7.94ms更多延迟",
-  "kind": "分析研究"
+  "task": "机器人视觉策略",
+  "core": "CLOSURE-VLA将512个视觉位置分为64个全宽位置和448个窄状态位置，窄状态独立更新并参与注意力计算，全宽计算仅用于前64个视觉位置",
+  "gain": "CLOSURE-VLA的解码器中位延迟从49.16ms降至25.75ms，说明计算效率显著提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "Robot policies run hundreds of visual positions at full width each time they predict an action."
@@ -53,35 +53,47 @@
  "limits": [],
  "aid": "2612.05230",
  "story": {
-  "task": "机器人政策",
-  "what": "CLOSURE-VLA 将视觉位置分为宽窄两部分，宽部分保持全宽计算，窄部分生成独立状态",
-  "claim": "作者认为窄状态能有效减少视觉计算量",
-  "prior": "传统方法将所有视觉位置保持全宽计算",
-  "gap": "宽部分的全宽计算导致政策运行缓慢，窄部分的独立状态能有效减少计算",
-  "kind": "分析研究",
-  "hook": "窄状态加速机器人政策",
+  "task": "机器人视觉策略",
+  "what": "CLOSURE-VLA将512个视觉位置分为64个全宽位置和448个窄状态位置，窄状态独立更新并参与注意力计算，全宽计算仅用于前64个视觉位置",
+  "claim": "作者认为视觉上下文的冗余计算是主要瓶颈，真正需要的是局部可访问的、轻量级的视觉状态表示，而非全部视觉位置的全宽处理",
+  "prior": "OpenVLA-OFT等方法对所有512个视觉位置进行全宽处理，每个位置都参与全宽度注意力计算",
+  "gap": "前人做法导致大量冗余计算，无法在保持视觉上下文有效性的同时提升推理效率，CLOSURE-VLA通过窄状态路径实现了高效且可访问的视觉表示",
+  "kind": "新方法",
+  "hook": "窄状态解耦，高效不丢失",
   "how": [
    {
-    "h": "宽部分",
-    "d": "64个视觉位置保持全宽计算"
+    "h": "共享前缀",
+    "d": "前64个视觉位置与非视觉位置共享前缀，以统一的宽路径处理初始视觉和语言信息"
    },
    {
-    "h": "窄部分",
-    "d": "448个视觉位置生成独立状态"
+    "h": "窄状态更新",
+    "d": "其余448个视觉位置使用128维窄残差状态，独立生成查询、键、值，并在每一层由读出层更新状态"
+   },
+   {
+    "h": "全宽计算限制",
+    "d": "仅在前64个视觉位置上运行全宽的前馈子层，其余视觉位置不进行全宽计算"
+   },
+   {
+    "h": "学生路径训练",
+    "d": "在OpenVLA-OFT上使用学生路径读出、流策略的前缀键值目标和动作监督，训练窄路径的参数"
    }
   ],
   "proof": [
    {
     "h": "OpenVLA-OFT",
-    "d": "平均减少23.38点，1.35%更多FLOPs，7.47-7.94ms更多延迟"
+    "d": "CLOSURE-VLA的解码器中位延迟从49.16ms降至25.75ms，说明计算效率显著提升，且在平均成功率达到96.35%时实现了1.34倍的全策略加速"
    },
    {
     "h": "pi_0",
-    "d": "与PCA Hard K88相比，增加25点，1.35%更多FLOPs，7.47-7.94ms更多延迟"
+    "d": "在400次启动中，CLOSURE比K88多解出22.75个任务，比K88重复实验多解出23.38个，说明窄状态路径在复杂任务中更稳定有效"
+   },
+   {
+    "h": "pi_0.5",
+    "d": "相比Hard K80，CLOSURE在pi_0.5上多解出12.25个任务，尽管延迟增加7.47–7.94ms，但任务成功率仍更高，表明效率与性能的权衡是可行的"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) policies process visual context each time they choose the robot’s next commands (Kim et al., 2025b; Kim et al., 2025a). OpenVLA-OFT predicts eight commands from two views in one pass. It runs all 512 visual positions at the same width as language, proprioception, and action positions. How much of that computation can we remove while keeping the visual context useful to the policy?",

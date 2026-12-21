@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "问答长文档",
-  "core": "SkimPrefill 让小混合模型先读整个输入，直到早期注意力层，然后用该层的一个注意力头对图像和段落进行评分，将得分最高的单位作为普通更短的提示传递给目标",
-  "gain": "在128K令牌上，SkimPrefill将Qwen3.5-9B",
-  "kind": "分析研究"
+  "task": "长输入下预填充加速",
+  "core": "SkimPrefill 让小混合模型先读完整输入，以半分辨率图像和整段文本为单位，在早期层的一个注意力头中评分，将最高分的完整单元作为简短提示传递给目标模型",
+  "gain": "在128K token输入下，SkimPrefill使Qwen3.5-9B",
+  "kind": "新方法"
  },
  "about": {
   "en": "Based on these findings, we propose SkimPrefill, which lets the small hybrid model read the whole input first, up to that early layer, with images at half resolution."
@@ -54,35 +54,43 @@
  "limits": [],
  "aid": "2611.24431",
  "story": {
-  "task": "问答长文档",
-  "what": "SkimPrefill 让小混合模型先读整个输入，直到早期注意力层，然后用该层的一个注意力头对图像和段落进行评分，将得分最高的单位作为普通更短的提示传递给目标",
-  "claim": "作者认为目标模型可以利用小模型在早期注意力层的注意力来快速预填充",
-  "prior": "现有方法通常通过评分输入或小模型来剪枝输入",
-  "gap": "剪枝方法需要对每个或合并的令牌进行评分，而目标模型通常依赖于整个图像或段落",
-  "kind": "分析研究",
-  "hook": "小模型先读取整个输入，提高预填充速度",
+  "task": "长输入下预填充加速",
+  "what": "SkimPrefill 让小混合模型先读完整输入，以半分辨率图像和整段文本为单位，在早期层的一个注意力头中评分，将最高分的完整单元作为简短提示传递给目标模型",
+  "claim": "作者认为问题的关键证据存在于少数完整的图像或段落中，而非分散的单个token",
+  "prior": "FastV 用目标模型早期层的注意力对视觉token进行排序并剪枝；FlexSelect 使用更深参考层的注意力，但需训练；SGP 和 IF-Prune 依赖目标家族的小模型生成答案后进行注意力聚合",
+  "gap": "前人方法多基于单个token评分，导致目标模型仍需处理完整输入，且剪枝后信息不完整，反而延长推理时间；本工作通过完整单元评分，保留了关键证据，避免了信息碎片化",
+  "kind": "新方法",
+  "hook": "证据在完整单元，不在单个token",
   "how": [
    {
-    "h": "读取",
-    "d": "小混合模型读取整个输入，直到早期注意力层"
+    "h": "读取输入",
+    "d": "小混合模型以半分辨率图像和完整段落为单位，读取整个长输入，运行至早期全注意力层"
    },
    {
-    "h": "评分",
-    "d": "小混合模型在早期注意力层的一个注意力头对图像和段落进行评分"
+    "h": "评分筛选",
+    "d": "在早期层的一个注意力头中，对每个完整图像或段落进行评分，得到其重要性分数"
    },
    {
-    "h": "传递",
-    "d": "将得分最高的单位作为普通更短的提示传递给目标"
+    "h": "生成提示",
+    "d": "将评分最高的完整单元作为整体，作为简短提示传递给目标模型，目标模型仅对这些单元进行预填充"
    }
   ],
   "proof": [
    {
     "h": "MMLongBench",
-    "d": "在128K令牌上，SkimPrefill将Qwen3.5-9B、Gemma-4-12B和Qwen3-VL-32B的预填充速度提高了3.7倍、11.6倍和8.2倍"
+    "d": "在128K token输入下，SkimPrefill使Qwen3.5-9B、Gemma-4-12B和Qwen3-VL-32B的预填充速度分别提升3.7倍、11.6倍和8.2倍"
+   },
+   {
+    "h": "Gemma-4-12B",
+    "d": "在32K和64K token输入下，速度提升随输入长度增长，且优于FastV，其准确率从35.0提升至45.4，优于全输入处理"
+   },
+   {
+    "h": "多任务数据集",
+    "d": "在19个数据集的五类任务上，保持高准确率的同时显著缩短预填充时间，尤其在输入过长时优势明显"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) answer questions about long interleaved inputs, such as documents of many pages and collections of hundreds of images, but respond slowly. A key source of this delay is the prefill, which passes every token of these inputs, up to 128K, through every layer before the first output token. However, a question usually depends on a small part of such an input. Token pruning therefore shortens the target’s prefill by dropping tokens that are redundant or that the answer does not need.",

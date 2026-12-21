@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "建筑功能识别",
-  "core": "BuildScale框架，用于大规模建筑属性映射",
-  "gain": "在七个空间隔离区域中，BuildScale在5,479个专家标注的建筑上实现了0.536的建筑功能宏F1",
-  "kind": "数据集"
+  "task": "建筑属性映射",
+  "core": "BuildScale利用VLM预测作为选择性监督，结合可靠性模型筛选可信的非住宅伪标签，通过分层地理分类器实现稀疏到密集的建筑属性映射",
+  "gain": "在佛罗里达州橙县七个独立区域，BuildScale达到0.536的宏F1",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce BuildScale, a reliability-aware sparse-to-dense framework that uses VLM predictions as selective supervision for large-scale building attributes mapping."
@@ -79,39 +79,43 @@
  },
  "aid": "2612.04698",
  "story": {
-  "task": "建筑功能识别",
-  "what": "BuildScale框架，用于大规模建筑属性映射",
-  "claim": "作者认为，现有标签稀疏限制了监督学习，而视觉-语言模型（VLMs）可以利用图像推断建筑属性，但全量推断成本高昂且简单传播会放大标签错误",
-  "prior": "前人通常使用手动标注的高质量标签，但成本高且难以大规模应用；VLMs尝试从图像中推断属性，但全量推断成本高且简单传播会放大标签错误",
-  "gap": "前人做法成本高且难以大规模应用，VLMs推断成本高且简单传播会放大标签错误",
-  "kind": "数据集",
-  "hook": "多源融合，可靠推断，轻量预测",
+  "task": "建筑属性映射",
+  "what": "BuildScale利用VLM预测作为选择性监督，结合可靠性模型筛选可信的非住宅伪标签，通过分层地理分类器实现稀疏到密集的建筑属性映射",
+  "claim": "作者认为视觉语言模型预测的可靠性应被显式建模，而非直接当作最终标签或盲目传播",
+  "prior": "前人采用朴素伪标签传播或穷尽式VLM推理，直接使用街景图像预测结果，未考虑预测可靠性与地理上下文的交互",
+  "gap": "前人方法因缺乏可靠性评估导致错误标签扩散，且未有效结合多源数据（街景、航拍、OSM）进行分层推理，造成属性标注偏差和性能下降",
+  "kind": "新方法",
+  "hook": "可靠性过滤胜过盲目传播",
   "how": [
    {
-    "h": "可靠性估计",
-    "d": "使用学习的可靠性模型结合答案空间置信度、高空影像支持和OpenStreetMap先验知识来估计街景VLM预测的可靠性"
+    "h": "可靠性建模",
+    "d": "构建一个学习到的可靠性模型，融合答案空间置信度、航拍图像支持和OpenStreetMap先验信息，评估街景VLM预测的可信度"
    },
    {
-    "h": "伪标签选择",
-    "d": "选择可信的非住宅伪标签用于层次地理分类"
+    "h": "选择性伪标签",
+    "d": "基于可靠性模型，仅保留高可信度的非住宅建筑伪标签，用于训练分层地理分类器，避免错误标签传播"
    },
    {
-    "h": "轻量级预测",
-    "d": "轻量级地理模型预测没有街景影像的建筑物"
+    "h": "分层推理",
+    "d": "对有街景观测的建筑使用VLM预测并经可靠性过滤后作为输入；对无街景观测的建筑，由轻量级地理模型进行预测"
    }
   ],
   "proof": [
    {
     "h": "Orange County",
-    "d": "在七个空间隔离区域中，BuildScale在5,479个专家标注的建筑上实现了0.536的建筑功能宏F1，优于朴素伪标签传播（0.464）"
+    "d": "在佛罗里达州橙县七个独立区域，BuildScale达到0.536的宏F1，优于朴素伪标签传播（0.464）和穷尽式VLM推理（0.428），说明可靠性过滤有效提升性能"
    },
    {
-    "h": "LiDAR高度",
-    "d": "在没有街景影像的1,320个非住宅建筑上，BuildScale实现了0.489，优于朴素伪标签传播（0.418）和0.429，分别提高了0.071和0.009（95%置信区间）"
+    "h": "无街景建筑",
+    "d": "在4495栋无街景建筑上，可靠性感知传播将宏F1从0.465提升至0.503，证明地理模型在缺失视觉证据下的鲁棒性"
+   },
+   {
+    "h": "非住宅建筑",
+    "d": "在1320栋非住宅建筑上，BuildScale实现0.489，比朴素传播提升17.1个百分点，RES和EDU召回率分别从93%到95%、65%到73%"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Building-level semantic information supports a wide range of urban applications, including land-use mapping, building stock assessment, urban morphology analysis, and city planning. Yet such information remains incomplete at scale. OpenStreetMap (OSM) provides extensive building footprints in many cities, but semantic attributes such as building function, type, and number of stories are often sparse, inconsistent, or geographically uneven. Manual annotation from imagery can produce higher-quality labels, but it is costly and difficult to scale across large and heterogeneous urban environments.",

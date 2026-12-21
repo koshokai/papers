@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "geospatial模型评估",
-  "core": "geo-eval-harness框架，用于控制模型比较",
-  "gain": "0.9点mIoU差异对应5.9倍计算量和额外GPU时间",
-  "kind": "分析研究"
+  "task": "地物基础模型评估",
+  "core": "geo-eval-harness 提供统一的评估框架，对100个地物基础模型在6个分类和14个分割数据集上进行多探针测试，使用固定预处理和探针设置比较模型性能",
+  "gain": "在SpaceNet2上，最佳冻结模型比ConvNeXt-T DINOv3多5.9倍的推理FLOPs",
+  "kind": "基准评测"
  },
  "about": {
   "en": "We propose geo-eval-harness, an open-source framework for controlled model comparisons."
@@ -90,35 +90,43 @@
  },
  "aid": "2611.33990",
  "story": {
-  "task": "geospatial模型评估",
-  "what": "geo-eval-harness框架，用于控制模型比较",
-  "claim": "作者认为控制条件下，GFMs在多光谱任务上优于通用视觉模型",
-  "prior": "前人通常使用不同预处理和探针进行评估",
-  "gap": "前人做法不一致，难以分离性能与评估选择",
-  "kind": "分析研究",
-  "hook": "控制条件下评估GFMs",
+  "task": "地物基础模型评估",
+  "what": "geo-eval-harness 提供统一的评估框架，对100个地物基础模型在6个分类和14个分割数据集上进行多探针测试，使用固定预处理和探针设置比较模型性能",
+  "claim": "作者认为模型性能差异的真实来源是评估设置而非模型本身，评估一致性比模型规模更重要",
+  "prior": "前人使用不同预处理方式和探针对同一模型进行评估，导致结果不可比，例如在分类任务中采用不同输入尺寸或池化策略",
+  "gap": "前人评估设置不一致，导致性能差异难以归因，无法判断模型真正能力，geo-eval-harness 通过固定输入和探针解决了评估不可复现的问题",
+  "kind": "基准评测",
+  "hook": "小精度差，大算力开销",
   "how": [
    {
-    "h": "数据处理",
-    "d": "保持每个数据集的原尺寸，使用v1.3探针"
+    "h": "统一输入处理",
+    "d": "输入保持原始尺寸并上采样至至少64像素，多光谱数据缺失波段被丢弃，分类任务使用位置token探针，分割任务不使用池化层"
    },
    {
-    "h": "模型适应",
-    "d": "使用v1.3探针，不使用池化层"
+    "h": "标准化探针设置",
+    "d": "分类任务使用v1.3探针探查注意力池化层的位置token，分割任务不使用池化，所有模型在相同探针和输入下运行"
    },
    {
-    "h": "计算转换",
-    "d": "将FLOPs转换为GPU时间"
+    "h": "预训练数据对齐",
+    "d": "每个数据集使用预训练归一化时所用的Sentinel-2处理层级（L1C或L2A）进行统一设定，确保数据处理一致性"
    }
   ],
   "proof": [
    {
     "h": "SpaceNet2",
-    "d": "0.9点mIoU差异对应5.9倍计算量和额外GPU时间"
+    "d": "在SpaceNet2上，最佳冻结模型比ConvNeXt-T DINOv3多5.9倍的推理FLOPs，仅提升0.9点mIoU，说明小精度差异带来巨大部署成本"
+   },
+   {
+    "h": "LoveDA",
+    "d": "输入从224提升到512像素，mIoU平均提升3.0点，最高达7.0点，说明输入尺寸对性能有显著影响"
+   },
+   {
+    "h": "分类任务对比",
+    "d": "在单个数据集上，前十大模型之间95%置信区间重叠率达73%，表明模型性能差异在统计上不显著，说明模型规模并非决定性因素"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Geospatial foundation models (GFMs) are developed to learn representations that transfer across Earth observation (EO) tasks, from agricultural monitoring and land-cover mapping to disaster response. These models differ in their pretraining methods and in their pretraining data, which varies in modality (optical, radar, hyperspectral), sensor (e.g., Sentinel-2 or aerial RGB), and spatial resolution (sub-meter to 30 m). As the range of available models grows, assessing their usefulness in downstream tasks requires a practical way to compare new candidates under controlled conditions.",

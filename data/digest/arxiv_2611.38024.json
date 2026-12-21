@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "手写孟加拉语土地记录提取",
-  "core": "使用细调的视觉语言模型来自动提取手写孟加拉语土地记录的方法",
-  "gain": "在未见过的村庄中，模型的字段得分达到95%，人工审核员需要修正2-4%的字符",
-  "kind": "分析研究"
+  "task": "手写孟加拉土地记录提取",
+  "core": "一个30亿参数的视觉语言模型通过细调读取扫描页，将手写土地记录自动转化为结构化数据，索引页提取khatian编号和地块列表，完整记录提取所有者信息和地块编号",
+  "gain": "在未见训练村庄的页面上，模型的场得分达到95%（索引页）和97%（完整记录），需修改字符比例为2-4%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We describe a system, now deployed for government use, that shortens this work."
@@ -45,35 +45,47 @@
  ],
  "aid": "2611.38024",
  "story": {
-  "task": "手写孟加拉语土地记录提取",
-  "what": "使用细调的视觉语言模型来自动提取手写孟加拉语土地记录的方法",
-  "claim": "作者认为细调的视觉语言模型可以显著减少手动录入所需的工作量",
-  "prior": "前人通常通过手动录入来完成土地记录的数字化",
-  "gap": "手动录入过程耗时且容易出错，且需要大量人力",
-  "kind": "分析研究",
-  "hook": "视觉语言模型显著减少手动录入所需的工作量",
+  "task": "手写孟加拉土地记录提取",
+  "what": "一个30亿参数的视觉语言模型通过细调读取扫描页，将手写土地记录自动转化为结构化数据，索引页提取khatian编号和地块列表，完整记录提取所有者信息和地块编号",
+  "claim": "作者认为手写记录的结构化关键不在于字符识别准确率，而在于模型能识别出哪些字段存在高置信度错误，从而引导人工审核聚焦真正可疑部分",
+  "prior": "前人依赖人工逐页手打，或使用商业模型如Claude Opus 5.5在给定示例下进行推理，但错误率高且无法定位错误字段",
+  "gap": "前人方法依赖人工输入，效率低且易出错；商业模型在未见数据上准确率不足，且无法提供错误字段的置信度提示，导致审核盲目",
+  "kind": "新方法",
+  "hook": "置信度引导审核，少改三倍字符",
   "how": [
    {
-    "h": "扫描",
-    "d": "使用细调的视觉语言模型读取扫描的页面"
+    "h": "输入扫描页",
+    "d": "系统接收扫描的khatian页面图像，作为视觉语言模型的输入"
    },
    {
-    "h": "模型推理",
-    "d": "模型根据扫描页面生成结构化的记录草案"
+    "h": "提取结构化字段",
+    "d": "模型输出包括khatian编号、地块列表、五个位置字段，以及完整记录中的所有者姓名、份额和三次土地测绘的地块编号"
    },
    {
-    "h": "人工审核",
-    "d": "由人工审核员检查并修正草案"
+    "h": "生成置信度评分",
+    "d": "模型为每个字段输出token概率，用于评估该字段内容的可靠性，识别高风险字段"
+   },
+   {
+    "h": "设置阈值过滤",
+    "d": "设定置信度阈值，将置信度低于阈值的页面自动送入快速审核流程，提高审核效率"
    }
   ],
   "proof": [
    {
-    "h": "索引页面",
-    "d": "在未见过的村庄中，模型的字段得分达到95%，人工审核员需要修正2-4%的字符"
+    "h": "未见村庄数据集",
+    "d": "在未见训练村庄的页面上，模型的场得分达到95%（索引页）和97%（完整记录），需修改字符比例为2-4%，优于Claude Opus 5.5的79%和81%"
+   },
+   {
+    "h": "错误字段置信度分析",
+    "d": "模型的token概率显示哪些字段可能错误，设置阈值后53%的索引页进入快速检查，其中99.3%的页面最终完全正确"
+   },
+   {
+    "h": "人工审核效率对比",
+    "d": "与人工手打相比，系统使操作员在索引页和完整记录任务上分别提速3.0倍和2.9倍，且无精度损失"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "In Bangladesh, ownership of land is recorded in the Record of Rights, or khatian. These are handwritten registers that contain personal data and may not leave government offices. Each khatian lists the owners of a holding, their shares and the numbers of the plots in it. The Department of Land Records and Surveys does not have the staff to digitise a century of these records, so the work falls to projects whose operators type each page by hand. Millions of pages have been scanned, but a scan cannot be searched, cross-checked or updated until its contents are typed as structured data."

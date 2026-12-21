@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态推理",
-  "core": "控制测试床来隔离前人研究中纠缠的因素：基础模型、推理痕迹来源和评估覆盖范围",
-  "gain": "Counting提高2.0分，Math和OCR分别下降3.8分和1.0分，但Self-G与基础模型的平均得分相同",
+  "task": "视觉引导推理",
+  "core": "在相同训练问题上，从模型自身、教师模型和场景图构建推理链，并配对去除框的纯文本版本进行训练，最终生成包含坐标标注的推理路径",
+  "gain": "在17个基准上，所有三类推理链的平均得分变化最多仅0.2点，仅在计数任务中使用合成链时提升2.0点",
   "kind": "分析研究"
  },
  "about": {
@@ -66,43 +66,47 @@
  },
  "aid": "2612.11792",
  "story": {
-  "task": "多模态推理",
-  "what": "控制测试床来隔离前人研究中纠缠的因素：基础模型、推理痕迹来源和评估覆盖范围",
-  "claim": "作者认为，视觉推理中的标注并不提高模型性能",
-  "prior": "大多数方法通过从更强的教师或从场景图和区域注释中合成推理痕迹来构建标注的推理痕迹",
-  "gap": "前人研究混淆了标注推理与长推理学习的效果，混淆了从更强教师提取的推理痕迹与从注释合成的推理痕迹，以及评估覆盖范围",
+  "task": "视觉引导推理",
+  "what": "在相同训练问题上，从模型自身、教师模型和场景图构建推理链，并配对去除框的纯文本版本进行训练，最终生成包含坐标标注的推理路径",
+  "claim": "作者认为视觉引导的推理效果并不依赖于坐标对后续推理的条件作用，而是模型学习了标注的格式而非其推理依赖性",
+  "prior": "前人通过蒸馏更强模型或从场景图合成标注来构建视觉引导的推理链，训练时将坐标直接插入推理路径，评估多在少数类别上进行，缺乏与纯文本基线的对比",
+  "gap": "前人方法中，推理链的改进可能源于教师模型知识或标注质量，而非坐标本身对推理的约束；且评估未与无框文本基线对比，导致因果关系混淆",
   "kind": "分析研究",
-  "hook": "标注推理并不提高模型性能",
+  "hook": "视觉坐标不驱动推理，只改变格式",
   "how": [
    {
-    "h": "从基础模型开始",
-    "d": "使用相同的训练问题和训练方法"
+    "h": "构建基线",
+    "d": "使用同一多模态推理模型作为基础，训练在相同问题集上，所有变体共享训练流程和评估基准"
    },
    {
-    "h": "构建推理痕迹",
-    "d": "从基础模型生成推理痕迹，从更强的教师生成推理痕迹，从场景图生成推理痕迹"
+    "h": "生成三种推理链",
+    "d": "分别从模型自身、教师模型和场景图合成推理链，并为每条链构造对应去除框的纯文本版本"
    },
    {
-    "h": "配对推理痕迹",
-    "d": "为每个标注推理痕迹配对一个文本版本，移除了文本中的框"
+    "h": "统一训练",
+    "d": "所有变体使用相同训练配方，训练目标为生成准确的推理链和框，所有版本共享训练数据和优化策略"
    },
    {
-    "h": "训练和评估",
-    "d": "所有变体使用相同的训练方法，并在17个基准上进行评估"
+    "h": "统一评估",
+    "d": "在17个基准上评估，覆盖八个能力组，对比各变体与基线模型的性能差异"
    }
   ],
   "proof": [
    {
-    "h": "Counting",
-    "d": "Counting提高2.0分，Math和OCR分别下降3.8分和1.0分，但Self-G与基础模型的平均得分相同，为66.2分，且在Spatial上增加2.3分"
+    "h": "17 Benchmarks",
+    "d": "在17个基准上，所有三类推理链的平均得分变化最多仅0.2点，仅在计数任务中使用合成链时提升2.0点，其余任务如数学和OCR均下降"
+   },
+   {
+    "h": "Self-G",
+    "d": "Self-G在空间推理上提升2.3点，但在计数和OCR上分别下降2.0和1.4点，说明框的加入未带来稳定收益"
    },
    {
     "h": "Teacher-G",
-    "d": "Teacher-G相对于基础模型平均增加1.7分，Counting增加6.6分，Spatial增加3.0分，Perception增加3.1分，且具有统计学意义"
+    "d": "Teacher-G在计数、空间和感知任务上分别提升6.6、3.0和3.1点，平均提升1.7点，表明教师模型的引导更有效，但与基线相比仍存在偏差"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visually grounded reasoning writes the coordinates of the image regions it refers to, typically as bounding boxes, directly into the reasoning chain (Wang et al., 2026b, Wang et al., 2026a, Sarch et al., 2026b). Because the grounding is produced in the same decoding pass as the reasoning, it requires no external tools, and each step can be checked against the image. The expectation is that reasoning tied to explicit regions will also be more accurate, and a growing number of methods report gains from training models to reason this way (Wang et al., 2026b, Wang et al., 2026a, Sarch et al., 2026b, Li et al., 2025, Shao et al., 2024a, Fan et al., 2026). Most of this effort goes into constructing grounded traces, either by distilling reasoning from a stronger model and inserting boxes into it, or by synthesizing reasoning from scene graphs and region annotations. Whether the reasoning learned from these traces actually depends on the grounding is rarely examined.",

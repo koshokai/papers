@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "手部姿态预测",
-  "core": "HArMo框架，用于预测从单视角捕捉的双手3D运动",
-  "gain": "在417,288个窗口上测试，MPJPE最低为62.56mm，比Being-H0-14B低28%",
-  "kind": "分析研究"
+  "task": "手部动作预测",
+  "core": "HArMo 从单帧第一人称视角和描述中预测双手的完整MANO动作，通过目标关键姿态引导手部运动，将目标与图像区域对齐并升维至3D空间",
+  "gain": "HArMo在所有四项指标上均优于现有方法，最佳8帧MPJPE达到62.56mm",
+  "kind": "新方法"
  },
  "about": {
   "en": "We address these limitations with HArMo, which steers each hand toward image-grounded goal keyposes."
@@ -79,35 +79,43 @@
  },
  "aid": "2612.17691",
  "story": {
-  "task": "手部姿态预测",
-  "what": "HArMo框架，用于预测从单视角捕捉的双手3D运动",
-  "claim": "作者认为HArMo能更准确地预测双手在目标场景中的运动",
-  "prior": "使用VLMs从单视角预测手部运动，但这些方法依赖于额外输入或假设相似的物体模型",
-  "gap": "现有方法无法明确预测目标手部姿态和场景几何，导致预测精度低",
-  "kind": "分析研究",
-  "hook": "从单视角预测双手3D运动，明确目标手部姿态",
+  "task": "手部动作预测",
+  "what": "HArMo 从单帧第一人称视角和描述中预测双手的完整MANO动作，通过目标关键姿态引导手部运动，将目标与图像区域对齐并升维至3D空间",
+  "claim": "作者认为真实意图应由图像中可观察的场景直接引导，而非依赖预训练视觉语言模型的隐式规划或抽象步骤",
+  "prior": "SIGHT通过检索相似物体网格假设目标形状存在；LatentAct和CoherentHand需要复杂的接触点地图；现有VLM方法将动作规划限制在步骤标记上，目标位置隐含在模型内部",
+  "gap": "前人方法要么依赖未提供的物体模型，要么将目标作为输入而非从场景中推断，导致在真实场景中泛化能力差，且目标位置与场景几何脱节",
+  "kind": "新方法",
+  "hook": "目标来自图像，而非语言",
   "how": [
    {
     "h": "Step Tuning",
-    "d": "训练Step Writer生成手部步骤"
+    "d": "训练一个VLM Step Writer，根据图像和描述生成手部操作的步骤序列，为后续目标设定提供结构化输入"
    },
    {
     "h": "Goal-Motion Training",
-    "d": "冻结Step Writer，训练Keypose Head和Motion Decoder"
+    "d": "冻结Step Writer，利用其Full-Token Memory保留所有最终层token，训练Keypose Head将目标关键姿态与图像局部区域对齐，并将其提升至3D空间"
+   },
+   {
+    "h": "Motion Decoder",
+    "d": "基于目标关键姿态和交互状态，通过流匹配方法生成双手向目标运动的连续3D动作，实现从图像到动作的平滑过渡"
    }
   ],
   "proof": [
    {
     "h": "EgoDex",
-    "d": "在417,288个窗口上测试，MPJPE最低为62.56mm，比Being-H0-14B低28%"
+    "d": "HArMo在所有四项指标上均优于现有方法，最佳8帧MPJPE达到62.56mm，比15.4B参数的Being-H0低23%，比EMPIRE低28%"
    },
    {
-    "h": "EgoDex",
-    "d": "在零样本测试中，分别比EMPIRE低34%和31%"
+    "h": "HOT3D",
+    "d": "零样本迁移至HOT3D时，误差比EMPIRE低34%，表明其对新场景具有更强的泛化能力"
+   },
+   {
+    "h": "HoloAssist",
+    "d": "零样本迁移至HoloAssist时，误差比EMPIRE低31%，验证了其在混合现实场景中的实用性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Egocentric video captures how people experience the world from their own viewpoint, especially hand–object interactions (HOIs) that underpin everyday activities. Forecasting the 3D motion of both hands (Fig. 1) helps mixed-reality assistants guide users through physical tasks and lets robots learn manipulation skills from human demonstrations. However, forecasting hand motion from a first-person view remains challenging due to geometric and intent ambiguities. Geometric ambiguity arises from viewpoint changes caused by head motion, hands leaving the field of view, and mutual occlusions between hands and objects. Moreover, intent remains ambiguous because a single observation can lead to multiple plausible future interactions.",

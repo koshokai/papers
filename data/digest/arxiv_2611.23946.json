@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "GUI交互任务",
-  "core": "在MobileGym中，分别调整了奖励覆盖、数据覆盖和功能覆盖三个维度，训练了Qwen3-VL-4B-Instruct，并评估了每个策略在原始完整环境中的表现",
-  "gain": "在完整环境中，MobileGym-Lite的平均成功率为55.48%，高于Full环境的51.61%",
+  "task": "GUI代理训练环境完整性",
+  "core": "MobileGym通过分别调整奖励、数据和特征三个维度的覆盖度，训练Qwen3-VL-4B-Instruct代理，并在完整环境中评估其性能变化",
+  "gain": "单路径奖励使成功率下降10.53点，说明奖励覆盖缺失严重削弱训练效果",
   "kind": "分析研究"
  },
  "about": {
@@ -69,39 +69,43 @@
  },
  "aid": "2611.23946",
  "story": {
-  "task": "GUI交互任务",
-  "what": "在MobileGym中，分别调整了奖励覆盖、数据覆盖和功能覆盖三个维度，训练了Qwen3-VL-4B-Instruct，并评估了每个策略在原始完整环境中的表现",
-  "claim": "作者认为，完整的环境对训练GUI代理至关重要",
-  "prior": "前人通常通过选择奖励轨迹、合成数据或仅实现任务所需的功能来减少环境的覆盖",
-  "gap": "前人的做法在降低环境覆盖的同时，可能忽视了训练信号和潜在的训练错误",
+  "task": "GUI代理训练环境完整性",
+  "what": "MobileGym通过分别调整奖励、数据和特征三个维度的覆盖度，训练Qwen3-VL-4B-Instruct代理，并在完整环境中评估其性能变化",
+  "claim": "作者认为环境的不完整性中，奖励覆盖缺失会直接削弱训练信号，数据过滤会降低实际部署中的成功率，而无用特征主要引发无效路径，从而侵蚀多任务能力",
+  "prior": "前人通过单路径奖励提升效率，如使用参考轨迹奖励；用生成记录替代真实数据，如GUI-GENESIS和ScaleWoB；仅实现任务所需功能，如GUI-GENESIS",
+  "gap": "前人基于工程经验牺牲环境完整性，但未系统测量各维度缺失对训练效果的影响，尤其是无用特征引发的路径偏移和多任务能力退化问题",
   "kind": "分析研究",
-  "hook": "功能覆盖对GUI代理训练至关重要",
+  "hook": "剪枝特征反而提升性能",
   "how": [
    {
-    "h": "奖励覆盖",
-    "d": "只奖励一个参考路径降低成功率为10.53点"
+    "h": "调整奖励覆盖",
+    "d": "仅奖励一条参考路径，移除其他有效路径的奖励，导致训练信号不完整"
    },
    {
-    "h": "数据覆盖",
-    "d": "移除不必要的记录降低成功率为10.53点"
+    "h": "减少数据覆盖",
+    "d": "过滤掉非任务相关的应用记录，降低数据多样性，影响代理对真实场景的理解"
    },
    {
-    "h": "功能覆盖",
-    "d": "移除不必要的功能提高成功率为4.52点"
+    "h": "剪枝特征覆盖",
+    "d": "移除任务未使用的功能，减少环境复杂度，但可能引入不必要的路径探索"
    }
   ],
   "proof": [
    {
     "h": "MobileGym",
-    "d": "在完整环境中，MobileGym-Lite的平均成功率为55.48%，高于Full环境的51.61%"
+    "d": "单路径奖励使成功率下降10.53点，说明奖励覆盖缺失严重削弱训练效果"
    },
    {
     "h": "MobileGym",
-    "d": "在MobileGym-Lite中，移除不必要的功能提高了成功率为4.52点，而其他维度保持不变"
+    "d": "剪枝无用特征使成功率从51.61%提升至56.13%，仅在环境未改变的任务上生效，说明特征冗余会干扰训练"
+   },
+   {
+    "h": "MobileGym",
+    "d": "当所有episode等权重时，特征剪枝收益消失，说明权重分配会放大路径偏差，导致能力退化"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Graphical user interface (GUI) agents are increasingly trained and evaluated in executable GUI environments. Benchmarks such as WebArena, VisualWebArena, AndroidWorld, and OSWorld check task completion through interaction, and a growing line of work trains agents inside such environments with reinforcement learning or synthesized experience. Building these environments is costly, so each work makes its own construction choices, trading part of the environment for lower cost, batch automation, and less manual effort. Therefore, we ask: how complete must a GUI environment be to train a capable GUI agent, and along which dimensions?",

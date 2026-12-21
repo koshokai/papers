@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本到图像生成",
-  "core": "MLIE-CoT 将视觉检查和修复整合到链式思考过程中，以提高图像生成的质量",
-  "gain": "MLIE-CoT 在文本到图像语义对齐和推理密集生成任务上显著提升，Overall指标从 0.80 提升到 0.86",
-  "kind": "数据集"
+  "task": "视觉链式推理",
+  "core": "MLIE-CoT通过多级图像编辑对生成图像进行局部修复，将错误内容按严重程度路由到不同修复层级，保留正确语义信息",
+  "gain": "在GenEval上，MLIE-CoT将BAGEL的Overall从0.80提升至0.86",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these issues, we propose MLIE-CoT, a visual chain-of-thought framework based on multi-level image editing."
@@ -83,39 +83,47 @@
  },
  "aid": "2611.24433",
  "story": {
-  "task": "文本到图像生成",
-  "what": "MLIE-CoT 将视觉检查和修复整合到链式思考过程中，以提高图像生成的质量",
-  "claim": "作者认为 MLIE-CoT 能显著提升图像生成的准确性",
-  "prior": "现有 CoT 方法主要依赖文本推理，无法充分利用图像中的语义信息",
-  "gap": "前人方法在处理复杂图像生成任务时，容易引入新的错误或混淆信息",
-  "kind": "数据集",
-  "hook": "",
+  "task": "视觉链式推理",
+  "what": "MLIE-CoT通过多级图像编辑对生成图像进行局部修复，将错误内容按严重程度路由到不同修复层级，保留正确语义信息",
+  "claim": "作者认为图像生成中的局部错误不应通过整体重生成来修复，而应根据错误类型选择性地进行细粒度修正",
+  "prior": "前人方法多依赖长文本提示或整图重生成，将图像作为上下文传递，但易导致正确内容丢失或新幻觉累积",
+  "gap": "整图重生成会引入新幻觉并积累错误，局部错误修复缺乏针对性，无法有效保留图像中已有的正确语义信息",
+  "kind": "新方法",
+  "hook": "修复错误不重生成，而是按级别精准修正",
   "how": [
    {
-    "h": "目标优化",
-    "d": "通过优化目标提示 p_g 来提高生成模型的适应性"
+    "h": "初始生成",
+    "d": "根据目标提示p，先通过目标推理和提示优化Q得到更合适的提示p_g，再从文本到图像模型G_0采样初始图像x_0"
    },
    {
-    "h": "初始采样",
-    "d": "从文本到图像模型 G_0 中采样初始图像 x_0"
+    "h": "状态定义",
+    "d": "在迭代t中，状态由目标提示、当前图像和历史记录共同构成，用于指导后续修复决策"
    },
    {
-    "h": "状态更新",
-    "d": "通过视觉状态更新序列进行迭代"
+    "h": "修复路由",
+    "d": "训练一个图像修复策略路由器，根据当前图像状态自动选择最合适的修复粒度（L1-L3）以匹配错误类型"
+   },
+   {
+    "h": "多级编辑",
+    "d": "在L1层级进行局部内容修正，L2层级协调全局属性与布局，L3层级对无法可靠修复的样本进行重采样"
    }
   ],
   "proof": [
    {
     "h": "GenEval",
-    "d": "MLIE-CoT 在文本到图像语义对齐和推理密集生成任务上显著提升，Overall指标从 0.80 提升到 0.86"
+    "d": "在GenEval上，MLIE-CoT将BAGEL的Overall从0.80提升至0.86，FLUX.2-dev从0.84提升至0.88，说明语义对齐能力显著增强"
    },
    {
     "h": "WISE",
-    "d": "MLIE-CoT 在 FLUX 和 BAGEL 2-dev 上的 Overall 指标从 0.84 提升到 0.88"
+    "d": "在WISE上，不同修复策略在不同错误类型下表现更优，表明修复粒度选择与错误严重性匹配有效"
+   },
+   {
+    "h": "图5",
+    "d": "图5显示，大步长修复策略在复杂场景中更稳定，说明多级编辑能有效控制幻觉传播"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "High-quality text-to-image models can now generate visually appealing images, yet complex compositional prompts continue to reveal recurring reliability issues: target objects may be missing, colors may be assigned to the wrong objects, counts may differ from the request, and spatial relations may be reversed (Chefer et al. 2023; Ghosh, Hajishirzi, and Schmidt 2023; Huang et al. 2023; Wan and Chang 2025). Even state-of-the-art diffusion-based models struggle to satisfy every requirement of a complex prompt in a single forward generation, and the difficulty grows as prompts combine more subjects, attributes, counts, and spatial relations (Huang et al. 2023; Wan and Chang 2025). Although most constraints may be met, small local errors often remain. Simply emphasizing a previously missed detail does not guarantee a fix, because a new sample may trade the original error for a different one.",

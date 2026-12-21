@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "音频-视觉感知",
-  "core": "HAViST将预训练的多模态语言模型的知识转移到轻量级的音频-视觉编码器中",
-  "gain": "在AVE上达到83.0%的准确率，使用3.5%的可训练参数，优于之前的SOTA基准Mettle",
-  "kind": "分析研究"
+  "task": "音频视觉空间时间蒸馏",
+  "core": "HAViST将冻结的多模态大语言模型的时空与语义知识蒸馏到轻量级适配器和LoRA中，通过阶段适配器建模模态间空间与时间交互，实现跨任务知识复用",
+  "gain": "在S4数据集上达到82.3% mIoU，比Mettle基线提升1.8%，说明蒸馏方法在空间分割任务中有效提升了性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Heterogeneous Audio-Visual Spatial-Temporal distillation (HAViST), which distills a frozen MLLM’s spatial-temporal and semantic knowledge into lightweight adapters and LoRA on frozen unimodal encoders."
@@ -75,39 +75,43 @@
  },
  "aid": "2612.02732",
  "story": {
-  "task": "音频-视觉感知",
-  "what": "HAViST将预训练的多模态语言模型的知识转移到轻量级的音频-视觉编码器中",
-  "claim": "作者认为，通过轻量级的适配器和LoRA，可以将预训练的多模态语言模型的知识转移到音频-视觉编码器中",
-  "prior": "前人通常将音频和视觉流分别训练成独立的编码器，然后针对每个下游任务进行适配",
-  "gap": "前人的方法在推理成本和参数效率上存在不足，且无法利用多模态语言模型的丰富知识",
-  "kind": "分析研究",
-  "hook": "",
+  "task": "音频视觉空间时间蒸馏",
+  "what": "HAViST将冻结的多模态大语言模型的时空与语义知识蒸馏到轻量级适配器和LoRA中，通过阶段适配器建模模态间空间与时间交互，实现跨任务知识复用",
+  "claim": "作者认为，多模态大语言模型中的时空语义先验可以被有效蒸馏，而无需在每个任务上从头训练适配器",
+  "prior": "前人通过在每一层插入适配器（如LAVISH、DG-SCT、Mettle）实现音频视觉适配，但适配器参数多、推理开销大，且缺乏跨任务的时空先验",
+  "gap": "现有方法在每一层插入适配器导致推理成本高，且适配器从零开始训练，无法继承多模态大语言模型的时空语义先验，限制了其在实时场景中的应用",
+  "kind": "新方法",
+  "hook": "一个适配器解决所有任务",
   "how": [
    {
-    "h": "瓶颈适配器",
-    "d": "每个编码器阶段放置一个瓶颈适配器来建模跨模态的空间交互和时间依赖"
+    "h": "插入阶段适配器",
+    "d": "在每个编码器阶段插入一个瓶颈适配器，建模音频与视觉模态之间的空间交互和时间依赖关系，避免在每一层都插入适配器"
    },
    {
-    "h": "学习型重采样",
-    "d": "学习型重采样器弥合了令牌粒度差异，同时空间、时间、融合损失对齐令牌特征、跨段关系和联合剪辑表示"
+    "h": "学习性重采样",
+    "d": "引入可学习的重采样模块，对齐学生与教师模型在上下文粒度上的差异，使模态间token在空间和时间维度上对齐"
    },
    {
-    "h": "直接蒸馏",
-    "d": "直接蒸馏困难，因为教师和学生的令牌在上下文和粒度上不同"
+    "h": "多损失融合",
+    "d": "设计空间损失、时间损失和融合损失，分别优化token特征、片段间关系和联合clip表示，确保学生模型在时空一致性上逼近教师模型"
    }
   ],
   "proof": [
    {
-    "h": "AVE",
-    "d": "在AVE上达到83.0%的准确率，使用3.5%的可训练参数，优于之前的SOTA基准Mettle"
+    "h": "S4",
+    "d": "在S4数据集上达到82.3% mIoU，比Mettle基线提升1.8%，说明蒸馏方法在空间分割任务中有效提升了性能"
    },
    {
     "h": "MS3",
-    "d": "在MS3上达到64.3%的mIoU，优于之前的SOTA基准Mettle，显著提高了mIoU"
+    "d": "在MS3数据集上mIoU达到64.3%，比Mettle提升8.3%，尤其在复杂场景下表现显著增强，验证了时空对齐的有效性"
+   },
+   {
+    "h": "AVE",
+    "d": "在AVE任务上准确率达到83.0%，且仅使用3.5%可训练参数，远低于其他方法，证明轻量化蒸馏在保持性能的同时显著降低参数开销"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Humans perceive the world by seeing and hearing together. Audio-visual learning aims to give machines the same ability. The prevailing paradigm has been to learn audio-visual encoders with discriminative objectives, and then adapt them to each downstream task separately. Multimodal large language models (MLLMs) are now changing this paradigm: a single model can address a wide range of audio-visual tasks. This generality, however, comes at a cost. MLLMs have billions of parameters, and their outputs are sentences or clip-level embeddings, not dense spatial-temporal predictions like per-frame masks of sounding objects. This hinders their practical use in real-time applications, such as robot perception.",

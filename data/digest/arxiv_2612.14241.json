@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉和语言模型防御",
-  "core": "无需白盒访问的黑盒防御方法VLMPurifier，用于检测和消除LVLM中的结构攻击",
-  "gain": "在MM-SafetyBench上，VLMPurifier实现了最高AUROC 0.95，防御开销约为2.2秒",
-  "kind": "分析研究"
+  "task": "安全视觉感知",
+  "core": "VLMPurifier在推理阶段检测图像中的篡改内容，通过双锚点对比得分判断视觉-语言不一致，并利用语义分割定位可疑区域，再用反事实修复抑制攻击内容而保留场景关键语义",
+  "gain": "在MM SafetyBench上达到0.95 AUROC，显著优于其他方法，说明其在检测安全威胁方面具有更强鲁棒性",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose VLMPurifier, a black-box, training-free, inference-time defense that requires no access to model parameters, gradients, logits, or internal representations."
@@ -66,39 +66,43 @@
  },
  "aid": "2612.14241",
  "story": {
-  "task": "视觉和语言模型防御",
-  "what": "无需白盒访问的黑盒防御方法VLMPurifier，用于检测和消除LVLM中的结构攻击",
-  "claim": "作者认为，VLMPurifier能有效检测和消除LVLM中的结构攻击，而不会对正常内容造成不必要的扭曲",
-  "prior": "前人通常通过白盒访问、模型微调或大型标注数据集来防御LVLM中的结构攻击",
-  "gap": "前人的防御方法通常需要白盒访问、模型微调或大型标注数据集，这限制了它们在第三方或专有LVLM中的应用",
-  "kind": "分析研究",
-  "hook": "无需白盒访问的黑盒LVLM防御",
+  "task": "安全视觉感知",
+  "what": "VLMPurifier在推理阶段检测图像中的篡改内容，通过双锚点对比得分判断视觉-语言不一致，并利用语义分割定位可疑区域，再用反事实修复抑制攻击内容而保留场景关键语义",
+  "claim": "作者认为视觉语言模型对结构化攻击的脆弱性源于输入中自然存在的文本或布局元素与模型输出之间的语义错配，而非模型内部参数的可预测性",
+  "prior": "前人采用VLGuard、防御性提示、显式推理模块等方法，但大多需要白盒访问、模型微调或大量标注数据，且运行开销大",
+  "gap": "现有防御方法依赖模型内部信息或训练过程，无法适用于私有模型或资源受限的机器人系统，且难以在推理阶段实时检测并修复结构化攻击",
+  "kind": "新方法",
+  "hook": "反事实修复防篡改",
   "how": [
    {
-    "h": "检测",
-    "d": "通过双锚点对比得分检测视觉-语言不一致，该得分衡量了与原始LVLM响应的视觉-语言不一致"
+    "h": "检测不一致",
+    "d": "计算原始图像与LVLM响应之间的CLIP相似度，对比其与一个最小化文本变体的CLIP相似度，若差异超过阈值则判定为视觉-语言不一致"
    },
    {
-    "h": "定位",
-    "d": "通过语义分割定位可疑区域，并应用反事实填充来抑制对抗内容，同时保留任务相关的场景语义"
+    "h": "定位可疑区域",
+    "d": "使用语义分割模型对图像进行区域划分，识别出在双锚点对比中得分异常的视觉区域，作为潜在攻击内容的候选区域"
    },
    {
-    "h": "净化",
-    "d": "选择性地干预而不是全局干预，避免对正常内容造成不必要的扭曲"
+    "h": "反事实修复",
+    "d": "对可疑区域应用反事实填充，将攻击内容替换为与原始语义一致的自然内容，同时保持任务相关场景的结构和语义完整性"
    }
   ],
   "proof": [
    {
-    "h": "MM-SafetyBench",
-    "d": "在MM-SafetyBench上，VLMPurifier实现了最高AUROC 0.95，防御开销约为2.2秒，将攻击成功率降低至0%，同时保持96%的清洁准确率"
+    "h": "MM SafetyBench",
+    "d": "在MM SafetyBench上达到0.95 AUROC，显著优于其他方法，说明其在检测安全威胁方面具有更强鲁棒性"
    },
    {
     "h": "FigStep",
-    "d": "在FigStep上，VLMPurifier实现了最高AUROC 0.91，将攻击成功率降低至0%，同时保持96%的清洁准确率"
+    "d": "在FigStep上F1-score达0.91，优于CIDER方法，表明其在复杂场景理解中有效抑制了恶意指令注入"
+   },
+   {
+    "h": "JailBreakV-28K",
+    "d": "在JailBreakV-28K上F1-score从0.75到0.88提升至0.83到0.91，说明其对结构化攻击的防御能力显著增强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large vision-language models (LVLMs) such as LLaVA Liu et al. (2023), MiniGPT-4 Zhu et al. (2024), GPT-4V OpenAI et al. (2024), and CogVLM Wang et al. (2024a) extend traditional large language models (LLMs) by combining powerful visual encoders with text-based reasoning. By jointly interpreting images and text, LVLMs enable robots to perform perception and decision-making tasks — from grounded question answering and scene understanding to action planning and human–robot interaction. This makes LVLMs attractive building blocks for autonomous systems whose decisions affect safety-critical outcomes.",

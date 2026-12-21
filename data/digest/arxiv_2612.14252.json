@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "空间感知",
-  "core": "直接从RGB图像预测场景中实体状态信念的模型BEEP",
-  "gain": "",
+  "task": "实体信念预测",
+  "core": "BEEP模型直接从RGB视图预测场景中实体的3D属性分布，包括部分可见或完全不可见的实体，将实体状态表示为概率分布",
+  "gain": "在ReVSI上比最佳基线提升8.1点，说明其在被动空间问答中的准确性和鲁棒性显著优于传统方法",
   "kind": "新方法"
  },
  "about": {
@@ -70,35 +70,47 @@
  },
  "aid": "2612.14252",
  "story": {
-  "task": "空间感知",
-  "what": "直接从RGB图像预测场景中实体状态信念的模型BEEP",
-  "claim": "作者认为BEEP能够直接从RGB图像中预测场景中实体的状态信念",
-  "prior": "传统方法依赖于递归贝叶斯更新和手工传感器模型",
-  "gap": "传统方法受限于视图显示的内容，无法处理部分观测情况",
+  "task": "实体信念预测",
+  "what": "BEEP模型直接从RGB视图预测场景中实体的3D属性分布，包括部分可见或完全不可见的实体，将实体状态表示为概率分布",
+  "claim": "作者认为，3D场景的完整状态无需依赖视图直接观测，而是可以通过一个统一的信念模型从RGB图像中直接推断出其概率分布",
+  "prior": "前人使用冻结的视觉语言模型结合手工设计的传感器模型，通过递归贝叶斯更新来维护对场景状态的信念，受限于预定义的状态空间",
+  "gap": "传统方法依赖手工设计的传感器模型和预定义状态空间，无法处理部分可见或未观测实体，且难以建模不确定性；BEEP通过直接预测实体的3D属性分布，突破了观测限制",
   "kind": "新方法",
-  "hook": "直接从RGB预测场景实体信念",
+  "hook": "从图像直接预测3D实体信念，无需手工模型",
   "how": [
    {
-    "h": "定义输入",
-    "d": "定义输入实体和信念"
+    "h": "输入处理",
+    "d": "输入RGB图像，通过视觉语言模型提取图像语义信息，将实体名称解码为文本，作为实体识别的初始输入"
    },
    {
-    "h": "构建架构",
-    "d": "使用回归头预测实体属性分布"
+    "h": "实体建模",
+    "d": "为每个实体定义3D属性（位置、大小、朝向）的回归头，输出对应属性的连续概率分布，覆盖可见与不可见实体"
    },
    {
-    "h": "使用信念",
-    "d": "作为VLM代理循环的单一接口"
+    "h": "信念更新",
+    "d": "在主动探索中，基于当前视图和已有信念，通过模型输出的分布更新对场景中实体的置信度，形成动态的信念状态"
+   },
+   {
+    "h": "不确定性量化",
+    "d": "模型输出的分布方差直接反映估计不确定性，用于指导智能体的探索策略，如决定何时停止或转向何处查看"
    }
   ],
   "proof": [
    {
+    "h": "ReVSI",
+    "d": "在ReVSI上比最佳基线提升8.1点，说明其在被动空间问答中的准确性和鲁棒性显著优于传统方法"
+   },
+   {
+    "h": "Multi3DRefer",
+    "d": "在Multi3DRefer上提升5.5点，表明其在3D定位与参照任务中对实体位置的估计更精确"
+   },
+   {
     "h": "BEEP-Bench",
-    "d": "在所有三个设置中达到最先进的结果"
+    "d": "在BEEP-Bench上提升24.9点，证明其在主动探索任务中能有效结合不确定性进行搜索，达到最优性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Embodied spatial perception is the ability of an agent to tell where things are, how large they are, and how they relate to each other in 3D from the views it has, whether the views are given (passive) or gathered by the agent itself (active). It is crucial for applications such as robotics and is now routinely benchmarked on methods built from vision-language models (VLMs), for which the metric 3D structure of a scene remains challenging.",

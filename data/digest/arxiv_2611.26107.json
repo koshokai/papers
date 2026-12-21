@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像理解与生成",
-  "core": "HiUni将视觉理解与生成任务整合到一个共享的视觉空间中，共享语义路径，任务特定处理仅在需要重建详细视觉信号时引入",
-  "gain": "在七项更高是更好的基准上平均得分为75.56，接近官方报告的75.61，保持相同的OmniDocBench得分为0.24",
-  "kind": "分析研究"
+  "task": "视觉理解与生成统一",
+  "core": "HiUni复用相同的语言对齐ViT和密集Transformer主干，仅在输出端引入任务特定计算，将视觉理解与生成共享同一视觉空间",
+  "gain": "保持0.24的得分，说明理解能力与基准模型相当，证明共享路径未牺牲理解性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we present HiUni, which revisits this design choice and explores whether a pretrained vision language model can be directly extended into a unified model with extensive parameter sharing."
@@ -66,39 +66,43 @@
  },
  "aid": "2611.26107",
  "story": {
-  "task": "图像理解与生成",
-  "what": "HiUni将视觉理解与生成任务整合到一个共享的视觉空间中，共享语义路径，任务特定处理仅在需要重建详细视觉信号时引入",
-  "claim": "作者认为一个预训练的视觉语言模型可以被直接扩展为一个统一的模型，通过广泛的参数共享",
-  "prior": "前人通常将视觉表示或骨干计算分离，以适应理解任务和生成任务的不同需求",
-  "gap": "前人的做法导致任务间干扰严重，且预训练的ViT丢弃了合成所需的精细空间细节",
-  "kind": "分析研究",
-  "hook": "一个预训练的视觉语言模型可以统一支持图像理解与生成",
+  "task": "视觉理解与生成统一",
+  "what": "HiUni复用相同的语言对齐ViT和密集Transformer主干，仅在输出端引入任务特定计算，将视觉理解与生成共享同一视觉空间",
+  "claim": "作者认为真正的统一不在于架构复杂度，而在于能否在共享主干下保留空间细节并直接优化像素生成",
+  "prior": "前人通常使用语言对齐ViT进行理解，用VAE进行生成，或采用MoT架构在主干内部分离任务计算，导致视觉表示空间割裂",
+  "gap": "共享主干会因生成任务对像素细节的依赖而难以优化，且预训练ViT的语义抽象会丢失细粒度空间信息，限制生成质量",
+  "kind": "新方法",
+  "hook": "共享主干可同时支持理解与生成",
   "how": [
    {
-    "h": "共享语义路径",
-    "d": "共享语言对齐的ViT和密集Transformer骨干提供共同的语义路径"
+    "h": "共享主干",
+    "d": "使用相同的语言对齐ViT和密集Transformer作为视觉编码器，为理解与生成提供统一的语义表征"
    },
    {
-    "h": "任务特定处理",
-    "d": "仅在需要重建详细视觉信号时引入生成特定处理"
+    "h": "像素扩散头",
+    "d": "在输出端引入专门的像素扩散头，直接在像素空间进行生成优化，避免依赖VAE潜在特征"
    },
    {
-    "h": "Pixel Diffusion Head",
-    "d": "引入专门用于直接像素空间优化的Pixel Diffusion Head"
+    "h": "HiGate路径",
+    "d": "在输出阶段添加轻量级HiGate路径，注入细粒度空间细节，弥补预训练ViT在空间信息上的缺失"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3-VL-4B-Instruct",
-    "d": "在七项更高是更好的基准上平均得分为75.56，接近官方报告的75.61，保持相同的OmniDocBench得分为0.24"
+    "h": "Qwen-Image-Bench",
+    "d": "在中文分项上取得最高得分，表明其在中文视觉理解上具有更强能力，验证了共享主干的语义一致性"
    },
    {
-    "h": "Qwen3-VL-4B-Thinking",
-    "d": "在相同的评估设置下，HiUni在四个基准上表现更好"
+    "h": "OmniDocBench",
+    "d": "保持0.24的得分，说明理解能力与基准模型相当，证明共享路径未牺牲理解性能"
+   },
+   {
+    "h": "七项更高更好基准",
+    "d": "平均得分75.56，接近Qwen3-VL-4B-Instruct的75.61，说明理解能力与顶尖模型相当，且在四项中优于基线"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Image understanding translates visual content into language, whereas visual generation synthesizes images from textual descriptions. An ideal unified multimodal model (UMM) is expected to support both capabilities within a single framework and facilitate cross-task interaction between them. However, most existing UMMs still maintain two separate visual representation spaces with dedicated encoders. The understanding branch extracts high-level semantics via a language-aligned Vision Transformer (ViT), while the generation branch learns fine-grained spatial details with a Variational Autoencoder (VAE). As highlighted by Janus, forcing two divergent encoding objectives into one representation triggers severe task interference. Bagel further introduces a Mixture-of-Transformers (MoT) architecture that separates task-specific computation within the backbone, establishing a modular paradigm adopted by recent studies.",

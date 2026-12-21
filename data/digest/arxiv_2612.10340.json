@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作控制",
-  "core": "Bridge-WAM 结合预测视觉训练和区间式动作生成的框架，用于实现一步到位的视觉语言动作控制",
-  "gain": "在四个LIBERO套件中，桥式WAM达到98.5%的平均成功率为174.471ms的中位全管道延迟",
+  "task": "一步视觉语言动作控制",
+  "core": "Bridge-WAM结合预测视觉训练与分段动作生成，在共享上下文框架下，图像专家预测多时序未来视觉特征，动作专家生成动作片段，两者共用当前观测输入但通过结构化注意力掩码隔离未来视觉token",
+  "gain": "在四个LIBERO任务套件中达到98.5%平均成功率，比十步LoRA pi0.5的86.75%高出11.75个百分点",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,47 @@
  },
  "aid": "2612.10340",
  "story": {
-  "task": "视觉语言动作控制",
-  "what": "Bridge-WAM 结合预测视觉训练和区间式动作生成的框架，用于实现一步到位的视觉语言动作控制",
-  "claim": "作者认为，通过预测未来视觉信息，可以实现一步到位的视觉语言动作控制",
-  "prior": "前人通常通过模仿动作来控制机器人，但没有明确监督未来物体和空间关系的变化",
-  "gap": "前人做法的限制是，动作专家需要迭代生成动作，而预测未来视觉信息可以提供互补的训练信号",
+  "task": "一步视觉语言动作控制",
+  "what": "Bridge-WAM结合预测视觉训练与分段动作生成，在共享上下文框架下，图像专家预测多时序未来视觉特征，动作专家生成动作片段，两者共用当前观测输入但通过结构化注意力掩码隔离未来视觉token",
+  "claim": "作者认为，高成功率的一步动作控制关键在于预测视觉信息与动作生成共享当前上下文，而非依赖迭代优化或未来图像生成",
+  "prior": "前人采用迭代动作优化策略，如Fast-WAM仅在训练中使用未来视觉预测，部署时仍需反复采样生成动作，导致推理延迟高且成功率下降",
+  "gap": "前人方法在部署时仍依赖迭代动作优化，即使训练中引入了未来视觉预测，也未解决动作生成的迭代性问题，导致推理效率与成功率难以兼顾",
   "kind": "新方法",
-  "hook": "一步到位的视觉语言动作控制",
+  "hook": "预测视觉不迭代，动作一步到位",
   "how": [
    {
-    "h": "初始化",
-    "d": "使用预训练的视觉语言前缀编码当前图像、指令和机器人状态"
+    "h": "共享上下文输入",
+    "d": "模型接收当前图像、语言指令和机器人状态，构建统一上下文c_k，作为图像专家和动作专家的共同输入"
    },
    {
-    "h": "预测动作",
-    "d": "动作专家预测动作片段，而视觉专家预测未来视觉标记"
+    "h": "双分支预测",
+    "d": "图像专家预测多个未来时间步的视觉潜在表示，动作专家预测目标动作片段，两者分别在独立路径上进行推理"
    },
    {
-    "h": "注意力隔离",
-    "d": "两者共享当前上下文，但注意力隔离他们的后缀部分"
+    "h": "结构化注意力掩码",
+    "d": "通过掩码确保动作路径中不包含未来视觉token，防止动作生成过程受到未来视觉信息的干扰，保持动作决策的即时性"
+   },
+   {
+    "h": "中心化源分布",
+    "d": "图像专家的高斯源分布以当前视觉潜在为中心，动作专家以当前动作上下文为中心，使预测更贴近真实场景演化路径"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在四个LIBERO套件中，桥式WAM达到98.5%的平均成功率为174.471ms的中位全管道延迟，而十步LoRA pi_0.5记录86.75%的成功率和526.721ms的延迟"
+    "d": "在四个LIBERO任务套件中达到98.5%平均成功率，比十步LoRA pi0.5的86.75%高出11.75个百分点，说明高成功率与低步数并存"
    },
    {
-    "h": "Flow-only",
-    "d": "仅使用流模型的中位延迟从392.514ms降至39.873ms，减少了89.8%（3.04倍的推理速度提升），但全管道延迟减少66.9%反映剩余的图像、上下文和处理工作"
+    "h": "Flow-matching",
+    "d": "在不同采样预算下，Bridge-WAM在低步数下仍保持高成功率，表明其在有限推理预算下具备稳定性能"
+   },
+   {
+    "h": "RoboTwin",
+    "d": "在真实机器人纸杯任务中成功部署，验证了模型在真实物理环境中的泛化能力与鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Language-conditioned manipulation connects a goal description to physical changes in the scene. A deployed policy must make this connection within an inference budget: reducing generation steps is useful only if task success remains high. Vision-language-action (VLA) models transfer visual and linguistic knowledge to control, supported by increasingly diverse robot data. Action imitation alone does not explicitly supervise future changes in objects and spatial relationships. Predicting future observations supplies a complementary training signal: the representation must account for how objects and their spatial relationships evolve along demonstrations, in addition to matching commands. Its deployment cost must nevertheless be considered alongside action-generation cost.",

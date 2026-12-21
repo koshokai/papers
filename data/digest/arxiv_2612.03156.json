@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频语言理解",
-  "core": "EventBridgeVLM 结合低功耗事件相机和按需RGB帧捕捉",
-  "gain": "在0.3 fps下，模型准确率从49.3%提升到53.7%，接近2 fps参考模型（54.2%），减少76%的视觉令牌",
+  "core": "EventBridgeVLM 利用事件相机持续监测场景变化，仅在视觉变化显著时触发RGB帧采集，并将事件流压缩为紧凑的事件token，与RGBtoken按时间顺序交织后输入VLM进行在线推理",
+  "gain": "在NExT-QA上，相比0.3 FPS RGB基线，EventBridgeVLM准确率提升1.5%",
   "kind": "新方法"
  },
  "about": {
@@ -80,34 +80,42 @@
  "aid": "2612.03156",
  "story": {
   "task": "视频语言理解",
-  "what": "EventBridgeVLM 结合低功耗事件相机和按需RGB帧捕捉",
-  "claim": "作者认为低功耗事件相机可以替代按需RGB帧捕捉，显著提高视频语言模型的效率",
-  "prior": "前人通常通过减少RGB帧捕获频率和使用压缩编码来提高视频语言模型的效率",
-  "gap": "前人方法在连续视觉感知上仍面临高能耗问题，因为设备仍需持续捕获和编码RGB帧",
+  "what": "EventBridgeVLM 利用事件相机持续监测场景变化，仅在视觉变化显著时触发RGB帧采集，并将事件流压缩为紧凑的事件token，与RGBtoken按时间顺序交织后输入VLM进行在线推理",
+  "claim": "作者认为视频理解的效率瓶颈不在于帧选择，而在于边缘设备持续捕获和编码冗余帧，真正的节能应从传感器层面主动决策何时采集RGB",
+  "prior": "前人方法在RGB捕获后进行压缩或帧选择，如使用紧凑编码器、自适应帧选择或压缩域方法，通过减少视觉token或发送帧数来降低计算开销",
+  "gap": "这些方法仍让设备持续捕获和编码RGB帧，即使场景静态或无任务相关信息，导致能量浪费；本文通过事件相机实现主动感知，解决冗余捕获问题",
   "kind": "新方法",
-  "hook": "按需事件相机，高效连续视觉感知",
+  "hook": "事件驱动，节能不降质",
   "how": [
    {
-    "h": "事件编码",
-    "d": "轻量级事件编码器跟踪视觉变化，触发新RGB帧捕捉"
+    "h": "事件感知",
+    "d": "使用轻量级事件编码器持续监测场景变化，当累积变化达到阈值时触发RGB帧采集"
    },
    {
-    "h": "事件帧压缩",
-    "d": "事件编码器将事件编码为紧凑的VLM兼容令牌"
+    "h": "事件压缩",
+    "d": "将事件相机记录的事件数据压缩为紧凑的事件token，表示帧间运动信息"
    },
    {
-    "h": "帧间运动",
-    "d": "事件编码器记录帧间运动，与RGB帧交错排列"
+    "h": "时序融合",
+    "d": "将事件token与RGB token按时间顺序交织，统一输入到视频语言模型中进行联合推理"
    }
   ],
   "proof": [
    {
     "h": "NExT-QA",
-    "d": "在0.3 fps下，模型准确率从49.3%提升到53.7%，接近2 fps参考模型（54.2%），减少76%的视觉令牌"
+    "d": "在NExT-QA上，相比0.3 FPS RGB基线，EventBridgeVLM准确率提升1.5%，说明事件token有效补充了时间信息"
+   },
+   {
+    "h": "TempCompass",
+    "d": "在TempCompass上，准确率提升2.5%，表明事件token增强了时间定位能力"
+   },
+   {
+    "h": "TimeBlind",
+    "d": "在TimeBlind上，准确率提升5.7%，说明事件token显著改善了对时间变化的感知"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) have demonstrated remarkable capabilities in video understanding, visual question answering, temporal localization, and embodied perception. However, extending these models from short, pre-recorded video clips to continuous visual perception on battery-powered edge devices such as smart glasses remains prohibitively expensive. In this setup, an edge device has to continuously capture, encode, and process all captured RGB frames even when the scene is static or contains little task-relevant information. Moreover, visual tokens also accumulate over time, increasing the cost of VLM inference.",

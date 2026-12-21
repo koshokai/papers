@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频辅助响应决策",
-  "core": "BLIP-Live-Jev框架，分离响应控制器和预训练的视觉语言模型",
-  "gain": "在PO-I任务上优于VideoChat3和MMDuet2",
-  "kind": "分析研究"
+  "task": "视频流中的响应决策",
+  "core": "BLIP-Live-Jev 构建了一个专用的 Jev 风格响应控制器，将响应决策与回答生成模型分离，通过 LLM 分类任务实现高效响应时机判断",
+  "gain": "在 PO-I 任务上优于 VideoChat3 和 MMDuet2，证明其在复杂场景下的响应时机判断能力更强",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present BLIP-Live-Jev, a framework that separates a dedicated Jev-style response controller from a response generation model."
@@ -53,39 +53,43 @@
  "limits": [],
  "aid": "2612.07612",
  "story": {
-  "task": "视频辅助响应决策",
-  "what": "BLIP-Live-Jev框架，分离响应控制器和预训练的视觉语言模型",
-  "claim": "作者认为响应决策可以独立于生成答案的模型进行训练",
-  "prior": "前人通常通过监督微调和强化学习来训练模型预测响应状态和生成答案",
-  "gap": "前人做法的限制是需要理解视频、用户请求和已报告事件，而BLIP-Live-Jev通过分离控制和生成，避免了这些限制",
-  "kind": "分析研究",
-  "hook": "分离响应控制和答案生成，实现高效响应决策",
+  "task": "视频流中的响应决策",
+  "what": "BLIP-Live-Jev 构建了一个专用的 Jev 风格响应控制器，将响应决策与回答生成模型分离，通过 LLM 分类任务实现高效响应时机判断",
+  "claim": "作者认为响应时机的决策不应与回答生成耦合，而应由一个独立的控制器基于视频和交互历史进行高效判断",
+  "prior": "VideoChat3 和 BLIP-Live 使用监督微调训练模型预测响应状态并生成回答文本，MMDuet2 通过多轮强化学习交织响应状态与回答生成",
+  "gap": "前人方法将响应决策与回答生成耦合，导致推理开销高且难以优化；独立控制器可避免迭代生成，提升效率并降低延迟",
+  "kind": "新方法",
+  "hook": "独立决策，高效响应",
   "how": [
    {
-    "h": "初始化",
-    "d": "构建训练管道，使用监督微调和强化学习"
+    "h": "输入构建",
+    "d": "控制器接收用户请求 q 和时间 t 的视频证据 V_t，以及包含历史动作和回答的交互记录 M_t 作为记忆输入"
    },
    {
-    "h": "训练",
-    "d": "进行整个视频的滚动播放，训练响应控制，不更新答案模型"
+    "h": "决策分类",
+    "d": "控制器基于输入输出三个动作：Silence 表示无需响应，Standby 表示已有事件持续，Response 表示有新证据需回答，保留 BLIP-Live 的语义结构"
    },
    {
-    "h": "评估",
-    "d": "在三个基准上评估14个任务，实现性能平衡"
+    "h": "训练流程",
+    "d": "先进行监督微调建立基础策略，再通过全视频回合强化学习，利用控制器自身决策、生成回答和 PAUC-F 对齐奖励优化策略"
    }
   ],
   "proof": [
    {
     "h": "ProactiveVideoQA",
-    "d": "在一些子集上优于BLIP-Live-Qwen，整体性能与之相当"
+    "d": "在多个任务上优于近期方法，尤其在参数量相似的模型中表现更优，说明决策效率与性能平衡更佳"
    },
    {
     "h": "StreamingBench",
-    "d": "在PO-I任务上优于VideoChat3和MMDuet2"
+    "d": "在 PO-I 任务上优于 VideoChat3 和 MMDuet2，证明其在复杂场景下的响应时机判断能力更强"
+   },
+   {
+    "h": "GPT-5.6-Sol",
+    "d": "与直接调用 API 模型相比，集成后响应质量提升明显，推理速度提升达 9 倍，说明控制器显著降低调用开销"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Proactive video assistance requires continuous monitoring but only occasional, well-timed responses. Invoking a large answer model at every observation is therefore costly. A smaller controller could decide when to call it, but this decision still requires understanding the video, the user request, and what has already been reported. Making these timing decisions efficient while leveraging the knowledge available in pretrained vision-language models (VLMs) remains a central challenge.",

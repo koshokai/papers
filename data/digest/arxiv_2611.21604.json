@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "伪造面部检测",
-  "core": "FaceJev直接通过视觉决策检测伪造面部",
-  "gain": "在未见过的伪造方法上提高了84.23%的平均准确率，比最强基线高出7.25个百分点",
-  "kind": "数据集"
+  "task": "面部伪造检测",
+  "core": "FaceJev通过八个独立的面部部分决策直接判断伪造，利用共享图像编码和原始答案logits读取异常概率，若任一部分被预测异常则判定为伪造",
+  "gain": "FaceJev在未见操纵上的平均BACC达到84.23%，比最强基线高7.25个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present FaceJev, an MLLM-based method for face forgery detection through direct visual decisions."
@@ -57,39 +57,43 @@
  },
  "aid": "2611.21604",
  "story": {
-  "task": "伪造面部检测",
-  "what": "FaceJev直接通过视觉决策检测伪造面部",
-  "claim": "作者认为直接处理面部部分的视觉决策能提高伪造面部检测的泛化能力",
-  "prior": "前人通常通过文本解释或推理来评估面部部分的视觉合理性",
-  "gap": "前人方法在处理未见过的伪造方法时泛化能力较差",
-  "kind": "数据集",
-  "hook": "直接处理面部部分的视觉决策",
+  "task": "面部伪造检测",
+  "what": "FaceJev通过八个独立的面部部分决策直接判断伪造，利用共享图像编码和原始答案logits读取异常概率，若任一部分被预测异常则判定为伪造",
+  "claim": "作者认为真正限制检测泛化能力的不是整体判断，而是对个体面部部分异常的隐式判断缺失",
+  "prior": "现有基于MLLM的方法依赖文本解释进行判断，将视觉判断与语言表达耦合，但未将各部分异常决策作为显式学习目标",
+  "gap": "前人仅监督最终检测结果，个体部分的视觉异常判断隐含在文本解释中，缺乏明确的二元目标，导致对未见操纵方法的泛化能力不足",
+  "kind": "新方法",
+  "hook": "个体部分决策决定最终判断",
   "how": [
    {
-    "h": "定义决策",
-    "d": "定义了八个面部部分的决策问题"
+    "h": "定义部分决策",
+    "d": "设定八个独立的面部部分问题，如牙齿融合、虹膜不匹配等，每个问题对应一个二元异常标签，基于完整图像的共享编码进行判断"
    },
    {
-    "h": "监督学习",
-    "d": "通过二元异常目标进行监督学习"
+    "h": "FS-SFT训练",
+    "d": "使用PartForensics数据集中的二元异常标签，通过Forensic State Supervised Fine-Tuning学习每个部分的异常概率"
    },
    {
-    "h": "优化决策",
-    "d": "通过检测和部分奖励优化这些决策"
+    "h": "FS-GRPO优化",
+    "d": "引入Forensic State-aware Group Relative Policy Optimization，通过对比每个部分与其替代方案的奖励"
    }
   ],
   "proof": [
    {
-    "h": "PartForensics",
-    "d": "在未见过的伪造方法上提高了84.23%的平均准确率，比最强基线高出7.25个百分点"
+    "h": "Unseen Mean BACC",
+    "d": "FaceJev在未见操纵上的平均BACC达到84.23%，比最强基线高7.25个百分点，证明个体部分决策提升了对新操纵方法的泛化能力"
    },
    {
-    "h": "FS-GRPO",
-    "d": "在未见过的伪造方法上提高了4.34个百分点，比基线提高了1.26个百分点"
+    "h": "FS-GRPO提升",
+    "d": "FS-GRPO使未见操纵BACC从80.84%提升至84.23%，在所有类别中平均提升1.26点，说明部分决策的精确优化有效增强了泛化性能"
+   },
+   {
+    "h": "Qwen3.5-4B模型",
+    "d": "在Qwen3.5-4B上FS-GRPO使未见BACC提升2.27点，表明部分决策优化在特定模型中具有正向作用"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Face forgery detection helps safeguard information integrity and public trust by identifying manipulated facial content. Existing methods can achieve high accuracy on seen manipulations, yet their performance often drops substantially on unseen ones. New methods for face swapping, reenactment, talking face generation, and diffusion editing can produce artifacts that differ from those represented in training data. Reliable detection therefore requires generalization to manipulation methods unseen in the training data.",

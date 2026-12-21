@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "城市生成",
-  "core": "EnterCity 生成物理可进入的多层城市，从稀疏的空中视角",
-  "gain": "在合成的CS-Aerial上，EnterCity在所有城市级视觉指标上领先，一致性通过率高达95.0%",
+  "task": "可进入城市生成",
+  "core": "EnterCity 从稀疏航拍视图生成可进入的多层城市，通过共享BIM壳体定义建筑外轮廓与内部边界，结合结构化程序语言实现几何约束，同时解耦材质与外观合成以提升物理一致性",
+  "gain": "PSNR提升+3.89 dB，FID降低41.0%，KID降低60.3%，在盲VLM配对偏好中优于所有方法",
   "kind": "新方法"
  },
  "about": {
@@ -87,39 +87,47 @@
  },
  "aid": "2612.02984",
  "story": {
-  "task": "城市生成",
-  "what": "EnterCity 生成物理可进入的多层城市，从稀疏的空中视角",
-  "claim": "作者认为EnterCity解决了城市生成中的物理可进入性问题",
-  "prior": "前人通常仅生成封闭的外壳或孤立的房间，缺乏跨室内室外的连续导航和物理模拟",
-  "gap": "前人方法难以支持跨室内室外的连续导航和物理模拟，EnterCity首次生成物理可进入的多层城市",
+  "task": "可进入城市生成",
+  "what": "EnterCity 从稀疏航拍视图生成可进入的多层城市，通过共享BIM壳体定义建筑外轮廓与内部边界，结合结构化程序语言实现几何约束，同时解耦材质与外观合成以提升物理一致性",
+  "claim": "作者认为真正的瓶颈是建筑几何必须同时满足外部封闭性与内部可进入性，而前人方法在空间约束与连续导航之间割裂",
+  "prior": "现有方法生成封闭壳体或孤立房间，依赖场景切换，无法支持跨室内外的连续导航和物理模拟",
+  "gap": "前人方法因缺乏几何约束导致部分重叠或未开洞，无法实现真实可进入的建筑结构，EnterCity通过共享BIM壳体和结构化编程解决了这一矛盾",
   "kind": "新方法",
-  "hook": "从空中视角生成物理可进入的城市",
+  "hook": "从外到内生长，几何与外观同步真实",
   "how": [
    {
-    "h": "壳合成",
-    "d": "使用HostBIM语言编写结构化建筑形状程序，通过精确布尔运算和反馈检查编译，防止部分重叠和未切割开口"
+    "h": "提取输入特征",
+    "d": "从稀疏校准航拍RGB图像中提取建筑轮廓PsubsetR2、高度h>0和场景布局，通过实例分割与度量深度估计获得2.5D建筑代理和观测参考"
    },
    {
-    "h": "分层纹理",
-    "d": "PartTex分别在共享粒度上合成基础颜色、反射率和窗户细节，同时保持壳体几何结构"
+    "h": "构建共享BIM壳体",
+    "d": "使用HostBIM方法，通过领域特定语言（DSL）定义主机表面依赖、共享形状参数和局部实例布局，结合编译器反馈生成无穿透、可进入的几何壳体"
    },
    {
-    "h": "从外部生长",
-    "d": "从外部生长内部，对齐验证的入口，放置窗格之间的楼板，并通过共享楼梯连接楼层"
+    "h": "解耦外观合成",
+    "d": "采用PartTex方法，按视觉区域、材料类别和窗实例分别合成基础颜色、反射率和窗细节，保持几何不变的同时提升外观真实感"
+   },
+   {
+    "h": "从外向内生长内部",
+    "d": "从外部壳体向内扩展，对大厅对齐验证入口，将楼板放置于窗行之间，通过共享楼梯连接各楼层，确保结构连贯性"
    }
   ],
   "proof": [
    {
     "h": "CS-Aerial",
-    "d": "在合成的CS-Aerial上，EnterCity在所有城市级视觉指标上领先，一致性通过率高达95.0%，而未对齐或缝合的基准只有0%-3%"
+    "d": "PSNR提升+3.89 dB，FID降低41.0%，KID降低60.3%，在盲VLM配对偏好中优于所有方法，说明视觉一致性显著提升"
    },
    {
     "h": "UrbanScene3D",
-    "d": "在真实世界的UrbanScene3D上，EnterCity在所有城市级视觉指标上领先，一致性通过率高达95.0%，而未对齐或缝合的基准只有0%-3%"
+    "d": "室内室外一致性通过率达到95.0%，远高于未对齐或拼接基线的0%至3%，证明结构连贯性与物理合理性得到保障"
+   },
+   {
+    "h": "模拟验证",
+    "d": "直接导入模拟器实现跨边界VLA导航、无线信号传播和日光模拟，验证了物理可进入性和真实场景行为支持能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent 3D urban generators synthesize expansive cityscapes from layouts, text, or aerial imagery, but compelling aerial views alone do not meet indoor needs: human activity occurs predominantly indoors, and embodied navigation must cross indoor–outdoor boundaries. Yet generated buildings often remain sealed shells with painted doors and windows, unable to support continuous entry or accurate simulation of cross-boundary light and radio propagation (Fig. 1). We study observation-grounded enterable city generation: synthesizing metric 3D cities from sparse calibrated aerial views, with observation-consistent exteriors and real openings connecting streets to multi-floor interiors.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "Scene Graph Generati",
-  "core": "RoHa-SGG，一种新的优化方法，用于改进 SGG 模型在不同数据集上的表现",
-  "gain": "R1-SGG 的 R@100 提升了 15.8 分，mR@100 提升了 26.4 分，比未引导优化快了三倍",
-  "kind": "分析研究"
+  "task": "场景图生成",
+  "core": "RoHa-SGG通过两个LLM代理优化推理代码，根因分析代理定位模型失败的组件，提议代理据此搜索修复方案，使模型在不重新训练的情况下提升性能",
+  "gain": "在VG150上，R1-SGG在物体框组件的修复贡献达35.6%，EGTR为9.8%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose RoHa-SGG (Root-cause-guided Harness optimization for SGG), which extends agentic harness optimization to SGG."
@@ -67,31 +67,35 @@
  ],
  "aid": "2611.27529",
  "story": {
-  "task": "Scene Graph Generati",
-  "what": "RoHa-SGG，一种新的优化方法，用于改进 SGG 模型在不同数据集上的表现",
-  "claim": "作者认为通过诊断模型在哪些组件上失败，可以更有效地优化模型",
-  "prior": "现有方法主要通过 PredCls、SGCls 和 SGDet 三个设置来评估 SGG 模型，但未明确指出模型在哪些组件上失败",
-  "gap": "现有方法未能明确指出模型在哪些组件上失败，导致优化效率低下",
-  "kind": "分析研究",
-  "hook": "通过诊断和修复模型失败的组件，优化 SGG 模型",
+  "task": "场景图生成",
+  "what": "RoHa-SGG通过两个LLM代理优化推理代码，根因分析代理定位模型失败的组件，提议代理据此搜索修复方案，使模型在不重新训练的情况下提升性能",
+  "claim": "作者认为模型在场景图生成中失败的根源在于不同组件的失配，而非整体结构缺陷，且各模型在不同组件上的失效模式存在显著差异",
+  "prior": "前人通过PredCls、SGCls、SGDet三种设置评估模型对标注的依赖，但未明确指出失败发生在哪个具体组件，也无法针对性修复",
+  "gap": "前人无法定位模型失败的具体组件和原因，导致优化缺乏方向性，无法实现精准、高效的推理代码改进",
+  "kind": "新方法",
+  "hook": "失败在组件，修复靠根因",
   "how": [
    {
-    "h": "RCA",
-    "d": "诊断模型在哪些组件上失败，并测试这些组件的潜在问题"
+    "h": "根因分析",
+    "d": "使用五项组件（物体框、名称、配对、谓词、排名）的Shapley值分解，量化每个组件对真实三元组丢失的贡献，并通过干预验证可疑原因"
    },
    {
-    "h": "Proposer",
-    "d": "搜索能够修复这些组件问题的优化方案"
+    "h": "提议搜索",
+    "d": "基于根因分析结果，生成可修复的推理代码模块，优先修复关键失败组件，通过迭代搜索找到最优的推理代码配置"
    }
   ],
   "proof": [
    {
-    "h": "VG150",
-    "d": "R1-SGG 的 R@100 提升了 15.8 分，mR@100 提升了 26.4 分，比未引导优化快了三倍"
+    "h": "Visual Genome",
+    "d": "在VG150上，R1-SGG在物体框组件的修复贡献达35.6%，EGTR为9.8%，且RCA引导搜索在5次迭代内达到无引导搜索的最终性能，提升mR@100达10.1点"
+   },
+   {
+    "h": "PSG",
+    "d": "在PSG数据集上，两阶段和单阶段模型在配对组件的修复贡献显著，RCA引导搜索比无引导搜索快三倍，且在F@100上表现最优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Scene graph generation (SGG) describes an image as a set of (subject, predicate, object) triplets, such as (man, riding, horse), over the objects it contains. Most SGG models follow one of three architectures: two-stage models first detect objects and then classify a predicate for each candidate pair (REACT++), one-stage models predict objects and predicates together in a single DETR-style pass (EGTR), and multimodal large language models (MLLMs) write the whole graph as text (R1-SGG). Whatever the architecture, a ground-truth triplet counts as a match only if it passes five components: a correct box and name for both objects, a proposal for the pair, the correct predicate, and a rank within the top K. SGG is usually evaluated in three settings, which give the model ground-truth boxes and labels (PredCls), boxes only (SGCls), or neither (SGDet). Comparing the three shows how much a model depends on the given boxes and labels, but not at which component it loses ground-truth triplets.",

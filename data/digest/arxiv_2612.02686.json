@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视频时间定位",
-  "core": "QUOTE是一种参数自由的视频帧压缩器，用于在固定预算下减少视觉标记数量",
-  "gain": "压缩128帧到576标记（3.13%保留）比ToMe在相同预算下提高了3.93测试R1-avg点",
-  "kind": "分析研究"
+  "core": "QUOTE将查询相似性用于初始化锚点和源质量先验，结合视频片段特征优化锚点，并通过KL不平衡最优传输聚合原始视觉token，实现压缩后仍保留关键查询相关证据",
+  "gain": "在压缩128帧至576个token（3.13%保留）时，比ToMe提升3.93个R1-avg点",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose QUOTE, a parameter-free Query-Anchored Unbalanced Optimal Transport compressor integrated into standard projector and LoRA fine-tuning."
@@ -75,34 +75,38 @@
  "aid": "2612.02686",
  "story": {
   "task": "视频时间定位",
-  "what": "QUOTE是一种参数自由的视频帧压缩器，用于在固定预算下减少视觉标记数量",
-  "claim": "作者认为QUOTE能有效减少视觉标记数量，同时保持较好的定位准确性",
-  "prior": "现有方法要么是无查询的聚类，要么是基于查询的选择",
-  "gap": "无查询的方法在预算有限时会稀释查询相关的证据，而基于查询的方法则可能忽略不相关的视觉区域",
-  "kind": "分析研究",
-  "hook": "参数自由压缩器在固定预算下有效减少视觉标记数量",
+  "what": "QUOTE将查询相似性用于初始化锚点和源质量先验，结合视频片段特征优化锚点，并通过KL不平衡最优传输聚合原始视觉token，实现压缩后仍保留关键查询相关证据",
+  "claim": "作者认为在有限视觉token下，应优先保留与查询语义高度相关的局部证据，而非简单聚合视觉相似区域",
+  "prior": "前人采用查询无关的聚合方法（如GroundVTS中的预训练选择）或查询引导的剪枝方法（如PruneVid中的时空合并后注意力剪枝），但容易稀释与查询相关的细粒度证据",
+  "gap": "查询无关聚合会稀释查询相关证据，尤其在视觉不显著或短暂事件中；查询引导方法虽更精准，但对匹配质量敏感，难以在极端token预算下保持定位精度",
+  "kind": "新方法",
+  "hook": "用查询引导锚点，不稀释关键证据",
   "how": [
    {
     "h": "初始化锚点",
-    "d": "使用查询相似性初始化锚点和源质量先验"
+    "d": "利用查询与各视频片段的相似度初始化每个片段至少一个输出槽，设置锚点和源质量先验，确保每个片段都有代表性的token保留"
    },
    {
-    "h": "支持精炼",
-    "d": "使用视频片段特征精炼锚点"
+    "h": "锚点优化",
+    "d": "使用片段的视觉特征对初始锚点进行迭代优化，使其更贴合实际内容，提升与查询语义的对齐能力"
    },
    {
-    "h": "KL不均衡运输",
-    "d": "使用KL不均衡运输将所有原始标记合并到每个片段的精炼支持上"
+    "h": "KL不平衡传输",
+    "d": "采用KL不平衡最优传输（UOT）将所有原始token映射到优化后的锚点上，通过放松边际约束减少低相关性token的传输质量，降低无效token的占比"
    }
   ],
   "proof": [
    {
     "h": "QVHighlights",
-    "d": "压缩128帧到576标记（3.13%保留）比ToMe在相同预算下提高了3.93测试R1-avg点，并且比未压缩的16帧基线提高了15.05点，使用了四分之一的视觉标记量"
+    "d": "在压缩128帧至576个token（3.13%保留）时，比ToMe提升3.93个R1-avg点，比未压缩16帧基线提升15.05点，说明在低预算下仍保持高定位精度"
+   },
+   {
+    "h": "Charades-STA",
+    "d": "当预算降至288个token（8倍压缩）时，QUOTE下降2.64点，而ToMe下降8.37点，OTT-Vid下降14.27点，表明QUOTE在极端压缩下更稳定地保留了关键时间信息"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video temporal grounding, also known as video moment retrieval, aims to localize the temporal interval corresponding to a natural-language query within an untrimmed video. Recent advances in pretrained video large language models (Video-LLMs) have enabled temporal grounding through fine-tuning, leveraging their vision-language representations and generative capabilities. Despite their effectiveness, the substantial visual-token overhead poses a challenge under constrained token budgets. For instance, LLaVA-NeXT-Video generates 144 visual tokens per frame, resulting in 4,608 tokens for a 32-frame video, even before accounting for the text prompt. Under a fixed token budget, increasing temporal sampling density or processing longer videos becomes challenging. Simply reducing the number of sampled frames, however, sacrifices temporal granularity and risks missing brief yet query-relevant evidence. Token compression offers an alternative by accommodating denser frame sampling within the same budget, raising a fundamental question: which evidence to preserve when few visual tokens remain (Fig. 1).",

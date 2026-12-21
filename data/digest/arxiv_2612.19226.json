@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "心室射血分数预测",
-  "core": "PanEcho模型在EchoNet-Dynamic数据集上预测射血分数时，会根据心室大小进行调整",
-  "gain": "",
+  "task": "读取心室大小以预测射血分数",
+  "core": "PanEcho、EchoPrime等模型在固定射血分数下，根据心室大小输出射血分数，其误差随心室体积增大而下降",
+  "gain": "PanEcho在心室体积翻倍时射血分数误差下降3.13点（-3.60至-2.63），显著高于标注噪声模型的-1.87",
   "kind": "分析研究"
  },
  "about": {
@@ -57,39 +57,47 @@
  ],
  "aid": "2612.19226",
  "story": {
-  "task": "心室射血分数预测",
-  "what": "PanEcho模型在EchoNet-Dynamic数据集上预测射血分数时，会根据心室大小进行调整",
-  "claim": "作者认为PanEcho模型会根据心室大小调整射血分数预测",
-  "prior": "前人通常通过手动心室大小测量来获取射血分数",
-  "gap": "前人方法卡在无法准确区分不同大小心室的射血分数预测上",
+  "task": "读取心室大小以预测射血分数",
+  "what": "PanEcho、EchoPrime等模型在固定射血分数下，根据心室大小输出射血分数，其误差随心室体积增大而下降",
+  "claim": "作者认为射血分数与心室大小的负相关并非模型学习到的真正功能，而是由标注噪声导致的系统性偏差",
+  "prior": "前人使用基础模型从超声视频中直接预测射血分数，如PanEcho、EchoPrime、EchoCLIP和EchoFM，通常忽略心室大小与射血分数之间的耦合关系",
+  "gap": "前人假设模型学习的是运动信息，但实际中射血分数与心室大小存在强耦合，导致模型在大心室中系统性低估射血分数，这种偏差可能源于标注噪声而非模型设计缺陷",
   "kind": "分析研究",
-  "hook": "心室大小影响射血分数预测",
+  "hook": "模型读心室大小，不是读运动",
   "how": [
    {
-    "h": "数据预处理",
-    "d": "使用EchoNet-Dynamic数据集中的手动心室大小测量数据，作为模型训练和测试的输入"
+    "h": "固定EF分组",
+    "d": "将所有视频按固定射血分数分组，观察不同心室大小下的模型输出差异"
    },
    {
-    "h": "模型训练",
-    "d": "PanEcho模型通过学习心室大小与射血分数之间的关系来预测射血分数"
+    "h": "计算斜率",
+    "d": "通过心室容积翻倍时射血分数误差的变化率，量化模型对心室大小的依赖程度"
    },
    {
-    "h": "模型评估",
-    "d": "在2565个验证视频上进行测试，发现模型预测射血分数时会根据心室大小进行调整"
+    "h": "剥离噪声项",
+    "d": "用已知的标注噪声斜率（-1.87）减去模型观测斜率，得到超出噪声的额外依赖，判断是否为真实功能"
+   },
+   {
+    "h": "帧扰动测试",
+    "d": "对视频帧进行打乱或反转，观察模型对心室大小的依赖是否增强，验证其对运动信息的敏感性"
    }
   ],
   "proof": [
    {
     "h": "EchoNet-Dynamic",
-    "d": "PanEcho模型在EchoNet-Dynamic数据集上的测试结果表明，模型预测射血分数时会根据心室大小进行调整"
+    "d": "PanEcho在心室体积翻倍时射血分数误差下降3.13点（-3.60至-2.63），显著高于标注噪声模型的-1.87，说明存在额外的大小依赖"
+   },
+   {
+    "h": "EchoNet-Pediatric",
+    "d": "EchoPrime在注册采样下误差无显著斜率（0.05点/翻倍，[-0.22, 0.31]），表明其对心室大小的依赖被有效抑制"
    },
    {
     "h": "EchoNet-Dynamic",
-    "d": "在EchoNet-Dynamic数据集上的测试结果表明，模型预测射血分数时会根据心室大小进行调整"
+    "d": "帧打乱后所有有效模型的大小依赖增强，说明模型依赖结构是基于静态尺寸而非动态运动"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Ejection fraction,, drives decisions on heart-failure therapy, devices and cardiotoxicity monitoring. Video models estimate it from echocardiograms with errors close to inter-observer variability (Ouyang et al., 2020a), and foundation models trained on large clinical archives report EF as one of many downstream tasks (Holste et al., 2025; Vukadinovic et al., 2026; Christensen et al., 2024; Kim et al., 2025).",

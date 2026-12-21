@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理",
-  "core": "ResVision通过调整图像的采样方式，提高了视觉语言模型在多任务中的性能",
-  "gain": "ResVision在所有四个模型上提高了Macro-29指标，平均提升1.50-4.83个百分点",
-  "kind": "分析研究"
+  "task": "视觉语言模型的多轮推理",
+  "core": "ResVision 通过谱匹配重采样和上下文保留检查，使模型在不同尺度下观察图像，将细粒度细节引入编码器并保持缩放区域与原图的关联",
+  "gain": "SMR在Qwen3.8-Flash-Next、GLM-5.3-Flash",
+  "kind": "新方法"
  },
  "about": {
   "en": "Even on information-complete tasks, where the input image contains all the evidence needed to answer, a vision-language model can benefit from seeing the same pixels at a different scale."
@@ -60,31 +60,39 @@
  },
  "aid": "2611.26318",
  "story": {
-  "task": "视觉推理",
-  "what": "ResVision通过调整图像的采样方式，提高了视觉语言模型在多任务中的性能",
-  "claim": "作者认为视觉采样方式对模型使用图像中的细节至关重要",
-  "prior": "传统方法通常忽略图像细节的细微变化，仅关注整体图像",
-  "gap": "模型在不同尺度下的表现差异，以及不同尺度下的细节识别能力不足",
-  "kind": "分析研究",
-  "hook": "视觉采样方式影响模型对图像细节的使用",
+  "task": "视觉语言模型的多轮推理",
+  "what": "ResVision 通过谱匹配重采样和上下文保留检查，使模型在不同尺度下观察图像，将细粒度细节引入编码器并保持缩放区域与原图的关联",
+  "claim": "作者认为图像像素在不同尺度下的映射方式直接影响模型对细节的感知能力，而这种映射关系在前人方法中被忽视",
+  "prior": "前人采用全图双线性插值放大，或在多轮推理中独立重编码缩放区域，导致细节丢失和上下文断裂",
+  "gap": "传统方法在重采样时忽略图像频谱特性，导致高频细节被衰减；且独立处理缩放区域会丢失与原场景的关联，影响多轮推理中的上下文一致性",
+  "kind": "新方法",
+  "hook": "尺度决定细节，上下文决定推理",
   "how": [
    {
-    "h": "SMR",
-    "d": "使用图像的频谱信息调整工作分辨率，使第一视角捕捉更多细节"
+    "h": "谱匹配重采样",
+    "d": "根据图像的空间频谱选择工作分辨率，使初始视图能捕获更多高频细节，避免高空间频率被编码器衰减"
    },
    {
-    "h": "CPI",
-    "d": "返回放大后的视图及其全图，标记其来源"
+    "h": "上下文保留检查",
+    "d": "当模型请求放大查看时，返回缩放后的作物图像并附带原始全图，明确标注其来源位置，保持缩放区域与整体场景的关联"
    }
   ],
   "proof": [
    {
     "h": "MM400",
-    "d": "ResVision在所有四个模型上提高了Macro-29指标，平均提升1.50-4.83个百分点"
+    "d": "SMR在Qwen3.8-Flash-Next、GLM-5.3-Flash、DeepSeek-V4.1-Flash和Kimi-K3上将Macro-29提升0.73–2.66个百分点"
+   },
+   {
+    "h": "MM400",
+    "d": "ResVision在四个模型上均优于VISTA基线，Macro-29提升1.50–4.83个百分点，说明上下文保留显著提升多轮推理性能"
+   },
+   {
+    "h": "SimpleVQA",
+    "d": "ResVision使Qwen性能提升3.5点，但降低Kimi-K30.4点，说明不同模型对上下文保留的敏感性存在差异"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Agentic visual reasoning lets a vision-language model (VLM) choose which parts of an image to inspect before answering a question. A model can survey the scene, zoom in on a chart label or a small object, and use the resulting view to guide its next step Bajcsy, Yao et al., Wu and Xie, Han et al.. Each view of a static image resamples evidence that was present from the start. Why can changing the view make that evidence easier for the model to use?",

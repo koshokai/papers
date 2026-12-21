@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "图像分割",
-  "core": "SPiXSeg将分割结果从像素级别转换为超像素级别",
-  "gain": "LLaVA-1.5-7B和InternVL2.5-8B上平均cIoU为80.5和81.9，优于多个SoTA MLLM基线",
+  "core": "SPiXSeg将图像分割从逐块预测转变为逐超像素标签分配，通过聚合patch级视觉特征形成超像素token，直接在MLLM前向传播中对每个超像素进行评分并映射到像素",
+  "gain": "在RefCOCO、RefCOCO+和RefCOCOg上，使用LLaVA-1.5-7B和InternVL2.5-8B时",
   "kind": "新方法"
  },
  "about": {
@@ -75,38 +75,46 @@
  "aid": "2611.33842",
  "story": {
   "task": "图像分割",
-  "what": "SPiXSeg将分割结果从像素级别转换为超像素级别",
-  "claim": "作者认为MLLM可以直接将超像素作为标签进行分割",
-  "prior": "现有方法要么使用解码器，要么使用基于patch的方法",
-  "gap": "patch方法在边界精度和决策数量之间存在权衡，而超像素方法可以避免这种权衡",
+  "what": "SPiXSeg将图像分割从逐块预测转变为逐超像素标签分配，通过聚合patch级视觉特征形成超像素token，直接在MLLM前向传播中对每个超像素进行评分并映射到像素",
+  "claim": "",
+  "prior": "前人采用解码器后处理、学习掩码token、基于网格的patch级预测或依赖物体提议的方法，均面临决策数量多、边界模糊或训练复杂等问题",
+  "gap": "patch级网格方法在边界精度和决策数量之间存在根本性权衡，而现有方法缺乏对固定超像素划分的利用，导致精度与效率难以兼顾",
   "kind": "新方法",
-  "hook": "无需解码器和后处理，直接将超像素作为标签进行分割",
+  "hook": "超像素划分替代patch级决策，精度不降反升",
   "how": [
    {
-    "h": "聚合",
-    "d": "将patch级视觉特征聚合形成超像素"
+    "h": "超像素划分",
+    "d": "使用现成模型对图像进行无任务依赖的超像素划分，划分结果一次计算后复用，避免每次查询重新分割"
    },
    {
-    "h": "直接评分",
-    "d": "MLLM直接比较隐藏表示来评分超像素标记"
+    "h": "超像素编码",
+    "d": "将每个超像素的视觉特征聚合为一个token，形成超像素级的视觉表示，用于后续分类"
    },
    {
-    "h": "直接映射",
-    "d": "直接将选定的超像素映射到像素，无需细化"
+    "h": "超像素评分",
+    "d": "通过直接比较MLLM隐藏状态，对每个超像素token进行单次前向传播评分，无需自回归生成或额外评分网络"
+   },
+   {
+    "h": "掩码映射",
+    "d": "将被选中的超像素映射到原始像素空间，直接生成最终掩码，无需后处理或解码头"
    }
   ],
   "proof": [
    {
     "h": "RefCOCO",
-    "d": "LLaVA-1.5-7B和InternVL2.5-8B上平均cIoU为80.5和81.9，优于多个SoTA MLLM基线"
+    "d": "在RefCOCO、RefCOCO+和RefCOCOg上，使用LLaVA-1.5-7B和InternVL2.5-8B时，平均cIoU达到80.5和81.9"
    },
    {
     "h": "ADE20K",
-    "d": "Ade20K上mIoU为29.0，优于多个SoTA MLLM基线"
+    "d": "在COCO-Stuff训练下，于ADE20K上mIoU达到59.5，优于多个现有MLLM基线，说明该方法可有效支持开放词汇语义分割"
+   },
+   {
+    "h": "PASCAL VOC",
+    "d": "在PASCAL VOC上mIoU达到95.4，验证了在复杂场景下固定超像素划分仍能保持高分割精度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal Large Language Models (MLLMs) have significantly advanced computer vision by unifying vision and language tasks under a single autoregressive framework, enabling progress across image classification, detection, and visual question answering without task-specific architectural modifications. Extending MLLMs to segmentation requires the mask to be expressed in a form that the model can generate. We refer the unit in which a mask is expressed as the vocabulary; essentially it determines the cost of segmentation in terms of the number of decisions, the mask precision, quality, and the modules required before/after the MLLM.",

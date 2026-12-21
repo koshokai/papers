@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "Ocula通过学习指导下一次观察的注意力点，实现了聚焦采样",
-  "gain": "在感知测试中，Ocula比均匀采样高出68.53%",
-  "kind": "分析研究"
+  "task": "视频视觉编码",
+  "core": "Ocula通过学习 gaze 来指导下一次输入的采样位置，将稀疏观测用于引导空间采样，在固定补丁预算下保留注视区域的细节，同时对全帧进行粗略覆盖",
+  "gain": "Ocula 在该基准上得分 68.53%，优于均匀编码的 69.05%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We explore active sparse perception, in which a visual encoder uses its own sparse observations to guide spatial sampling of the next input."
@@ -61,39 +61,43 @@
  },
  "aid": "2612.02359",
  "story": {
-  "task": "视频理解",
-  "what": "Ocula通过学习指导下一次观察的注意力点，实现了聚焦采样",
-  "claim": "作者认为主动稀疏感知有助于视觉编码器保留有用的证据",
-  "prior": "传统视觉编码器使用均匀的密集网格来处理视频",
-  "gap": "传统方法在有限的视觉预算下难以同时保留局部细节和全局覆盖",
-  "kind": "分析研究",
-  "hook": "学习注意力帮助视觉编码器在有限预算下保留有用证据",
+  "task": "视频视觉编码",
+  "what": "Ocula通过学习 gaze 来指导下一次输入的采样位置，将稀疏观测用于引导空间采样，在固定补丁预算下保留注视区域的细节，同时对全帧进行粗略覆盖",
+  "claim": "作者认为视觉编码中局部细节的获取应由系统自身动态决定，而非均匀分布，以在有限资源下保留关键证据",
+  "prior": "前人采用均匀网格采样，如 Dense Uniform 在每帧使用 256 个补丁和 64 个视觉 token，或通过 token 剪枝降低编码成本",
+  "gap": "均匀采样导致局部细节与全局覆盖之间存在权衡，无法根据场景动态调整采样重点，从而浪费预算或丢失关键信息",
+  "kind": "新方法",
+  "hook": "动态注视比均匀采样更懂看什么",
   "how": [
    {
-    "h": "注意力预测",
-    "d": "使用先前获得的证据预测下一次注意力点"
+    "h": "gaze 预测",
+    "d": "基于当前帧的视觉特征，使用递归网络预测下一个注视点，使系统能根据场景变化动态调整采样区域"
    },
    {
-    "h": "聚焦采样",
-    "d": "通过重新分配当前注意力点周围的样本来实现聚焦采样"
+    "h": "望远采样",
+    "d": "在编码前通过 warp 操作将补丁重新分布，集中在当前注视点附近，实现对关键区域的高分辨率采样，其余区域则以低分辨率覆盖"
    },
    {
-    "h": "编码器输出",
-    "d": "编码器的视觉输出形成一个跨后续问题重用的视频表示"
+    "h": "表示复用",
+    "d": "单次编码输出的中间特征和视觉表示被复用到后续问题中，形成一个与查询无关的通用视觉表征"
    }
   ],
   "proof": [
    {
-    "h": "感知测试",
-    "d": "在感知测试中，Ocula比均匀采样高出68.53%"
+    "h": "Perception Test",
+    "d": "Ocula 在该基准上得分 68.53%，优于均匀编码的 69.05%，且使用约 75% 更少的输入补丁和 LLM 视觉 token，说明稀疏采样能更高效保留关键信息"
    },
    {
     "h": "TOMATO",
-    "d": "在TOMATO上，Ocula比最强的剪枝基线高出3.37个百分点"
+    "d": "Ocula 比最强的 token 剪枝基线高出 3.37 个百分点，表明动态采样在理解复杂动作场景中更有效"
+   },
+   {
+    "h": "MME-VideoOCR",
+    "d": "在文本定位任务中，Ocula 比对照基线分别提升 9.50 和 5.00 个百分点，说明其对关键语义区域的捕捉能力更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video understanding requires evidence at different spatial scales. For example, a coarse view can show the horse jumping over an obstacle in Fig. 1, while discerning the rider’s posture may require finer detail. The regions that benefit from finer sampling can change as the scene unfolds. Uniform patch grids distribute samples evenly: increasing their density to resolve a small region raises the encoding cost for the entire frame. Under a limited visual budget, preserving local detail therefore competes with observing more frequently or covering a longer temporal span."

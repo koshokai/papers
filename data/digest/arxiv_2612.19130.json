@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频问答",
-  "core": "OmniMAC模块，用于压缩视频和音频的混合流，只保留5%的token",
-  "gain": "在5%保留率下，OmniMAC比EchoingPixels高出1.7和0.7个百分点",
+  "task": "视频音频token压缩",
+  "core": "OmniMAC以问题为条件，对交错的音视频流进行选择性状态空间扫描，将音视频token压缩至5%并保持跨时间的远距离证据",
+  "gain": "在5%和10%保留率下，比EchoingPixels分别提升1.7p和0.7p，说明远距离证据保留更有效",
   "kind": "新方法"
  },
  "about": {
@@ -83,35 +83,43 @@
  },
  "aid": "2612.19130",
  "story": {
-  "task": "视频问答",
-  "what": "OmniMAC模块，用于压缩视频和音频的混合流，只保留5%的token",
-  "claim": "作者认为通过位置无关的证据相关性，可以恢复远距离的证据",
-  "prior": "现有方法要么依赖于局部窗口的音频线索，要么使用全局注意力，成本高",
-  "gap": "现有方法无法处理远距离的音频和视频证据，而OmniMAC通过全局扫描解决了这个问题",
+  "task": "视频音频token压缩",
+  "what": "OmniMAC以问题为条件，对交错的音视频流进行选择性状态空间扫描，将音视频token压缩至5%并保持跨时间的远距离证据",
+  "claim": "作者认为，音视频证据的 relevancy 与时间位置无关，仅依赖问题相关性即可更有效地连接模态，打破位置偏见",
+  "prior": "现有方法要么限制音视频交互在局部窗口，要么使用全局注意力导致二次计算开销，如EchoingPixels和MambaMia",
+  "gap": "前人方法因依赖局部窗口或全局注意力，无法有效保留远距离音视频证据，且计算成本随视频长度平方增长",
   "kind": "新方法",
-  "hook": "通过全局扫描恢复远距离的音频和视频证据",
+  "hook": "无关位置，只看问题相关性",
   "how": [
    {
-    "h": "扫描",
-    "d": "使用Query-conditioned Audio-Visual Mamba (QAV-Mamba)进行全局扫描"
+    "h": "选择性扫描",
+    "d": "QAV-Mamba以问题条件进行状态空间扫描，对音视频流进行线性时间扫描，保留与问题相关的token"
    },
    {
-    "h": "视频加权",
-    "d": "使用Visual Temporal Mamba (VT-Mamba)为视频添加局部时间上下文"
+    "h": "局部时序建模",
+    "d": "VT-Mamba为视频添加局部时间上下文，增强时间连续性感知，避免因时间跳跃丢失细节"
    },
    {
-    "h": "合并锚点",
-    "d": "将未选中的token合并为锚点"
+    "h": "锚点合并",
+    "d": "未被选中的token被合并到锚点中，通过衰减自由评分机制保留问题相关的远距离信息"
    }
   ],
   "proof": [
    {
     "h": "Video-MME",
-    "d": "在5%保留率下，OmniMAC比EchoingPixels高出1.7和0.7个百分点"
+    "d": "在5%和10%保留率下，比EchoingPixels分别提升1.7p和0.7p，说明远距离证据保留更有效"
+   },
+   {
+    "h": "LVOmniBench",
+    "d": "在六个基准上整体优于对比方法，平均保留98.26%的全token准确率，证明问题相关性优于位置依赖"
+   },
+   {
+    "h": "OmniVideoBench",
+    "d": "在超过20分钟视频中，与所有方法持平或超越，且在512帧时达到35.70%准确率，优于局部窗口方法至少2.80p"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Omni-modal large language models answer questions about videos lasting minutes to hours. Such videos yield tens of thousands of audio–visual tokens, far more than the language model can afford. A practical solution is to keep only a few percent of them before the language model. However, the sounds and scenes that answer a question can lie far apart in time.",

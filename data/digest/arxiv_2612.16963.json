@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医疗视频问答",
-  "core": "MedHorizon-SAGE框架，结合粗粒度和细粒度的证据单位采样",
-  "gain": "从35.99%提高到45.17%，证据单位采样显著提升准确率",
-  "kind": "分析研究"
+  "task": "长医疗视频理解",
+  "core": "MedHorizon-SAGE框架先定位问题相关的时间证据单元，再在单元内精挑关键帧，通过两阶段课程学习将医学语言与证据对齐，并利用冻结的MLLM反馈优化采样策略",
+  "gain": "证据引导训练使准确率从35.99%提升至45.17%，移除视觉输入后准确率降至28.17%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present MedHorizon-SAGE, a framework inspired by clinical video review."
@@ -82,39 +82,43 @@
  },
  "aid": "2612.16963",
  "story": {
-  "task": "医疗视频问答",
-  "what": "MedHorizon-SAGE框架，结合粗粒度和细粒度的证据单位采样",
-  "claim": "作者认为，证据单位采样能显著提高问答准确率",
-  "prior": "前人通常通过粗粒度的视频片段来定位证据",
-  "gap": "前人定位的证据往往不够精细，难以捕捉到细微的解剖线索",
-  "kind": "分析研究",
-  "hook": "证据单位采样显著提升问答准确率",
+  "task": "长医疗视频理解",
+  "what": "MedHorizon-SAGE框架先定位问题相关的时间证据单元，再在单元内精挑关键帧，通过两阶段课程学习将医学语言与证据对齐，并利用冻结的MLLM反馈优化采样策略",
+  "claim": "作者认为医疗视频中答案相关的事件在时间上稀疏，且细微发现仅存在于少数帧内，真正关键的瓶颈是证据的粗粒度定位与细粒度筛选之间的脱节",
+  "prior": "前人通常直接对完整视频进行端到端推理，或使用显式时间路由方法定位关键帧，但缺乏对证据单元的结构化建模和细粒度帧选择",
+  "gap": "前人方法因缺乏对稀疏临床事件的结构化建模，导致证据定位粗放、误选无信息帧，从而影响答案准确性；本文通过证据单元采样与证据训练的协同解决了这一问题",
+  "kind": "新方法",
+  "hook": "证据单元采样比直接帧搜索更准",
   "how": [
    {
-    "h": "采样",
-    "d": "粗粒度视频片段定位证据单位"
+    "h": "构建证据中心语料",
+    "d": "基于标注的证据位置，构建以临床事件为中心的语料库，用于训练MLLM实现证据与语言的对齐"
    },
    {
-    "h": "训练",
-    "d": "证据单位内的细粒度帧选择"
+    "h": "两阶段课程训练",
+    "d": "先通过证据对齐训练MLLM理解证据内容，再通过答案指令微调提升其基于证据的推理能力"
    },
    {
-    "h": "反馈",
-    "d": "基于证据训练的模型提供反馈优化"
+    "h": "冻结MLLM优化采样器",
+    "d": "固定训练好的MLLM，使用证据命中率、答案准确率和输出格式作为奖励，优化采样器在视频层面的时序定位和帧内选择"
    }
   ],
   "proof": [
    {
     "h": "MedHorizon",
-    "d": "从35.99%提高到45.17%，证据单位采样显著提升准确率"
+    "d": "证据引导训练使准确率从35.99%提升至45.17%，移除视觉输入后准确率降至28.17%，说明证据信息对答案生成至关重要"
    },
    {
     "h": "MedHorizon",
-    "d": "去除视觉输入后，准确率降至28.17%，证明证据采样重要性"
+    "d": "证据单元采样使证据命中率从40.75%提升至69.43%，准确率从45.17%提升至49.32%，表明采样策略显著提升证据发现能力"
+   },
+   {
+    "h": "MedHorizon",
+    "d": "与显式时间路由相比，完整采样器提升命中率8.08点，准确率提升3.08点，说明证据单元结构化采样更有效"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Long medical video QA requires an MLLM to answer questions from full, untrimmed procedures. These videos contain long stretches of repetitive anatomical views; for questions with localized support, annotated evidence occupies only 0.166% of a full video on average on MedHorizon. The evidence-search difficulty is twofold: answer-relevant events are temporally sparse across a procedure, and subtle anatomical cues may appear in only a few views within a relevant interval. For a colonoscopy question about a polyp, this means first locating a suspicious withdrawal segment and then inspecting adjacent views. Missing the segment loses the event; retaining an uninformative view can still hide the finding."

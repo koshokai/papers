@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "OCR极低分辨率中文文本",
-  "core": "TinyHanzi基准，包含8个子基准，来自6个游戏，每个视频包含原分辨率和缩小目标的帧",
-  "gain": "在所有子基准上达到最高准确率，读取84.2%的中文字符和51.8%的完整行。比最强基线高出11.3点",
-  "kind": "分析研究"
+  "task": "tiny-text OCR",
+  "core": "Phrolova-t将极低分辨率中文文本识别视为闭集解码，通过字符级切割与分类，结合句子和视频层面的上下文信息进行联合解码，将5px字符的识别率提升至84.2%",
+  "gain": "在TinyHanzi基准上，Phrolova-t识别率达到84.2%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study OCR on Chinese text only 5–7 pixels tall and build TinyHanzi, a benchmark of eight sub-benches from six games where every video keeps native-resolution frames next to the shrunk targets."
@@ -95,35 +95,47 @@
  },
  "aid": "2611.38978",
  "story": {
-  "task": "OCR极低分辨率中文文本",
-  "what": "TinyHanzi基准，包含8个子基准，来自6个游戏，每个视频包含原分辨率和缩小目标的帧",
-  "claim": "作者认为语言模型应进行解码而非校正极小分辨率文本",
-  "prior": "现有工作专注于英语或其他小字母表的超低分辨率OCR，不适用于中文",
-  "gap": "现有方法将极小分辨率文本视为不可识别，且文本超分辨率通常从16px开始",
-  "kind": "分析研究",
-  "hook": "语言模型应解码而非校正极小分辨率文本",
+  "task": "tiny-text OCR",
+  "what": "Phrolova-t将极低分辨率中文文本识别视为闭集解码，通过字符级切割与分类，结合句子和视频层面的上下文信息进行联合解码，将5px字符的识别率提升至84.2%",
+  "claim": "作者认为，极低分辨率中文文本识别的本质是闭集模式下的符号解码，而非开放视觉任务，语言模型应基于上下文分布进行推理而非修正图像",
+  "prior": "现有工作将极低分辨率文本识别视为开放视觉问题，依赖超分辨率增强或通用视觉语言模型直接预测，如Qwen3.5-9B LoRA在5px下仅识别47%字符",
+  "gap": "前人方法将问题建模为开放视觉任务，导致模型生成虚假或无意义的笔画；在中文字符密集、单笔差异显著的场景下，缺乏对有限字符集的结构化解码与上下文约束",
+  "kind": "新方法",
+  "hook": "中文极小文本识别，靠语言上下文而非图像修复",
   "how": [
    {
     "h": "CutNet",
-    "d": "将文本切分为字符片段，然后分类到有限的字符代码书上"
+    "d": "将输入文本行切割为独立字符片段，为后续分类提供离散输入单元"
    },
    {
     "h": "CodebookNet",
-    "d": "对每个片段进行分类，将其分布映射到3500个常见字符和少量符号的代码书上"
+    "d": "对每个字符片段输出其在3500个常见字符中的概率分布，形成候选字符集"
+   },
+   {
+    "h": "LPD",
+    "d": "在句子层面融合语言模型对字符序列的分布，约束字符选择符合语言语法和语义连贯性"
+   },
+   {
+    "h": "GlyphBank + H2L",
+    "d": "利用同一视频中高分辨率文本作为上下文，通过H2L模块将高分辨率字符信息传递给低分辨率读者，实现域内知识迁移"
    }
   ],
   "proof": [
    {
     "h": "TinyHanzi",
-    "d": "在所有子基准上达到最高准确率，读取84.2%的中文字符和51.8%的完整行。比最强基线高出11.3点，比最强现成系统高出18.4点"
+    "d": "在TinyHanzi基准上，Phrolova-t识别率达到84.2%，比Qwen3.5-9B LoRA（72.9%）高11.3个百分点，且在所有子基准上均领先"
    },
    {
-    "h": "Qwen3.5-9B with LoRA",
-    "d": "在我们的数据上训练后，Qwen3.5-9B的LoRA版本提高了7.0点，Qwen3.5-9B提高了8.4点"
+    "h": "ALO7",
+    "d": "在ALO7子集上，Phrolova-t比Qwen3.5-9B LoRA提升10.5个百分点，表明上下文建模对特定字体场景有效"
+   },
+   {
+    "h": "PP-OCRv6",
+    "d": "在PP-OCRv6基线对比中，Phrolova-t在5px下识别率提升显著，证明其在复杂笔画场景中优于传统OCR方法"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Text in videos, such as the dialogue, quests, names and instructions of games, live streams and screen recordings, carries much of their content, and reading it enables downstream applications such as video search, translation and indexing. Yet such text is often tiny: a phone recording of a tablet game, a 360p stream, or blurry recordings from ancient video games can leave a line of Chinese only 5–7 pixels tall (Fig. 1). At this size, a character with fifteen strokes has more strokes than its image has pixel rows, and to an unprepared reader the whole line becomes a smear.",

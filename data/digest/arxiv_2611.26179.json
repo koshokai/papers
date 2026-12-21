@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像修复",
-  "core": "RegionAgent提出了一种适应性修复框架，通过两阶段偏好优化来生成每个迭代的区域特定修复动作",
-  "gain": "在三个混合降质组中，RegionAgent在PSNR、SSIM、MANIQA和MUSIQ上均取得最高值",
+  "task": "区域图像修复",
+  "core": "RegionAgent通过两阶段偏好学习训练视觉语言模型，在每一步选择特定区域并配置其修复动作，将全局统一的修复操作转变为区域自适应的修复策略",
+  "gain": "PSNR提升0.77dB，SSIM和MANIQA均优于基线，说明区域自适应修复显著提升整体质量",
   "kind": "新方法"
  },
  "about": {
@@ -82,39 +82,43 @@
  },
  "aid": "2611.26179",
  "story": {
-  "task": "图像修复",
-  "what": "RegionAgent提出了一种适应性修复框架，通过两阶段偏好优化来生成每个迭代的区域特定修复动作",
-  "claim": "作者认为RegionAgent能够自适应地选择和配置修复区域",
-  "prior": "现有方法通常采用全局一致的操作，可能忽视区域差异，导致修复不完整或图像内容受损",
-  "gap": "修复区域可能需要连续的修复步骤，而早期步骤可能改变后续步骤的残留降质特性或引入伪影，影响后续步骤",
+  "task": "区域图像修复",
+  "what": "RegionAgent通过两阶段偏好学习训练视觉语言模型，在每一步选择特定区域并配置其修复动作，将全局统一的修复操作转变为区域自适应的修复策略",
+  "claim": "作者认为修复过程中的区域差异和操作顺序依赖性是影响效果的关键瓶颈，而非单纯依赖模型参数或单一修复策略",
+  "prior": "现有方法采用全局统一的修复操作，如Beyond Sequential Tools通过图像级专家权重实现单次修复，但忽视了不同区域间退化类型的差异和修复顺序的动态影响",
+  "gap": "前人方法因忽略区域退化差异和早期操作对后续退化特征的改变，导致修复不完整甚至引入伪影，RegionAgent通过分阶段偏好学习解决了区域自适应与操作顺序依赖的问题",
   "kind": "新方法",
-  "hook": "自适应选择和配置修复区域",
+  "hook": "修复要分区域、看顺序",
   "how": [
    {
-    "h": "候选区域预测",
-    "d": "定位网络预测残差降质的热图，用于提出候选区域"
+    "h": "区域定位",
+    "d": "通过定位网络预测残差退化热图，生成候选区域集合，为后续修复动作提供区域选择依据"
    },
    {
-    "h": "偏好优化",
-    "d": "两阶段偏好优化：步骤级偏好优化适应当前区域需求，轨迹级偏好优化使用完整轨迹评分引导当前修复动作"
+    "h": "步骤级偏好优化",
+    "d": "基于当前区域的即时修复反馈，使用直接偏好优化（DPO）训练视觉语言模型，仅监督动作对中差异部分，使修复配置适应当前区域需求"
    },
    {
-    "h": "区域偏好数据集",
-    "d": "构建包含10K个动作对和20K个轨迹对的区域修复偏好数据集"
+    "h": "轨迹级偏好优化",
+    "d": "利用完整修复轨迹的综合评分，训练模型在动作选择上考虑前期操作对后续修复的影响，确保修复过程的连贯性与一致性"
    }
   ],
   "proof": [
    {
-    "h": "混合降质组",
-    "d": "在三个混合降质组中，RegionAgent在PSNR、SSIM、MANIQA和MUSIQ上均取得最高值，PSNR提升0.77-1.22dB"
+    "h": "MixedDegGroupA",
+    "d": "PSNR提升0.77dB，SSIM和MANIQA均优于基线，说明区域自适应修复显著提升整体质量"
    },
    {
-    "h": "单降质组",
-    "d": "在单降质组中，RegionAgent达到20.90dB的PSNR，超过Xiong等人的最强PSNR基线，平均PSNR为28.71dB，超过AutoDIR的平均值"
+    "h": "MixedDegGroupC",
+    "d": "PSNR达到20.90dB，超过Xiong等人最强基线，证明在多重耦合退化下修复能力更优"
+   },
+   {
+    "h": "SingleDegSuite",
+    "d": "平均PSNR达28.71dB，优于AutoDIR，且在SSIM、MANIQA、MUSIQ上均取得最高值，表明修复效果全面领先"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Image restoration aims to recover clean images from observations affected by degradations such as blur, haze, rain, or low light. Deep learning-based methods have advanced this task through specialized models for individual degradation types and all-in-one networks for multiple restoration tasks (Figure 1(a)). However, real-world images can contain coupled degradations that vary in type and severity across regions. Applying uniform restoration operations to the whole image may overlook regional differences and damage unaffected content. Within an affected region, removing one degradation can leave others unresolved, requiring successive restoration operations. The effectiveness of later operations then depends on how earlier ones change the image.",

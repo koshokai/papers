@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "文本生成",
-  "core": "Flow-GRPO通过强化学习对SD3.5-M文本生成模型进行后训练，提高了模型在六个生成评价指标中的表现",
-  "gain": "提升效果集中在四个技能上，如空间关系技能，从0.69提升到1.00，表明后训练样本价值高",
+  "task": "文本到图像模型的技能分析",
+  "core": "通过测量共享噪声种子下的pass@k，在训练前后的提示上对比，分析RL后训练对不同技能的提升来源，揭示是样本内优化还是新能力解锁",
+  "gain": "在空间关系技能上，pass@32从0.69提升至1.00，128个基础样本无法匹配一个后训练样本",
   "kind": "分析研究"
  },
  "about": {
@@ -64,35 +64,39 @@
  },
  "aid": "2611.33316",
  "story": {
-  "task": "文本生成",
-  "what": "Flow-GRPO通过强化学习对SD3.5-M文本生成模型进行后训练，提高了模型在六个生成评价指标中的表现",
-  "claim": "作者认为Flow-GRPO通过后训练显著提升了模型的生成能力",
-  "prior": "前人通常通过增加训练样本数量来提升文本生成模型的性能",
-  "gap": "前人认为增加样本数量可以提升模型性能，但Flow-GRPO发现提升效果主要集中在特定技能上，而非所有技能",
+  "task": "文本到图像模型的技能分析",
+  "what": "通过测量共享噪声种子下的pass@k，在训练前后的提示上对比，分析RL后训练对不同技能的提升来源，揭示是样本内优化还是新能力解锁",
+  "claim": "作者认为文本到图像模型在RL后训练中并非统一学习新技能，而是部分技能表现为对已有样本的优化，另一部分则体现为对未被覆盖提示的覆盖能力",
+  "prior": "前人认为RL后训练使模型整体学习了新的生成能力，如组合生成，通过提升GenEval分数来体现",
+  "gap": "前人使用整体基准分数判断模型进步，忽略了不同技能的差异；模型在某些技能上仅提升选择精度，而在空间关系等技能上真正实现了对新提示的覆盖",
   "kind": "分析研究",
-  "hook": "后训练提升效果主要集中在特定技能上",
+  "hook": "空间关系解锁，其他技能仅锐化",
   "how": [
    {
-    "h": "分技能分析",
-    "d": "对六个生成评价指标分别进行后训练，分析提升效果"
+    "h": "组内重加权",
+    "d": "在单个提示下，对一组G个样本进行策略梯度更新，仅重新加权成功样本产生的图像，不改变噪声分布，因此无法扩展生成空间"
    },
    {
-    "h": "共享噪声种子",
-    "d": "使用共享噪声种子进行pass@k测试，分别在训练前和训练后进行"
-   },
-   {
-    "h": "共享参数",
-    "d": "共享参数在不同提示间传递成功经验，修复共同缺陷"
+    "h": "跨提示共享参数",
+    "d": "不同提示间共享参数，一个提示的成功样本可帮助修复其他提示中普遍存在的缺陷，从而提升对未被原样本覆盖提示的解决能力"
    }
   ],
   "proof": [
    {
+    "h": "GenEval",
+    "d": "在空间关系技能上，pass@32从0.69提升至1.00，128个基础样本无法匹配一个后训练样本，且原模型从未解决的提示中93%被成功解决，说明存在新能力解锁"
+   },
+   {
+    "h": "GenEval",
+    "d": "在四类技能中，pass@32几乎无变化，一个后训练样本相当于4到10个基础样本，说明是样本内选择优化，而非新能力学习"
+   },
+   {
     "h": "SD3.5-M",
-    "d": "提升效果集中在四个技能上，如空间关系技能，从0.69提升到1.00，表明后训练样本价值高"
+    "d": "在单对象提示上，提升完全来自其他技能的迁移，表明技能间存在转移效应，而非独立学习"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A text-to-image model that puts two objects in the spatial relation its prompt asks for in 16% of its samples does so in 94% after RL post-training with Flow-GRPO (our measurements on SD3.5-M, Sec. 4). The same recipe raises compositional, text-rendering and preference scores, and a family of related methods has followed. The natural description is that the model learned these skills. This paper shows, on Flow-GRPO’s public checkpoints, that the description fits some skills and not others, that a single benchmark score cannot tell which, and that a cheap measurement can (Fig. 1).",

@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "交通事故检测与理解",
-  "core": "基于运动引导的代理框架，用于低质量监控视频中的交通事故检测与理解",
-  "gain": "在评估子集上整体ACC_S为0.8506，比最强基线高0.2378，比我们的Tatematsu等的复制品高0.2532",
-  "kind": "分析研究"
+  "core": "该框架通过运动引导的代理机制发现潜在涉事车辆，重建其运动轨迹，并结合视觉语言模型进行事故类型和时空定位判断",
+  "gain": "在ACCIDENT数据集上，整体ACC_S达到0.8506，比最强基线Qwen3.8-Max（0.6128）提升0",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present a motion-guided agentic framework that finds potentially involved vehicles, reconstructs their motion evidence, and determines what happened, when, and where."
@@ -79,42 +79,46 @@
  "aid": "2612.12849",
  "story": {
   "task": "交通事故检测与理解",
-  "what": "基于运动引导的代理框架，用于低质量监控视频中的交通事故检测与理解",
-  "claim": "作者认为，通过运动引导的代理框架，可以更准确地识别和理解交通事故",
-  "prior": "前人通常使用单一阶段的视觉语言模型直接从视频中预测事故属性，或使用多阶段模型逐步精确定位事件时间、位置",
-  "gap": "前人的方法在低质量视频中容易遗漏远处小车辆的事故细节，且车辆分割和跟踪的错误可能导致模型误导",
-  "kind": "分析研究",
-  "hook": "基于运动引导的代理框架，提高低质量视频中交通事故的理解和定位",
+  "what": "该框架通过运动引导的代理机制发现潜在涉事车辆，重建其运动轨迹，并结合视觉语言模型进行事故类型和时空定位判断",
+  "claim": "作者认为事故中的关键证据并非来自静态图像，而是源于车辆的动态运动模式与交互行为",
+  "prior": "单次推理的VLM直接预测事故属性，但缺乏精细时间感知；多阶段推理虽可逐步优化，却易忽略远距离小目标；候选聚焦方法依赖前期检测，易受分割错误影响",
+  "gap": "前人方法因依赖精确的车辆分割与跟踪，导致对远距离、小目标车辆的事故事件遗漏，且无法动态修正错误轨迹以支持推理",
+  "kind": "新方法",
+  "hook": "运动才是事故的真相",
   "how": [
    {
-    "h": "车辆分割与跟踪",
-    "d": "使用图基跟踪链接帧间车辆观察，通过运动和交互线索识别候选车辆"
+    "h": "车辆跟踪与建图",
+    "d": "基于图结构连接连续帧中的车辆观测，构建车辆掩码与轨迹图，记录所有车辆的时空关联"
    },
    {
-    "h": "候选事故生成",
-    "d": "优先选择具有可疑运动或交互的车辆，然后修复其轨迹"
+    "h": "候选生成",
+    "d": "通过分析车辆的运动模式和交互线索，筛选出具有可疑行为的车辆作为事故候选，优先关注远距离或微弱运动目标"
    },
    {
-    "h": "质量感知轨迹重建",
-    "d": "使用质量感知轨迹重建修复候选车辆的轨迹"
+    "h": "轨迹修复",
+    "d": "针对不完整或错误关联的轨迹，利用运动一致性与交互信息进行质量感知的轨迹重建，修正原始跟踪结果"
    },
    {
-    "h": "事故推理与定位",
-    "d": "使用视觉语言模型结合视频、车辆注释和重建轨迹来识别事故参与者和类型"
+    "h": "事故推理",
+    "d": "视觉语言模型结合原始视频、标注和重建轨迹，判断涉事车辆、事故类型，并在关键时间区间内定位碰撞帧与空间位置，同时反向验证掩码准确性"
    }
   ],
   "proof": [
    {
-    "h": "ACC_S",
-    "d": "在评估子集上整体ACC_S为0.8506，比最强基线高0.2378，比我们的Tatematsu等的复制品高0.2532"
+    "h": "ACCIDENT",
+    "d": "在ACCIDENT数据集上，整体ACC_S达到0.8506，比最强基线Qwen3.8-Max（0.6128）提升0.2378，尤其在时间定位上达到96.67%，空间定位87.62%"
    },
    {
-    "h": "ACC_S",
-    "d": "在所有三个评估维度上，所有删节都降低了性能，但最弱的删节（ACC_S=0.6693）仍优于直接Qwen3.8-Max（0.6128）和Tatematsu等的复制品"
+    "h": "ACCIDENT",
+    "d": "6%的视频实现精确帧定位，32%在1帧内，44%在2帧内，64%在3帧内，最大误差仅33帧，显著优于基线方法"
+   },
+   {
+    "h": "ACCIDENT",
+    "d": "所有消融实验均导致性能下降，最弱消融仍优于Qwen3.8-Max和Tatematsu方法，说明各模块协同至关重要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video-based traffic accident detection (V-TAD) seeks to recognize accident events in video, while traffic accident understanding (TAU) additionally asks which objects were involved, how they interacted, and when and where the collision occurred. Such information is important for interpreting fixed-camera traffic-surveillance footage. The ACCIDENT benchmark evaluates not only accident recognition but also temporal and spatial localization and collision-type classification. Recent vision-language models (VLMs) and traffic-specific methods support accident descriptions, grounding, and higher-level reasoning. Nevertheless, low-quality surveillance footage remains challenging: small distant vehicles, compression artifacts, occlusion, and motion blur can obscure the visual evidence needed to detect and explain a collision.",

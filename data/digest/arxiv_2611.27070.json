@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉工具使用",
-  "core": "$R^2$ 框架，识别和减少视觉工具的冗余使用",
-  "gain": "在Tool-Harmful样本上，RA-GRPO减少工具调用15.38%",
-  "kind": "分析研究"
+  "task": "识别冗余视觉工具使用",
+  "core": "R²框架通过样本级工具效用分析和调用级反馈依赖度评估，识别并减少无效的视觉工具调用，使模型在保持准确率的同时降低工具使用频率",
+  "gain": "RA-GRPO将工具调用平均数从1.17降至0.99，减少15.38%，在保持基准准确率前提下显著降低冗余调用",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present R2, a framework that recognizes and reduces redundant visual tool use in vision-language models."
@@ -79,39 +79,43 @@
  ],
  "aid": "2611.27070",
  "story": {
-  "task": "视觉工具使用",
-  "what": "$R^2$ 框架，识别和减少视觉工具的冗余使用",
-  "claim": "作者认为冗余工具使用降低了模型性能",
-  "prior": "先前的研究主要关注工具的总体性能，而忽略了样本间的差异",
-  "gap": "样本间的工具使用效果差异显著，但基准准确性无法揭示工具交互是否有益或冗余",
-  "kind": "分析研究",
-  "hook": "识别和减少冗余工具使用，提高模型性能",
+  "task": "识别冗余视觉工具使用",
+  "what": "R²框架通过样本级工具效用分析和调用级反馈依赖度评估，识别并减少无效的视觉工具调用，使模型在保持准确率的同时降低工具使用频率",
+  "claim": "作者认为工具使用对样本的贡献存在显著差异，多数样本并不受益甚至被工具损害，单纯以整体准确率衡量工具有效性会掩盖这种异质性",
+  "prior": "前人使用GRPO方法进行工具调用优化，仅依赖最终答案奖励，无法区分不同调用路径的效率差异",
+  "gap": "前人仅以最终结果奖励训练模型，忽略了个体工具调用的冗余性与样本间工具效用的差异，导致工具使用效率低下且无法识别有害调用",
+  "kind": "新方法",
+  "hook": "多数样本用工具反而变差",
   "how": [
    {
-    "h": "CAT",
-    "d": "样本分类，根据模型是否能从工具中获益"
+    "h": "CAT分析",
+    "d": "对每个样本进行工具效用分类，判断其是否受益于工具，揭示工具使用在不同样本中的异质性分布，为训练数据筛选提供依据"
    },
    {
-    "h": "VFD",
-    "d": "测量后续推理对个体视觉观察的依赖性，不依赖外部评估或轨迹再生"
+    "h": "VFD度量",
+    "d": "通过比较相同后续推理在实际视觉反馈与无该反馈下的表现，量化单次工具调用对后续推理的依赖程度，无需外部评估或轨迹重生成"
    },
    {
-    "h": "RA-GRPO",
-    "d": "结合冗余成本和类别条件下的基础成本，优先选择更高效的正确轨迹"
+    "h": "RA-GRPO优化",
+    "d": "将VFD计算出的冗余成本与样本类别条件下的基础成本结合，为不同效率的正确路径赋予相对优势，引导模型选择更高效的工具调用序列"
    }
   ],
   "proof": [
    {
-    "h": "Tool-Harmful",
-    "d": "在Tool-Harmful样本上，RA-GRPO减少工具调用15.38%"
+    "h": "Qwen3-VL-8B-Instruct",
+    "d": "RA-GRPO将工具调用平均数从1.17降至0.99，减少15.38%，在保持基准准确率前提下显著降低冗余调用"
    },
    {
-    "h": "Category Macro-Accur",
-    "d": "RA-GRPO在所有类别中提高基准宏平均准确率，最高达到68.13%"
+    "h": "Tool-Harmful",
+    "d": "在工具有害样本上，RA-GRPO获得最大准确率提升，说明其有效识别并抑制了因工具使用导致性能下降的调用"
+   },
+   {
+    "h": "Category-Macro",
+    "d": "RA-GRPO在类别宏平均准确率上优于Vanilla GRPO，提升3.35个百分点，证明其在不同工具效用样本中均具备更强的适应性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual tools enable vision-language models (VLMs) to gather additional evidence during reasoning. In the thinking-with-images paradigm, models interleave textual reasoning with operations such as cropping, zooming, and rotation to inspect fine-grained visual details. Building on advances in reinforcement learning with verifiable rewards, multimodal reasoning methods adopt GRPO to develop these capabilities. Recent work further extends visual interaction to executable code and external APIs. As tool use becomes a central part of visual reasoning, a natural question is whether each tool interaction actually contributes to the answer.",

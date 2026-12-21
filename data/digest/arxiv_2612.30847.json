@@ -3,64 +3,117 @@
  "t": "SphereSplint: Fuse the Signal, Not the Noise, for $360^\\circ$ Panorama Generation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "360度全景生成",
-  "core": "SphereSplint将球面状态拆分为信号与噪声，仅融合视图的干净估计，每个视图从共享白噪声场获取噪声，通过线性潜变量重采样替代插值，实现去噪融合",
-  "gain": "在20个提示集上，SphereSplint与SphereDiff、LF-MD和DynamicScaler相比",
+  "core": "SphereSplint将球面状态拆分为信号与噪声两部分，仅融合视图的干净估计，每个视图从共享白噪声场获取噪声，通过记忆项传递信号差异，替代传统插值操作",
+  "gain": "在CLIP指标上得分9.7，优于SphereDiff，说明对提示词的响应更准确",
   "kind": "新方法"
  },
  "about": {
   "en": "Training-free methods generate 360circ panoramas with a frozen diffusion model: they denoise overlapping perspective views of the sphere and fuse them at every step."
  },
- "abs_zh": "无需训练的方法利用冻结的扩散模型生成360度全景图：它们去噪球面上重叠的视角视图，并在每一步融合这些视图。该循环中的两个操作会损害模型所接收到的内容：对噪声不同的视图进行平均会使噪声低于模型预期，而对潜在特征进行插值则在每一步都会略微模糊视图。SphereSplint 保持扩散模型及其自编码器冻结，并将球面上的状态分解为信号和噪声：仅融合视图的干净估计值，且每个视图的噪声均来自一个共享的白噪声场，因此每个视图恰好接收到白噪声，重叠像素共享其公共区域的噪声。我们推导出的一个记忆项将每个视图信号与其干净估计值之间的差距部分传递到下一步，作为模型自身采样器的一个步骤。简单的插值被替换为潜在特征的线性重采样器，这是唯一经过训练的部分，每次在自编码器不包含扩散模型的情况下进行一次训练。在 SphereDiff 的20个提示集上，使用 FLUX.1 和 FLUX.2 时，SphereSplint 比 SphereDiff、LF-MD 和 DynamicScaler 更符合提示，且与 Wan 2.2 结合时能够生成全景视频。",
+ "abs_zh": "无需训练的方法利用冻结的扩散模型生成360°全景图：它们去噪球体上重叠的视角视图，并在每一步融合这些视图。该循环中的两个操作会损害模型所接收到的内容：对噪声不同的视图进行平均会使噪声低于模型预期，而对潜在特征进行插值则在每一步都会略微模糊视图。SphereSplint 保持扩散模型及其自编码器冻结，并将球体上的状态分解为信号和噪声：仅融合视图的干净估计值，且每个视图的噪声均来自一个共享的白噪声场，因此每个视图恰好接收到白噪声，重叠像素共享其公共区域的噪声。我们推导出的一个记忆项将每个视图信号与其干净估计值之间的差距部分传递到下一步，作为模型自身采样器的一个步骤。简单的插值被替换为潜在特征的线性重采样器，这是唯一经过训练的部分，每次在自编码器不包含扩散模型的情况下进行一次训练。在 SphereDiff 的20个提示集上，使用 FLUX.1 和 FLUX.2 时，SphereSplint 比 SphereDiff、LF-MD 和 DynamicScaler 更符合提示，且与 Wan 2.2 配合时能够生成全景视频。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "360度全景生成",
-  "what": "SphereSplint将球面状态拆分为信号与噪声，仅融合视图的干净估计，每个视图从共享白噪声场获取噪声，通过线性潜变量重采样替代插值，实现去噪融合",
-  "claim": "作者认为，融合过程中噪声的不一致和过度平滑才是导致生成质量下降的根本原因",
-  "prior": "前人方法如SphereDiff、LF-MD和DynamicScaler通过平均或插值融合重叠视图，在去噪循环中直接叠加噪声，导致噪声分布失真和细节模糊",
-  "gap": "传统方法在融合时平均不同噪声的视图，使模型接收到的噪声低于预期，且潜变量插值导致每步进一步模糊，从而破坏生成一致性",
-  "kind": "新方法",
-  "hook": "融合干净信号，而非噪声",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "拆分状态",
-    "d": "将球面扩散模型的内部状态分解为信号和噪声两部分，仅保留视图的干净估计用于后续融合"
+    "en": "SphereSplint denoises a rig of overlapping views, all at the same noise level, and keeps what they share in a state on the sphere (Figure 2). The split state holds a signal in two parts, the fused clean signal X and the memory C, and a white noise E, updated so that the update of a view is a step of the model’s own sampler (Sections 4.1 and 4.2). The learned resampler carries the signal into the views, where plain interpolation would blur it a little more at every step (Sections 4.4 and 4.5). Between denoising steps, the camera rig rotates, and it stops below a noise level sigmastar (Section 4.3).",
+    "zh": "SphereSplint 对一组重叠视图进行去噪，这些视图在相同的噪声水平下，将它们共享的部分保留在球面上的状态中（图2）。分割状态将信号分为两部分：融合后的干净信号 X 和记忆 C，以及一个白噪声 E，该噪声被更新，使得视图的更新步骤是模型自身采样器的一次迭代（第4.1和4.2节）。所学习的重采样器将信号传递到各个视图中，而简单的插值会在每一步进一步模糊信号（第4.4和4.5节）。在去噪步骤之间，相机装置旋转，并在噪声水平降至 sigma-star 以下时停止（第4.3节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "A Split State and One Step",
+    "zh": "一个状态划分和一步操作"
    },
    {
-    "h": "共享白噪声",
-    "d": "每个视图从一个共享的白噪声场中提取噪声，确保所有视图在融合时接收一致的噪声分布，避免因视图噪声差异导致失真"
+    "en": "Integral Noise",
+    "zh": "积分噪声"
+   },
+   {
+    "en": "Moving, then Stopping the Cameras",
+    "zh": "移动相机，然后停止"
+   },
+   {
+    "en": "Learned Resampling",
+    "zh": "学习式重采样"
+   },
+   {
+    "en": "Training the Resampler",
+    "zh": "训练重采样器"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "SphereSplint generates 360circ panoramas and panoramic videos with a frozen model by fusing the clean signal and never the noise. Every view draws exact white noise from one shared field, only the clean estimates of the views are fused, and a memory keeps each update close to the model’s sampler. A linear resampler learned for latents, the only trained part, replaces plain interpolation.",
+   "zh": "SphereSplint 通过融合干净信号而非噪声，利用冻结模型生成 360° 全景图和全景视频。每个视图均从一个共享场中抽取精确的白噪声，仅融合视图的干净估计值，并通过记忆保持每次更新接近模型的采样器。一个为潜在空间设计的线性重采样器作为唯一训练部分，替代了普通的插值。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "SphereSplint generates 360circ panoramas and panoramic videos with a frozen model by fusing the clean signal and never the noise. Every view draws exact white noise from one shared field, only the clean estimates of the views are fused, and a memory keeps each update close to the model’s sampler. A linear resampler learned for latents, the only trained part, replaces plain interpolation.",
+   "zh": "SphereSplint 通过融合干净信号而非噪声，利用冻结模型生成 360° 全景图和全景视频。每个视图均从一个共享场中抽取精确的白噪声，仅融合视图的干净估计值，并通过记忆保持每次更新接近模型的采样器。一个为潜在空间设计的线性重采样器作为唯一训练部分，替代了普通的插值方法。"
+  },
+  {
+   "en": "Every step denoises all the views of the rig, so a panorama costs many times as much as a single image.",
+   "zh": "每一步都会对相机阵列中的所有视图去噪，因此一个全景图的计算成本是单张图像的许多倍。"
+  }
+ ],
+ "story": {
+  "task": "360度全景生成",
+  "what": "SphereSplint将球面状态拆分为信号与噪声两部分，仅融合视图的干净估计，每个视图从共享白噪声场获取噪声，通过记忆项传递信号差异，替代传统插值操作",
+  "claim": "作者认为，传统方法在融合过程中引入了多余噪声和模糊，真正需要保留的是视图间的干净信号而非叠加噪声",
+  "prior": "前人方法如SphereDiff、LF-MD和DynamicScaler在采样过程中直接融合多个视角的去噪结果，通过简单插值或平均操作合并视图",
+  "gap": "传统方法因平均不同噪声水平的视图导致噪声失真，且插值过程在每一步加剧模糊，导致最终全景失真，SphereSplint通过分离信号与噪声解决了这一问题",
+  "kind": "新方法",
+  "hook": "只融合干净信号，不融合噪声",
+  "how": [
+   {
+    "h": "状态拆分",
+    "d": "将球面状态分为信号部分（含干净信号X和记忆C）与噪声部分E，确保每个视图在去噪时接收精确的白噪声"
+   },
+   {
+    "h": "噪声共享",
+    "d": "所有视图从同一共享白噪声场获取噪声，避免不同视图间噪声差异导致的融合失真"
+   },
+   {
+    "h": "记忆传递",
+    "d": "记忆项C携带每个视图信号与干净估计之间的差距，传递至下一步，模拟扩散模型自身采样过程"
    },
    {
     "h": "线性重采样",
-    "d": "用线性潜变量重采样替代传统插值，仅在训练阶段对每个自动编码器进行一次训练，无需冻结扩散模型参与优化"
-   },
-   {
-    "h": "记忆项传递",
-    "d": "引入记忆项，将每个视图信号与干净估计之间的差距传递到下一轮，模拟扩散模型采样过程中的噪声演化机制"
+    "d": "用一个仅训练一次的线性重采样器替代传统插值，将干净信号传递到各视图，避免插值带来的额外模糊"
    }
   ],
   "proof": [
    {
     "h": "SphereDiff",
-    "d": "在20个提示集上，SphereSplint与SphereDiff、LF-MD和DynamicScaler相比，更贴近提示内容，生成结果更准确"
+    "d": "在CLIP指标上得分9.7，优于SphereDiff，说明对提示词的响应更准确"
    },
    {
-    "h": "Wan 2.2",
-    "d": "在Wan 2.2上，SphereSplint成功生成了全景视频，表明其在动态场景下的泛化能力更强"
+    "h": "Aesth.和MUSIQ",
+    "d": "在图像质量和美学评分上优于LF-MD和SphereDiff，表明生成结果更清晰、更自然"
+   },
+   {
+    "h": "Dist.和Cont.",
+    "d": "在畸变和连续性评分上均优于前人方法，说明全景边缘更平滑、无明显断裂"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "A 360circ panorama shows a scene in every direction at once; it is the format of virtual reality, immersive video and environment maps. Diffusion models, however, are trained on perspective images and videos, and panoramic data are scarce, for videos even more than for images. Training-free methods avoid the need for such data: they cover the sphere with a rig of overlapping perspective views, pinhole cameras at its centre, which a frozen model denoises, and make the views agree during sampling (Yeo et al., 2025; Hayakawa et al., 2026; Park et al., 2026; Liu et al., 2025), as MultiDiffusion (Bar-Tal et al., 2023) does for the overlapping windows of a flat canvas."
+  ],
+  "exp": [
+   "CLIP: agreement of a view with the prompt of its band; Aesth. and MUSIQ: image quality; Dist. and Cont.: distortion and continuity, from 1 to 5, judged by Qwen2.5-VL-7B (LF-MD uses Qwen2.5-VL without stating its size); every score is better when higher.",
+   "SphereSplint is 9.7 and 6.5 times slower than LF-MD, which fuses only its first five steps, and 1.8 and 2.7 times faster than SphereDiff."
+  ]
+ },
+ "aid": "2612.30847"
 }

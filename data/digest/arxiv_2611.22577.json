@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉定位",
-  "core": "SemGeo 通过单个网格令牌实现实例的粗略定位，使用几何解码器并行预测精确的离散框坐标",
-  "gain": "F1@mIou提高至56.42%，超越LocateAnything和Rex-Omni",
-  "kind": "分析研究"
+  "core": "SemGeo为每个实例生成一个网格令牌进行粗定位，并通过几何解码器并行恢复精确的离散框坐标，将多步自回归解码转化为单步高效推理",
+  "gain": "F1@mIou达56.42%，优于LocateAnything和Rex-Omni，说明在通用检测任务中定位精度更高",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce SemGeo, a token-efficient visual grounding framework that represents each instance with a single grid token for coarse localization."
@@ -67,30 +67,42 @@
  "aid": "2611.22577",
  "story": {
   "task": "视觉定位",
-  "what": "SemGeo 通过单个网格令牌实现实例的粗略定位，使用几何解码器并行预测精确的离散框坐标",
-  "claim": "作者认为，通过共享特殊令牌的像素到嵌入方法缺乏明确的空间编码",
-  "prior": "前人通常使用多个输出令牌表示每个框，或使用像素到嵌入方法减少坐标生成的令牌开销",
-  "gap": "前人的方法在多实例分割中无法明确区分实例，且共享特殊令牌缺乏明确的空间编码",
-  "kind": "分析研究",
-  "hook": "",
+  "what": "SemGeo为每个实例生成一个网格令牌进行粗定位，并通过几何解码器并行恢复精确的离散框坐标，将多步自回归解码转化为单步高效推理",
+  "claim": "作者认为视觉定位的真正瓶颈在于生成与推理之间的空间表达不一致，而非单纯优化解码步骤",
+  "prior": "前人采用自回归坐标生成方法，每生成一个框需多次解码；像素到嵌入方法使用共享特殊令牌，无法显式编码空间位置",
+  "gap": "自回归方法导致推理开销随实例数增长，共享令牌缺乏实例间空间差异表达，训练中的一次性真值前缀引入了生成与推理的偏差",
+  "kind": "新方法",
+  "hook": "一个令牌定位，平行解码",
   "how": [
    {
-    "h": "提案生成",
-    "d": "使用几何解码器并行预测精确的离散框坐标"
+    "h": "生成粗定位",
+    "d": "为每个实例分配一个网格令牌，用于表示其大致位置，避免多步自回归解码，降低token开销"
    },
    {
     "h": "几何解码",
-    "d": "利用共享的语义和视觉特征恢复精确坐标"
+    "d": "复用MLLM的视觉特征和隐藏状态，通过几何解码器并行预测精确的离散坐标，无需逐步生成坐标序列"
+   },
+   {
+    "h": "联合训练",
+    "d": "在监督微调中引入高斯软标签，编码坐标间的距离信息，使模型学习实例间的空间关系；强化学习阶段结合框集奖励与坐标监督，对模型生成结果进行反馈优化"
    }
   ],
   "proof": [
    {
     "h": "COCO",
-    "d": "F1@mIou提高至56.42%，超越LocateAnything和Rex-Omni"
+    "d": "F1@mIou达56.42%，优于LocateAnything和Rex-Omni，说明在通用检测任务中定位精度更高"
+   },
+   {
+    "h": "Dense200",
+    "d": "F1@mIou达63.40%，在密集小目标场景下超越Rex-Omni，且在F1@0.95达到19.90%，证明在高精度定位上优势显著"
+   },
+   {
+    "h": "DocLayNet",
+    "d": "F1@mIou达79.70%，超过LocateAnything，表明在文档布局任务中具备更强的语义-空间对齐能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual grounding connects language understanding with spatial prediction: a model must identify the entities requested by a user and localize their instances in an image. Detection has progressed from closed-set architectures to language-conditioned open-set models. Multimodal large language models (MLLMs) further extend this interface to natural-language instructions and referring expressions. Unified grounding systems such as Rex-Omni and LocateAnything demonstrate its applicability across object detection, referring object detection, and document layout analysis. These applications demand both accurate localization and efficient inference, particularly when detecting multiple instances in an image.",

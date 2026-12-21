@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "心脏 cine MRI重建",
-  "core": "FM-Recon 框架，将预训练的基座模型特征集成到无卷积重建网络中",
-  "gain": "在R=4和R=24时表现最佳，证明了预训练的基座模型特征在加速重建中的有效性",
-  "kind": "分析研究"
+  "task": "心脏动态MRI重建",
+  "core": "FM-Recon框架从预训练基础模型的冻结图像编码器中提取特征，并将其融合到无卷积重建网络的迭代流程中，使特征在多级迭代中被逐步优化和利用",
+  "gain": "在R=4和R=24下，DINOv2表现最优，表明基础模型特征在高加速下仍保持有效性，尤其在中等加速因子下性能提升显著",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we explore whether and how features from pretrained foundation models can benefit accelerated cardiac cine MRI reconstruction."
@@ -74,39 +74,47 @@
  },
  "aid": "2611.21290",
  "story": {
-  "task": "心脏 cine MRI重建",
-  "what": "FM-Recon 框架，将预训练的基座模型特征集成到无卷积重建网络中",
-  "claim": "作者认为预训练的基座模型特征可以用于加速心脏 cine MRI重建",
-  "prior": "传统重建算法通常采用无卷积网络，而心脏 cine MRI重建开始于零填充的带有采样伪影的图像",
-  "gap": "无卷积网络的重建算法与传统视觉架构不同，且零填充的带有采样伪影的图像可能无法提取有用的特征",
-  "kind": "分析研究",
-  "hook": "预训练基座模型特征能从伪影图像中提取有用信息并改善重建质量",
+  "task": "心脏动态MRI重建",
+  "what": "FM-Recon框架从预训练基础模型的冻结图像编码器中提取特征，并将其融合到无卷积重建网络的迭代流程中，使特征在多级迭代中被逐步优化和利用",
+  "claim": "作者认为，即使在存在欠采样伪影的降质输入下，基础模型仍能提取出具有信息量的表征，且这些表征在重建过程中可被有效利用",
+  "prior": "前人通常采用纯基于物理模型或传统迭代算法的重建网络，如TV-IR或Chambolle-Demmel方法，未尝试引入基础模型特征",
+  "gap": "传统重建网络缺乏对降质输入中潜在结构信息的建模能力，且未探索基础模型在欠采样伪影输入下的表征有效性与集成方式",
+  "kind": "新方法",
+  "hook": "伪影输入也能提取有效特征",
   "how": [
    {
-    "h": "冻结编码器",
-    "d": "将预训练的基座模型的冻结编码器提取的特征集成到无卷积重建网络中"
+    "h": "提取特征",
+    "d": "从预训练基础模型（如DINOv2）的冻结图像编码器中提取输入k空间数据的视觉特征，输入为零填充的欠采样图像"
    },
    {
-    "h": "集成特征",
-    "d": "将提取的特征集成到无卷积重建网络的多个层次中"
+    "h": "特征注入",
+    "d": "将提取的特征作为中间状态注入到无卷积重建网络的每一级迭代中，作为初始或中间的先验信息"
    },
    {
-    "h": "优化性能",
-    "d": "通过实验评估不同加速因子和深度下的特征效果"
+    "h": "特征精炼",
+    "d": "在每一轮迭代中，通过网络结构对特征进行动态调整和融合，使其与当前重建结果对齐，逐步提升特征的准确性"
+   },
+   {
+    "h": "级联集成",
+    "d": "将特征在五个级联迭代中持续注入并更新，最终在重建输出中体现其对图像质量的增强作用"
    }
   ],
   "proof": [
    {
-    "h": "DINOv2",
-    "d": "在R=4和R=24时表现最佳，证明了预训练的基座模型特征在加速重建中的有效性"
+    "h": "CMRxRecon2023",
+    "d": "在R=4和R=24下，DINOv2表现最优，表明基础模型特征在高加速下仍保持有效性，尤其在中等加速因子下性能提升显著"
    },
    {
     "h": "CMRxRecon2023",
-    "d": "在不同加速因子下，集成特征的性能优于未集成特征的性能，证明了特征集成的有效性"
+    "d": "在所有五级级联中注入特征时，R=4下重建质量最优，说明多级特征融合能更充分地利用基础模型信息"
+   },
+   {
+    "h": "CMRxRecon2023",
+    "d": "LiteMedSAM提升有限，表明基础模型特征的利用效果与模型能力相关，强模型更利于重建性能提升"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Cardiac cine magnetic resonance imaging (MRI) is widely used for assessing cardiac function by providing high soft-tissue contrast and dynamic visualization of heart motion. However, long acquisition times and repeated breath-holds can cause patient discomfort and limit imaging efficiency. Accelerated acquisition can alleviate these limitations but introduces undersampling artifacts, making accurate reconstruction essential for preserving image quality.",

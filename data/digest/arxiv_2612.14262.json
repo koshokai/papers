@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "野生动物重识别",
-  "core": "轻量级分类器，用于野生动物重识别中的视角分类和普查标注分类",
-  "gain": "在八种物种和七个数据集上，轻量级分类器在全数据集上的F1值与全模型微调的CNN接近，且使用更少的标注",
-  "kind": "分析研究"
+  "task": "属性分类",
+  "core": "使用SAM 3和冻结的DINOv3特征提取，对动物检测框进行分割和嵌入，仅训练轻量级分类器完成属性判断",
+  "gain": "在八种物种上，全数据宏F1与全数据CNN模型相差不超过0.03，标注量仅66–1560，证明数据效率高",
+  "kind": "新方法"
  },
  "about": {
   "en": "Photographic re-identification (re-ID) supports wildlife censuses by matching individuals across images, but upstream classifiers must first determine which detections are usable."
@@ -70,35 +70,43 @@
  },
  "aid": "2612.14262",
  "story": {
-  "task": "野生动物重识别",
-  "what": "轻量级分类器，用于野生动物重识别中的视角分类和普查标注分类",
-  "claim": "作者认为轻量级分类器在数据效率上优于全模型微调",
-  "prior": "传统方法分别训练针对每个物种的卷积网络，需要大量标注数据和GPU训练",
-  "gap": "传统方法需要大量标注数据，且训练耗时长",
-  "kind": "分析研究",
-  "hook": "轻量级分类器在数据效率上优于全模型微调",
+  "task": "属性分类",
+  "what": "使用SAM 3和冻结的DINOv3特征提取，对动物检测框进行分割和嵌入，仅训练轻量级分类器完成属性判断",
+  "claim": "作者认为真正的数据效率瓶颈在于对基础视觉模型的重复训练，而非分类任务本身",
+  "prior": "传统方法为每个物种和任务训练独立的卷积神经网络，需大量标注数据和GPU重训练",
+  "gap": "前人方法依赖大量标注数据和专用模型训练，导致数据效率低且难以扩展，本文通过冻结基础模型实现高效轻量分类",
+  "kind": "新方法",
+  "hook": "冻结基础模型比训练CNN更省数据",
   "how": [
    {
-    "h": "特征提取",
-    "d": "使用SAM 3和冻结的DINOv3提取特征，保持不变"
+    "h": "实例分割",
+    "d": "通过文本提示引导SAM 3对每个动物检测框进行实例分割，提取可见且清晰的识别区域"
    },
    {
-    "h": "分类训练",
-    "d": "仅训练轻量级分类器，适应新数据"
+    "h": "特征提取",
+    "d": "使用冻结的DINOv3视觉Transformer提取分割区域的全局视觉特征，保留模型通用表征能力"
+   },
+   {
+    "h": "轻量分类",
+    "d": "仅训练一个轻量级分类器对特征进行分类，判断检测是否符合普查标准（CA+或CA-）"
    }
   ],
   "proof": [
    {
-    "h": "全数据集",
-    "d": "在八种物种和七个数据集上，轻量级分类器在全数据集上的F1值与全模型微调的CNN接近，且使用更少的标注"
+    "h": "eight species",
+    "d": "在八种物种上，全数据宏F1与全数据CNN模型相差不超过0.03，标注量仅66–1560，证明数据效率高"
    },
    {
-    "h": "验证",
-    "d": "在匹配的掩膜输入下，冻结的DINOv3分类器在八种陆地设置中具有更高的全数据集F1值，并在八种设置中使用更少的标签"
+    "h": "terrestrial settings",
+    "d": "在九个陆地场景中，八种场景下冻结模型的宏F1高于CNN，说明基础模型更稳定可靠"
+   },
+   {
+    "h": "zero-shot transfer",
+    "d": "在跨事件和跨县的CA迁移测试中，冻结模型达到0.864宏F1，优于CNN的0.835，体现更强泛化能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Non-invasive photographic re-ID of individual animals has become central to wildlife monitoring, supporting population censusing, movement ecology, and behavioral studies without the costs of physical tagging. Multi-species embedding models such as MiewID and MegaDescriptor have broadened the reach of photographic re-ID by training across dozens of species simultaneously, often generalising to new species with minimal fine-tuning. However, identity matching is only the final stage of a multi-step pipeline. Before an annotation reaches a matcher, attribute classifiers must determine whether it is suitable for matching. Here, an annotation denotes one detected animal instance; an image may contain several annotations. Two attributes are critical in census-oriented pipelines:",

@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像描述",
-  "core": "PCMF框架，将视觉上下文转化为持久证据",
-  "gain": "在四个控制的视觉接口上，PCMF提高了CIDEr 9.13-11.05分",
+  "task": "图像描述生成",
+  "core": "PCMF将早期输入的视觉token转化为持久可用的证据，通过惊喜自适应记忆机制更新输入特定的神经记忆，并将检索到的表示注入控制解码器或冻结主机的残差路径中",
+  "gain": "在COCO数据集上，PCMF在4K视觉token下将CIDEr从124.36提升至127.21，提升幅度达2.85",
   "kind": "新方法"
  },
  "about": {
@@ -74,39 +74,47 @@
  },
  "aid": "2612.14088",
  "story": {
-  "task": "图像描述",
-  "what": "PCMF框架，将视觉上下文转化为持久证据",
-  "claim": "作者认为，视觉上下文需要通过持久性先验和输入特定的神经记忆来组织",
-  "prior": "传统的视觉描述器在生成过程中无法充分利用早期看到的视觉细节",
-  "gap": "视觉上下文中的细节在生成过程中可能被遗忘或忽略，导致描述质量下降",
+  "task": "图像描述生成",
+  "what": "PCMF将早期输入的视觉token转化为持久可用的证据，通过惊喜自适应记忆机制更新输入特定的神经记忆，并将检索到的表示注入控制解码器或冻结主机的残差路径中",
+  "claim": "作者认为视觉上下文的可用性不取决于其数量，而取决于是否能被模型长期保留并持续用于生成过程",
+  "prior": "前人通过Titans等方法尝试用记忆模块存储视觉信息，但记忆更新依赖固定规则，缺乏对输入动态变化的自适应响应",
+  "gap": "传统方法中视觉token进入早期后因语言前缀增长而被注意力稀释，导致关键细节被忽略；PCMF通过惊喜自适应机制解决了记忆更新与上下文动态竞争的问题",
   "kind": "新方法",
-  "hook": "将视觉上下文转化为持久证据，提高图像描述质量",
+  "hook": "多token不等于多信息，关键在持久保留",
   "how": [
    {
-    "h": "编码",
-    "d": "视觉编码器生成有序的视觉标记序列"
+    "h": "视觉编码",
+    "d": "视觉编码器将图像分解为有序的patch token序列，作为后续记忆组织的输入基础"
    },
    {
-    "h": "组织",
-    "d": "持久性先验和输入特定的神经记忆更新根据关联性梯度惊喜"
+    "h": "记忆组织",
+    "d": "持久任务先验与输入特定的关联状态共同对视觉token序列进行组织，形成可检索的结构化证据"
    },
    {
-    "h": "检索",
-    "d": "检索结果返回给控制解码器或冻结主机"
+    "h": "惊喜更新",
+    "d": "基于梯度惊喜的机制动态更新输入特定的神经记忆，使关键视觉细节在生成过程中保持活跃"
+   },
+   {
+    "h": "证据注入",
+    "d": "将检索到的视觉证据通过控制解码器或冻结主机的残差路径重新注入生成流程，实现持续使用"
    }
   ],
   "proof": [
    {
-    "h": "CIDEr",
-    "d": "在四个控制的视觉接口上，PCMF提高了CIDEr 9.13-11.05分"
+    "h": "COCO",
+    "d": "在COCO数据集上，PCMF在4K视觉token下将CIDEr从124.36提升至127.21，提升幅度达2.85，说明持久证据显著增强描述质量"
    },
    {
-    "h": "CIDEr",
-    "d": "在冻结的Qwen2.5-VL-3B上，PCMF在4K视觉标记下提高了所有八项指标，CIDEr从124.36提升到127.21"
+    "h": "VSTAR",
+    "d": "VSTAR准确率整体提升4.71点，直接属性任务提升6.96点，表明模型对细粒度视觉细节的识别能力增强"
+   },
+   {
+    "h": "Qwen2.5-VL-3B",
+    "d": "在冻结Qwen2.5-VL-3B模型下，所有八项指标均提升，且4K上下文下的CIDEr提升从1.08扩大到2.85，证明记忆机制有效缓解了注意力稀释"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "An image captioner sees the entire image before writing its first word. Yet a detail that is obvious at the outset—a bat in a player’s hands, a zebra beside a person, or a slice of cake on a plate—can vanish from the description as generation unfolds. This tension becomes sharper as modern vision encoders expose finer image detail through increasingly long sequences of patch tokens: the additional tokens make more evidence available, but also leave the decoder with more visual content to organize while its textual history grows. The central challenge is therefore no longer only how much visual context a model can receive, but how much of that context remains usable when each new word is predicted.",

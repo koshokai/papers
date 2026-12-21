@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言任务持续适应",
-  "core": "SEARS框架，用于多模态持续指令调优",
-  "gain": "MFN提高3.31点，优于最强竞争结果",
-  "kind": "分析研究"
+  "task": "多模态持续指令微调",
+  "core": "SEARS结合指令引导的专家分配与训练后自适应合成，将任务指令原型保留下来，并基于指令相似性选择或复用LoRA专家模块",
+  "gain": "在UCIT上MFN指标提升3.31点，且VizWiz与Flickr30k共享一个可执行专家",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this challenge, we propose Semantic Expert Allocation with Retention-guided Synthesis (SEARS), which combines instruction-guided expert allocation with post-training adaptive synthesis."
@@ -99,43 +99,47 @@
  },
  "aid": "2611.36074",
  "story": {
-  "task": "视觉语言任务持续适应",
-  "what": "SEARS框架，用于多模态持续指令调优",
-  "claim": "作者认为通过语义专家分配和保留引导合成，SEARS能有效保留任务特定的指令原型",
-  "prior": "使用LoRA进行视觉指令调优，但需要防止遗忘",
-  "gap": "指令相似性导致专家选择模糊，影响持续适应",
-  "kind": "分析研究",
-  "hook": "语义专家分配和保留引导合成，防止遗忘",
+  "task": "多模态持续指令微调",
+  "what": "SEARS结合指令引导的专家分配与训练后自适应合成，将任务指令原型保留下来，并基于指令相似性选择或复用LoRA专家模块",
+  "claim": "作者认为任务间的语义差异决定了专家分配的合理性，而非简单依赖任务数量或类别，重用专家时必须在保留旧能力与适应新任务之间动态平衡",
+  "prior": "前人采用LoRA进行指令微调，通过冻结主干网络实现参数高效更新，但缺乏对任务间语义关系的建模，导致专家复用时出现知识干扰",
+  "gap": "前人方法在任务复用时未区分指令语义相似性，导致专家重用引发旧任务响应退化；缺乏对历史能力的动态保留机制，无法兼顾稳定性和可塑性",
+  "kind": "新方法",
+  "hook": "语义相似性决定专家复用",
   "how": [
    {
-    "h": "初始化",
-    "d": "根据指令相似性分配或重用逻辑根，保持任务特定能力"
+    "h": "指令原型保留",
+    "d": "为每个任务保存其原始指令和目标响应的token序列，作为语义参考，确保新任务学习时可追溯原始任务的响应要求"
    },
    {
-    "h": "更新",
-    "d": "历史和新适应的LoRA权重结合，更新逻辑根权重"
+    "h": "专家相似性匹配",
+    "d": "根据新任务指令与历史任务指令的语义相似度，决定是新建一个LoRA专家模块还是复用已有模块，相似度高则复用，低则新建"
    },
    {
-    "h": "恢复",
-    "d": "使用截断SVD恢复逻辑根的秩，不增加学习参数"
+    "h": "自适应保留合成",
+    "d": "对复用的专家模块，通过ARs融合历史LoRA权重与新任务适应权重，按权重幅值和置信度调整保留比例，抑制旧能力被覆盖"
+   },
+   {
+    "h": "秩约束恢复",
+    "d": "使用截断SVD对合成后的权重矩阵进行秩限制，确保最终参数结构符合预设的低秩约束，避免过拟合和维度爆炸"
    }
   ],
   "proof": [
    {
     "h": "UCIT",
-    "d": "MFN提高3.31点，优于最强竞争结果"
+    "d": "在UCIT上MFN指标提升3.31点，且VizWiz与Flickr30k共享一个可执行专家，证明语义组织能有效复用专家而不破坏原有任务性能"
    },
    {
     "h": "TriGap",
-    "d": "平均分提高4.79点，优于最强竞争结果"
+    "d": "在TriGap上最终平均得分提升4.79点，说明在复杂指令场景下，SEARS在保持旧任务响应的同时增强了新任务适应能力"
    },
    {
-    "h": "CoIN",
-    "d": "最终平均分提高2.79点，优于最强竞争结果"
+    "h": "CVIT",
+    "d": "在CVIT上AP指标超出最强方法6.83点，MAP和BWT均最优，表明模型在视觉识别和问答任务中保持了更强的稳定性与准确性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Multimodal large language models have achieved strong performance across diverse vision–language tasks through alignment and instruction tuning, yet full fine-tuning for downstream adaptation remains computationally and memory intensive. Low-Rank Adaptation (LoRA) provides a parameter-efficient alternative by introducing a small set of trainable low-rank factors while keeping the pretrained backbone frozen. Owing to its efficiency and modular design, LoRA has been widely adopted for visual instruction tuning. Nevertheless, real-world applications require models to continually accommodate new domains and instruction requirements without revisiting historical training data. In such settings, successive adaptation is vulnerable to catastrophic forgetting, as newly optimized parameters can disrupt previously learned vision–language alignment and instruction-conditioned responses. Consequently, multimodal continual instruction tuning must preserve acquired capabilities (i.e., stability) while adapting to new requirements (i.e., plasticity).",

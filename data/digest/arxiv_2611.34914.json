@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体轨迹规划",
-  "core": "Cairn 方法通过学习物体在抓取手中的3D路径，为冻结的VLAs提供路线规划",
-  "gain": "在1941个独立场景中，成功率达到95.1%，高于训练场景的24.5%",
+  "task": "3D轨迹引导的物体移动",
+  "core": "Cairn基于点云场景和物体姿态，学习3D轨迹先验，指导冻结的VLAs在测试时绕过障碍并转向通过缝隙，将物体从当前位置引导至目标位置",
+  "gain": "在1941个新场景中，冻结π0.5的成功率从24.5%提升至95.1%，优于在训练布局上微调的版本",
   "kind": "新方法"
  },
  "about": {
@@ -62,43 +62,43 @@
  },
  "aid": "2611.34914",
  "story": {
-  "task": "物体轨迹规划",
-  "what": "Cairn 方法通过学习物体在抓取手中的3D路径，为冻结的VLAs提供路线规划",
-  "claim": "作者认为，VLAs在新环境中需要重新学习路径规划",
-  "prior": "前人通常通过模仿机器人数据来训练VLAs，使其能够从图像和指令中抓取和放置物体",
-  "gap": "前人方法在新环境中需要大量机器人演示数据，且冻结的VLAs会忘记已有的技能",
+  "task": "3D轨迹引导的物体移动",
+  "what": "Cairn基于点云场景和物体姿态，学习3D轨迹先验，指导冻结的VLAs在测试时绕过障碍并转向通过缝隙，将物体从当前位置引导至目标位置",
+  "claim": "作者认为物体移动的路径规划应依赖于场景的3D几何和物体自身形状，而非依赖于训练时的布局信息",
+  "prior": "OmniGuide通过反向传播3D能量引导冻结VLAs，但其目标仅作用于抓取点，无法考虑物体形状与障碍物的交互",
+  "gap": "前人方法将路径规划作用于抓取点，忽视了物体在空间中的真实运动路径，导致在复杂场景中无法有效绕障或转向",
   "kind": "新方法",
-  "hook": "冻结的VLAs通过3D路径规划在新环境中也能成功",
+  "hook": "路径在物体上，不在抓手里",
   "how": [
    {
-    "h": "点云读取",
-    "d": "读取场景和抓取时物体的点云数据，以及抓取时物体的姿态和指令"
+    "h": "构建轨迹先验",
+    "d": "输入场景点云、物体姿态和指令，学习生成从抓取点到释放点的SE(3)轨迹，考虑障碍物和物体形状约束"
    },
    {
-    "h": "轨迹采样",
-    "d": "根据场景、抓取物体和指令，生成SE(3)轨迹，直到释放物体为止"
+    "h": "训练先验模型",
+    "d": "在生成的演示数据上训练轨迹先验，使其掌握在不同场景下物体如何绕障和转向的规律"
    },
    {
-    "h": "反馈引导",
-    "d": "VLA的意图选择和调整轨迹，选择的轨迹引导VLA的去噪过程"
+    "h": "双向交互规划",
+    "d": "测试时，VLA根据当前意图选择轨迹，轨迹则引导VLA的去噪过程向下一个路径点收敛，形成闭环反馈"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在1941个独立场景中，成功率达到95.1%，高于训练场景的24.5%"
+    "d": "在1941个新场景中，冻结π0.5的成功率从24.5%提升至95.1%，优于在训练布局上微调的版本，且未损害标准LIBERO性能"
    },
    {
     "h": "LIBERO-PRO",
-    "d": "在第三方LIBERO-PRO基准上，成功率达到38.0%，在它引导的场景中成功率达到81.1%"
+    "d": "在基础任务中成功率从27.3%提升至38.0%，在复杂任务中从54.4%提升至81.1%，说明轨迹引导显著增强复杂场景适应能力"
    },
    {
-    "h": "真实Franka",
-    "d": "在真实Franka上，Cairn引导冻结的DROID π0.5绕过障碍物并到达手臂可达范围的放置点，而该模型在该点通常失败"
+    "h": "Franka实机实验",
+    "d": "在真实Franka机器人上，模拟训练的先验成功引导冻结DROID π0.5绕过障碍并到达臂端极限位置，否则会失败"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Moving into a new home calls on two abilities: lifting and setting down a bookshelf are skills one brings along, while where it should stand and how to get it there, around the sofa and tilted through the doorway, depend on the new home. Vision-language-action models (VLAs) have the first: trained by imitation on large robot datasets, they grasp and place many objects from images and an instruction. They largely lack the second. Deciding one short action chunk at a time, mostly from 2D images, a VLA absorbs where objects belong and how to reach them from its training layouts; moving objects collapses its success, and obstacles cause collisions. An obstacle calls for a detour chosen before it is reached, and a long object may need to turn to fit through a gap. Both depend on the scene’s 3D geometry and the object’s shape. The motor skill is in place; the route is missing.",

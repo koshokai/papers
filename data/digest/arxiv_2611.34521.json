@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频大语言模型压缩",
-  "core": "PURA通过统一的时空冗余评估方法，训练后压缩视频中的视觉标记",
-  "gain": "在20%保留率下，PURA比最强基线高出1.1个百分点",
+  "task": "视频视觉令牌压缩",
+  "core": "PURA通过统一的空间和时间冗余评估，为每个令牌构建空间与时间参考候选，并选择表示误差最小的参考，结合令牌重要性确定移除成本，最终实现高效令牌剪枝",
+  "gain": "在20%和10%保留率下，性能分别提升1.1和1.7个百分点，优于最强基线",
   "kind": "新方法"
  },
  "about": {
@@ -74,35 +74,43 @@
  },
  "aid": "2611.34521",
  "story": {
-  "task": "视频大语言模型压缩",
-  "what": "PURA通过统一的时空冗余评估方法，训练后压缩视频中的视觉标记",
-  "claim": "作者认为时空冗余评估能有效适应视频中不同比例的时空冗余",
-  "prior": "前人通常通过定义固定的时空压缩顺序和固定分配比例来压缩视频标记",
-  "gap": "前人方法无法适应视频中不同比例的时空冗余，导致压缩效率和精度的不平衡",
+  "task": "视频视觉令牌压缩",
+  "what": "PURA通过统一的空间和时间冗余评估，为每个令牌构建空间与时间参考候选，并选择表示误差最小的参考，结合令牌重要性确定移除成本，最终实现高效令牌剪枝",
+  "claim": "作者认为视频中空间与时间冗余的动态平衡应由模型自适应评估而非预设规则决定",
+  "prior": "现有方法依赖预定义的处理顺序或固定分配比例进行空间和时间压缩，难以适应不同视频间的冗余差异",
+  "gap": "前人方法因固定处理流程导致无法灵活应对视频间空间与时间冗余的动态变化，限制了压缩效率与性能保留的平衡",
   "kind": "新方法",
-  "hook": "通过统一的时空冗余评估，PURA实现时空冗余的动态平衡",
+  "hook": "自适应平衡空间时间冗余",
   "how": [
    {
-    "h": "构建候选集",
-    "d": "为每个标记构建空间和时间候选集，选择最相似的候选作为参考"
+    "h": "构建参考候选",
+    "d": "为每个视觉令牌构造空间和时间维度的参考候选集，选择在两个维度上表示误差最小的参考作为其代表"
    },
    {
-    "h": "计算误差",
-    "d": "结合标记重要性计算每个标记的去除成本"
+    "h": "计算移除成本",
+    "d": "将表示误差与令牌重要性加权，得到每个令牌的初始移除成本，用于后续剪枝决策"
    },
    {
-    "h": "分批执行",
-    "d": "迭代执行互配的低成本标记去除批次，每次更新后状态，直到达到目标预算"
+    "h": "协同剪枝执行",
+    "d": "迭代地将相互兼容的低成本移除操作批量执行，更新剪枝状态，直到达到目标保留令牌数"
+   },
+   {
+    "h": "令牌表示优化",
+    "d": "利用被移除令牌的信息对保留令牌的表示进行后处理，提升压缩后性能"
    }
   ],
   "proof": [
    {
     "h": "InternVL3.5-8B",
-    "d": "在20%保留率下，PURA比最强基线高出1.1个百分点"
+    "d": "在20%和10%保留率下，性能分别提升1.1和1.7个百分点，优于最强基线"
+   },
+   {
+    "h": "5%保留率",
+    "d": "平均得分63.5，超过所有基线在10%保留率下的表现（62.2–63.2），说明在极端压缩下仍保持高精度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Video large language models (VideoLLMs) have demonstrated strong capabilities in video understanding and reasoning. However, processing videos typically yields long visual token sequences from numerous frames, imposing substantial computational and memory costs during LLM inference. These costs grow with the number of input frames and their spatial resolution, making long and visually detailed videos particularly expensive to process. At the same time, visual token sequences often contain considerable redundant information. Visual token compression has therefore emerged as a promising approach to reducing inference overhead while preserving model performance.",

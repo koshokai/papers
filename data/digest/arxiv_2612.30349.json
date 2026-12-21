@@ -3,64 +3,144 @@
  "t": "Semantically Grounded Reliability Estimation for Medical Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "医学视觉语言模型可靠性估计",
-  "core": "Semantically 有依据的 reliability estimation 方法利用冻结的VLM对胸片进行语义特征推理，结合元模型聚合特征值与置信度，无需人工标注即可判断预测可靠性并优化结果",
-  "gain": "在ChestX-ray14数据集上，该方法识别错误预测的AUC达到0.89，显著优于类条件校准置信度的0.86",
+  "core": "SGRE 从冻结的视觉语言模型对胸片的临床描述中提取结构化特征，再通过元模型融合这些特征值与置信度，生成对预测可靠性的评估，仅需图像输入，无需人工标注",
+  "gain": "在ChestX-ray14数据集上，SGRE的正确性AUC达到0.89，显著优于CC Platt（0.86）",
   "kind": "新方法"
  },
  "about": {
   "en": "Based on this hypothesis, we propose semantically grounded reliability estimation: the frozen VLM infers clinical features grounded in radiological knowledge, and a meta-model aggregates their values with the confidence score to estimate whether the prediction is correct and refine it, requiring only the image at inference and no manual annotation."
  },
- "abs_zh": "视觉-语言模型（VLMs）能够检测胸部X光片中的异常，但其推理过程不透明，要实现安全的临床应用，需要评估每个预测的可靠性。由于错误依赖于临床背景，VLM对X光片自身的描述可能表明其预测在何种情况下可以被信任。基于这一假设，我们提出语义基础的可靠性估计：冻结的VLM基于放射学知识推断临床特征，元模型聚合这些特征值与置信度分数，以估计预测是否正确并对其进行优化，仅需在推理时输入图像，无需人工标注。推断出的特征存在噪声，但元模型有效利用了这些特征。它主要依赖于推断更准确的特征值，并且根据疾病层级，侧重于与临床相关发现。在八个医学和通用视觉-语言模型、11种发现及两个数据集上，该估计方法在识别错误预测方面显著优于基于类别条件校准的置信度分数（医学VLMs的AUC为0.85-0.90，对比0.76-0.86）。经过优化的预测使平均诊断AUC提高了0.08，并在Brier分数上显著优于校准结果。故障模式分析将这些提升归因于模型特定的场景。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）能够检测胸部X光片中的异常，但其推理过程不透明，要实现安全的临床应用，需要评估每个预测的可靠性。由于错误依赖于临床背景，VLM对X光片自身的描述可能表明其预测在何种情况下可以被信任。基于这一假设，我们提出语义基础的可靠性估计：冻结的VLM基于放射学知识推断临床特征，元模型将这些特征值与置信度分数聚合，以估计预测是否正确并对其进行优化，仅需在推理时输入图像，无需人工标注。推断出的特征存在噪声，但元模型有效利用了这些特征。它主要依赖于推断更准确的特征值，并且根据疾病层级，依赖于与临床相关的表现。在八个医学和通用视觉-语言模型、11种发现和两个数据集上，该估计方法显著优于基于类别条件校准的置信度分数（医学VLMs的AUC为0.85–0.90，对比0.76–0.86）。经过优化的预测使平均诊断AUC提高了0.08，并在Brier分数上显著优于校准结果。故障模式分析将这些提升归因于模型特定的场景。",
+ "contrib": [
+  {
+   "en": "On average, our reliability estimate discriminates between correct and incorrect predictions significantly better than class-conditionally calibrated CS (CC Platt).",
+   "zh": "平均而言，我们的可靠性估计在区分正确预测和错误预测方面显著优于基于类别条件校准的CS（CC Platt）。"
+  },
+  {
+   "en": "The refined probabilities significantly improve the diagnostic AUC over CS for every VLM, most for the weakest models, and achieve significantly better Brier scores than temperature scaling, Platt scaling and isotonic regression.",
+   "zh": "精炼后的概率显著提升了每个视觉-语言模型的诊断AUC，尤其对最弱的模型效果更明显，并且在Brier评分上显著优于温度缩放、Platt缩放和等距回归。"
+  },
+  {
+   "en": "The gains of the refined probabilities over Platt scaling can be traced to failure modes of the CS, situations where the VLM reports a particular feature value and the calibrated CS misjudges the reliability of its predictions.",
+   "zh": "精调概率相较于Platt缩放的提升，可归因于分类器（CS）的失效模式，即视觉-语言模型（VLM）报告某一特征值，而经过校准的分类器（CS）错误判断了其预测的可靠性。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Semantically grounded reliability estimation",
+  "paras": [
+   {
+    "en": "SGRE estimates the reliability of each prediction of a frozen VLM from noisy clinical features in four steps (Fig. 1). The input of a VLM is a study, which comprises all radiographs of one examination. The first two steps construct the feature space and are performed only once, and the last two are performed for each VLM and study. First, a schema of visually assessable chest radiograph information is defined together with our medical co-authors. Second, an LLM derives structured representations of radiology reports, from which the feature space is constructed through normalization and feature selection. Third, the VLM infers the values of these features from the images of the study, which gives its clinical description of the study.",
+    "zh": "SGRE 通过四个步骤（图1）估计冻结的视觉-语言模型（VLM）从噪声临床特征中每个预测的可靠性。VLM 的输入是一个研究，包含一次检查的所有胸片。前两个步骤构建特征空间，仅执行一次，后两个步骤对每个 VLM 和每个研究都执行。首先，与我们的医学合作者共同定义了可视觉评估的胸片信息结构。其次，一个大语言模型（LLM）从放射科报告中推导出结构化表示，通过归一化和特征选择构建特征空间。第三，VLM 从研究的图像中推断这些特征的值，从而得到其对该研究的临床描述。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Schema construction",
+    "zh": "模式构建"
+   },
+   {
+    "en": "Feature space construction",
+    "zh": "特征空间构建"
+   },
+   {
+    "en": "Image-conditioned feature inference",
+    "zh": "基于图像的特征推理"
+   },
+   {
+    "en": "VLM prediction of target findings",
+    "zh": "视觉-语言模型对目标发现的预测"
+   },
+   {
+    "en": "Reliability estimate and refined diagnostic probability",
+    "zh": "可靠性估计与精炼的诊断概率"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Zero-shot VLMs can be asked about any finding, but their predictions are error-prone, and their CS does not show when they are wrong. We showed that the model’s own clinical description of the image provides the information needed to estimate the reliability of its predictions and to refine them, without the need for additional patient data or manual annotation.",
+   "zh": "零样本视觉-语言模型可以被询问任何发现，但其预测容易出错，且其冷启动阶段无法显示其预测错误的情况。我们证明，模型对图像自身的临床描述提供了估算其预测可靠性并对其进行优化所需的信息，而无需额外的患者数据或人工标注。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Several limitations define the scope of this study and point to next steps. First, the reference labels were derived automatically from the reports by medgemma-27b-text-it, with uncertain findings treated as absent. LLM-based labelers perform as well as or better than established report labelers, but their potential errors propagate to both the training of the meta-model and the evaluation. Second, the results of medical VLMs should be interpreted with two caveats.",
+   "zh": "几个局限性定义了本研究的范围，并指出了后续步骤。首先，参考标签由medgemma-27b-text-it自动从报告中提取获得，不确定的发现被视作缺失。基于大语言模型的标签器表现与已建立的报告标签器相当甚至更好，但其潜在错误会传播到元模型的训练和评估中。其次，医学视觉-语言模型的结果应结合两个注意事项进行解读。"
+  }
+ ],
  "story": {
   "task": "医学视觉语言模型可靠性估计",
-  "what": "Semantically 有依据的 reliability estimation 方法利用冻结的VLM对胸片进行语义特征推理，结合元模型聚合特征值与置信度，无需人工标注即可判断预测可靠性并优化结果",
-  "claim": "作者认为临床情境中的错误依赖于放射学知识中的语义特征，这些特征本身可作为可靠性判断的依据",
-  "prior": "前人依赖类条件校准置信度分数来评估预测可靠性，如使用温度校准或概率校准方法",
-  "gap": "类条件校准置信度无法捕捉临床语义上下文中的真实错误模式，而语义特征与疾病层级的关联被忽视",
+  "what": "SGRE 从冻结的视觉语言模型对胸片的临床描述中提取结构化特征，再通过元模型融合这些特征值与置信度，生成对预测可靠性的评估，仅需图像输入，无需人工标注",
+  "claim": "作者认为，模型自身对影像的语义描述中蕴含的临床特征，比置信度分数更能反映预测的可靠性，且这些特征在疾病层级上具有临床相关性",
+  "prior": "前人依赖置信度分数（CS）或后验校准方法（如Platt校准）来评估预测可靠性，但置信度对图像内容不敏感，校准方法无法区分不同图像背景下的错误",
+  "gap": "置信度分数无法反映图像内容对预测的影响，导致在临床情境下难以判断预测是否可靠；校准方法仅调整分数水平，不考虑具体特征的语义信息",
   "kind": "新方法",
-  "hook": "用语义特征判断可信度",
+  "hook": "用模型自己的描述判断可靠性",
   "how": [
    {
-    "h": "特征推理",
-    "d": "冻结的VLM基于胸片内容提取与放射学知识对齐的临床特征，如肺炎、结节等，生成语义层面的描述性特征值"
+    "h": "定义特征 schema",
+    "d": "联合医学专家定义了可视觉评估的胸片信息结构，涵盖肺部结构、异常等关键临床要素"
    },
    {
-    "h": "特征聚合",
-    "d": "元模型将推理出的临床特征值与原始置信度分数结合，通过加权融合方式生成可靠性评分，权重由特征准确性与临床相关性决定"
+    "h": "提取报告特征",
+    "d": "大语言模型从放射科报告中解析出结构化信息，经过归一化和特征选择构建特征空间"
    },
    {
-    "h": "预测修正",
-    "d": "基于可靠性评分，对低置信度或矛盾特征的预测进行调整，输出更符合临床逻辑的修正后诊断结果"
+    "h": "图像推理特征",
+    "d": "视觉语言模型基于胸片图像推断出各临床特征的值，形成与报告描述一致的语义特征向量"
+   },
+   {
+    "h": "元模型融合评估",
+    "d": "元模型将推理出的特征值与原始置信度分数结合，生成对预测可靠性的综合估计，并用于修正最终输出"
    }
   ],
   "proof": [
    {
     "h": "ChestX-ray14",
-    "d": "在ChestX-ray14数据集上，该方法识别错误预测的AUC达到0.89，显著优于类条件校准置信度的0.86"
+    "d": "在ChestX-ray14数据集上，SGRE的正确性AUC达到0.89，显著优于CC Platt（0.86），提升0.03，p<0.001"
    },
    {
-    "h": "MIMIC-CXR",
-    "d": "在MIMIC-CXR数据集上，该方法使平均诊断AUC提升0.08，优于原始模型预测性能"
+    "h": "ChestX-ray8",
+    "d": "在ChestX-ray8数据集上，SGRE的Brier分数显著优于温度缩放、Platt校准等方法，说明其预测更贴近真实可靠性"
    },
    {
-    "h": "Brier Score",
-    "d": "在两个数据集上，修正后的预测Brier分数均显著低于校准模型，表明预测更接近真实分布"
+    "h": "Failure-mode分析",
+    "d": "在模型特定的失败模式中，SGRE通过识别与临床相关特征的值，显著纠正了置信度校准的误判，说明其依赖语义信息而非单一分数"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Vision–language models (VLMs) can detect findings on chest radiographs (CXRs). In zero-shot use, a VLM is shown the radiograph and asked whether a finding, such as a pleural effusion, is present. This use is attractive, because it requires no labeled training data, extends to any finding that can be named and leaves the model unchanged.",
+   "The predictions of VLMs, however, remain error-prone, and their errors vary systematically across patient groups. Clinical use therefore requires an assessment of the reliability of each individual prediction. The most direct signal is the confidence score (CS), the probability that the model assigns to the presence of the finding, which has been proposed as a reliability indicator for language models answering medical questions. In medical VLMs, however, CS remains high even for predictions that do not depend on the image and separates correct from incorrect predictions only at close to chance level. Post-hoc calibration by temperature scaling, Platt scaling or isotonic regression, widely regarded as essential for clinical prediction models, adjusts the level of the score and, when fitted separately for positive and negative predictions, accounts for the different error rates of the two classes. Because it remains a function of the score alone, however, two predictions with the same confidence receive the same calibrated probability irrespective of the image content. Recently introduced decision models go one step further and fine-tune the model to answer closed questions with a calibrated probability for each option, but their probabilities, too, indicate how far an answer can be trusted, not why. Identifying incorrect predictions therefore requires information beyond CS.",
+   "Previous work has drawn this information from other sources."
+  ],
+  "exp": [
+   "For the medical VLMs, it reached correctness AUCs of 0.85–0.90 and exceeded CC Platt by 0.02–0.08, an improvement that was significant in 65 of 66 model–finding pairs (Table A.3).",
+   "For the general-purpose VLMs, SGRE reached 0.63–0.84, with gains over CC Platt of 0.01–0.07.",
+   "SGRE was significantly better for every VLM and metric. *P<0.05, **P<0.01, ***P<0.001 (paired bootstrap test with Holm correction across the eight VLMs of each dataset).",
+   "The improvement was significant in 64 of 66 model–finding pairs of the medical and in 91 of 110 pairs of the general-purpose VLMs (Table A.4).",
+   "The weaker CS was, the larger was the gain of SGRE (Spearman’s rho between the gain and the diagnostic AUC of CS, -0.64 on MIMIC-CXR and -0.51 on CheXpert, both P<0.001, Fig. 2).",
+   "The gain reached 0.19 for LLaVA and 0.13 for MG-1.5."
+  ]
+ },
+ "aid": "2612.30349",
+ "fig": {
+  "num": 1,
+  "cap": "Overview of semantically grounded reliability estimation (SGRE). (1) A schema of visually assessable chest radiograph information is defined together with our medical co-authors. (2) An LLM transforms radiology reports into structured representations, from which a fixed set of clinical features is constructed through normalization and feature selection. Steps 1 and 2 are performed once. (3) The frozen VLM infers the values of the features from the images of each study. (4) The frozen VLM predicts the target finding with its confidence score (CS). From the feature values and CS, a meta-model estimates $r$ , the probability that the prediction is correct, and converts it into a refined diagnostic probability $s$ .",
+  "imgs": [
+   "https://arxiv.org/html/2612.30349v1/Figure_1.png"
+  ],
+  "cap_zh": "语义关联的可靠性估计（SGRE）概述。（1）与我们的医学合作者共同定义了可视觉评估的胸部X光信息结构。（2）一个大语言模型将放射科报告转换为结构化表示，通过归一化和特征选择构建一组固定临床特征。步骤1和2仅执行一次。（3）冻结的视觉-语言模型从每项研究的图像中推断特征值。（4）冻结的视觉-语言模型以其置信度分数（CS）预测目标发现。从特征值和CS中，元模型估计r，即预测正确的概率，并将其转换为精炼的诊断概率s。"
+ }
 }

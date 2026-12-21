@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多模态语言模型图像理解",
-  "core": "ASTERISM审计了19个公共基准测试中的32,688个项目，发现其中24.2%的项目仅通过一个图像或问题就能解决",
-  "gain": "最强的多模态语言模型在该子集上得分68%，实验结果表明CICA提高了ASTERISM的分数",
+  "task": "多图理解能力评估",
+  "core": "ASTERISM 从19个公开基准中筛选出需多图融合才能回答的项目，构建了包含18.7k条任务的审计型多图基准，保留了真正需要跨图证据推理的案例",
+  "gain": "最强私有MLLM在该子集上得分68%，表明多图理解能力在严格筛选后仍具挑战性，且存在明显单图捷径",
   "kind": "分析研究"
  },
  "about": {
@@ -67,31 +67,43 @@
  },
  "aid": "2611.32316",
  "story": {
-  "task": "多模态语言模型图像理解",
-  "what": "ASTERISM审计了19个公共基准测试中的32,688个项目，发现其中24.2%的项目仅通过一个图像或问题就能解决",
-  "claim": "作者认为多模态语言模型倾向于从一个图像而不是多个图像中回答多模态项目",
-  "prior": "多模态语言模型通常从文本中回答问题，而从一个图像中回答问题的能力较差",
-  "gap": "多模态语言模型在需要多个图像才能回答的项目上倾向于使用一个图像的策略，这导致了错误答案的重复",
+  "task": "多图理解能力评估",
+  "what": "ASTERISM 从19个公开基准中筛选出需多图融合才能回答的项目，构建了包含18.7k条任务的审计型多图基准，保留了真正需要跨图证据推理的案例",
+  "claim": "作者认为多图任务中真正需要跨图信息的项目比例被严重低估，当前多数基准因设计缺陷奖励了单图回答这一捷径",
+  "prior": "前人使用如MuirBench、Q-Bench2、MIRB等多图基准，但这些基准中大量项目可由单图或文本单独回答，未严格区分是否需要多图融合",
+  "gap": "前人基准中存在大量可由单图回答的项目，导致模型在训练中形成单图捷径，且评估机制未识别和排除此类项目，从而误导对多图理解能力的判断",
   "kind": "分析研究",
-  "hook": "多模态语言模型倾向于使用单图像策略",
+  "hook": "多图任务中，单图回答被广泛奖励",
   "how": [
    {
-    "h": "图像审计",
-    "d": "使用两个多模态语言模型和人类仲裁者进行审计"
+    "h": "审计筛选",
+    "d": "对32,688个项目进行两阶段单图过滤，结合两个MLLM模型与人工裁判，识别出24.2%的项目可由单图或文本单独回答"
    },
    {
-    "h": "单图像过滤",
-    "d": "通过两阶段单图像过滤器进行过滤"
+    "h": "构建基准",
+    "d": "保留需多图融合才能回答的项目，形成ASTERISM，共18.7k条，涵盖7类任务，统一格式与评分标准"
+   },
+   {
+    "h": "训练增强",
+    "d": "提出CICA，将强化学习奖励从单图解释的token转移到需要多图证据的token，纠正训练中对单图捷径的奖励"
    }
   ],
   "proof": [
    {
     "h": "ASTERISM-Lite",
-    "d": "最强的多模态语言模型在该子集上得分68%，实验结果表明CICA提高了ASTERISM的分数"
+    "d": "最强私有MLLM在该子集上得分68%，表明多图理解能力在严格筛选后仍具挑战性，且存在明显单图捷径"
+   },
+   {
+    "h": "CICA对比实验",
+    "d": "在三个开源MLLM上，CICA使ASTERISM得分提升2.6至6.0点，超过现有RLVR方法提升幅度的两倍，说明奖励机制调整有效"
+   },
+   {
+    "h": "RLVR效果分析",
+    "d": "现有RLVR目标在ASTERISM上增益微小，说明其奖励结构未能区分多图与单图回答，存在系统性偏差"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "People make sense of the world by relating many views of it. Each photograph shows only what one camera saw at one instant, so we look at a room from several sides to learn its layout, compare scans of a patient taken months apart to see how an illness has changed, and leaf through a long report to find the page that answers a question. One image is not enough in any of these cases. Multimodal large language models (MLLMs) now take interleaved images as input for such tasks, yet MLLMs that understand single images well still struggle to link cues across images. Multi-image benchmarks measure this skill and guide how MLLMs are built and trained. A multi-image item, however, tests the skill only if answering it requires more than one of its images, to combine evidence across them or to find the right image among them. We ask how many benchmark items meet this condition and whether MLLMs answer from more than one image.",

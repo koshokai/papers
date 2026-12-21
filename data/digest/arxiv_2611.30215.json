@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "地球观测分割",
-  "core": "基准协议，用于在不完美标签下微调地球观测分割模型",
-  "gain": "在8个数据集上，卫星预训练和网络预训练的DINOv3编码器在误差范围内表现一致",
+  "task": "地物分割模型基准评测",
+  "core": "该基准协议对九种编码器、六种解码器头在十种数据集上进行细调，通过校准四种空间结构化标签错误类型，使不同错误类型在mIoU上等效，再对比模型在真实标签上的表现",
+  "gain": "DINOv3卫星和网络预训练编码器在8个数据集上mIoU差异小于3点，表明预训练数据对性能影响有限",
   "kind": "基准评测"
  },
  "about": {
@@ -82,35 +82,47 @@
  ],
  "aid": "2611.30215",
  "story": {
-  "task": "地球观测分割",
-  "what": "基准协议，用于在不完美标签下微调地球观测分割模型",
-  "claim": "作者认为不完美标签是地球观测分割模型评估中的主要问题",
-  "prior": "前人通常将地球观测分割标签视为正确",
-  "gap": "前人没有考虑标签的不完美性，导致无法准确选择合适的编码器",
+  "task": "地物分割模型基准评测",
+  "what": "该基准协议对九种编码器、六种解码器头在十种数据集上进行细调，通过校准四种空间结构化标签错误类型，使不同错误类型在mIoU上等效，再对比模型在真实标签上的表现",
+  "claim": "作者认为，标签的不完美是常态，模型选择应基于其在含噪声标签下的表现而非预训练数据来源",
+  "prior": "前人直接使用干净、精确的标注进行模型评估，认为预训练数据（如卫星或网络图像）决定编码器性能",
+  "gap": "前人忽略标签在实际应用中常存在空间结构化错误，导致模型选择缺乏现实依据；本工作通过校准错误类型，揭示了模型在真实噪声下的等效性",
   "kind": "基准评测",
-  "hook": "不完美标签下的模型评估",
+  "hook": "真实标签比模拟错误更优",
   "how": [
    {
-    "h": "标签校准",
-    "d": "将每种类型的标签校准到相同的mIoU值"
+    "h": "校准错误类型",
+    "d": "将四种空间结构化错误（偏移、粗糙化、轮廓松散、缺失）分别校准至相同的标签mIoU，确保各类错误在质量上可比"
    },
    {
-    "h": "模型微调",
-    "d": "对每个编码器使用相同的被污染掩码进行微调"
+    "h": "统一训练流程",
+    "d": "所有模型在相同错误标签上进行微调，使用相同学习率和训练配置，包括随机裁剪和翻转，训练最多50轮"
    },
    {
-    "h": "对比分析",
-    "d": "将每个模型与等效掩码进行对比"
+    "h": "形成对比对",
+    "d": "每种错误类型下，将不同模型的性能形成配对对比，计算其在干净测试集上的mIoU差异"
+   },
+   {
+    "h": "设定等效边界",
+    "d": "对比结果以±3点的等效边界和最小可检测效应为标准，判断模型间差异是否显著"
    }
   ],
   "proof": [
    {
-    "h": "DINOv3",
-    "d": "在8个数据集上，卫星预训练和网络预训练的DINOv3编码器在误差范围内表现一致"
+    "h": "FLAIR-2",
+    "d": "DINOv3卫星和网络预训练编码器在8个数据集上mIoU差异小于3点，表明预训练数据对性能影响有限"
+   },
+   {
+    "h": "HLS Burn Scars",
+    "d": "L2偏移和粗糙化错误超出实际操作误差，显示这些错误是关键压力测试，模型表现依赖解码器结构"
+   },
+   {
+    "h": "真实标签对",
+    "d": "在四个真实标签对中，真实标签的mIoU高于对应模拟错误标签，说明真实标注质量优于模拟噪声"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Segmentation labels for Earth observation are rarely drawn for the image they are paired with. Building footprints come from vector maps offset from the raster, and land cover from products coarser than the imagery. Burned areas come from inventories with loose outlines, and rushed annotation misses small objects. Such errors are spatially structured. Imperfect labels are therefore the normal case for an agency that updates a land-cover map from an older product. The practitioner has to choose an encoder, decide whether to freeze it, and decide whether to relabel a subset."

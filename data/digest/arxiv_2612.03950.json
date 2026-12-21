@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像分类",
-  "core": "CELESTE模型自动发现并局部化图像中的概念，将其编码为视觉令牌，供分类器使用",
-  "gain": "在平衡准确率上提高了5.2点，mAP提高了9.7点",
-  "kind": "分析研究"
+  "task": "概念可视化解释",
+  "core": "CELESTE自动发现图像中的概念，将其命名为视觉区域，并以像素级定位的视觉令牌传递给分类器，使模型在预测中真正看到其概念的视觉证据",
+  "gain": "在MIT数据集上，CELESTE比概念瓶颈模型在平衡准确率上提升5.2点，说明其解释更贴近真实决策过程",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address this, we introduce CELESTE, a concept-based classifier in which each concept is discovered, named, localized at the pixel level, and passed to the classifier as a visual token, with no concept annotations, predefined vocabulary, or fine-tuning of foundation models."
@@ -91,43 +91,47 @@
  },
  "aid": "2612.03950",
  "story": {
-  "task": "图像分类",
-  "what": "CELESTE模型自动发现并局部化图像中的概念，将其编码为视觉令牌，供分类器使用",
-  "claim": "作者认为，概念应该直接与图像中的视觉内容相关联，而不是作为抽象的分数或标签",
-  "prior": "传统概念瓶颈模型（CBM）要求密集的概念注释，而生成式方法则通过自动生成概念词汇来去除这一需求",
-  "gap": "传统CBM需要密集的概念注释，而生成式方法则通过自动生成概念词汇来去除这一需求，但这些词汇通常定义在类别级别，不对应于具体图像的视觉内容",
-  "kind": "分析研究",
-  "hook": "让概念直接与图像中的视觉内容相关联",
+  "task": "概念可视化解释",
+  "what": "CELESTE自动发现图像中的概念，将其命名为视觉区域，并以像素级定位的视觉令牌传递给分类器，使模型在预测中真正看到其概念的视觉证据",
+  "claim": "作者认为，概念解释的真正价值在于模型能够看到其自身所依赖的视觉内容，而非仅依赖抽象分数或标签",
+  "prior": "传统概念瓶颈模型将概念简化为全图的标量分数或二值标签，分类器从未接触过概念的视觉表现；生成式方法虽自动构建词汇，但概念仍与图像区域脱节，缺乏视觉定位",
+  "gap": "前人方法中概念仅作为分数或标签输入，模型无法看到其对应的视觉证据，导致解释失去真实性和可验证性；CELESTE通过像素级定位和视觉令牌解决了这一问题",
+  "kind": "新方法",
+  "hook": "模型真正看见了自己看到的",
   "how": [
    {
-    "h": "概念发现",
-    "d": "使用视觉语言模型自动发现图像中的概念"
+    "h": "发现命名",
+    "d": "使用冻结的视觉语言模型对图像进行分析，自动识别并命名图像中的概念，每个概念对应一个文本标签"
    },
    {
-    "h": "概念命名",
-    "d": "通过文本提示的分割器将概念局部化并命名"
+    "h": "视觉定位",
+    "d": "通过可文本提示的分割器对每个命名概念进行像素级定位，生成二值掩码，明确其在图像中的空间区域"
    },
    {
-    "h": "概念编码",
-    "d": "将每个概念编码为视觉令牌，保留其局部上下文"
+    "h": "令牌编码",
+    "d": "将每个概念及其对应区域编码为一个保留局部上下文的spotlight token，该token仅基于图像内容生成，不依赖预定义词汇或标注"
+   },
+   {
+    "h": "分类决策",
+    "d": "轻量级Transformer分类器从这些spotlight token中进行预测，每个预测结果可追溯到具体命名的图像区域"
    }
   ],
   "proof": [
    {
     "h": "MIT",
-    "d": "在平衡准确率上提高了5.2点，mAP提高了9.7点"
+    "d": "在MIT数据集上，CELESTE比概念瓶颈模型在平衡准确率上提升5.2点，说明其解释更贴近真实决策过程"
    },
    {
     "h": "SUN397",
-    "d": "在平衡准确率上提高了13.4点，mAP提高了10.3点"
+    "d": "在SUN397上平衡准确率提升13.4点，表明其在复杂场景下更有效捕捉关键视觉线索"
    },
    {
-    "h": "Food-101",
-    "d": "在平衡准确率上提高了10.3点，mAP提高了3.3点"
+    "h": "PASCAL VOC",
+    "d": "在PASCAL VOC上mAP提升9.7点，且保留了黑盒CLIP模型99%的mAP，说明其性能与黑盒模型相当且解释更可验证"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Deep image classifiers achieve remarkable accuracy, but their decisions still remain opaque. Post-hoc saliency methods highlight where a model looks, but not what it sees. Concept-based models address this by expressing predictions in terms of human-interpretable concepts. Concept bottleneck models (CBMs) incorporate them directly into the prediction process by introducing an intermediate concept representation that the classifier uses to make predictions, thereby providing interpretability by design. However, traditional CBMs require dense concept annotations, which can be costly to obtain. More recent generative approaches remove this requirement by automatically generating concept vocabularies, typically using language models, and estimating their presence in images. However, these vocabularies are typically defined at the class level. As a result, the concepts may not correspond to the visual content of individual images and are not explicitly grounded in the regions they describe. More importantly, in both cases a concept enters the model as a score or a binary label: the model never sees the concept, and the explanation loses its visual meaning. Object-centric CBM approaches take a step towards visual grounding by detecting concepts as objects building the concept bottleneck from their visual representations. Yet, the concepts they can express are limited by the object detector’s label set. Moreover, the full image is typically provided alongside the object representations, allowing the classifier to rely on it, potentially bypassing the concept-based representation.",

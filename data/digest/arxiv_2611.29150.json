@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉证据验证",
-  "core": "CMPV任务，评估视觉证据是否支持声称的地理位置，恢复可能的来源，或在证据不足时选择不进行验证",
-  "gain": "在503,320个测试示例上，ZoomTrace达到AUPRC 0.969和AUROC 0.987",
-  "kind": "分析研究"
+  "task": "跨倍率溯源验证",
+  "core": "PyraFault提供306万坐标监督样本，覆盖五组TCGA数据中的上下文替换、源缺失和几何扰动；ZoomTrace通过物理尺度对齐、视觉检索、几何优化和竞争源可靠性估计，判断观察是否来自声称位置",
+  "gain": "在503,320个测试样本上，ZoomTrace达到0.969 AUPRC和0.987 AUROC",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce PyraFault, a benchmark of 3.06 million coordinate-supervised examples from 2,200 cases across five TCGA cohorts, covering within-context substitutions, absent-source faults, and geometric perturbations."
@@ -61,39 +61,47 @@
  },
  "aid": "2611.29150",
  "story": {
-  "task": "视觉证据验证",
-  "what": "CMPV任务，评估视觉证据是否支持声称的地理位置，恢复可能的来源，或在证据不足时选择不进行验证",
-  "claim": "作者认为视觉证据有时不能准确地指向其声称的位置",
-  "prior": "前人通常通过手动检查或基于规则的方法来验证视觉证据的来源",
-  "gap": "前人方法在跨放大倍率和相似组织结构的区域中容易出错，且在证据不足时无法选择不验证",
-  "kind": "分析研究",
-  "hook": "视觉代理路径中的验证减少了错误观察和无声失败",
+  "task": "跨倍率溯源验证",
+  "what": "PyraFault提供306万坐标监督样本，覆盖五组TCGA数据中的上下文替换、源缺失和几何扰动；ZoomTrace通过物理尺度对齐、视觉检索、几何优化和竞争源可靠性估计，判断观察是否来自声称位置",
+  "claim": "作者认为视觉匹配的可信度不应依赖于声称位置，而应基于观察在不同倍率下与潜在来源的匹配一致性",
+  "prior": "前人使用Efficient LoFTR进行基于声称位置的匹配，直接比较查询与上下文图像的对应关系",
+  "gap": "前人方法依赖声称位置进行匹配，容易因组织结构相似导致误匹配；未考虑跨倍率变化和外部来源，无法判断视觉证据的真实来源",
+  "kind": "新方法",
+  "hook": "不看声称位置，看匹配是否可信",
   "how": [
    {
-    "h": "源定位",
-    "d": "结合物理尺度对齐、视觉检索、几何细化和可靠性估计，使用空间分离的候选匹配"
+    "h": "物理对齐",
+    "d": "将查询和上下文图像在物理尺度下对齐，确保像素位置与微米单位对应，消除倍率差异带来的空间错位"
    },
    {
-    "h": "证据评估",
-    "d": "在503,320个测试示例上，ZoomTrace达到AUPRC 0.969和AUROC 0.987，而Efficient LoFTR为0.789和0.903"
+    "h": "视觉检索",
+    "d": "在上下文图像中检索与查询相似的候选区域，利用视觉特征匹配寻找可能的来源位置"
    },
    {
-    "h": "验证集成",
-    "d": "将ZoomTrace集成到视觉代理路径中，减少暴露于错误观察和无声失败"
+    "h": "几何优化",
+    "d": "通过几何约束优化候选位置，使匹配结果更符合实际空间关系，提升定位精度"
+   },
+   {
+    "h": "可靠性估计",
+    "d": "使用空间上互不重叠的竞争匹配生成多个候选源，评估每个源的可信度，避免单一匹配偏差"
    }
   ],
   "proof": [
    {
     "h": "PyraFault",
-    "d": "在503,320个测试示例上，ZoomTrace达到AUPRC 0.969和AUROC 0.987，而Efficient LoFTR为0.789和0.903"
+    "d": "在503,320个测试样本上，ZoomTrace达到0.969 AUPRC和0.987 AUROC，优于Efficient LoFTR的0.789和0.903"
    },
    {
-    "h": "视觉代理路径",
-    "d": "验证减少了暴露和无声失败，而下游准确性改进取决于代理和验证阈值"
+    "h": "CAMELYON16",
+    "d": "七种VLM在测试中表现不佳，显示视觉语言模型在无声明定位中存在显著局限，验证了方法对模型能力的敏感性"
+   },
+   {
+    "h": "跨数据集检索",
+    "d": "在不同数据集间检索失败，表明跨数据源匹配存在困难，说明方法在泛化性上存在限制"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual agents explore whole-slide images by requesting magnified views. Each observation carries a claimed location that connects local evidence to its reference context. An agent may correctly interpret a magnified observation yet attribute it to the wrong location, turning valid visual content into misleading spatial evidence. This raises a question: when does a visual match provide sufficient evidence of a claimed spatial origin? Figure 1 shows a plausible observation from another location with similar tissue structures. Such mismatches may arise from pyramid-coordinate conversion errors or incorrect content–metadata associations.",

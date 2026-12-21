@@ -3,64 +3,122 @@
  "t": "STAGE-WAM: Hierarchical Generative Replay for Continual Robot Learning with World Action Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "连续机器人学习",
-  "core": "STAGE-WAM 方法利用任务指令和阶段描述合成多视角图像与机器人本体状态锚点，通过冻结模型生成短周期轨迹实现分阶段回放，仅保留任务指令与阶段描述，避免完整轨迹生成",
-  "gain": "成功率达到70.4%，相比原有方法提升61.5个百分点，表明遗忘显著缓解",
+  "core": "STAGE-WAM 利用任务指令和阶段描述合成多视角图像与机器人本体状态锚点，通过冻结模型生成短轨迹实现任意阶段的回放，仅保留任务指令和阶段描述作为记忆",
+  "gain": "",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce STAGE-WAM, a hierarchical generative replay method that exploits the local structure of policy and world-model training."
  },
- "abs_zh": "视觉-语言-动作模型能够执行多样化的操作任务，但在学习新行为时往往容易遗忘之前学到的技能。世界-动作模型可以通过生成观测和动作来复盘这些技能，但预测误差会在完整的回合推理中累积，导致复盘效果下降并引入任务学习中的错误。我们提出 STAGE-WAM，一种层次化的生成复盘方法，该方法利用策略和世界模型训练中的局部结构。给定一个任务指令和一个阶段描述，模型合成一个锚点，包含多视角图像和机器人本体状态。一个冻结的模型副本从这些锚点出发生成短回合推理，使得复盘可以在任意任务阶段启动，而无需先生成前序轨迹。仅保留早期任务中的任务指令和阶段描述。更新后的模型在这些复盘数据和新演示数据上进行训练，并优先关注其动作预测与冻结模型动作预测差异最大的阶段。在所有四个 LIBERO 数据集上，STAGE-WWAM 在相同训练预算下相比完整回合复盘显著减少了遗忘现象，同时在新任务上的成功率相当。我们的实验表明，对于之前学习过的任务，成功率达到显著提升：在 LIBERO-Long 上从 8.9% 提升至 70.4%，在 LIBERO-Object 上从 71.8% 提升至 93.6%。使用 Franka 机器人臂的实验验证了这些结果在真实世界任务中的可迁移性。代码和模型可在 https://youssef-ghallab.github.io/STAGE-WAM 获取。",
+ "abs_zh": "视觉-语言-动作模型能够执行多样化的操作任务，但在学习新行为时往往容易遗忘之前学到的技能。世界-动作模型可以通过生成观测和动作来复盘这些技能，但预测误差在完整回合的rollout过程中不断累积，导致复盘效果下降并引入任务学习中的错误。我们提出STAGE-WAM，一种层次化的生成复盘方法，该方法利用策略和世界模型训练中的局部结构。给定一个任务指令和一个阶段描述，模型合成一个锚点，包含多视角图像和机器人本体状态。一个冻结的模型从这些锚点出发生成短回合rollout，使得复盘可以在任意任务阶段启动，而无需首先生成前序轨迹。仅保留早期任务中的任务指令和阶段描述。更新后的模型在这些rollout以及新演示数据上进行训练，并优先关注其动作预测与冻结模型动作预测差异最大的阶段。在所有四个LIBERO套件中，STAGE-WAM在相同训练预算下相比完整回合复盘显著减少了遗忘现象，同时在新任务上的成功率相当。我们的实验表明，对于之前学习过的任务，成功率达到显著提升：在LIBERO-Long上从8.9%提升至70.4%，在LIBERO-Object上从71.8%提升至93.6%。使用Franka机器人臂的实验验证了这些结果在真实世界任务中的可迁移性。代码和模型可在 https://youssef-ghallab.github.io/STAGE-WAM/ 获取。22footnotetext: 等贡献。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "A world-action model deployed across a sequence of tasks must retain knowledge of previous tasks while learning new ones, with only the model itself and the task text as memory for each previous task. To achieve this, our method builds on the observation that the policy and world-model objectives decompose into local windows, each comprising an observation, an action chunk, and the subsequent observation; replay therefore requires reliable windows at every stage of every previous task rather than complete episodes. Stage-conditioned replay comprises two components.",
+    "zh": "一个跨任务序列部署的世界-动作模型必须在学习新任务的同时保留对先前任务的记忆，而每个先前任务的记忆仅由模型本身和任务文本构成。为实现这一目标，我们的方法基于一个观察：策略和世界模型的目标可以分解为局部窗口，每个窗口包含一个观测、一个动作片段以及后续观测；因此，回放需要在每个先前任务的每个阶段都具备可靠的窗口，而无需完整的任务阶段。阶段条件回放包含两个组成部分。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "预备知识"
+   },
+   {
+    "en": "Hierarchical Replay Generation",
+    "zh": "层次化重放生成"
+   },
+   {
+    "en": "Anchor Generation",
+    "zh": "锚点生成"
+   },
+   {
+    "en": "Anchor-Conditioned Teacher Rollouts",
+    "zh": "基于锚点的教师rollout"
+   },
+   {
+    "en": "Continual Learning Objective",
+    "zh": "持续学习目标"
+   },
+   {
+    "en": "Disagreement-Guided Resampling",
+    "zh": "基于分歧引导的重采样"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented STAGE-WAM, a hierarchical generative replay framework for continual robot learning that requires no data from previous tasks. Its anchor role synthesizes observations at specified task stages from text, and short rollouts from each anchor let replay begin at any stage while limiting error accumulation; disagreement-guided resampling further concentrates replay on the most drifted task–stage pairs.",
+   "zh": "我们提出 STAGE-WAM，一种用于持续机器人学习的分层生成回放框架，该框架无需先前任务的数据。其锚点角色从文本中合成指定任务阶段的观测值，而每个锚点的短rollout使得回放可在任意阶段启动，同时限制误差累积；基于分歧引导的重采样进一步将回放集中于最偏离的任务-阶段配对。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "连续机器人学习",
-  "what": "STAGE-WAM 方法利用任务指令和阶段描述合成多视角图像与机器人本体状态锚点，通过冻结模型生成短周期轨迹实现分阶段回放，仅保留任务指令与阶段描述，避免完整轨迹生成",
-  "claim": "作者认为连续学习中遗忘的根本原因在于全周期回放导致预测误差累积，而局部结构的分阶段回放能有效抑制误差传播",
-  "prior": "前人采用全周期回放生成完整轨迹进行再训练，如WAM通过完整episode生成观测与动作序列进行记忆",
-  "gap": "全周期回放中预测误差在完整轨迹中累积，导致回放质量下降和任务学习错误，STAGE-WAM通过分阶段短轨迹生成避免了误差累积",
+  "what": "STAGE-WAM 利用任务指令和阶段描述合成多视角图像与机器人本体状态锚点，通过冻结模型生成短轨迹实现任意阶段的回放，仅保留任务指令和阶段描述作为记忆",
+  "claim": "作者认为连续学习中真正的瓶颈是完整轨迹回放导致的预测误差累积，而非数据存储或模型容量限制",
+  "prior": "前人使用世界-动作模型（WAM）如Cosmos Policy进行生成式回放，依赖完整episode回放生成观测与动作对，容易积累预测误差",
+  "gap": "完整轨迹回放导致误差累积，破坏回放可靠性；前人方法无法在任意任务阶段启动回放，且缺乏对遗忘严重阶段的聚焦",
   "kind": "新方法",
-  "hook": "分阶段回放，不重演历史轨迹",
+  "hook": "回放从任意阶段开始，不累积误差",
   "how": [
    {
-    "h": "合成锚点",
-    "d": "根据任务指令和阶段描述，生成包含多视角图像与机器人本体状态的锚点，作为回放的起始点"
+    "h": "锚点合成",
+    "d": "根据任务指令和阶段描述，合成包含多视角图像与机器人本体状态的锚点，作为特定任务阶段的观测起点"
    },
    {
-    "h": "冻结回放",
-    "d": "使用冻结的模型从锚点出发生成短周期轨迹，实现无需重建前序轨迹即可启动回放"
+    "h": "短轨迹生成",
+    "d": "使用冻结的模型从锚点出发生成短时长的观测-动作序列，实现从任意阶段开始回放，避免完整轨迹的误差累积"
    },
    {
-    "h": "差异优先训练",
-    "d": "更新模型在训练中优先关注其动作预测与冻结模型预测差异最大的阶段，强化关键阶段学习"
+    "h": "分歧引导采样",
+    "d": "优先选择当前模型与冻结模型在动作预测上差异最大的任务-阶段对，集中回放于最易遗忘的区域"
    }
   ],
   "proof": [
    {
-    "h": "LIBERO-Long",
-    "d": "成功率达到70.4%，相比原有方法提升61.5个百分点，表明遗忘显著缓解"
+    "h": "LIBERO-Goal",
+    "d": "各组件均显著降低遗忘率，且对新任务的首次完成率（FWT）影响极小，说明结构设计有效且稳定"
    },
    {
-    "h": "LIBERO-Object",
-    "d": "成功率达到93.6%，相比原有方法提升21.8个百分点，验证了任务迁移能力"
-   },
-   {
-    "h": "Franka机器人实验",
-    "d": "在真实机器人上验证了方法在实际任务中的可迁移性和稳定性"
+    "h": "LIBERO-Goal",
+    "d": "分歧引导采样在少数任务上大幅降低遗忘，其余任务变化微小，表明其聚焦于真正存在遗忘的阶段"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Language-conditioned robotic policies map sensory observations and task instructions to motor actions. Such policies, learned from demonstrations, have shown success across diverse manipulation tasks. Deployed robots, however, must also acquire new tasks sequentially without losing previous skills. Fine-tuning on new demonstrations can cause catastrophic forgetting, degrading performance on previously learned tasks. Replaying previous demonstrations offers a direct remedy, but in practice, retaining them may be constrained by privacy, storage, or licensing requirements.",
+   "In this work, we study continual learning without retaining real observations or demonstrations from previous tasks. Two common approaches to learning without previous data are regularization and generative replay. Regularization protects parameters important to previous tasks, but trades adaptability to new tasks against retention of previous skills. Generative replay instead synthesizes previous training samples. For robot policies, this requires generating observations paired with appropriate actions while preserving the generator itself across task updates. World-Action Models (WAMs) provide a shared architecture for policy learning and replay generation. Cosmos Policy, for example, jointly models actions and future observations using a pretrained video diffusion model. Depending on its conditioning, the same network predicts either an action chunk—a short sequence of future actions—from the current observation and instruction, or future observations conditioned on actions. This enables self-generated replay without a separate generative network, while still maintaining the model’s generative capabilities.",
+   "Disagreement-guided resampling."
+  ],
+  "exp": [
+   "Component Ablation: On LIBERO-Goal (Table 2), each component reduces forgetting while leaving FWT essentially unchanged.",
+   "Disagreement-Guided Resampling: On LIBERO-Goal, resampling substantially reduces forgetting on a few tasks while leaving the remaining tasks nearly unchanged (Figure 6), indicating that it concentrates replay where forgetting occurs."
+  ]
+ },
+ "aid": "2612.29539",
+ "fig": {
+  "num": 4,
+  "cap": "Figure A: LIBERO Benchmark Overview. Image Source: Liu et al. [13]",
+  "imgs": [
+   "https://arxiv.org/html/2612.29539v1/figures/libero_overview.png"
+  ],
+  "cap_zh": "图A：LIBERO基准测试概述。图片来源：Liu等。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Hierarchical generative replay prevents error accumulation on long-horizon tasks. Top: Recurrent generative replay (REGEN [7]) recursively feeds each predicted frame back into the world action model, causing errors to compound and the replayed scene to degrade over time. Bottom: The proposed hierarchical generative replay decomposes the task into stages, generates an anchor frame for each stage, and performs short local rollouts initialized from these anchors. As each rollout is short and starts from a fresh anchor, errors remain bounded and the replayed demonstrations retain high fidelity.",
+  "imgs": [
+   "https://arxiv.org/html/2612.29539v1/teaser_diagram_v6.png"
+  ],
+  "cap_zh": "层次化生成回放防止在长时域任务中出现误差累积。上图：递归生成回放（REGEN）将每个预测帧递归地反馈到世界动作模型中，导致误差不断累积，回放场景随时间退化。下图：所提出的层次化生成回放将任务分解为多个阶段，为每个阶段生成一个锚帧，并从这些锚帧初始化进行短时局部rollout。由于每个rollout都很短且从新的锚帧开始，误差被限制在范围内，回放的演示保持高保真度。"
+ }
 }

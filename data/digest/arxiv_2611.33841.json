@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "空间理解",
-  "core": "新的方法，让大型语言模型能够理解空间结构，而不是仅依赖于文字",
-  "gain": "在二维测试中，模型能够从描述中生成和变换多对象场景，将形状转移到未见过的名词，并依赖于工作区来回答空间问题",
-  "kind": "分析研究"
+  "core": "在单个Transformer序列中融合词元与连续物体token，将物体的位姿和有符号距离形状嵌入作为可交互的几何状态，使语言与空间结构共同演进",
+  "gain": "在训练词上达到0.91 IoU（98%基本形状准确率），表明模型能准确重建输入描述中的物体形状",
+  "kind": "新方法"
  },
  "about": {
   "en": "This paper proposes a new paradigm and method for giving large language models spatial understanding."
@@ -55,38 +55,42 @@
  "aid": "2611.33841",
  "story": {
   "task": "空间理解",
-  "what": "新的方法，让大型语言模型能够理解空间结构，而不是仅依赖于文字",
-  "claim": "作者认为，大型语言模型需要一种新的方法来理解空间结构，而不是仅仅依赖于文字",
-  "prior": "前人通常将空间理解等同于图像或视频帧，而忽视了空间结构的本质",
-  "gap": "前人的方法无法直接处理空间中的位置、方向和尺度，无法理解物体如何在连续空间中移动和相互作用",
-  "kind": "分析研究",
-  "hook": "大型语言模型需要一种新的方法来理解空间结构",
+  "what": "在单个Transformer序列中融合词元与连续物体token，将物体的位姿和有符号距离形状嵌入作为可交互的几何状态，使语言与空间结构共同演进",
+  "claim": "作者认为真正的空间认知不依赖图像，而源于对物体在连续空间中位置、姿态和相互关系的直接直觉",
+  "prior": "现有多模态方法将空间接地等同于图像或视频帧，依赖视觉输入进行空间推理",
+  "gap": "前人方法仅通过图像或文本描述间接建模空间，缺乏对连续空间结构的直接表示，导致模型无法真正理解物体间的几何关系",
+  "kind": "新方法",
+  "hook": "空间认知无需图像",
   "how": [
    {
-    "h": "引入对象空间",
-    "d": "将连续对象标记（结合姿态和形状嵌入）与单词标记放在同一个不间断的变换序列中"
+    "h": "融合token",
+    "d": "将词元与包含位姿和有符号距离形状的连续物体token并列放入同一Transformer序列，使语言和几何状态在注意力机制中相互作用"
    },
    {
-    "h": "切换输出",
-    "d": "通过控制标记自动切换输出为自然语言单词或连续对象状态更新"
+    "h": "控制切换",
+    "d": "使用控制token在自然语言输出和持续更新的物体工作空间之间自动切换，确保生成过程中的空间状态可被直接访问"
    },
    {
-    "h": "遮挡提示",
-    "d": "通过注意力掩码在生成答案时遮挡之前的文本，迫使答案直接从稳定的空间工作区中读取"
+    "h": "掩码约束",
+    "d": "在生成答案时对早期文本部分施加注意力掩码，强制模型从已建立的几何工作空间中直接读取答案，而非依赖先前描述"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3-1.7B",
-    "d": "在二维测试中，模型能够从描述中生成和变换多对象场景，将形状转移到未见过的名词，并依赖于工作区来回答空间问题，准确率为0.91 IoU（98%基本形状准确率）"
+    "h": "trained nouns",
+    "d": "在训练词上达到0.91 IoU（98%基本形状准确率），表明模型能准确重建输入描述中的物体形状"
    },
    {
-    "h": "Qwen3-1.7B",
-    "d": "零化或随机化<LOOK>对象标记会降低总体准确率，每类准确率下降，例如形状ID从100%降至0%，位置从98%降至54--57%，形状从55%降至26--30%"
+    "h": "held-out nouns",
+    "d": "在32个未见过的词上达到0.79 IoU（74%准确率），证明模型具备良好泛化能力"
+   },
+   {
+    "h": "zeroed <LOOK>",
+    "d": "当<LOOK>物体token被置零或随机化时，形状ID从100%降至0%，位置从98%降至54–57%，说明模型严重依赖工作空间中的几何状态"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Scaling text transformers has validated a surprising bet about language: training a large language model (LLM) on trillions of tokens of prose, mathematics, and code recovers far more of the causal structure of the world than early critics expected. Yet in On the Fourfold Root of the Principle of Sufficient Reason, Arthur Schopenhauer drew a sharp distinction between two very different foundations of thought. Conceptual reason, the root of knowing, operates over words, which remain “representations of representations”: discrete, compressed pointers to things rather than the things themselves. Underneath language sits a separate foundation, the principle of sufficient reason of being: the direct intuition of how objects occupy, relate to, and constrain one another in continuous space and time. Standard language models possess only the first root. Because a text transformer processes everything as a one-dimensional chain of discrete symbols, it holds no internal mechanism for continuous form, orientation, or clearance. Even when strong verbal fluency or external software harnesses compensate for this absence in practice, the model itself never directly represents the space its words describe.",

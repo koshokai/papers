@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像解释",
-  "core": "Paintscope是一个训练自由的框架，用于揭示视觉语言模型在前l层提取的内容",
-  "gain": "在第17层达到场景词，第19层达到对象，第23层达到颜色，第30层达到文本，单个1/16区域恢复52%的物体词得分增益",
+  "task": "视觉语言模型内部表示可视化",
+  "core": "Paintscope 通过限制前 l 层注意力访问源 token，利用图像生成器在不训练辅助解码器的情况下，将最终层状态转化为图像和文本描述，揭示模型在中间层提取的视觉内容",
+  "gain": "在第17层首次出现场景词，第19层出现物体词，第23层出现颜色词，第30层出现文字词，数字词仍接近随机",
   "kind": "分析研究"
  },
  "about": {
@@ -62,39 +62,43 @@
  ],
  "aid": "2612.01558",
  "story": {
-  "task": "图像解释",
-  "what": "Paintscope是一个训练自由的框架，用于揭示视觉语言模型在前l层提取的内容",
-  "claim": "作者认为，理解模型内部表示如何从盲目的先验转变为与图像相关的场景是解释多模态推理的关键",
-  "prior": "前人通常通过预选标签或文本投影来解释视觉语言模型，忽略了子语言的视觉表示",
-  "gap": "前人的做法无法直接渲染隐藏状态中的视觉内容，Paintscope通过图像生成器揭示了模型提取的内容",
+  "task": "视觉语言模型内部表示可视化",
+  "what": "Paintscope 通过限制前 l 层注意力访问源 token，利用图像生成器在不训练辅助解码器的情况下，将最终层状态转化为图像和文本描述，揭示模型在中间层提取的视觉内容",
+  "claim": "作者认为真正的视觉内容并非由语言标签预选决定，而是通过模型内部表示在深度演化中逐步从盲先验中浮现并被显式表达出来",
+  "prior": "前人使用注意力图、属性投影或文本读出方法（如Patchscopes、SelfIE）来解读模型，这些方法仅能反映预选概念，无法还原真实视觉内容；Diffusion Lens 直接将中间层输入生成器，但会破坏模型训练分布并混淆生成先验",
+  "gap": "前人方法无法直接可视化模型提取的视觉内容，且容易受语言头过滤或生成器先验干扰，导致真实视觉信息被遗漏或扭曲；Paintscope 通过在最终层表示上操作并对比生成先验，实现了对真实视觉内容的无训练可视化",
   "kind": "分析研究",
-  "hook": "图像生成器揭示了模型提取的内容，而不仅仅是文本描述",
+  "hook": "中间层浮现真实视觉，非语言标签决定",
   "how": [
    {
     "h": "限制注意力",
-    "d": "控制非阻塞令牌在选定的源令牌上进行注意，生成器在最终层状态下进行解码"
+    "d": "在前 l 层中禁止源 token 的注意力访问，其余层正常运行，使模型在深度 l 处的隐藏状态保留原始输入信息的演化路径"
    },
    {
-    "h": "解码语言头",
-    "d": "通过图像生成器和语言模型头解码最终层状态"
+    "h": "双路径解码",
+    "d": "将最终层状态分别输入图像生成器和语言模型头，图像生成器输出画面，语言模型头输出描述，二者共同反映模型提取的视觉内容"
    },
    {
-    "h": "使用图像生成器",
-    "d": "使用图像生成器将提取的内容可视化"
+    "h": "零层先验校准",
+    "d": "在 l=0 时，图像生成器输出默认先验，用于校准真实视觉内容与生成器固有偏好的差异，从而识别真正由输入驱动的视觉信息"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-8B",
-    "d": "在第17层达到场景词，第19层达到对象，第23层达到颜色，第30层达到文本，单个1/16区域恢复52%的物体词得分增益，两个区域恢复75%，四个区域恢复95%"
+    "d": "在第17层首次出现场景词，第19层出现物体词，第23层出现颜色词，第30层出现文字词，数字词仍接近随机，说明视觉信息按粗到细的层级逐步显现"
    },
    {
-    "h": "插入AUC",
-    "d": "插入AUC为0.97，优于注意力权重排名（0.85，胜出78%的物体）和随机选择（0.69）"
+    "h": "区域局部化",
+    "d": "单区域恢复52%物体词得分，两区域恢复75%，四区域恢复95%，显著优于随机区域的18%、33%、53%，说明特定区域对描述有强因果作用"
+   },
+   {
+    "h": "因果排序",
+    "d": "插入 AUC 达到0.97，优于注意力权重排序（0.85）和随机选择（0.69），表明区域与描述的因果关系可被有效建模"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "To answer questions about an image, a vision-language model (VLM) transfers visual evidence into its text representations across successive transformer blocks. The intermediate layers carrying this transfer govern when visual concepts become accessible to downstream decoding heads, as well as where object hallucinations and premature safety refusals take hold. Understanding how an internal representation evolves from a blind prior into an image-grounded scene is thus fundamental to interpreting multimodal reasoning. However, because these representations are high-dimensional and sub-verbal, tracing their evolution requires an open-ended readout capable of visualising what the model has actually absorbed.",

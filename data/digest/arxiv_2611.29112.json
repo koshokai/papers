@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "多视图空间推理",
-  "core": "新的多视图空间推理基准，用于评估N个观察不同视角的代理如何通过有限的自然语言消息协作解决空间查询",
-  "gain": "Qwen3-VL-8B在单个大损失为-10.0时表现最差，LLaVA-OneVision-7B在+1.5时表现最好",
-  "kind": "分析研究"
+  "task": "多视角空间推理",
+  "core": "COSMIC基准构建了N个视角智能体通过受限自然语言消息协作，引导无图像输入的监听者完成空间查询决策",
+  "gain": "Qwen3-VL-8B在该集上损失-10.0，LLaVA-OneVision-7B得+1.5",
+  "kind": "基准评测"
  },
  "about": {
   "en": "Moreover, we show that reinforcement learning with credit assignment substantially bolsters the decentralized model, effectively closing the gap with the centralized baseline."
@@ -62,39 +62,43 @@
  ],
  "aid": "2611.29112",
  "story": {
-  "task": "多视图空间推理",
-  "what": "新的多视图空间推理基准，用于评估N个观察不同视角的代理如何通过有限的自然语言消息协作解决空间查询",
-  "claim": "作者认为自然语言在有限预算下可以有效支持多代理空间推理",
-  "prior": "现有工作仅限于简化的情景，即两个代理之间的对话",
-  "gap": "现有工作假设所有代理共享所有视角，而实际部署中代理可能仅能共享部分视角",
-  "kind": "分析研究",
-  "hook": "自然语言在有限预算下可以有效支持多代理空间推理",
+  "task": "多视角空间推理",
+  "what": "COSMIC基准构建了N个视角智能体通过受限自然语言消息协作，引导无图像输入的监听者完成空间查询决策",
+  "claim": "作者认为真实分布式系统中空间推理的瓶颈并非信息缺失，而是语言通信的预算约束与协同效率",
+  "prior": "前人仅在两代理论场景中研究语言介导的空间整合，如COSMIC仅支持两视角对话，缺乏对多视角和预算限制的系统性探索",
+  "gap": "现有工作将空间推理建模为集中式视觉共享，忽视了实际部署中带宽与隐私限制下的分布式语言通信，导致对真实场景能力评估严重不足",
+  "kind": "基准评测",
+  "hook": "语言通信比视觉共享更高效",
   "how": [
    {
-    "h": "初始化",
-    "d": "定义场景、问题和选项，创建N个代理和一个监听者"
+    "h": "构建多视角场景",
+    "d": "场景包含N个不同视角的视觉输入V，一个空间问题q和m个选项O，N个说话者各持一个视角，监听者仅接收问题和对话历史"
    },
    {
-    "h": "消息生成",
-    "d": "每个代理接收问题、视角和隐藏的其他视角，生成最多B个单词的消息"
+    "h": "限制语言预算",
+    "d": "每个说话者仅能发送最多B个词的消息，且无法访问其他视角的图像或输出，仅能基于局部信息和全局问题生成语言描述"
    },
    {
-    "h": "消息接收",
-    "d": "监听者接收问题、选项和消息转录，输出对选项的决策"
+    "h": "监听者决策",
+    "d": "监听者不接收任何图像，仅根据问题q、选项O和所有说话者的语言消息u_1:N进行推理并选择正确答案"
    }
   ],
   "proof": [
    {
     "h": "Qwen-certified",
-    "d": "Qwen3-VL-8B在单个大损失为-10.0时表现最差，LLaVA-OneVision-7B在+1.5时表现最好，其去中心化系统优于所有视图的相同权重"
+    "d": "Qwen3-VL-8B在该集上损失-10.0，LLaVA-OneVision-7B得+1.5，表明语言系统在预算下仍可接近性能，但整体表现远低于集中式视觉模型"
    },
    {
-    "h": "Qwen-certified",
-    "d": "在所有27个实验中，17个代理的听众表现优于未训练的基准，10个代理的听众表现低于未训练的基准，最佳设计在B+C下得分为31.2，比中央基准38.7低约五分之一"
+    "h": "B+C",
+    "d": "最优语言设计在B+C设置下仅达31.2，而集中式模型达到38.7，说明语言通信仍存在显著性能差距，约有20%的性能未被释放"
+   },
+   {
+    "h": "多轮协议",
+    "d": "多轮依赖协议在训练中难以扩展，因计算预算有限，表明当前语言通信机制缺乏可扩展性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Spatial intelligence is fundamental to physical collaboration, enabling agents to synthesize disparate local observations into a cohesive shared mental model through natural language. However, existing multimodal spatial reasoning benchmarks overwhelmingly adopt a centralized paradigm, assuming an omniscient model with unconstrained visibility over all environment viewpoints. This assumption severely diverges from certain real-world distributed deployments such as multi-robot coordination, collaborative AR/VR, and interactive multi-agent systems. For instance, in V2V cooperative perception, single-agent 3D object detection suffers from occlusions and limited sensing ranges and streaming raw high-bandwidth visual observations across all nodes might be fundamentally unfeasible. Furthermore, in privacy-sensitive environments like home-assisted care, transferring raw camera feeds across personal domains is often restricted, whereas abstracted natural language exchange is permitted. Language thus serves as an essential scaffold in bandwidth and privacy-constrained settings, allowing agents to ground shared landmarks, infer relative orientations, and resolve spatial ambiguities across unobserved regions. As MLLMs evolve into active partners, there is an urgent need to systematically benchmark decentralized multi-view spatial reasoning across complex environments.",

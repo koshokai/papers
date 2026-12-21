@@ -3,68 +3,101 @@
  "t": "Vision-Language Reward Models Confuse Near-Misses with Successes in Robot Manipulation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "机器人操作中的奖励建模",
-  "core": "该工作构建了近失成功与严重失败的对比数据，测试了视觉语言模型在区分成功与近失成功中的表现，发现其在近失成功判断上显著弱于对严重失败的判断",
-  "gain": "评委在LIBERO-1中对近失成功的识别准确率低于对严重失败的识别，平均误判率在30%至61%之间",
+  "core": "接近成功与严重失败的场景，测试视觉语言模型在区分成功与微小失败中的表现，发现其对近失败的判别能力显著弱于对明显失败的判别",
+  "gain": "当评委从三个 rollout 中选择最佳时，近失败平均削弱其优势30-61%，说明其对微小偏差的敏感性不足",
   "kind": "分析研究"
  },
  "about": {
-  "en": "Vision-language models (VLMs) are increasingly used as reward models for robot manipulation, where they filter and rerank a policy's rollouts."
+  "en": "Vision–language models (VLMs) are increasingly used as reward models for robot manipulation, where they filter and rerank a policy’s rollouts."
  },
- "abs_zh": "视觉-语言模型（VLMs）正被越来越多地用作机器人操作策略的奖励模型，用于筛选和重排序策略的rollout。它们通常通过区分成功与失败的rollout来评估性能。这些评估中的大多数失败都是明显的，例如物体掉落，然而当前奖励模型常被应用于已经具备一定能力的策略，其中几乎每个rollout都接近成功。为了衡量这种设置，我们为模拟中的每个任务确定物体可移动的最大距离，当任务不再被视为完成时，我们创建刚好超过该距离的失败（近似失败）和远超该距离的失败（严重失败）。我们在四个LIBERO套件上测试了十三名评判者。每个功能性的评判者在区分成功与近似失败时的表现均劣于区分成功与严重失败。这一现象同样适用于机器人策略（OpenVLA）自身产生的失败，不仅限于我们人为创建的失败。在盲测中，当人们看到评判者自己的帧时，会发现他们在两个套件中漏掉了近似失败。在第三个套件中，近似失败接近图像显示的极限。当评判者在三个rollout中选择最佳时，近似失败平均会抹除其相对于随机选择的30%至61%的优势，具体取决于套件。我们还创建了物体被移动但任务仍成功的rollout，这些rollout的得分低于未受干扰的成功案例，因此得分随位移增加而下降。在所有测试的评判者中，近似失败的准确率在不同任务间的变化远大于在不同评判者间的差异，因此基准测试的得分高度依赖于所包含的任务。在近似失败上进行微调有助于提升其在训练套件中新任务上的表现，但无法可靠地迁移到未见过的套件。我们建议奖励模型基准测试应单独报告近似失败的准确率，并展示其随任务难度的变化情况。",
+ "abs_zh": "视觉-语言模型（VLMs）正被越来越多地用作机器人操作中奖励模型，用于筛选和重排序策略的rollout。它们通常通过区分成功rollout与失败rollout来评估性能。这些评估中的大多数失败都是显而易见的，例如物体掉落，然而当前奖励模型常被应用于已经具备一定能力的策略，其中几乎每个rollout都接近成功。为了衡量这种场景，我们为模拟中的每个任务确定物体可移动的最大距离，当超过该距离后任务不再被视为完成，我们据此创建刚好超过该极限的失败（近似失败）和远超该极限的失败（严重失败）。我们在四个LIBERO套件上测试了十三名评判者。每个功能正常的评判者在区分成功rollout与近似失败时的表现均劣于区分成功与严重失败。这一现象同样适用于机器人策略（OpenVLA）自身产生的失败，不仅限于我们人为创建的失败。在盲测中，当人们看到评判者自己的帧时，会发现他们在两个套件中漏掉了近似失败。在第三个套件中，近似失败接近图像显示的极限。当评判者在三个rollout中选择最佳时，近似失败平均会抹除其相对于随机选择的30–66%优势，具体取决于套件。我们还创建了物体被移动但任务仍成功的rollout，这些rollout的得分低于未受干扰的成功案例，因此得分随位移增加而下降。在所有测试的评判者中，近似失败的识别准确率在不同任务间的变化远大于在不同评判者间的差异，因此基准测试的得分高度依赖于所包含的任务。在近似失败上进行微调有助于提升其在训练套件中新任务上的表现，但无法可靠地迁移到未见过的套件。我们建议奖励模型基准测试应单独报告近似失败的准确率，并展示其随任务难度的变化情况。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Boundary Bisection",
+  "paras": [
+   {
+    "en": "Finding each instance’s boundary.",
+    "zh": "寻找每个实例的边界。"
+   },
+   {
+    "en": "We work in LIBERO (Liu et al., 2023). Each demonstration stores the full MuJoCo simulator state. A task’s goal is a logical formula that LIBERO’s success check tests on the simulator state. For example, holds when the bowl touches the plate, sits above it, and has its center within 3 cm of the plate’s center. To move the object, we push the robot’s arm by adding a fixed offset along +x to its normalized position commands, ramped linearly from zero at mid-episode to full size at the end, so the object is placed slightly off target. Let s_i(delta) be 1 if demonstration i still succeeds when replayed with a push of size delta, and 0 if it fails. The boundary of demonstration i is the smallest push that makes it fail,",
+    "zh": "我们工作在 LIBERO (Liu et al., 2023) 中。每个演示存储了完整的 MuJoCo 模拟器状态。一个任务的目标是一个逻辑公式，LIBERO 的成功检查会在模拟器状态上对该公式进行验证。例如，当碗接触盘、位于盘上方，并且其中心距离盘中心不超过 3 cm 时，该条件成立。为了移动物体，我们通过在机器人手臂的归一化位置命令上添加一个固定偏移量，沿 +x 方向进行推移，该偏移量从 episode 中间阶段的零值线性增加到末尾阶段的完整大小，从而使物体被放置在略微偏离目标的位置。设 s_i(delta) 为 1，如果在回放演示 i 时施加大小为 delta 的推力后仍成功，否则为 0。演示 i 的边界是使其失败的最小推力大小。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Reward models for robot manipulation are usually tested on failures that are easy to spot, but a competent policy mostly only fails by small margins. We construct these failures directly for each task by finding how far the object can be moved before the task stops counting as complete. The failures are placed just past that boundary and far beyond it. Every functional judge we test finds the near-misses harder, and on two of three suites people see near-misses that the judges miss.",
+   "zh": "用于机器人操作的奖励模型通常在容易察觉的失败情况上进行测试，但一个表现良好的策略大多只是以微小差距失败。我们通过确定物体在任务不再被视为完成前可移动的最大距离，直接为每个任务构造这些失败情况。失败样本被放置在该边界附近以及远超该边界的位置。我们测试的每一个功能评判者都发现接近失败的情况更难识别，且在三个任务套件中的两个套件里，人们能够发现评判者遗漏的接近失败情况。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Most open-weight judges are Qwen-related, because only one of four non-Qwen open-weight families, Pixtral-12B, passes the screen, and only on some suites. GPT-5.5, Claude Opus 5.5 and Gemini 4 Argon are functional in all 18 judge–prompt–suite cells and show the gap in each. Among these three models the task explains 72% of the variance in near-miss AUROC and the judge 5%, so the weakness is not specific to Qwen or to open weights. The penalty on pushed successes is different.",
+   "zh": "大多数开源模型属于Qwen相关系列，因为四个非Qwen的开源模型家族中，仅有Pixtral-12B通过筛选，且仅在部分测试套件中通过。GPT-5.5、Claude Opus 5.5 和 Gemini 4 Argon 在所有18个裁判-提示-测试套件单元中均具备功能，并在每个单元中表现出差距。在这三个模型中，任务解释了近似成功AUROC方差的72%，裁判解释了5%，因此其不足并非特定于Qwen或开源模型。对被推高的成功结果施加的惩罚不同。"
+  }
+ ],
  "story": {
   "task": "机器人操作中的奖励建模",
-  "what": "该工作构建了近失成功与严重失败的对比数据，测试了视觉语言模型在区分成功与近失成功中的表现，发现其在近失成功判断上显著弱于对严重失败的判断",
-  "claim": "作者认为视觉语言模型真正的问题不在于识别明显失败，而在于无法区分接近成功与真正失败的细微差异",
-  "prior": "前人通常使用明显失败（如物体掉落）作为奖励模型的评估标准，依赖于开放域政策的显性失败案例进行训练和评估",
-  "gap": "前人评估中忽略了任务接近成功的边缘情况，导致模型在真实复杂场景中无法识别细微失败，从而高估了政策的稳定性",
+  "what": "接近成功与严重失败的场景，测试视觉语言模型在区分成功与微小失败中的表现，发现其对近失败的判别能力显著弱于对明显失败的判别",
+  "claim": "作者认为，当前奖励模型评估中忽视了微小失败（near-misses）的判别难度，而这些失败在实际任务中更常见且更难识别",
+  "prior": "前人通常仅评估模型区分明显失败（如物体掉落）与成功的性能，使用如OpenVLA等预训练模型进行判断，但未考虑接近成功的情况",
+  "gap": "前人评估仅关注明显失败，忽略了在高能力策略下，绝大多数失败都发生在极小偏差处，导致模型实际判别能力被严重低估",
   "kind": "分析研究",
-  "hook": "近失成功比明显失败更难识别",
+  "hook": "近失败比明显失败更难识别",
   "how": [
    {
     "h": "定义任务边界",
-    "d": "为每个任务在仿真中确定物体移动的最大距离，超过该距离即视为任务未完成，据此划分出近失成功和严重失败两类失败样本"
+    "d": "基于LIBERO中每个任务的逻辑成功条件，计算物体被移动后任务仍成功的最大偏移量，该偏移量即为任务的边界"
    },
    {
-    "h": "构造近失失败样本",
-    "d": "在任务完成临界点附近生成微小偏离的失败案例，作为近失成功样本，与明显失败并列用于评估模型判别能力"
+    "h": "生成近失败与严重失败",
+    "d": "在边界附近施加微小位移生成近失败，超出边界则生成严重失败，确保失败类型与任务物理限制一致"
    },
    {
-    "h": "测试人类与模型判断",
-    "d": "对13名评委在四个LIBERO任务套件中进行盲测，比较其对成功、近失成功和严重失败的判断一致性，分析判断偏差"
-   },
-   {
-    "h": "评估奖励模型偏差",
-    "d": "分析模型在选择三组 rollout 中最优时，近失成功对成功优势的削弱程度，量化其对真实性能的误判影响"
+    "h": "测试判别能力",
+    "d": "对13名评委在四个LIBERO任务套件中测试其区分成功、近失败与严重失败的能力，观察其在不同任务中的表现差异"
    }
   ],
   "proof": [
    {
-    "h": "LIBERO-1",
-    "d": "评委在LIBERO-1中对近失成功的识别准确率低于对严重失败的识别，平均误判率在30%至61%之间，说明模型对细微失败敏感度不足"
+    "h": "LIBERO",
+    "d": "在LIBERO中，所有评委在区分成功与近失败时准确率显著低于区分成功与严重失败，且在两个套件中，评委漏判的近失败在盲测中被人工观察到"
    },
    {
-    "h": "LIBERO-2",
-    "d": "在LIBERO-2中，评委对近失成功的判断明显弱于对严重失败，且在盲测中发现近失成功常被误判为成功，表明视觉语言模型存在系统性偏差"
+    "h": "LIBERO",
+    "d": "当评委从三个 rollout 中选择最佳时，近失败平均削弱其优势30-61%，说明其对微小偏差的敏感性不足"
    },
    {
-    "h": "LIBERO-3",
-    "d": "在LIBERO-3中，近失成功与任务边界接近，图像细节有限，评委难以分辨，说明任务难度影响判断一致性"
+    "h": "LIBERO",
+    "d": "近失败的判别准确率在不同任务间波动更大，表明基准成绩高度依赖所包含任务的难度分布，而非评委个体能力"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Reward models for robot manipulation are increasingly used with policies that are already competent, for example to filter demonstrations or to rerank a pretrained policy’s sampled rollouts at test time (Kwok et al., 2025; Dai et al., 2025). In this setting almost every rollout leaves the object close to where it belongs, and the judge must tell a success from a placement a few centimeters outside the goal. Vision–language models are now common in this role, both as trained progress reward models (Lee et al., 2026; Tan et al., 2025; Liang et al., 2026) and as pretrained models that are queried with no further training (Ma et al., 2025; Chen et al., 2026).",
+   "Current evaluations do not measure this setting. They report how well a judge separates successful rollouts from failed ones, and most failed rollouts fail in obvious ways, such as a dropped object or a missed grasp, so a judge that detects only these looks accurate. Near-misses are hard to measure for two reasons. We need to be certain that a near-miss really failed, and we need a way to say how near it is in a unit that applies to a bowl on a plate and to a can in a basket alike. Concurrent work defines subtle failures by the time between frames, by the source of the data, or by labels assigned after collection (Sudhakar et al., 2026; Navasardyan et al., 2026), and none of these definitions says how close a failure is to success.",
+   "Moving the object is not the only way a task can nearly succeed, and a benchmark built only from moved objects could reward a judge that simply notices movement. We therefore also create failures in which nothing is moved. Many long-horizon tasks have goals with two parts, such as putting a mug in the microwave and then closing it."
+  ],
+  "exp": [
+   "Goal-image distance under a frozen encoder matches or beats a purpose-trained 8B reward model on the harder suites and is the only kind of judge to reach an AUROC of 0.75 on long-horizon tasks, so without it a benchmark cannot show that the language model helps."
+  ]
+ },
+ "aid": "2612.30279",
+ "teaser": {
+  "num": 1,
+  "cap": "One LIBERO-Object instance with the object pushed by multiples of its boundary $b$ , the smallest push at which the simulator’s success check fails. Each card shows the final frame and how far the butter ended up from the center of the basket. All four raters in our labeling study called this near-miss a failure.",
+  "imgs": [
+   "https://arxiv.org/html/2612.30279v1/overview.png"
+  ],
+  "cap_zh": "一个 LIBERO-Object 实例中，物体被其边界 b 的多个倍数推动，即模拟器成功检查失败的最小推力。每张卡片显示最终帧以及黄油最终距离篮筐中心的距离。我们标注研究中的四位评估者均将此接近失败情况称为失败。"
+ }
 }

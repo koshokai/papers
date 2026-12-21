@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "前列腺癌治疗响应评估",
-  "core": "AdaptReg通过轻量级可训练适配分支，对冻结的注册基础模型进行任务特异性适应",
-  "gain": "DSC 0.7585，HD95 6.33 mm，MTV/TLG误差分别为1.68%/2.11%",
+  "task": "PSMA-PET/CT 注册",
+  "core": "AdaptReg 通过在冻结的 uniGradICON 模型跳连上添加轻量级适配器分支，引入基于解剖语义特征的 FiLM 风格逐体素仿射调制，实现对病变体积保持的特定任务适配",
+  "gain": "DSC 达到 0.7585，比基线提升 0.05；MTV/TLG 错误分别降低 70.9%/67.7%",
   "kind": "新方法"
  },
  "about": {
@@ -62,39 +62,43 @@
  },
  "aid": "2611.25761",
  "story": {
-  "task": "前列腺癌治疗响应评估",
-  "what": "AdaptReg通过轻量级可训练适配分支，对冻结的注册基础模型进行任务特异性适应",
-  "claim": "作者认为AdaptReg解决了冻结模型无法满足任务特异性要求的问题",
-  "prior": "uniGradICON使用冻结的四层U-Net作为基础模型，通过逆一致性正则化实现零样本泛化",
-  "gap": "冻结的uniGradICON无法满足任务要求，如保持病灶体积",
+  "task": "PSMA-PET/CT 注册",
+  "what": "AdaptReg 通过在冻结的 uniGradICON 模型跳连上添加轻量级适配器分支，引入基于解剖语义特征的 FiLM 风格逐体素仿射调制，实现对病变体积保持的特定任务适配",
+  "claim": "作者认为，通用对齐模型缺乏对任务特定约束如病变体积保持的显式建模，而这种约束才是评估治疗响应的必要条件",
+  "prior": "前人使用 uniGradICON 基础模型结合实例优化（instance optimization）进行注册，依赖通用对齐性能，未引入对病变体积变化的直接约束",
+  "gap": "通用注册模型无法保证病变体积不变，导致 MTV/TLG 变化被注册伪影干扰；现有方法未将体积保持作为显式优化目标进行建模",
   "kind": "新方法",
-  "hook": "冻结模型通过适配分支实现病灶体积保真",
+  "hook": "体积不变才是真对齐",
   "how": [
    {
-    "h": "初始化",
-    "d": "适配分支从基础模型行为开始适应，保持接近于身份映射"
+    "h": "冻结基础模型",
+    "d": "保持 uniGradICON 全部层冻结，不进行任何参数更新，仅通过其内部结构进行特征传递"
    },
    {
-    "h": "FiLM调制",
-    "d": "通过冻结的TotalSegmentator编码器生成解码器跳跃连接的像素级仿射调制"
+    "h": "跳连 FiLM 调制",
+    "d": "在解码器的跳连连接上施加 FiLM 风格的体素级仿射调制（γ, β），由解剖语义特征动态生成，实现对变形场的细粒度控制"
    },
    {
-    "h": "体积保真",
-    "d": "通过解剖语义特征生成体积保真损失，监督解码器跳跃连接的仿射调制"
+    "h": "语义特征引导",
+    "d": "从冻结的 TotalSegmentator 编码器提取解剖结构语义特征，作为调制参数的输入，使变形场与解剖结构对齐"
+   },
+   {
+    "h": "体积损失监督",
+    "d": "引入病变体积保持损失 L_vol，监督变形后病变区域体积不发生显著变化，确保 MTV/TLG 变化真实反映治疗响应"
    }
   ],
   "proof": [
    {
-    "h": "Codabench验证集",
-    "d": "DSC 0.7585，HD95 6.33 mm，MTV/TLG误差分别为1.68%/2.11%，非微分化体积比为0.0022%"
+    "h": "Codabench",
+    "d": "DSC 达到 0.7585，比基线提升 0.05；MTV/TLG 错误分别降低 70.9%/67.7%，非微分体素比例降至 0.0022%，证明体积保持有效"
    },
    {
-    "h": "隐藏验证集",
-    "d": "CT DSC 0.816，PET DSC 0.598，MTV/TLG误差分别为4.02%/3.46%，排名第四"
+    "h": "PSMAReg 隐藏测试集",
+    "d": "CT DSC 0.816，PET DSC 0.598，MTV/TLG 错误为 4.02%/3.46%，在 16 支团队中排名第四，验证方法在真实场景下的鲁棒性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "PSMA-PET/CT is central to staging and treatment response assessment in prostate cancer, and deformably registering the follow-up scan to the baseline enables quantification of changes in metabolic tumor volume (MTV) and total lesion glycolysis (TLG). The Learn2Reg 2026 PSMAReg challenge, the latest edition of the Learn2Reg registration challenge series, targets this task: with the baseline fixed and the follow-up moving, predict the dense displacement field, evaluated by the Dice of 117 warped organ labels (DSC), HD95, lesion MTV/TLG percentage errors, and the non-diffeomorphic voxel ratio (%NDV).",

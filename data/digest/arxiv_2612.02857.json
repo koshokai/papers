@@ -7,8 +7,8 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "SnapRecall 通过累积记忆路由和局部注意力，实现实时视频理解",
+  "task": "实时视频理解",
+  "core": "SnapRecall通过局部注意力保留近期视觉细节，并将被驱逐的token累积为有限的压缩记忆快照，每个输入token可选择性读取所需快照",
   "gain": "",
   "kind": "新方法"
  },
@@ -91,39 +91,47 @@
  },
  "aid": "2612.02857",
  "story": {
-  "task": "视频理解",
-  "what": "SnapRecall 通过累积记忆路由和局部注意力，实现实时视频理解",
-  "claim": "作者认为SnapRecall 解决了实时视频理解中的历史与当前观察之间的权衡问题",
-  "prior": "现有方法要么保留或修剪历史令牌，要么将历史压缩成一个固定的演变状态",
-  "gap": "现有方法要么存储增长，要么无法选择读取哪个历史状态",
+  "task": "实时视频理解",
+  "what": "SnapRecall通过局部注意力保留近期视觉细节，并将被驱逐的token累积为有限的压缩记忆快照，每个输入token可选择性读取所需快照",
+  "claim": "作者认为实时视频理解中过去与现在的信息需求本质是可分离的，历史信息不应被压缩为单一状态或完全丢弃，而应以可选择的快照形式存储和访问",
+  "prior": "现有方法要么保留token级表示并检索历史子集，要么将历史压缩为单一演化状态如StreamTTT，导致存储效率与历史访问灵活性的权衡",
+  "gap": "前人方法或因存储增长而无法控制预算，或因历史信息集中于单一状态导致无法选择性访问，无法在固定内存下同时兼顾实时感知与历史回忆",
   "kind": "新方法",
-  "hook": "实时视频理解中的历史与当前观察权衡",
+  "hook": "记忆可选，过去不丢失",
   "how": [
    {
     "h": "局部注意力",
-    "d": "处理视频中的每个片段，通过最近的令牌进行局部注意力"
+    "d": "模型对最近的视频片段进行局部注意力处理，保留细粒度的当前视觉细节，确保实时感知的准确性"
    },
    {
-    "h": "累积记忆路由",
-    "d": "将历史令牌存储在累积记忆银行中，每个银行总结到对应时间的流"
+    "h": "记忆快照累积",
+    "d": "将被驱逐的token压缩为时间对应的紧凑记忆快照，每个快照总结流到该时刻的历史内容，形成可检索的累积记忆库"
    },
    {
-    "h": "学习门",
-    "d": "结合记忆读取结果和局部注意力输出"
+    "h": "选择性路由",
+    "d": "每个新输入token根据需要选择性读取对应时间点的记忆快照，通过学习门控机制融合快照内容与局部注意力输出"
+   },
+   {
+    "h": "轴对齐压缩",
+    "d": "引入轴对齐内存变体，通过降低内存维度减少存储开销，在不损失性能的前提下进一步压缩内存占用"
    }
   ],
   "proof": [
    {
     "h": "OVO-Bench",
-    "d": "在OVO-Bench上，Full模型在实时平均和逆向平均上表现第二好，且在逆向平均上表现最好"
+    "d": "在OVO-Bench上实现第二高的实时平均得分和最高的历史回溯得分，表明在固定预算下实现了良好的现在-过去平衡"
+   },
+   {
+    "h": "SPOT-Bench",
+    "d": "在SPOT-Bench上获得两个最高的及时性得分，优于AsynKV和JoyAI-VL，说明其在主动推理和实时响应中具备更强能力"
    },
    {
     "h": "StreamingBench",
-    "d": "在StreamingBench上，Full模型在实时感知和逆向追踪上与StreamTTT相当，但逆向追踪性能略低"
+    "d": "在StreamingBench上与StreamTTT性能接近，但训练指令和token更少，峰值GPU内存约为一半，证明其在效率和资源消耗上具有优势"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Consider smart glasses assisting someone in the kitchen. Answering “Did I already add salt?” requires recalling an action from minutes ago, while warning that the pan is smoking requires recognizing what is happening now. Real-time video assistants, from wearable devices to home robots, face this constantly: they must respond to what is happening now and ground their answers in what happened long before. Under a fixed memory budget, these two needs compete, since every token spent on history is one less for current observations. We call this the present–past trade-off.",

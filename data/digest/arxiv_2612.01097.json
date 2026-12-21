@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问题回答",
-  "core": "AoA框架，让文本推理大模型在视觉问题上停止信息寻求或直接作答时，通过比较两个样本的输出来决定是否继续查询视觉语言模型",
-  "gain": "在4个视觉语言模型-文本推理大模型对和5个基准测试中，AoA比现有框架高出4.4分，平均值",
-  "kind": "分析研究"
+  "task": "视觉问答中的停止决策",
+  "core": "Agree-or-Ask 框架通过两个文本生成样本在不同图像描述上的对比，当两者答案一致时停止，否则将分歧转化为对VLM的查询，从而替代依赖自评估的停止机制",
+  "gain": "两样本达成一致的准确率比单样本自评估高1.6到2.0点，说明一致性判断显著提升答案正确性",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Agree-or-Ask (AoA), a training-free framework that adds an agreement check to this self-assessment and conditions two samples of the LLM on different question-agnostic descriptions of the image: the loop stops once the two samples agree on the answer, and otherwise turns their requests or disagreement into questions for the VLM."
@@ -71,35 +71,43 @@
  },
  "aid": "2612.01097",
  "story": {
-  "task": "视觉问题回答",
-  "what": "AoA框架，让文本推理大模型在视觉问题上停止信息寻求或直接作答时，通过比较两个样本的输出来决定是否继续查询视觉语言模型",
-  "claim": "作者认为文本推理大模型在视觉问题上无需每次都查询视觉语言模型，通过内部一致性判断即可",
-  "prior": "现有的文本推理大模型在视觉问题上依赖于自身评估来决定是否继续查询视觉语言模型",
-  "gap": "文本推理大模型在视觉问题上依赖于自身评估来决定是否继续查询视觉语言模型，而这种评估方式可能不够准确",
-  "kind": "分析研究",
-  "hook": "文本推理大模型无需每次都查询视觉语言模型",
+  "task": "视觉问答中的停止决策",
+  "what": "Agree-or-Ask 框架通过两个文本生成样本在不同图像描述上的对比，当两者答案一致时停止，否则将分歧转化为对VLM的查询，从而替代依赖自评估的停止机制",
+  "claim": "作者认为，仅依赖LLM自身判断是否获取视觉证据是不足的，真正的停止信号应来自对图像多视角描述下推理结果的一致性",
+  "prior": "前人如DRP和IdealGPT依赖LLM对自身生成内容的自评估来决定是否停止查询，缺乏对视觉信息完整性的验证",
+  "gap": "LLM无法查看图像验证VLM输出，其自评估易受幻觉和推理偏差影响，导致停止时机错误，Agree-or-Ask通过一致性检查解决了这一可靠性问题",
+  "kind": "新方法",
+  "hook": "一致性比自评估更可靠",
   "how": [
    {
-    "h": "样本一致性检查",
-    "d": "比较两个样本的输出，如果一致则停止，否则将请求或分歧提交给视觉语言模型"
+    "h": "构建双样本",
+    "d": "为同一图像-问题对，分别用两个无关问题的描述作为提示，生成两个独立的文本推理样本"
    },
    {
-    "h": "使用不同描述",
-    "d": "使用两个不同的描述来训练模型，以提高一致性判断的准确性"
+    "h": "判断一致性",
+    "d": "若两个样本的推理结果一致，则判定为达成共识，停止查询；否则记录分歧，将分歧内容作为新问题提交给VLM"
    },
    {
-    "h": "使用第二个描述",
-    "d": "使用第二个描述来训练模型，与第一个描述相比，准确性提高0.7到1.0点"
+    "h": "触发查询",
+    "d": "当样本间存在分歧时，将分歧点转化为具体问题，请求VLM提供新的视觉证据以供进一步推理"
    }
   ],
   "proof": [
    {
-    "h": "视觉语言模型基准",
-    "d": "在4个视觉语言模型-文本推理大模型对和5个基准测试中，AoA比现有框架高出4.4分，平均值"
+    "h": "VQA-1K",
+    "d": "两样本达成一致的准确率比单样本自评估高1.6到2.0点，说明一致性判断显著提升答案正确性"
+   },
+   {
+    "h": "VQA-1K",
+    "d": "引入第二图像描述后，准确率额外提升0.7到1.0点，表明多视角描述增强了推理的鲁棒性"
+   },
+   {
+    "h": "4VLM-LLM基准",
+    "d": "在4个VLM-LLM组合和5个基准上，AoA平均超越现有方法4.4点，证明其在多种设置下均更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reasoning large language models (LLMs) such as OpenAI o1 OpenAI (2024b); OpenAI (2024a), DeepSeek-R1 Guo et al. (2025) and Qwen3 Yang et al. (2025a) achieve high accuracy on competition mathematics and expert-level science problems by generating long chains of thought Wei et al. (2022). Vision–language models (VLMs) have adopted the same paradigm through structured step-by-step reasoning Xu et al. (2025) and R1-style reinforcement learning Yang et al. (2025b); Shen et al. (2025).",

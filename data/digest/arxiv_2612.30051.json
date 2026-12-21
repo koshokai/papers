@@ -3,64 +3,135 @@
  "t": "LociNav: Pose-Indexed Visual Caching and Retrieval for Iterative Object-Goal Navigation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
-  "task": "迭代目标导航",
-  "core": "LociNav 建立基于姿态索引的视觉特征存储，将每步计算的视觉特征按空间地标和视角组织，形成可复用的记忆块并前置到输入中",
-  "gain": "",
+  "task": "迭代物体目标导航",
+  "core": "LociNav维护一个按姿态索引的视觉特征存储，随探索过程增长。它按空间地标和视角组织，保留关键观测并为新目标检索相关记忆块，拼接到VLM输入前",
+  "gain": "LociNav达到78.5 SR，优于Qwen-RobotNav（75.6）和Uni-NaVid（73.7）",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose LociNav, which maintains a pose-indexed store of computed visual features that grows as the agent explores."
  },
- "abs_zh": "视觉-语言模型（VLM）驱动的导航智能体通过处理流式自中心视频来在未见过的环境中寻找目标物体，然而它们会丢弃每一步计算出的视觉特征，从而在上下文预算耗尽时失去对有用观测的访问。当智能体在同一个场景中连续追求多个目标时，这种逐步遗忘会浪费早期探索所产生的重要信息和计算开销。我们提出 LociNav，该方法维护一个按姿态索引组织的计算视觉特征存储库，随着智能体的探索而不断扩展。该存储库按空间地标和视角方向组织，保持紧凑性同时不丢弃不同的视角。当发出新的目标物体指令时，一个评分模型会选择最相关的存储观测，并组装成一个紧凑且针对目标定制的记忆块，该记忆块被前置到模型输入中。由于存储的特征无需重新编码，且记忆块的结构设计最大化了跨导航步骤中的关键-值（KV）前缀复用，因此智能体在降低计算开销的情况下访问其记忆。我们进一步构建了一个迭代目标导航数据集和基准，通过将标准 HM3D ObjectNav 和 HM3D-OVON 的场景片段组织为连续目标的路线，并结合原生迭代的 GOAT-Bench。LociNav 在所有评估基准上均达到最先进性能，其优势随着路线深度的增加而显著提升，同时在设备端实现了超过 3 Hz 的推理速度。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLM）驱动的导航智能体通过处理连续的自中心视频流来在未见过的环境中寻找目标物体，然而它们会丢弃每一步计算出的视觉特征，从而在上下文预算耗尽时失去对有用观测的访问。当智能体在同一个场景中连续追求多个目标时，这种逐步遗忘会浪费早期探索所产生的重要信息和计算开销。我们提出 LociNav，该方法维护一个按姿态索引组织的计算视觉特征存储库，随着智能体的探索而不断扩展。该存储库按空间地标和视角方向组织，保持紧凑性同时不丢失不同的视角。当发出新的目标物体指令时，一个评分模型会选择最相关的存储观测，并组装成一个紧凑且针对目标定制的记忆块，将其前置到模型输入中。由于存储的特征无需重新编码，且记忆块的结构设计最大化了跨导航步骤中的关键-值（KV）前缀复用，因此智能体在查询记忆时降低了计算开销。我们进一步构建了一个迭代目标导航数据集和基准，通过将标准 HM3D ObjectNav 和 HM3D-OVON 的场景片段组织为连续目标的路线，并整合原生迭代的 GOAT-Bench。LociNav 在所有评估基准上均达到最先进水平，其优势随着路线深度增加而显著提升，同时在设备端实现了超过 3 Hz 的推理速度。项目页面：https://stoneshuyao.github.io/locinav/",
+ "contrib": [
+  {
+   "en": "We propose LociNav, which realizes this idea through a pose-indexed visual feature store and a goal-directed retrieval mechanism that assembles a compact memory block for the VLM.",
+   "zh": "我们提出 LociNav，通过一种基于姿态索引的视觉特征存储和一种目标导向的检索机制，为视觉-语言模型组装一个紧凑的记忆块。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Design of LociNav",
+  "paras": [
+   {
+    "en": "LociNav maintains a pose-indexed store of visual features the vision encoder produces throughout the tour. The store persists across episode boundaries, making past observations available to subsequent object navigation episodes in the same scene. Fig. 2 illustrates the overall design. As the agent navigates, LociNav indexes each encoded frame by the agent’s position and viewing direction, retaining a compact set of representative observations per location (Sec. 3.1). When a new object goal is issued, a scoring model ranks stored frames by relevance to the goal category and assembles a memory block that is prepended to the VLM’s input (Sec. 3.2). By retaining the encoder’s output rather than raw frames, LociNav avoids redundant visual encoding throughout the tour.",
+    "zh": "LociNav维护了一个按位姿索引的视觉特征存储库，该存储库由视觉编码器在游览过程中产生的视觉特征构成。该存储库跨越episode边界持久化，使得过去观测结果可在同一场景中的后续物体导航episode中被访问。图2展示了整体设计。随着智能体的移动，LociNav根据智能体的位置和视线方向对每个编码帧进行索引，并为每个位置保留一组具有代表性的观测结果（第3.1节）。当发出新的物体目标时，一个评分模型根据目标类别对存储的帧进行相关性排序，并组装一个记忆块，该记忆块被前置到视觉-语言模型的输入中（第3.2节）。通过保留编码器的输出而非原始帧，LociNav避免了游览过程中冗余的视觉编码。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Pose-Indexed Visual Feature Store",
+    "zh": "基于姿态索引的视觉特征存储"
+   },
+   {
+    "en": "Memory Retrieval and Injection",
+    "zh": "记忆检索与注入"
+   },
+   {
+    "en": "ViT Cache and KV Prefix Reuse",
+    "zh": "ViT 缓存与 KV 前缀复用"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We proposed LociNav, which equips VLM-based navigation agents with a pose-indexed store of computed visual features for iterative object-goal navigation. When a new goal is issued, LociNav scores stored observations by relevance to the goal category and assembles a compact memory block tailored to the target. The ViT cache and KV prefix reuse substantially reduce the cost of utilizing memory.",
+   "zh": "我们提出 LociNav，该方法为基于视觉-语言模型的导航智能体配备了一个按姿态索引的计算视觉特征存储库，用于迭代的物体-目标导航。当新目标被发出时，LociNav 根据目标类别对存储的观测进行相关性评分，并组装一个针对目标定制的紧凑记忆块。ViT 缓存和 KV 前缀的复用显著降低了使用记忆的开销。"
+  },
+  {
+   "en": "Limitations and Future Work.",
+   "zh": "局限性与未来工作。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Limitations and Future Work.",
+   "zh": "局限性与未来工作。"
+  },
+  {
+   "en": "We leave the extension to other VLMs and real-world deployment with robust pose estimation and onboard sensors in dynamic environments as future work.",
+   "zh": "我们将在未来的工作中探讨将该方法扩展至其他视觉-语言模型，并研究在动态环境中具备鲁棒姿态估计和车载传感器的现实部署。"
+  }
+ ],
  "story": {
-  "task": "迭代目标导航",
-  "what": "LociNav 建立基于姿态索引的视觉特征存储，将每步计算的视觉特征按空间地标和视角组织，形成可复用的记忆块并前置到输入中",
-  "claim": "作者认为导航过程中早期视觉特征的遗忘是无效的，关键信息应被结构化保留以支持后续目标的推理",
-  "prior": "前人将每步视觉特征丢弃，依赖实时计算，无法复用历史观测",
-  "gap": "前人方法因丢弃历史特征导致信息浪费，无法支持连续目标的推理，LociNav 通过结构化存储解决了信息丢失与计算冗余问题",
+  "task": "迭代物体目标导航",
+  "what": "LociNav维护一个按姿态索引的视觉特征存储，随探索过程增长。它按空间地标和视角组织，保留关键观测并为新目标检索相关记忆块，拼接到VLM输入前",
+  "claim": "作者认为导航中关键的视觉信息不应因步骤隔离而被丢弃，应通过空间姿态索引长期保留并按目标相关性动态检索",
+  "prior": "现有方法如AstraNav-Memory依赖重编码或全景观测，或使用滑动窗口KV缓存，导致信息丢失或计算冗余",
+  "gap": "前人方法在迭代导航中因每步重新编码或遗忘历史观测，浪费了探索产生的视觉信息和计算资源，无法有效利用已有视角",
   "kind": "新方法",
-  "hook": "用姿态索引存历史视觉特征",
+  "hook": "用姿态索引存视图，目标检索不重编码",
   "how": [
    {
-    "h": "构建姿态索引存储",
-    "d": "按空间地标和视角对每步计算的视觉特征进行索引存储，随探索扩展，保持紧凑且区分不同观测角度"
+    "h": "索引存储",
+    "d": "将视觉编码器输出按智能体位置和视角索引，每个位置保留代表性帧，形成姿态索引的紧凑特征库"
    },
    {
-    "h": "目标相关性评分",
-    "d": "使用评分模型选择与当前目标最相关的存储观测，生成目标定制的记忆块"
+    "h": "目标检索",
+    "d": "当新目标出现时，使用评分模型对存储的帧按目标类别相关性排序，选出最相关的帧组成记忆块"
    },
    {
-    "h": "记忆块前置输入",
-    "d": "将选中的记忆块前置到模型输入中，实现对历史信息的高效调用"
+    "h": "输入拼接",
+    "d": "将检索到的记忆块前置到VLM输入中，避免重复编码，同时最大化KV前缀复用以降低推理开销"
    }
   ],
   "proof": [
    {
-    "h": "HM3D ObjectNav",
-    "d": "在该数据集上达到 SOTA，深度增加时性能提升明显，说明长期记忆对连续导航有效"
+    "h": "ObjectNav-Tour",
+    "d": "LociNav达到78.5 SR，优于Qwen-RobotNav（75.6）和Uni-NaVid（73.7），表明目标导向检索显著提升导航准确率"
    },
    {
-    "h": "HM3D-OVON",
-    "d": "在迭代目标任务中表现优于基线，证明存储机制对连续目标推理有显著帮助"
+    "h": "OVON-Tour",
+    "d": "在三个分拆上比AstraNav-Memory分别提升+3.4、+5.2和+2.5 SR，证明存储的视觉观测能有效引导目标定位"
    },
    {
-    "h": "GOAT-Bench",
-    "d": "在原生迭代任务中实现高成功率，验证了记忆复用在真实场景中的有效性"
+    "h": "Seen/Unseen",
+    "d": "在Seen和Unseen分拆上比AstraNav-Memory分别提升+1.6和+1.9 SR，说明记忆检索在不同场景下均有效"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Embodied navigation agents driven by vision-language models (VLMs) have become increasingly capable, learning to find objects, follow instructions, and explore previously unseen environments from streaming egocentric video. Yet, these agents treat each step in isolation, processing the current observation and discarding it before moving on. A viewpoint the agent has already seen is encoded from scratch if it reappears, whether through backtracking or when a new goal leads through previously explored areas. In iterative settings where the agent pursues consecutive goals in one environment, this forgetting wastes both the observations and the computation that earlier exploration produced.",
+   "Maintaining useful memory across a long navigation session remains an open challenge. Existing context management strategies such as temporal sampling, token merging, and sliding-window key-value (KV) caching keep the model’s input within budget but progressively lose access to earlier observations. Memory-augmented approaches take the opposite direction, building persistent representations of the explored environment. Classical spatial representations such as occupancy maps and topological graphs are compact and efficient to query but commit to a fixed set of properties at write time, discarding the raw visual detail. Recent VLM-based methods retain richer information, including synthesized scene snapshots or text-based environment descriptions, yet they have to reprocess this information at each decision step, or supply it to the model without selecting for what is most relevant to the agent’s current goal.",
+   "We propose LociNav, which realizes this idea through a pose-indexed visual feature store and a goal-directed retrieval mechanism that assembles a compact memory block for the VLM."
+  ],
+  "exp": [
+   "As shown in Tab. 1, LociNav achieves the highest SR across all four evaluation splits.",
+   "On ObjectNav-Tour, LociNav reaches 78.5 SR, surpassing Qwen-RobotNav (75.6) and Uni-NaVid (73.7).",
+   "On the three OVON-Tour splits, LociNav outperforms the iterative baseline AstraNav-Memory by +3.4, +5.2, and +2.5 SR while operating with a single forward-facing camera rather than panoramic observations, which shows that goal-directed retrieval of stored visual observations effectively guides the agent toward goal objects.",
+   "LociNav achieves SPL close to ABot-N0 and AstraNav-Memory but slightly lower on several splits.",
+   "As shown in Tab. 2, LociNav outperforms AstraNav-Memory by +1.6 and +1.9 SR on the Seen and Unseen splits but is slightly lower on Synonyms (66.0 vs. 66.8), while operating with a single forward-facing camera rather than panoramic observations."
+  ]
+ },
+ "aid": "2612.30051",
+ "fig": {
+  "num": 2,
+  "cap": "Architecture of LociNav. The agent’s visual features are indexed by landmark and viewing direction into a persistent store (left). When a new instruction arrives, relevant frames are scored and assembled into a memory block of candidate, path, and live frames (bottom left). The memory block is prepended to the VLM’s input, with a ViT cache that avoids re-encoding and tokens ordered by update frequency to maximize KV prefix reuse (right).",
+  "imgs": [
+   "https://arxiv.org/html/2612.30051v1/architecture.png"
+  ],
+  "cap_zh": "LociNav的架构。智能体的视觉特征通过地标和视角索引到持久存储中（左）。当新指令到达时，相关帧被评分并组合成一个包含候选帧、路径帧和实时帧的内存块（左下角）。该内存块被前置到视觉-语言模型的输入中，同时使用ViT缓存以避免重复编码，并按更新频率排序token，以最大化KV前缀的复用（右）。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Comparison of visual memory approaches in VLM-based navigation. (a) Frame sampling methods select a subset of raw frames before encoding. (b) Token merging methods encode all frames and compact the history tokens. (c) LociNav caches the encoder’s output in a persistent store, retrieves goal-relevant observations, and reuses KV states across steps.",
+  "imgs": [
+   "https://arxiv.org/html/2612.30051v1/intro.png"
+  ],
+  "cap_zh": "基于视觉-语言模型的导航中视觉记忆方法的比较。(a) 帧采样方法在编码前选择一组原始帧。(b) token合并方法对所有帧进行编码并压缩历史token。(c) LociNav将编码器的输出缓存到持久存储中，检索与目标相关的观测，并在不同步骤间复用KV状态。"
+ }
 }

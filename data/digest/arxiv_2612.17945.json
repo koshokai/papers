@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D Gaussian场景分割",
-  "core": "Look Again 交互式3D Gaussian场景分割框架，结合学习的分割器和视觉代理",
-  "gain": "3D微IoU比PointGauss提高2.79点，比Grouping提高7.60点",
+  "task": "交互式高斯场景分割",
+  "core": "Look Again 基于共享目标连接高斯原始体与图像掩码预测，通过点击引导的注意力机制和RGB解码器实现3D与2D输出的联合优化",
+  "gain": "在HKairport和HKisland上，3D微IoU分别比PointGauss高2.79和7.60点",
   "kind": "新方法"
  },
  "about": {
@@ -83,39 +83,47 @@
  },
  "aid": "2612.17945",
  "story": {
-  "task": "3D Gaussian场景分割",
-  "what": "Look Again 交互式3D Gaussian场景分割框架，结合学习的分割器和视觉代理",
-  "claim": "作者认为学习的分割器可以支持一个代理来检查并修正其选择",
-  "prior": "现有方法通常通过固定点预测和密集RGB细化来分割场景",
-  "gap": "现有方法难以连接观察到的图像和代理的修正操作",
+  "task": "交互式高斯场景分割",
+  "what": "Look Again 基于共享目标连接高斯原始体与图像掩码预测，通过点击引导的注意力机制和RGB解码器实现3D与2D输出的联合优化",
+  "claim": "作者认为，正确的物体选择需要同时具备3D几何一致性与图像掩码的密集响应，且修正过程必须通过共享目标在多视角间传播",
+  "prior": "现有方法通常依赖人工标注或固定阈值进行物体选择，如PointGauss通过点云投影实现分割，但缺乏对多视角一致性的动态校正",
+  "gap": "前人方法难以在交互中实现3D结构与图像掩码的协同更新，且修正过程缺乏对未观测视角的掩码优化能力",
   "kind": "新方法",
-  "hook": "通过代理修正，分割器在未观察视图上也能提高3D和2D IoU",
+  "hook": "修正无需人工，视角之外也能提升",
   "how": [
    {
-    "h": "预测",
-    "d": "预测3D几何中心和RGB视图"
+    "h": "点击引导注意力",
+    "d": "利用冻结的DINOv3特征提取高斯中心的描述符，通过带符号点击的注意力机制建立目标与具体高斯原始体的精确关联"
    },
    {
-    "h": "修正",
-    "d": "通过预测概率更新3D目标和图像掩码"
+    "h": "概率投影与解码",
+    "d": "将预测的原始体概率投射到每个视角，并由RGB解码器生成对应图像掩码，确保3D目标更新后，其图像表示同步修正"
    },
    {
-    "h": "代理",
-    "d": "代理通过点击监督和共享类一致性更新模型"
+    "h": "联合训练机制",
+    "d": "通过全区域图像监督和对应关系限制的一致性损失，联合优化3D原始体标签与图像掩码，保证多视角下输出的连贯性"
+   },
+   {
+    "h": "多模态代理循环",
+    "d": "代理在注册视角中巡视，基于精确高斯归属放置点击，判断是否停止，无需真实反馈或重新训练，实现自主迭代修正"
    }
   ],
   "proof": [
    {
     "h": "UAV",
-    "d": "3D微IoU比PointGauss提高2.79点，比Grouping提高7.60点"
+    "d": "在HKairport和HKisland上，3D微IoU分别比PointGauss高2.79和7.60点，证明了在复杂场景中对3D结构的更优建模能力"
    },
    {
     "h": "Residence",
-    "d": "在未观察视图上3D IoU提高4.97点，显示图像引导操作改善了未观察视图的掩码"
+    "d": "在未观测视角上3D和图像IoU分别提升5.07和4.94点，说明图像引导的修正能改善未见过视角的掩码质量"
+   },
+   {
+    "h": "Scene1",
+    "d": "在Residence中Scene1贡献最大提升，3D和2D分别提升12.76和11.73点，表明特定场景下交互修正具有显著效果"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Objects in reconstructed scenes are rarely understood from a single image: a building can wrap around an occluded courtyard, and a tabletop object can blend into its neighbor. Gaussian splatting makes such scenes explicit and renderable, providing a natural substrate for persistent object selection. A useful selection has two outputs: the Gaussian primitives that belong to the target and dense masks in the registered images. Both must respond coherently when the target is corrected.",

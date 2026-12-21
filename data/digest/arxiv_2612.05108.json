@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言动作模型",
-  "core": "新的联合裁剪方法JPT-Pruner，用于裁剪视觉编码器和语言模型之间的视觉和语言令牌",
-  "gain": "在LIBERO套件上，JPT-Pruner（仅裁剪令牌）节省了51.73%的平均每集FLOPs",
-  "kind": "分析研究"
+  "task": "视觉-语言-动作模型剪枝",
+  "core": "JPT-Pruner 联合剪枝视觉块和语言token，利用前一帧LLM注意力图预测当前帧的重要性图，指导剪枝操作，不改变模型架构",
+  "gain": "JPT-Pruner（token-only）节省51.73% FLOPs，成功率仅下降0.02个百分点",
+  "kind": "新方法"
  },
  "about": {
   "en": "To balance these trade-offs, we propose JPT-Pruner, a training-free framework that jointly prunes patches before the VE and tokens before the LLM using independent retention budgets, without modifying the VLA architecture."
@@ -82,35 +82,47 @@
  },
  "aid": "2612.05108",
  "story": {
-  "task": "视觉语言动作模型",
-  "what": "新的联合裁剪方法JPT-Pruner，用于裁剪视觉编码器和语言模型之间的视觉和语言令牌",
-  "claim": "作者认为JPT-Pruner能够平衡视觉编码器和语言模型之间的裁剪，同时减少计算成本",
-  "prior": "前人通常在视觉编码器和语言模型之间进行裁剪，但没有提出联合裁剪的方法",
-  "gap": "前人的裁剪方法在视觉编码器和语言模型之间进行，导致计算成本高且性能损失大",
-  "kind": "分析研究",
-  "hook": "联合裁剪视觉编码器和语言模型，减少计算成本",
+  "task": "视觉-语言-动作模型剪枝",
+  "what": "JPT-Pruner 联合剪枝视觉块和语言token，利用前一帧LLM注意力图预测当前帧的重要性图，指导剪枝操作，不改变模型架构",
+  "claim": "作者认为视觉冗余信息在不同阶段的剪枝存在权衡，但通过跨帧匹配传递注意力信息，可以同时保留任务相关性并降低计算开销",
+  "prior": "前人采用单独剪枝视觉块或token，如DivPrune仅在VE前剪枝，或在LLM内部剪枝，需修改模型结构且难以平衡性能与效率",
+  "gap": "前人方法要么牺牲性能，要么无法同时优化视觉编码器和语言模型的计算开销，缺乏跨阶段信息共享机制以实现联合剪枝",
+  "kind": "新方法",
+  "hook": "跨帧注意力预测剪枝",
   "how": [
    {
-    "h": "观察前重要性预测",
-    "d": "使用前一个观察的LLM注意力图预测当前观察的视觉和语言重要性图"
+    "h": "构建前帧注意力缓存",
+    "d": "在每次推理前保存前一帧LLM的注意力图，作为后续帧重要性预测的参考输入"
    },
    {
-    "h": "裁剪",
-    "d": "根据预测的重要性和保留预算裁剪视觉和语言令牌"
+    "h": "跨帧视觉匹配",
+    "d": "通过视觉块间的相似性匹配，将前帧的注意力图映射到当前帧的视觉块上，生成初步的重要性评分"
    },
    {
-    "h": "更新缓存",
-    "d": "每次推理后更新缓存"
+    "h": "预测重要性图",
+    "d": "基于匹配结果，预测当前帧中各视觉块和token的重要性，用于指导剪枝决策"
+   },
+   {
+    "h": "独立配置预算",
+    "d": "为视觉块和token分别设置保留预算，根据预测的重要性图进行按预算剪枝，不改变模型结构"
    }
   ],
   "proof": [
    {
     "h": "LIBERO",
-    "d": "在LIBERO套件上，JPT-Pruner（仅裁剪令牌）节省了51.73%的平均每集FLOPs，SR下降了0.02个百分点"
+    "d": "JPT-Pruner（token-only）节省51.73% FLOPs，成功率仅下降0.02个百分点，证明token剪枝对性能影响极小"
+   },
+   {
+    "h": "LIBERO",
+    "d": "JPT-Pruner（patch-only）实现最低VE计算成本，且在K_T=128和96时分别节省40.80%和50.05% FLOPs，验证视觉块剪枝有效性"
+   },
+   {
+    "h": "OpenVLA-OFT",
+    "d": "在真实机器人平台上验证方法适用性，成功率保持在94.50%以上，说明剪枝策略在实际部署中稳定可靠"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in vision-language models (VLMs) have accelerated their extension to robotic control, with Vision-Language-Action (VLA) models emerging as an important direction toward general-purpose robot control. However, VLA models incur substantial inference cost from processing large numbers of visual tokens. Meanwhile, robotic visual observations often contain substantial task-irrelevant content, such as background regions and unrelated objects, causing unnecessary computation on redundant visual tokens. This redundancy naturally motivates visual pruning, which aims to reduce the number of input visual patches and tokens while preserving task-relevant information, thereby lowering the inference cost of VLA models.",

@@ -3,60 +3,125 @@
  "t": "Quality Signal Is Already There: Training-Free Cross-Domain IQA by Amplifying latent Quality Direction in Frozen CLIP",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "跨域图像质量评估",
-  "core": "QualityDirection框架通过对比高和低质量特征质心，构建源域质量方向，并在推理时放大图像与文本特征，使CLIP在无需目标域数据的情况下实现跨域质量评估",
-  "gain": "在合成失真数据集上，方法比冻结CLIP基线提升10.2%的SROCC，说明质量方向放大有效增强了感知质量建模",
+  "core": "无需目标域数据的训练-free框架，通过对比高和低质量特征中心构建质量方向，并在图像与文本特征上放大该方向以提升质量预测",
+  "gain": "达到0.778/0.817的SRCC/PLCC，优于传统和源域训练的VLM基线，证明方法在真实场景下具备竞争力",
   "kind": "新方法"
  },
  "about": {
-  "en": "Cross-domain image quality assessment (CD-IQA) normally requires target-domain images, distribution alignment, and retraining whenever the deployment domain changes."
+  "en": "Based on this observation, we introduce a simple quality-directional feature amplification framework."
  },
- "abs_zh": "跨域图像质量评估（CD-IQA）通常需要目标域图像、分布对齐以及每次部署域变化时的重新训练。冻结的对比视觉-语言模型（如CLIP）提供了一种无需训练的替代方案，然而其语义主导的表示对感知质量相对不敏感。在异构IQA数据集上对冻结CLIP进行探查，我们发现独立估计的质量方向非随机对齐，并集中在少数共享成分中，而质量信号仅占整体特征能量的很小一部分。因此，感知质量是隐含而非缺失的：质量结构已经编码在CLIP中，但在其默认相似性空间中被低估。这种部分跨域共性表明，从可访问的合成源中实例化的一个质量方向可以作为可迁移的先验，能够在未见域中增强与质量相关的成分，而无需复现每个目标分布。因此，我们提出一种简单的质量方向特征增强框架。通过对比高质量与低质量特征质心构建源实例化质量方向，当存在主观评分时使用主观评分，值得注意的是，即使没有MOS评分，也可以通过根据合成失真与原始参考的亲和度进行排序来实现。在推理阶段，我们使用该源衍生的先验同时增强图像和文本特征，再进行标准余弦相似度读出。该方法无需目标域数据、参数优化或额外模块。尽管无需训练，其性能可与训练过的跨域和基于VLM的IQA方法相媲美，并在合成、保留的算法、真实以及AIGC基准上持续提升冻结CLIP的基线表现。",
- "contrib": [],
+ "abs_zh": "跨域图像质量评估（CD-IQA）通常需要收集目标域图像、对源域与目标域分布进行对齐，并在部署域变化时重新训练模型。冻结的对比视觉-语言模型（如CLIP）提供了一种无需训练的替代方案，但其语义主导的表示对感知质量变化相对不敏感。通过对冻结CLIP在异构IQA数据集上的探查，我们发现独立估计的质量方向表现出非随机对齐，并集中于少数共同成分，而相关的质量信号仅占整体特征能量的一小部分。因此，感知质量是隐含而非缺失的：质量结构已经编码在CLIP中，但在其默认相似性空间中被低估。这种部分跨域共性进一步表明，从可访问的合成源中实例化的一个质量方向可作为可转移先验，用于增强未见域中的质量相关成分，而无需重现每个目标域分布。基于这一观察，我们提出一种简单的质量方向特征放大框架。通过对比高质量与低质量特征质心，构建源域实例化质量方向，无论是使用主观评分获取时，还是显著地在无MOS情况下，通过根据其与原始参考的亲和性对合成失真进行排序来实现。在推理阶段，我们在此源域导出的质量先验基础上放大图像-文本特征，再进行标准余弦相似度读出。该方法无需目标域数据、参数优化或额外网络模块。尽管是训练-free的，它仍与训练过的传统跨域及基于VLM的IQA方法具有竞争力，并在合成、保留的算法、真实及AIGC质量基准上持续提升冻结CLIP基线性能。进一步分析表明，放大增强了对失真的敏感性及质量判别能力，同时基本保留了CLIP的语义组织结构。核心代码可在 https://github.com/Hitly3015/QDA-IQA 获取。",
+ "contrib": [
+  {
+   "en": "We introduce a simple target-data-free and training-free framework that extracts a source-derived quality prior, from either MOS or pristine affinity, and amplifies quality-relevant components in image and text features.",
+   "zh": "我们提出一种简单且无需目标数据和训练的框架，该框架从MOS或原始亲和力中提取源衍生的质量先验，并增强图像和文本特征中的质量相关成分。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Let D_s be an accessible source collection and let P_T denote an unknown distribution over possible target domains. For a frozen CLIP image–text encoder pair (E_I,E_T), we formalize a source-derived predictor and its desired cross-domain utility as",
+    "zh": "设 D_s 为一个可访问的源数据集合，设 P_T 表示未知的目标域可能分布。对于一个冻结的 CLIP 图像-文本编码器对 (E_I,E_T)，我们形式化一个源数据导出的预测器及其期望的跨域实用性作为"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation and Overview",
+    "zh": "问题建模与概述"
+   },
+   {
+    "en": "Source Perception Prior Extraction",
+    "zh": "源感知先验提取"
+   },
+   {
+    "en": "Quality Feature Amplification and Scoring",
+    "zh": "质量特征增强与评分"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We reveal a partially shared quality-comparable structure across heterogeneous IQA domains in frozen CLIP and approximate it with a simple source-derived direction. By amplifying the corresponding components of both image and text features, our method consistently improves quality prediction across diverse target domains without target data, parameter updates, or additional modules, while largely retaining semantic discrimination.",
+   "zh": "我们揭示了在冻结的CLIP中，异构图像质量评估（IQA）领域之间存在部分共享且质量可比的结构，并用一个简单的源域导出方向对其进行近似。通过放大图像和文本特征中对应的成分，我们的方法在无需目标域数据、参数更新或额外模块的情况下，始终提升跨多样目标域的质量预测性能，同时很大程度上保留了语义判别能力。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Our method deliberately uses one source-derived direction as a simple approximation to a richer, partially domain-dependent quality structure. The cross-dataset analysis assigns substantial energy to the second component, and the source-replacement study shows that no source is optimal for every target.",
+   "zh": "我们的方法故意将一个源域导出的方向作为更丰富且部分依赖于域的品质结构的简单近似。跨数据集分析将大量能量分配给第二项成分，源域替换研究显示，没有任何源域对所有目标域都是最优的。"
+  },
+  {
+   "en": "The direction also depends on anchor quality.",
+   "zh": "方向也取决于锚点质量。"
+  }
+ ],
  "story": {
   "task": "跨域图像质量评估",
-  "what": "QualityDirection框架通过对比高和低质量特征质心，构建源域质量方向，并在推理时放大图像与文本特征，使CLIP在无需目标域数据的情况下实现跨域质量评估",
-  "claim": "作者认为感知质量并非缺失，而是以弱形式嵌入CLIP的语义表示中，仅被默认相似性空间低估",
-  "prior": "前人通常依赖目标域数据进行分布对齐和重训练，如使用DISTS或QIQA方法",
-  "gap": "传统方法需目标域数据和重训练，而CLIP的语义表示对感知质量不敏感，导致其在跨域场景下表现不佳",
+  "what": "无需目标域数据的训练-free框架，通过对比高和低质量特征中心构建质量方向，并在图像与文本特征上放大该方向以提升质量预测",
+  "claim": "作者认为感知质量并非缺失，而是以弱化形式存在于CLIP的默认相似性空间中，仅需一个可访问的合成源即可提取出可迁移的质量结构",
+  "prior": "前人通常依赖目标域数据进行分布对齐和再训练，或使用训练过的视觉语言模型（VLM）进行跨域质量评估",
+  "gap": "现有方法因需要目标域数据或模型重训练而难以部署，且CLIP的语义主导表示对感知质量不敏感，导致质量信号被忽略",
   "kind": "新方法",
   "hook": "质量信号本就在CLIP里，只是被压低了",
   "how": [
    {
     "h": "构建质量方向",
-    "d": "通过对比高和低质量图像的特征质心，利用主观评分或按合成失真与原始图像亲和度排序生成源域质量方向"
+    "d": "通过对比高质与低质图像特征中心构建源域质量方向，当主观评分不可用时，改用合成失真与原始图像的亲和度排序来替代主观评分"
    },
    {
     "h": "特征放大",
-    "d": "在推理阶段，同时放大图像和文本特征向量，使其在质量方向上增强，再通过标准余弦相似度进行评估"
+    "d": "在推理阶段，将图像和文本特征同时与源域构建的质量方向进行加权放大，再通过标准余弦相似度进行质量预测"
    }
   ],
   "proof": [
    {
-    "h": "Synthetic",
-    "d": "在合成失真数据集上，方法比冻结CLIP基线提升10.2%的SROCC，说明质量方向放大有效增强了感知质量建模"
+    "h": "KADID",
+    "d": "达到0.778/0.817的SRCC/PLCC，优于传统和源域训练的VLM基线，证明方法在真实场景下具备竞争力"
    },
    {
-    "h": "AIGC",
-    "d": "在AIGC图像数据集上，SROCC提升8.7%，表明该方法对生成内容的质量判断更鲁棒"
+    "h": "KADIS",
+    "d": "在无MOS评分情况下仍达到0.774/0.815，仅比MOS引导版本低0.004/0.002，说明基于原始图像亲和度的源先验同样有效"
    },
    {
-    "h": "Held-out",
-    "d": "在未见算法失真数据上，方法保持稳定性能，证明其无需目标域数据即可泛化"
+    "h": "AGIQA-1K",
+    "d": "相比MA-CLIP提升0.078的SRCC，且在所有数据集上均取得训练-free方法中的最佳表现，说明质量方向放大显著增强跨域泛化能力"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "With the rapid growth of social media and computational imaging, visual content is continuously captured, compressed, enhanced, restored, and generated before reaching users. Reliable image quality assessment (IQA) is therefore essential for monitoring visual content, optimizing processing systems, and maintaining perceptual experience. In most practical scenarios, a pristine reference is unavailable, making blind IQA (BIQA) the more broadly applicable formulation. Yet most learning-based BIQA methods are developed under an intra-domain protocol, where training and test images share similar contents and distortion distributions Zhang et al. (2018); Su et al. (2020); Ke et al. (2021); Yang et al. (2022a). Extending such predictors to a new domain often entails new subjective annotations and dataset-specific score processing or model fitting. Because subjective studies are costly and time-consuming, repeatedly rebuilding an evaluator for every emerging image domain is difficult to sustain Wang et al. (2023b); Li et al. (2026a).",
+   "Cross-domain IQA Ganin et al. (2016); Lu et al. (2024); Li et al. (2024); Zhu et al. (2026) seeks to reduce this dependence by transferring quality knowledge from an accessible source domain to previously unseen targets. Synthetic distortion data provide a natural source: pristine images can be degraded at scale using predefined distortion types and severity levels, yielding inexpensive samples with explicit quality structure. The goal is to exploit this controllable source and generalize to less accessible domains, including authentic camera images, algorithmically processed images, and AIGC content. This synthetic-to-unseen-domain setting is practically appealing but technically challenging."
+  ],
+  "exp": [
+   "With a frozen CLIP backbone and no target access or optimization, Ours-KADID reaches an average SRCC/PLCC of 0.778/0.817, outperforming the traditional and source-trained VLM baselines and remaining competitive with dedicated cross-domain and reasoning-based systems.",
+   "Moreover, Ours-KADIS achieves 0.774/0.815 without source MOS, only 0.004/0.002 below the MOS-guided variant, showing that pristine affinity provides a nearly equally effective source prior.",
+   "Despite their substantial distribution shifts from the synthetic source, our method achieves the best training-free SRCC on all three datasets, with a particularly clear gain of.078 over MA-CLIP on AGIQA-1K.",
+   "The mean held-out PC1 cosine achieves a 95% confidence interval of [0.6737, 0.7011]."
+  ]
+ },
+ "aid": "2612.29880",
+ "fig": {
+  "num": 2,
+  "cap": "Method overview. (a) Relative high- and low-quality source anchors define $\\mathbf{v}_{q}$ in frozen CLIP. (b) The test-image feature and Pos–Neg text contrast are enhanced according to the source quality orientation and compared by cosine similarity.",
+  "imgs": [
+   "https://arxiv.org/html/2612.29880v1/main_method.png"
+  ],
+  "cap_zh": "方法概述。(a) 相对高质量和低质量的源锚点定义了冻结 CLIP 中的 v_q。(b) 根据源质量方向增强测试图像特征和正负文本对比，并通过余弦相似度进行比较。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Motivation of proposed method. Existing cross-domain IQA methods adapt a trained evaluator to target distributions, whereas direct frozen-CLIP inference avoids retraining but underweights perceptual quality. We instead use an accessible synthetic source to expose a transferable quality direction in frozen CLIP and amplify it for target-data-free inference.",
+  "imgs": [
+   "https://arxiv.org/html/2612.29880v1/motivation_1.png"
+  ],
+  "cap_zh": "本文方法的动机。现有跨域图像质量评估方法将训练好的评估器适应到目标分布，而直接使用冻结的CLIP进行推理则避免了重新训练，但会低估感知质量。我们改用一个可及的合成源，以在冻结的CLIP中暴露一个可迁移的质量方向，并对该方向进行放大，从而实现无需目标数据的推理。"
+ }
 }

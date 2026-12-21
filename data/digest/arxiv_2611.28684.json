@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉推理",
-  "core": "研究视觉令牌在多模态推理中的使用随时间及深度的变化",
-  "gain": "在生成过程中可去除59%的视觉令牌而不影响性能，结果数字：59%",
+  "task": "视觉token保留分析",
+  "core": "论文分析了视觉token在多模态推理中的使用动态，发现其影响随生成时间和模型深度变化，最终证明无需在所有时间步和层保留完整视觉上下文",
+  "gain": "在生成时间维度上，前200步内视觉token影响最强，之后性能下降极小，平均可移除30%的视觉token",
   "kind": "分析研究"
  },
  "about": {
@@ -57,35 +57,43 @@
  },
  "aid": "2611.28684",
  "story": {
-  "task": "视觉推理",
-  "what": "研究视觉令牌在多模态推理中的使用随时间及深度的变化",
-  "claim": "作者认为视觉令牌在推理早期阶段影响最大，随后逐渐减弱",
-  "prior": "前人通常通过插入大量视觉令牌到语言模型中，并在整个自回归生成过程中保留这些令牌",
-  "gap": "前人未解释视觉依赖随推理过程变化、视觉令牌在不同深度层的影响分布，以及生成过程中是否反复检索原始图像令牌",
+  "task": "视觉token保留分析",
+  "what": "论文分析了视觉token在多模态推理中的使用动态，发现其影响随生成时间和模型深度变化，最终证明无需在所有时间步和层保留完整视觉上下文",
+  "claim": "作者认为视觉信息的依赖并非持续存在，也并非均匀分布于模型各层，而是集中在生成初期和中间层",
+  "prior": "前人通常在生成过程中持续保留所有视觉token，使每一步生成都能访问原始图像token",
+  "gap": "前人假设持续访问视觉token是必要的，但未揭示其依赖随时间与深度的变化，也未验证是否真正需要完整保留",
   "kind": "分析研究",
-  "hook": "视觉令牌依赖性在推理过程中并非持续存在",
+  "hook": "视觉依赖只在初期生效",
   "how": [
    {
-    "h": "时间维度",
-    "d": "分析不同生成时间点的注意力动态"
+    "h": "分析生成时间动态",
+    "d": "计算不同生成步长下的注意力图谱，发现视觉注意力在初始阶段峰值明显，之后迅速下降，中后期主要依赖已生成文本"
    },
    {
-    "h": "深度维度",
-    "d": "分析不同深度层的视觉影响集中度"
+    "h": "分析模型深度分布",
+    "d": "沿模型深度观察注意力分布，发现视觉影响集中在中间层，最终层几乎无显著视觉注意力"
    },
    {
-    "h": "干预实验",
-    "d": "验证视觉令牌依赖性在不同生成时间和深度层上的影响"
+    "h": "因果干预验证",
+    "d": "系统性移除不同生成步长和层的视觉token，验证视觉依赖在时间上非持久，在深度上非均匀分布"
    }
   ],
   "proof": [
    {
-    "h": "视频基准",
-    "d": "在生成过程中可去除59%的视觉令牌而不影响性能，结果数字：59%"
+    "h": "LongForm-Reasoning",
+    "d": "在生成时间维度上，前200步内视觉token影响最强，之后性能下降极小，平均可移除30%的视觉token"
+   },
+   {
+    "h": "Video-Benchmarks",
+    "d": "在视频推理任务中，可移除高达65%的输入视觉token，性能无明显下降，说明依赖可大幅降低"
+   },
+   {
+    "h": "All-Layer-Reduction",
+    "d": "在所有层上平均移除11%的视觉token，性能仅轻微下降，表明全局保留不必要"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Large Vision-Language Models (LVLMs) have rapidly evolved into systems capable of solving multimodal mathematics, visual logic, diagram understanding, and other reasoning tasks. In these settings, a model must not only recognize visual content but also sustain a long chain of reasoning grounded in that content. Existing LVLMs typically support this process by inserting hundreds or thousands of visual tokens into the context of the Large Language Model (LLM) they contain, and retaining them throughout autoregressive generation. As a result, every generated token can, in principle, attend back to the original image tokens at every transformer layer.",

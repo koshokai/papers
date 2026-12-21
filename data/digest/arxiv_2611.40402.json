@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "视觉推理",
-  "core": "视觉证据原型（VEPs）来从政策执行的回放结果中提取细粒度的视觉监督",
-  "gain": "与最强基线相比，提高了5.80个百分点，证明了方法的有效性",
-  "kind": "分析研究"
+  "core": "VEPs 从策略 rollout 的注意力分布中聚合出成功与失败的视觉原型，通过对比捕捉正确与错误回答在视觉证据上的差异，用于指导策略优化",
+  "gain": "在 VR 上 VEP-RL 比最强基线提升 2.44 个百分点，说明其在视觉推理任务中显著增强模型对视觉证据的利用",
+  "kind": "新方法"
  },
  "about": {
   "en": "To address these issues, we introduce Visual Evidence Prototypes (VEPs), which derive fine-grained visual supervision from on-policy rollout outcomes without region annotations."
@@ -71,42 +71,46 @@
  "aid": "2611.40402",
  "story": {
   "task": "视觉推理",
-  "what": "视觉证据原型（VEPs）来从政策执行的回放结果中提取细粒度的视觉监督",
-  "claim": "作者认为视觉证据原型能够有效指导视觉推理",
-  "prior": "现有方法依赖于视觉依赖性或需要外部监督",
-  "gap": "视觉依赖性并不保证模型正确使用视觉信息",
-  "kind": "分析研究",
-  "hook": "从回放结果中提取视觉证据，无需区域注释",
+  "what": "VEPs 从策略 rollout 的注意力分布中聚合出成功与失败的视觉原型，通过对比捕捉正确与错误回答在视觉证据上的差异，用于指导策略优化",
+  "claim": "作者认为，仅依赖视觉依赖性无法保证模型正确使用视觉信息，真正关键的是识别不同回答路径中视觉证据的差异",
+  "prior": "PAPO、VPPO 通过图像扰动测量响应对视觉输入的依赖性，VGPO 利用响应与视觉表示的相似性进行监督，但这些方法无法区分正确与错误使用视觉信息",
+  "gap": "前人方法依赖视觉依赖性或局部区域标注，且强依赖性不等于正确使用视觉信息，因此缺乏对视觉证据差异的精细建模",
+  "kind": "新方法",
+  "hook": "正确用视觉 ≠ 高依赖",
   "how": [
    {
-    "h": "构建VEPs",
-    "d": "从正确和错误的回放中提取视觉属性，并聚合它们来形成成功和失败的原型"
+    "h": "构建注意力图",
+    "d": "对每个 rollout 的视觉 token 生成注意力分布，记录每个视觉 token 在正确与错误回答中的激活程度"
    },
    {
-    "h": "对比原型",
-    "d": "对比成功和失败的原型以捕捉不同结果中的视觉证据差异"
+    "h": "聚合视觉原型",
+    "d": "将正确回答的注意力分布聚合为 Success VEP，错误回答的聚合为 Failure VEP，形成两类视觉证据的代表性分布"
    },
    {
-    "h": "信用分配",
-    "d": "根据回放的相对相似性来确定如何强化正确的回放或惩罚错误的回放"
+    "h": "对比原型差异",
+    "d": "通过对比 Success 与 Failure VEP 的差异，识别出在正确与错误回答中显著不同的视觉 token 和响应 token"
+   },
+   {
+    "h": "重加权策略更新",
+    "d": "在轨迹层面，根据 rollout 与 Success/Failure VEP 的相似度调整奖励权重；在 token 层面"
    }
   ],
   "proof": [
    {
-    "h": "Qwen3.5",
-    "d": "与最强基线相比，提高了5.80个百分点，证明了方法的有效性"
+    "h": "VR",
+    "d": "在 VR 上 VEP-RL 比最强基线提升 2.44 个百分点，说明其在视觉推理任务中显著增强模型对视觉证据的利用"
    },
    {
-    "h": "视觉推理和视觉中心准确性",
-    "d": "在所有三个模型背板上均提高了2.10/2.93、1.72/2.30和3.23/2.39个百分点，证明了方法的有效性"
+    "h": "Geo3K",
+    "d": "在 Geo3K 上提升 3.24 个百分点，表明其在视觉数学推理中有效识别关键视觉线索"
    },
    {
-    "h": "LOO VEP",
-    "d": "在VR和VC上分别达到了86.31和89.26，接近默认VEP-RL的86.90和89.65，证明了方法的有效性"
+    "h": "VLMsAreBlind",
+    "d": "在 VLMsAreBlind 上提升 2.39 个百分点，验证其在视觉感知任务中对视觉依赖的正确建模"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reinforcement learning with verifiable rewards (RLVR) has significantly improved the reasoning capabilities of large vision-language models (LVLMs). By rewarding correct answers, RLVR enables LVLMs to learn from on-policy rollouts without annotated reasoning trajectories. However, answer-level rewards alone do not ensure that LVLMs effectively use visual information during reasoning. Prior studies have shown that models tend to answer questions using textual cues or prior knowledge alone, without access to the image.",

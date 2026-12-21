@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "图像理解",
-  "core": "CausalViT，一种能处理数百万视觉令牌的因果视觉编码器",
-  "gain": "在Flickr30K上，CausalViT比SigLIP 2高出2.34/+1.20 Recall@1",
+  "task": "长时视频视觉编码",
+  "core": "CausalViT 采用3:1混合时空骨干结构，在单帧内保留双向空间交互，跨帧间强制因果关系，实现百万视觉token下的可扩展因果建模",
+  "gain": "在Flickr30K上Recall@1达到+2.34（vs. SigLIP 2）",
   "kind": "新方法"
  },
  "about": {
@@ -62,35 +62,47 @@
  "limits": [],
  "aid": "2612.11463",
  "story": {
-  "task": "图像理解",
-  "what": "CausalViT，一种能处理数百万视觉令牌的因果视觉编码器",
-  "claim": "作者认为CausalViT解决了当前视觉编码方法在长时视频中的瓶颈问题",
-  "prior": "现有方法要么独立编码帧，要么仅处理短局部剪辑，缺乏因果性和长时动态",
-  "gap": "当前方法要么无法捕捉长时动态，要么在计算和内存上无法扩展到数百万令牌",
+  "task": "长时视频视觉编码",
+  "what": "CausalViT 采用3:1混合时空骨干结构，在单帧内保留双向空间交互，跨帧间强制因果关系，实现百万视觉token下的可扩展因果建模",
+  "claim": "作者认为真正的瓶颈是视觉编码中对时间动态的建模与可扩展性的矛盾，而非空间细节的表达",
+  "prior": "主流ViT如SigLIP 2、Meta的Perception Encoder、MoonViT和Qwen2.5-VL仅处理单帧或短时片段，缺乏跨帧因果建模；全局时空注意力导致计算和内存成本呈平方增长",
+  "gap": "前人方法或独立编码帧导致时间动态丢失，或使用全局时空注意力带来超线性开销，无法在百万token长时视频中兼顾空间精度与计算效率",
   "kind": "新方法",
-  "hook": "数百万视觉令牌下的因果视觉编码器",
+  "hook": "因果建模+百万token可扩展",
   "how": [
    {
-    "h": "框架",
-    "d": "3:1混合因果框架，结合帧内双向交互和跨帧因果性"
+    "h": "帧内双向交互",
+    "d": "在每个图像帧内部使用双向空间注意力机制，保留像素级空间语义细节，确保局部结构感知能力"
    },
    {
-    "h": "注意力机制",
-    "d": "KDA通过固定大小的递归状态传播长时间上下文，MoTA提供直接访问最近邻域的访问"
+    "h": "KDA时序建模",
+    "d": "基于Gated DeltaNet改进的Kimi Delta Attention（KDA）通过固定大小的递归状态传播长程时序上下文，维持因果性且不增加历史记忆开销"
    },
    {
-    "h": "编码方式",
-    "d": "连续时间编码，专用硬件高效内核"
+    "h": "MoTA局部邻域",
+    "d": "Mixture-of-Time Attention（MoTA）对有限最近邻区域提供直接访问，结合连续时间编码和专用硬件高效核函数，支持快速响应近期变化"
+   },
+   {
+    "h": "连续时间编码",
+    "d": "引入连续时间编码机制，将视频帧时间映射为连续信号，使模型能平滑建模时间演化过程，避免离散帧间的突变"
    }
   ],
   "proof": [
    {
     "h": "Flickr30K",
-    "d": "在Flickr30K上，CausalViT比SigLIP 2高出2.34/+1.20 Recall@1，平均提升3.40点"
+    "d": "在Flickr30K上Recall@1达到+2.34（vs. SigLIP 2），说明在图像检索中具备更强的跨帧语义关联能力"
+   },
+   {
+    "h": "COCO",
+    "d": "在COCO上Recall@1提升+3.37，且在文本理解任务中平均领先+3.40，证明其在复杂场景下的视觉理解能力更强"
+   },
+   {
+    "h": "XM3600",
+    "d": "在bilingual XM3600上取得+14.01 Recall@1，表明其在多语言视觉理解任务中具备更鲁棒的跨模态对齐能力"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "As multimodal large language models (MLLMs) evolve into increasingly capable agents, the representational and computational demands of visual perception—particularly in long-horizon video settings—are becoming a central bottleneck. This shift toward hour-long videos, live video streams, and multi-turn multimodal agent tasks, where models must continuously process millions of visual tokens, exposes key limitations in current visual encoding paradigms. In particular, encoding frames independently omits temporal dynamics and pushes long-context reasoning onto the large language model (LLM), whereas global spatiotemporal attention incurs quadratic compute and memory costs, hindering throughput, million-token scaling, and real-time interactivity.",

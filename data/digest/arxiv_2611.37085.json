@@ -7,9 +7,9 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "Mitotic Figure Class",
-  "core": "将病理基础模型蒸馏成紧凑网络，保留其分类性能但不保留扫描器鲁棒性",
-  "gain": "蒸馏后的ResNet-18学生（0.879-0.894）的AUROC超过无教师学生（0.872），且保持教师模型的顺序",
+  "task": "mitotic figure",
+  "core": "将LoRA适配的病理基础模型蒸馏为ResNet-18和ConvNeXt-T学生网络，通过分解损失函数三层结构，修复各层以恢复教师模型在固定操作点的扫描仪鲁棒性",
+  "gain": "ResNet-18学生在固定操作点下F1达到0.879至0.894，优于无教师学生（0.872），且保持教师排名",
   "kind": "分析研究"
  },
  "about": {
@@ -78,43 +78,47 @@
  ],
  "aid": "2611.37085",
  "story": {
-  "task": "Mitotic Figure Class",
-  "what": "将病理基础模型蒸馏成紧凑网络，保留其分类性能但不保留扫描器鲁棒性",
-  "claim": "作者认为蒸馏后的模型在固定操作点上保持分类性能但鲁棒性丧失",
-  "prior": "前人通常通过蒸馏病理基础模型来创建紧凑网络，以提高分类性能，但鲁棒性问题未得到解决",
-  "gap": "前人发现蒸馏后的模型在固定操作点上保持分类性能，但鲁棒性丧失，作者试图修复这一问题",
+  "task": "mitotic figure",
+  "what": "将LoRA适配的病理基础模型蒸馏为ResNet-18和ConvNeXt-T学生网络，通过分解损失函数三层结构，修复各层以恢复教师模型在固定操作点的扫描仪鲁棒性",
+  "claim": "作者认为扫描仪鲁棒性在固定操作点上并非由模型表示能力决定，而是由操作点和归一化统计决定，且这些成分可从无标签数据中恢复",
+  "prior": "前人使用基础模型进行病理切片中的有丝分裂图分类，依赖AUC或嵌入空间相似性评估鲁棒性，但未在固定操作点下考察其对扫描仪变化的稳定性",
+  "gap": "前人方法仅通过排名或嵌入空间评估鲁棒性，忽略了在实际部署中固定操作点下的性能下降，未揭示教师模型鲁棒性在蒸馏过程中的损失来源与修复路径",
   "kind": "分析研究",
-  "hook": "修复操作点和归一化统计量可恢复蒸馏模型的大部分鲁棒性",
+  "hook": "鲁棒性在操作点消失，可从无标签数据重建",
   "how": [
    {
-    "h": "拆分损失",
-    "d": "将学生网络的损失分解为三个层次：操作点、归一化统计量、表示层"
+    "h": "分解损失",
+    "d": "将学生网络的损失分解为操作点、归一化统计和表示三个层次，分别分析其对教师鲁棒性的贡献"
    },
    {
     "h": "修复操作点",
-    "d": "首先修复操作点，使其保持与教师模型相同的排名"
+    "d": "通过在无标签目标图像上拟合一个对数似然偏移（TGR），调整学生网络在固定操作点下的决策阈值，使其与教师模型在未标注数据上的预测一致"
    },
    {
-    "h": "修复归一化统计量",
-    "d": "修复归一化统计量，使其保持与教师模型相同的排名"
+    "h": "修复归一化统计",
+    "d": "利用无标签图像的批量归一化统计信息，重建学生网络的BatchNorm参数，恢复其对扫描仪变化的敏感性"
    },
    {
-    "h": "修复表示层",
-    "d": "修复表示层，使其保持与教师模型相同的排名"
+    "h": "分层修复",
+    "d": "按成本顺序逐层修复，优先恢复操作点和归一化统计，最后才对表示层进行微调，以最小化额外训练开销"
    }
   ],
   "proof": [
    {
-    "h": "AUROC",
-    "d": "蒸馏后的ResNet-18学生（0.879-0.894）的AUROC超过无教师学生（0.872），且保持教师模型的顺序"
+    "h": "MIDOG++",
+    "d": "ResNet-18学生在固定操作点下F1达到0.879至0.894，优于无教师学生（0.872），且保持教师排名，说明操作点修复有效"
    },
    {
-    "h": "F1值",
-    "d": "在自然预览下，保持源扫描器的阳性率（-0.008到+0.012，与预期相反）对ResNet-18的学生只有0.002的差距"
+    "h": "MIDOG++",
+    "d": "对于BatchNorm-free ConvNeXt-T，操作点单独贡献41%至46%的教师优势，表明操作点是鲁棒性关键因素"
+   },
+   {
+    "h": "MIDOG++",
+    "d": "TGR在单张图像上达到与标签截止值相差0.005 F1以内，且在不同有丝分裂比例下稳定，证明其鲁棒性可迁移"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Pathology foundation models adapted with LoRA are among the strongest classifiers of mitotic figures on unseen domains (Ammeling et al., 2026), but the four we use have 0.3 to 1.2 billion parameters and classify 80 to 342 cells per second on a workstation GPU, 68 to 287 times fewer than a ResNet-18. Because a whole slide holds thousands of mitosis candidates, the natural route to deployment is to distil the foundation model into a small task-specific network (Hinton et al., 2015) that commits to one decision threshold.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视频理解",
-  "core": "ReMind框架，实现视频流实时理解",
-  "gain": "ReMind-J在Qwen3-VL-8B上实现4倍速度提升，同时保持相似的准确性，证明了其在实时感知和历史追溯方面的优势",
-  "kind": "分析研究"
+  "task": "流媒体视频理解",
+  "core": "ReMind根据查询需求判断是否需要历史信息，若近期帧已足够则直接回答；否则从多模态记忆中检索并选择与查询相关的帧，与事件描述和最新观测合并形成紧凑的工作记忆用于作答",
+  "gain": "在Qwen3-VL-8B上，ReMind将后向追溯准确率从SimpleStream的50.36%提升至61.06%",
+  "kind": "新方法"
  },
  "about": {
   "en": "Inspired by selective attention and working memory mechanisms in human cognition, we propose ReMind, a selective memory access framework that decides whether history is needed and which recalled observations to use."
@@ -98,39 +98,43 @@
  },
  "aid": "2612.07124",
  "story": {
-  "task": "视频理解",
-  "what": "ReMind框架，实现视频流实时理解",
-  "claim": "作者认为ReMind解决了视频理解中的实时感知与历史追溯之间的矛盾",
-  "prior": "现有方法倾向于保留更多历史信息，但未解决实时感知与历史追溯之间的冲突",
-  "gap": "当当前帧足以回答问题时，直接使用当前帧；当需要历史信息时，通过选择性检索历史帧来提高实时感知",
-  "kind": "分析研究",
-  "hook": "选择性记忆访问框架提高实时感知与历史追溯",
+  "task": "流媒体视频理解",
+  "what": "ReMind根据查询需求判断是否需要历史信息，若近期帧已足够则直接回答；否则从多模态记忆中检索并选择与查询相关的帧，与事件描述和最新观测合并形成紧凑的工作记忆用于作答",
+  "claim": "作者认为历史记忆的无条件调用会干扰实时感知，真正关键的是根据查询动态选择是否以及如何访问历史内容",
+  "prior": "前人通过视觉token剪枝、KV缓存检索和结构化记忆库保留历史信息，认为更丰富的记忆自然带来更强的理解能力",
+  "gap": "无条件调用历史记忆会削弱实时感知性能，且检索到的无关内容会掩盖关键证据，导致实际理解能力下降",
+  "kind": "新方法",
+  "hook": "动态选记，不存全史",
   "how": [
    {
     "h": "Perceive",
-    "d": "评估当前帧是否足够回答问题，如果足够则直接回答，否则调用Recall"
+    "d": "评估当前最近观测窗口是否足以回答查询，若足够则直接生成答案，无需调用历史记忆"
    },
    {
     "h": "Recall",
-    "d": "从记忆中检索帧和事件，并选择与查询相关的关键历史证据来构建工作记忆"
+    "d": "从多模态事件记忆中检索候选帧，筛选出与查询相关的关键历史观测，构建候选历史证据集"
    },
    {
     "h": "Answer",
-    "d": "使用工作记忆生成最终响应"
+    "d": "将筛选后的历史证据与事件描述和最新观测融合，组成紧凑的工作记忆，由语言模型生成最终回答"
    }
   ],
   "proof": [
    {
     "h": "OVO-Bench",
-    "d": "ReMind-J在Qwen3-VL-8B上实现4倍速度提升，同时保持相似的准确性，证明了其在实时感知和历史追溯方面的优势"
+    "d": "在Qwen3-VL-8B上，ReMind将后向追溯准确率从SimpleStream的50.36%提升至61.06%，同时保持实时感知准确率（79.38% vs 80.23%）"
    },
    {
     "h": "StreamingBench",
-    "d": "ReMind-J在多个VLM后端上展示了增强的实时感知和历史追溯能力，证明了其方法的有效性"
+    "d": "在三个VLM骨干网络上，ReMind均优于基线模型，且在所有Qwen3-VL-8B子集上超越OASIS，表明其在多场景下具备更强的实时与历史理解能力"
+   },
+   {
+    "h": "Qwen3-VL-8B",
+    "d": "ReMind-J在保持准确率相当的前提下，相比生成式ReMind实现约4倍速度提升，说明直接路由和并行帧选择显著降低延迟"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Real-world visual experience never comes with a replay button; it unfolds moment by moment as a continuous, open-ended stream. Enabling vision–language models (VLMs) to see and reason within this live flow is the central challenge of streaming video understanding: a model must interpret the evolving world on the fly and answer queries based on the video observed so far under limited storage and computational budgets with minimal latency. This capability is foundational to real-world interactive systems, such as embodied robots, augmented-reality (AR) assistants, and assembly-line monitors that must track and respond to changing environments. Their queries span distinct temporal scopes: recognizing an object in the current scene, recalling where a tool was placed earlier, or judging how a prior operation affects the present state. Effective streaming video understanding therefore requires both accurate perception of the present and access to historical events when the query demands it.",

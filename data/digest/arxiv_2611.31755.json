@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉语言模型推理",
-  "core": "RVLM-X是一个通用的视觉语言模型框架，适用于各种图像类型，包括照片、图表和地图",
-  "gain": "单次调用比2次调用的平均性能高1.0点，但单次调用的性能最高",
-  "kind": "分析研究"
+  "task": "视觉语言模型的通用执行",
+  "core": "RVLM-X 以全分辨率图像作为变量，在持续的 Python REPL 中递归调用 VLM，通过代码动态选择图像区域进行视觉搜索，将静态搜索路径转变为自适应的程序化视觉探索",
+  "gain": "在 HR-Bench 上，RVLM-X 比单次调用高出 8.9 个百分点，且在多轮递归后性能不再提升",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose RVLM-X, a task-generalizable recursive VLM harness that runs unchanged across photographs, charts and maps."
@@ -66,39 +66,47 @@
  },
  "aid": "2611.31755",
  "story": {
-  "task": "视觉语言模型推理",
-  "what": "RVLM-X是一个通用的视觉语言模型框架，适用于各种图像类型，包括照片、图表和地图",
-  "claim": "作者认为，让模型自己决定视觉搜索比固定的方法更好",
-  "prior": "前人通常使用固定的方法来决定视觉搜索的位置和证据如何结合，这些方法在处理小细节时会降低准确性",
-  "gap": "前人的方法在处理小细节时会降低准确性，而前沿模型能够可靠地计划和使用工具，因此固定的方法不再适用",
-  "kind": "分析研究",
-  "hook": "让模型自己决定视觉搜索比固定的方法更好",
+  "task": "视觉语言模型的通用执行",
+  "what": "RVLM-X 以全分辨率图像作为变量，在持续的 Python REPL 中递归调用 VLM，通过代码动态选择图像区域进行视觉搜索，将静态搜索路径转变为自适应的程序化视觉探索",
+  "claim": "作者认为，视觉推理中真正关键的不是预设的搜索路径，而是模型自身能够根据上下文动态规划并生成视觉搜索策略",
+  "prior": "前人采用固定搜索流程，如缩放树或分块编码，预先决定查看区域和证据融合方式，依赖预设路径进行视觉分析",
+  "gap": "固定搜索流程无法适应不同任务中细小细节的分布，导致在复杂图像中遗漏关键信息；而模型自身规划的动态搜索能更精准地定位细粒度特征",
+  "kind": "新方法",
+  "hook": "模型自己写搜索路径，反而更准",
   "how": [
    {
-    "h": "初始化",
-    "d": "在Python REPL中初始化全分辨率图像"
+    "h": "初始化图像变量",
+    "d": "将全分辨率图像作为变量存储在持久的 Python REPL 中，VLM 通过代码访问图像，仅在需要时请求局部视图"
    },
    {
-    "h": "推理",
-    "d": "通过代码请求视图，视图由根VLM根据需要选择"
+    "h": "根模型执行初步观察",
+    "d": "根 VLM 以概览形式读取图像，通过代码判断是否需要进一步细分，决定是否调用自身对特定区域进行深入分析"
    },
    {
-    "h": "递归",
-    "d": "递归调用自身以查看选定的区域"
+    "h": "递归调用与区域选择",
+    "d": "VLM 在代码中自主选择子区域，递归调用自身对局部图像进行更精细的观察，形成多级视觉搜索路径"
+   },
+   {
+    "h": "自洽投票机制",
+    "d": "在多个递归调用中，RVLM-X 收集不同视角下的回答，通过自洽投票机制整合结果，提升最终推理的稳定性"
    }
   ],
   "proof": [
    {
-    "h": "单次调用",
-    "d": "单次调用比2次调用的平均性能高1.0点，但单次调用的性能最高"
+    "h": "HR-Bench",
+    "d": "在 HR-Bench 上，RVLM-X 比单次调用高出 8.9 个百分点，且在多轮递归后性能不再提升，说明递归搜索能有效捕捉细节但非无限增益"
    },
    {
-    "h": "多次调用",
-    "d": "RVLM-X最多60次调用，每次调用的性能最高，且每次调用的性能差异不大"
+    "h": "ReasonMap-Plus",
+    "d": "在 ReasonMap-Plus 上，RVLM-X 比单次调用高出 7.0 个百分点，且优于所有固定路径方法，表明动态搜索优于预设路径"
+   },
+   {
+    "h": "MapGenBench",
+    "d": "在 MapGenBench 上，RVLM-X 答对 71.4% 的问题，显著优于最强基线的 55.5%，说明其在多步推理与细粒度感知结合任务中表现更优"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language models (VLMs) are now applied to inputs where the decisive evidence is small: a label in a high-resolution street scene, a legend entry on a topographic map, a value in a dense chart. VLMs also read documents, infographics, charts, screens, remote-sensing and medical images. Because such images are far larger than those that VLMs are trained on, they are either downscaled, losing details only a few pixels high, or sent at full size, where the model does worse (Section 5.2). Dynamic-resolution and tiling encoders only raise this limit, and many questions need several such details from different places in the image. Long text exceeds a language model’s context window in a similar way, but here the difficulty is mainly visual."

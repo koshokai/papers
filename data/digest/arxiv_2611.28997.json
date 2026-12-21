@@ -8,8 +8,8 @@
  "at": "2026-12-16",
  "gist": {
   "task": "零样本分类",
-  "core": "研究了不同格式请求对医疗视觉语言模型分类准确性的影响",
-  "gain": "",
+  "core": "将响应格式从排名前三改为输出九个类别的概率分布，导致医疗视觉语言模型在结直肠组织病理学上的分类准确率下降",
+  "gain": "在验证集上，要求概率分布的格式使准确率下降14.8点，置信区间为[-0.1594, -0.1353]",
   "kind": "分析研究"
  },
  "about": {
@@ -78,34 +78,46 @@
  "aid": "2611.28997",
  "story": {
   "task": "零样本分类",
-  "what": "研究了不同格式请求对医疗视觉语言模型分类准确性的影响",
-  "claim": "作者认为响应格式变化会影响分类模型的准确性",
-  "prior": "前人通常通过请求模型输出概率或排名来获取不确定性信号",
-  "gap": "前人通常忽略响应格式变化对模型预测的影响",
+  "what": "将响应格式从排名前三改为输出九个类别的概率分布，导致医疗视觉语言模型在结直肠组织病理学上的分类准确率下降",
+  "claim": "作者认为，抑制回答生成的指令本身会改变模型的预测行为，而非仅仅是格式表达方式的问题",
+  "prior": "Tam et al. (2024) 在文本模型中发现格式限制会削弱推理能力但不影响分类；Taveekitworachai et al. (2026) 发现不同回答格式对医疗模型的正确性影响差异达35%至100%",
+  "gap": "前人研究多关注格式对推理或正确性的表面影响，未揭示格式中是否抑制回答这一操作对分类预测的直接干预作用，且缺乏在医学视觉任务中的实证验证",
   "kind": "分析研究",
-  "hook": "响应格式变化影响医疗视觉语言分类",
+  "hook": "抑制回答会降低分类准确率",
   "how": [
    {
-    "h": "格式请求",
-    "d": "请求模型输出所有九类的概率而不是排名前三的类别"
+    "h": "固定提示",
+    "d": "保持九类结直肠组织病理学分类的提示内容不变，仅改变请求的响应格式"
    },
    {
-    "h": "逻辑熵",
-    "d": "使用第一词的逻辑熵作为替代信号"
+    "h": "对比格式",
+    "d": "对比要求输出概率分布（九类）与要求输出排名前三结果的两种格式，评估其对模型分类准确率的影响"
    },
    {
-    "h": "外部中心验证",
-    "d": "验证集上的准确性和置信区间"
+    "h": "移除限制",
+    "d": "在相同类别数量和token预算下，移除对回答的禁止，允许模型输出推理和选择答案，观察准确率是否恢复"
+   },
+   {
+    "h": "调整类别数",
+    "d": "在不禁止回答的前提下，改变输出类别的数量，分析对准确率的影响"
    }
   ],
   "proof": [
    {
-    "h": "验证集",
-    "d": "验证集上的准确性和置信区间"
+    "h": "validation",
+    "d": "在验证集上，要求概率分布的格式使准确率下降14.8点，置信区间为[-0.1594, -0.1353]，说明格式抑制回答显著降低性能"
+   },
+   {
+    "h": "external center",
+    "d": "在外部中心数据上，概率分布格式导致准确率下降13.4点，置信区间为[-0.1484, -0.1196]，表明该效应在真实临床场景中同样存在"
+   },
+   {
+    "h": "first-token logit entropy",
+    "d": "首token对数熵比任何提取的响应信号高出0.1820，说明模型内在的不确定性信号优于人工请求的输出"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A clinician-facing triage system built on a hosted medical vision-language model can change the prompt and read the text back. Often that is all it can do: no weights, no hidden states, and on many commercial endpoints no logprobs either. In that setting the only uncertainty signal available is the one the model can be persuaded to say out loud, and the literature on verbalized confidence grew up around exactly this constraint. It asks which elicited object is best calibrated, or which best predicts an error. It does not ask what the act of asking does to the answer.",

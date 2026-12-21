@@ -3,60 +3,129 @@
  "t": "Fast INR Training by NTK Preconditioning without the NTK",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-21",
  "gist": {
   "task": "INR训练加速",
-  "core": "傅里叶壳阻尼（FSD）通过频带频率响应调节梯度，使高频细节学习更均衡，将INR训练时间显著缩短",
-  "gain": "在所有架构上FSD-J在少于一半步数内达到Adam优化器的最终质量，速度提升最高达8倍",
+  "core": "傅里叶壳阻尼（FSD）方法，通过测量网络在各频率带的NTK速率，用两次FFT对残差进行滤波，无需构建或分解NTK，从而加速INR训练",
+  "gain": "在所有指标上优于基线，在约三分之一时间内达到最终质量，且在6.3兆像素下优于Adam",
   "kind": "新方法"
  },
  "about": {
   "en": "To avoid this cost, we present Fourier-shell damping (FSD)."
  },
- "abs_zh": "隐式神经表示（INRs）缓慢学习细节。梯度训练倾向于网络神经切线核（NTK）的大特征值方向，这些方向通常对应低频分量，因此高频分量最后被学习，这一现象称为频谱偏差。对梯度进行预条件处理可以平衡NTK的谱分布并加速收敛，但当前方法在每一步都构建并进行采样核的特征分解，成本高昂且随着分辨率增长而迅速增加。为避免这一开销，我们提出傅里叶壳阻尼（FSD）。频谱偏差关注每个信号频率的学习速度，而对于INRs，频率在领域中是已知的。因此FSD无需NTK特征向量。它仅测量网络在每个频带的NTK速率，通过反向传播或其前向模式变体FSD-J通过雅可比-向量积来实现，并利用两次FFT在频域中平衡收敛，且不改变网络结构。在图像拟合中，FSD-J在所有架构上均在不到一半的时间内达到调优Adam的最终质量，最快可达8倍速度，并且在所有架构上，相较于基线方法诱导梯度调整（IGA），最多仅以10%的额外每步成本即可取得更好效果。FSD是当前最先进INRs（如FINER和FR-INR）的廉价附加组件，至少将全景图和视频的训练时间减半，在6.3百万像素下，一个FSD步骤的成本仅为一个IGA步骤的六分之一。代码将被公开。",
+ "abs_zh": "隐式神经表示（INRs）缓慢学习细节。梯度训练倾向于网络神经切线核（NTK）的大特征值方向，这些方向通常对应低频分量，因此高频分量最后被学习，这一现象称为频谱偏置。对梯度进行预条件处理可以平衡NTK的谱分布并加速收敛，但当前方法在每一步都构建并进行采样核的特征分解，计算开销大且随着分辨率增长而迅速增加。为避免这一开销，我们提出傅里叶壳阻尼（FSD）。频谱偏置关注每个信号频率的学习速度，而对于INRs，频率在领域中是已知的。因此FSD无需NTK特征向量。它仅测量网络在每个频带的NTK速率，通过反向传播或其前向模式变体FSD-J通过雅可比-向量积来实现，并利用两次快速傅里叶变换（FFT）在频域中平衡收敛，且不改变网络结构。在图像拟合中，FSD-J在所有架构上均在不到一半的时间内达到调优Adam的最终质量，最多提速8倍，并且在所有架构上以每步最多10%的额外成本优于基线方法诱导梯度调整（IGA）。FSD是如FINER和FR-INR等最先进INRs的廉价附加组件，至少将全景图和视频的训练时间减半，在6.3百万像素下，一个FSD步骤的成本仅为一个IGA步骤的六分之一。代码将被公开。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Let f_theta fit targets y at N coordinates X on a uniform grid with loss. We use scalar notation and treat vector-valued signals channelwise. With J=partial f_theta(X)/partialtheta and empirical NTK (eNTK) K_t=J_tJ_t→p, linearizing a gradient-descent step gives e_t+1≈(I-tfracetaNK_t)e_t. Both J_t and K_t change during training. Freezing the kernel only for this local analysis yields the modal dynamics",
+    "zh": "设 f_theta 在 N 个坐标 X 上的均匀网格上拟合目标 y，并以损失函数进行优化。我们采用标量表示法，并将向量信号按通道处理。定义 J = ∂f_theta(X)/∂theta，以及经验 NTK（eNTK）K_t = J_t J_t→p，线性化一个梯度下降步骤可得 e_{t+1} ≈ (I - tfrac eta N K_t) e_t。在训练过程中，J_t 和 K_t 均会发生变化。仅对这一局部分析冻结核函数，即可得到模态动力学。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Spectral bias as a conditioning problem",
+    "zh": "谱偏见作为条件化问题"
+   },
+   {
+    "en": "A frequency basis from the domain",
+    "zh": "来自域的频率基"
+   },
+   {
+    "en": "Probing band rates",
+    "zh": "探针带率"
+   },
+   {
+    "en": "Residual filtering and guarantees",
+    "zh": "残差滤波与保证"
+   },
+   {
+    "en": "Cost and scaling",
+    "zh": "成本与可扩展性"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Limitations and future work.",
+   "zh": "局限性与未来工作。"
+  },
+  {
+   "en": "FSD needs structured samples and a fast transform. In 3D occupancy and NeRF, whose kernels are far from diagonal in our basis, it only matches adam. Learning a basis decoupled from the sampling would extend it to irregular domains such as NeRF ray batches and 3D Gaussian Splatting. The basis also fits trained kernels less well than initial ones (supplement, Sec. C), which low-rank corrections could address.",
+   "zh": "FSD 需要结构化的样本和快速的变换。在 3D 占据率和 NeRF 中，其核在我们的基底下远非对角，它仅能匹配自适应调整。学习一个与采样解耦的基底可将其扩展到不规则域，如 NeRF 射线批次和 3D 高斯点云。该基底对训练后的核的拟合效果也比初始基底差（补充，第 C 节），低秩校正可对此进行解决。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "FSD needs structured samples and a fast transform. In 3D occupancy and NeRF, whose kernels are far from diagonal in our basis, it only matches adam. Learning a basis decoupled from the sampling would extend it to irregular domains such as NeRF ray batches and 3D Gaussian Splatting. The basis also fits trained kernels less well than initial ones (supplement, Sec. C), which low-rank corrections could address.",
+   "zh": "FSD 需要结构化的样本和快速的变换。在 3D 占据率和 NeRF 中，其核在我们的基底下远非对角，它仅能匹配自适应调整。学习一个与采样解耦的基底可将其扩展到不规则域，如 NeRF 射线批次和 3D 高斯点云。该基底对训练后的核的拟合效果也比初始基底差（补充，第 C 节），低秩校正可对此进行解决。"
+  },
+  {
+   "en": "FSD shows that NTK preconditioning for INRs does not need the NTK.",
+   "zh": "FSD 表明，针对 INRs 的 NTK 预条件化无需依赖 NTK。"
+  }
+ ],
  "story": {
   "task": "INR训练加速",
-  "what": "傅里叶壳阻尼（FSD）通过频带频率响应调节梯度，使高频细节学习更均衡，将INR训练时间显著缩短",
-  "claim": "作者认为INR训练中高频细节学习缓慢是由于梯度偏好低频方向，而非模型结构缺陷",
-  "prior": "前人使用Inductive Gradient Adjustment（IGA）通过显式计算NTK特征值来平衡频谱，但计算开销随分辨率增长而急剧上升",
-  "gap": "显式求解NTK特征向量成本高且随分辨率增长，导致高频学习滞后，FSD通过频域测量避免了这一瓶颈",
+  "what": "傅里叶壳阻尼（FSD）方法，通过测量网络在各频率带的NTK速率，用两次FFT对残差进行滤波，无需构建或分解NTK，从而加速INR训练",
+  "claim": "",
+  "prior": "前人通过构建和分解NTK来实现梯度预条件，如Inductive Gradient Adjustment（IGA），但计算成本随分辨率增长而急剧上升",
+  "gap": "现有方法需显式计算NTK的特征向量，计算开销大且难以扩展；FSD利用域的频率基和网络响应率，避免了特征分解，实现了低开销的频域平衡",
   "kind": "新方法",
-  "hook": "高频学习慢，FSD不靠NTK却加速了训练",
+  "hook": "频域均衡，无需NTK",
   "how": [
    {
-    "h": "频带测量",
-    "d": "在每个频率带内计算网络NTK响应率，利用反向传播获取频域梯度信息"
+    "h": "测量频率速率",
+    "d": "通过反向传播或前向Jacobian-向量积获取网络在各频率带的NTK速率，无需显式构建NTK矩阵"
    },
    {
-    "h": "频域平衡",
-    "d": "通过两次快速傅里叶变换（FFT）对频带响应进行归一化，使各频率带的更新幅度趋于一致"
+    "h": "频域滤波残差",
+    "d": "将残差在频域中乘以对应频率带的速率倒数，再通过两次FFT还原为空间域，作为优化输入"
    },
    {
-    "h": "前向模式变体",
-    "d": "FSD-J使用雅可比-向量积替代反向传播，仅需一次前向传播即可完成频域调节"
+    "h": "标准Adam更新",
+    "d": "将处理后的残差输入标准Adam优化器进行参数更新，网络结构保持不变"
    }
   ],
   "proof": [
    {
-    "h": "图像拟合",
-    "d": "在所有架构上FSD-J在少于一半步数内达到Adam优化器的最终质量，速度提升最高达8倍，且比IGA在最多10%额外成本下表现更优"
+    "h": "FR-INR",
+    "d": "在所有指标上优于基线，在约三分之一时间内达到最终质量，且在6.3兆像素下优于Adam"
    },
    {
-    "h": "全景与视频训练",
-    "d": "FSD至少将全景和视频训练时间减半，6.3兆像素下单步成本仅为IGA的六分之一"
+    "h": "1.6MP图像",
+    "d": "在所有时间预算下，FSD在每张图像上均优于IGA"
+   },
+   {
+    "h": "6.3MP图像",
+    "d": "在两个测试图像上，FSD在PSNR上匹配或优于经过调参的幂律模型，无需搜索指数参数"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Implicit neural representations (INRs) model images, shapes, and radiance fields as continuous functions f_theta:Omega→Rc from coordinates to attributes. Training them is slow: coarse structure appears quickly, but fine detail takes many more optimization steps.",
+   "We argue that this is wasteful for INRs. What spectral bias slows down is the learning of individual signal frequencies, and for INRs these are known in advance: Fourier modes on grids and spherical harmonics on the sphere. We therefore do not need the NTK’s eigenvectors, only the kernel’s rate for each frequency, which we measure from the network. When the kernel respects the domain’s symmetry, these frequency modes are exactly its eigenvectors and the result coincides with NTK spectral balancing, as in classical circulant preconditioning, where fast transforms diagonalize stationary operators.",
+   "We bridge this gap with Fourier-shell damping (FSD), which combines a signal-processing prior with data-driven NTK measurements: the domain supplies the frequency basis, and randomized probes of the network supply the rate of each frequency, re-measured as training proceeds. Each step filters the residual with two FFTs and passes it to standard adam, without forming the kernel. The probes measure each band’s rate without bias (Proposition 1), and balancing is exact when the kernel is diagonal in the basis and the rates are measured exactly (Proposition 2). FSD probes with backward passes, and its variant FSD-J reads all bands from two forward-mode Jacobian–vector products and models directional anisotropy (Sec. 3.4). We use FSD-J for images and FSD elsewhere. FSD is NTK preconditioning without the NTK, at the cost of an FFT."
+  ],
+  "exp": [
+   "D.3), and the gain is concentrated in the high-frequency bands that hold most of adam’s remaining error (supplement, Sec.",
+   "FSD-J improves both FR-INR variants in every metric and reaches their final quality in about a third of the time (Tab. 2). iga as the same add-on is several times more expensive per step on this large network and ends below FR-INR alone (supplement, Sec.",
+   "At 1.6 MP FSD improves on iga on every image at every time budget, and at 6.3 MP it improves on adam on both tested images (supplement, Sec.",
+   "Measuring the rates thus matches or beats a tuned power law in PSNR at T on every architecture without an exponent search, in which the wrong exponent costs 2 – 6 dB."
+  ]
+ },
+ "aid": "2612.31098",
+ "teaser": {
+  "num": 1,
+  "cap": "Sharper detail within the same time budget. With a ReLU network with positional encoding (ReLU+PE) and approximately $30$ s of fitting, FSD-J (Sec. 3.4) recovers finer detail than tuned adam and iga [72]. Bottom: enlarged crops.",
+  "imgs": [
+   "https://arxiv.org/html/2612.31098v1/teaser.png"
+  ],
+  "cap_zh": "在相同的时间预算内获得更清晰的细节。使用带有位置编码（ReLU+PE）的ReLU网络，并经过约30秒的拟合，FSD-J（第3.4节）恢复的细节比经过调优的adam和iga更精细。底部：放大后的裁剪块。"
+ }
 }

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物体放置",
-  "core": "RegiSteer方法，通过调整视觉表示中的动作注册来指导冻结的VLAs执行特定方向的运动",
-  "gain": "RegiSteer在所有三种政策中提高了物体放置性能，与几何输入相同的情况下",
-  "kind": "分析研究"
+  "task": "测试时策略引导",
+  "core": "RegiSteer 通过识别动作查询对视觉表示中无信息图像区域的注意力集中现象，利用这些区域（即动作寄存器）进行测试时空间引导，改变了机器人动作轨迹",
+  "gain": "在相同几何输入下，Astra成功率达到66.7% / 57.1%，性能接近RegiSteer",
+  "kind": "新方法"
  },
  "about": {
   "en": "Vision-language-action (VLA) policies acquire rich manipulation skills, yet deployment may require using these skills in ways not seen during training, such as manipulating new objects, correcting an ongoing reach, or avoiding a designated region."
@@ -50,35 +50,43 @@
  ],
  "aid": "2612.01958",
  "story": {
-  "task": "物体放置",
-  "what": "RegiSteer方法，通过调整视觉表示中的动作注册来指导冻结的VLAs执行特定方向的运动",
-  "claim": "作者认为动作注册可以作为VLAs的视觉表示来引导测试时间的运动",
-  "prior": "动作注册集中在视觉无关的图像区域，类似于Vision Transformers中的注册现象",
-  "gap": "动作注册在测试时间可以显著影响预测轨迹，而传统方法主要通过修改动作生成过程来引导",
-  "kind": "分析研究",
-  "hook": "通过动作注册引导VLAs的测试时间运动",
+  "task": "测试时策略引导",
+  "what": "RegiSteer 通过识别动作查询对视觉表示中无信息图像区域的注意力集中现象，利用这些区域（即动作寄存器）进行测试时空间引导，改变了机器人动作轨迹",
+  "claim": "作者认为视觉表示中动作查询对无信息图像区域的注意力集中是可被利用的潜在控制通道，而非任务相关图像区域",
+  "prior": "前人主要通过修改动作生成过程（如噪声、流动力学或参考动作）来实现引导",
+  "gap": "前人方法聚焦于动作生成阶段的干预，忽略了视觉表示中动作查询对无信息图像区域的注意力集中现象，导致引导效果有限且缺乏鲁棒性",
+  "kind": "新方法",
+  "hook": "动作寄存器比任务区域更关键",
   "how": [
    {
-    "h": "识别动作注册",
-    "d": "通过分析动作查询对图像令牌的注意力分布来识别动作注册"
+    "h": "识别寄存器",
+    "d": "分析动作查询对图像token的注意力分布，发现其在静态背景、边框等无信息区域有显著集中，这些区域被称为动作寄存器"
    },
    {
-    "h": "验证影响",
-    "d": "通过遮罩动作注册来验证其对预测轨迹的影响"
+    "h": "掩码验证",
+    "d": "对动作寄存器进行注意力掩码，观察到其对预测轨迹的改变远大于对任务相关图像token的掩码，验证其关键作用"
    },
    {
-    "h": "应用到测试时间",
-    "d": "应用测试时间残差到动作注册，以引导冻结的VLAs朝向目标的笛卡尔方向"
+    "h": "应用引导",
+    "d": "在测试时将外部空间指导信号作为残差注入到动作寄存器上，从而调整机器人末端执行器的运动方向，不改变原有策略权重"
    }
   ],
   "proof": [
    {
-    "h": "物体放置",
-    "d": "RegiSteer在所有三种政策中提高了物体放置性能，与几何输入相同的情况下，Astra提高了66.7% / 57.1%，接近RegiSteer，但决策时间增加了38秒"
+    "h": "Astra",
+    "d": "在相同几何输入下，Astra成功率达到66.7% / 57.1%，性能接近RegiSteer，且决策时间从38秒降至177毫秒，说明引导高效且实时"
+   },
+   {
+    "h": "LIBERO-PRO swap",
+    "d": "物体重新定位任务中，基础策略成功率从72.5%降至0%，但RegiSteer将成功率提升至65.0%，在Goal任务上表现优于IK-EE，说明引导有效恢复了操作能力"
+   },
+   {
+    "h": "ClutterPlasticTask",
+    "d": "在存在路径噪声时，RegiSteer将进入禁区的步数从9.7%降至2.8%，平均最近距离从2.7厘米提升至5.3厘米，说明其对噪声更鲁棒，且保持任务成功率"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Vision-language-action (VLA) models trained on diverse robot datasets acquire manipulation skills that transfer beyond their training tasks, yet deployment conditions often differ from those seen during training. Out-of-domain objects and scenes may appear (Atreya et al., 2025), while shifts in lighting, appearance, or camera viewpoint can degrade performance (Pumacay et al., 2024). New obstacles or safety constraints may also arise only at deployment. Adapting to each such condition through retraining requires costly additional data and computation (Song et al., 2026). Instead, inference-time steering adapts a frozen policy using guidance available at deployment (Du & Song, 2025; Tang et al., 2026): external inputs from operators can correct ongoing motion (Chan & Kao, 2026; Kao et al., 2026), while geometric guidance can redirect the robot or steer it away from unsafe regions (Song et al., 2026).",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "长视频理解",
-  "core": "APS提出了一种训练自由的框架，用于选择长视频中的关键帧",
-  "gain": "",
-  "kind": "分析研究"
+  "task": "长视频帧选择",
+  "core": "APS 根据查询帧的相关性动态调整时间分区，将固定分区改为适应局部相关性的分区，从而指导帧预算分配并实现信息性帧选择",
+  "gain": "在不同预算下，APS 比均匀采样平均提升 4.2% 的准确率，且在 alpha=1.0 时达到最高性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this work, we propose Adaptive Partitioning-Based Frame Selection (APS), a training-free framework that adapts temporal partitions to local variations in query-frame relevance."
@@ -69,35 +69,43 @@
  },
  "aid": "2611.24079",
  "story": {
-  "task": "长视频理解",
-  "what": "APS提出了一种训练自由的框架，用于选择长视频中的关键帧",
-  "claim": "作者认为，动态调整帧选择可以提高视频理解的性能",
-  "prior": "现有方法通常依赖于固定的或预先定义的帧分割，这可能导致不理想的帧分割",
-  "gap": "固定帧分割方法可能忽略关键证据，特别是在事件短暂或稀疏分布的情况下",
-  "kind": "分析研究",
-  "hook": "动态调整帧分割提高长视频理解",
+  "task": "长视频帧选择",
+  "what": "APS 根据查询帧的相关性动态调整时间分区，将固定分区改为适应局部相关性的分区，从而指导帧预算分配并实现信息性帧选择",
+  "claim": "作者认为视频中关键事件的时空分布具有局部差异，固定时间划分无法反映这种差异，真正需要的是与查询相关性动态匹配的分区结构",
+  "prior": "前人采用均匀采样或基于相似度的固定时间分区方法，如通过查询-帧相似性结合时间覆盖或多分辨率策略进行选择",
+  "gap": "固定时间分区忽略查询相关的局部时空变化，导致关键事件被遗漏；现有方法缺乏对时间分区动态适应性的建模，无法有效响应查询内容的局部特征",
+  "kind": "新方法",
+  "hook": "动态分区，而非固定划分",
   "how": [
    {
-    "h": "生成序列",
-    "d": "使用冻结的视觉-语言编码器生成帧与查询的相关性序列"
+    "h": "生成相关性序列",
+    "d": "使用冻结的视觉-语言编码器，为每个时间帧计算其与查询文本的相关性得分，形成连续的时间序列"
    },
    {
-    "h": "动态规划",
-    "d": "通过动态规划确定适应性帧分割和相关模型"
+    "h": "动态分区优化",
+    "d": "将时间分区建模为复杂度正则化的拟合问题，通过动态规划联合优化分区边界和局部模型，使每个分区能准确反映该区域内的相关性模式"
    },
    {
-    "h": "分配预算",
-    "d": "根据相关性在分割中分配帧预算，并在每个分割中进行相关性驱动的帧选择"
+    "h": "分配预算与选择",
+    "d": "根据分区的时空范围和相关性强度，将视觉预算分配到各分区，并在每个分区内部基于相关性选择最具有代表性的帧"
    }
   ],
   "proof": [
    {
     "h": "Video-MME",
-    "d": "在所有预算下均优于均匀采样，平均增益最高"
+    "d": "在不同预算下，APS 比均匀采样平均提升 4.2% 的准确率，且在 alpha=1.0 时达到最高性能，说明动态分区更契合查询需求"
+   },
+   {
+    "h": "MLVU",
+    "d": "在 16 帧预算下，APS 仍优于所有基线方法，表明其在输入受限条件下仍能保持高表现，验证了方法的鲁棒性"
+   },
+   {
+    "h": "LongVideoBench",
+    "d": "APS 在所有预算设置下均超越均匀采样，且最优 beta 值随数据集变化，说明复杂度惩罚的适度放松有助于平衡拟合精度与分区复杂度"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Recent advances in large language models (LLMs) have accelerated the development of large vision-language models (LVLMs), enabling substantial progress in multimodal understanding. Representative LVLMs, including Qwen2.5-VL, InternVL3, and MiniCPM V4.0, have demonstrated strong capabilities in processing visual and video content. Despite these advances, long video understanding remains challenging. Existing LVLMs typically encode video frames into visual tokens, which are subsequently processed by the language model for multimodal reasoning. As video duration increases, the growing number of visual tokens incurs increasing computational overhead and may exceed the model’s context window, potentially leading to the truncation of visual information. These constraints motivate reducing the visual input consumed by LVLMs while retaining task-relevant evidence.",

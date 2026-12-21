@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "皮肤病变分析",
-  "core": "ADAPT提出了一种新的自监督领域适应预训练框架，用于皮肤病变分析",
-  "gain": "在临床近景图像上，ADAPT在两个基准中获得最佳全标签结果，平均排名0.656",
-  "kind": "分析研究"
+  "task": "皮肤病变领域视觉基础模型适应",
+  "core": "ADAPT 使用 SwinV2 教师-学生架构，在单个全局和局部裁剪下，通过掩码token级蒸馏与全局表示对齐，实现对未标记皮肤图像的高效自监督领域适应",
+  "gain": "在 25% 和 50% 标签下，IoU 达到所有模型最高，表明其在弱监督下的分割任务中表现突出",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce ADAPT, an efficient self-supervised domain adaptation pretraining framework, using dermatology imaging as a challenging testbed for domain shift."
@@ -63,39 +63,43 @@
  ],
  "aid": "2611.38005",
  "story": {
-  "task": "皮肤病变分析",
-  "what": "ADAPT提出了一种新的自监督领域适应预训练框架，用于皮肤病变分析",
-  "claim": "作者认为ADAPT能够有效从自然图像预训练模型中迁移学习到皮肤病图像",
-  "prior": "传统方法依赖于多视图训练，成本高",
-  "gap": "自然图像预训练模型在皮肤病图像上的迁移性能差",
-  "kind": "分析研究",
-  "hook": "ADAPT在单GPU上实现高效的领域适应预训练",
+  "task": "皮肤病变领域视觉基础模型适应",
+  "what": "ADAPT 使用 SwinV2 教师-学生架构，在单个全局和局部裁剪下，通过掩码token级蒸馏与全局表示对齐，实现对未标记皮肤图像的高效自监督领域适应",
+  "claim": "",
+  "prior": "前人采用 iBOT、DINOv3 等方法，依赖十多个裁剪视图进行掩码自蒸馏，以提升表示对齐，但多裁剪显著增加训练成本",
+  "gap": "多裁剪训练导致计算开销巨大且难以复现，而前人方法未充分探索单裁剪下通过掩码与教师模型稳定目标实现有效迁移的可行性",
+  "kind": "新方法",
+  "hook": "单裁剪即可高效迁移",
   "how": [
    {
-    "h": "全局局部裁剪",
-    "d": "使用单个全局和单个局部裁剪，减少预训练成本"
+    "h": "构建预训练数据集",
+    "d": "从 ISIC Archive 聚合临床和皮肤镜图像，使用预训练 SwinV2-Base 编码器提取特征，通过 DBSCAN 聚类并设置相似度阈值 0.975"
    },
    {
-    "h": "掩码学习",
-    "d": "通过掩码学习，使模型能够从无标签的皮肤病变和临床图像中学习"
+    "h": "设计教师-学生架构",
+    "d": "学生模型在掩码和增强视图上学习，教师模型通过指数移动平均（EMA）提供未掩码全局视图的稳定目标，实现表示对齐"
    },
    {
-    "h": "EMA教师",
-    "d": "使用EMA教师提供稳定的未掩码视图目标"
+    "h": "简化裁剪策略",
+    "d": "仅使用一个全局裁剪和一个局部裁剪，掩码两个学生视图，局部视图保持未掩码，实验表明该设置比完全掩码更有效，且性能远超未掩码情况"
    }
   ],
   "proof": [
    {
     "h": "MILK10k",
-    "d": "在临床近景图像上，ADAPT在两个基准中获得最佳全标签结果，平均排名0.656，优于DINOv3和iBOT的0.644和0.641"
+    "d": "在两个基准上取得最佳全标签结果，说明在细粒度皮肤病变识别中具有更强的判别能力"
+   },
+   {
+    "h": "Derm7pt",
+    "d": "在临床近景图像上表现最优，验证了其在真实临床场景下的泛化能力"
    },
    {
     "h": "PH2",
-    "d": "在PH2上，ADAPT在25%和50%标签下获得最高的IoU，为0.656，优于其他模型"
+    "d": "在 25% 和 50% 标签下，IoU 达到所有模型最高，表明其在弱监督下的分割任务中表现突出"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Automated skin lesion analysis can support dermatological triage and diagnosis, yet models pretrained on natural images transfer poorly to this domain. Visually similar skin lesions can carry different diagnoses, and their appearance varies with device, acquisition protocol, anatomical site, and patient populations. As a result, off-the-shelf foundation models often experience severe performance degradation when transferred to highly specialized clinical and dermoscopic datasets.",

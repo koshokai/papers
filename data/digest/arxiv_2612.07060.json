@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "end-to-end驾驶",
-  "core": "RIDE将推理路径中的显式推理内化到轻量级下游模块中，保持推理决策的优势",
-  "gain": "2B模型测试Rater Feedback Score为8.0163，优于其他方法，同时保持较低的推理延迟",
-  "kind": "分析研究"
+  "task": "端到端驾驶",
+  "core": "RIDE将显式推理压缩为潜变量决策令牌，使推理过程在推理阶段无需生成轨迹，仅通过一次VLM前向传播完成决策",
+  "gain": "RIDE在WOD-E2E上达到8.0163的Rater Feedback Score，同时保持单次VLM前向传播",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present RIDE (Reasoning Internalization through Distillation for Efficient Driving), a framework that internalizes explicit reasoning into latent decision tokens, preserving its benefits for planning without generating reasoning traces at inference."
@@ -79,31 +79,43 @@
  },
  "aid": "2612.07060",
  "story": {
-  "task": "end-to-end驾驶",
-  "what": "RIDE将推理路径中的显式推理内化到轻量级下游模块中，保持推理决策的优势",
-  "claim": "作者认为显式推理可以内化到轻量级决策中，无需在推理路径上保留",
-  "prior": "前人通常通过推理文本连接场景理解与驾驶决策",
-  "gap": "推理文本在推理路径上引入了延迟，且需要序列计算",
-  "kind": "分析研究",
-  "hook": "内化推理，保持高效驾驶",
+  "task": "端到端驾驶",
+  "what": "RIDE将显式推理压缩为潜变量决策令牌，使推理过程在推理阶段无需生成轨迹，仅通过一次VLM前向传播完成决策",
+  "claim": "作者认为显式推理无需在推理路径中生成，其决策价值可被内化为潜变量状态以指导驾驶决策",
+  "prior": "前人使用显式语言推理连接场景理解与驾驶决策，但推理过程需自回归解码，导致推理延迟高",
+  "gap": "显式推理在推理阶段生成会带来序列计算开销，限制了实时部署，因此无法在保持推理效率的同时保留推理的决策解释性",
+  "kind": "新方法",
+  "hook": "推理可内化，无需显式生成",
   "how": [
    {
-    "h": "慢路径",
-    "d": "处理驾驶上下文和验证推理文本，压缩信息为决策标记"
+    "h": "构建双路径结构",
+    "d": "设计两个结构相同的VLM路径，慢路径在训练时接入验证过的推理文本，将其压缩为潜变量决策令牌，作为轻量下游模块的语义接口"
    },
    {
-    "h": "快路径",
-    "d": "冻结慢路径，从慢路径权重初始化快路径"
+    "h": "冻结慢路径并初始化快路径",
+    "d": "冻结慢路径权重，用其参数初始化快路径，使快路径在训练中仅通过驾驶输入学习匹配慢路径的潜变量决策状态"
+   },
+   {
+    "h": "自蒸馏训练",
+    "d": "通过自蒸馏机制，让快路径在训练中学习生成与慢路径一致的潜变量决策令牌，实现推理阶段无需显式推理"
    }
   ],
   "proof": [
    {
     "h": "WOD-E2E",
-    "d": "2B模型测试Rater Feedback Score为8.0163，优于其他方法，同时保持较低的推理延迟"
+    "d": "RIDE在WOD-E2E上达到8.0163的Rater Feedback Score，同时保持单次VLM前向传播，验证了推理效率与决策质量的平衡"
+   },
+   {
+    "h": "Tab.1(a)",
+    "d": "ADE@5s为2.6316，ADE@3s为1.1609，表明效率提升并未牺牲轨迹精度，反而在关键指标上表现优异"
+   },
+   {
+    "h": "Tab.2",
+    "d": "替换完整推理为元动作后RFS降至7.911，说明完整推理包含超越粗粒度行为指导的有用信息；移除结构化决策监督后RFS降至7.969，表明结构化决策监督与元动作条件共同提升性能"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "A correct driving decision is useful only if it arrives in time. Meeting this requirement is particularly challenging in rare and ambiguous situations: a blocked lane may call for waiting instead of overtaking, while a pedestrian’s hesitation can change whether to proceed or yield. End-to-end driving models have made substantial progress in integrating perception and planning. However, these long-tail scenarios remain challenging because the right action often depends on semantic factors that trajectory supervision captures weakly. A demonstrated trajectory reveals what the vehicle did, but not explicitly which agent mattered, which rule applied, or which risk justified that decision. Learning robust behavior in these cases therefore calls for richer supervision of the decision process, without exceeding the tight inference budget of on-vehicle deployment.",

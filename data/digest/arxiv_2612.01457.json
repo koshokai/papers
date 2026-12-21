@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "3D重建",
-  "core": "Redraft方法，利用测试时间计算改进生成器结构，提高重建质量",
-  "gain": "100个SAGE对象，16次生成器调用，Redraft提高F5分数从60.8到73.0，提高5.6点",
-  "kind": "分析研究"
+  "task": "生成3D重建",
+  "core": "Redraft方法在测试阶段将计算资源用于编辑生成器的稀疏结构，而非采样新样本，VLM编辑结构并审查结果，冻结解码器生成最终表面",
+  "gain": "在100个SAGE物体上，Redraft在16次生成器调用下，F5分数从60.8提升至73.0",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Redraft, which spends this compute on edits instead of samples."
@@ -58,39 +58,39 @@
  ],
  "aid": "2612.01457",
  "story": {
-  "task": "3D重建",
-  "what": "Redraft方法，利用测试时间计算改进生成器结构，提高重建质量",
-  "claim": "作者认为测试时间计算可以显著提升3D重建质量",
-  "prior": "前人通常通过增加测试时间计算来改进生成器结构，但效果有限",
-  "gap": "前人的方法无法显著提高结构质量，且选择样本的方法效果不佳",
-  "kind": "分析研究",
-  "hook": "Redraft利用测试时间计算改进生成器结构",
+  "task": "生成3D重建",
+  "what": "Redraft方法在测试阶段将计算资源用于编辑生成器的稀疏结构，而非采样新样本，VLM编辑结构并审查结果，冻结解码器生成最终表面",
+  "claim": "作者认为生成3D结构的错误主要分布在表面细小偏差上，且这些偏差在样本间差异微小，难以被VLM有效区分，因此采样选择无法提升结构完整性",
+  "prior": "前人尝试了噪声搜索、测试时对齐、VLM判别和编辑代理，但均在不同生成器和预算下评估，未与真实几何进行匹配调用对比",
+  "gap": "采样方法受限于生成器先验，样本间差异仅在表面微小误差上，VLM判别接近随机，无法提升结构正确性；真正可提升的是对结构的编辑与修正",
+  "kind": "新方法",
+  "hook": "编辑结构比采样更有效",
   "how": [
    {
-    "h": "编辑",
-    "d": "VLM编辑生成器的稀疏结构，冻结的第二阶段解码每个编辑结果"
+    "h": "结构编辑",
+    "d": "VLM接收生成器输出的稀疏结构，直接修改其拓扑或几何配置，如移除多余部件或填补缺失部分"
    },
    {
-    "h": "审查",
-    "d": "VLM审查每个结果与输入图像对比，保持或回滚"
+    "h": "解码生成",
+    "d": "冻结的解码器阶段对每个编辑后的结构进行解码，生成对应的表面网格，保持生成器不变"
    },
    {
-    "h": "解码",
-    "d": "冻结的第二阶段解码每个编辑结果"
+    "h": "图像审查",
+    "d": "VLM将生成的网格与输入图像对比，判断是否符合视觉一致性，决定是否保留或回滚该编辑"
    }
   ],
   "proof": [
    {
-    "h": "SAGE对象",
-    "d": "100个SAGE对象，16次生成器调用，Redraft提高F5分数从60.8到73.0，提高5.6点，优于所有无VLM的方法"
+    "h": "SAGE",
+    "d": "在100个SAGE物体上，Redraft在16次生成器调用下，F5分数从60.8提升至73.0，比无VLM的最强方法高5.6点，而采样选择方法低10.5点"
    },
    {
-    "h": "房间",
-    "d": "30个房间测试，包括六个真实扫描，Redraft是唯一显著提高房间生成器输出的方法"
+    "h": "ScanNet++",
+    "d": "在30个测试房间中，Redraft是唯一显著优于房间生成器输出的方法，表明结构编辑有效改善了真实场景的完整性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Simulation-ready scenes for embodied AI and real-to-sim pipelines need complete geometry. Their input ranges from a single image of an object to a high-coverage capture of a real room, and even there occlusion hides parts of the objects. Generative 3D reconstruction fills these gaps. Object generators work from one image, and scene reconstructors such as GenRecon bring generative priors to multi-view captures. These generators make structural and spatial errors. A chair loses a leg and falls over in a simulator, a cabinet gains a slab and no longer opens, and a table comes out at the wrong size or depth and collides with its neighbours. Each output looks plausible, so such errors show only against the input images (Fig. 4). Reconstruction usually runs offline, so extra compute at test time can improve a frozen generator without retraining on scarce 3D data. The question is how to spend that compute.",

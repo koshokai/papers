@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "交互式网站生成",
-  "core": "WebVibe和Interactive-SDPO，用于训练InteractiveCoder进行交互式网站生成",
-  "gain": "InteractiveCoder-9B在功能评分上比基模型高出35.0，达到55.2 FS",
-  "kind": "分析研究"
+  "core": "WebVibe通过浏览器验证交互行为反向合成设计输入，构建了包含31542个网站的WebVibe-32K数据集；Interactive-SDPO基于执行轨迹和状态转移图提供零推理开销的token级监督",
+  "gain": "InteractiveCoder-9B的函数性得分从20.2提升至55.2（+35.0），接近1T参数模型性能",
+  "kind": "新方法"
  },
  "about": {
   "en": "Based on these findings, we introduce WebVibe and Interactive-SDPO to train InteractiveCoder."
@@ -54,34 +54,42 @@
  "aid": "2611.34292",
  "story": {
   "task": "交互式网站生成",
-  "what": "WebVibe和Interactive-SDPO，用于训练InteractiveCoder进行交互式网站生成",
-  "claim": "作者认为InteractiveCoder能够高效生成交互式网站，且性能优于现有模型",
-  "prior": "前人通常通过合成数据和强化学习来训练模型，但容易产生噪声和忽略状态转换",
-  "gap": "前人方法在多页路由和状态化组件过渡方面卡在无法准确实现交互上",
-  "kind": "分析研究",
-  "hook": "从交互中反向推导生成交互式网站",
+  "what": "WebVibe通过浏览器验证交互行为反向合成设计输入，构建了包含31542个网站的WebVibe-32K数据集；Interactive-SDPO基于执行轨迹和状态转移图提供零推理开销的token级监督",
+  "claim": "作者认为交互行为的真实演化过程比静态设计输入更能反映功能网站的内在逻辑，且状态转移信息在训练中被长期忽视",
+  "prior": "前人使用正向合成（X→Y）从设计图生成代码，依赖文本指令或单页截图，无法捕捉跨页路由和状态变化；现有方法在强化学习中仅使用标量奖励，丢失了丰富的状态转移细节",
+  "gap": "正向合成中未实现的交互导致设计输入成为噪声；强化学习中丢弃了浏览器中真实观察到的状态变化，无法有效学习动态行为",
+  "kind": "新方法",
+  "hook": "用交互轨迹训练，而非设计图",
   "how": [
    {
     "h": "反向合成",
-    "d": "从浏览器验证的交互中反向推导多模态输入，构建WebVibe-32K语料库"
+    "d": "在浏览器中验证跨页和页面内交互，仅当交互路径与预期一致时，才从真实执行状态反向生成多模态输入，构建WebVibe-32K数据集"
    },
    {
-    "h": "条件监督",
-    "d": "条件一个共享权重的自教师和状态转换 montage，提供零推理时间的令牌级监督"
+    "h": "状态转移建模",
+    "d": "提取每个网站的执行轨迹，构建2x2状态转移图（montage），作为监督信号中的关键结构，用于指导模型学习状态变化"
+   },
+   {
+    "h": "自教师条件化",
+    "d": "在强化学习阶段，将执行轨迹和状态转移图作为输入，条件化一个共享权重的自教师模型，提供细粒度的token级监督，无需额外推理"
    }
   ],
   "proof": [
    {
-    "h": "WebVibe-32K",
-    "d": "InteractiveCoder-9B在功能评分上比基模型高出35.0，达到55.2 FS"
+    "h": "Vision2Web L2",
+    "d": "InteractiveCoder-9B的函数性得分从20.2提升至55.2（+35.0），接近1T参数模型性能，说明模型内化了跨页和状态变化的交互逻辑"
    },
    {
     "h": "WebVibeBench",
-    "d": "9B和4B模型在多页评分上超过所有前沿和开放权重基线，高出23点"
+    "d": "4B和9B模型在基准上均优于所有基线模型超过23分，证明其在真实交互场景下的泛化能力显著提升"
+   },
+   {
+    "h": "对比多轮编码器",
+    "d": "单次推理下，9B模型功能得分与1T参数Kimi-K2.5持平，优于GPT-5.4，说明执行验证训练有效捕获了动态交互行为"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Reconstructing an interactive functional website from visual designs requires more than reproducing static pixels. A practical frontend specification pairs route screenshots and local visual assets with a brief behavior description. Turning it into a working application requires not only faithfully recovering layouts and grounding local assets, but also accurately implementing cross-page and in-page interactions such as route navigation and stateful widget updates. Mastering these interactions is the core challenge of interactive website generation, as they never appear in one image.",

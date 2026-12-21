@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "物理推理",
-  "core": "仅使用合成物理场景进行微调的方法，以提高视觉语言模型在物理推理任务上的表现",
-  "gain": "SFT在PhysBench Test上的准确率从40.7%提升到47.6%，提升6.9个百分点，改善了27/39子任务",
-  "kind": "分析研究"
+  "task": "视觉语言模型中的物理推理",
+  "core": "在无需人类标注的情况下，利用模拟器生成的场景与自由文本答案对Qwen3-VL-30B进行微调，使其从合成场景中学习到可迁移的物理规律",
+  "gain": "在PhysBench测试集上准确率从40.7%提升至47.6%，提升6.9个百分点，27个子任务有改善",
+  "kind": "新方法"
  },
  "about": {
   "en": "We study whether synthetic simulator scenes alone can supply an effective training signal."
@@ -69,39 +69,43 @@
  },
  "aid": "2612.19218",
  "story": {
-  "task": "物理推理",
-  "what": "仅使用合成物理场景进行微调的方法，以提高视觉语言模型在物理推理任务上的表现",
-  "claim": "作者认为合成物理场景可以作为有效的训练信号，使视觉语言模型学习物理推理",
-  "prior": "前人通常使用物理标签数据进行微调，但这种方法成本高且难以扩展",
-  "gap": "前人在合成场景上进行微调时，发现模型在真实世界场景上的表现不佳，且难以将这种学习转移到真实世界中",
-  "kind": "分析研究",
-  "hook": "合成物理场景低成本提高视觉语言模型的物理推理能力",
+  "task": "视觉语言模型中的物理推理",
+  "what": "在无需人类标注的情况下，利用模拟器生成的场景与自由文本答案对Qwen3-VL-30B进行微调，使其从合成场景中学习到可迁移的物理规律",
+  "claim": "作者认为，视觉语言模型真正需要的不是外观匹配，而是对物理规律的内在理解，这种理解可以通过合成物理场景的可验证状态直接获得",
+  "prior": "前人依赖人工标注的物理数据进行训练，如PhysBench、SeePhys和PhysReason等基准中的标注数据，但标注成本高且难以覆盖全部物理子任务",
+  "gap": "人工标注耗时耗力，且难以覆盖复杂物理场景；现有方法无法在不牺牲模型通用能力的前提下，实现对真实世界物理推理的有效迁移",
+  "kind": "新方法",
+  "hook": "合成物理胜过人工标注",
   "how": [
    {
-    "h": "合成场景生成",
-    "d": "使用物理一致的监督生成合成场景，包含2-5个几何体，随机质量、大小、颜色、初始速度和照明"
+    "h": "构建合成训练集",
+    "d": "使用模拟器生成包含2-5个几何体（盒子、球体、圆柱体）的场景，设置随机质量、大小、颜色、初速度和光照，无真实世界纹理或杂项，仅依赖物理引擎状态输出答案"
    },
    {
-    "h": "微调",
-    "d": "在合成场景上微调Qwen3-VL-30B，使用直接从模拟状态读取的文本答案，无需人工注释和本地GPU"
+    "h": "微调模型参数",
+    "d": "将Qwen3-VL-30B在合成场景上进行监督微调，答案直接来自模拟器状态，无需人工标注或本地GPU，训练过程完全基于可验证的物理信号"
    },
    {
-    "h": "验证",
-    "d": "使用模拟验证的奖励进行后续的Group Relative Policy Optimization (GRPO)阶段，保留并增加对未训练的通用领域的改进"
+    "h": "引入GRPO优化阶段",
+    "d": "在微调后加入Group Relative Policy Optimization阶段，使用模拟器可验证的奖励信号进行进一步优化"
    }
   ],
   "proof": [
    {
     "h": "PhysBench Test",
-    "d": "SFT在PhysBench Test上的准确率从40.7%提升到47.6%，提升6.9个百分点，改善了27/39子任务，Scene域提升20.1个百分点"
+    "d": "在PhysBench测试集上准确率从40.7%提升至47.6%，提升6.9个百分点，27个子任务有改善，场景类任务提升20.1个百分点，说明模型在真实世界物理推理中实现了有效迁移"
    },
    {
     "h": "ScienceQA-Physics",
-    "d": "在ScienceQA-Physics探针上，前人物理知识能力没有显著下降（方向上-4.5个百分点，p=0.09；探针未达到统计显著性，不能排除小幅度下降）"
+    "d": "在ScienceQA-Physics探针中，模型的教科书物理能力出现-4.5个百分点的下降趋势，但p值为0.09，未达显著水平，表明模型未丧失基础知识"
+   },
+   {
+    "h": "R2-redo",
+    "d": "在R2-redo基准上，图像与视频模态提升12.7个百分点，图像单独模态仅提升0.3个百分点，说明模型对动态物理过程的推理能力显著增强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Modern vision-language models (VLMs) achieve strong results on broad multimodal benchmarks but remain unreliable on physics-grounded visual reasoning such as predicting whether a stack will topple, which of two fluids is more viscous, or where a rolling ball will end up. Closing this gap with human-labelled physics data is expensive: annotation requires domain expertise and scales poorly. Existing physics-VLM benchmarks such as PhysBench, SeePhys, and PhysReason also report a long tail of subtasks where even frontier models leave substantial headroom. This bottleneck motivates a methodological question: can a VLM learn physics from a sandbox? We fine-tune on synthetic scenes of coloured boxes, spheres, and cylinders interacting in a simulator, then test on PhysBench real-world photos and videos. The source data is deliberately stripped down (geometric objects, minimal visual detail, no people, no clutter), while the target data is naturalistic and visually complex. If PhysBench accuracy improves, that is consistent with learning transferable physical regularities rather than matching synthetic appearance.",

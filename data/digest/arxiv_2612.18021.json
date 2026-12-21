@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "医学视觉问答",
-  "core": "新的方法SWOGS，用于在预训练模型周围发现领域专家",
-  "gain": "整体准确率从52.85%提高到63.91%，增益为11.06%；16.89%、18.60%",
-  "kind": "分析研究"
+  "task": "发现领域专家模型",
+  "core": "SWOGS通过分析样本级梯度几何结构，识别出重复出现的局部特化模式，并将其量化为数据支持的扰动方向，最终构建紧凑的专家集合",
+  "gain": "整体准确率从52.85%提升至63.91%，在X-Ray、fundus和OCT任务上分别提升16.89%",
+  "kind": "新方法"
  },
  "about": {
   "en": "We propose Sample-Wise Optimisation Geometry for Specialist Discovery (SWOGS), which reframes local model adaptation as a geometry-guided specialist discovery problem."
@@ -52,35 +52,47 @@
  },
  "aid": "2612.18021",
  "story": {
-  "task": "医学视觉问答",
-  "what": "新的方法SWOGS，用于在预训练模型周围发现领域专家",
-  "claim": "作者认为，通过分析样本级梯度，可以发现预训练模型周围任务特化的行为模式",
-  "prior": "最近的方法主要依赖于细调或训练后的调整，探索局部权重扰动来发现任务特定的变体",
-  "gap": "当前方法缺乏指导，需要大量的候选评估和昂贵的推理时间集成",
-  "kind": "分析研究",
-  "hook": "通过样本级损失景观中的结构，发现有效的专家",
+  "task": "发现领域专家模型",
+  "what": "SWOGS通过分析样本级梯度几何结构，识别出重复出现的局部特化模式，并将其量化为数据支持的扰动方向，最终构建紧凑的专家集合",
+  "claim": "作者认为任务特化行为本质上是下游损失空间中可重复结构的体现，而非随机搜索中的偶然发现",
+  "prior": "Neural Thickets通过在预训练模型周围随机采样局部扰动，评估其在任务数据上的表现，保留高分变体",
+  "gap": "前人方法依赖随机探索，无法识别损失空间中的结构性特化模式，导致发现效率低、需要大量候选模型和多模型集成，尤其在小数据场景下成本高昂",
+  "kind": "新方法",
+  "hook": "用梯度几何发现特化专家",
   "how": [
    {
+    "h": "梯度签名计算",
+    "d": "对每个训练样本计算受限锚点梯度，作为样本级损失地形的一阶探针，用于发现重复的特化模式"
+   },
+   {
     "h": "模式发现",
-    "d": "计算每个样本的受限锚梯度，作为样本级损失景观的一阶探针"
+    "d": "通过聚类和分析梯度签名，识别出在不同样本中反复出现的梯度方向，这些方向对应潜在的特化结构"
    },
    {
     "h": "方向量化",
-    "d": "量化发现的模式方向，基于持有数据"
+    "d": "将发现的模式梯度方向转化为数据支持的扰动方向，形成可操作的专家候选方向"
    },
    {
-    "h": "选择专家集",
-    "d": "使用持有数据选择紧凑的专家集"
+    "h": "专家集合构建",
+    "d": "基于验证集数据评估扰动方向的性能，选择最优的少数方向组合，生成紧凑且高效的专家模型集合"
    }
   ],
   "proof": [
    {
     "h": "Qwen2-VL-2B",
-    "d": "整体准确率从52.85%提高到63.91%，增益为11.06%；16.89%、18.60%、14.13%的增益分别在X-Ray、视网膜和OCT上"
+    "d": "整体准确率从52.85%提升至63.91%，在X-Ray、fundus和OCT任务上分别提升16.89%、18.60%和14.13%，显著优于Neural Thickets"
+   },
+   {
+    "h": "Gemma-3-4B",
+    "d": "准确率从35.48%提升至48.91%，表明在基础模型性能较弱时，SWOGS能有效暴露任务支持的特化方向"
+   },
+   {
+    "h": "Qwen2.5-VL-3B",
+    "d": "整体准确率从57.48%提升至65.31%，验证了方法在不同规模模型上的通用性与有效性"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Pretrained models provide strong general-purpose anchors, but downstream settings require specialisation to narrow task distributions, domain-specific inputs, or specialised reasoning patterns. Supervised fine-tuning and post-training methods, including reinforcement learning from human feedback (RLHF), Direct Preference Optimization (DPO), Group Relative Policy Optimization (GRPO) are standard mechanisms to adapt pretrained models to desired behaviours. However, when task-specific data or computing resources are limited or data are drawn from domains that differ from the pretrained model’s broad training distribution, global post-training can be data-inefficient or brittle, and full fine-tuning may distort useful pretrained representations.",

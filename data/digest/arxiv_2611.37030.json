@@ -8,9 +8,9 @@
  "at": "2026-12-16",
  "gist": {
   "task": "超长视频生成",
-  "core": "Continuo为一部电影生成完整的镜头计划，包括人物和道具的注册",
-  "gain": "823个冻结问题，正确回答80%，比StoryEngine、ViMax",
-  "kind": "分析研究"
+  "core": "Continuo 基于故事账本规划整部电影的镜头脚本，通过依赖关系选择上下文，将每个镜头的请求与历史事实一致性的检查结合，实现跨千镜头的连贯性规划",
+  "gain": "在 823 个冻结问题中，Continuo 的请求被三名 LLM 判定正确率达 80%，优于 StoryEngine",
+  "kind": "新方法"
  },
  "about": {
   "en": "We introduce Continuo, an engine that plans and checks a shot plan for an entire film."
@@ -68,34 +68,38 @@
  "aid": "2611.37030",
  "story": {
   "task": "超长视频生成",
-  "what": "Continuo为一部电影生成完整的镜头计划，包括人物和道具的注册",
-  "claim": "作者认为超长视频生成的瓶颈在于缺乏对故事事实的持续记录",
-  "prior": "前人通常仅计划几分钟的视频或几十个镜头的故事，无法处理长达两小时的电影",
-  "gap": "前人的做法无法记录每个镜头依赖的故事事实，导致无法追踪一个场景如何影响后续多个场景",
-  "kind": "分析研究",
-  "hook": "通过故事登记系统，Continuo记录每个镜头依赖的故事事实",
+  "what": "Continuo 基于故事账本规划整部电影的镜头脚本，通过依赖关系选择上下文，将每个镜头的请求与历史事实一致性的检查结合，实现跨千镜头的连贯性规划",
+  "claim": "作者认为，视频生成的真正瓶颈是缺乏对故事事实的可追溯性和依赖性建模，而非生成长度本身",
+  "prior": "前人方法如 StoryEngine、ViMax、VideoMemory 和 CineCrew 仅规划几十到几百个镜头，依赖自由文本节点或静态状态，无法记录每个事实的来源和依赖关系",
+  "gap": "前人方法无法追踪镜头间依赖关系，缺乏对故事事实来源和演进的记录，导致无法验证长序列中前后镜头的一致性，从而无法保证跨场景的连贯性",
+  "kind": "新方法",
+  "hook": "依赖追溯胜过时间顺序",
   "how": [
    {
-    "h": "规划",
-    "d": "将剧本转化为大纲，切割为镜头窗口，记录每个镜头前引入的人物和道具，提交每个窗口，列出无法解决的问题，并为每个镜头生成请求"
+    "h": "构建故事大纲",
+    "d": "将剧本按场景切分，建立从 s_1 到 s_N 的场景序列，作为规划的输入基础"
    },
    {
-    "h": "故事登记",
-    "d": "记录每个事实的作者，每个窗口依赖的部分记录每个事实，检查每个镜头与之对比，修复错误"
+    "h": "建立全局注册表",
+    "d": "为每个场景中出现的人物和道具分配唯一 ID 和名称，确保后续镜头可引用早期引入的实体"
+   },
+   {
+    "h": "分层规划窗口",
+    "d": "按电影、三幕、场景段、镜头等层级逐步规划，每个窗口仅依赖其前置依赖的账本信息，避免冗余更新"
+   },
+   {
+    "h": "检查与修复",
+    "d": "每个镜头计划在生成后，与故事账本中的事实记录比对，若发现冲突则触发修复流程，失败的修复记录在计划中保留"
    }
   ],
   "proof": [
    {
-    "h": "Scene-Pair Eval (SPE",
-    "d": "823个冻结问题，正确回答80%，比StoryEngine、ViMax、VideoMemory和CineCrew的最高回答率66%和68%高出很多，比第二名的LLM高出8%"
-   },
-   {
-    "h": "Scene-Pair Eval (SPE",
-    "d": "在物体问题上，正确回答59%，比最高回答率40%和44%高出很多"
+    "h": "On Scene-Pair Eval (SPE)",
+    "d": "在 823 个冻结问题中，Continuo 的请求被三名 LLM 判定正确率达 80%，优于 StoryEngine、ViMax"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "We plan a whole film for a video model. The input is a feature screenplay; the output is a shot plan. A scene is one screenplay scene, the text under one heading; scenes are numbered in screenplay order, and a gap between two scenes is counted in scenes. Story time is when an event happens in the story; screen time is the order and length of the shots. A shot is one planned clip: what the video model renders in one call, one cut, as long as its action and speech take. Its shot request is the text a planner would send to the video model for it, and a plan is a film’s shots in screen order with their requests. Following CineCrew, we call this setting ultra-long-form video generation and fix it by numbers: one work of an hour or more, made of hundreds to about a thousand shots; long-video methods report four to ten minutes.",

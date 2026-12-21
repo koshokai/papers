@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "视觉问答",
-  "core": "零样本的模型链，分别处理问题回答、证据提取和虚假前提验证",
-  "gain": "52.05 vs 41.98，证明掩码质量提升",
-  "kind": "分析研究"
+  "task": "零样本视觉问答",
+  "core": "无需训练的多模型链路，由Qwen3.6-27B生成答案和框，SAM3生成掩码，Qwen3-VL-8B盲检前提，通过守卫规则过滤错误答案",
+  "gain": "在VistaQA上获得54.65 GROVE分数，优于最佳系统45.53，其中75.2%的得分来自虚假前提问题",
+  "kind": "新方法"
  },
  "about": {
   "en": "We present a zero-shot chain of open-weight models that answers, grounds, and then doubts the premise, and evaluate it on VistaQA, where 27% of questions ask about something absent."
@@ -78,39 +78,39 @@
  },
  "aid": "2611.38665",
  "story": {
-  "task": "视觉问答",
-  "what": "零样本的模型链，分别处理问题回答、证据提取和虚假前提验证",
-  "claim": "作者认为零样本系统通过识别虚假前提获得优势",
-  "prior": "最强系统采用一个视觉语言模型和一个可提示的分割器，依赖模型自动识别虚假前提",
-  "gap": "最强系统依赖单一模型识别虚假前提，而零样本系统通过分离任务来解决这一问题",
-  "kind": "分析研究",
-  "hook": "零样本系统通过分离任务识别虚假前提",
+  "task": "零样本视觉问答",
+  "what": "无需训练的多模型链路，由Qwen3.6-27B生成答案和框，SAM3生成掩码，Qwen3-VL-8B盲检前提，通过守卫规则过滤错误答案",
+  "claim": "作者认为真正制约系统性能的不是答案准确性，而是对缺失对象的识别能力",
+  "prior": "前人将一个视觉语言模型与SAM3结合，依赖该模型自行判断前提是否成立，假设其能自动察觉虚假前提",
+  "gap": "现有系统将答案生成与前提验证交给同一模型，无法可靠识别缺失对象，导致在27%的虚假前提问题上表现脆弱",
+  "kind": "新方法",
+  "hook": "识别缺失比找答案更重要",
   "how": [
    {
-    "h": "回答",
-    "d": "Qwen3.6-27B生成答案和证据框"
+    "h": "生成答案与框",
+    "d": "Qwen3.6-27B被提示生成一个句子答案和一组标注框，若对象不存在则框为空集"
    },
    {
-    "h": "分割",
-    "d": "SAM3将框转换为掩码"
+    "h": "生成掩码",
+    "d": "SAM3基于输入框生成对应像素级掩码，将每个框映射为完整图像区域的掩码"
    },
    {
-    "h": "验证",
-    "d": "Qwen3-VL-8B验证虚假前提"
+    "h": "盲检前提",
+    "d": "Qwen3-VL-8B在不知答案的情况下，单独判断问题所依赖的对象是否存在，若不满足则触发守卫规则"
    }
   ],
   "proof": [
    {
-    "h": "mIoU",
-    "d": "52.05 vs 41.98，证明掩码质量提升"
+    "h": "VistaQA",
+    "d": "在VistaQA上获得54.65 GROVE分数，优于最佳系统45.53，其中75.2%的得分来自虚假前提问题，说明对缺失对象的识别显著提升"
    },
    {
-    "h": "GROVE",
-    "d": "54.65 vs 45.53，证明系统性能提升"
+    "h": "代理集",
+    "d": "在560个问题的代理集上，Qwen3-VL-8B盲检捕获了138个虚假前提，远超其自身答案生成阶段的68个，表明前提验证能力独立且更强"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Grounding an answer presumes that there is something to ground. VistaQA puts that presumption to the test: it asks a vision-language model (VLM) to answer a question about an image and to segment every instance of its evidence, yet 27% of its 1,157 questions rest on a false premise. For these, correctness requires not only identifying what is present, but also recognizing what is absent. Its metric, GROVE (Section 4), caps a wrong answer at 0.32 or less and gives such a response the full 1.0, so answer accuracy and a reliable premise check matter more than mask quality. Yet the strongest published systems pair one VLM with SAM3 and leave the premise to that model alone, assuming that a model intent on answering will also notice.",

@@ -7,10 +7,10 @@
  "model": "qwen2.5-3b-instruct-q4_k_m",
  "at": "2026-12-16",
  "gist": {
-  "task": "点追踪",
-  "core": "基于视觉语言模型的自主代理AgenTAP，用于预测点坐标和可见性，并通过主动推理来验证点的身份",
-  "gain": "在所有评估的后背板上都超越了所有评估的专家视觉模型，APD和OA分别提高了2.5和1.5个百分点",
-  "kind": "数据集"
+  "task": "点对应跟踪",
+  "core": "AgenTAP基于VLM直接预测点坐标和可见性，通过自主选择观察内容并利用证据验证点身份，实现对消失后重现点的重新识别与轨迹重建",
+  "gain": "GPT-6 Astra在APD和OA指标上优于所有专家视觉模型，且在可见性判断上与定位性能高度相关",
+  "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we introduce AgenTAP, a VLM-based agent that directly predicts point coordinates and visibility and actively reasons over videos."
@@ -70,35 +70,47 @@
  },
  "aid": "2611.34943",
  "story": {
-  "task": "点追踪",
-  "what": "基于视觉语言模型的自主代理AgenTAP，用于预测点坐标和可见性，并通过主动推理来验证点的身份",
-  "claim": "作者认为视觉语言模型能够直接预测点的坐标和可见性，无需特定的对应调整",
-  "prior": "传统方法依赖于专家视觉模型，这些模型通过利用图像视点和时间线索来建立点的对应关系",
-  "gap": "视觉语言模型在处理点的对应关系时遇到挑战，特别是在图像外观变化剧烈或点消失后重新出现的情况下",
-  "kind": "数据集",
-  "hook": "首次VLM超越专家视觉模型进行视频点追踪",
+  "task": "点对应跟踪",
+  "what": "AgenTAP基于VLM直接预测点坐标和可见性，通过自主选择观察内容并利用证据验证点身份，实现对消失后重现点的重新识别与轨迹重建",
+  "claim": "作者认为点身份的持续性依赖于对场景的深层理解，而非依赖于外观一致性或显式训练的对应关系",
+  "prior": "前人依赖专家视觉模型通过外观和时间线索进行点匹配，或在特定任务上微调模型以处理消失与重现",
+  "gap": "传统方法在外观剧烈变化或点消失后重现时难以保持点身份一致性，且缺乏对场景语义的主动推理能力",
+  "kind": "新方法",
+  "hook": "VLM主动推理胜过专家模型",
   "how": [
    {
-    "h": "初始化",
-    "d": "从自身的估计开始，代理自主选择要检查的内容"
+    "h": "初始化估计",
+    "d": "AgenTAP从自身对当前帧的估计出发，预测点的坐标和可见性，作为初始假设"
    },
    {
-    "h": "推理",
-    "d": "使用检查结果来验证点的身份并改进预测"
+    "h": "自主选择观察",
+    "d": "根据当前预测，主动选择后续帧或视角进行观察，以获取更多关于点状态的证据"
    },
    {
-    "h": "决策",
-    "d": "根据检查结果自主选择要检查的内容"
+    "h": "证据验证与修正",
+    "d": "通过新观察结果验证点身份，若出现矛盾则调整预测，迭代优化点位置和可见性判断"
+   },
+   {
+    "h": "轨迹重建",
+    "d": "当点消失后重新出现时，利用历史证据和语义推理重建连续的3D轨迹，实现跨帧的点连接"
    }
   ],
   "proof": [
    {
-    "h": "GPT-6 Astra",
-    "d": "在所有评估的后背板上都超越了所有评估的专家视觉模型，APD和OA分别提高了2.5和1.5个百分点"
+    "h": "TrackingBench",
+    "d": "GPT-6 Astra在APD和OA指标上优于所有专家视觉模型，且在可见性判断上与定位性能高度相关，说明其推理能力统一支撑了两个任务"
+   },
+   {
+    "h": "EgoTAP-4D",
+    "d": "在长时真实视频中，AgenTAP对重新出现的点预测接近人类共识，且加入该数据集后D4RT的平均3D跟踪性能提升"
+   },
+   {
+    "h": "Fig.5",
+    "d": "多数VLM在可见性判断上达到79.0 OA，但部分模型如Molmo2定位表现优于其可见性判断，表明理解与预测存在脱节"
    }
   ]
  },
- "sv": 1,
+ "sv": 2,
  "ctx": {
   "intro": [
    "Visual correspondence is a fundamental capability in computer vision. This task is traditionally tackled in two lines of research. Image matching establishes correspondences across viewpoints, while point tracking follows moving surfaces through time. Both rely on expert vision models trained to exploit appearance and temporal cues. As a result, preserving point identity remains challenging when appearance changes dramatically or a point disappears and later reappears.",
