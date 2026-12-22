@@ -3,64 +3,105 @@
  "t": "Diagnosing and Repairing Output Degeneration in Video Large Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
   "task": "修复视频大语言模型输出退化",
-  "core": "CGR方法通过惩罚重复片段扩展、引导注意力至未覆盖帧、检查句子重复，将退化输出问题显著降低",
-  "gain": "在该模型上，循环率从13%降至0.02%，重复句子比例从12.0%降至1.2%",
+  "core": "CGR方法通过触发重复片段、引导注意力覆盖未被覆盖的帧、检查句子重复性，将退化输出转化为更完整、无循环的响应",
+  "gain": "循环率从13%降至0.02%，重复句子比例从12.0%降至1.2%，说明有效抑制了内在循环行为",
   "kind": "新方法"
  },
  "about": {
   "en": "We show that these failures have two origins."
  },
- "abs_zh": "视频大语言模型（VideoLLMs）常常产生空值、截断、混乱或循环的响应，而语义基准测试无法检测到这些失败。我们证明，这些失败具有两个来源。配置故障出现在部署的配置与检查点训练时的配置不一致时。我们追溯了LLaVA-NeXT-Video在发布推理脚本中出现的位置溢出问题，从而导致其产生退化输出，并表明半精度会使Molmo2仅输出感叹号。内在循环在所有模型的修正配置下依然存在，对三个VideoLLMs进行注意力探针分析发现，一个被复制的token会关注到它所复制的token对应的帧，我们将其称为时间指针回归。我们提出了一种无需训练的解码方法——覆盖引导重定位（CGR），该方法惩罚重复片段的扩展，将注意力转向覆盖最少的帧，并检查每个完成句子是否存在重复表述。在13个主流VideoLLM和1000个视频上，CGR将循环率从13%降低到0.02%，将重复句子比例从12.0%降低到1.2%，同时保持与贪婪解码相当的基于字幕的问答准确率。本工作使部署者能够在输出送达用户之前诊断并修复退化输出，从而提升VideoLLMs在实际部署中的可靠性与可信度。",
- "contrib": [],
+ "abs_zh": "视频大语言模型（VideoLLMs）常常产生空值、截断、混乱或循环的响应，而语义基准测试无法检测到这些错误。我们证明这些失败具有两个来源。配置故障出现在部署的配置与检查点训练时的配置不一致时发生。我们追溯了LLaVA-NeXT-Video在发布推理脚本中出现的位置溢出问题，进而发现半精度会导致Molmo2仅输出感叹号。内在循环在所有模型的修正配置下依然存在，对三个VideoLLMs进行注意力探查发现，一个被复制的token会关注到它所复制的帧，我们将其称为时间指针回归。我们提出了一种无需训练的解码方法——覆盖引导重定位（CGR），该方法惩罚重复片段的扩展，将注意力转向覆盖最少的帧，并检查每个完成句子是否存在重复表述。在13个主流VideoLLM和1000个视频上，CGR将循环率从13%降低到0.02%，将重复句子比例从12.0%降低到1.2%，同时保持与贪婪解码相当的基于字幕的问答准确率。本工作使部署者能够在输出交付用户之前诊断并修复退化输出，从而提升VideoLLMs在实际部署中的可靠性与可信度。",
+ "contrib": [
+  {
+   "en": "We propose CGR, which combines a span trigger, coverage-guided re-grounding, and sentence-level restatement control and changes greedy decoding only on repeated spans or restated sentences.",
+   "zh": "我们提出CGR，它结合了跨度触发、覆盖引导的重定位以及句子级重述控制，并仅在重复的跨度或重述的句子上改变贪婪解码。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "修复视频大语言模型输出退化",
-  "what": "CGR方法通过惩罚重复片段扩展、引导注意力至未覆盖帧、检查句子重复，将退化输出问题显著降低",
-  "claim": "作者认为输出退化源于配置偏差与内在循环，而非模型能力不足",
-  "prior": "前人使用贪心解码或简单后处理，无法识别或修复循环和空输出问题",
-  "gap": "前人方法无法诊断配置偏差导致的合同故障，也未发现模型内在的时序指针回归现象",
-  "kind": "新方法",
-  "hook": "配置偏差与内在循环是退化根源",
-  "how": [
+  "title": "Taxonomy of Output Degeneration",
+  "paras": [
    {
-    "h": "惩罚重复扩展",
-    "d": "在解码过程中对重复片段的扩展进行惩罚，抑制连续重复内容的生成"
+    "en": "We use the term output degeneration for a response that fails as text, independently of whether its content is faithful to the video. We define five forms of degeneration from the failures that occur in our experiments, and TABLE I lists them with their origin and the models that show them. We select their thresholds empirically, so that each marks a clear failure of a detailed description. We call a response empty when it contains no word, whether or not it exhausts the token budget, and short when it contains 1–30 words and ends before the token budget is exhausted, since every prompt asks for a detailed description and 30 words amount to about two sentences.",
+    "zh": "我们使用“输出退化”这一术语来描述一种响应未能以文本形式呈现的情况，无论其内容是否忠实于视频。我们根据实验中出现的失败情况，定义了五种退化形式，并在表I中列出了它们的来源以及表现出这些退化形式的模型。我们根据经验选择了这些阈值，使得每种阈值都明确标记出详细描述的失败。当响应不包含任何单词时，无论是否耗尽了token预算，我们称之为“空响应”；当响应包含1到30个单词且在token预算耗尽前结束时，我们称之为“短响应”，因为每个提示都要求提供详细的描述，而30个单词大约相当于两句话。"
    },
    {
-    "h": "引导注意力至未覆盖帧",
-    "d": "将注意力分配到尚未被充分覆盖的视频帧，提升对视频内容的感知能力"
+    "en": "TABLE I: Forms of output degeneration and their origin.",
+    "zh": "表 I：输出退化的形式及其来源。"
+   }
+  ],
+  "parts": []
+ },
+ "concl": [
+  {
+   "en": "Configuration as Part of the Model. The contract faults of Section IV come from ordinary deployment choices and change the failure rate of a model by an order of magnitude, so a degeneration rate, or any other quality measure of a VideoLLM, should be reported together with the configuration that produced it. Before serving, a deployer can cheaply check the position budget against the input sequence and the longest allowed response, and test for nonfinite logits at the first decoding step.",
+   "zh": "配置作为模型的一部分。第四节中提到的合同故障源于普通的部署选择，会使得模型的故障率发生一个数量级的变化，因此，视频视觉-语言模型的退化率，或任何其他质量度量，都应与产生该度量的配置一起报告。在服务前，部署者可以廉价地检查位置预算与输入序列以及最长允许响应之间的关系，并在首次解码步骤中检测非有限的logits。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Configuration as Part of the Model. The contract faults of Section IV come from ordinary deployment choices and change the failure rate of a model by an order of magnitude, so a degeneration rate, or any other quality measure of a VideoLLM, should be reported together with the configuration that produced it. Before serving, a deployer can cheaply check the position budget against the input sequence and the longest allowed response, and test for nonfinite logits at the first decoding step.",
+   "zh": "配置作为模型的一部分。第四节中合同故障源于普通的部署选择，会使得模型的故障率发生一个数量级的变化，因此，视频视觉-语言模型的退化率，或任何其他质量度量，都应与产生该度量的配置一起报告。在服务前，部署者可以廉价地检查位置预算与输入序列以及最长允许响应之间的关系，并在首次解码步骤中检测非有限的logits。"
+  }
+ ],
+ "story": {
+  "task": "修复视频大语言模型输出退化",
+  "what": "CGR方法通过触发重复片段、引导注意力覆盖未被覆盖的帧、检查句子重复性，将退化输出转化为更完整、无循环的响应",
+  "claim": "作者认为输出退化源于部署配置偏差或模型内在循环，而非模型能力不足",
+  "prior": "前人使用贪心解码，未对重复片段或注意力覆盖进行约束，导致空响应、截断或循环",
+  "gap": "前人方法无法识别部署配置错误导致的空输出或循环，也未解决模型内部因注意力自指引发的持续复制问题",
+  "kind": "新方法",
+  "hook": "配置错误也能引发模型崩溃",
+  "how": [
+   {
+    "h": "触发重复片段",
+    "d": "当检测到连续文本片段重复时，引入惩罚机制阻止其扩展，防止形成重复性输出"
+   },
+   {
+    "h": "引导注意力覆盖",
+    "d": "将注意力转向未被充分覆盖的视频帧，确保模型从更多视觉信息中获取上下文"
    },
    {
     "h": "检查句子重复",
-    "d": "对每个生成的句子进行余弦相似度检测，若发现重复则触发修正机制"
+    "d": "对每条生成的句子进行余弦相似度比对，若发现与前文高度相似则触发重生成机制"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-NeXT-Video",
-    "d": "在该模型上，循环率从13%降至0.02%，重复句子比例从12.0%降至1.2%"
+    "d": "循环率从13%降至0.02%，重复句子比例从12.0%降至1.2%，说明有效抑制了内在循环行为"
    },
    {
     "h": "Molmo2",
-    "d": "在半精度下输出仅由感叹号组成，经CGR后恢复正常生成行为"
+    "d": "半精度推理导致仅输出感叹号，说明部署配置偏差可直接引发严重退化"
    },
    {
     "h": "三模型注意力探针",
-    "d": "发现复制token会关注自身复制的帧，证实了时序指针回归的存在"
+    "d": "发现复制token会关注自身复制的帧，证实存在时间指针回归现象，是内在循环根源"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Video large language models (VideoLLMs) are now deployed to describe surveillance footage, summarize recordings for people with visual impairments, and caption video at scale. In each of these settings, a response that is empty, cut short, flooded with punctuation, or caught in a loop is a dependability failure that is easy to miss. Semantic accuracy alone does not capture output failures such as empty, truncated, garbled, or repetitive responses, and multiple-choice accuracy barely moves when a model repeats itself, although repetition is widespread across VideoLLMs. The same visible failure can also require different remedies, since a repetition loop can come from an incorrect deployment configuration, which correcting it removes, or from the model itself, in which case it persists after the configuration is corrected.",
+   "A violation of the inference contract occurs when the deployed configuration departs from the conditions for which the checkpoint was trained. We show that the empty, short, and garbled outputs of LLaVA-NeXT-Video-7B all come from one such fault. Its visual tokens overflow the 4,096 positions of its language model because the released inference script never applies the positional interpolation that it computes, and the place where the overflow occurs is associated with the form of the failure. We call the visual tokens together with the text of the prompt the input sequence of the language model. Empty, short, and garbled responses appear once the input sequence overflows before decoding, and a response that crosses the limit during decoding falls into a loop in 83% and 75% of the cases on the two checkpoints."
+  ],
+  "exp": [
+   "Every setting restates less than DRY (4.7%), and every setting keeps at least as many distinct words, so the gains of CGR do not depend on a narrow choice of values."
+  ]
+ },
+ "aid": "2612.32359",
+ "teaser": {
+  "num": 1,
+  "cap": "Overview of this work. (a) VideoLLM outputs degenerate through contract faults and intrinsic loops, with example outputs. (b) Copied tokens attend to the frames of their source tokens, drawn from our probe statistics. (c) CGR acts only on a repeated span or a restated sentence.",
+  "imgs": [
+   "https://arxiv.org/html/2612.32359v1/overview.png"
+  ],
+  "cap_zh": "本文工作概述。(a) VideoLLM 由于合同故障和内在循环导致输出退化，附有示例输出。(b) 复制的 token 会关注其源 token 对应的帧，来源于我们的探针统计。(c) CGR 仅作用于重复的片段或重述的句子。"
+ }
 }

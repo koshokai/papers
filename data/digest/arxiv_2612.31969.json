@@ -3,64 +3,135 @@
  "t": "I Feel How You See: A Dynamics Model for Predicting Forces and Kinematics for High-Touch Robotic Manipulation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
-  "task": "力与运动预测",
-  "core": "BDM模型基于预接触信息，联合生成物理潜变量和视觉潜变量，将力/扭矩轨迹与末端轨迹同步预测出来",
-  "gain": "轨迹CRPS从0.036降至0.009，下降75%，说明预测轨迹更符合真实物理行为",
+  "task": "预测力与运动动态",
+  "core": "BDM模型基于预接触信息，通过联合生成物理潜变量和视觉潜变量，同时预测力/扭矩轨迹与接触后场景",
+  "gain": "BDM将轨迹CRPS降低至0.009（相比0.036），力/扭矩RMSE降低至0.025（相比0.034m）",
   "kind": "新方法"
  },
  "about": {
   "en": "Addressing this gap, we present a Bin Dynamics Model, BDM, for robotic bin stowing via different space-creating sweep motions."
  },
- "abs_zh": "在接触丰富的操作中，力和力矩是接触动态的根本驱动力，决定了物体的运动方式及其对操作的响应。然而，目前大多数世界模型忽略了从预测合理的力/力矩（F/T）轨迹与预测的机器人轨迹相结合中获得的定位。为填补这一空白，我们提出了一种用于机器人托盘存取的Bin动态模型（BDM），通过不同的空间创建扫掠动作实现。该模型仅基于接触前信息（RGB-D图像、物品分割以及计划的刀片扫掠动作），利用一个流匹配的速度场联合生成两个潜在流：一个物理潜在流解码为完整的F/T轨迹和末端执行器轨迹，以及一个视觉潜在流预测接触后场景的DINO嵌入。在真实机器人循环上的评估表明，BDM相较于最强的生成动作模型基线，将轨迹CRPS降低了约75%（0.009 vs. 0.036），相较于整体最强基线，将轨迹RMSE降低了约26%（0.025 vs. 0.034 m）。在预测潜在流上添加轻量级头进一步推动下游任务，例如预测扫掠后创建的空间，其精度达到亚厘米级别，相比特定任务的回归基线表现更优。",
- "contrib": [],
+ "abs_zh": "在接触丰富的操作中，力和力矩是接触动力学的根本驱动力，决定了物体的运动方式及其对操作的响应。然而，目前大多数世界模型忽略了从预测合理力/力矩（F/T）轨迹与预测的机器人轨迹相结合中获得的定位。为填补这一空白，我们提出了一种用于机器人托盘存取的Bin Dynamics Model（BDM），通过不同的空间创建扫动动作实现。仅基于接触前的信息（RGB-D图像、物品分割以及计划的刀片扫动动作），一个流匹配的速度场联合生成两个潜在流：一个物理潜在流解码为完整的F/T轨迹和末端执行器轨迹，以及一个视觉潜在流预测接触后场景的DINO嵌入。在真实机器人循环上的评估表明，BDM将轨迹CRPS降低了约75%（0.009 vs. 0.036），相比最强的生成动作模型基线；并将轨迹RMSE降低了约26%（0.025 vs. 0.034 m），相比整体最强基线。在预测潜在流上的轻量级头进一步推动下游任务，如预测扫动后创建的空间，其精度达到亚厘米级别，相比特定任务的回归基线表现更优。",
+ "contrib": [
+  {
+   "en": "We present BDM, a factored latent dynamics model that jointly generates the contact dynamics and post-stow scene of a sweep using only pre-stow inputs.",
+   "zh": "我们提出BDM，一种因式化的潜在动态模型，仅利用预存输入即可联合生成清扫动作的接触动态和存取后的场景。"
+  },
+  {
+   "en": "We introduce a generative model for contact-rich stowing that jointly generates the contact dynamics trace and post-stow scene latent from pre-stow inputs via conditional flow matching trained and evaluated on various manipulation data.",
+   "zh": "我们提出一种用于接触丰富的收纳的生成模型，该模型通过在多种操作数据上训练和评估的条件流匹配，从预收纳输入中联合生成接触动力学轨迹和收纳后场景的潜在表示。"
+  },
+  {
+   "en": "We introduce a force-weighted spatio-temporal grounding loss that aligns the physics tokens’ attention with the pre-stow image patches the blade touches, and demonstrate through ablations that co-generating the post-stow scene and grounding the image to the physics each yield measurable gains in the predicted traces.",
+   "zh": "我们提出一种基于力的加权时空对齐损失，该损失将物理token的注意力与叶片接触的预存储图像patch对齐，并通过消融实验表明，协同生成后存储场景以及将图像与物理信息对齐，均能在预测轨迹中带来可测量的提升。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We model the sweep as a conditional generative model, instantiated as factored latent flow matching: a single velocity field v_theta jointly transports two latent streams, a physics latent z_phys that decodes to the contact-dynamics trace, and a vision latent z_vis that encodes the post-stow image. Its flow transports Gaussian noise z_0~N(0,I) to samples from, conditioned on the pre-stow observation o and planned sweep a; every conditioning signal is strictly pre-contact, and the post-stow image and ground-truth motion enter only as training targets. Decoding [z_phys; z_vis] with decoder_ft recovers the F/T-plus-trajectory trace tau, while z_vis is supervised toward ztgt_vis, the DINOv3 embedding of the real post-stow image.",
+    "zh": "我们将扫掠过程建模为一个条件生成模型，具体实现为因式化潜在流匹配：一个单一的速度场 v_theta 联合传输两个潜在流，即一个物理潜在 z_phys，其解码可得到接触动力学轨迹，以及一个视觉潜在 z_vis，其编码了收拢后的图像。该流在预设条件——即收拢前的观测 o 和计划扫掠动作 a 下，将高斯噪声 z_0~N(0,I) 传输至样本；所有条件信号均严格在接触前，而收拢后的图像和真值运动仅作为训练目标。通过解码器 decoder_ft 对 [z_phys; z_vis] 进行解码，可恢复 F/T-plus-轨迹轨迹 tau，同时 z_vis 被监督至 ztgt_vis，即真实收拢后图像的 DINOv3 嵌入。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Conditioning: a factored cross-attention DiT",
+    "zh": "条件建模：一种因式分解的交叉注意力 DiT"
+   },
+   {
+    "en": "Latent representations",
+    "zh": "潜在表示"
+   },
+   {
+    "en": "Training Objective",
+    "zh": "训练目标"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We present BDM, a factored latent model of robotic bin dynamics that jointly generates the force/torque and end-effector-trajectory traces, along with the post-contact scene latent, all from pre-contact inputs, with a single flow-matching velocity field transporting a physics and a vision latent in tandem.",
+   "zh": "我们提出BDM，一种机器人bin动力学的因式化潜在模型，该模型从预接触输入出发，通过单一的流匹配速度场协同传输物理和视觉潜在表示，联合生成力/力矩和末端执行器轨迹轨迹，以及接触后的场景潜在表示。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We evaluate against logged robot executions and their realized outcomes rather than running new closed-loop trials, which keeps the results reproducible and deployment-realistic but demonstrates calibrated anticipation of how a sweep will unfold, not closed-loop failure prevention.",
+   "zh": "我们评估的是已记录的机器人执行过程及其实际结果，而非运行新的闭环试验，这使得结果可复现且具有部署现实性，但体现了对清扫过程如何展开的校准预测，而非闭环失败预防。"
+  }
+ ],
  "story": {
-  "task": "力与运动预测",
-  "what": "BDM模型基于预接触信息，联合生成物理潜变量和视觉潜变量，将力/扭矩轨迹与末端轨迹同步预测出来",
-  "claim": "作者认为接触操作中物体的运动响应本质上由力/扭矩序列决定，而非仅依赖视觉变化",
-  "prior": "前人通常仅预测机器人轨迹，忽略力/扭矩的动态演化过程",
-  "gap": "前人方法未建模力/扭矩与物体运动的耦合关系，导致轨迹预测缺乏物理一致性",
+  "task": "预测力与运动动态",
+  "what": "BDM模型基于预接触信息，通过联合生成物理潜变量和视觉潜变量，同时预测力/扭矩轨迹与接触后场景",
+  "claim": "作者认为在高触碰操作中，物体运动的真实动态不仅取决于视觉变化，更依赖于力/扭矩的物理演化，而这一演化应从预接触信息中被建模",
+  "prior": "前人多仅预测视觉未来，或在执行时依赖力反馈，缺乏从预接触信息中联合建模力与运动轨迹的统一框架",
+  "gap": "前人方法忽略力/扭矩轨迹与视觉变化的联合建模，导致无法准确预测接触行为的多样性，如干净清扫或卡滞现象",
   "kind": "新方法",
-  "hook": "力与运动同步预测",
+  "hook": "力与视觉共生成，预测更真实",
   "how": [
    {
-    "h": "输入处理",
-    "d": "接收RGB-D图像、物体分割结果和规划的刀片扫动路径作为输入"
+    "h": "输入预处理",
+    "d": "输入为RGB-D图像、物品分割结果和预规划的刀片扫动路径，所有信息均在接触前获取，不包含接触后的任何观测"
    },
    {
-    "h": "联合生成潜流",
-    "d": "通过流匹配生成速度场，同时输出物理潜变量（解码为F/T轨迹和末端轨迹）和视觉潜变量（解码为DINO嵌入的后接触场景）"
+    "h": "联合流匹配",
+    "d": "使用单个速度场v_θ对高斯噪声进行流匹配，同时生成物理潜变量z_phys和视觉潜变量z_vis，两者共享条件输入"
    },
    {
-    "h": "潜变量解码",
-    "d": "物理潜变量被解码为完整的力/扭矩时间序列和末端执行器轨迹，视觉潜变量用于重建接触后的场景表示"
+    "h": "解码输出",
+    "d": "物理潜变量通过解码器decoder_ft恢复为完整的力/扭矩轨迹与末端执行器运动轨迹，视觉潜变量被训练以匹配真实接触后场景的DINOv3嵌入"
+   },
+   {
+    "h": "力-空间对齐损失",
+    "d": "引入力加权时空对齐损失，使物理潜变量的注意力与刀片接触的预接触图像块对齐，增强物理动态与视觉输入的关联性"
    }
   ],
   "proof": [
    {
     "h": "real-robot cycles",
-    "d": "轨迹CRPS从0.036降至0.009，下降75%，说明预测轨迹更符合真实物理行为"
+    "d": "BDM将轨迹CRPS降低至0.009（相比0.036），力/扭矩RMSE降低至0.025（相比0.034m），表明物理轨迹预测更准确"
    },
    {
-    "h": "real-robot cycles",
-    "d": "轨迹RMSE从0.034降至0.025，下降26%，表明运动预测精度显著提升"
+    "h": "ablation study",
+    "d": "移除视觉监督后，轨迹RMSE翻倍，力/扭矩RMSE从5.75N升至9.29N，说明视觉信息对物理轨迹的建模至关重要"
    },
    {
-    "h": "space prediction",
-    "d": "空间预测达到亚厘米精度，优于任务特定回归基线，说明力/扭矩预测可有效指导空间生成"
+    "h": "移除路径点监督",
+    "d": "力/扭矩RMSE从5.75N上升至8.08N，表明规划路径对力分布校准有显著影响，模型存在路径依赖性"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "World models have become central to learning-based control as predictors of how an environment evolves under an agent’s action. All of them model the visual future: they forecast pixels or visual latents and couple this to a policy (Lyu et al., 2025; Sun et al., 2026; Su et al., 2026b; Zheng et al.,; Hafner et al., 2020). However, in contact-rich manipulation, the decisive variable is not just what the scene will look like but what the robot will feel: the force/torque (F/T) signature of an interaction is the clearest evidence of whether contact proceeded as intended and how the interaction unfolded. Force is increasingly used as an input to contact-rich policies, and a few recent models predict future wrenches as an execution-time reference. However, a high-fidelity model that predicts the physical consequences of an action (forces, motion, and resulting scene) before execution from pre-contact information alone remains open. We study this in the context of large-scale ( ~ 250K) confined space multi-item manipulation using data from the robotic system of, where a blade is inserted into a cluttered bin (Figure 1) and swept to displace items and create space for a new item to be stowed (we use pre-stow and post-stow for the pre- and post-contact phases throughout). The outcome hinges on the partially observable configuration of items the blade will contact; thus, the same visible scene and planned sweep can yield very different force traces and outcomes: a clean sweep, a jam, or a dropped item. This mapping from (scene, plan) to realized dynamics, thus, presents a multimodal distribution to be fitted by a generative model: we must represent a distribution over what could happen, not a single expected trace."
+  ],
+  "exp": [
+   "Removing the post-stow vision supervision ( L_flowvis) doubles trajectory RMSE and raises F/T RMSE in step ( 5.75!→!9.29 N), direct evidence that forcing the shared latent to also explain the post-sweep scene improves the physical trace it decodes, not the flow-matching head alone.",
+   "Dropping the planned-sweep waypoints moderately reduces point accuracy (F/T RMSE 5.75!→!8.08 N) but sharply miscalibrates the force distribution (F/T NLL 3.54!→!7.16; Table 2).",
+   "Lightweight heads over K=50 frozen-model rollouts (no gradient flow-back) outperform a task-specific regression baseline on prediction of created space."
+  ]
+ },
+ "aid": "2612.31969",
+ "fig": {
+  "num": 2,
+  "cap": "BDM overview. A factored flow-matching DiT, conditioned only on pre-contact signals (frozen DINOv3 pre-stow image features, segmentation, depth, and the planned sweep), jointly generates a physics latent and a post-stow vision latent; the physics latent decodes to the force/torque and trajectory trace, while the vision latent is supervised toward the frozen DINOv3 embedding of the real post-stow image.",
+  "imgs": [
+   "https://arxiv.org/html/2612.31969v1/pipeline.png"
+  ],
+  "cap_zh": "BDM 概览。一个因式分解的流匹配 DiT，仅基于接触前信号（冻结的 DINOv3 预存储图像特征、分割、深度以及计划的扫掠动作），联合生成一个物理隐变量和一个后存储视觉隐变量；物理隐变量解码为力/力矩和轨迹轨迹，而视觉隐变量则被监督至真实后存储图像的冻结 DINOv3 嵌入。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Blade-sweep stowing task. Top: pre- and post-contact RGB views of the bin, before and after the robot blade sweep. Bottom: the blade is inserted into a packed bin and swept to displace items and open space for a new one. As the items the blade will contact might be occluded from the pre-stow view, similar-looking bins can yield very different force traces and outcomes, motivating a generative model of contact dynamics.",
+  "imgs": [
+   "https://arxiv.org/html/2612.31969v1/figures/fig1.png"
+  ],
+  "cap_zh": "刀片收纳任务。上图：收纳箱在机器人刀片扫过前后的RGB视图。下图：刀片插入装满物品的收纳箱中并扫过以移动物品，为新物品腾出空间。由于刀片接触的物品在预收纳视图中可能被遮挡，相似外观的收纳箱可能产生非常不同的力迹和结果，这促使我们建立接触动力学的生成模型。"
+ }
 }

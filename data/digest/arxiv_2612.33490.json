@@ -3,64 +3,93 @@
  "t": "Vision at the Edge of Compression",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
   "task": "图像压缩与视觉检索",
-  "core": "将图像编码为每张2到16字节的紧凑码，通过冻结图像嵌入的残差k-means实现，该码可直接用于图像搜索和视觉语言模型输入",
-  "gain": "在2.5字节压缩下达到59.5%零样本准确率，为未压缩嵌入的78%，而产品和加法量化器在相同规模下仅达22.8%",
+  "core": "将图像嵌入通过残差k-means编码为最多16字节的代码，该代码既可用于大规模图像集合的搜索，也可作为视觉语言模型的唯一视觉输入",
+  "gain": "在2.5字节下达到59.5%零样本准确率，为未压缩嵌入的78%，而产品与加法量化在相同大小下仅达22.8%",
   "kind": "新方法"
  },
  "about": {
-  "en": "We show that a compact 2- to 16-byte code per image, obtained from a frozen image embedding via residual k-means, is enough both to search large image collections and to serve as the sole visual input to a vision-language model (VLM)."
+  "en": "We show that a compact 2- to 16-byte code per image, obtained from a frozen image embedding via residual k -means, is enough both to search large image collections and to serve as the sole visual input to a vision-language model (VLM)."
  },
- "abs_zh": "我们证明，通过残差k-means从冻结的图像嵌入中获得的每张图像仅需2到16字节的紧凑编码，既足以在大规模图像集合中进行搜索，也能作为视觉-语言模型（VLM）的唯一视觉输入。与其为每次查询存储1.5 KB的嵌入或重新运行视觉编码器对原始图像进行编码，每张图像仅需编码一次，生成一个最多缩小768倍的代码；此后，语言模型直接从这些字节中回答问题，再无需看到任何像素。在2.5字节（614倍压缩）时，单个大型初始代码本仍保留了图像的高层语义概念，达到59.5%的ImageNet零样本准确率（相当于未压缩嵌入的78%），而相同大小下的产品量化器和加法量化器最高仅达到22.8%。低于2字节时，性能急剧下降，每移除半个字节约损失22点。额外的残差代码本逐步优化表示，且每个前缀始终是一个有效代码，因此单个存储值既支持粗粒度类别搜索，也支持找到特定图像。当LLaVA风格的模型仅基于此代码进行条件化时，8字节保留了未压缩嵌入相对于错误图像控制的85%视觉增益。信息在压缩过程中保持清晰的顺序：场景类型在2字节时出现，物体身份在4字节时显现，而属性和计数即使在16字节时仍部分丢失。在Web规模下，十亿张图像仅需2.5 GB加上一个共享的1.6 GB代码本，而非1.5 TB，且文本查询可在几秒内对所有图像进行评分。",
+ "abs_zh": "我们证明，通过残差k-means从冻结的图像嵌入中获得的每张图像仅需2到16字节的紧凑编码，既足以在大规模图像集合中进行搜索，也能作为视觉-语言模型（VLM）的唯一视觉输入。相比于存储1.5 KB的嵌入或每次查询都重新运行视觉编码器处理原始图像，每张图像仅需一次编码，生成一个最多缩小768倍的代码；此后，语言模型直接从这些字节中回答问题，再无需看到任何像素。在2.5字节（614倍压缩）时，单个大型初始代码本仍保留了图像的高层语义，达到59.5%的ImageNet零样本准确率（相当于未压缩嵌入的78%），而相同大小下的产品量化器和加法量化器最高仅达到22.8%。低于2字节时，性能急剧下降，每减少半个字节约损失22点。额外的残差代码本逐步优化表示，且每个前缀始终是一个有效代码，因此单个存储值既支持粗粒度类别搜索，也支持找到特定图像。当LLaVA风格的模型仅基于该代码进行条件化时，8字节仍保留了未压缩嵌入相对于错误图像控制的85%视觉增益。信息在压缩过程中保持清晰的顺序：场景类型在2字节时出现，物体身份在4字节时显现，而属性和计数即使在16字节时仍部分丢失。在Web规模下，十亿张图像仅需2.5 GB加上一个共享的1.6 GB代码本，而非1.5 TB，且文本查询可在几秒内对所有图像进行评分。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We start from a frozen SigLIP-B/16 image encoder. Each image passes through it once, when it is added to the collection. We normalize the resulting 768-dimensional embedding x to unit length. We do not change the encoder, and from this point on we no longer need the image itself.",
+    "zh": "我们从一个冻结的 SigLIP-B/16 图像编码器开始。每张图像在被加入集合时仅经过该编码器一次。我们将得到的 768 维嵌入 x 归一化到单位长度。我们不修改编码器，从此时起我们不再需要图像本身。"
+   },
+   {
+    "en": "The first level of the code assigns x to the nearest of 2b_1 codewords in a codebook C_1. We store only the index i_1 of that codeword, which takes b_1 bits. We choose b_1 as large as the fitting data allows. With 10 million images, a codebook of 220 entries still leaves about ten images per codeword, and accuracy keeps rising up to that size.",
+    "zh": "第一层编码将 x 映射到代码本 C_1 中最近的 2b_1 个码字之一。我们仅存储该码字的索引 i_1，其占用 b_1 位。我们选择 b_1 为数据拟合所允许的最大值。在拥有 1000 万张图像的情况下，大小为 220 的代码本仍保留每个码字约十张图像，且准确率一直提升到该规模。"
+   },
+   {
+    "en": "Table 1: A few bytes are a usable view of the image.",
+    "zh": "表1：几字节是图像的一个可用视图。"
+   },
+   {
+    "en": "visual input tokens GQA MMBench POPE MMStar SEED MME-P",
+    "zh": "视觉输入token GQA MMBench POPE MMStar SEED MME-P"
+   }
+  ],
   "parts": []
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "For a practitioner, the recipe is short. Embed each image once with a frozen contrastive encoder. Fit a first codebook with e-means on about ten training images per entry, add residual codebooks of 216 entries, and store up to 16 bytes per image. Read only the first level, 2 to 2.5 bytes depending on its size, for broad search, which scans a billion images in seconds. Read the full code to find one particular photo. Hand the same code to a VLM trained on it to answer questions without the image.",
+   "zh": "对于实践者而言，该方法非常简洁。将每张图像仅通过一个冻结的对比编码器进行嵌入。使用 e-means 在大约每条条目对应十张训练图像上拟合第一个码本，添加包含 216 条目的残差码本，并为每张图像存储最多 16 字节。仅读取第一层级，根据其大小消耗 2 到 2.5 字节，用于广义搜索，该搜索可在几秒内扫描十亿张图像。读取完整码本以定位特定照片。将相同的码本提供给一个在该图像上训练过的视觉-语言模型（VLM），使其能够在不查看图像的情况下回答问题。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "图像压缩与视觉检索",
-  "what": "将图像编码为每张2到16字节的紧凑码，通过冻结图像嵌入的残差k-means实现，该码可直接用于图像搜索和视觉语言模型输入",
-  "claim": "作者认为视觉信息在极端压缩下仍能保留高层语义结构，关键语义层级按压缩程度有序浮现",
-  "prior": "前人通常使用1.5KB的完整图像嵌入或每次查询重新运行视觉编码器进行检索",
-  "gap": "前人方法存储开销大、计算成本高，且未探索压缩码直接驱动视觉语言模型的可行性，忽略了压缩后语义层级的有序性",
+  "what": "将图像嵌入通过残差k-means编码为最多16字节的代码，该代码既可用于大规模图像集合的搜索，也可作为视觉语言模型的唯一视觉输入",
+  "claim": "作者认为图像的高层语义在极小字节下仍可保留，且无需重建原始像素即可支持有效视觉理解",
+  "prior": "前人使用向量量化压缩嵌入到8到64字节，或压缩VLM对图像的视图为单个向量token，但这些token仍为数KB大小",
+  "gap": "现有方法在压缩后仍需重建图像或使用大向量，导致存储和推理开销巨大；而真正有效的压缩应能同时支持搜索与语言模型推理",
   "kind": "新方法",
-  "hook": "压缩到2字节仍保留场景与物体语义",
+  "hook": "几字节存图，一问即答",
   "how": [
    {
-    "h": "编码生成",
-    "d": "对冻结的图像嵌入使用残差k-means进行聚类，生成每张图像对应的一个2到16字节的紧凑码"
+    "h": "冻结编码器",
+    "d": "使用冻结的SigLIP-B/16图像编码器对每张图像进行一次前向计算，生成768维嵌入并归一化，之后不再需要原始图像"
    },
    {
-    "h": "多级优化",
-    "d": "引入额外的残差码本逐步优化表示，每个前缀码均保持有效，支持粗粒度分类与精确定位图像"
+    "h": "第一级量化",
+    "d": "将归一化嵌入分配至首个码本C_1中的最近码词，仅存储索引i_1，其大小为b_1位，选择b_1使数据拟合充分，100万图像下220个条目仍保持约每码词10张图像"
    },
    {
-    "h": "语言模型输入",
-    "d": "将生成的紧凑码作为唯一视觉输入，直接输入LLaVA类视觉语言模型进行问题回答，无需原始图像或重编码"
+    "h": "残差码本",
+    "d": "添加多个残差码本，每个码本进一步细化剩余表示，每新增码本增加字节，使特定图像可被精确检索，所有前缀均为有效码"
    }
   ],
   "proof": [
    {
     "h": "ImageNet",
-    "d": "在2.5字节压缩下达到59.5%零样本准确率，为未压缩嵌入的78%，而产品和加法量化器在相同规模下仅达22.8%"
+    "d": "在2.5字节下达到59.5%零样本准确率，为未压缩嵌入的78%，而产品与加法量化在相同大小下仅达22.8%"
    },
    {
-    "h": "语义层级分析",
-    "d": "2字节时出现场景类型，4字节时出现物体身份，属性与计数在16字节时仍部分丢失，说明语义浮现具有明确顺序"
+    "h": "LLaVA",
+    "d": "8字节代码相比错误图像控制保留了85%的视觉增益，表明语言模型可从极小输入中获得有效理解"
    },
    {
-    "h": "规模验证",
-    "d": "十亿级图像仅需2.5GB存储加1.6GB共享码本，相比1.5TB大幅压缩，查询响应时间在秒级"
+    "h": "规模实验",
+    "d": "十亿图像仅需2.5GB存储加1.6GB共享码本，替代1.5TB存储，文本查询可在秒级完成所有图像匹配"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Contrastive encoders such as CLIP and SigLIP have turned image search into a nearest-neighbor problem. Every image and every text query maps to a vector in a shared space, and the images closest to the query are returned. At the scale of today’s collections these vectors are costly to keep. One embedding takes 1.5 KB as 16-bit floats, so a billion images take 1.5 TB. Asking a vision-language model (VLM) such as LLaVA about an image costs again: the image encoder runs anew, and hundreds of image tokens enter the language model, for every question. Most of these bytes are never needed.",
+   "Existing methods address each half separately. Vector quantizers compress embeddings to 8 to 64 bytes and keep search fast. Token compression shrinks a VLM’s view of an image to a single token, but that token is still a vector of several kilobytes. This paper shows that one code of a few bytes does both jobs. We call it Nibble, since its sizes are counted in half bytes. We quantize the embedding into a nested code with k -means, fitted in minutes with e-means. A first codebook as large as the data allows, here 220 entries, keeps the concept of an image in 2.5 bytes (Figure 1). Further codebooks refine what is left, and the bytes they add serve to find one particular photo. Every prefix of the stored code is itself a code, so one stored value serves every budget. The same code is also all a VLM needs to answer questions about the image (Figure 2)."
+  ],
+  "exp": []
+ },
+ "aid": "2612.33490"
 }

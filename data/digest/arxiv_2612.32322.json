@@ -3,64 +3,145 @@
  "t": "Seeing Through in Order: Multi-Layer Depth Estimation with Explicit Layer Existence and Raw-Depth Supervision",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
   "task": "多层深度估计",
-  "core": "OrDepth 方法通过显式建模层存在性，将预测深度按距离排序并匹配真实层，同时引入存在头预测每层是否存在，使层数由模型动态决定",
-  "gain": "在LayeredDepth测试集上整体准确率提升8.1点，尤其在透明表面后方层的预测上表现显著提升",
+  "core": "OrDepth预测每条光线的多层深度，通过显式存在头判断各层是否存在，将输出按深度排序并匹配真实层，使层数由模型动态决定",
+  "gain": "在LayeredDepth测试集上，OrDepth在透明物体后方层的准确率提升8.1点",
   "kind": "新方法"
  },
  "about": {
-  "en": "To address these limitations, we propose Ordered Depth (OrDepth), a formulation with explicit layer existence that assigns the k-th output to the k-th nearest layer."
+  "en": "To address these limitations, we propose Ordered Depth (OrDepth), a formulation with explicit layer existence that assigns the k -th output to the k -th nearest layer."
  },
- "abs_zh": "多层深度估计预测相机射线沿路径上每一层的深度，例如玻璃表面及其背后的场景。现有的单图像方法用于透明表面时，仅预测固定数量的深度图，因此未建模层数。这些方法仅在合成数据上训练，导致透明表面后方的层无法从真实图像中获得监督。为解决这些局限性，我们提出有序深度（OrDepth），一种具有显式层存在性的建模方法，将第k个输出分配给第k个最近的层。OrDepth对预测的深度进行排序，通过排名将预测深度与真值层匹配，并添加一个存在头来预测每一层是否存在。由于每个输出要么对应特定层，要么不存在，因此层数由存在头决定，而不再依赖固定数量的深度图。由于第二个输出对应第二层，OrDepth在真实图像上引入原始深度监督，其中RGB-D传感器可测量透明物体后方表面，无需额外标注。据我们所知，OrDepth是首个利用原始传感器深度来监督透明表面后方层的多层深度估计方法。在LayeredDepth测试集上，OrDepth的整体准确率优于已发表的方法。具体而言，在透明表面后方的层上，性能提升达8.1个点。此外，OrDepth在91.6%的合成验证像素点上正确预测了层数，而预测固定数量深度图的方法仅达到2.4%。消融研究表明，原始深度监督可使未见过的真实物体上第二层的误差减少20%。",
- "contrib": [],
+ "abs_zh": "多层深度估计预测相机射线沿路径上每一层的深度，例如玻璃表面及其背后的场景。现有针对透明表面的单图像方法仅预测固定数量的深度图，因此未建模层数。它们仅在合成数据上训练，导致透明表面后方的层无法从真实图像中获得监督。为解决这些局限，我们提出有序深度（OrDepth），一种具有显式层存在的建模方式，将第k个输出分配给第k个最近的层。OrDepth对预测的深度进行排序，通过排名将预测深度与真值层匹配，并添加一个存在头来预测每一层是否存在。由于每个输出要么对应特定一层，要么表示该层不存在，因此层数由存在头决定，而不再依赖固定数量的深度图。由于第二个输出对应第二层，OrDepth在真实图像上引入原始深度监督，其中RGB-D传感器可测量透明物体后方表面，无需额外标注。据我们所知，OrDepth是首个利用原始传感器深度来监督透明表面后方层的多层深度估计方法。在LayeredDepth测试集上，OrDepth的整体准确率优于已发表的方法。具体而言，在透明表面后方的层上，性能提升达到8.1个点。此外，OrDepth在91.6%的合成验证像素点上正确预测了层数，而预测固定数量深度图的方法仅达到2.4%。消融研究表明，原始深度监督可使在未见过的真实物体上第二层的误差减少20%。",
+ "contrib": [
+  {
+   "en": "We propose OrDepth, a depth-ordered formulation with explicit layer existence.",
+   "zh": "我们提出 OrDepth，一种具有显式层存在的深度有序形式化。"
+  },
+  {
+   "en": "We introduce raw-depth supervision, which uses the raw sensor depth on transparent objects as a label for the second layer.",
+   "zh": "我们引入了原始深度监督，该方法使用透明物体上的原始传感器深度作为第二层的标签。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given an image and a pixel u, multi-layer depth estimation predicts the depths t_1(u)<dots<t_n(u)(u) of the layers along the camera ray, whose number n(u) varies by pixel. OrDepth predicts both n(u) and the depths, and its k -th output is the k -th nearest layer. Fig. 2 gives an overview. The model takes a single image and predicts K depth maps, each with an existence probability (Fig. 2a,b). It keeps the recurrent decoder of SeeGroup (Sec. 3.2), adds a 1×1 existence head and changes the supervision. During training, the outputs are sorted by depth at each pixel and matched to the ground-truth layers by rank. The matched outputs receive a depth likelihood, and every step receives an existence target (Sec. 3.3, Fig. 2d). The first step is frozen, which preserves the first layer (Sec. 3.4).",
+    "zh": "给定一张图像和一个像素点 u，多层深度估计预测相机射线沿路径方向的各层深度 t_1(u)<dots<t_n(u)(u)，每像素对应的层数 n(u) 不同。OrDepth 同时预测 n(u) 及其深度值，其第 k 个输出是第 k 个最近的层。图 2 给出了整体概览。该模型输入单张图像，预测 K 个深度图，每个深度图包含存在概率（图 2a,b）。模型保留 SeeGroup（第3.2节）中的递归解码器，增加一个 1×1 存在性头，并修改监督策略。训练过程中，每个像素点的输出按深度排序，并通过排名与真值层匹配。匹配的输出获得深度似然，每一步获得一个存在性目标（第3.3节，图 2d）。第一步被冻结，以保留最外层（第3.4节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Preliminaries",
+    "zh": "预备知识"
+   },
+   {
+    "en": "Depth-ordered likelihood with explicit existence",
+    "zh": "具有显式存在的深度有序似然"
+   },
+   {
+    "en": "Frozen first step",
+    "zh": "冻结第一步"
+   },
+   {
+    "en": "Raw-depth supervision",
+    "zh": "原始深度监督"
+   },
+   {
+    "en": "Inference and layer counting",
+    "zh": "推理与层计数"
+   },
+   {
+    "en": "Auxiliary heads",
+    "zh": "辅助头"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We have presented OrDepth, a depth-ordered formulation of multi-layer depth estimation with explicit layer existence. Matching the sorted outputs to the ground-truth layers by rank assigns the k -th output to the k -th nearest layer, and an existence head predicts the number of layers. This correspondence turns the raw depth of RGB-D sensors into a label for the second layer, without extra annotation, and lets auxiliary heads be attached at inference without retraining.",
+   "zh": "我们提出了OrDepth，一种具有显式层存在的多层深度估计的按深度排序的表述。通过秩匹配将排序输出与真值层对应，将第k个输出分配给第k近的层，且一个存在头预测层的数量。这种对应关系将RGB-D传感器的原始深度转换为第二层的标签，无需额外标注，并允许在推理时附加辅助头而无需重新训练。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "A single model that is accurate on all layers and training on more RGB-D datasets of transparent objects are left for future work.",
+   "zh": "一个在所有层上均具有准确性的模型，以及在更多透明物体的RGB-D数据集上进行训练的工作，将留待未来研究。"
+  }
+ ],
  "story": {
   "task": "多层深度估计",
-  "what": "OrDepth 方法通过显式建模层存在性，将预测深度按距离排序并匹配真实层，同时引入存在头预测每层是否存在，使层数由模型动态决定",
-  "claim": "作者认为透明表面后方的层信息缺失是深度估计的核心瓶颈，真实场景中的原始深度数据能直接监督这些隐藏层",
-  "prior": "现有方法固定输出深度图数量，不建模层的动态数量，且仅依赖合成数据训练，无法获取透明物体后方的真实结构",
-  "gap": "前人方法无法建模透明物体后方的动态层数，且缺乏真实场景中透明表面后方的监督信号，导致对隐藏层的预测严重失真",
+  "what": "OrDepth预测每条光线的多层深度，通过显式存在头判断各层是否存在，将输出按深度排序并匹配真实层，使层数由模型动态决定",
+  "claim": "作者认为真实场景中透明物体后的层次数量是可变的，且这些深层结构应通过真实传感器数据获得监督，而非仅依赖合成数据",
+  "prior": "现有方法如SeeGroup使用固定数量的深度图，通过最大混合似然训练，无法建模层数变化，且在推理时依赖阈值合并相近深度，导致层数预测错误",
+  "gap": "前人方法未建模层数的动态性，且深层结构在训练中无真实监督，导致对透明物体后方层次的预测严重失准",
   "kind": "新方法",
-  "hook": "真实深度监督隐藏层",
+  "hook": "真实深度监督让深层结构被看见",
   "how": [
    {
-    "h": "排序预测",
-    "d": "将模型输出的深度值按从小到大排序，确保第k个输出对应第k个最近的层"
+    "h": "排序匹配",
+    "d": "模型输出K个深度图，每个输出对应一个存在概率，在训练时按深度排序，将预测值与真实层按排名匹配，确保第k个输出对应第k个真实层"
    },
    {
     "h": "存在头预测",
-    "d": "引入存在头网络，预测每个深度位置是否对应真实存在的层，从而动态确定有效层数"
+    "d": "添加1×1卷积头，预测每个深度层是否存在，若某层不存在，则该输出被置为无效，从而动态确定实际层数"
+   },
+   {
+    "h": "冻结首层",
+    "d": "训练时冻结第一个输出，确保其始终对应透明物体表面，防止其被误判为深层结构"
    },
    {
     "h": "原始深度监督",
-    "d": "利用RGB-D传感器在真实图像中直接测量透明物体后方表面的深度，作为第二层及后续层的监督信号"
+    "d": "利用真实RGB-D传感器测得的透明物体后方深度作为第二层的监督信号，直接指导模型学习深层结构的深度"
    }
   ],
   "proof": [
    {
     "h": "LayeredDepth",
-    "d": "在LayeredDepth测试集上整体准确率提升8.1点，尤其在透明表面后方层的预测上表现显著提升"
+    "d": "在LayeredDepth测试集上，OrDepth在透明物体后方层的准确率提升8.1点，且在500个合成验证图像中正确预测层数的比例达91.6%，远高于SeeGroup的2.4%"
    },
    {
-    "h": "合成验证集",
-    "d": "在合成验证像素中，正确预测层数的比例达到91.6%，远高于固定层数方法的2.4%"
+    "h": "LayeredDepth",
+    "d": "在Layer 3和Layer 5上，OrDepth在四元组、三元组和配对准确率上均优于SeeGroup，其中Layer 5提升达8.09点，说明深层结构预测显著改善"
    },
    {
-    "h": "消融实验",
-    "d": "原始深度监督使未见真实物体的第二层误差降低20%，验证了真实深度信号的有效性"
+    "h": "real objects",
+    "d": "在未见过的真实物体上，原始深度监督使第二层误差降低20%，表明真实传感器数据有效提升了深层结构的泛化能力"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Transparent objects such as windows, glass cabinets and bottles are common in daily life. A camera ray that passes through them meets several surfaces, but a depth map stores only one depth per pixel. Multi-layer depth estimation predicts the depth of every layer along the ray. A robot needs these layers, for example, to avoid a glass door and to plan a path beyond it. The number of layers varies across the image. A ray through a window meets the glass and then the room behind it, while a ray that hits a wall meets one surface. A prediction therefore has two parts: how many layers a ray meets, and the depth of each. Two public benchmarks evaluate this task, LayeredDepth and MD-3k.",
+   "However, existing single-image methods for transparent surfaces predict a fixed number of depth maps, so the number of layers is not modeled. The state-of-the-art method, SeeGroup, trains its depth maps with a permutation-invariant max-mixture likelihood, so that any output may explain any layer. Unlike set prediction in object detection, it has no counterpart of the “no object” class. The number of layers is left to a validity threshold and to the merging of nearly equal depths at inference. In practice, four distinct layers remain at almost every annotated validation pixel with the released weights (Fig.). The number of layers is correct at only 2.4% of synthetic validation pixels. None of the fake tuples of the LayeredDepth validation set, which query a layer that does not exist, is answered correctly.",
+   "These methods are also trained on synthetic data alone. As SeeGroup notes, all existing multi-layer depth estimation models are trained on LayeredDepth-Syn. The layers behind a transparent surface, which we call the deeper layers, therefore receive no supervision from real images."
+  ],
+  "exp": [
+   "Our final model outperforms SeeGroup on all three metrics of the All subset and on 12 of the 15 evaluation metrics.",
+   "It exceeds the strongest baseline by 9.4 quadruplet points on All.",
+   "On Layer 3, our final model gains 4.00, 3.95 and 7.89 points over SeeGroup in quadruplet, triplet and pair-wise accuracy, and on Layer 5 it gains 6.43, 5.91 and 8.09.",
+   "Our base model, trained on synthetic data only, already outperforms SeeGroup on the All subset and on 11 of the 15 metrics.",
+   "It gains 3.8 quadruplet points on both Layer 3 and Layer 5, while its Layer 1 is that of the released model.",
+   "On the 500 synthetic validation images, our base model also reduces the AbsRel of Layer 3 from 15.77% to 14.18% and of Layer 5 from 17.26% to 15.10%.",
+   "Our base model outperforms SeeGroup by 5.6 [4.6, 6.5] points, all of it on the Reverse subset."
+  ]
+ },
+ "aid": "2612.32322",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of OrDepth. (a) Depth model. The released encoder and the first step are frozen, and steps 2 to 4 share one trained decoder. The outputs are sorted by depth, kept where the existence probability exceeds $\\tau$ and merged when closer than 0.02. (b) One step, with our $1{\\times}1$ existence head. (c) Auxiliary heads, attached at inference by layer index. (d) Training on synthetic layers by rank matching. (e) Training on real RGB-D images, where the raw depth supervises the second sorted layer.",
+  "imgs": [
+   "https://arxiv.org/html/2612.32322v1/fig2_method.png"
+  ],
+  "cap_zh": "OrDepth 概览。(a) 深度模型。发布的编码器和第一步被冻结，步骤 2 到 4 共享一个训练好的解码器。输出按深度排序，当存在概率超过 tau 时保留，并在距离小于 0.02 时合并。(b) 单步，采用我们的 1×1 存在头。(c) 辅助头，通过层索引在推理时附加。(d) 通过排名匹配在合成层上训练。(e) 在真实 RGB-D 图像上训练，原始深度监督第二层排序结果。"
+ }
 }

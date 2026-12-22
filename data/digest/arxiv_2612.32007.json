@@ -3,56 +3,115 @@
  "t": "Progressive Spatial-to-Semantic Visual Token Pruning for Efficient VLM Inference",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
   "task": "视觉token剪枝",
-  "core": "Ps²P方法在解码器前通过 ridge scorer 选择空间分布的图像块，并通过门控融合吸收相似邻居；在中间解码层利用文本到视觉注意力选择问题特定的子集",
-  "gain": "FLOPs减少70.6%，KV-cache存储减少73.5%，平均每个解码层视觉token减少88.9%",
+  "core": "Ps²P在解码器前通过 ridge scorer 选择空间分布的视觉块，并通过门控融合合并相似邻居；在解码器中间层利用文本到视觉注意力选择问题特定的子集",
+  "gain": "在B=64时，Ps²P在六个基准上表现最优，平均减少88.9%的视觉token，性能保持95.8%的密集模型水平",
   "kind": "新方法"
  },
  "about": {
-  "en": "Pruning visual tokens before the decoder reduces prefill costs, but encoder salience only indirectly reflects a patch's importance to the answer."
+  "en": "Pruning visual tokens before the decoder reduces prefill costs, but encoder salience only indirectly reflects a patch’s importance to the answer."
  },
- "abs_zh": "在解码器之前对视觉token进行剪枝可以减少prefill成本，但编码器的显著性仅间接反映了某个patch对答案的重要性。我们发现，一个在密集模型答案损失梯度上训练的岭评分器，仅基于图像特征即可识别出对答案敏感的patch。我们还发现，相同图像的不同问题对patch的敏感性存在差异，且针对目标问题优化一个固定的候选集有助于提升模型回答的准确性。这些发现促使我们提出渐进式空间到语义剪枝（Progressive Spatial-to-Semantic Pruning, Ps2P），一种用于视觉token剪枝的两阶段方法。在解码器之前，岭评分器选择空间分布的patch，这些patch通过门控融合吸收相似的邻居。在解码器中间层，文本到视觉注意力选择特定于问题的子集。在LLaVA-1.5-7B上，Ps2P将FLOPs减少了70.6%，将prefill KV-cache存储减少了73.5%，在所有对比剪枝方法中取得了最佳平均性能，平均每个解码器层比密集模型少使用88.9%的视觉token，同时在七个基准测试中保持了95.8%的密集模型性能。",
- "contrib": [],
+ "abs_zh": "在解码器之前对视觉token进行剪枝可以减少prefill成本，但编码器的显著性仅间接反映了某个patch对答案的重要性。我们发现，一个在密集模型答案损失梯度上训练的岭评分器，仅基于图像特征即可识别出对答案敏感的patch。我们还发现，相同图像的不同问题对patch的敏感性存在差异，且针对目标问题优化一个固定候选集有助于提升模型的准确回答能力。这些发现促使我们提出渐进式空间到语义剪枝（Progressive Spatial-to-Semantic Pruning, Ps2P），一种用于视觉token剪枝的两阶段方法。在解码器之前，岭评分器选择空间分布的patch，这些patch通过门控融合吸收相似的邻居。在解码器中间层，文本到视觉注意力选择特定于问题的子集。在LLaVA-1.5-7B上，Ps2P将FLOPs减少了70.6%，将prefill KV-cache存储减少了73.5%，在所有对比剪枝方法中取得了最佳平均性能，平均每个解码器层比密集模型少使用88.9%的视觉token，同时在七个基准测试中保持了95.8%的密集模型性能。",
+ "contrib": [
+  {
+   "en": "We introduce Ps2P, which combines image-only spatial selection and gated local merging before the decoder with attention-based, question-conditioned pruning during prefill.",
+   "zh": "我们提出 Ps2P，它结合了仅基于图像的空间选择和解码器之前的门控局部融合，以及在预填充阶段基于注意力机制和问题条件的剪枝。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Proposed Method",
+  "paras": [
+   {
+    "en": "The findings in Section 3 motivate the two-stage Ps2P framework shown in Fig. 4. Before the decoder, Stage 1 uses an image-only ridge scorer to select spatially distributed representatives. It then merges unselected patches into representatives in the same spatial cell when their features are sufficiently similar. After decoder block ellstar, Stage 2 ranks the retained visual states by text-to-visual attention from the current question and keeps the highest-ranked states.",
+    "zh": "第3节的发现促使提出了图4所示的两阶段Ps2P框架。在解码器之前，第一阶段使用仅基于图像的脊状评分器来选择空间上分布的代表性块。然后，当其特征足够相似时，将未被选中的块合并到同一空间单元中的代表性块中。在解码器块ellstar之后，第二阶段通过当前问题的文本到视觉注意力对保留的视觉状态进行排序，并保留排名最高的状态。"
+   },
+   {
+    "en": "Let h_i_i=1N denote the projected visual patch embeddings, each associated with a spatial position. Stage 1 partitions these positions into M nonempty spatial cells and retains at least one representative per cell, so its budget satisfies M≤K_1≤N.",
+    "zh": "令 h_i_i=1N 表示投影后的视觉 patch 嵌入，每个嵌入与一个空间位置相关联。第一阶段将这些位置划分为 M 个非空的空间单元，并在每个单元中保留至少一个代表，因此其预算满足 M≤K_1≤N。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Image-Only Spatial Compression",
+    "zh": "仅图像的空间压缩"
+   },
+   {
+    "en": "Prompt-Guided Pruning",
+    "zh": "基于提示的剪枝"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "In this paper, we find that an image-only ridge scorer trained on answer-loss gradients retains more gradient mass than [CLS] attention or feature norm under the same spatial rule. For the same image, selecting patches for the current question yields higher VQAv2 accuracy than selecting for another question. Ps2P combines gradient-supervised spatial selection and local merging with question-guided refinement.",
+   "zh": "本文发现，一个仅基于图像的ridge scorer在答案损失梯度上训练后，在相同空间规则下比[CLS]注意力或特征范数保留更多的梯度质量。对于同一图像，针对当前问题选择patch的准确率高于针对另一个问题选择patch。Ps2P结合了梯度监督的空间选择与局部融合，并采用问题引导的精炼。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "视觉token剪枝",
-  "what": "Ps²P方法在解码器前通过 ridge scorer 选择空间分布的图像块，并通过门控融合吸收相似邻居；在中间解码层利用文本到视觉注意力选择问题特定的子集",
-  "claim": "作者认为图像块的重要性不应仅由编码器的显著性间接反映，而应通过答案损失梯度训练的ridge scorer直接识别出对回答敏感的图像特征",
-  "prior": "前人通常在解码器前基于编码器输出的特征显著性进行剪枝，如使用注意力权重或梯度反向传播的简单阈值方法",
-  "gap": "前人方法依赖编码器输出的间接显著性，无法准确捕捉对回答敏感的图像块；且未考虑同一图像在不同问题下的敏感性差异",
+  "what": "Ps²P在解码器前通过 ridge scorer 选择空间分布的视觉块，并通过门控融合合并相似邻居；在解码器中间层利用文本到视觉注意力选择问题特定的子集",
+  "claim": "作者认为视觉块的重要性应由模型自身答案损失梯度直接反映，而非依赖编码器的注意力或特征范数",
+  "prior": "VisionZip在解码器前压缩视觉序列，FastV和SparseVLM在解码器内用注意力排序视觉token，Nüwa结合早期空间选择与文本引导的解码器内精修",
+  "gap": "编码器显著性仅间接反映视觉块对答案的敏感度，无法准确捕捉不同问题对同一图像的差异需求",
   "kind": "新方法",
-  "hook": "用答案梯度直接识别敏感块",
+  "hook": "答案梯度比编码器注意力更准确",
   "how": [
    {
-    "h": "初始选择",
-    "d": "使用在密集模型答案损失梯度上训练的ridge scorer，从图像特征中直接识别出对回答敏感的图像块，选择空间上分布的候选集"
+    "h": "空间选择",
+    "d": "使用图像特征训练的ridge scorer在相同空间规则下选择空间分布的视觉块，每个空间单元至少保留一个代表块"
    },
    {
     "h": "门控融合",
-    "d": "对初始选择的图像块，通过门控机制融合其邻近相似块，减少冗余视觉token数量，保留关键语义信息"
+    "d": "将未被选中的相邻视觉块通过特征相似性判断，通过门控机制合并到同一空间单元的代表块中"
    },
    {
-    "h": "问题特定选择",
-    "d": "在中间解码层，通过文本到视觉注意力机制，根据具体问题动态选择最相关的图像块子集，提升回答准确性"
+    "h": "问题条件精修",
+    "d": "在解码器中间层，利用当前问题的文本到视觉注意力机制对保留的视觉状态进行排序，并保留得分最高的子集"
    }
   ],
   "proof": [
    {
     "h": "LLaVA-1.5-7B",
-    "d": "FLOPs减少70.6%，KV-cache存储减少73.5%，平均每个解码层视觉token减少88.9%，性能保持95.8%的密集模型水平"
+    "d": "在B=64时，Ps²P在六个基准上表现最优，平均减少88.9%的视觉token，性能保持95.8%的密集模型水平"
+   },
+   {
+    "h": "RefCOCO-series",
+    "d": "在B=128时，Ps²P在所有七类分割上表现领先，RefCOCO+ testB提升6.65点，性能比Nüwa高11.2个百分点"
+   },
+   {
+    "h": "LLaVA-NeXT-7B",
+    "d": "在B=64时，Ps²P将前向计算从9.71降至2.85 TFLOPs，预填充KV缓存存储减少73.5%"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Vision–language models (VLMs) process visual tokens alongside text prompts for visual question answering, text reading, and multimodal reasoning (12; 10; 17; 14). LLaVA-1.5 represents a 336×336 image with 576 visual tokens, and higher-resolution inputs can require thousands (10; 19). These long sequences increase attention and feed-forward computation during prefill and enlarge the key–value (KV) cache used during generation (2; 19). Pruning before the decoder reduces these costs from the first layer, but it requires choosing which patches to keep before the decoder’s attention can indicate where to look for the answer.",
+   "Existing methods make this choice at different points. VisionZip compresses the visual sequence before the decoder (19), while FastV and SparseVLM use attention within the decoder to rank visual tokens (2; 22). Nüwa combines early spatial selection with text-guided refinement inside the decoder (6). Its first stage uses encoder salience to choose the representatives that the second stage can inspect individually. Encoder salience, however, gives only an indirect measure of how sensitive the VLM’s answer is to a patch. We ask whether the dense VLM’s own answer-loss gradients can provide a better signal for learning which patches to preserve.",
+   "We show that a ridge scorer trained on the dense VLM’s answer-loss gradients retains more gradient mass than encoder [CLS] attention or projected feature norms under the same spatial rule. Controlled mask swaps between questions about the same image also show that matching the pruning mask to the target question improves answer accuracy."
+  ],
+  "exp": [
+   "Table 2 shows that Ps2P achieves the highest normalized average among the compared pruning methods at all three budgets on LLaVA-1.5-7B.",
+   "At B=64, Ps2P achieves the best score on six of seven benchmarks while reducing the mean visual-token count per decoder block by 88.9%.",
+   "Table 3 shows that Ps2P leads on all seven RefCOCO-series splits at B=128, retaining 86.4% of dense-model performance and exceeding Nüwa by 11.2 percentage points in normalized average.",
+   "The largest split-level gain is 6.65 points on RefCOCO+ testB.",
+   "On LLaVA-NeXT-7B, Ps2P achieves the highest normalized average among the compared methods at both budgets in Table 4.",
+   "At B=64, Table 5 shows that Ps2P reduces forward computation from 9.71 to 2.85 TFLOPs and prefill KV-cache storage by 73.5% relative to dense inference."
+  ]
+ },
+ "aid": "2612.32007",
+ "teaser": {
+  "num": 1,
+  "cap": "Global top-32 selection by [CLS] attention, feature norm, and Ridge with merging and Stage 2 disabled. Colors mark retained patches.",
+  "imgs": [
+   "https://arxiv.org/html/2612.32007v1/ridgeslection.png"
+  ],
+  "cap_zh": "全局前32选中，通过[CLS]注意力、特征归一化和Ridge方法结合，并关闭第二阶段。颜色标记保留的patch。"
+ }
 }

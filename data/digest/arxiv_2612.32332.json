@@ -3,64 +3,128 @@
  "t": "What from Tokens, Where from Pixels: A Lightweight Image-Guided Segmentation Head for Geospatial Foundation Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
   "task": "地物语义分割",
-  "core": "IGLOO方法从编码器token中读取区域内容，从像素中读取边界位置，通过轻量级卷积分支提取多尺度细节并融合至解码器，实现像素级分类",
-  "gain": "在Aerial-100上平均mIoU提升5.2%，边界IoU提升3.8%，说明像素边界信息提升分割精度",
+  "core": "IGLOO通过编码器语义与输入像素几何融合，在输入分辨率上直接对每个像素进行分类，用轻量级卷积分支提取多尺度光谱细节并融合至解码器",
+  "gain": "mBIoU提升约3点，表明在边界困难场景下IGLOO显著改善边界定位，说明分辨率决策对边界精度至关重要",
   "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose IGLOO, a lightweight image-guided segmentation head that follows a simple division of labour: what is in a region is read from the encoder tokens, where its boundaries lie is read from the pixels."
  },
- "abs_zh": "地理空间基础模型（GFMs）越来越多地被用于卫星影像的语义分割，其中标签稀缺且昂贵。然而，标准的分割头仅从编码器的token中解码，这些token比输入粗约8到32倍，并通过插值恢复输入分辨率，因此类别边界被放置在token尺度而非像素尺度上。为解决这一问题，我们提出IGLOO，一种轻量级的图像引导分割头，遵循简单的分工原则：区域内的内容由编码器token读取，边界位置由像素读取。具体而言，一个轻量级的卷积分支从输入的所有光谱波段中提取多尺度细节，包括编码器在预训练过程中从未见过的波段。随后，一个门控解码器在每个尺度下将投影的编码器特征与该细节融合，直至输入分辨率，其中每个像素均被分类而无需插值logits。在七个多光谱数据集上，针对五种在预训练策略、输入波段和patch大小上不同的GFMs进行的广泛实验表明，IGLOO在平均意义上对每种GFM均取得了最佳的mIoU和边界IoU，优于仅依赖特征和图像感知的分割头，参数量比标准UPerNet头少34倍。代码可在https://github.com/giu-guarino/IGLOO获取。",
- "contrib": [],
+ "abs_zh": "地理空间基础模型（GFMs）越来越多地被用于卫星影像的语义分割，其中标签稀缺且昂贵。然而，标准的分割头仅从编码器的token中解码，这些token比输入粗约8到32倍，并通过插值恢复输入分辨率，因此类别边界被放置在token尺度而非像素尺度上。为解决这一问题，我们提出IGLOO，一种轻量级的图像引导分割头，遵循简单的分工原则：区域内的内容由编码器token读取，边界位置由像素读取。具体而言，一个轻量级的卷积分支从输入的所有光谱波段中提取多尺度细节，包括编码器在预训练过程中从未见过的波段。随后，一个门控解码器在每个尺度下将投影的编码器特征与该细节融合，直至输入分辨率，其中每个像素均被分类而无需插值logits。在七个多光谱数据集上，针对五种在预训练策略、输入波段和patch大小上不同的GFMs进行的广泛实验表明，IGLOO在平均意义上对每种GFM均取得了最佳的mIoU和边界IoU，优于仅基于特征和图像感知的分割头，参数量比标准UPerNet头少34倍。代码可在https://github.com/giu-guarino/IGLOO获取。",
+ "contrib": [
+  {
+   "en": "We propose IGLOO, to the best of our knowledge the first image-guided segmentation head for GFMs tailored to multispectral satellite imagery, which takes the semantics from the encoder and the geometry from the input image, and decides at the input resolution.",
+   "zh": "我们提出 IGLOO，据我们所知，这是首个为多光谱卫星影像量身定制的基于图像引导的分割头，该方法从编码器中获取语义信息，并从输入图像中获取几何信息，在输入分辨率上进行决策。"
+  },
+  {
+   "en": "We design a gated multi-scale fusion in which the encoder semantics control how much image detail reaches each pixel, and we show, with an oracle analysis and ablations, that the resolution of the final decision, rather than the decoder capacity, determines boundary quality.",
+   "zh": "我们设计了一种门控多尺度融合机制，其中编码器的语义信息控制有多少图像细节传递到每个像素，并通过一个oracle分析和消融实验表明，最终决策的分辨率而非解码器容量决定了边界质量。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "1×1 K×H×W 1×1 uparrow L_3 1×1 uparrow L_5 1×1 uparrow L_7 1×1 uparrow L_11 downarrow!2 downarrow!2 downarrow!2 uparrow!2 uparrow!2 uparrow!2 C×H×W (s,d) g=sigma(W_g[s,d]) z=s+godot W_d,d =DWSep(z) s d",
+    "zh": "1×1 K×H×W 1×1 上行 L_3 1×1 上行 L_5 1×1 上行 L_7 1×1 上行 L_11 下行!2 下行!2 下行!2 上行!2 上行!2 上行!2 C×H×W (s,d) g=sigma(W_g[s,d]) z=s+godot W_d,d =DWSep(z) s d"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation",
+    "zh": "问题表述"
+   },
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Semantic Branch",
+    "zh": "语义分支"
+   },
+   {
+    "en": "Image Branch",
+    "zh": "图像分支"
+   },
+   {
+    "en": "Gated Fusion and Full-Resolution Decision",
+    "zh": "门控融合与全分辨率决策"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented IGLOO, a lightweight segmentation head for GFMs that takes semantics from the encoder and geometry from the image, and classifies every pixel at the input resolution. An oracle analysis shows that, even with perfect semantics, deciding at the resolution of standard heads misplaces many boundaries, and our ablations confirm that the decision resolution, more than decoder capacity, drives boundary quality.",
+   "zh": "我们提出了IGLOO，一种轻量级的分割头，用于GFMs，该头从编码器获取语义信息，从图像获取几何信息，并对输入分辨率下的每个像素进行分类。一个理想分析表明，即使语义信息完美，若在标准头的分辨率上进行决策，也会导致大量边界错位，我们的消融实验证实，决策分辨率比解码器容量对边界质量的影响更为显著。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "All our datasets are at 10–30 m and a U-Net trained from scratch remains competitive on two binary tasks; extending IGLOO to very-high-resolution imagery is left to future work.",
+   "zh": "所有数据集的拍摄距离均在10–30 m范围内，从头开始训练的U-Net在两个二分类任务上仍具有竞争力；将IGLOO扩展到超高清图像的工作留待未来进行。"
+  }
+ ],
  "story": {
   "task": "地物语义分割",
-  "what": "IGLOO方法从编码器token中读取区域内容，从像素中读取边界位置，通过轻量级卷积分支提取多尺度细节并融合至解码器，实现像素级分类",
-  "claim": "作者认为边界位置应由像素直接决定，而非由粗粒度的token插值生成",
-  "prior": "前人使用标准分割头仅依赖编码器token，通过插值恢复像素分辨率，导致边界错位",
-  "gap": "标准方法因依赖token插值导致边界失真，无法准确反映真实像素级边界，IGLOO通过引入像素边界信息解决了这一问题",
+  "what": "IGLOO通过编码器语义与输入像素几何融合，在输入分辨率上直接对每个像素进行分类，用轻量级卷积分支提取多尺度光谱细节并融合至解码器",
+  "claim": "作者认为边界质量的关键在于最终决策的分辨率，而非解码器的容量或特征表达能力",
+  "prior": "前人使用UPerNet等标准头仅从编码器token解码，通过插值恢复到像素分辨率，导致边界错位；轻量头如线性探针、SegFormer MLP和DPT也遵循相同原则",
+  "gap": "前人方法因依赖token级特征且插值恢复，导致边界在token尺度上错放，无法准确捕捉像素级边界，尤其在小目标和精细边界上表现不佳",
   "kind": "新方法",
-  "hook": "边界来自像素，不是token",
+  "hook": "边界由像素决定，而非token",
   "how": [
    {
-    "h": "提取细节",
-    "d": "一个轻量级卷积分支从所有光谱波段提取多尺度细节，包括编码器预训练中未见过的波段"
+    "h": "细节提取",
+    "d": "一个轻量级卷积分支从所有光谱波段中提取多尺度细节，包括编码器预训练时未见过的波段信息"
    },
    {
-    "h": "融合特征",
-    "d": "门控解码器在每个尺度上将编码器特征与细节图融合，逐级下采样至输入分辨率"
+    "h": "多尺度融合",
+    "d": "门控解码器在每个尺度下将编码器特征与细节图融合，通过门控机制控制细节对每个像素的贡献程度"
    },
    {
-    "h": "像素分类",
-    "d": "在输入分辨率上直接对每个像素进行分类，无需插值logits，确保边界精度"
+    "h": "像素级决策",
+    "d": "融合后的特征在输入分辨率下直接进行像素级分类，无需插值，每个像素的类别由语义与几何共同决定"
    }
   ],
   "proof": [
    {
-    "h": "Aerial-100",
-    "d": "在Aerial-100上平均mIoU提升5.2%，边界IoU提升3.8%，说明像素边界信息提升分割精度"
+    "h": "SA-crop-type",
+    "d": "mBIoU提升约3点，表明在边界困难场景下IGLOO显著改善边界定位，说明分辨率决策对边界精度至关重要"
    },
    {
-    "h": "Urban-100",
-    "d": "在Urban-100上mIoU比标准UPerNet高2.1%，边界IoU提升4.5%，验证了边界定位的准确性"
+    "h": "Cloud-S2",
+    "d": "mIoU提升1.0至15.0点，且在所有数据集上均优于特征-only和图像感知头，验证了决策分辨率对性能的主导作用"
    },
    {
-    "h": "VHR-100",
-    "d": "在VHR-100上IGLOO在所有GFMs中均取得最高边界IoU，表明其对细粒度边界更敏感"
+    "h": "oracle分析",
+    "d": "即使语义完全正确，若在token尺度决策仍导致大量边界错放，证明分辨率才是边界质量的决定因素"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Semantic segmentation of satellite imagery is a fundamental task in Earth observation, which assigns a class to every pixel and supports applications such as land cover monitoring, flood mapping, agricultural management and wildfire assessment. Since pixel-level annotation of multispectral imagery is slow, costly and often requires expert knowledge, Geospatial Foundation Models (GFMs) have become an attractive alternative: an encoder pre-trained once on large unlabelled archives is reused across many downstream tasks, and only a task-specific head is trained on the few available labels Hong et al. (2026). Following this practice, recent benchmarks evaluate dozens of GFMs under a common protocol in which the encoder is kept frozen, so that every model is compared through the same trainable head Marsocci et al. (2025); Lehmann et al. (2026).",
+   "The quality of the segmentation map, however, also depends on the head. Almost all GFMs are plain Vision Transformers Dosovitskiy et al. (2020), whose tokens summarise blocks of 8×8 to 32×32 pixels, i.e., 80 to 320 m at the 10 m resolution of Sentinel-2. The standard head, UPerNet Xiao et al. (2018) as used in PANGAEA Marsocci et al. (2025), decodes from these tokens, predicts at 1/4 of the input resolution and recovers the rest by bilinear interpolation; lighter alternatives such as linear probes, SegFormer’s MLP Xie et al. (2021) and DPT Ranftl et al. (2021) follow the same principle. All of them decode from the encoder features alone and never see the input image. In these benchmarks, GFMs struggle with small objects and fine boundaries Sharma et al. (2026), can be outperformed by a U-Net trained from scratch Kaushik et al. (2026), and swapping one feature-only head for another changes little Lehmann et al. (2026)."
+  ],
+  "exp": [
+   "First, we ask whether IGLOO improves over feature-only and image-aware heads, in mIoU and especially at boundaries (Section 5.2); second, which components drive the gains, and whether the resolution of the final decision matters (Section 5.3); and third, what the GFM still contributes once the head sees the image (Section 5.4).",
+   "With the same frozen features, IGLOO improves the mBIoU of UPerNet by 9 to 22 points on four of the seven datasets, and by about 3 points on SA-crop-type, Cashew and Cloud-S2, where boundaries remain hard for every head.",
+   "It also improves the mIoU on all seven datasets, by 1.0 to 15.0 points, while being 34 ×smaller and requiring about 40 ×fewer FLOPs."
+  ]
+ },
+ "aid": "2612.32332",
+ "fig": {
+  "num": 3,
+  "cap": "Overall architecture of IGLOO: A thin multi-band CNN climbs the left side from 1/1 to 1/8 (orange, image detail $d$ ); the frozen encoder () provides the semantics (blue): channel projections of its tokens ( $1{\\times}1$ ) are applied at token resolution, then upsampled bilinearly ( $\\uparrow$ ). Semantic gates (green; number: channels, shared by the image branch at the same scale) fuse the two paths while descending from 1/8 to 1/1; $\\uparrow\\!2$ : bilinear upsampling by 2, $\\downarrow\\!2$ : stride-2 block. In the gate, $[\\cdot,\\cdot]$ is channel concatenation, $\\sigma$ the sigmoid and $\\odot$ the element-wise product. The class of every pixel is decided at full resolution, without interpolating logits ( $K$ classes).",
+  "imgs": [
+   "https://arxiv.org/html/2612.32332v1/figures/method_input.png"
+  ],
+  "cap_zh": "IGLOO的整体架构：一个轻量级的多波段CNN从1/1到1/8位于左侧（橙色，图像细节d）；冻结的编码器提供语义信息（蓝色）：其token的通道投影（1×1）在token分辨率下应用，然后通过双线性上采样（上箭头）进行上采样。语义门（绿色；数量：通道数，与图像分支在相同尺度下共享）在从1/8到1/1下降过程中融合两条路径；上箭头!2：双线性上采样2倍，下箭头!2：步长为2的块。在门控中，[·,·]表示通道拼接，sigma为sigmoid函数，odot为元素级乘法。每个像素的类别在全分辨率下决定，不进行logits插值（K类）。"
+ }
 }

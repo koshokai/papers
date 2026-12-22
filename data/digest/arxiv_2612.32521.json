@@ -3,52 +3,131 @@
  "t": "Don't Judge a Box by Its IoU: Truncation Breaks Segment Anything",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
-  "task": "段落分割鲁棒性",
-  "core": "基于真实标注框生成器的扰动方式，用其训练一个轻量头，在冻结SAM基础上调整框嵌入，使模型对截断错误更鲁棒",
-  "gain": "在COCO上测试，截断人类框的mask IoU从60.9提升至70.5，所有人类框从76.8提升至80.1",
+  "task": "提升分割模型对截断框的鲁棒性",
+  "core": "通过拟合真实框生成器，训练一个轻量头调整SAM的框嵌入，使模型对截断框更鲁棒，最终提升掩码IoU",
+  "gain": "在COCO数据集上，截断人类框的掩码IoU从60.9提升至70.5，所有人类框的IoU从76.8提升至80.1",
   "kind": "分析研究"
  },
  "about": {
   "en": "Here, we show that, at equal box IoU, the final mask depends on this difference, and that truncation is the most damaging error."
  },
- "abs_zh": "可提示分割模型如分割任意模型（SAM）将一个提示（通常为边界框）转换为物体掩码。在实践中，该边界框通常来自人工标注者、检测器或视觉-语言模型（VLM），且很少是完美的。因此，许多方法基于SAM来提升其对这类边界框的鲁棒性。然而，它们通常通过边界框与真值边界框的重叠（IoU）来衡量边界框误差。这个数值对于一个添加背景的边界框和一个截断物体部分的边界框可能是相同的。本文表明，在边界框IoU相等的情况下，最终掩码依赖于这种差异，且截断是破坏性最大的错误。然而，实际的提示生成器很少发生截断：在自然图像上，它们最多仅对30%的边界框进行截断，而用于评估如Stable-SAM等方法的标准边界框扰动则截断了85%。因此，合成评估高估了鲁棒方法的性能提升，并可能改变其排名。我们改用在真实边界框上拟合的边界框生成器。其生成的边界框在方法排名上更接近人类边界框，我们利用这些边界框在冻结的SAM上训练一个小型头，以调整每个边界框的嵌入。该模型仅在COCO数据集上训练，并应用于SAM 2.1，使得截断人类边界框的掩码IoU从60.9提升至70.5，所有人类边界框的掩码IoU从76.8提升至80.1，即使在重新训练于我们的边界框上时，仍优于Stable-SAM，且对良好掩码的破坏更少。",
- "contrib": [],
+ "abs_zh": "可提示分割模型如分割任意模型（SAM）将一个提示（通常为边界框）转换为物体掩码。在实践中，该边界框通常来自人工标注者、检测器或视觉-语言模型（VLM），且很少是完美的。因此，许多方法基于SAM构建以增强其对这类边界框的鲁棒性。然而，它们通常通过边界框与真值边界框的重叠（IoU）来衡量边界框误差。该数值对于一个添加背景的边界框和一个截断物体部分的边界框可能是相同的。本文表明，在边界框IoU相等的情况下，最终掩码依赖于这种差异，且截断是破坏性最大的错误。然而，实际的提示生成器很少发生截断：在自然图像上，它们最多仅截断30%的边界框，而用于评估如Stable-SAM等方法的标准边界框扰动则截断了85%。因此，合成评估高估了鲁棒方法的性能提升，并可能改变其排名。我们改用在真实边界框上拟合的边界框生成器。其生成的边界框在方法排名上更接近人类边界框，我们利用这些边界框在冻结的SAM上训练一个小型头，以调整每个边界框的嵌入。该模型仅在COCO数据集上训练，并应用于SAM 2.1，使得截断人类边界框的掩码IoU从60.9提升至70.5，所有人类边界框的掩码IoU从76.8提升至80.1，即使在重新训练于我们的边界框上时，仍优于Stable-SAM，且更少的高质量掩码被破坏。",
+ "contrib": [
+  {
+   "en": "We introduce a small correction of box-prompt embeddings trained using a box generator fitted to real detector and VLM boxes.",
+   "zh": "我们引入了一个对使用拟合于真实检测器和视觉-语言模型框的框生成器训练得到的框-提示嵌入的小幅修正。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "段落分割鲁棒性",
-  "what": "基于真实标注框生成器的扰动方式，用其训练一个轻量头，在冻结SAM基础上调整框嵌入，使模型对截断错误更鲁棒",
-  "claim": "作者认为真实场景中截断错误远比重叠误差更关键，且现有评测因过度合成截断而高估了鲁棒方法的实际性能",
-  "prior": "前人使用标准扰动（如Stable-SAM）在合成数据上评估模型对框错误的鲁棒性，以IoU作为误差度量标准",
-  "gap": "标准扰动中85%的框被截断，远超真实场景中30%的截断率，导致评测结果无法反映真实鲁棒性，从而误导方法排名",
-  "kind": "分析研究",
-  "hook": "真实截断才是关键瓶颈",
-  "how": [
+  "title": "Analysis of box errors",
+  "paras": [
    {
-    "h": "生成真实框",
-    "d": "拟合一个框生成器，基于真实标注数据中的框分布生成更贴近人类标注的扰动框，其中截断比例控制在30%以内"
+    "en": "Box IoU does not say whether a box contains the object. Let O be the pixels of an object, and let the perfect box G be the smallest box that contains O. A box P covers a share c=|Pcap G|/|G| of G, and a share q=|Pcap G|/|P| of P lies inside G. The box IoU is then",
+    "zh": "Box IoU 并不能说明一个框是否包含目标。设 O 为物体的像素集合，令完美框 G 为包含 O 的最小框。框 P 覆盖了 G 的比例 c=|P∩G|/|G|，以及 P 内部位于 G 中的比例 q=|P∩G|/|P|。则 Box IoU 为"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Describing a box error",
+    "zh": "描述一个框的误差"
    },
    {
-    "h": "训练轻量头",
-    "d": "在冻结SAM 2.1基础上，添加一个小型头，学习根据输入框的嵌入向量进行微调，以适应真实框的分布"
+    "en": "Box IoU hides the cut",
+    "zh": "框的IoU掩盖了裁剪"
+   },
+   {
+    "en": "Real prompters cut less often",
+    "zh": "真实的提示器较少裁剪"
+   },
+   {
+    "en": "Noisy boxes overstate robust gains",
+    "zh": "噪声框高估了鲁棒性提升"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "At the same box IoU, extra background costs the segmenter much less than a cut, and in our matched comparison box type closes more of the gain gap between noisy and human boxes than box IoU does. We therefore recommend that benchmarks report overall performance on real prompts, the share of each box type, the distribution of cut depths, results per box type, and the share of adequate masks that a method harms.",
+   "zh": "在相同的框IoU情况下，额外的背景对分割器造成的代价远小于裁剪，且在我们的匹配对比中，框类型更有效地缩小了噪声框与人工框之间的性能差距，而框IoU则无法做到这一点。因此，我们建议基准测试报告在真实提示下的整体性能、每种框类型的占比、裁剪深度的分布、按框类型划分的结果，以及一种方法对充分掩码造成的损害比例。"
+  },
+  {
+   "en": "Limits of our evidence.",
+   "zh": "我们证据的局限性。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Much of the remaining failure lies in deep cuts.",
+   "zh": "大部分剩余的失败源于深度切割。"
+  }
+ ],
+ "story": {
+  "task": "提升分割模型对截断框的鲁棒性",
+  "what": "通过拟合真实框生成器，训练一个轻量头调整SAM的框嵌入，使模型对截断框更鲁棒，最终提升掩码IoU",
+  "claim": "作者认为截断比多余背景更破坏分割效果，真实场景中截断发生率远低于标准合成扰动，当前评测方式严重高估了鲁棒方法的实际性能",
+  "prior": "前人使用标准合成扰动（如85%截断率）评估模型对框错误的鲁棒性，以IoU作为误差度量，忽略截断对掩码质量的破坏性",
+  "gap": "标准合成扰动中截断率远高于真实场景，导致评测结果夸大了鲁棒方法的性能；真实框中截断对掩码质量影响显著，但未被充分考虑",
+  "kind": "分析研究",
+  "hook": "截断比多余背景更伤人",
+  "how": [
+   {
+    "h": "拟合真实框生成器",
+    "d": "基于Faster R-CNN、Grounding DINO、Qwen3-VL和Rex-Omni在近2500张COCO图像上生成的约5万框，构建真实框分布模型"
+   },
+   {
+    "h": "训练轻量修正头",
+    "d": "在冻结的SAM 2.1上添加一个小型头，仅通过真实框生成器生成的框来微调框嵌入，使模型对截断框更敏感"
    }
   ],
   "proof": [
    {
     "h": "COCO",
-    "d": "在COCO上测试，截断人类框的mask IoU从60.9提升至70.5，所有人类框从76.8提升至80.1，优于Stable-SAM即使后者也重训练"
+    "d": "在COCO数据集上，截断人类框的掩码IoU从60.9提升至70.5，所有人类框的IoU从76.8提升至80.1，优于Stable-SAM即使后者也重新训练于真实框"
+   },
+   {
+    "h": "自然图像",
+    "d": "在自然图像上，截断人类框的掩码IoU提升14.0点，说明截断是导致失败的关键因素，修正后显著改善分割质量"
+   },
+   {
+    "h": "真实框对比",
+    "d": "使用真实框生成器的评测排名更接近人类标注者的真实表现，与标准合成扰动相比，方法性能差异缩小，说明评测方式偏差明显"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Promptable segmentation models such as the Segment Anything Model (SAM) can produce accurate object masks from a single bounding box. However, real boxes are rarely perfect. A human annotator spends only a few seconds on each box, and the box can now also come from a detector or a vision-language model (VLM) that calls the segmenter as a tool. Many methods have been developed to make the segmenter more robust to imperfect prompts. However, most of them use synthetic perturbations with a severity measured by the noise level, the scale or the intersection-over-union (IoU) with the ground-truth box.",
+   "We study these questions using bounding boxes from human annotators, object detectors, and VLMs. We distinguish boxes that are tight, loose, or truncating. A loose box contains the object but includes extra background, whereas a truncating box excludes part of it. We measure the fraction of the object excluded by a box, which we call its cut depth (Eq. 2). We find that truncation is more harmful than other box errors. At equal box IoU, truncating human boxes on natural images lose 8.3 points of mask IoU, and VLM boxes on COCO 2.7, relative to the same boxes with their cut sides extended beyond the object. The loss increases with cut depth, and more than 80% of masks fail, with a mask IoU below 50, when a box excludes over 40% of the object (Fig. 2a).",
+   "To test whether truncation itself is the cause of these failures, we move only the cut sides of each truncating box out to the object boundary. In Fig. 2b, this oracle correction raises the mask IoU of truncating human boxes on natural images by 14.0 points on SAM 2.1, whereas adding the same area along the uncut sides makes the masks worse.",
+   "If truncation drives failure, what matters in practice is how often real boxes truncate."
+  ],
+  "exp": [
+   "We fit it on around 50,000 boxes that Faster R-CNN, Grounding DINO, Qwen3-VL and Rex-Omni give on nearly 2,500 COCO training images, and we use no human box.",
+   "We keep it to fit on more boxes, since refitting the generator without it changes the gains by at most 0.1 points.",
+   "Figure 6 shows that the calibrated ranking follows the human one better than the noisy ranking does.",
+   "On the 12 configurations not trained on generated boxes, the calibrated benchmark still agrees better, 0.55 against 0.18."
+  ]
+ },
+ "aid": "2612.32521",
+ "fig": {
+  "num": 5,
+  "cap": "Overview of our box generator. It draws a box in three steps. (1) The type is drawn with the shares $\\pi_{k}$ of real boxes on similar objects. (2) Each number is the move $u_{j}$ of one side, in widths or heights of the perfect box $G$ . The top side moves into the object by 30% of the height of $G$ and cuts the neck. (3) 16% of the object is outside the box, more than 5%, so the box is truncating, as drawn.",
+  "imgs": [
+   "https://arxiv.org/html/2612.32521v1/generator_steps.png"
+  ],
+  "cap_zh": "我们的框生成器概述。它分三步绘制一个框。(1) 类型由相似物体真实框的占比 pi_k 决定。(2) 每个数值是框 G 的一边的移动量 u_j，表示在宽度或高度方向上的移动。顶部边向物体方向移动 G 高度的 30%，并切割颈部。(3) 有 16% 的物体位于框外，超过 5%，因此框是截断的，如图所示。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Box IoU hides the cut, and real prompters cut far less often than noisy boxes. (a) A loose and a truncating human box [57] on one COCO cat, both at box IoU 0.75 with the perfect box (dark green, the tightest box around the object), and our correction on the same truncating box. Hatched: the part of the cat outside the box. Numbers are mask IoU in points, on SAM 2.1-B+. (b) Share of truncating boxes, which leave more than 5% of the object outside, split by this fraction (the cut depth), with their median cut depth. Bold: real prompters. Italic: synthetic boxes, the noisy boxes used to test Stable-SAM (noisy rule) and SAM’s training noise (SAM jitter).",
+  "imgs": [
+   "https://arxiv.org/html/2612.32521v1/fig1_teaser.png"
+  ],
+  "cap_zh": "Box IoU 隐藏了裁剪，而真实提示者裁剪的频率远低于噪声框。（a）在一张 COCO 数据集中猫的图像上，一个松散的人工框和一个裁剪型人工框，两者与完美框（深绿色，即物体最紧的包围框）的 Box IoU 均为 0.75，以及我们在同一裁剪型框上的修正结果。虚线部分：猫体超出框的部分。数值为掩码 IoU，基于 SAM 2.1-B+ 的评估结果。（b）裁剪型框的比例，即留下超过 5% 物体部分在框外，按该比例（即裁剪深度）划分，并显示其中位裁剪深度。粗体：真实提示者。斜体：合成框，即用于测试 Stable-SAM（噪声规则）和 SAM 训练噪声（SAM jitter）的噪声框。"
+ }
 }

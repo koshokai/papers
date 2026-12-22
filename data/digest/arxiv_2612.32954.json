@@ -3,64 +3,151 @@
  "t": "RADAR-Fuse: Beyond Ensemble Consensus via Disagreement-Aware Fusion of Pathology Foundation Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
-  "task": "病理切片多模型融合",
-  "core": "RADAR-Fuse 方法通过语义对齐和分歧感知路由，在切片级融合多个病理基础模型的局部特征，将异构特征空间转化为共享语义空间",
-  "gain": "在EBRAINS上提升1.27个百分点，说明分歧感知融合在真实病理场景中更有效",
+  "task": "多PFM融合",
+  "core": "RADAR-Fuse在patch级别融合多个病理基础模型的输出，通过语义对齐和分歧感知机制，将不同模型在局部区域的预测差异转化为可学习的专家贡献权重",
+  "gain": "在EBRAINS上，平衡准确率从73.26%提升至74.53%，提升1.27个百分点，验证了融合策略的性能优势",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose Reliability-Aware Disagreement for Aligned Routing and Fusion (RADAR-Fuse), a patch-level multi-PFM fusion framework."
  },
- "abs_zh": "病理基础模型（PFMs）学习同一组织的不同表示，为全切片预测提供互补信息。输出平均隐藏了专家响应之间的局部差异，而异构特征空间阻碍了patch级特征融合。我们提出了一种基于可靠性的分歧对齐与融合（Reliability-Aware Disagreement for Aligned Routing and Fusion, RADAR-Fuse）的patch级多PFM融合框架。原型引导的语义对齐匹配跨模型原型，并利用其相交的patch作为共享语义锚点，建立局部特征融合的共同空间。一个软路由器联合利用对齐的嵌入、局部预测分歧以及WSI级专家可靠性上下文，为每个patch分配特定专家的贡献。一个统一的多实例学习预测器随后将融合的patch表示聚合为切片级预测。我们在十个TCGA分类任务、EBRAINS官方划分以及六个生存预测任务上评估RADAR-Fuse。在十个TCGA任务中的八个任务上，其在平衡准确率上优于输出集成方法，在EBRAINS上实现了1.27个百分点的提升，并在六个生存任务中将平均C指数从0.640提升至0.661。匹配的消融实验支持了语义对齐以及可靠性与分歧联合使用的益处。更广泛地，我们的工作凸显了计算病理学中的一个通用范式：在利用可靠局部分歧的同时对齐共享语义，以实现异构PFMs之间的自适应协作。",
- "contrib": [],
+ "abs_zh": "病理基础模型（PFMs）学习同一组织的不同表示，为全切片预测提供互补信息。输出平均隐藏了专家响应之间的局部差异，而异构特征空间阻碍了patch级特征融合。我们提出了一种基于可靠性的分歧对齐与融合（Reliability-Aware Disagreement for Aligned Routing and Fusion, RADAR-Fuse）的patch级多PFM融合框架。原型引导的语义对齐匹配跨模型原型，并利用其相交的patch作为共享语义锚点，建立局部特征融合的共同空间。一个软路由器联合利用对齐的嵌入、局部预测分歧以及WSI级专家可靠性上下文，为每个patch分配特定专家的贡献。一个统一的多实例学习预测器随后将融合的patch表示聚合为切片级预测。我们在十个TCGA分类任务、EBRAINS官方划分以及六个生存预测任务上评估RADAR-Fuse。在十个TCGA任务中的八个任务上，其平衡准确率优于输出集成；在EBRAINS上实现了1.27个百分点的提升；在六个生存任务中，平均C指数从0.640提升至0.661。匹配的消融实验支持了语义对齐以及可靠性与分歧联合使用的益处。更广泛地，我们的工作凸显了计算病理学中的一个通用范式：在对齐共享语义的同时，利用可靠的局部分歧，以实现异构PFMs之间的自适应协作。",
+ "contrib": [
+  {
+   "en": "Prototype-Guided Semantic Alignment: A multi-PFM alignment strategy that uses intersecting patch coordinates as shared semantic anchors to enable location-matched feature fusion.",
+   "zh": "原型引导的语义对齐：一种多PFM对齐策略，利用相交patch坐标作为共享语义锚点，以实现位置匹配的特征融合。"
+  },
+  {
+   "en": "Reliability-Aware Disagreement Modeling: A mechanism that leverages WSI-level expert reliability to interpret patch-level predictive disagreement and identify potentially complementary expert responses.",
+   "zh": "基于可靠性的分歧建模：一种利用WSI级别专家可靠性来解释patch级别预测分歧并识别潜在互补专家响应的机制。"
+  },
+  {
+   "en": "Disagreement-Aware Adaptive Fusion: A soft routing mechanism that converts local disagreement and expert reliability into patch-specific expert weights, enabling adaptive feature fusion before unified MIL aggregation.",
+   "zh": "基于分歧感知的自适应融合：一种软路由机制，将局部分歧和专家可靠性转换为patch特定的专家权重，从而在统一的多实例学习聚合之前实现自适应特征融合。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Let WSI s contain N_s coordinate-matched patches. At location i, each frozen pathology foundation model min1,ldots,M extracts a native feature x_siminRd_m. Features from different experts correspond to the same tissue location, with M=5 in the full configuration. Classification supervision is a slide label y_s; survival supervision consists of an observed time t_s and an event indicator delta_s.",
+    "zh": "设WSI s包含N_s个坐标匹配的裁剪块。在位置i，每个冻结的病理基础模型min1,ldots,M提取一个原生特征x_siminRd_m。来自不同专家的特征对应于同一组织位置，完整配置中M=5。分类监督为一张片标签y_s；生存监督由观测时间t_s和事件指示器delta_s组成。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem setup and overview",
+    "zh": "问题设置与概述"
+   },
+   {
+    "en": "Prototype-guided semantic alignment",
+    "zh": "原型引导的语义对齐"
+   },
+   {
+    "en": "Disagreement-aware patch-level mixture",
+    "zh": "分歧感知的patch级混合"
+   },
+   {
+    "en": "Training and inference",
+    "zh": "训练与推理"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Coordinate-matched tissue provides a shared reference for heterogeneous encoders. Prototype- and patch-level constraints connect tissue patterns and individual locations, enabling fusion without assuming corresponding native feature axes. Gains over dimension-only projection in Table 3 and distributional changes in Figure 4 support this design.",
+   "zh": "坐标匹配的组织为异构编码器提供了共享参考。原型级和patch级的约束连接了组织模式与个体位置，实现了融合而无需假设对应的原生特征轴。表3中的维度投影性能提升以及图4所示的分布变化支持这一设计。"
+  },
+  {
+   "en": "R and D combine WSI-level reliability context with local response differences.",
+   "zh": "R 和 D 结合 WSI 级别的可靠性上下文与局部响应差异。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Coordinate-matched tissue provides a shared reference for heterogeneous encoders. Prototype- and patch-level constraints connect tissue patterns and individual locations, enabling fusion without assuming corresponding native feature axes. Gains over dimension-only projection in Table 3 and distributional changes in Figure 4 support this design.",
+   "zh": "坐标对齐的组织提供了异构编码器的共同参考。原型级和patch级的约束连接了组织模式与个体位置，实现了融合而无需假设对应的原生特征轴。表3中的维度投影性能提升以及图4所示的分布变化支持这一设计。"
+  },
+  {
+   "en": "R and D combine WSI-level reliability context with local response differences.",
+   "zh": "R 和 D 结合 WSI 级别的可靠性上下文与局部响应差异。"
+  }
+ ],
  "story": {
-  "task": "病理切片多模型融合",
-  "what": "RADAR-Fuse 方法通过语义对齐和分歧感知路由，在切片级融合多个病理基础模型的局部特征，将异构特征空间转化为共享语义空间",
-  "claim": "作者认为真正的信息增益来自不同模型间局部分歧的可靠表达，而非简单平均输出",
-  "prior": "前人采用输出平均策略融合多模型预测，忽略模型间局部差异和特征空间异构性",
-  "gap": "输出平均隐含了专家响应的局部差异，且异构特征空间阻碍了局部特征的有效融合，导致信息损失",
+  "task": "多PFM融合",
+  "what": "RADAR-Fuse在patch级别融合多个病理基础模型的输出，通过语义对齐和分歧感知机制，将不同模型在局部区域的预测差异转化为可学习的专家贡献权重",
+  "claim": "作者认为，病理基础模型在相同组织上的差异并非噪声，而是反映局部特异信息的可靠信号，关键在于如何结合全局可靠性与局部分歧进行适配融合",
+  "prior": "前人采用输出平均或简单特征拼接方式融合多PFM，忽略局部预测分歧与模型间语义差异",
+  "gap": "传统融合方法隐式丢弃了专家在局部区域的预测分歧，且未建立统一语义空间，导致无法有效利用模型间的互补性",
   "kind": "新方法",
-  "hook": "分歧即信息，越不一致越可靠",
+  "hook": "分歧即信息，可靠分歧驱动融合",
   "how": [
    {
     "h": "语义对齐",
-    "d": "通过原型引导匹配不同模型的原型，利用其交集区域作为共享语义锚点，建立统一的局部特征融合空间"
+    "d": "通过匹配各模型的原型（prototype）在patch坐标上的交集位置，建立共享语义锚点，使不同模型的特征在相同组织位置对齐"
    },
    {
-    "h": "分歧感知路由",
-    "d": "软路由模块联合使用对齐后的嵌入、局部预测分歧和WSI级专家可靠性上下文，为每个patch分配特定模型的贡献权重"
+    "h": "分歧感知建模",
+    "d": "利用WSI级专家可靠性信息，解析patch级预测分歧的来源，识别出可能互补的专家响应模式"
    },
    {
-    "h": "多实例学习预测",
-    "d": "统一的多实例学习预测器聚合融合后的patch表示，生成整张切片的最终预测结果"
+    "h": "软路由融合",
+    "d": "设计软路由机制，结合对齐后的嵌入、局部预测分歧和专家可靠性，为每个patch动态分配不同模型的贡献权重"
+   },
+   {
+    "h": "统一MIL预测",
+    "d": "将融合后的patch特征通过统一的多实例学习预测器聚合，生成整张切片的最终分类或生存预测结果"
    }
   ],
   "proof": [
    {
     "h": "TCGA",
-    "d": "在八个TCAG任务中，平衡准确率优于输出集成，证明局部分歧信息对性能提升有贡献"
+    "d": "在八项TCGA任务中，RADAR-Fuse在平衡准确率上优于输出集成，证明了分歧感知融合的有效性"
    },
    {
     "h": "EBRAINS",
-    "d": "在EBRAINS上提升1.27个百分点，说明分歧感知融合在真实病理场景中更有效"
+    "d": "在EBRAINS上，平衡准确率从73.26%提升至74.53%，提升1.27个百分点，验证了融合策略的性能优势"
    },
    {
-    "h": "生存预测",
-    "d": "平均C指数从0.640提升至0.661，表明融合方法在生存预测任务中增强了判别能力"
+    "h": "生存任务",
+    "d": "在六个生存预测任务中，平均C-index从0.640提升至0.661，说明融合方法提升了生存预测的判别能力"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Pathology foundation models (PFMs) learn transferable tissue patch representations through large-scale pretraining. Combined with multiple instance learning (MIL), these representations support whole-slide image (WSI) analysis. Differences in training data, model architectures, and learning objectives can lead PFMs to respond differently to the same tissue. Multiple PFMs therefore offer complementary sources of information, but the benefit of combining them depends on how their differences are used at specific tissue locations.",
+   "Local predictive disagreement offers a cue for this decision. In pathology, an expert’s departure from the average response may reveal local evidence that is underrepresented in the mean prediction. Predictive uncertainty and calibration studies distinguish response variation from reliable confidence; using disagreement therefore requires context about its source. We combine WSI-level expert reliability with local disagreement, allowing fusion to consider both an expert’s overall predictive performance and its response at the current tissue location."
+  ],
+  "exp": [
+   "Across six methods, RADAR-Fuse achieves the highest mean BACC on eight of the nine tasks in Table 1, and exceeds Ensemble, Simple MoE, AdaFusion, and LogitProd on every displayed task.",
+   "On EBRAINS, BACC increases from 73.26% for Ensemble to 74.53% for RADAR-Fuse, a gain of 1.27 percentage points.",
+   "Semantic alignment improves ordinary Soft Router over dimension-only projection (rows 1 and 4), including a 5.97-point BACC gain on CESC and a 0.0419 C-index gain on BLCA.",
+   "Soft Router also outperforms Hard Top-1 on all three tasks (rows 3 and 4).",
+   "RADAR-Fuse (joint R+D) achieves the highest means, exceeding ordinary soft routing and either single-signal variant (rows 4–7).",
+   "With both signals present, semantic alignment remains better than dimension-only projection (rows 2 and 7)."
+  ]
+ },
+ "aid": "2612.32954",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of RADAR-Fuse. (a) Prototype-guided alignment learns compatible expert representations through shared-structure alignment, expert-specific reconstruction, and shared-space regularization. (b) A soft router leverages local predictive disagreement, with WSI-level expert reliability providing global context, to assign patch-specific expert weights at each matched tissue location. The weighted embeddings form a fused patch bag, which is pooled by a frozen pretrained attention MIL predictor. (c) Frozen native auxiliary experts provide patch-level predictive distributions for JS disagreement and slide-level predictions for WSI-level expert reliability.",
+  "imgs": [
+   "https://arxiv.org/html/2612.32954v1/Figure2.png"
+  ],
+  "cap_zh": "RADAR-Fuse 概览。(a) 原型引导对齐通过共享结构对齐、专家特定重建以及共享空间正则化，学习兼容的专家表示。(b) 一个软路由利用局部预测分歧，结合WSI级别的专家可靠性提供全局上下文，为每个匹配的组织位置分配特定块的专家权重。加权嵌入构成融合的块袋，由一个冻结的预训练注意力 MIL 预测器进行池化。(c) 冻结的原生辅助专家为块级别提供预测分布，用于JS分歧计算，为WSI级别专家可靠性提供滑片级别预测。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "From output averaging to patch-adaptive expert mixtures. Conventional ensembling combines independently learned slide outputs with fixed coefficients. RADAR-Fuse aligns matched PFM embeddings and learns expert proportions for each patch using local disagreement within a slide-level reliability context.",
+  "imgs": [
+   "https://arxiv.org/html/2612.32954v1/Figure1.png"
+  ],
+  "cap_zh": "从输出平均到基于patch的专家混合。传统集成方法将独立学习的滑动输出以固定系数进行组合。RADAR-Fuse对匹配的PFM嵌入进行对齐，并利用滑块级别可靠性上下文内的局部不一致，为每个patch学习专家比例。"
+ }
 }

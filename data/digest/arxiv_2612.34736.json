@@ -3,60 +3,112 @@
  "t": "Evolving Prompts with Visual Evidence for Abnormality Grounding in Rare Neurological Diseases",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
-  "task": "异常定位",
-  "core": "Dual-momentum 框架通过语言动量和视觉动量协同优化提示，将提示演进与模型预测失败的视觉反馈结合，使异常区域定位更精准",
-  "gain": "在罕见疾病数据集上，mAP@50 提升达 5.5 点，相对提升 62%，说明视觉反馈显著增强定位准确性",
+  "task": "异常区域定位",
+  "core": "双动量框架，通过语言历史反馈和视觉错误反馈迭代优化提示词，将提示词从原始指令演化为更精准的定位提示",
+  "gain": "mAP@50 提升达 62% 相对增长，优于 OPRO 和 APO，说明视觉反馈显著增强定位准确性",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose dual-momentum, a prompt evolution framework where linguistic momentum refines prompts from their performance history, and visual momentum shows the meta-optimizer its grounding failures."
  },
- "abs_zh": "异常定位在医学图像中定位异常区域。然而，训练一个定位模型需要配对的图像和专家标注，而罕见神经疾病的相关数据极为稀缺。使用冻结的大型视觉-语言模型进行提示提供了一种无需训练的替代方案，但现有的提示策略可能表现不如简单的任务指令，且基于文本的提示优化器从未看到预测错误的具体位置。我们的关键洞察是：视觉任务需要视觉反馈：性能指标表明提示效果如何，但只有图像才能展示其失败的位置。我们提出双动量（dual-momentum），一种提示演化框架，其中语言动量从历史性能中优化提示，视觉动量则向元优化器展示定位失败的视觉示例。在罕见和常见疾病的设置下，双动量将 mAP@50 提升最多 5.5 个点（相对提升 62%），且优化器调用次数更少，其视觉反馈将定位区域从 1.7-2.0 倍缩小至病变区域的 1.1 倍。在未见过的罕见疾病上，双动量的表现优于不更新模型权重的全微调。此外，前沿协调器（例如 GPT-6-Astra）将其作为工具调用时，mAP@50 提升 8.5%，推理成本仅为一半。",
+ "abs_zh": "异常定位在医学图像中定位异常区域。然而，训练一个定位模型需要配对的图像和专家标注，而对于罕见神经系统疾病，这类数据极为稀缺。使用冻结的大型视觉-语言模型进行提示提供了一种无需训练的替代方案，但现有的提示策略可能表现不如简单的任务指令，且基于文本的提示优化器从未看到预测错误的位置。我们的关键洞察是：视觉任务需要视觉反馈：性能指标能说明提示效果如何，但只有图像才能展示其失败位置。我们提出双动量（dual-momentum），一种提示演化框架，其中语言动量从历史性能中优化提示，视觉动量则向元优化器展示定位失败的视觉示例。在罕见和常见疾病场景下，双动量将 mAP@50 提升最高达 5.5 个点（相对提升 62%），且优化器调用次数更少，其视觉反馈将定位区域从 1.7–2.0 ×缩小至 1.1 ×病变区域。在未见过的罕见疾病上，双动量的表现优于不更新模型权重的全微调。此外，前沿协调器（如 GPT-6-Astra）将其作为工具调用时，mAP@50 提升 8.5%，推理成本仅为一半。项目页面：https://lijunrio.github.io/DualMomentum/。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "异常定位",
-  "what": "Dual-momentum 框架通过语言动量和视觉动量协同优化提示，将提示演进与模型预测失败的视觉反馈结合，使异常区域定位更精准",
-  "claim": "作者认为视觉错误的直接反馈是提示优化的核心，缺乏这种反馈导致提示策略难以精准适应罕见神经疾病的异常定位",
-  "prior": "现有提示策略依赖纯文本优化，文本提示优化器无法观察到预测错误的图像位置",
-  "gap": "前人方法缺乏对视觉错误的直接反馈，导致提示优化无法准确感知定位偏差，难以适应罕见神经疾病中的复杂异常模式",
-  "kind": "新方法",
-  "hook": "视觉反馈让提示真正‘看见’错误",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "语言动量更新",
-    "d": "基于历史性能指标，通过梯度更新调整提示语，使提示更符合任务表现趋势"
+    "en": "Overview. Let Phi denote a frozen LVLM that outputs bounding boxes Phi(I,p) for an image I and a prompt p. Dual-momentum evolves a vanilla prompt p_base into a refined prompt p* using a small annotated development set D_dev, without updating Phi. We treat this as a search in prompt space, in which an LLM meta-optimizer Psi provides a direction for every update. Linguistic momentum obtains this direction by contrasting better and worse prompts in the optimization history (Sec. 3.1). Once the performance of the leading prompts saturates (Sec. 3.2), visual momentum pushes the search in a new direction derived from the grounding errors (Sec. 3.3). The two share one history, so each builds on the other (Sec. 3.3, Fig. 2).",
+    "zh": "概览。令 Phi 表示一个冻结的视觉-语言模型（LVLM），其对图像 I 和提示 p 输出边界框 Phi(I,p)。双动量利用一个小型标注开发集 D_dev，将原始提示 p_base 进化为优化后的提示 p*，而无需更新 Phi。我们将此过程视为在提示空间中的搜索，其中大语言模型元优化器 Psi 为每次更新提供一个方向。语言动量通过对比优化历史中表现更好和更差的提示来获取该方向（第3.1节）。一旦领先提示的性能达到饱和（第3.2节），视觉动量则推动搜索进入一个新的方向，该方向由接地错误推导得出（第3.3节）。两者共享同一历史记录，因此彼此相互构建（第3.3节，图2）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Linguistic Momentum",
+    "zh": "语言动量"
    },
    {
-    "h": "视觉反馈注入",
-    "d": "当模型预测失败时，系统提取错误的图像区域，将其作为视觉反馈输入到提示优化器中，指导提示调整"
+    "en": "When Momentum Stalls",
+    "zh": "当动量停滞时"
+   },
+   {
+    "en": "Visual Momentum",
+    "zh": "视觉动量"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "We presented dual-momentum, a prompt evolution framework that shows the meta-optimizer its own grounding errors as images once linguistic refinement plateaus. Across rare brain diseases and common tumors, it improves mAP@50 by 9%–62% with fewer meta-optimizer calls than OPRO and APO, outperforms full-parameter fine-tuning on unseen rare diseases without updating any weights, and as a tool makes frontier agents more accurate and efficient.",
+   "zh": "我们提出了一种双动量机制，这是一种提示演化框架，该框架在语言精炼达到平台期时，向元优化器展示其自身的接地错误图像。在罕见脑部疾病和常见肿瘤中，相比OPRO和APO，它在更少的元优化器调用下将mAP@50提升9%–62%，在未更新任何权重的情况下，优于全参数微调在未见过的罕见疾病上的表现，并作为工具使前沿智能体更加准确和高效。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Together, these results suggest that a visual task calls for visual evidence: seeing where a prediction misses the lesion tells the optimizer what scores and text cannot.",
+   "zh": "这些结果共同表明，一个视觉任务需要视觉证据：看到预测遗漏病灶的位置，能告诉优化器那些分数和文本无法提供的信息。"
+  }
+ ],
+ "story": {
+  "task": "异常区域定位",
+  "what": "双动量框架，通过语言历史反馈和视觉错误反馈迭代优化提示词，将提示词从原始指令演化为更精准的定位提示",
+  "claim": "作者认为视觉反馈比纯语言反馈更能指导提示优化，因为只有图像能暴露定位失败的具体位置",
+  "prior": "前人使用结构化推理提示或逐步推理提示，但这些提示在实际定位中表现劣于直接指令，且导致模型视觉注意力下降",
+  "gap": "现有提示优化方法仅依赖语言性能评估，无法感知定位错误的视觉位置，导致提示设计与实际图像内容脱节，影响定位精度",
+  "kind": "新方法",
+  "hook": "视觉错误让提示更懂图像",
+  "how": [
+   {
+    "h": "语言动量",
+    "d": "基于历史提示性能对比，利用LLM元优化器分析表现更好与更差的提示，生成语言层面的优化方向"
+   },
+   {
+    "h": "视觉动量",
+    "d": "当语言优化达到饱和时，引入定位错误的图像反馈，元优化器据此调整提示，使提示更贴近真实异常区域"
    }
   ],
   "proof": [
    {
-    "h": "rare disease dataset",
-    "d": "在罕见疾病数据集上，mAP@50 提升达 5.5 点，相对提升 62%，说明视觉反馈显著增强定位准确性"
+    "h": "NOVA",
+    "d": "mAP@50 提升达 62% 相对增长，优于 OPRO 和 APO，说明视觉反馈显著增强定位准确性"
    },
    {
-    "h": "common disease setting",
-    "d": "在常见疾病场景中，接地区域缩小至原病变面积的 1.1 倍，表明视觉反馈有效纠正了过度扩展问题"
+    "h": "BTD",
+    "d": "mAP@50 提升 9%（0.370→0.402）和 18%（0.289→0.341），在常见和罕见疾病上均有效提升性能"
    },
    {
-    "h": "unseen rare diseases",
-    "d": "在未见过的罕见疾病上，Dual-momentum 表现优于全量微调，证明其无需更新模型权重即可实现良好泛化"
+    "h": "未见罕见病",
+    "d": "在未在训练中出现的罕见疾病上，双动量优于全微调，证明其无需更新模型权重即可泛化"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Abnormality grounding links clinical queries to their corresponding image regions, providing spatial evidence that supports interpretable diagnosis beyond image-level predictions. In neuroradiology, this task is challenging: abnormalities vary in appearance, size, and anatomical location, while normal structures may exhibit similar imaging characteristics. Accurate grounding therefore requires separating the pathological region from visually similar anatomy. Supervised fine-tuning (SFT) can learn such distinctions, but relies on expert annotations, which are scarce for rare neurological diseases and limit generalization across the long tail. Prompting frozen large vision-language models (LVLMs) provides a training-free alternative, shifting the challenge from parameter adaptation to prompt design.",
+   "However, effective prompting for abnormality grounding differs from conventional language reasoning. Structured reasoning prompts do not consistently improve localization and can substantially underperform a plain task instruction, which we term vanilla prompting. Prompts that add step-by-step reasoning fall below half of the vanilla performance in all settings (Fig. 3), and several other established strategies degrade similarly. Our analysis reveals a characteristic failure: reasoning-heavy prompts coincide with markedly reduced visual attention, so the answer depends less on the image itself (Fig. 4). These findings suggest that instructions optimized for linguistic reasoning may interfere with visual grounding, making manual prompt design unreliable for this task.",
+   "Building on this insight, we propose dual-momentum, a training-free prompt evolution framework that combines linguistic feedback from past prompts with visual error feedback."
+  ],
+  "exp": [
+   "Dual-momentum achieves the best mAP@50 in all four settings and the largest gains on rare diseases, where most test diagnoses never appear during optimization.",
+   "Fig. 3 shows the relative gain of each method over the vanilla prompt on both benchmarks.",
+   "On NOVA, several baselines improve over vanilla, but by small margins, with OPRO as the strongest ( ~ +40% for 3B and ~ +10% for 7B).",
+   "Dual-momentum achieves the best mAP@50 in all four settings of Table 1.",
+   "On BTD, where the vanilla prompt is already strong, dual-momentum still improves mAP@50 by 9% (0.370 to 0.402) and 18% (0.289 to 0.341).",
+   "The improvement also holds at mAP@25 and mAP@75, except on BTD-7B at mAP@75, where vanilla remains slightly ahead within the inference standard deviation (0.154 vs. 0.151).",
+   "1) Prompt evolution outperforms SFT on unseen rare diseases."
+  ]
+ },
+ "aid": "2612.34736",
+ "teaser": {
+  "num": 1,
+  "cap": "Top: Long-tailed fine-tuning is data-limited, while text-based prompting is training-free but prone to stagnation and performance degradation. Bottom: We propose dual-momentum, which uses linguistic and visual momentum to improve prompt optimization, raising mAP@50 by up to 5.5 points (62% relative).",
+  "imgs": [
+   "https://arxiv.org/html/2612.34736v1/teaser.png"
+  ],
+  "cap_zh": "顶部：长尾微调受限于数据量，而基于文本的提示方法无需训练但容易陷入停滞并导致性能下降。底部：我们提出双动量机制，通过利用语言和视觉动量来提升提示优化，mAP@50 提升最高达 5.5 点（相对提升 62%）。"
+ }
 }

@@ -3,64 +3,101 @@
  "t": "Keep Me, Change the Scene: A Preservation-Aware LLM Agent for Prompt-Driven Video Editing",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
   "task": "视频编辑",
-  "core": "该代理将用户指令解析为包含操作类型、保留区域和新场景的结构化计划，背景编辑通过色先视频遮罩隔离主体并生成新背景，主体编辑则送入图像编辑器处理，最后根据计划恢复保留区域",
-  "gain": "在90个自由指令请求中，5个预设标准均被满足，表明主体保留机制有效且稳定",
+  "core": "该代理将用户指令解析为操作、保留区域和新场景的结构化计划，背景编辑通过色先遮罩将主体排除在生成器之外，主体编辑则送入图像编辑器，并在执行后通过遮罩恢复保留区域",
+  "gain": "75个背景请求中，主体区域PSNR达到54.2 dB，优于InstructPix2Pix在原始请求下的15.7 dB",
   "kind": "新方法"
  },
  "about": {
-  "en": "People increasingly edit video by typing what they want: \"put me on a beach\", \"blur the room behind me\", \"make my shirt red\"."
+  "en": "People increasingly edit video by typing what they want: “put me on a beach”, “blur the room behind me”, “make my shirt red”."
  },
- "abs_zh": "人们越来越多地通过输入指令来编辑视频：“把我放到海滩上”、“模糊我身后房间”、“把我的衬衫变红”。基于指令遵循编辑器的大型语言模型（LLM）智能体通过将整个画面送入生成模型来执行此类请求，因此原本应保持不变的部分（通常是人物）也会发生改变。我们提出一个小型智能体，将保持部分作为计划的一部分。一个开放的LLM将请求转化为结构化的计划，该计划明确指出操作类型、需要保留的区域以及新场景、颜色或编辑内容。背景编辑将拍摄主体从生成器中排除，并通过颜色优先的视频遮罩进行合成；针对主体的编辑则送入图像编辑器。执行完成后，智能体测量其计划中指定保留区域的变化情况，若该区域发生移动，则通过遮罩恢复该区域。在对10个测试片段应用的90个自由形式请求中，五个在代码中预先设定的接受标准均被满足。对于75个背景编辑请求，主体内部的PSNR达到54.2 dB，相较于LLM重写请求用于InstructPix2Pix时的15.7 dB，以及InstructPix2Pix在原始请求上的16.2 dB，具有更低的闪烁现象和略高的CLIP与请求的一致性。与同一智能体中微调的RVM遮罩相比，颜色优先遮罩在所有68个正确路由的背景请求中将边缘误差降低了42%。对于15个修改主体的请求，通过验证与修复，未受影响背景的PSNR中位数从22.1 dB提升至我们指标的60 dB上限，代价仅为CLIP一致性下降0.012。Qwen2.5-3B规划器正确路由了91%的请求，Phi-3.5-mini达到97%；每个Qwen的路由错误仍保证了主体的完整性。该智能体在单个T4 GPU上运行，使用开放模型。",
+ "abs_zh": "人们越来越多地通过输入指令来编辑视频：“把我放在海滩上”、“模糊我身后房间”、“把我的衬衫变成红色”。基于指令遵循编辑器的大型语言模型（LLM）智能体通过将整个画面送入生成模型来执行此类请求，因此原本应保持不变的部分（通常是人物）也会发生改变。我们提出一个小型智能体，将保留作为计划的一部分。一个开放的LLM将请求转化为结构化的计划，该计划明确指出操作类型、需要保留的区域以及新的场景、颜色或编辑内容。背景编辑将拍摄主体从生成器中排除，并通过颜色优先的视频遮罩进行合成；针对主体的编辑则送入图像编辑器。执行完成后，智能体测量其计划中指定保留区域的变化情况，若该区域发生移动，则通过遮罩恢复该区域。在对10个测试片段应用的90个自由形式请求中，五个在代码中预先设定的接受标准全部满足。对于75个背景编辑请求，主体内部的PSNR达到54.2 dB，相比LLM重写请求用于InstructPix2Pix时的15.7 dB，以及InstructPix2Pix在原始请求上的16.2 dB，具有更低的闪烁现象且CLIP与请求的匹配度略高。在所有68个正确路由的背景请求中，颜色优先遮罩相比同一智能体中微调的RVM遮罩，边缘误差减少了42%。对于15个修改主体的请求，通过验证与修复，未受影响背景的PSNR中位数从22.1 dB提升至我们指标的60 dB上限，代价为CLIP与请求的匹配度下降0.012。Qwen2.5-3B规划器正确路由了91%的请求，Phi-3.5-mini达到97%；每个Qwen的路由错误仍保证了主体的完整性。该智能体在单个T4 GPU上运行，使用开放模型。关键词：LLM智能体，工具使用，生成式AI，提示驱动的视频编辑，多模态，视频遮罩，主体保留",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "The agent receives a video of one person in front of a background and a free-form request. It produces an edited video through three steps: planning, execution and verification (fig. 1).",
+    "zh": "智能体接收一段人物位于背景前的视频以及一个自由形式的请求。它通过三个步骤生成编辑后的视频：规划、执行和验证（图1）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Planning",
+    "zh": "规划"
+   },
+   {
+    "en": "Execution",
+    "zh": "执行"
+   },
+   {
+    "en": "Verify and repair",
+    "zh": "验证与修复"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Why the plan needs a keep region. The difference between B2 and our agent is not a better instruction but a different execution path. B2 uses the same LLM and produces sensible instructions (“Change background to black”), yet the subject still passes through the generator. Making the keep region explicit lets the executor choose a path that cannot change the subject, and lets the verifier know what to check.",
+   "zh": "为什么计划需要一个保留区域。B2 与我们的智能体之间的差异并非更优的指令，而是一种不同的执行路径。B2 使用相同的 LLM 并生成合理的指令（“将背景变为黑色”），但主体仍然会经过生成器。明确指定保留区域可以让执行器选择一条不会改变主体的路径，并让验证器知道需要检查什么。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Why the plan needs a keep region. The difference between B2 and our agent is not a better instruction but a different execution path. B2 uses the same LLM and produces sensible instructions (“Change background to black”), yet the subject still passes through the generator. Making the keep region explicit lets the executor choose a path that cannot change the subject, and lets the verifier know what to check.",
+   "zh": "为何计划需要一个保留区域。B2 与我们的智能体之间的差异并非更优的指令，而是一种不同的执行路径。B2 使用相同的 LLM 并生成合理的指令（“将背景改为黑色”），但主体仍然会经过生成器。明确指定保留区域可以让执行器选择一条无法改变主体的路径，并让验证器知道需要检查的内容。"
+  }
+ ],
  "story": {
   "task": "视频编辑",
-  "what": "该代理将用户指令解析为包含操作类型、保留区域和新场景的结构化计划，背景编辑通过色先视频遮罩隔离主体并生成新背景，主体编辑则送入图像编辑器处理，最后根据计划恢复保留区域",
-  "claim": "作者认为视频编辑中主体保持的真正瓶颈是缺乏对保留区域的显式建模，而非生成模型的表达能力",
-  "prior": "前人将完整帧输入生成模型，导致主体区域也发生改变，如InstructPix2Pix在指令中直接重写整个画面",
-  "gap": "前人方法在执行过程中未显式识别并保护主体区域，导致主体内容被误改；本文通过结构化计划和遮罩机制实现了主体的精准保留",
+  "what": "该代理将用户指令解析为操作、保留区域和新场景的结构化计划，背景编辑通过色先遮罩将主体排除在生成器之外，主体编辑则送入图像编辑器，并在执行后通过遮罩恢复保留区域",
+  "claim": "作者认为真正的瓶颈是编辑过程中主体被误改，而非指令理解不足，显式定义保留区域能强制执行路径避开主体",
+  "prior": "前人使用LLM直接将指令输入生成模型，如InstructPix2Pix，使整个画面参与生成，导致主体被修改",
+  "gap": "前人方法在复合指令下常遗漏编辑或破坏主体，因未区分保留区域，导致主体被误改；本文通过显式保留区域设计，避免主体进入生成流程",
   "kind": "新方法",
-  "hook": "主体不被改，才是编辑的真相",
+  "hook": "显式保留区域防主体被改",
   "how": [
    {
-    "h": "指令解析",
-    "d": "使用开源LLM将自然语言指令转化为结构化计划，明确指定操作类型、保留区域和新场景内容"
+    "h": "规划",
+    "d": "开放LLM将自由文本请求解析为结构化计划，明确指定操作类型、保留区域和目标场景，如‘将背景变为海滩’对应操作为背景替换，保留区域为人物主体"
    },
    {
-    "h": "区域路由",
-    "d": "根据计划判断编辑类型：背景编辑将帧送入生成模型但通过色先遮罩隔离主体，主体编辑则送入图像编辑器处理"
+    "h": "执行",
+    "d": "背景编辑将主体通过色先遮罩排除在生成模型之外，仅生成背景部分并合成；主体编辑则将人物送入图像编辑器进行修改，不经过生成模型"
    },
    {
-    "h": "执行与修复",
-    "d": "生成或编辑完成后，检测保留区域是否发生改变，若变化则通过遮罩将原始帧恢复至该区域"
+    "h": "验证",
+    "d": "执行后检测保留区域的变化，若发生偏移则通过遮罩恢复原区域，确保主体在编辑后保持不变"
    }
   ],
   "proof": [
    {
-    "h": "10测试片段",
-    "d": "在90个自由指令请求中，5个预设标准均被满足，表明主体保留机制有效且稳定"
+    "h": "90_requests",
+    "d": "75个背景请求中，主体区域PSNR达到54.2 dB，优于InstructPix2Pix在原始请求下的15.7 dB，且边缘错误减少42%，说明保留区域设计显著提升保真度"
    },
    {
-    "h": "背景编辑测试",
-    "d": "75个背景请求中，主体内部PSNR达54.2 dB，显著优于InstructPix2Pix在重写指令下的15.7 dB和16.2 dB，且边缘错误减少42%"
+    "h": "68_background",
+    "d": "色先遮罩相比微调RVM遮罩将边缘错误降低42%，证明遮罩策略对背景编辑的精度有关键作用"
    },
    {
-    "h": "主体编辑测试",
-    "d": "15个主体编辑请求中，背景PSNR从22.1 dB提升至60 dB，说明修复机制有效保护了背景质量"
+    "h": "15_subject",
+    "d": "主体编辑中，背景PSNR从22.1 dB提升至60 dB，说明修复机制有效保护了未改动区域，达到性能上限"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Text has become an interface to video. Commercial tools and research systems now accept requests in plain language and return an edited clip, and a growing line of work places a large language model (LLM) in front of the editing models to interpret those requests and call the right tools. The editing models themselves have improved quickly, but recent benchmarks agree on where they still fail. CoVEBench reports that current models frequently omit edits, violate preservation constraints or introduce artefacts when a request combines several operations, and IVEBench evaluates fidelity to the source video as one of three separate axes because instruction compliance alone hides it."
+  ],
+  "exp": [
+   "Background requests: median subject PSNR of the agent exceeds B2 by ≥10 dB.",
+   "Subject requests: median background PSNR of the agent exceeds A1 by ≥10 dB."
+  ]
+ },
+ "aid": "2612.31894"
 }

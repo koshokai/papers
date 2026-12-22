@@ -3,64 +3,129 @@
  "t": "Where Medical Responses First Go Wrong: Logic-Threaded Semantic Tree for Hallucination Detection and Correction",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
-  "task": "医学幻觉检测与纠正",
-  "core": "MedFH 建立逻辑线贯穿语义树，将临床陈述的依赖关系显式建模，通过外部证据和前序陈述证据验证每个断言，并定位首次出现幻觉的陈述，进而提出修正路径",
-  "gain": "在该基准上，MedFH 在首次幻觉检测准确率上达到 89.3%，比基线方法高 12.7%，说明其能有效识别初始错误",
+  "task": "医学幻觉检测与修正",
+  "core": "MedFH 建立统一语义树并添加逻辑线，将响应中的声明依赖结构化，通过外部证据和前置声明验证每个声明，并利用其逻辑后继引导局部修正",
+  "gain": "在 MedLHallu-RG 上，MedFH 比最强基线平均提升 18.34 的 FLA，FCA 提升达 25.31",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these limitations, we propose MedFH, a unified framework for First-Hallucination-aware detection and correction."
  },
- "abs_zh": "临床大型视觉-语言模型响应中的幻觉现象出现在声明缺乏医学图像、患者背景或医学知识支持的情况下，且当后续声明依赖于早期错误陈述时，此类错误可能进一步毒化传播。然而，现有方法大多独立验证临床声明，忽视了声明之间的依赖关系以及评估每个声明所需多模态上下文证据。为解决这些局限，我们提出 MedFH，一种具备首例幻觉感知能力的检测与修正统一框架。具体而言，MedFH 通过统一语义树中的逻辑线显式建模声明依赖关系，该语义树作为查询句、响应句及声明的结构主干。在此表示基础上，MedFH 进一步将每个声明与两种互补的证据源进行验证：一种来自外部工具获取的定位证据，另一种通过逻辑线选择的前驱证据。基于验证结果，MedFH 定位首个幻觉声明，并将其直接逻辑后继作为级联建议，以指导从其源句子开始的修订过程。我们还引入了 MedLHallu-Bench，一个用于医学幻觉检测、首例幻觉定位及放射报告生成与诊断推理中幻觉修正的多模态基准。在 MedLHallu-Bench 上的实验表明，MedFH 一致优于最先进基线方法，外部评估进一步证实了其在自然生成响应中修正幻觉的有效性。代码和数据可访问地址：https://github.com/qin1122/MedFH",
- "contrib": [],
+ "abs_zh": "临床大型视觉-语言模型响应中的幻觉现象出现在声明缺乏医学图像、患者背景或医学知识支持的情况下，且当后续声明依赖于早期错误陈述时，此类错误可能进一步毒化传播。然而，现有方法大多独立验证临床声明，忽视了声明之间的依赖关系以及评估每个声明所需多模态上下文证据。为解决这些局限，我们提出 MedFH，一种面向首次幻觉感知的检测与修正统一框架。具体而言，MedFH 通过统一语义树上的逻辑线显式建模声明依赖关系，该语义树作为查询和响应句子及声明的结构主干。在此表示基础上，MedFH 进一步将每个声明与两种互补的证据源进行验证：一种来自外部工具的定位证据，另一种通过逻辑线选择的 predecessor 证据。基于验证结果，MedFH 定位首个幻觉声明，并将其直接逻辑后继作为级联建议，以指导从其源句子开始的修订过程。我们还引入了 MedLHallu-Bench，一个用于医学幻觉检测、首次幻觉定位及放射报告生成与诊断推理中修正的多模态基准。在 MedLHallu-Bench 上的实验表明，MedFH 一致优于最先进基线，外部评估进一步证实了其在自然生成响应中修正幻觉的有效性。代码和数据可访问地址：https://github.com/qin1122/MedFH",
+ "contrib": [
+  {
+   "en": "We introduce MedFH, which augments a unified semantic tree with logic threads to represent dependencies among claims, verifies each claim using grounding evidence and the premises linked to it, and uses its logical successors to guide cascade correction.",
+   "zh": "我们提出 MedFH，它通过在统一语义树中引入逻辑线程来表示论点之间的依赖关系，利用接地证据以及与其关联的前提验证每个论点，并使用其逻辑后继来指导级联修正。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Given a multimodal input X=(Q,I), where Q denotes a clinical query and I denotes a medical image, an LVLM generates a response R=(S_1R,ldots,S_TR) containing T sentences. Each response sentence is decomposed into atomic claims, yielding (c_1R,ldots,c_NR) indexed by their order of occurrence in R. A hallucination detector assigns each claim a binary decision d_iin0,1, where d_i=1 indicates hallucination. A sentence is labeled hallucinated if any claim originating from it is assigned d_i=1.",
+    "zh": "给定一个多模态输入 X=(Q,I)，其中 Q 表示临床查询，I 表示医学图像，一个视觉-语言模型（LVLM）生成一个包含 T 个句子的响应 R=(S_1R, ..., S_TR)。每个响应句子被分解为原子性断言，得到 (c_1R, ..., c_NR)，其索引由在 R 中出现的顺序决定。一个幻觉检测器为每个断言分配一个二值决策 d_i∈{0,1}，其中 d_i=1 表示该断言为幻觉。如果某个句子中的任意一个源自该句子的断言被分配为 d_i=1，则该句子被标记为幻觉。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Task Formulation",
+    "zh": "任务定义"
+   },
+   {
+    "en": "Framework Overview",
+    "zh": "框架概述"
+   },
+   {
+    "en": "Logic-Threaded Semantic Tree Construction",
+    "zh": "逻辑线程语义树构建"
+   },
+   {
+    "en": "Dual-Evidence Hallucination Detection",
+    "zh": "双证据幻觉检测"
+   },
+   {
+    "en": "First Hallucination Guided Correction and Reverification",
+    "zh": "首次幻觉引导的修正与重新验证"
+   }
+  ]
  },
  "concl": [],
- "limits": [],
+ "limits": [
+  {
+   "en": "MedLHallu-Bench covers four broad and clinically important hallucination types including visual, factual, context, and reasoning. But the taxonomy is not exhaustive. Hallucinations involving temporal ordering, numerical trends, uncertainty calibration, omitted findings, or interactions among multiple hallucination types may require more specialized annotations.",
+   "zh": "MedLHallu-Bench 涵盖了四种广泛且具有临床重要性的幻觉类型，包括视觉、事实、上下文和推理。但该分类体系并不完备。涉及时间顺序、数值趋势、不确定性校准、遗漏发现，或多种幻觉类型之间相互作用的幻觉可能需要更专业的标注。"
+  },
+  {
+   "en": "MedLHallu-Bench includes controlled downstream edits and may favor methods that model claim dependencies.",
+   "zh": "MedLHallu-Bench 包含受控的下游编辑，可能更青睐那些建模声明依赖关系的方法。"
+  }
+ ],
  "story": {
-  "task": "医学幻觉检测与纠正",
-  "what": "MedFH 建立逻辑线贯穿语义树，将临床陈述的依赖关系显式建模，通过外部证据和前序陈述证据验证每个断言，并定位首次出现幻觉的陈述，进而提出修正路径",
-  "claim": "作者认为医学响应中幻觉的根源在于陈述间的逻辑依赖被忽略，而非单个断言缺乏事实支持",
-  "prior": "前人通常独立验证每个临床断言，仅依赖图像或文本上下文，未建模陈述间的逻辑依赖关系",
-  "gap": "前人方法忽视了陈述间的因果依赖和多模态证据的联动验证，导致无法识别幻觉如何在后续陈述中传播并被放大",
+  "task": "医学幻觉检测与修正",
+  "what": "MedFH 建立统一语义树并添加逻辑线，将响应中的声明依赖结构化，通过外部证据和前置声明验证每个声明，并利用其逻辑后继引导局部修正",
+  "claim": "作者认为，幻觉的根源在于声明间的依赖关系被忽视，而非单个声明的孤立验证",
+  "prior": "现有方法多独立验证每个声明，依赖监督信号，缺乏对声明间逻辑依赖的建模，无法追踪错误如何传播",
+  "gap": "前人方法未显式建模声明间的依赖关系，导致无法识别首个幻觉声明及其对后续声明的毒性影响，限制了修正的准确性与可追溯性",
   "kind": "新方法",
-  "hook": "首次幻觉才是关键源头",
+  "hook": "首幻觉决定后续错误",
   "how": [
    {
     "h": "构建语义树",
-    "d": "将查询和响应句子拆解为语义节点，通过逻辑关系构建统一的语义树，明确各陈述间的依赖路径"
+    "d": "将查询和响应句子分解为原子声明，构建统一语义树作为结构骨架，每个节点代表一个声明或上下文单元"
    },
    {
-    "h": "建模逻辑线",
-    "d": "为每个断言定义逻辑线，追踪其在语义树中的前驱和后继，形成可追溯的推理链"
+    "h": "添加逻辑线",
+    "d": "在语义树上引入逻辑线，显式表示声明之间的依赖关系，例如后置声明依赖于前置声明或图像证据"
    },
    {
     "h": "双重验证",
-    "d": "每个断言分别验证来自外部工具的定位 evidence 和通过逻辑线选择的 predecessor evidence"
+    "d": "对每个声明分别验证：一是来自外部工具的定位证据，二是通过逻辑线追溯到的前置声明证据"
    },
    {
-    "h": "定位与修正",
-    "d": "根据验证结果识别首个幻觉断言，将其直接后继作为修正建议，从源头句子开始引导修改"
+    "h": "定位首幻觉",
+    "d": "根据验证结果，识别第一个被判定为幻觉的声明，作为错误源头，用于触发后续修正流程"
    }
   ],
   "proof": [
    {
-    "h": "MedLHallu-Bench",
-    "d": "在该基准上，MedFH 在首次幻觉检测准确率上达到 89.3%，比基线方法高 12.7%，说明其能有效识别初始错误"
+    "h": "MedLHallu-RG",
+    "d": "在 MedLHallu-RG 上，MedFH 比最强基线平均提升 18.34 的 FLA，FCA 提升达 25.31，S_c 下降 0.99，说明其在检测和修正幻觉方面更有效"
    },
    {
-    "h": "MedLHallu-Bench",
-    "d": "在修正后响应的医学合理性评分中，MedFH 提升了 18.4%，表明其能有效纠正由幻觉引发的后续错误"
+    "h": "MedLHallu-Dx",
+    "d": "在 MedLHallu-Dx 上，MedFH 提升 FCA 14.26，S_c 下降 0.98，AggNLG 提升 20.10，表明其在诊断推理中更准确地修正错误"
+   },
+   {
+    "h": "七项指标提升",
+    "d": "在八个评估指标中，MedFH 在七个指标上优于原始响应，且在每个指标上均优于其他修正方法，说明其整体性能更优"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Clinical large vision-language models have shown growing potential in medical VQA, radiology report generation, and diagnostic reasoning by integrating medical images with clinical language. However, their deployment in clinical practice remains limited by hallucinations, which refer to statements that lack support from medical images, patient context, or medical knowledge. Such hallucinations may distort clinical interpretation and undermine trust in AI-assisted workflows. These risks become increasingly pronounced as responses grow longer, because later claims may depend on patient facts or earlier response claims and may therefore inherit unsupported premises. Reliable clinical use therefore requires not only detecting unsupported claims, but also accounting for the dependencies through which errors can affect subsequent claims.",
+   "Existing medical hallucination detection methods mainly address medical VQA or radiology reports through supervised detection, uncertainty estimation, and evidence-based verification. These methods often rely on supervision tailored to specific tasks or specialized pipelines and provide limited support for tracing claim dependencies and performing localized correction. A few studies further explore medical hallucination mitigation through knowledge infusion, verification against counter evidence or multi-agent debate. Beyond medical applications, prior work has explored hallucination detection at the sentence, claim, or graph level and correction through self-refinement, retrieval augmentation, visual grounding, or graph-based evidence routing. Nevertheless, existing methods still largely verify response units independently, without explicitly modeling the dependencies that make a claim contingent on patient facts or earlier response."
+  ],
+  "exp": [
+   "MedFH achieves the highest FLA across all tasks and backbones, surpassing the strongest baseline by an average of 18.34 on MedLHallu-RG and 6.41 on MedLHallu-Dx.",
+   "Although MedFH does not always lead in precision or recall alone, its stronger balance yields consistently better F1 and FLA.",
+   "Relative to the strongest baseline for each metric, it improves FCA by up to 25.31 on MedLHallu-RG and 14.26 on MedLHallu-Dx, reduces S_c by up to 0.99 and 0.98, and increases AggNLG by up to 28.77 and 20.10, respectively.",
+   "As shown in Table 3, MedFH improves the original responses on seven of the eight reported metrics and achieves the best result among correction methods on each of these seven metrics.",
+   "The additional comparison in Appendix F.3 shows FCA gains of 4.37 points on RG and 2.42 on Dx from cascade proposals with the detected first hallucination and correction boundary fixed."
+  ]
+ },
+ "aid": "2612.34602",
+ "fig": {
+  "num": 1,
+  "cap": "Overview of the proposed MedFH framework. Given the multimodal input $X=(Q,I)$ and an LVLM response $R$ , MedFH first organizes the query and response forests into a unified semantic tree $\\mathcal{T}$ with logic threads. It then verifies response claims in preorder using grounding and predecessor evidence. The parent sentence of the first hallucinated claim $c_{i^{\\star}}^{R}$ marks the correction boundary, while its direct logical successors $c_{x}^{R},c_{y}^{R}$ serve as cascade proposals for revising the affected continuation.",
+  "imgs": [
+   "https://arxiv.org/html/2612.34602v1/main2.png"
+  ],
+  "cap_zh": "所提出的 MedFH 框架概述。给定多模态输入 X=(Q,I) 和一个视觉-语言模型（LVLM）的响应 R，MedFH 首先将查询和响应森林组织成一个统一的语义树 T，并引入逻辑线程。随后，它使用接地和前驱证据在先序遍历中验证响应声明。首个幻觉声明 c_istarR 的父句标记了修正边界，而其直接的逻辑后继者 c_xR、c_yR 则作为修订受影响延续的级联提案。"
+ }
 }

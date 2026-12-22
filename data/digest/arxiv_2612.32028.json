@@ -3,64 +3,127 @@
  "t": "PhiDrive: Learning to Drive with Physics-Inspired Risk Potentials",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
-  "task": "自动驾驶决策",
-  "core": "PhiDrive 学习交通风险势场，将每个交通参与者建模为各向异性标量势源，通过时空传播与多源叠加构建共享风险势场，用于指导驾驶决策",
-  "gain": "在NAVSIM v1上达到92.84 PDMS，且在1298个困难场景中平均PDMS提升86.2%",
+  "task": "驾驶决策",
+  "core": "PhiDrive 基于物理场中的势能关系，学习交通参与者产生的风险势场，将视觉信息与交通几何结构结合，构建共享的时空风险场，用于指导驾驶行为",
+  "gain": "PDMS达92.84，较基线提升1.14，10百分位提升5.54点，显著改善低分场景表现",
   "kind": "新方法"
  },
  "about": {
   "en": "Inspired by the relationships among sources, potentials, and gradients in physical fields, we propose PhiDrive, a vision-language-action framework that learns traffic risk potentials before learning driving actions."
  },
- "abs_zh": "端到端自动驾驶在常规场景中取得了显著进展，但在具有挑战性的长尾场景中实现可靠决策仍十分困难。解决这一挑战需要策略能够理解周围交通参与者如何在空间和时间维度上约束自身运动。受物理场中源、势场与梯度之间关系的启发，我们提出 PhiDrive，一种视觉-语言-动作框架，该框架在学习驾驶动作之前先学习交通风险势场。每个交通参与者被建模为一个各向异性的标量势场的移动源，其方向、空间范围和强度由其状态和几何结构决定。时间传播与多源叠加将这些局部贡献组合成一个共享的风险势场。势场值描述了交通影响的空间分布，而负梯度指示局部势场降低的方向。为了将这一结构融入驾驶表示中，我们在轨迹学习之前，联合监督预训练视觉记忆的适应过程，使用势场值、空间导数和源属性进行引导。随后，一个条件流专家将适应后的视觉记忆与显式的场记忆结合，从专家轨迹中学习驾驶行为，再通过驾驶奖励进行 Risk-GRPO 策略优化。PhiDrive 在 NAVSIM v1 评估中达到 92.84 PDMS，在 v2 指标下达到 86.29 EPDMS。分层分析进一步表明在困难场景中取得了显著提升：在 1,298 个基线定义的困难场景中，平均 PDMS 提升了 86.2%（在奖励优化前）。因此，风险势场提供了一种统一的、受物理启发的表示，连接了交通几何结构、视觉表示学习与驾驶行为。",
- "contrib": [],
+ "abs_zh": "端到端自动驾驶在常规场景中取得了显著进展，但在具有挑战性的长尾场景中实现可靠决策仍十分困难。解决这一挑战需要策略能够理解周围交通参与者如何在空间和时间维度上约束自身运动。受物理场中源、势场和梯度之间关系的启发，我们提出 PhiDrive，一种视觉-语言-动作框架，该框架在学习驾驶动作之前先学习交通风险势场。每个交通参与者被建模为一个各向异性标量势场的移动源，其方向、空间范围和强度由其状态和几何结构决定。时间传播与多源叠加将这些局部贡献组合成一个共享的风险势场景观。势场值描述了交通影响的空间分布，而负梯度指示局部势场降低的方向。为了将这一结构融入驾驶表示中，我们在轨迹学习之前，联合监督预训练视觉记忆的适应过程，使用势场值、空间导数和源属性进行引导。随后，一个条件流专家将适应后的视觉记忆与显式场记忆结合，从专家轨迹中学习驾驶行为，再通过驾驶奖励进行 Risk-GRPO 策略优化。PhiDrive 在 NAVSIM v1 评估中达到 92.84 PDMS，在 v2 指标下达到 86.29 EPDMS。分层分析进一步表明在困难场景中取得了显著提升：在 1,298 个基线定义的困难场景中，平均 PDMS 提升了 86.2%（在奖励优化前）。因此，风险势场提供了一种统一的、受物理启发的表示，连接了交通几何结构、视觉表示学习与驾驶行为。",
+ "contrib": [
+  {
+   "en": "We introduce Risk-GRPO to refine the flow expert under frozen risk-adapted visual and field memories using group-relative driving rewards, connecting spatial risk learning, trajectory imitation, and reward-based policy improvement.",
+   "zh": "我们提出 Risk-GRPO，通过使用组相对驾驶奖励，在冻结风险适应的视觉与场记忆的前提下，优化流场专家，将空间风险学习、轨迹模仿与基于奖励的策略改进相连接。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "PhiDrive takes front, front-left, and front-right images and an ego feature vector einR8, predicting eight poses (x,y,psi) at 0.5-second intervals over four seconds (Fig. 1). A Qwen2.5-VL-3B backbone supplies visual memory M_vinRS×2048. The risk head predicts source attributes from this memory. A differentiable renderer then converts them into temporal potentials widehatPhiinR8×100×100. A field encoder converts them into spatially indexed memory M_f for a conditional flow expert.",
+    "zh": "PhiDrive 输入前视、前左和前右图像以及一个自车特征向量 einR8，预测在四秒内以 0.5 秒间隔的八个姿态（x,y,psi）（图 1）。一个 Qwen2.5-VL-3B 主干网络提供视觉记忆 M_vinRS×2048。风险头从该记忆中预测源属性。可微分渲染器将这些属性转换为时间势场 widehatPhiinR8×100×100。一个场编码器将这些势场转换为空间索引的记忆 M_f，用于条件流专家。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Temporal Anisotropic Risk-Potential Targets",
+    "zh": "时序各向异性风险潜力目标"
+   },
+   {
+    "en": "Risk-Supervised Visual-Memory Adaptation",
+    "zh": "基于风险的视觉记忆适应"
+   },
+   {
+    "en": "Field-Memory-Conditioned Flow Imitation",
+    "zh": "基于场记忆的流模仿"
+   },
+   {
+    "en": "Risk-GRPO: Risk-Conditioned Policy Refinement",
+    "zh": "Risk-GRPO: 基于风险的策略细化"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented PhiDrive, a physics-inspired vision-language-action framework that learns traffic risk potentials before driving actions. Drawing on source–potential–gradient relationships in physical fields, PhiDrive models traffic participants as moving anisotropic sources and constructs a shared spatiotemporal risk-potential field through temporal propagation and multi-source superposition.",
+   "zh": "我们提出 PhiDrive，一种受物理启发的视觉-语言-动作框架，该框架在驾驶动作之前学习交通风险潜力。基于物理场中的源-势-梯度关系，PhiDrive 将交通参与者建模为移动的各向异性源，并通过时间传播和多源叠加构建共享的时空风险势场。"
+  }
+ ],
  "limits": [],
  "story": {
-  "task": "自动驾驶决策",
-  "what": "PhiDrive 学习交通风险势场，将每个交通参与者建模为各向异性标量势源，通过时空传播与多源叠加构建共享风险势场，用于指导驾驶决策",
-  "claim": "作者认为交通参与者对车辆运动的约束本质是空间与时间中的势场关系，而非单纯的行为预测",
-  "prior": "前人通常通过端到端学习直接从视觉输入映射到动作，如使用Vision-Transformer或LSTM模型进行轨迹预测",
-  "gap": "前人方法缺乏对交通参与者空间-时间影响的物理建模，难以在长尾复杂场景中准确捕捉交通约束关系",
+  "task": "驾驶决策",
+  "what": "PhiDrive 基于物理场中的势能关系，学习交通参与者产生的风险势场，将视觉信息与交通几何结构结合，构建共享的时空风险场，用于指导驾驶行为",
+  "claim": "作者认为交通参与者对车辆运动的约束本质上是空间与时间中的势能分布，而非直接的视觉或行为预测",
+  "prior": "前人通常通过直接模仿专家轨迹或基于视觉的分类决策进行驾驶决策，如使用DQN或LSTM模型处理视觉输入",
+  "gap": "前人方法忽视了交通参与者之间动态交互的物理本质，无法有效建模复杂场景下多源交通对车辆运动的时空约束，导致在长尾场景中决策不稳定",
   "kind": "新方法",
-  "hook": "风险势场连接几何与行为",
+  "hook": "风险势场先于动作学习",
   "how": [
    {
-    "h": "建模交通源",
-    "d": "每个交通参与者被建模为一个具有方向、空间范围和强度的各向异性标量势源，其参数由车辆状态和几何形状决定"
+    "h": "视觉编码",
+    "d": "使用Qwen2.5-VL-3B模型提取前、前左、前右图像及车身特征，生成视觉记忆M_vinRS×2048"
    },
    {
-    "h": "传播与叠加",
-    "d": "通过时间传播和多源叠加，将各交通源的局部贡献整合为共享的风险势场，形成全局交通影响分布"
+    "h": "风险源建模",
+    "d": "从视觉记忆中预测每个交通参与者的运动方向、空间范围和强度，将其建模为各向异性移动源"
    },
    {
-    "h": "联合监督视觉记忆",
-    "d": "在学习驾驶动作前，联合监督预训练视觉记忆的适应，使用势场值、空间导数和源属性进行对齐更新"
+    "h": "势场生成",
+    "d": "通过可微渲染器将移动源在时间上传播并叠加，生成时空维度上的风险势场widehatPhiinR8×100×100"
    },
    {
-    "h": "融合与决策",
-    "d": "条件流专家将调整后的视觉记忆与显式势场记忆融合，结合专家轨迹学习驾驶策略，再通过Risk-GRPO策略优化提升性能"
+    "h": "场记忆编码",
+    "d": "使用场编码器将风险势场转换为空间索引化的场记忆M_f，供条件流专家使用"
    }
   ],
   "proof": [
    {
     "h": "NAVSIM v1",
-    "d": "在NAVSIM v1上达到92.84 PDMS，且在1298个困难场景中平均PDMS提升86.2%，说明风险势场在复杂场景中显著增强决策能力"
+    "d": "PDMS达92.84，较基线提升1.14，10百分位提升5.54点，显著改善低分场景表现"
    },
    {
     "h": "NAVSIM v2",
-    "d": "在NAVSIM v2上达到86.29 EPDMS，验证了方法在不同评估标准下的稳定性与有效性"
+    "d": "EPDMS达86.29，NC/TTC违规和低进展明显减少，风险SFT提升28.58，相对增长86.2%"
+   },
+   {
+    "h": "困难场景分析",
+    "d": "在1298个困难场景中，风险SFT平均提升86.2%，低进展率从28.81%降至28.81%，NC违规率下降53.3%"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "End-to-end autonomous driving has advanced in routine scenarios, yet reliable decisions under complex interactions and in long-tail situations remain difficult. Driving requires understanding how surrounding traffic constrains future ego motion. At similar distances, a vehicle crossing the ego path and one moving away can require different responses. Position, motion, and geometry jointly determine these constraints, which evolve over time. Learning their spatial structure could help a driving policy interpret interactions before selecting an action."
+  ],
+  "exp": [
+   "PhiDrive achieves 92.84 PDMS on v1 and 86.29 EPDMS with v2 metrics.",
+   "Under the same v1 protocol, Risk-GRPO improves risk SFT from 92.18 to 92.84, with gains in all five subscores.",
+   "All metrics use a 0–100 scale; higher is better.",
+   "Potential memory gains 1.14 PDMS and 5.54 points at the 10th percentile, while reducing NC/TTC penalties and low progress (Tab. 2).",
+   "The larger change at the 10th percentile highlights improvement in the lower-score region of the scene distribution.",
+   "Risk SFT gains 28.58 PDMS, an 86.2% relative increase before reward refinement; Risk-GRPO adds 2.98 (Fig. 5b).",
+   "Risk-GRPO further reduces difficult-cohort low progress to 28.81%.",
+   "Across the full set, risk SFT reduces NC-penalty incidence from 5.36% to 2.50%, a 53.3% relative reduction; TTC penalties and low progress also decline."
+  ]
+ },
+ "aid": "2612.32028",
+ "teaser": {
+  "num": 1,
+  "cap": "PhiDrive learns risk potentials before driving actions. (a) Participant-derived spatial supervision adapts visual memory in Stages 1–2. (b) The adapted backbone and risk head are reused and frozen, providing visual memory and temporal risk-potential memory. (c) Both memories condition a flow expert trained by trajectory imitation in Stage 3 and Risk-GRPO refinement in Stage 4. The field encoder is trained in Stage 3 and frozen in Stage 4.",
+  "imgs": [
+   "https://arxiv.org/html/2612.32028v1/figures/fig01_framework_potential_first.png"
+  ],
+  "cap_zh": "PhiDrive 在执行驾驶动作之前学习风险潜力。(a) 由参与者提供的空间监督在第1–2阶段适配视觉记忆。(b) 适配后的主干网络和风险头被复用并冻结，提供视觉记忆和时间风险潜力记忆。(c) 这两种记忆分别用于条件化第3阶段通过轨迹模仿训练的流专家以及第4阶段的风险-GRPO优化。字段编码器在第3阶段训练并在第4阶段冻结。"
+ }
 }

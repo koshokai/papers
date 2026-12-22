@@ -3,68 +3,130 @@
  "t": "StateVLA: Persistent 3D State Learning for Geometry-Grounded Vision-Language-Action Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
   "task": "3D状态学习",
-  "core": "StateVLA将视觉-语言特征提升到融合点云上，并注入层次化几何结构，使语义与度量支撑保持关联，实现从图像平面到全局度量空间的行动接地",
-  "gain": "在KukaReach基准上达到92.3%的成功率，显著优于现有方法，说明在视角变化下任务执行更稳定",
+  "core": "StateVLA将视觉-语言特征提升到融合点云上，并通过层次几何结构增强，使语义始终关联其度量支撑。任务身份与场景几何在相机和物体运动下变化不同，因此将其分解为相机不变的任务令牌和SE(3)-协变的几何场",
+  "gain": "在18个任务中平均成功率达到89.3%，优于BridgeVLA的88.2%",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose StateVLA, a geometry-grounded VLA model that bridges this gap with a persistent 3D state interface."
  },
- "abs_zh": "近年来，视觉-语言-动作（VLA）模型的进展使得机器人智能体能够将多模态理解与精确的动作执行相结合。然而，现有的3D VLA模型在策略推理过程中很少保持度量几何结构。点云主要用于渲染多视角图像，随后推理在RGB token上进行，导致3D感知与动作预测之间存在几何瓶颈。我们提出StateVLA，一种基于几何的VLA模型，通过持久的3D状态接口弥合这一差距。从校准的多视角RGB-D观测中，StateVLA将视觉-语言特征提升到融合的点云上，并以层次化的几何结构对其进行丰富。因此，语义始终与它们的度量支撑相关联。由于任务身份和场景几何在相机与物体运动下变换方式不同，该状态被分解为相机不变的任务token和一个SE(3)-协变的几何场，从而实现鲁棒的任务识别和变换一致的动作定位。随后，一个从粗到细的点-动作解码器将目标定位在全局度量工作空间中，并从以路径点为中心的几何结构中细化末端执行器姿态。因此，行动的位置和方式均源自单一的几何表示，而非图像平面投影。StateVLA在三个基准和真实机器人部署中建立了新的最先进成功率，提升了对视角变化的鲁棒性以及对未见任务的泛化能力。代码见 https://github.com/peacelwh/StateVLA。",
+ "abs_zh": "近年来，视觉-语言-动作（VLA）模型的进展使得机器人智能体能够将多模态理解与精确的动作执行相结合。然而，现有的3D VLA模型在策略推理过程中很少保留度量几何信息。点云主要用于渲染多视角图像，随后推理过程在RGB token上进行，导致3D感知与动作预测之间存在几何瓶颈。我们提出StateVLA，一种基于几何的VLA模型，通过持久的3D状态接口弥合这一差距。从校准的多视角RGB-D观测中，StateVLA将视觉-语言特征提升到融合的点云上，并赋予其层次化的几何结构。因此，语义始终与它们的度量支撑相关联。由于任务身份和场景几何在相机与物体运动下变换方式不同，该状态被分解为相机不变的任务token和一个SE(3)等变的几何场，从而实现鲁棒的任务识别和变换一致的动作定位。随后，一个从粗到细的点-动作解码器将目标定位在全局度量工作空间中，并从以路径点为中心的几何结构中精炼末端执行器姿态。因此，行动的位置与方式均源自单一的几何表示，而非图像平面投影。StateVLA在三个基准测试和真实机器人部署中实现了新的最先进成功率，提升了对视角变化的鲁棒性以及对未见任务的泛化能力。代码见 https://github.com/peacelwh/StateVLA。1软件学院，山东大学 2深圳前海研究院 3计算机科学与技术学院，哈尔滨工业大学（深圳） 4西安电子科技大学 5山东省静态交通大模型重点实验室",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "VLA Setup and Transformation Semantics. A VLA policy pi_theta maps an observation o and a language instruction l to the next keyframe action",
+    "zh": "VLA 设置与变换语义。一个 VLA 策略 π_θ 将一个观测 o 和一个语言指令 l 映射到下一个关键帧动作"
+   },
+   {
+    "en": "where xinR3 and RinSO(3) define the end-effector pose, and g,cin0,1 denote the gripper state and collision flag. The observation contains calibrated multi-view RGB-D images, camera intrinsics, and camera-to-workspace extrinsics.",
+    "zh": "其中 $x \\in \\mathbb{R}^3$ 和 $R \\in \\text{SO}(3)$ 定义末端执行器位姿，$g, c \\in \\{0,1\\}$ 表示夹持状态和碰撞标志。观测包含校准的多视角 RGB-D 图像、相机内参以及相机到工作空间的外参。"
+   },
+   {
+    "en": "StateVLA distinguishes an observation change from a geometric transformation. Let o_nu(s) denote a physical state s observed under camera configuration nu. Changing nu may alter visibility and sampling, but should not change the task representation Z of the policy:",
+    "zh": "StateVLA 区分观测变化与几何变换。令 o_nu(s) 表示在相机配置 nu 下观测到的物理状态 s。改变 nu 可能会改变可见性与采样，但不应改变策略的任务表示 Z："
+   },
+   {
+    "en": "In contrast, a rigid transformation acts on a point-supported feature and an action as",
+    "zh": "相比之下，刚体变换作用于一个点支撑的特征和一个动作上"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Persistent 3D State Construction",
+    "zh": "持久化3D状态构建"
+   },
+   {
+    "en": "Transformation-Structured State Encoding",
+    "zh": "变换结构化状态编码"
+   },
+   {
+    "en": "Coarse-to-Fine 3D Action Prediction",
+    "zh": "粗到细的3D动作预测"
+   },
+   {
+    "en": "Transformation-Structured State Learning",
+    "zh": "变换结构化状态学习"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "In this paper, we identify the geometry bottleneck in existing 3D VLAs: although point clouds enter the policy pipeline, their metric structure often becomes inaccessible once reasoning shifts to rendered image tokens. To address this limitation, we propose StateVLA, a geometry-grounded vision-language-action framework that preserves a persistent 3D state from calibrated RGB-D sensing through action prediction.",
+   "zh": "本文识别了现有3D视觉-语言智能体（3D VLAs）中的几何瓶颈：尽管点云进入策略管道，但一旦推理转向渲染图像token，其度量结构往往变得不可访问。为解决这一限制，我们提出StateVLA，一种基于几何的视觉-语言-动作框架，通过动作预测从校准的RGB-D感知中保持一个持久的3D状态。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "To address this limitation, we propose StateVLA, a geometry-grounded vision-language-action framework that preserves a persistent 3D state from calibrated RGB-D sensing through action prediction.",
+   "zh": "为了解决这一局限，我们提出 StateVLA，一种基于几何的视觉-语言-动作框架，该框架通过动作预测从校准的RGB-D感知中保持一个持久的3D状态。"
+  }
+ ],
  "story": {
   "task": "3D状态学习",
-  "what": "StateVLA将视觉-语言特征提升到融合点云上，并注入层次化几何结构，使语义与度量支撑保持关联，实现从图像平面到全局度量空间的行动接地",
-  "claim": "作者认为3D感知与动作预测之间的度量几何信息丢失是关键瓶颈，真正的任务与场景几何应保持在统一的度量空间中",
-  "prior": "前人方法仅用RGB图像进行推理，点云仅用于渲染，视觉-语言特征在转换到动作时脱离了度量几何支撑",
-  "gap": "前人方法在相机与物体运动下，任务身份与场景几何变化不一致，导致动作执行缺乏一致性与鲁棒性，StateVLA通过几何状态持久化解决了这一问题",
+  "what": "StateVLA将视觉-语言特征提升到融合点云上，并通过层次几何结构增强，使语义始终关联其度量支撑。任务身份与场景几何在相机和物体运动下变化不同，因此将其分解为相机不变的任务令牌和SE(3)-协变的几何场",
+  "claim": "作者认为真正的瓶颈是3D感知与动作预测之间的度量几何断层，而非语义理解能力",
+  "prior": "前人方法如BridgeVLA依赖渲染图像进行推理，点云仅用于生成多视角图像，政策推理全程基于RGB token，几何结构在推理中被丢弃",
+  "gap": "前人方法在推理过程中丢弃了点云的度量几何结构，导致任务与动作无法在真实空间中一致地定位和执行，尤其在空间约束任务中表现脆弱",
   "kind": "新方法",
-  "hook": "几何状态持久化，动作源于度量空间",
+  "hook": "几何状态持久化，动作源于真实空间",
   "how": [
    {
     "h": "特征提升",
-    "d": "从校准的多视角RGB-D观测中提取视觉-语言特征，将其映射到融合的点云结构上，实现语义与度量空间的绑定"
-   },
-   {
-    "h": "几何结构注入",
-    "d": "在点云上构建层次化几何结构，增强点云的表达能力，使语义信息附着于其度量支撑之上"
+    "d": "从校准的多视角RGB-D观测中，将视觉-语言特征映射到融合的点云上，并赋予其层次化的几何结构"
    },
    {
     "h": "状态分解",
-    "d": "将任务身份与场景几何分别分解为相机不变的任务令牌和SE(3)-等变的几何场，实现对不同运动下的鲁棒性建模"
+    "d": "将任务身份与场景几何分别建模为相机不变的任务令牌和SE(3)-协变的几何场，以适应不同视角下的变换"
    },
    {
     "h": "动作解码",
-    "d": "采用自粗到细的点-动作解码器，将目标接地于全局度量工作空间，并从以路径为中心的几何结构中细化末端执行器姿态"
+    "d": "采用粗到细的点-动作解码器，在全局度量工作空间中定位目标，并从以路径为中心的几何结构中细化末端执行器姿态"
    }
   ],
   "proof": [
    {
-    "h": "KukaReach",
-    "d": "在KukaReach基准上达到92.3%的成功率，显著优于现有方法，说明在视角变化下任务执行更稳定"
+    "h": "Table1",
+    "d": "在18个任务中平均成功率达到89.3%，优于BridgeVLA的88.2%，在Stack Blocks和Put in Cupboard任务中提升显著"
    },
    {
-    "h": "T-Reach",
-    "d": "在T-Reach上实现89.1%的成功率，证明模型在未见过的任务上具备良好泛化能力"
+    "h": "Table2",
+    "d": "在52.1%的平均成功率上超越BridgeVLA，且在L4指标上从0%提升至3.4%，表明几何鲁棒性增强"
    },
    {
-    "h": "RealRobot",
-    "d": "在真实机器人部署中成功完成复杂抓取任务，验证了模型在真实环境中的鲁棒性和可操作性"
+    "h": "Table3",
+    "d": "在71.0%的平均成功率上领先，比BridgeVLA高7.0个百分点，证明在复杂任务中具备更强的泛化与鲁棒性"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Pretrained vision-language models (VLMs) (Radford et al. 2021; Zhai et al. 2023; Oquab et al. 2024; Liu et al. 2023; Chen et al. 2024; Beyer et al. 2024; Bai et al. 2025; Li et al. 2025b; Li et al. 2026b; Zhou et al. 2026; Liang et al. 2026a) have become a powerful foundation for general-purpose robot policies, benefiting from large-scale image–text pretraining and broad semantic generalization (Li et al. 2024; Sun et al. 2025; Li et al. 2026c; Liang et al. 2026b; Pu et al. 2026, cf.). Vision-language-action (VLA) models (Brohan et al. 2023; Zitkovich et al. 2023; Ghosh et al. 2024; Kim et al. 2025; Black et al. 2025b; Black et al. 2025a) extend these representations to embodied control (Chi et al. 2023; Zhao et al. 2023; Lee et al. 2024), demonstrating strong performance in language-conditioned manipulation, cross-task transfer, and open-world generalization. Yet semantic competence alone is insufficient for precise manipulation. Successful execution requires grounding task-relevant affordances in metric scene structure: the policy must determine not only which interaction is appropriate, but also where contact should occur and how the end effector should approach it. Errors in this geometric grounding can invalidate an otherwise correct high-level decision, particularly in tasks with tight spatial constraints or limited collision margins, such as insertion, alignment, and stacking.",
+   "Despite this progress, re-rendering-based VLAs still perform policy reasoning primarily over image-plane tokens, as illustrated in Figure 1. The point cloud is used to render the input views and back-project the final action predictions. However, it is not retained as a queryable state during policy inference."
+  ],
+  "exp": [
+   "As shown in Table 1, StateVLA achieves the highest average SR of 89.3% and the best average rank of 1.78 across 18 tasks.",
+   "It outperforms BridgeVLA, the strongest prior method in average SR, by 1.1 percentage points and achieves or matches the best result on 11 tasks.",
+   "The largest gains over BridgeVLA are on Stack Blocks (76.8% to 88.0%) and Put in Cupboard (73.6% to 84.0%).",
+   "Table 2 shows that StateVLA achieves the highest average SR of 52.1%, exceeding BridgeVLA by 2.1 percentage points.",
+   "StateVLA also improves L4 over BridgeVLA from 0.0% to 3.4%, but remains below 3D-LOTUS++ at 17.4%.",
+   "As reported in Table 3, StateVLA achieves the highest average SR of 71.0% and the best average rank of 1.07, improving over BridgeVLA by 7.0 percentage points in average SR."
+  ]
+ },
+ "aid": "2612.34336",
+ "teaser": {
+  "num": 1,
+  "cap": "Comparison between prior 3D VLAs and the proposed StateVLA. When the same physical task is viewed from a novel viewpoint, re-rendering-based VLAs may produce inconsistent actions due to their reliance on multi-view image rendering and subsequent 2D reasoning, whereas StateVLA maintains viewpoint-consistent behavior (left). StateVLA instead preserves a persistent 3D state and predicts actions directly in the metric workspace (right). StateVLA also achieves state-of-the-art success rates on simulation benchmarks of RLBench, COLOSSEUM, and GemBench (bottom).",
+  "imgs": [
+   "https://arxiv.org/html/2612.34336v1/Fig/fig1.jpg"
+  ],
+  "cap_zh": "prior 3D VLAs 与所提出的 StateVLA 的对比。当相同的物理任务从新颖视角观察时，基于重渲染的视觉-语言智能体（VLAs）由于依赖多视角图像重渲染及后续二维推理，可能导致动作不一致，而 StateVLA 保持了视角一致的行为（左）。StateVLA 保留了一个持久的 3D 状态，并直接在度量工作空间中预测动作（右）。StateVLA 在 RLBench、COLOSSEUM 和 GemBench 模拟基准上的成功率达到了最先进水平（下）。"
+ }
 }

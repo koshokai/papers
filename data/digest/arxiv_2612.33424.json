@@ -3,64 +3,120 @@
  "t": "M$^3$MoE: Multi-Level Routing Capacity Allocation for Extremely Sparse Multimodal MoE Inference",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
   "task": "多模态MoE推理中的路由容量分配",
-  "core": "M$^3$MoE通过分层路由容量分配，根据层敏感性与token路由权重差异，动态调整各层和token的专家激活比例，从而在固定视觉token专家预算下提升推理效率",
-  "gain": "在MMLU上，M$^3$MoE在极端稀疏下比最强基线提升5.57%的归一化平均性能，说明异质性建模有效提升性能",
+  "core": "M$^3$MoE通过层敏感性分析和token路由权重排序，将固定视觉token专家预算在层间和token间动态分配，从而在保持性能的同时大幅减少专家激活数量",
+  "gain": "在MMLU上，M$^3$MoE在极端稀疏下比最强基线提升5.57%的归一化平均性能，说明异质性建模有效提升了性能",
   "kind": "新方法"
  },
  "about": {
   "en": "In this work, we investigate routing redundancy in MoE-based MLLMs and identify two complementary forms of heterogeneity: (i) different MoE layers exhibit markedly different sensitivities to routing-capacity reduction, and (ii) visual tokens within the same layer exhibit substantially different routing-weight distributions."
  },
- "abs_zh": "混合专家（MoE）架构已成为扩展多模态大语言模型（MLLMs）的主流架构，然而为数百个视觉token激活多个专家仍可能带来显著的推理开销。本文研究了基于MoE的MLLMs中的路由冗余，并识别出两种互补的异质性形式：（i）不同MoE层对路由容量减少的敏感性存在显著差异，（ii）同一层内的视觉token表现出显著不同的路由权重分布。受这些观察的启发，我们提出M3MoE，一种专为多模态场景设计的多级路由容量分配框架，用于在固定视觉token专家预算下实现高效的MoE推理。M3MoE首先通过输出分布扰动对层敏感性进行分析，并据此在不同MoE层之间分配路由容量。随后，它通过优先分配路由权重较大的token-专家对，将每一层的预算在视觉token之间重新分配，从而在相同预算下保留更多的路由质量。在八个视觉-语言基准上的两个代表性基于MoE的MLLMs实验表明，M3MoE在多个容量预算下相比现有路由策略实现了最高的归一化平均性能。在激进稀疏情况下，M3MoE相比最强基线将归一化平均性能提升高达5.57%，同时跳过超过91%的视觉token-专家激活，并在Kimi-VL-A3B-Instruct上共享优化后端时实现高达1.41倍的预填充加速。",
- "contrib": [],
+ "abs_zh": "混合专家（MoE）架构已成为扩展多模态大语言模型（MLLMs）的主流架构，然而为数百个视觉token激活多个专家仍可能带来显著的推理开销。本文研究了基于MoE的MLLMs中的路由冗余，并识别出两种互补的异质性形式：（i）不同的MoE层对路由容量减少的敏感性存在显著差异，（ii）同一层内的视觉token表现出显著不同的路由权重分布。受这些观察的启发，我们提出M3MoE，一种专为多模态场景设计的多级路由容量分配框架，用于在固定视觉token专家预算下实现高效的MoE推理。M3MoE首先通过输出分布扰动对层敏感性进行分析，并据此在MoE层之间分配路由容量。随后，它通过优先分配路由权重较大的token-专家对，将每一层的预算在视觉token之间重新分配，从而在相同预算下保留更多的路由质量。在八个视觉-语言基准上的两个代表性基于MoE的MLLMs实验表明，M3MoE在多个容量预算下相比现有路由策略实现了最高的归一化平均性能。在激进稀疏情况下，它相比最强基线将归一化平均性能提升高达5.57%，同时跳过超过91%的视觉token-专家激活，并在Kimi-VL-A3B-Instruct上共享优化后端时实现最高达1.41×的预填充加速。",
+ "contrib": [
+  {
+   "en": "We propose M3MoE, a routing-capacity allocation framework for MoE-based MLLMs that uses perturbation-based layer sensitivity to allocate a fixed visual-token expert budget across layers, then redistributes each layer’s budget through global token–expert ranking based on routing weights.",
+   "zh": "我们提出 M3MoE，一种针对基于 MoE 的 MLLM 的路由-容量分配框架，该框架利用基于扰动的层敏感性，将固定的视觉 token 专家预算在各层之间分配，然后通过基于路由权重的全局 token-专家排序，对每一层的预算进行重新分配。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Based on the systematic analysis above, we propose M3MoE, a multi-level routing capacity allocation framework for MoE-based MLLMs. As illustrated in Fig. 2, M3MoE consists of three components: Layer-level Sensitivity Profiling (LSP) (Sec. 4.2), which profiles the sensitivity of each MoE layer to routing capacity reduction; Sensitivity-Guided Layer-wise Allocation (SLA) (Sec. 4.3), which allocates routing capacity across layers under a fixed capacity budget; and Token-wise Adaptive Routing (TAR) (Sec. 4.4), which redistributes each layer’s routing capacity among visual tokens based on their routing weights.",
+    "zh": "基于上述系统的分析，我们提出M3MoE，一种面向基于MoE的多模态大语言模型的多级路由容量分配框架。如图2所示，M3MoD由三个组件构成：层级敏感性分析（LSP）（第4.2节），用于分析每个MoE层对路由容量减少的敏感性；敏感性引导的层间容量分配（SLA）（第4.3节），在固定容量预算下对各层进行路由容量分配；以及基于路由权重的token级自适应路由（TAR）（第4.4节），根据各视觉token的路由权重，在各层之间重新分配路由容量。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "预备知识"
+   },
+   {
+    "en": "Layer-level Sensitivity Profiling",
+    "zh": "层级敏感性分析"
+   },
+   {
+    "en": "Sensitivity-Guided Layer-wise Allocation",
+    "zh": "基于敏感度的层间分配"
+   },
+   {
+    "en": "Token-wise Adaptive Routing",
+    "zh": "按token自适应路由"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "In this paper, we propose M3MoE, a multi-level routing capacity allocation framework for MoE-based MLLMs that exploits routing heterogeneity at both layer and token levels to optimize routing capacity allocation for visual tokens under a fixed capacity budget. Extensive experiments demonstrate that M3MoE consistently outperforms existing representative routing strategies, with increasingly larger improvements under aggressive routing capacity reduction.",
+   "zh": "本文提出M3MoE，一种针对基于MoE的多模态大语言模型的多级路由容量分配框架，该框架在层和token层面利用路由异质性，以优化在固定容量预算下的视觉token路由容量分配。大量实验表明，M3MoE在各项指标上始终优于现有的代表性路由策略，且在激进的路由容量减少情况下，性能提升更为显著。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "多模态MoE推理中的路由容量分配",
-  "what": "M$^3$MoE通过分层路由容量分配，根据层敏感性与token路由权重差异，动态调整各层和token的专家激活比例，从而在固定视觉token专家预算下提升推理效率",
-  "claim": "作者认为MoE模型中不同层和不同token对路由容量的敏感性存在显著差异，这种异质性是提升稀疏推理效率的核心因素",
-  "prior": "前人通常采用均匀路由或固定容量分配策略，如在MoE模型中为所有层和token分配相同专家激活数量",
-  "gap": "前人忽略不同层和token对路由容量的敏感性差异，导致资源浪费和性能下降，M$^3$MoE通过感知异质性实现了更高效的容量利用",
+  "what": "M$^3$MoE通过层敏感性分析和token路由权重排序，将固定视觉token专家预算在层间和token间动态分配，从而在保持性能的同时大幅减少专家激活数量",
+  "claim": "作者认为多模态MoE模型中不同层和不同token对路由容量减少的敏感性存在显著差异，这种异质性是优化路由分配的核心依据",
+  "prior": "FastMMoE通过层间路由调整减少专家计算，MoDES根据层重要性和路由权重动态跳过低权重专家，Alloc-MoE在层和token层面进行自适应分配，但未针对视觉token的异质性进行专门设计",
+  "gap": "前人方法未充分考虑视觉token在不同层中的路由权重分布差异，也未系统分析各层对路由容量削减的敏感性，导致容量分配效率低下",
   "kind": "新方法",
-  "hook": "不同层和token敏感性决定效率",
+  "hook": "视觉token和层的敏感性差异才是关键",
   "how": [
    {
     "h": "层敏感性分析",
-    "d": "通过扰动输出分布，测量各MoE层在路由容量减少时的性能变化，识别出对容量变化最敏感的层"
+    "d": "通过扰动输出分布来评估每个MoE层在路由容量减少下的性能变化，识别出对容量削减更敏感的层"
    },
    {
-    "h": "分层容量分配",
-    "d": "根据层敏感性结果，为不同层分配差异化路由容量，敏感层获得更多容量以维持性能"
+    "h": "层间容量分配",
+    "d": "根据层敏感性结果，为敏感性低的层分配更多路由容量，以维持其输出质量，实现层间容量的优化配置"
    },
    {
-    "h": "token级权重重分配",
-    "d": "在每层内，优先激活路由权重较大的token-expert对，将预算集中于高价值token，保留更多路由质量"
+    "h": "token级路由重分配",
+    "d": "基于每个视觉token的路由权重，优先激活高权重的token-expert对，将层内预算向关键token集中，提升整体性能"
    }
   ],
   "proof": [
    {
     "h": "MMLU",
-    "d": "在MMLU上，M$^3$MoE在极端稀疏下比最强基线提升5.57%的归一化平均性能，说明异质性建模有效提升性能"
+    "d": "在MMLU上，M$^3$MoE在极端稀疏下比最强基线提升5.57%的归一化平均性能，说明异质性建模有效提升了性能"
    },
    {
     "h": "Kimi-VL-A3B-Instruct",
-    "d": "在该模型上实现1.41倍的prefill加速，表明路由优化显著降低专家激活开销"
+    "d": "在Kimi-VL-A3B-Instruct上，M$^3$MoE实现1.41倍的prefill加速，表明其显著降低了专家激活开销"
    },
    {
-    "h": "8个视觉语言基准",
-    "d": "在八个基准上均取得最高归一化平均性能，验证了方法在多场景下的通用性与有效性"
+    "h": "八基准综合表现",
+    "d": "在八个视觉语言基准上，M$^3$MoE始终优于现有路由策略，且在高稀疏度下性能提升更显著，验证了其方法的普适性"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Multimodal Large Language Models (MLLMs) have recently achieved remarkable success across a wide range of vision-language tasks by integrating powerful large language models with visual encoders. To further scale model capacity while maintaining practical inference efficiency, recent MLLMs increasingly adopt Mixture-of-Experts (MoE) architectures, where only a small subset of experts is activated for each token. Representative models such as Kimi-VL and Qwen3-VL demonstrate that sparse expert routing provides an effective way to increase model capacity without proportionally increasing the computational cost.",
+   "Despite sparse activation, MoE-based MLLMs still incur substantial inference overhead. Compared with text-only LLMs, MLLMs typically process hundreds of visual tokens for each image, making expert computation in MoE layers a dominant bottleneck during inference. Existing work has explored multiple directions for efficient MoE inference, including expert skipping, pruning, quantization, and system-level optimization. More recently, routing-capacity reduction has also been studied for multimodal MoE models. For example, FastMMoE reduces expert computation through layer-wise routing adjustment, while MoDES dynamically skips low-weight experts based on layer importance and routing weights. Methods developed for text-only MoE LLMs, such as Alloc-MoE, further demonstrate that routing capacity can be allocated adaptively across both layers and tokens. However, how routing capacity should be allocated for visual tokens in multimodal MoE models remains insufficiently understood, particularly under aggressive capacity reduction.",
+   "In this work, we revisit this problem from the perspective of multimodal routing heterogeneity."
+  ],
+  "exp": []
+ },
+ "aid": "2612.33424",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of M3MoE. (a) Layer-level Sensitivity Profiling (LSP): Profile layer sensitivity by progressively reducing the target layer’s routing capacity and measuring the JS divergence to the original output distributions. (b) Sensitivity-Guided Layer-wise Allocation (SLA): Allocate layer-wise routing capacities according to the profiled sensitivities under a fixed global capacity budget. (c) Token-wise Adaptive Routing (TAR): Redistribute each layer’s routing capacity among visual tokens through global token-expert ranking.",
+  "imgs": [
+   "https://arxiv.org/html/2612.33424v1/M3MoE-Overview.drawio.png"
+  ],
+  "cap_zh": "M3MoE 的概述。(a) 层级敏感性分析（LSP）：通过逐步降低目标层的路由容量，并测量与原始输出分布的 JS 散度来分析层的敏感性。(b) 敏感性引导的分层分配（SLA）：在固定全局容量预算下，根据分析得到的敏感性对各层的路由容量进行分配。(c) 令牌级自适应路由（TAR）：通过全局令牌-专家排序，将每一层的路由容量在视觉令牌之间重新分配。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Left: Routing capacity reduction sensitivity of Qwen3-VL-30B-A3B-Instruct. Larger values indicate greater sensitivity. As detailed in Eq. (3). Right: Distribution of retained routing mass across visual tokens within two representative layers of Qwen3-VL-30B-A3B-Instruct. As defined in Eq. (6).",
+  "imgs": [
+   "https://arxiv.org/html/2612.33424v1/Qwen3-VL-30B-A3B-Instruct_heatmap.png"
+  ],
+  "cap_zh": "左：Qwen3-VL-30B-A3B-Instruct的路由容量减少敏感性。数值越大表示敏感性越高。详见式(3)。右：Qwen3-VL-30B-A3-Instuct在两个代表性层内视觉token中保留的路由质量分布。详见式(6)。"
+ }
 }

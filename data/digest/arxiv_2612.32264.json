@@ -3,56 +3,125 @@
  "t": "HO4RT: Entity-Aware 4D Reconstruction of Egocentric Hand-Object Interactions",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-22",
  "gist": {
   "task": "手-物交互4D重建",
-  "core": "HO4RT框架为第一人称视角下的手-物交互提供4D点云重建，通过实体感知解码器和两步优化流程，实现对不同实体（手/物）的差异化运动预测",
-  "gain": "在Ego4D数据集上，端点误差比基线降低超过10%，且手与物的运动轨迹在视觉上保持清晰区分",
+  "core": "HO4RT为每个3D查询点添加手/物/背景嵌入，使单个解码器能为不同实体的相邻点预测不同运动；通过两步优化，结合目标帧图像证据与邻近点的局部SE(3)运动基，修正轨迹预测",
+  "gain": "在ADT数据集上，HO4RT在序列长度从16增至48帧时，EPE误差始终最低，且增长平缓",
   "kind": "新方法"
  },
  "about": {
   "en": "We present HO4RT, a 4D reconstruction framework for egocentric hand-object interaction that addresses both limitations."
  },
- "abs_zh": "手持物体交互的视角视频展示了人们如何操作物体，但从中恢复表面点的时序一致3D轨迹十分困难：单目深度信息具有歧义性，手与物体反复相互遮挡，且即使在接触时，手持的手与物体的运动也可能不同。通用的4D点跟踪器独立地从共享视频特征中解码每个查询点。它们不知道某个点位于手上还是物体上，并且当该点本身被遮挡时，不会利用邻近点的运动信息。我们提出HO4RT，一种用于视角下手持物体交互的4D重建框架，以解决上述两个局限性。首先，实体感知解码器为每个3D查询点添加一个学习到的手/物体/背景嵌入，使得单个解码器能够为不同实体上的相邻点预测不同的运动。其次，两步优化过程修正每个预测位置：首先利用在目标帧采样的图像证据进行修正，然后利用同一实体上邻近支撑点轨迹拟合的局部SE(3)运动基进行修正。一个学习到的门控机制控制运动修正的幅度，由于运动基是局部的，因此不会对物体施加单一的刚体运动。HO4RT在多样化的手持物体交互场景中实现了高质量的运动重建，相比基线方法将终点误差降低了超过10%，同时保持了手与物体之间清晰的语义区分。",
- "contrib": [],
+ "abs_zh": "手持物体交互的视角视频展示了人们如何操作物体，但从中恢复表面点的时序一致3D轨迹是困难的：单目深度信息具有歧义性，手与物体反复相互遮挡，即使接触时，手与所持物体的运动也可能不同。通用的4D点跟踪器独立地从共享视频特征中解码每个查询点。它们不知道某个点位于手上还是物体上，并且在该点本身被遮挡时，不利用邻近点的运动信息。我们提出HO4RT，一种用于视角下手持物体交互的4D重建框架，以解决上述两个局限性。首先，实体感知解码器为每个3D查询点添加一个学习到的手/物体/背景嵌入，使得单个解码器能够为不同实体上的相邻点预测不同的运动。其次，两步优化过程校正每个预测位置：首先利用在目标帧采样的图像证据进行校正，然后利用同一实体上邻近支撑点轨迹拟合的局部SE(3)运动基进行校正。一个学习到的门控机制控制运动校正的施加程度，由于运动基是局部的，因此不会对物体施加单一的刚体运动。HO4RT在多样化的手持物体交互场景中实现了高质量的运动重建，相比基线方法将终点误差降低了超过10%，同时保持了手与物体之间清晰的语义区分。https://ho4rt.github.io/",
+ "contrib": [
+  {
+   "en": "We propose HO4RT, which adds both capabilities to the 3D-query formulation of Point4D.",
+   "zh": "我们提出 HO4RT，它为 Point4D 的 3D-query 公式增加了两种能力。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "During inference, given an egocentric RGB video V=I_t_t=0T-1 of length T, we obtain hand-object segmentation masks M=M_t_t=0T-1 using SAM3. Our goal is to recover continuous 3D trajectories of physical points during hand-object interactions. We cast this as query-based prediction: for each query point, the model predicts its 3D position at an arbitrary target time.",
+    "zh": "在推理阶段，给定一个长度为 T 的中心视角 RGB 视频 V=I_t_t=0T-1，我们使用 SAM3 获取手-物体分割掩码 M=M_t_t=0T-1。我们的目标是恢复手-物体交互过程中物理点的连续 3D 轨迹。我们将这一问题建模为基于查询的预测：对于每个查询点，模型预测其在任意目标时间点的 3D 位置。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation and Overview",
+    "zh": "问题建模与概述"
+   },
+   {
+    "en": "Entity-Aware 4D Tracking Decoder",
+    "zh": "实体感知的4D跟踪解码器"
+   },
+   {
+    "en": "Observation- and Motion-Guided Trajectory Refinement",
+    "zh": "基于观测和运动引导的轨迹优化"
+   },
+   {
+    "en": "Training Objectives",
+    "zh": "训练目标"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We present HO4RT, an entity-aware 4D point tracking framework for egocentric hand-object interactions, addressing the challenges of frequent occlusions and distinct entity motions. Our method incorporates hand-object semantics into 3D queries and refines trajectories by combining target-frame visual observations with local motion support. Specifically, local motion bases and adaptive gating improve 3D trajectory predictions without imposing global rigidity constraints.",
+   "zh": "我们提出 HO4RT，一种面向第一人称视角手-物体交互的实体感知4D点跟踪框架，旨在解决频繁遮挡和不同实体运动带来的挑战。我们的方法将手-物体语义融入3D查询，并通过结合目标帧视觉观测与局部运动支持来优化轨迹。具体而言，局部运动基和自适应门控在不引入全局刚性约束的前提下提升了3D轨迹预测。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Moreover, the benefits of motion refinement may be limited when severe occlusions leave insufficient reliable local support or when local deformations cannot be well approximated by rigid motion.",
+   "zh": "此外，当严重遮挡导致局部支持不足或局部形变无法被刚体运动良好近似时，运动精修的益处可能受限。"
+  }
+ ],
  "story": {
   "task": "手-物交互4D重建",
-  "what": "HO4RT框架为第一人称视角下的手-物交互提供4D点云重建，通过实体感知解码器和两步优化流程，实现对不同实体（手/物）的差异化运动预测",
-  "claim": "作者认为，点云运动重建的关键在于区分点所属实体，并利用邻近点的局部运动信息进行修正，而非独立解码每个点",
-  "prior": "通用4D点跟踪器独立解码每个查询点，不考虑点的实体归属，也不利用邻近点的运动信息",
-  "gap": "前人方法无法区分手与物上的点，且在点被遮挡时缺乏邻近点运动引导，导致运动不连贯和重建失真",
+  "what": "HO4RT为每个3D查询点添加手/物/背景嵌入，使单个解码器能为不同实体的相邻点预测不同运动；通过两步优化，结合目标帧图像证据与邻近点的局部SE(3)运动基，修正轨迹预测",
+  "claim": "作者认为物理点的运动应依赖其所属实体类型，而非独立解码，且邻近点的局部运动信息对隐藏点的轨迹预测至关重要",
+  "prior": "前人方法如Point4D、D4RT、4RC等采用通用解码器，独立处理每个查询点，不考虑点属于手或物，也不利用邻近点的运动信息",
+  "gap": "通用方法因缺乏实体感知和邻近运动建模，在点被遮挡或手物运动差异时，难以保持轨迹一致性，尤其在频繁遮挡场景下表现不佳",
   "kind": "新方法",
-  "hook": "实体感知，局部运动引导",
+  "hook": "遮挡时靠邻居动，不是靠自己看",
   "how": [
    {
     "h": "实体感知解码",
-    "d": "为每个3D查询点添加学习到的手/物/背景嵌入，使同一解码器能为不同实体上的相邻点预测不同运动轨迹"
+    "d": "为每个3D查询点附加手/物/背景的嵌入向量，使解码器根据实体类型预测不同运动，实现对不同实体间运动差异的建模"
    },
    {
     "h": "图像证据修正",
-    "d": "在目标帧采样图像证据，用于校正预测位置，增强视觉一致性"
+    "d": "在目标帧采样图像证据，用于约束预测点的初始位置，提升遮挡情况下的定位准确性"
    },
    {
-    "h": "局部运动基修正",
-    "d": "基于同一实体上邻近支撑点的轨迹拟合局部SE(3)运动基，对预测位置进行平滑修正，且由学习门控控制修正强度"
+    "h": "局部运动基优化",
+    "d": "基于同一实体上邻近点的轨迹拟合局部SE(3)运动基，为当前点提供运动支持，避免强加全局刚体运动约束"
+   },
+   {
+    "h": "自适应门控",
+    "d": "通过学习门控机制控制运动基修正的强度，根据遮挡和可见性动态调整修正权重，提升鲁棒性"
    }
   ],
   "proof": [
    {
-    "h": "Ego4D",
-    "d": "在Ego4D数据集上，端点误差比基线降低超过10%，且手与物的运动轨迹在视觉上保持清晰区分"
+    "h": "ADT",
+    "d": "在ADT数据集上，HO4RT在序列长度从16增至48帧时，EPE误差始终最低，且增长平缓，说明其在长序列中具有更强的稳定性"
+   },
+   {
+    "h": "ARCTIC",
+    "d": "在ARCTIC数据集上，HO4RT在长序列中EPE误差最小，且在EPE-Inv指标上显著优于基线，证明其在遮挡场景下对不可见点的轨迹预测更准确"
+   },
+   {
+    "h": "EPE-Inv",
+    "d": "HO4RT在EPE-Inv指标上持续领先，表明其在处理手物遮挡和动态变化时，能保持对隐藏点的高精度轨迹预测"
    }
   ]
  },
  "sv": 2,
- "lite": 1
+ "ctx": {
+  "intro": [
+   "Egocentric videos of hand-object interaction (HOI) record how people manipulate objects, and are a natural data source for visual understanding and robot skill learning. However, monocular RGB videos only provide 2D projections of a dynamic 3D world, making it difficult to directly recover the trajectories of physical points. Recent feed-forward reconstruction methods recover accurate geometry from monocular video, but their per-frame point clouds carry no correspondence across frames, and therefore do not give the motion of any particular physical point.",
+   "4D point tracking provides this correspondence: given a query point, it predicts the 3D position of the same physical point at any other time, in a common coordinate system. Recent feed-forward geometry models, including VGGT, Pi3, and Depth Anything 3, have advanced 3D geometry recovery, while D4RT and 4RC have established query-based 4D reconstruction. In particular, Point4D replaces the 2D pixel query with a 3D spatial query, which makes prediction less dependent on the point being visible and enables long-range tracking. However, these general-purpose methods decode every query independently: the prediction for a point depends on its own query feature and the shared video features, but not on which entity the point belongs to or on how its neighbors move."
+  ],
+  "exp": [
+   "Table 1: Comparison with state-of-the-art methods on hand–object interactions, covering rigid and articulated scenarios as well as cross-dataset evaluation.",
+   "HO4RT achieves the best EPE, EPE-Inv, and APD-M in all four evaluation settings while remaining competitive in APD-P.",
+   "Notably, HO4RT consistently outperforms other methods in EPE-Inv, which measures tracking accuracy for invisible points, demonstrating its ability to maintain accurate 3D trajectory predictions under occlusion and handle visibility changes in hand-object interactions.",
+   "As the sequence length increases from 16 to 48 frames, HO4RT consistently achieves the lowest EPE on both ADT and ARCTIC, with a comparatively moderate increase in error, indicating stable tracking over longer sequences."
+  ]
+ },
+ "aid": "2612.32264",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of the proposed HO4RT framework. Given an egocentric RGB video and hand-object segmentation masks, a frozen Depth Anything 3 (DA3) backbone extracts geometric features and estimates depth and camera parameters. An Entity-Aware 4D Tracking Decoder incorporates hand-object semantics into 3D queries, followed by observation-guided refinement to obtain initial 3D trajectories. These trajectories are further used to construct local motion support and estimate motion bases. Finally, query-specific motion-basis weights and adaptive gated corrections produce the refined 3D trajectories.",
+  "imgs": [
+   "https://arxiv.org/html/2612.32264v1/pipeline3.png"
+  ],
+  "cap_zh": "所提出的HO4RT框架概述。给定一个以自身为中心的RGB视频和手-物体分割掩码，一个冻结的Depth Anything 3 (DA3)主干网络提取几何特征并估计深度和相机参数。一个实体感知的4D跟踪解码器将手-物体语义融入3D查询中，随后通过观测引导的细化获得初始的3D轨迹。这些轨迹进一步用于构建局部运动支持并估计运动基。最后，查询特定的运动基权重和自适应门控校正产生精炼的3D轨迹。"
+ }
 }
