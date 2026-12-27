@@ -263,7 +263,7 @@ def insight_bits(secs: list[dict], limit: int = 1500, k: int = 8) -> list[dict]:
     cands, cur = [], ""
     for i, sec in enumerate(secs):
         if sec["lvl"] <= 2:
-            cur = sec["title"]
+            cur = sec["title"] if sec["lvl"] == 2 else "Abstract"   # 一级标题是论文名，下面是摘要
         if NOT_INS.search(_bare(cur)) or NOT_INS.search(_bare(sec["title"])):
             continue
         for p in sec["paras"]:
