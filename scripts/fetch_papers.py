@@ -821,7 +821,7 @@ def main():
     for p in papers:
         o = old.get(p["id"])
         if o:
-            for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt", "task", "gn", "kd", "lt", "hk", "az"):
+            for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt", "task", "gn", "kd", "lt", "hk", "ins", "it", "az"):
                 if k in o:
                     p[k] = o[k]
     save_doc(doc)

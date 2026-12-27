@@ -107,7 +107,7 @@ def _chat(messages, schema=None, max_tokens=3000, timeout=600):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         res = json.loads(r.read())
     tm = res.get("timings") or {}
-    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "claim" if messages[0]["content"] is CLAIM_SYSTEM else "titles" if schema else "one" if len(messages) == 2 else "retry"
+    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "claim" if messages[0]["content"] is CLAIM_SYSTEM else "insight" if schema is INSIGHT_SCHEMA else "titles" if schema else "one" if len(messages) == 2 else "retry"
     with _LOCK:
         st = STATS.setdefault(kind, [0, 0, 0, 0.0])
         st[0] += 1
@@ -405,6 +405,89 @@ def story_one(title: str, abstract: str, extra: str = "") -> dict:
     if best and claim_bad(best["claim"], title, best["what"]):
         best["claim"] = claim_one(title, abstract, best)  # 再写不好就留空：页面不显示这一步，也不给读者看复述
     return best
+
+
+INSIGHT_SYSTEM = """你是计算机视觉方向的资深研究员，帮读者抓住一篇论文最关键的洞察（insight）。
+洞察 = 作者看到了而别人没看到的东西：一个被忽视的现象、问题真正的症结、一个其实不必要的假设、或者一个可以从别处借来的能力。正因为有这个洞察，方法才会这样设计。
+洞察不是方法描述（「用 X 模块做 Y」），也不是实验结果（「提升了 Z%」），也不是泛泛的立场（「X 很重要」）。
+规则：
+- 只依据给出的标题、摘要、作者原句和故事线。原文没有体现的不要编。
+- 用简体中文写。方法名、模型名、数据集名保留英文，其余不夹英文单词。
+字段：
+- insight：一句话，25~70 字，写成有信息量的判断，比如「X 其实已经包含了 Y，只是没被读出来」「真正限制 X 的是 Y 而不是 Z」「只要把 X 看成 Y，就能直接用 Z」。不要出现本文方法名。
+- type：洞察属于哪一类。发现现象 = 通过观察或实验发现了一个规律；找准瓶颈 = 指出前人真正卡住的原因；去繁就简 = 发现某个常用组件、步骤或假设其实不需要；跨界借用 = 把别的领域或别的模型已有的能力拿来用；换个视角 = 把问题重新表述成另一种问题。
+- basis：作者凭什么得出这个洞察（观察到的现象、预实验、分析或理论依据），20~70 字；原文没写依据就输出空字符串。
+- src：作者原句里最直接说出这个洞察的那一句的编号；没有合适的输出 0。
+- reuse：这个洞察还能用到哪些别的任务或场景，20~50 字，要具体到任务名。"""
+INSIGHT_TYPES = ["发现现象", "找准瓶颈", "去繁就简", "跨界借用", "换个视角"]
+INSIGHT_SCHEMA = {
+    "type": "object",
+    "properties": {"insight": {"type": "string"}, "type": {"type": "string", "enum": INSIGHT_TYPES},
+                   "basis": {"type": "string"}, "src": {"type": "integer"}, "reuse": {"type": "string"}},
+    "required": ["insight", "type", "basis", "src", "reuse"],
+}
+_INS_BAD = re.compile(r"提升了?\s*\d|\d+(?:\.\d+)?\s*%|优于|超过了?(?:现有|SOTA|基线)|达到(?:了)?(?:最优|SOTA)|提出了?|本文|该方法|我们")
+
+
+def _bigrams(t: str) -> set:
+    t = re.sub(r"\s+", "", t)
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def insight_bad(ins: str, title: str, what: str = "", claim: str = "") -> int:
+    """洞察写得不合格的程度：0 = 好。带方法名 / 结果数字 / 套话，或者只是把「主张」换个说法。"""
+    if len(ins) < 14:
+        return 9
+    bad = 0
+    if claim_bad("作者认为" + ins, title, what) and not _INS_BAD.search(ins):
+        bad += 1 if re.search(r"解决|实现", ins) else 2   # 带方法名
+    if _INS_BAD.search(ins):
+        bad += 3
+    a, b = _bigrams(ins), _bigrams(claim.removeprefix("作者认为"))
+    if a and b and len(a & b) / len(a) > 0.6:
+        bad += 1                                        # 和「作者主张」几乎一样
+    return bad
+
+
+def insight_one(title: str, abstract: str, cands: list[dict], story: dict) -> dict:
+    """标题 + 摘要 + 作者原句候选 + 故事线 → {text, type, basis, quote{en, zh, sec}, reuse}。"""
+    if not abstract:
+        return {}
+    story = story or {}
+    lines = "\n".join(f"[{i}]（{c.get('sec') or '正文'}）{c['s']}" for i, c in enumerate(cands, 1)) or "（无）"
+    user = (f"标题：{title}\n\n摘要：{abstract}\n\n作者原句：\n{lines}\n\n故事线：\n做了什么：{story.get('what', '')}\n"
+            f"作者主张：{story.get('claim', '')}\n前人卡在：{story.get('gap', '')}")
+    best, best_bad = None, 99
+    for _ in range(2):
+        try:
+            g = json.loads(_chat([{"role": "system", "content": INSIGHT_SYSTEM}, {"role": "user", "content": user}],
+                                 schema=INSIGHT_SCHEMA, max_tokens=500))
+        except Exception:  # noqa: BLE001
+            continue
+        ins = _s(g.get("insight"), 100)
+        bad = insight_bad(ins, title, story.get("what", ""), story.get("claim", "")) + len(leftovers(ins))
+        if bad < best_bad:
+            best, best_bad = g, bad
+        if bad == 0:
+            break
+    if not best or best_bad >= 3:  # 写成了结果或套话：宁可不显示
+        return {"text": ""}
+    out = {"text": _s(best.get("insight"), 100), "type": best.get("type") if best.get("type") in INSIGHT_TYPES else "",
+           "basis": _s(best.get("basis"), 100), "reuse": _s(best.get("reuse"), 80)}
+    k = best.get("src") or 0
+    if isinstance(k, int) and 1 <= k <= len(cands):
+        en = cands[k - 1]["s"]
+        try:
+            zh = _one(en)
+        except Exception:  # noqa: BLE001
+            zh = ""
+        out["quote"] = {"en": en, "zh": zh, "sec": cands[k - 1].get("sec", "")}
+    return out
+
+
+def insights(items: list[tuple[str, str, list, dict]]) -> list[dict]:
+    with cf.ThreadPoolExecutor(CFG.get("parallel", 2)) as ex:
+        return list(ex.map(lambda x: insight_one(*x), items))
 
 
 def story_gist(st: dict) -> dict:

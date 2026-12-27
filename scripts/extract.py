@@ -235,6 +235,59 @@ def exp_bits(secs: list[dict], limit: int = 900) -> list[str]:
     return out
 
 
+# 作者自己点明「洞察」的句子：key insight / we observe that / surprisingly …（分数越高越像洞察）
+_INS = [
+    (5, re.compile(r"\b(?:key|core|central|main|crucial|simple|fundamental) (?:insight|observation|idea|intuition|finding|takeaway)s?\b|"
+                   r"\bour (?:core |main |key )?(?:insight|intuition|observation|hypothesis)\b|\bthe crux\b|"
+                   r"\bwe (?:make|draw) (?:the|a|an) (?:key |crucial |simple |surprising )?(?:observation|insight)", re.I)),
+    (4, re.compile(r"\bwe (?:empirically |first )?(?:observe|find|found|notice|discover|identify|reveal|uncover)\b|"
+                   r"\bsurprising(?:ly)?\b|\bcounter-?intuitive(?:ly)?\b|\binteresting(?:ly)?\b|\bremarkabl[ey]\b", re.I)),
+    (3, re.compile(r"\b(?:motivated|inspired) by (?:this|these|the|our|such) (?:observation|finding|insight|fact|analysis)s?|"
+                   r"\bwe (?:hypothesi[sz]e|argue|conjecture|posit|contend|believe) that\b|\bit turns out\b|"
+                   r"\b(?:root|real|underlying|fundamental) (?:cause|reason|problem|issue)\b|\bis (?:not|neither) (?:necessary|needed|required)\b", re.I)),
+    (2, re.compile(r"\bthis (?:suggests|indicates|implies|reveals|shows|means) that\b|\b(?:crucially|importantly|notably)\b|"
+                   r"\bin fact\b|\bthe reason (?:is|why)\b|\bwe show that\b|\brather than\b|\binstead of\b", re.I)),
+]
+NOT_INS = re.compile(r"\b(related|reference|acknowledg|appendix|supplementar|implementation details?|broader impact|ethic)", re.I)
+
+
+def ins_score(s: str) -> int:
+    sc = next((w for w, rx in _INS if rx.search(s)), 0)
+    if sc and sc < 5 and re.search(r"\b(?:we (?:propose|introduce|present)|outperform|state-of-the-art|sota)\b", s, re.I):
+        sc -= 2  # 「我们提出 / 超过 SOTA」是贡献和结果，不是洞察
+    return sc
+
+
+def insight_bits(secs: list[dict], limit: int = 1500, k: int = 8) -> list[dict]:
+    """全文里最像「作者的洞察」的句子 → [{s, sec}]，按原文顺序，引言和分析章节优先。"""
+    cands, cur = [], ""
+    for i, sec in enumerate(secs):
+        if sec["lvl"] <= 2:
+            cur = sec["title"]
+        if NOT_INS.search(_bare(cur)) or NOT_INS.search(_bare(sec["title"])):
+            continue
+        for p in sec["paras"]:
+            for x in sentences(clean(p.lstrip("- "))):
+                sc = ins_score(x)
+                if sc >= 2 and 40 < len(x) < 420 and not re.search(r"x00[0-9A-F]{2}|\ufffd|\(cid:\d+\)", x):
+                    bonus = 1 if INTRO.search(_bare(cur)) or re.search(r"analys|motivat|observ|insight|discussion|why", _bare(sec["title"])) else 0
+                    cands.append((sc + bonus, len(cands), x, re.sub(r"^(?:\d+|[IVX]+)(?:\.\d+)*\.?\s+", "", cur)[:40]))
+    top = sorted(cands, key=lambda c: (-c[0], c[1]))
+    out, n = [], 0
+    for c in top:
+        if len(out) >= k or n + len(c[2]) > limit:
+            break
+        out.append(c)
+        n += len(c[2])
+    return [{"s": c[2], "sec": c[3]} for c in sorted(out, key=lambda c: c[1])]
+
+
+def insight_bits_text(texts: list[tuple[str, str]], k: int = 6) -> list[dict]:
+    """没有全文时：从摘要 / 作者原话里挑（[(章节名, 文本)]）。"""
+    secs = [{"lvl": 2, "title": t, "paras": [x]} for t, x in texts if x]
+    return insight_bits(secs, k=k)
+
+
 def one_liner(abstract: str) -> str:
     """摘要里说「我们提出了什么」的那一句。"""
     ss = sentences(clean(abstract))
@@ -266,6 +319,7 @@ def extract(text: str, abstract: str) -> dict:
         "limits": limitations(secs) if secs else [],
         "intro": intro_bits(secs) if secs else [],
         "exp": exp_bits(secs) if secs else [],
+        "ins": insight_bits(secs) if secs else [],
     }
 
 

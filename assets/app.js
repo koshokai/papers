@@ -5,7 +5,7 @@
   const PAGE = 40;
   const TOPIC_ORDER = ["mllm", "world", "depth", "pano", "cross"];
   const TOPIC_NAME = { mllm: "大模型×视觉", world: "世界模型", depth: "深度估计", pano: "全景·360°", cross: "交叉" };
-  const VIEW_KEYS = ["feed", "venue", "arxiv", "stars", "trends"];
+  const VIEW_KEYS = ["feed", "insight", "venue", "arxiv", "stars", "trends"];
 
   // ------------------------------------------------------------ 本地存储
   const store = {
@@ -163,7 +163,7 @@
     return absAll;
   }
 
-  const hayOf = (p) => `${p.t} ${(p.au || []).join(" ")} ${p.ab || p.ab0 || ""} ${p.v || ""} ${p.cm || ""} ${(p.sub || []).join(" ")} ${p.cat || ""} ${p.task || ""} ${p.about || ""} ${(p.innov || []).join(" ")}`.toLowerCase();
+  const hayOf = (p) => `${p.t} ${(p.au || []).join(" ")} ${p.ab || p.ab0 || ""} ${p.v || ""} ${p.cm || ""} ${(p.sub || []).join(" ")} ${p.cat || ""} ${p.task || ""} ${p.ins || ""} ${p.about || ""} ${(p.innov || []).join(" ")}`.toLowerCase();
 
   // ------------------------------------------------------------ 筛选
   function venueGroup(p) {
@@ -178,6 +178,7 @@
     switch (S.view) {
       case "venue": a = S.papers.filter((p) => p.src === "venue" || p.v); break;
       case "arxiv": a = S.papers.filter((p) => p.src === "arxiv"); break;
+      case "insight": a = S.papers.filter((p) => p.ins); break;
       case "stars":
         a = Object.values(stars).sort((x, y) => y.at - x.at).map((s) => {
           const p = S.byId.get(s.p.id) || s.p;
@@ -222,6 +223,12 @@
       if (S.venue) a = a.filter((p) => venueGroup(p) === S.venue);
       if (S.hl) a = a.filter((p) => p.st);
     }
+    // 洞察类型计数（洞察视图）
+    const ic = new Map();
+    if (S.view === "insight") {
+      for (const p of a) if (p.it) ic.set(p.it, (ic.get(p.it) || 0) + 1);
+      if (S.it) a = a.filter((p) => p.it === S.it);
+    }
     // 细分标签计数
     const sc = new Map();
     if (S.topic !== "all" && S.topic !== "cross") {
@@ -240,7 +247,7 @@
       });
     }
     S.list = a;
-    return { tc, vc, sc };
+    return { tc, vc, sc, ic };
   }
   const cmp = (a, b) => (a > b ? 1 : a < b ? -1 : 0);
   const defaultSort = () => (S.view === "venue" ? "score" : S.view === "arxiv" ? "date" : "add");
@@ -258,7 +265,7 @@
   const chk = (id, on, text, hidden) => (hidden ? "" : `<label class="dd-chk"><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${text}</label>`);
 
   function renderFilters(c) {
-    const { tc, vc, sc } = c;
+    const { tc, vc, sc, ic } = c;
     const dot = (t) => (t === "all" ? `<span class="dot none"></span>` : `<span class="dot" style="background:${topicColor(t)};color:${topicColor(t)}"></span>`);
     const tname = (t) => (t === "all" ? "全部" : TOPIC_NAME[t]);
     const out = [];
@@ -280,6 +287,13 @@
       out.push(dd("venue", "会议", `<b>${esc(S.venue || "全部")}</b>`,
         opt("data-venue", "", !S.venue, "全部") + order.map((v) => opt("data-venue", v, S.venue === v, esc(v), vc.get(v) || 0)).join(""),
         { active: !!S.venue, wide: order.length > 10 }));
+    }
+
+    if (S.view === "insight") {
+      const types = INS_TYPES.filter((t) => ic.get(t) || S.it === t);
+      out.push(dd("it", "类型", `<b>${esc(S.it || "全部")}</b>`,
+        opt("data-it", "", !S.it, "全部") + types.map((t) => opt("data-it", t, S.it === t, insType(t), ic.get(t))).join(""),
+        { active: !!S.it }));
     }
 
     const SORTS = { add: "收录时间", date: "发表日期", score: "相关度" };
@@ -369,7 +383,8 @@
     }
     if (S.q && S.absLoading) parts.push(`<span class="muted">正在载入全部摘要，结果会再更新…</span>`);
     if (S.view === "stars" && n) parts.push(`<button class="link" data-act="export-bib">导出 BibTeX</button>`);
-    if (S.q || S.sub || S.venue || S.topic !== "all" || S.onlyNew || S.hl) parts.push(`<button class="link" data-act="reset">清除筛选</button>`);
+    if (S.view === "insight") parts.push(`<span class="muted">只看每篇论文最关键的洞察，点开看依据和作者原话。洞察在后台慢慢生成，每次更新补一批</span>`);
+    if (S.q || S.sub || S.venue || S.it || S.topic !== "all" || S.onlyNew || S.hl) parts.push(`<button class="link" data-act="reset">清除筛选</button>`);
     $("#summary").innerHTML = parts.join("");
   }
 
@@ -442,6 +457,51 @@
     </article>`;
   }
 
+  // ------------------------------------------------------------ 洞察
+  const INS_TYPES = ["发现现象", "找准瓶颈", "去繁就简", "跨界借用", "换个视角"];
+  const INS_CLS = { 发现现象: "it-1", 找准瓶颈: "it-2", 去繁就简: "it-3", 跨界借用: "it-4", 换个视角: "it-5" };
+  const INS_TIP = { 发现现象: "观察或实验发现了一个规律", 找准瓶颈: "指出前人真正卡住的原因", 去繁就简: "某个常用组件或假设其实不需要",
+    跨界借用: "把别处已有的能力拿来用", 换个视角: "把问题换一种方式表述" };
+  const insType = (t) => (t ? `<span class="ins-type ${INS_CLS[t] || ""}" title="${esc(INS_TIP[t] || "")}">${esc(t)}</span>` : "");
+  const cardOf = (p, idx) => (S.view === "insight" && p.ins ? insightCard(p, idx) : card(p, idx));
+
+  function insightCard(p, idx) {
+    const L = p.l || {};
+    const titleHref = L.arxiv || L.page || L.openreview || L.virtual || pdfOf(p) || "#";
+    const badges = [];
+    for (const t of p.tp || []) badges.push(`<span class="badge"><span class="dot" style="background:${topicColor(t)};color:${topicColor(t)}"></span>${TOPIC_NAME[t] || t}</span>`);
+    badges.push(p.src === "venue" ? `<span class="badge venue">${esc(p.v)}</span>` : p.v ? `<span class="badge accepted">已录用 ${esc(p.v)}</span>` : `<span class="badge">arXiv ${esc(p.d)}</span>`);
+    if (p.task) badges.push(`<span class="ins-task">${hilite(p.task)}</span>`);
+    if (isNew(p)) badges.push(`<span class="badge new">● 新</span>`);
+    const starred = !!stars[p.id], done = !!read[p.id];
+    const tps = (p.tp || []).slice().sort((a, b) => ACCENT_ORDER.indexOf(a) - ACCENT_ORDER.indexOf(b));
+    const accent = tps.length ? ` style="--c:${topicColor(tps[0])};--c2:${topicColor(tps[1] || tps[0])}"` : "";
+    return `<article class="card ins-card ${done ? "read" : ""} ${idx === S.focus ? "focus" : ""}" data-id="${esc(p.id)}" data-idx="${idx}"${accent}>
+      <div class="meta">${insType(p.it)}${badges.join("")}</div>
+      <p class="ins-big" data-act="detail">${hilite(p.ins)}</p>
+      <div class="ins-title"><a href="${esc(titleHref)}" target="_blank" rel="noopener" lang="en">${hilite(p.t)}</a></div>
+      <div class="actions"><button class="more-btn" data-act="detail">依据 · 作者原话 · 故事线 →</button><span class="sp"></span>
+        <button class="act star ${starred ? "on" : ""}" data-act="star" title="收藏 (s)">${starred ? "★" : "☆"}<span class="txt">${starred ? "已收藏" : "收藏"}</span></button>
+        <button class="act done ${done ? "on" : ""}" data-act="read" title="标记已读 (r)">✓<span class="txt">${done ? "已读" : "标记已读"}</span></button>
+      </div>
+    </article>`;
+  }
+
+  function insightHtml(d) {
+    const g = d.insight;
+    if (!g || !g.text) return "";
+    const q = g.quote;
+    const row = (k, v) => (v ? `<div class="ins-row"><div class="ins-rk">${k}</div><div class="ins-rv">${v}</div></div>` : "");
+    return `<div class="insight-box">
+        ${insType(g.type)}
+        <p class="ins-text">${esc(g.text)}</p>
+        ${row("凭什么这么说", g.basis ? esc(g.basis) : "")}
+        ${row(`作者原话${q && q.sec ? `<span class="muted">（${esc(q.sec)}）</span>` : ""}`, q ? `<blockquote class="ins-quote"><span class="en" lang="en">${esc(q.en)}</span>${q.zh ? `<span class="zh">${esc(q.zh)}</span>` : ""}</blockquote>` : "")}
+        ${row("还能用在哪 <span class=\"muted\">AI 推测</span>", g.reuse ? esc(g.reuse) : "")}
+      </div>
+      <p class="note">由开源小模型从作者原话里提炼，可能不准，以原文为准。</p>`;
+  }
+
   // ------------------------------------------------------------ 解读：卡片上的摘要
   const LV_CLS = { 必读: "lv-1", 精读: "lv-2", 略读: "lv-3", 了解: "lv-4" };
   const catPath = (c) => String(c || "").split(/\s*›\s*/).filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("");
@@ -454,6 +514,7 @@
         ${p.lv || !p.mt ? `<div class="cat-line">${p.lv ? `<span class="lv ${LV_CLS[p.lv] || ""}">${esc(p.lv)}</span>` : ""}<span class="cat">${catPath(p.cat)}</span></div>` : ""}
         ${p.task ? `<div class="gist"><span class="task">${hilite(p.task)}</span>${p.kd ? `<span class="kind">${esc(p.kd)}</span>` : ""}</div>` : ""}
         ${p.hk ? `<div class="hook">${hilite(p.hk)}</div>` : ""}
+        ${p.ins ? `<div class="ins-line" data-act="detail" title="点开看依据和作者原话"><span class="ins-k">洞察</span>${hilite(p.ins)}</div>` : ""}
         <div class="about">${p.mt && !p.task ? `<span class="mt-tag" title="摘自原文，机器翻译">机翻</span>` : ""}${p.hk ? `<b class="about-lbl">做了什么</b>` : ""}${hilite(p.about)}</div>
         ${p.task ? `<p class="gain" ${p.gn ? "" : "hidden"}>${p.gn ? `<b>亮点</b>${hilite(p.gn)}` : ""}</p>` : ""}
         <p class="abs abs-zh ${p.az && prefs.abs !== "hide" ? "" : "none"} ${prefs.abs === "open" ? "open" : ""}" data-act="abs" title="点击展开 / 收起">${p.az ? `<b class="abs-lbl">摘要</b>${hilite(p.az)}` : ""}</p>
@@ -583,6 +644,7 @@
     const S_ = [];
     const add = (id, title, html) => { if (html) S_.push([id, title, html]); };
     const ab = p.ab || "";
+    add("insight", "关键洞察", insightHtml(d));
     add("story", "故事线", storyHtml(d));
     add("abstract", "摘要", (d.abs_zh || ab) ? `<div class="abs-tabs" role="tablist">
         <button data-abs="zh" class="on">中文</button><button data-abs="en">English</button><button data-abs="both">对照</button></div>
@@ -749,12 +811,12 @@
     const el = $("#list");
     if (reset) { S.shown = 0; el.innerHTML = ""; }
     if (!S.list.length) {
-      el.innerHTML = `<div class="empty">${S.view === "stars" ? "还没有收藏。看到喜欢的论文点「☆ 收藏」。" : "没有符合条件的论文。"}</div>`;
+      el.innerHTML = `<div class="empty">${S.view === "stars" ? "还没有收藏。看到喜欢的论文点「☆ 收藏」。" : S.view === "insight" && !S.papers.some((p) => p.ins) ? "洞察正在后台生成，下一次更新后这里就会有内容。" : "没有符合条件的论文。"}</div>`;
       $("#more").textContent = "";
       return;
     }
     const next = S.list.slice(S.shown, S.shown + PAGE);
-    el.insertAdjacentHTML("beforeend", next.map((p, i) => card(p, S.shown + i)).join(""));
+    el.insertAdjacentHTML("beforeend", next.map((p, i) => cardOf(p, S.shown + i)).join(""));
     fillAz(next);
     if (prefs.abs === "open") {
       for (const p of next) {
@@ -908,7 +970,7 @@
   function applyView(v, first = false) {
     if (!VIEW_KEYS.includes(v)) v = "feed";
     S.view = v; prefs.view = v; savePrefs();
-    if (!first) { S.venue = null; S.sub = null; S.hl = false; }
+    if (!first) { S.venue = null; S.sub = null; S.hl = false; S.it = null; }
     S.sort = null;
     document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
     render();
@@ -936,7 +998,7 @@
     const idx = +el.dataset.idx;
     const p = S.list[idx] || S.byId.get(id);
     const wasOpen = el.querySelector(".abs")?.classList.contains("open");
-    el.outerHTML = card(p, idx);
+    el.outerHTML = cardOf(p, idx);
     const nel = document.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
     if (wasOpen) nel?.querySelector(".abs")?.classList.add("open");
   }
@@ -974,6 +1036,7 @@
       if (b.dataset.topic !== undefined) { S.topic = b.dataset.topic; S.sub = null; prefs.topic = S.topic; savePrefs(); }
       else if (b.dataset.sub !== undefined) S.sub = b.dataset.sub || null;
       else if (b.dataset.venue !== undefined) S.venue = b.dataset.venue || null;
+      else if (b.dataset.it !== undefined) S.it = b.dataset.it || null;
       else if (b.dataset.sort) S.sort = b.dataset.sort;
       b.closest("details").open = false;
       render();
@@ -1002,7 +1065,7 @@
     $("#q").addEventListener("input", (e) => { clearTimeout(qt); qt = setTimeout(() => { S.q = e.target.value.trim(); if (S.q) loadAllAbs(); render(); }, 180); });
     $("#summary").addEventListener("click", (e) => {
       const a = e.target.closest("[data-act]")?.dataset.act;
-      if (a === "reset") { S.q = ""; $("#q").value = ""; S.sub = null; S.venue = null; S.topic = "all"; S.onlyNew = false; S.hl = false; render(); }
+      if (a === "reset") { S.q = ""; $("#q").value = ""; S.sub = null; S.venue = null; S.it = null; S.topic = "all"; S.onlyNew = false; S.hl = false; render(); }
       if (a === "only-new") { S.onlyNew = true; render(); }
       if (a === "export-bib") exportBib();
     });
@@ -1080,7 +1143,7 @@
       if (k === "j") setFocus(S.focus + 1);
       else if (k === "k") setFocus(S.focus - 1);
       else if (k === "/") { e.preventDefault(); $("#q").focus(); }
-      else if (k >= "1" && k <= "5") applyView(VIEW_KEYS[+k - 1]);
+      else if (k >= "1" && k <= "6") applyView(VIEW_KEYS[+k - 1]);
       else if (k === "?") $("#keys").showModal();
       else if (!id) return;
       else if (k === "s") toggleStar(id);

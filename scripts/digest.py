@@ -609,7 +609,7 @@ def annotate(doc: dict, digests: dict):
     n = 0
     for p in doc["papers"]:
         d = digests.get(p["id"]) or by_title.get(norm_title(p["t"]))
-        for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt", "az", "task", "gn", "kd", "lt", "hk"):
+        for k in ("cat", "about", "innov", "dg", "fg", "lv", "mt", "az", "task", "gn", "kd", "lt", "hk", "ins", "it"):
             p.pop(k, None)
         if not d:
             continue
@@ -626,6 +626,8 @@ def annotate(doc: dict, digests: dict):
                 p["task"] = g["task"]
             if (d.get("story") or {}).get("hook"):
                 p["hk"] = d["story"]["hook"]
+            if (d.get("insight") or {}).get("text"):
+                p["ins"], p["it"] = d["insight"]["text"], d["insight"].get("type", "")
             if g.get("gain"):
                 p["gn"] = g["gain"]  # 亮点和中文摘要一起放在 data/abz/，按需加载
             if g.get("kind") and g["kind"] != "新方法":
@@ -638,7 +640,7 @@ def annotate(doc: dict, digests: dict):
             if d.get("fig"):
                 p["fg"] = 1
             if not p["about"]:
-                for k in ("cat", "about", "innov", "dg", "mt", "fg", "az", "task", "gn", "kd", "lt", "hk"):
+                for k in ("cat", "about", "innov", "dg", "mt", "fg", "az", "task", "gn", "kd", "lt", "hk", "ins", "it"):
                     p.pop(k, None)
                 continue
             n += 1
@@ -680,6 +682,7 @@ def priority(p: dict, today: str) -> float:
 BCFG = config.BRIEF
 
 
+IV = 1  # 关键洞察版本
 SV = 2  # 故事线版本（2 = 换 Qwen3-4B + 主张检查）：做了什么 → 主张 → 前人 → 问题 → 方法 → 实验证明
 GV = 1  # 速览规则版本：1 = 有「任务/核心/亮点」提炼、过滤公式表格碎片、残留英文重翻
 
@@ -723,7 +726,7 @@ def brief_texts(p: dict, pr: dict) -> tuple[dict, list[str]]:
         "limits": [slot(x) for x in ex["limits"]],
         "fig": slot(extract.clean((pr.get("fig") or {}).get("caption", "")), True),
         "teaser": slot(extract.clean((pr.get("teaser") or {}).get("caption", "")), True),
-        "ctx": {"intro": ex.get("intro", []), "exp": ex.get("exp", [])},
+        "ctx": {"intro": ex.get("intro", []), "exp": ex.get("exp", []), "ins": ex.get("ins", [])},
     }
     return plan, en
 
@@ -1017,6 +1020,68 @@ def run_story(papers: dict, olds: list[dict], dry_run: int, t_end: float) -> int
     return done
 
 
+def insight_ctx(d: dict, p: dict) -> list[dict]:
+    """作者自己点明洞察的候选句：有 arXiv 全文就从全文挑（结果存进 ctx.ins），否则从摘要和已存的作者原话里挑。"""
+    c = d.get("ctx") or {}
+    if "ins" in c:
+        return c["ins"]
+    aid = aid_of(d, p) if d.get("src") != "abstract" else None
+    if aid:
+        try:
+            r = fetch_arxiv_html(aid)
+            if r and len(r[0]) > 3000:
+                secs = extract.sections(r[0])
+                c = dict(c, ins=extract.insight_bits(secs))
+                if not c.get("intro"):
+                    c.update(intro=extract.intro_bits(secs), exp=extract.exp_bits(secs))
+                d["ctx"], d["aid"] = c, aid
+                return c["ins"]
+        except Exception as e:  # noqa: BLE001
+            log("   arXiv 正文获取失败：", aid, str(e)[:80])
+    m = d.get("method") or {}
+    texts = [("Abstract", p.get("ab") or (d.get("about") or {}).get("en", ""))]
+    texts += [("Introduction", x) for x in c.get("intro", [])]
+    texts += [("Contributions", x.get("en", "")) for x in d.get("contrib", [])]
+    texts += [(m.get("title") or "Method", x.get("en", "")) for x in m.get("paras", [])]
+    texts += [("Conclusion", x.get("en", "")) for x in d.get("concl", [])]
+    return extract.insight_bits_text(texts)
+
+
+def run_insight(papers: dict, todo: list[dict], dry_run: int, t_end: float) -> int:
+    """慢慢补「关键洞察」：每次用剩下的时间做一批，新论文优先。"""
+    import mt
+
+    done = 0
+    step = 8
+    for k in range(0, len(todo), step):
+        if time.time() > t_end:
+            log(f"   到达时间上限，本次补了 {done} 篇洞察（还剩 {len(todo) - done}）")
+            break
+        chunk = todo[k:k + step]
+        t0 = time.time()
+        with cf.ThreadPoolExecutor(BCFG["workers"]) as ex:
+            cands = list(ex.map(lambda d: insight_ctx(d, papers.get(d["id"]) or {}), chunk))
+        items = [(d["t"], (papers.get(d["id"]) or {}).get("ab") or (d.get("about") or {}).get("en", ""), c, d.get("story") or {})
+                 for d, c in zip(chunk, cands)]
+        t1 = time.time()
+        res = mt.insights(items)
+        for d, ins, c in zip(chunk, res, cands):
+            d["insight"], d["iv"] = ins or {"text": ""}, IV
+            fn = d.pop("_file")
+            if dry_run:
+                log(f"-- {d['t'][:90]}\n   [洞察] 候选原句 {len(c)}：" + " ｜ ".join(x["s"][:90] for x in c[:3]))
+                for key, n in (("type", "类型"), ("text", "洞察"), ("basis", "依据"), ("reuse", "可借鉴")):
+                    log(f"     {n}：{d['insight'].get(key, '')}")
+                q = d["insight"].get("quote")
+                if q:
+                    log(f"     原句（{q.get('sec')}）：{q['en'][:200]}\n           {q['zh'][:160]}")
+            else:
+                save_json(os.path.join(DIGEST_DIR, fn), d, indent=1)
+            done += 1
+        log(f"   洞察 {done}/{len(todo)}（取正文 {t1 - t0:.0f}s，生成 {time.time() - t1:.0f}s）\n      模型请求 {mt.stats_line()}")
+    return done
+
+
 def clean_figs(digests: dict):
     """删掉已经没有任何解读在用的截图（待取回批次里的保留）。"""
     used = {img for d in digests.values() for k in ("fig", "teaser") for img in (d.get(k) or {}).get("imgs", [])}
@@ -1050,14 +1115,17 @@ def free_run(doc: dict, digests: dict, args):
     new.sort(key=pri, reverse=True)
     ups = [papers[d["id"]] for d in digests.values() if d.get("lite") and d["id"] in papers and mine(d["id"])]
     ups.sort(key=pri, reverse=True)
+    noins = [d for d in digests.values() if d.get("ver") == "mt" and d.get("sv") == SV and d.get("iv") != IV and mine(d["id"])]
+    noins.sort(key=lambda d: pri(papers[d["id"]]) if d["id"] in papers else -1, reverse=True)
     log(f"== 免费速览{' 分片 ' + args.shard if args.shard else ''}：旧速览待补 {len(olds)}，没有速览 {len(new)}，"
-        f"轻量待升级 {len(ups)}，待写故事线 {len(nost)}（已有 {len(digests)} 篇）")
+        f"轻量待升级 {len(ups)}，待写故事线 {len(nost)}，待写洞察 {len(noins)}（已有 {len(digests)} 篇）")
 
     if args.dry_run:  # 测试：会议论文（按标题找全文）和 arXiv 各一半做完整速览，再补 3 篇旧速览
         a = [p for p in new if p["l"].get("arxiv")][: (args.dry_run + 1) // 2]
         b = [p for p in new if not p["l"].get("arxiv") and p["src"] != "arxiv"][: args.dry_run // 2]
         new, ups, olds = [], a + b, olds[:3]
         nost = nost[: args.dry_run]
+        noins = noins[: args.dry_run]
     if args.minutes:
         BCFG["time_budget_min"] = args.minutes
     if config.TRANSLATE["backend"] == "llm" and not mt.wait_server():
@@ -1075,6 +1143,8 @@ def free_run(doc: dict, digests: dict, args):
         run_story(papers, nost, args.dry_run, t_end)
     if ups and time.time() < t_end:
         run_brief(doc, ups[: args.limit or BCFG["per_run"]], args.dry_run, t_end, searches)
+    if noins and time.time() < t_end:
+        run_insight(papers, noins, args.dry_run, t_end)
     if args.dry_run or shard is not None:
         return
     digests = load_digests()
