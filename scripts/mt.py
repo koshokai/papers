@@ -107,7 +107,7 @@ def _chat(messages, schema=None, max_tokens=3000, timeout=600):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         res = json.loads(r.read())
     tm = res.get("timings") or {}
-    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "claim" if messages[0]["content"] is CLAIM_SYSTEM else "insight" if schema is INSIGHT_SCHEMA else "titles" if schema else "one" if len(messages) == 2 else "retry"
+    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "claim" if messages[0]["content"] is CLAIM_SYSTEM else "insight" if schema is INSIGHT_SCHEMA else "type" if schema is TYPE_SCHEMA else "titles" if schema else "one" if len(messages) == 2 else "retry"
     with _LOCK:
         st = STATS.setdefault(kind, [0, 0, 0, 0.0])
         st[0] += 1
@@ -408,56 +408,45 @@ def story_one(title: str, abstract: str, extra: str = "") -> dict:
 
 
 INSIGHT_SYSTEM = """你是计算机视觉方向的资深研究员，帮读者抓住一篇论文最关键的洞察（insight）。
-洞察 = 作者看到了而别人没看到的东西。正因为有这个洞察，方法才会这样设计。
-洞察不是方法描述（「用 X 模块做 Y」），也不是实验结果（「提升了 Z%」），也不是泛泛的立场（「X 很重要」）。
-先判断类型，再按这个类型的写法写洞察。判断类型时按下面的顺序逐条检查，第一条符合的就是答案：
-1. 去繁就简：作者发现某个大家默认要用的组件、步骤、监督信号、训练阶段或假设其实不需要、多余或可以拿掉。
-   写法例：「X 并不需要单独的 Y，Z 本身就够了」「去掉 Y 之后 X 反而更稳」
-2. 跨界借用：洞察的核心是别的领域、别的任务或别的预训练模型里已经有的能力或知识，可以直接拿来解决这个问题。
-   写法例：「视频生成模型里早已学到了 X，只要换个读法就能拿来做 Y」「X 领域的 Y 做法正好适合解决 Z」
-3. 发现现象：作者自己做了观察、预实验或分析，发现了一个之前没人注意到的规律或反常现象（原句常有 we observe / we find / surprisingly / analysis shows）。
-   写法例：「X 在 Y 情况下会出现 Z，这个现象之前没人注意到」「X 越大，Y 反而越差」
-4. 换个视角：作者把原问题重新表述成另一种已经会解的问题，或者换了一种看待数据或任务的方式。
-   写法例：「把 X 看成 Y 问题，就能直接用 Z」「X 其实可以当作 Y 来处理」
-5. 找准瓶颈：以上都不符合，且作者明确诊断出前人失败的根本原因。只说「前人方法有不足」不算，要说出具体是哪个原因。
-   写法例：「X 做不好是因为 Y，而不是 Z」
-大多数论文都会提到前人的不足，但这不代表类型就是找准瓶颈，一定要先检查 1~4。
+洞察 = 作者看到了而别人没看到的东西。它必须能回答：「作者为什么会想到这样设计方法（或这样设计评测）？」
+洞察不是方法描述（「用 X 模块做 Y」），也不是实验结果（「提升了 Z%」），也不是泛泛的立场（「X 很重要」），也不是实验里顺带提到的次要发现或失败案例。
 规则：
-- 只依据给出的标题、摘要、作者原句和故事线。原文没有体现的不要编。
+- 只依据给出的标题、摘要、作者原句和故事线，原文没有说的不要编。
+- 写完对照「做了什么」检查：洞察必须支持作者的做法，不能和它矛盾。作者新加了某个设计，就不能说这个设计不需要。
 - 用简体中文写。方法名、模型名、数据集名保留英文，其余不夹英文单词。
-- 不要每句都写成「真正限制……的不是……而是……」「……的本质是……而非……」，按所选类型的写法写，句式要自然多样。
+- 直接说清楚具体的因果或规律，句式自然。不要写「真正……的不是……而是……」「……的本质是……而非……」，也不要写「这一现象此前未被注意到」这类空话。
 字段：
-- type：按上面的顺序判断出的类型。
 - insight：一句话，25~70 字，写成有信息量的判断。不要出现本文方法名。
 - basis：作者凭什么得出这个洞察（观察到的现象、预实验、分析或理论依据），20~70 字；原文没写依据就输出空字符串。
-- src：作者原句里最直接说出这个洞察的那一句的编号；没有合适的输出 0。
+- src：作者原句里最直接说出这个洞察的那一句的编号；没有合适的输出 0。只讲实验成绩的句子不算。
 - reuse：这个洞察还能用到哪些别的任务或场景，20~50 字，要具体到任务名。"""
 INSIGHT_TYPES = ["发现现象", "找准瓶颈", "去繁就简", "跨界借用", "换个视角"]
 INSIGHT_SCHEMA = {
     "type": "object",
-    "properties": {"type": {"type": "string", "enum": INSIGHT_TYPES}, "insight": {"type": "string"},
-                   "basis": {"type": "string"}, "src": {"type": "integer"}, "reuse": {"type": "string"}},
-    "required": ["type", "insight", "basis", "src", "reuse"],
+    "properties": {"insight": {"type": "string"}, "basis": {"type": "string"},
+                   "src": {"type": "integer"}, "reuse": {"type": "string"}},
+    "required": ["insight", "basis", "src", "reuse"],
 }
-# 原文里的类型信号：小模型容易一律选「找准瓶颈」，把这些线索告诉它
-_TYPE_CUES = [
-    ("去繁就简", re.compile(r"\b(?:is|are) (?:not|neither|un)(?: strictly)? ?(?:necessary|needed|required|essential)\b|\bunnecessary\b|\bredundant\b|"
-                         r"\bsuperfluous\b|\bwithout the need for\b|\b(?:simply|just) (?:removing|dropping|discarding)\b", re.I)),
-    ("跨界借用", re.compile(r"\b(?:borrow(?:ed|ing|s)?|inspired by|draw(?:ing|s)? (?:inspiration|on)|repurpos(?:e|es|ed|ing)|"
-                         r"(?:leverag|exploit|harness|unlock|tap)(?:e|es|ed|ing)? (?:the )?(?:rich |strong |powerful |implicit |inherent |learned )*(?:priors?|knowledge)|"
-                         r"(?:priors?|knowledge) (?:embedded|encoded|learned) in|from the (?:field|domain|literature) of)\b", re.I)),
-    ("发现现象", re.compile(r"\bwe (?:empirically |first |further )?(?:observe|find|found|notice|discover|reveal|uncover)\b|\bsurprising(?:ly)?\b|"
-                         r"\bcounter-?intuitive(?:ly)?\b|\binteresting(?:ly)?\b|\b(?:our )?(?:analysis|experiments?|study) (?:shows?|reveals?|suggests?)\b|"
-                         r"\bwe (?:conduct|perform) (?:a |an )?(?:systematic |comprehensive |empirical |pilot )?(?:study|analysis|investigation)", re.I)),
-    ("换个视角", re.compile(r"\b(?:reformulat|recast|reinterpret|rethink)(?:e|es|ed|ing|s)?\b|\b(?:cast|frame|formulate|view|treat|regard|model)(?:s|ed|ing)? (?:\w+ ){0,5}as an?\b|"
-                         r"\bfrom (?:a|the) (?:new |novel |different |\w+ )?perspective\b|\b(?:a|the) lens of\b", re.I)),
-]
+# 类型单独判断：和洞察一起写时，小模型要么一律选「找准瓶颈」，要么为了凑类型把洞察写歪
+TYPE_SYSTEM = """给一条论文洞察归类。看这条洞察主要在说什么，从五类里选最贴切的一类：
+- 发现现象：陈述一个观察到的规律或反常现象（什么情况下会发生什么）。例：推理链越长，模型对图像的关注越弱。
+- 找准瓶颈：解释前人方法为什么做不好，指出具体原因。例：深度尺度不准是因为缺少相机内参。
+- 去繁就简：主张某个常用的组件、步骤、数据或假设可以拿掉。例：做检测不需要手工设计的锚框。
+- 跨界借用：主张别的领域、任务或预训练模型已有的能力可以拿来用。例：图像生成模型学到的先验可以直接用来估计深度。
+- 换个视角：把问题重新表述成另一种问题，或换一种看待它的方式。例：把目标检测当作集合预测来做。
+只看洞察本身的意思，不要因为出现「不」「无需」就选去繁就简，也不要因为提到前人不足就选找准瓶颈。"""
+TYPE_SCHEMA = {"type": "object", "properties": {"type": {"type": "string", "enum": INSIGHT_TYPES}}, "required": ["type"]}
+_INS_CLICHE = re.compile(r"真正.{0,15}(?:不是|并非|而非)|(?:不是|并非).{0,30}真正|本质(?:上)?是.{0,30}(?:而非|而不是)|(?:此前|之前|以往).{0,6}未被|未被(?:充分)?(?:注意|观察)")
 
 
-def type_cues(texts: list[str]) -> list[str]:
-    """原句和摘要里出现的类型信号 → 类型名（按判断顺序）。"""
-    t = " ".join(texts)
-    return [k for k, rx in _TYPE_CUES if rx.search(t)]
+def insight_type(ins: str, basis: str, en: str = "") -> str:
+    user = f"洞察：{ins}\n依据：{basis or '（无）'}" + (f"\n作者原句：{en}" if en else "")
+    try:
+        t = json.loads(_chat([{"role": "system", "content": TYPE_SYSTEM}, {"role": "user", "content": user}],
+                             schema=TYPE_SCHEMA, max_tokens=30)).get("type")
+    except Exception:  # noqa: BLE001
+        return ""
+    return t if t in INSIGHT_TYPES else ""
 
 
 _INS_BAD = re.compile(r"提升了?\s*\d|\d+(?:\.\d+)?\s*%|优于|超过了?(?:现有|SOTA|基线)|达到(?:了)?(?:最优|SOTA)|提出了?|本文|该方法|我们")
@@ -489,10 +478,8 @@ def insight_one(title: str, abstract: str, cands: list[dict], story: dict) -> di
         return {}
     story = story or {}
     lines = "\n".join(f"[{i}]（{c.get('sec') or '正文'}）{c['s']}" for i, c in enumerate(cands, 1)) or "（无）"
-    cues = type_cues([abstract] + [c["s"] for c in cands])
-    hint = ("\n\n原文里出现了这些类型的信号（仅供参考，仍按顺序判断）：" + "、".join(cues)) if cues else ""
     user = (f"标题：{title}\n\n摘要：{abstract}\n\n作者原句：\n{lines}\n\n故事线：\n做了什么：{story.get('what', '')}\n"
-            f"作者主张：{story.get('claim', '')}{hint}")
+            f"作者主张：{story.get('claim', '')}")
     best, best_bad = None, 99
     for _ in range(2):
         try:
@@ -502,15 +489,15 @@ def insight_one(title: str, abstract: str, cands: list[dict], story: dict) -> di
             continue
         ins = _s(g.get("insight"), 100)
         bad = insight_bad(ins, title, story.get("what", ""), story.get("claim", "")) + len(leftovers(ins))
-        if g.get("type") != "找准瓶颈" and re.search(r"真正.{0,15}(?:不是|而非)|本质(?:上)?是.{0,30}(?:而非|而不是)", ins):
-            bad += 1   # 套「真正……不是……而是」句式：再写一次
+        if _INS_CLICHE.search(ins):
+            bad += 1   # 套话：再写一次
         if bad < best_bad:
             best, best_bad = g, bad
         if bad == 0:
             break
     if not best or best_bad >= 3:  # 写成了结果或套话：宁可不显示
         return {"text": ""}
-    out = {"text": _s(best.get("insight"), 100), "type": best.get("type") if best.get("type") in INSIGHT_TYPES else "",
+    out = {"text": _s(best.get("insight"), 100), "type": "",
            "basis": _s(best.get("basis"), 100), "reuse": _s(best.get("reuse"), 80)}
     k = best.get("src") or 0
     if isinstance(k, int) and 1 <= k <= len(cands):
@@ -520,6 +507,7 @@ def insight_one(title: str, abstract: str, cands: list[dict], story: dict) -> di
         except Exception:  # noqa: BLE001
             zh = ""
         out["quote"] = {"en": en, "zh": zh, "sec": cands[k - 1].get("sec", "")}
+    out["type"] = insight_type(out["text"], out["basis"], (out.get("quote") or {}).get("en", ""))
     return out
 
 
