@@ -3,71 +3,146 @@
  "t": "Seeing Behind the Frames: Amortized Scene Completion from Sparse Posed Views with Depth-Distilled, Geometry-Prior Attention",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "场景补全",
-  "core": "从k个带姿态的RGB帧出发，通过深度蒸馏和几何先验注意力机制，预测未被观测到的3D表面点，将部分可见场景恢复为完整场景",
-  "gain": "在ARKitScenes房间数据集上，F1分数从0.17-0.23提升至0.56，表明模型能有效恢复隐藏表面",
+  "core": "从k个带姿态的RGB帧出发，预测未被观测到的3D表面点，通过深度蒸馏和几何先验注意力机制，将每个图像块转化为带不确定性的3D点，并让不同视角的块相互关注可能对应同一空间位置",
+  "gain": "在k=10时，VGGT、CUT3R和Point3R的未见表面F1分别提升至0.56，比原模型提升0.40、0.33",
   "kind": "新方法"
  },
  "about": {
   "en": "We study amortized completion: from k posed RGB frames, answer whether any 3D point is surface, including points no frame saw."
  },
- "abs_zh": "几张房间的图片只展示了部分场景，但人们仍能轻易推测出沙发后方的情况。最近的3D基础模型能够很好地重建可见场景的部分，但其训练过程从未涉及场景其余部分。我们研究了压缩式补全：从k个不同视角的RGB帧中，判断是否存在表面点，包括那些从未出现在任何帧中的点。我们从一个小型编码器开始，仅利用视角的相机姿态来融合不同视角。训练目标是预测未见视角，当视角较少时，该编码器在定位物体方面优于仅使用姿态的原始特征，但其误差仍然较大，因为一个姿态无法说明物体距离有多远。这促使我们提出主模型：从一个冻结的LiDAR自编码器中蒸馏深度信息，将每个patch转化为一个不确定的3D点，并允许不同视角的patch在可能表示同一位置时相互关注。我们使用可以从给定帧中推断出的问题以及一个能看到答案的教师模型进行训练。在未见过的ARKitScenes房间上，该训练流程将VGGT、CUT3R和Point3R架构在未见表面上的F1分数从0.17-0.23提升至0.56，每个房间均如此。在该流程内部，我们的注意力机制在恢复隐藏表面方面优于VGGT和CUT3R的混合器，且代价与k呈线性关系。",
+ "abs_zh": "几张房间的图片只展示了部分场景，但人们仍能轻易推测出沙发后方的布局。最近的3D基础模型能够很好地重建可见场景的部分，但其训练过程从未涉及场景中未被观测到的部分。我们研究了压缩式补全：从k个不同视角的RGB帧中，判断是否存在某个3D点属于表面，包括那些从未被任何帧观测到的点。我们从一个小型编码器开始，仅利用各视角的相机位姿来融合不同视图。训练目标是预测未见视图，当视图数量较少时，该编码器在物体定位方面优于仅使用位姿的原始特征，但其误差仍然较大，因为一个位姿无法说明物体的距离信息。这促使我们提出主模型：从一个冻结的LiDAR自编码器中蒸馏出深度信息，将每个patch转化为一个不确定的3D点，并允许不同视角的patch在可能对应同一位置时相互关注。我们使用可以从给定帧中推断出的问题进行训练，并引入一个能看到答案的教师模型。在未见过的ARKitScenes房间上，该训练流程将VGGT、CUT3R和Point3R架构在未见表面上的F1分数从0.17–0.23提升至0.56，每个房间均达到此表现。在该流程内部，我们的注意力机制在隐藏表面恢复方面优于VGGT和CUT3R的混合器，且代价与k呈线性关系。代码：https://github.com/SanjeevM2004/scene-views-that-matter.git",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Adding depth: the completion model",
+  "paras": [
+   {
+    "en": "The pose study leaves us with two needs: tokens that say where in the image something is, and a depth that says how far. Our completion model has both (Fig. 4).",
+    "zh": "姿态研究让我们面临两个需求：表示某物在图像中位置的token，以及表示距离的深度。我们的完成模型具备两者（图4）。"
+   },
+   {
+    "en": "A room comes with frames I_1,dots,I_k, camera-to-world poses (R_i,C_i) and intrinsics. For any xinR3, the model must answer whether x is surface or empty. At test time it sees only RGB and poses; LiDAR is used only in training. Not all hidden space is equally hard, so we split it by how much the frames can tell us. A 10 cm voxel is seen if some given frame observes it, with an occlusion test against the mesh. It is near-hidden if it is not seen but lies within m of the seen surface. Otherwise it is far-hidden. The back of a half-seen shelf is near-hidden; the room behind a closed door is far-hidden.",
+    "zh": "一个房间包含若干帧 I_1, ..., I_k，相机到世界空间的位姿 (R_i, C_i) 以及内参。对于任意点 x ∈ R³，模型必须判断 x 是表面点还是空点。在测试阶段，模型仅看到 RGB 图像和位姿；激光雷达仅在训练阶段使用。并非所有隐藏空间的判断难度均等，因此我们根据帧图像能提供的信息量将其划分为不同类别。若某个给定帧观测到一个 10 cm 尺寸的体素，则该体素被视为可见，且需通过与网格的遮挡测试进行验证。若该体素未被观测到但位于已观测表面 m 距离范围内，则被视为近隐藏；否则视为远隐藏。半可见搁板的背面属于近隐藏；闭合门后方的房间属于远隐藏。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Architecture",
+    "zh": "架构"
+   },
+   {
+    "en": "Training pipeline",
+    "zh": "训练流程"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "The questions matter most. The largest effect in this paper comes from which questions are asked, not from the architecture. Our two studies use different backbones, data and tasks, yet they agree: the gain of the pose encoder lasts longest for objects no camera saw, and every completion model learns hidden surface only once training asks for it. This suggests that 3D foundation models could learn to complete by changing their data pipeline alone.",
+   "zh": "问题最为关键。本文中最大的影响来自于提出的问题类型，而非模型架构。我们的两项研究使用了不同的主干网络、数据和任务，但结果一致：姿态编码器的增益在相机未观测到的物体上持续时间最长，且每个完成模型仅在训练要求其学习时才学习隐藏表面。这表明，3D基础模型可能仅通过改变其数据流程即可学会完成任务。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "The questions matter most. The largest effect in this paper comes from which questions are asked, not from the architecture. Our two studies use different backbones, data and tasks, yet they agree: the gain of the pose encoder lasts longest for objects no camera saw, and every completion model learns hidden surface only once training asks for it. This suggests that 3D foundation models could learn to complete by changing their data pipeline alone.",
+   "zh": "问题最为关键。本文中最大的影响来自于提出的问题，而非模型架构。我们的两项研究使用了不同的主干网络、数据和任务，但结果一致：姿态编码器的增益在相机未观测到的物体上持续时间最长，且每个完成模型仅在训练要求其学习时才学习隐藏表面。这表明，3D基础模型可能仅通过改变其数据流程即可学会完成任务。"
+  }
+ ],
  "story": {
   "task": "场景补全",
-  "what": "从k个带姿态的RGB帧出发，通过深度蒸馏和几何先验注意力机制，预测未被观测到的3D表面点，将部分可见场景恢复为完整场景",
-  "claim": "作者认为，仅靠相机姿态无法表达距离信息，真正缺失的表面信息需要从深度感知中蒸馏并融合多视角几何先验",
-  "prior": "前人使用VGGT、CUT3R和Point3R等架构，仅基于RGB帧和姿态重建可见部分，未尝试预测未观测到的表面",
-  "gap": "前人方法因缺乏深度信息和距离感知，无法准确推断隐藏表面，导致补全效果受限，尤其在视角稀疏时表现不佳",
+  "what": "从k个带姿态的RGB帧出发，预测未被观测到的3D表面点，通过深度蒸馏和几何先验注意力机制，将每个图像块转化为带不确定性的3D点，并让不同视角的块相互关注可能对应同一空间位置",
+  "claim": "作者认为，3D场景补全的关键瓶颈是缺乏深度信息，而仅靠相机姿态无法准确判断物体距离，因此需要从外部深度数据中蒸馏深度并引入几何先验来增强对隐藏表面的感知",
+  "prior": "前人使用VGGT、CUT3R和Point3R等架构，仅基于RGB帧和姿态重建可见部分，未对未观测区域进行显式建模，训练中不包含对隐藏表面的预测任务",
+  "gap": "传统方法因缺乏深度信息和对隐藏表面的显式建模，导致在稀疏视角下对未观测区域的表面判断准确率低，尤其在远隐藏区域表现差",
   "kind": "新方法",
-  "hook": "姿态+深度蒸馏补全隐藏表面",
+  "hook": "姿态+深度蒸馏，补全看不见的表面",
   "how": [
    {
     "h": "姿态编码",
-    "d": "使用相机姿态信息对多个RGB帧进行对齐和融合，构建初始的视图空间表示"
+    "d": "利用相机姿态信息对多个视角的图像进行对齐和融合，提取空间位置特征，为后续补全提供基础几何结构"
    },
    {
     "h": "深度蒸馏",
-    "d": "从冻结的LiDAR自编码器中蒸馏出深度信息，用于增强每个图像块的3D空间感知能力"
+    "d": "从冻结的LiDAR自编码器中蒸馏深度信息，为每个图像块赋予合理的3D距离估计，弥补姿态信息中缺失的深度维度"
    },
    {
-    "h": "不确定性建模",
-    "d": "将每个图像块转化为一个具有不确定性的3D点，反映其在空间中的可信度和潜在位置"
+    "h": "几何先验注意力",
+    "d": "将图像块转化为带不确定性标记的3D点，允许不同视角的点在空间上进行注意力交互，当它们可能对应同一物理位置时增强一致性"
    },
    {
-    "h": "几何注意力",
-    "d": "允许不同视角的图像块相互关注，当它们可能对应同一物理位置时，进行跨视角的几何一致性对齐"
+    "h": "问题引导训练",
+    "d": "在训练中引入可从输入帧推断出的隐式问题，如‘该点是否为表面’，并使用教师模型提供真实答案，实现对隐藏表面的监督学习"
    }
   ],
   "proof": [
    {
     "h": "ARKitScenes",
-    "d": "在ARKitScenes房间数据集上，F1分数从0.17-0.23提升至0.56，表明模型能有效恢复隐藏表面"
+    "d": "在k=10时，VGGT、CUT3R和Point3R的未见表面F1分别提升至0.56，比原模型提升0.40、0.33、0.37，说明模型对隐藏表面的识别能力显著增强"
    },
    {
-    "h": "对比基线",
-    "d": "在相同设置下，注意力机制恢复的隐藏表面比VGGT和CUT3R混合器更完整，验证了几何先验的有效性"
+    "h": "ARKitScenes",
+    "d": "在未见视图AUC上提升0.216、0.194、0.210，表明模型在预测新视角内容时也更准确，验证了其泛化能力"
+   },
+   {
+    "h": "新房间协议",
+    "d": "在15个新增房间中，模型在F1上对CUT3R混合器有+0.038的稳定优势，且在14个房间中优于VGGT和Point3R混合器，说明其对隐藏表面的恢复能力具有鲁棒性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "相机姿态无法传递距离信息，真正缺失的表面结构必须从深度感知中蒸馏并结合多视角几何一致性进行建模",
-  "type": "找准瓶颈",
-  "basis": "作者观察到仅靠相机姿态无法准确重建表面，且在少视角场景下模型错误仍较大，因此引入深度蒸馏和几何先验注意力以弥补距离缺失",
-  "reuse": "可应用于室内场景重建、稀疏视角下的物体表面补全、AR环境中的场景理解"
+ "ctx": {
+  "intro": [
+   "Building a 3D representation of a scene from a handful of images is a basic problem of computer vision. But indoor robots, AR headsets and egocentric assistants rarely get a full scan of a room. They see it through a few frames, and must still reason about all of it: where the free space is, and what the shelf half-hidden behind a door looks like. We ask a simple question: given k posed RGB frames of a room, can a model represent the space that no frame saw? We call this amortized completion. “Amortized” means that the model learns to complete once, over many training rooms, and then does it in one forward pass, instead of optimising per scene.",
+   "A training pipeline (Sec. 3.2). Claim 1: it raises unseen-surface F1 and held-out-view AUC for the VGGT, CUT3R and Point3R architectures in every test room, even when the conventional models get the true cameras.",
+   "Geometry-prior attention (Sec. 3.1). Claim 2: with everything else fixed, it recovers more hidden surface than the VGGT and CUT3R mixers and has a higher F1 than the CUT3R mixer, at a cost linear in k. It does not improve the ranking of held-out views."
+  ],
+  "exp": [
+   "At k=10 the paired gain over the conventional models with true cameras is +0.40 F1 for VGGT (CI [+0.36, +0.43]), +0.33 for CUT3R ([+0.28, +0.38]) and +0.37 for Point3R ([+0.33, +0.41]).",
+   "On held-out views the gain is +0.216, +0.194 and +0.210 AUC.",
+   "Every one of the 20 test rooms and, in Protocol B, the 15 new rooms improves, so Claim 1 is robust for all three architectures and both protocols (Holm-corrected p≤9.2·10-5).",
+   "Ours gains +0.038 AUC over it in Protocol B (19/20 rooms), and +0.043 on new rooms (14/15).",
+   "Its F1 gain over the CUT3R mixer is robust (+0.011, 16/20 rooms, Holm p=0.018); against the VGGT and Point3R mixers it is positive but not significant.",
+   "At k=100 it is 1.2 ×, 1.8 ×and 3.8 ×faster than the VGGT, CUT3R and Point3R mixers.",
+   "Below about 70 frames, the fused global attention kernel of the VGGT mixer is faster."
+  ],
+  "ins": [
+   {
+    "s": "“Amortized” means that the model learns to complete once, over many training rooms, and then does it in one forward pass, instead of optimising per scene.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This pushes z to describe the room rather than the individual frames.",
+    "sec": "A first step: combining views through po"
+   },
+   {
+    "s": "The design follows SRT and GQN, but predicts frozen features instead of pixels.",
+    "sec": "A first step: combining views through po"
+   },
+   {
+    "s": "Two such blocks are used, at a cost of O(kGm) instead of O((kG)2).",
+    "sec": "Adding depth: the completion model"
+   },
+   {
+    "s": "Why distil a code rather than regress depth?",
+    "sec": "Adding depth: the completion model"
+   },
+   {
+    "s": "This suggests that 3D foundation models could learn to complete by changing their data pipeline alone.",
+    "sec": "Discussion and limitations"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.39658",
+ "fig": {
+  "num": 1,
+  "cap": "One held-out test room seen from above, as frames are added ( $k=2,5,20$ ; floor and ceiling removed; each square is a 10 cm column). Left: what the $k$ cameras saw. The VGGT architecture trained with its conventional pipeline rebuilds the visible surface but leaves hidden surface empty (orange). The same architecture trained with our pipeline fills it in (green). Our full model fills the most. “fills” = share of the surface no given frame saw that is predicted as surface. Pink: empty space predicted as surface.",
+  "imgs": [
+   "https://arxiv.org/html/2612.39658v1/fig_teaser.png"
+  ],
+  "cap_zh": "一个从上方俯视的测试房间，随着帧数的增加（k=2,5,20；移除了地板和天花板；每个方块代表一个10厘米高的柱体）。左图：k个相机所看到的内容。使用传统训练流程训练的VGGT架构重建了可见表面，但隐藏表面为空（橙色）。使用我们提出的训练流程训练的相同架构则填充了隐藏表面（绿色）。我们的完整模型填充得最多。“填充”=未被给定帧观测到的表面中被预测为表面的比例。粉红色：被预测为表面的空区域。"
+ }
 }

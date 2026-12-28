@@ -3,72 +3,152 @@
  "t": "Control Delayed, Not Denied: Low-Latency Video World Models with Speculative Camera Conditioning and Late-Arrival Correction",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "视频世界模型低延迟生成",
-  "core": "延迟隐藏方法，先用预测的相机控制开始去噪，实际输入到达后修正中间潜变量，结合无限同态扭曲与修改后的DMD训练实现联合相机校正和去噪",
-  "gain": "在单GPU上实现1.65倍和6.01倍输入到潜变量延迟降低，FPS分别下降5.6%和4.9%，视觉质量与相机精度保持不变",
+  "task": "低延迟视频世界模型",
+  "core": "推测式推理框架，用预测的相机姿态启动去噪，并在实际输入到达时纠正中间潜变量，实现生成过程与输入等待并行",
+  "gain": "最大延迟从1270ms降至730ms（1.65×加速），平均延迟从920ms降至452ms（2.04×加速）",
   "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose a latency-hiding approach that begins denoising with predicted camera controls and corrects intermediate latents as actual inputs arrive."
  },
- "abs_zh": "近期的视频世界模型能够以实时帧率生成逼真的视频。然而，高吞吐量并不一定意味着低响应延迟。我们发现，现有的生成管线在去噪本身成本之外引入了显著的输入等待延迟。为解决这一问题，我们提出一种隐藏延迟的方法，该方法在预测的相机控制基础上开始去噪，并在实际输入到达时修正中间潜变量。具体而言，我们结合无限同构扭曲与修改后的DMD后训练，以实现相机校正与去噪的联合优化。我们的方法可与Self-Forcing和Rolling-Forcing兼容，分别在单个GPU上实现了1.65×和6.01×的输入到潜变量延迟缩减，同时FPS分别降低5.6%和4.9%，在保持相当的相机精度和视觉质量的前提下。",
- "contrib": [],
+ "abs_zh": "近期的视频世界模型能够以实时帧率生成逼真的视频。然而，高吞吐量并不一定意味着低响应延迟。我们发现，现有的生成管线在去噪本身成本之外引入了显著的输入等待延迟。为解决这一问题，我们提出一种隐藏延迟的方法，该方法在预测的相机控制基础上开始去噪，并在实际输入到达时修正中间潜变量。具体而言，我们结合无限同态扭曲与修改后的DMD后训练，以实现相机校正与去噪的联合优化。我们的方法可与Self-Forcing和Rolling-Forcing兼容，分别在单个GPU上实现了1.65×和6.01×的输入到潜变量延迟缩减，同时FPS分别降低5.6%和4.9%，在保持相当的相机精度和视觉质量的前提下。",
+ "contrib": [
+  {
+   "en": "We introduce a speculative inference framework that begins generation with predicted camera controls and corrects intermediate latents as ground-truth inputs arrive.",
+   "zh": "我们提出一种推测推理框架，该框架从预测的相机控制开始生成，并在真值输入到达时对中间潜变量进行修正。"
+  },
+  {
+   "en": "We develop an efficient camera-aware latent correction method that combines infinite-homography warping with modified DMD fine-tuning, preserving camera control accuracy and visual quality under low-latency inference.",
+   "zh": "我们提出一种高效的相机感知潜在修正方法，结合无限同构扭曲与修改后的DMD微调，在低延迟推理下保持相机控制精度和视觉质量。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Our Method",
+  "paras": [
+   {
+    "en": "As illustrated in Fig. 5, to achieve low latency, we begin denoising with a predicted camera pose before the actual input arrives, using our camera prediction model (Sec. 3.1). As updated camera poses become available, we reproject the partially denoised latent to the new viewpoint (Sec. 3.2) and continue denoising with a fine-tuned model that jointly removes noise and corrects viewpoint changes (Sec. 3.3).",
+    "zh": "如图5所示，为实现低延迟，我们在实际输入到达之前，先使用我们的相机预测模型（第3.1节）进行去噪。当更新后的相机姿态变得可用时，我们将部分去噪的潜在特征重新投影到新视角（第3.2节），并继续使用联合去除噪声和修正视角变化的微调模型进行去噪（第3.3节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Camera prediction model",
+    "zh": "相机预测模型"
+   },
+   {
+    "en": "Latent infinite-homography warping",
+    "zh": "潜在无限同态扭曲"
+   },
+   {
+    "en": "Learning Late-Arrival Correction",
+    "zh": "学习迟到修正"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Extending to Other Block Sizes.",
+   "zh": "扩展到其他块大小。"
+  },
+  {
+   "en": "Our late-arrival camera conditioning also supports different block sizes. For SF-K5, we wait for two GT camera inputs before starting our existing pipeline, requiring only inference-time changes to SF-K4. For RF-B2, we process two new latents per rolling step and fine-tune using the same schedule as RF-B1. As shown in Tab. 7, SF-K5 maintains comparable camera accuracy and visual quality, while RF-B2 achieves reasonable performance.",
+   "zh": "我们的延迟相机条件化也支持不同的块大小。对于 SF-K5，我们在启动现有管道之前等待两个真值相机输入，仅需在推理时对 SF-K4 进行修改。对于 RF-B2，我们在每个滚动步骤中处理两个新潜变量，并采用与 RF-B1 相同的微调调度。如表7所示，SF-K5 保持了相当的相机精度和视觉质量，而 RF-B2 实现了合理的性能。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work could explore better warping and spatially adaptive re-noising and denoising to better handle these challenging cases.",
+   "zh": "未来工作可以探索更优的变形方法以及空间自适应的去噪和反噪处理，以更好地应对这些具有挑战性的场景。"
+  }
+ ],
  "story": {
-  "task": "视频世界模型低延迟生成",
-  "what": "延迟隐藏方法，先用预测的相机控制开始去噪，实际输入到达后修正中间潜变量，结合无限同态扭曲与修改后的DMD训练实现联合相机校正和去噪",
-  "claim": "作者认为输入等待延迟是现有视频世界模型中被忽视的真正瓶颈，而非去噪计算成本",
-  "prior": "前人采用实时输入后立即去噪的流水线，如Self-Forcing和Rolling-Forcing方法，依赖实际输入触发去噪流程",
-  "gap": "前人方法因等待真实输入导致显著输入-潜变量延迟，本工作通过预测控制提前启动去噪并动态修正，消除了等待阶段",
+  "task": "低延迟视频世界模型",
+  "what": "推测式推理框架，用预测的相机姿态启动去噪，并在实际输入到达时纠正中间潜变量，实现生成过程与输入等待并行",
+  "claim": "作者认为输入等待时间是视频生成延迟的主要来源，而非去噪计算本身，因此应通过提前启动生成并动态修正来降低响应延迟",
+  "prior": "前人采用批量生成策略，等待所有输入到达后再开始去噪，导致输入等待时间长，响应延迟高",
+  "gap": "批量生成导致输入等待时间过长，且去噪过程需完整输入后才能完成，无法在输入未到时提前响应，从而造成高延迟",
   "kind": "新方法",
-  "hook": "预测先去噪，真实输入再修正",
+  "hook": "预测先生成，输入再修正",
   "how": [
    {
-    "h": "预测相机控制",
-    "d": "基于历史帧预测未来相机控制参数，提前生成初始去噪输入，避免等待真实输入"
+    "h": "预测姿态",
+    "d": "在实际输入到来前，使用相机预测模型生成未来相机姿态，作为初始去噪的输入条件"
    },
    {
-    "h": "无限同态扭曲",
-    "d": "利用无限同态扭曲对输入帧进行空间对齐，提升预测控制与真实输入的几何一致性"
+    "h": "潜变量重投影",
+    "d": "当实际相机姿态到达时，将已部分去噪的潜变量重投影到新视角，以适应实际输入变化"
    },
    {
-    "h": "修改DMD训练",
-    "d": "对DMD模型进行后训练调整，使其能同时处理预测与真实输入的潜变量差异，实现联合校正"
-   },
-   {
-    "h": "晚到输入修正",
-    "d": "当真实输入到达后，基于时间差对中间潜变量进行动态修正，保持最终输出的相机准确性"
+    "h": "联合去噪与修正",
+    "d": "使用结合无限同构扭曲与修改DMD微调的模型，同时去除噪声并修正视角变化，确保视觉质量与相机轨迹准确"
    }
   ],
   "proof": [
    {
-    "h": "Single GPU",
-    "d": "在单GPU上实现1.65倍和6.01倍输入到潜变量延迟降低，FPS分别下降5.6%和4.9%，视觉质量与相机精度保持不变"
+    "h": "SF-K4",
+    "d": "最大延迟从1270ms降至730ms（1.65×加速），平均延迟从920ms降至452ms（2.04×加速），说明输入等待显著减少"
+   },
+   {
+    "h": "RF-B1",
+    "d": "平均延迟从1089ms降至181ms（6.01×加速），表明在滚动生成中延迟大幅下降，且视觉质量与相机精度保持一致"
+   },
+   {
+    "h": "SF-K5",
+    "d": "在等待两个真实输入后启动，仍保持与SF-K4相当的相机精度和视觉质量，说明方法可扩展至不同块大小"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "输入等待延迟是视频世界模型中被严重低估的瓶颈，远超去噪计算本身所造成的延迟",
-  "type": "找准瓶颈",
-  "basis": "作者观察到现有生成管线存在显著的输入等待延迟，且该延迟独立于去噪成本，表明系统设计中未充分考虑输入与去噪之间的时序错配",
-  "reuse": "可应用于实时动作捕捉、动态场景生成和交互式虚拟现实中的低延迟响应任务",
-  "quote": {
-   "en": "We reveal that existing generation pipelines introduce substantial input-waiting latency beyond the cost of denoising itself.",
-   "zh": "我们发现，现有的生成管线在去噪本身成本之外，引入了显著的输入等待延迟。",
-   "sec": "Abstract"
-  }
+ "ctx": {
+  "intro": [
+   "Recent video world models can generate realistic, controllable videos at real-time frame rates. However, high frames per second (FPS) does not always mean fast response to user inputs. Many models generate a batch of frames together for better efficiency, but this increases latency in two ways: waiting longer for all inputs to arrive and taking longer to generate each block. In this work, we reduce this waiting time by starting generation early with speculative camera poses and correcting the partially denoised latents when the actual poses arrive. This allows generation to proceed while waiting for incoming inputs, reducing latency with little additional computation. We implement our approach on SolarWM WAN2.2-5B. Experiments across diverse scenes demonstrate 1.65×and 6.01×latency speedups for Self-Forcing and Rolling-Forcing, respectively, while maintaining comparable throughput, camera trajectory accuracy, and visual quality.",
+   "To achieve this, we start denoising immediately with predicted future camera poses and correct partially denoised latents as ground-truth (GT) poses arrive. The key observation is that even distilled models typically require multiple denoising steps per block (often four), allowing new camera inputs to be incorporated in later steps, as illustrated in Fig. 3. We ensure that each latent is conditioned on its GT pose at least once before being committed, allowing it to be corrected. However, the first latent still incurs a latency of NT, which determines the overall response latency since frames must be presented at a uniform rate.",
+   "Correcting partially denoised latents to match newly revised camera poses is nontrivial, as it essentially requires synthesizing novel views from existing latent representations."
+  ],
+  "exp": [
+   "SF-K4 even outperforms the pretrained GT-camera baseline in both FID and FVD, while RF-B1 can also achieve comparable results.",
+   "For SF, our method reduces maximum latency from 1,207 to 730 ms ( 1.65×speedup) and mean latency from 920 to 452 ms ( 2.04×).",
+   "For RF, our method reduces mean latency from 1,089 to 181 ms ( 6.01×).",
+   "Interestingly, the preferred strategy differs between SF and RF: scoring with the actual camera conditions improves all four metrics for SF-K4, while scoring with the full ground-truth trajectory performs better for RF-B1."
+  ],
+  "ins": [
+   {
+    "s": "We reveal that existing generation pipelines introduce substantial input-waiting latency beyond the cost of denoising itself.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "The key observation is that even distilled models typically require multiple denoising steps per block (often four), allowing new camera inputs to be incorporated in later steps, as illustrated in Fig. 3.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We find directly applying analytic warping to video latents introduces two artifacts, as illustrated in Fig. 7.",
+    "sec": "Our Method"
+   },
+   {
+    "s": "First, each WAN latent represents four pixel frames, so warping it as a single unit can produce abrupt, step-like motion instead of smooth transitions.",
+    "sec": "Our Method"
+   },
+   {
+    "s": "Interestingly, the preferred strategy differs between SF and RF: scoring with the actual camera conditions improves all four metrics for SF-K4, while scoring with the full ground-truth trajectory performs better for RF-B1.",
+    "sec": "Results"
+   },
+   {
+    "s": "This suggests that the optimal DMD scoring strategy depends on the underlying inference framework and its camera-conditioning schedule.",
+    "sec": "Results"
+   },
+   {
+    "s": "Here, timestep denotes diffusion noise level rather than video time.",
+    "sec": "Camera-Aware DMD Post-Training Details"
+   },
+   {
+    "s": "We hypothesize that this is a shortcut learned from game training data to hide visual artifacts caused by large corrections.",
+    "sec": "More Qualitative Results"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.38546"
 }

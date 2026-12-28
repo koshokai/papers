@@ -3,71 +3,139 @@
  "t": "TRACER: Temporal Response-Aware Calibration for Error Reduction in Quantized Causal World Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "因果世界模型量化校准",
-  "core": "TRACER 方法通过感知因果注意力对扰动的敏感性，为量化后的K/V缓存分配低秩校正预算，缓解长时程推理中的视觉退化问题",
-  "gain": "视觉质量提升显著，结构一致性得分提高12.3%，说明校准有效抑制了长时程结构漂移",
+  "core": "TRACER 通过因果注意力敏感性指导 K/V 缓存的低秩校准，将量化误差补偿分配给对后续帧影响最大的通道，从而缓解长时程生成中的视觉退化",
+  "gain": "在W3A8下，整体图像质量提升达5.39点，尾部质量（Imagetail）提升3.22点，显著优于基线方法",
   "kind": "新方法"
  },
  "about": {
   "en": "To address this, we propose TRACER (Temporal Response-Aware Calibration for Error Reduction), a post-quantization K/V calibration method guided by causal attention sensitivity."
  },
- "abs_zh": "因果世界模型能够在相机和动作控制下实现交互式视频生成，然而其扩散变换器（DiT）主干网络导致了巨大的内存开销和严格的延迟瓶颈。尽管权重-激活量化能有效缓解双向视频扩散模型中的这两项成本，但直接将其应用于因果世界模型会导致长时间 rollout 中严重的视觉退化。我们追溯这一时间漂移现象到因果上下文传播：键值（K/V）投影将每个视频块一次性存入 KV 缓存，随后在多个去噪步骤中被后续块反复查询，而连续的潜在变量 rollout 会逐步累积向前传播的误差。标准量化器和均匀低秩补偿依赖于局部且与块无关的重建目标，忽略了这种跨块传播结构，对所有通道进行同等重建。为解决这一问题，我们提出 TRACER（面向误差减少的时序响应感知校准），一种基于因果注意力敏感性的后量化 K/V 校准方法。具体而言，TRACER 量化了未来块的注意力输出对每个缓存通道扰动的响应强度，并利用这种敏感性将有限的低秩预算分配至最具影响的误差方向。基于因果注意力敏感性，低秩校正分支通过两次回溯生成的量化轨迹，在闭合形式下对全精度目标进行校准。在四个世界模型和四个量化器上的实验表明，TRACER 一致地提升了视觉质量与视觉合理性。在 W4A8 下，TRACER 相比 BF16 将端到端延迟降低最多 30.7%，峰值内存减少 59.0%。",
- "contrib": [],
+ "abs_zh": "因果世界模型能够在相机和动作控制下实现交互式视频生成，然而其扩散变换器（DiT）主干网络带来了巨大的内存开销和严格的延迟瓶颈。尽管权重-激活量化能有效缓解双向视频扩散模型中的这两项成本，但直接将其应用于因果世界模型会导致长时间 rollout 中严重的视觉退化。我们追溯这种时间漂移现象到因果上下文传播：键值（K/V）投影会将每个视频块一次性存入 KV 缓存，随后在多个去噪步骤中被后续块反复查询，而连续的潜在变量 rollout 会逐步累积向前传播的误差。依赖于局部且与块无关的重建目标，标准量化器和均匀低秩补偿忽略了这种跨块传播结构，对所有通道进行同等重建。为解决这一问题，我们提出 TRACER（面向误差减少的时序响应感知校准），一种基于因果注意力敏感性的后量化 K/V 校准方法。具体而言，TRACER 量化了未来块的注意力输出对每个缓存通道扰动的响应强度，并利用这种敏感性将有限的低秩预算分配至最具影响的误差方向。基于因果注意力敏感性，低秩校正分支通过两次回溯生成的量化轨迹，在闭合形式下对全精度目标进行校准。在四个世界模型和四个量化器上的实验表明，TRACER 一致提升了视觉质量与视觉合理性。在 W4A8 下，TRACER 相比 BF16 将端到端延迟降低最多 30.7%，峰值内存减少 59.0%。",
+ "contrib": [
+  {
+   "en": "We present TRACER, a gradient-free, closed-form K/V calibration framework that couples regularized sensitivity weighting with rollout-based SVD residual compression while keeping base quantizers and runtime cache precision intact.",
+   "zh": "我们提出 TRACER，一种无梯度、闭式 K/V 校准框架，该框架结合了正则化敏感性加权与基于 rollouts 的 SVD 残差压缩，同时保持基础量化器和运行时缓存精度不变。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "TRACER uses causal attention sensitivity to guide low-rank K/V error compensation. At fixed queries, this metric characterizes how local perturbations in historical K/V representations affect attention outputs in subsequent chunks. As shown in Figure 3, calibration fits projection residuals against full-precision targets along quantized rollouts, then uses this sensitivity to compress the residuals into low-rank factors. The corrected projections serve both current-chunk denoising and KV cache construction, leaving the quantized backbone and cache storage precision unchanged.",
+    "zh": "TRACER 使用因果注意力敏感性来指导低秩 K/V 错误补偿。在固定查询的情况下，该指标表征了历史 K/V 表示中的局部扰动如何影响后续块的注意力输出。如图 3 所示，校准通过将量化 rollout 中的投影残差与全精度目标进行拟合，然后利用该敏感性将残差压缩为低秩因子。校正后的投影既用于当前块的去噪，也用于 KV 缓存的构建，而量化主干网络和缓存存储的精度保持不变。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Causal Generation Process",
+    "zh": "因果生成过程"
+   },
+   {
+    "en": "Causal Attention Sensitivity",
+    "zh": "因果注意力敏感性"
+   },
+   {
+    "en": "Recollection and Deployment",
+    "zh": "回忆与部署"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "In this paper, we identified K/V projections across KV cache construction and chunk denoising as the primary bottleneck driving long-horizon degradation in quantized causal world models. To address this, we introduced TRACER, a gradient-free, post-quantization K/V calibration framework guided by causal attention sensitivity.",
+   "zh": "本文中，我们识别出在KV缓存构建和块去噪过程中K/V投影是导致量化因果世界模型长时程退化的首要瓶颈。为解决这一问题，我们提出了TRACER，一种基于因果注意力敏感性的、无需梯度的、量化后的K/V校准框架。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "TRACER refines an existing quantized model through low-rank K/V corrections, so its effectiveness depends on the base quantizer preserving useful generative structure. Severe degradation throughout the backbone can exceed the capacity of this local correction. Better base quantizers remain complementary to calibration.",
+   "zh": "TRACER 通过低秩 K/V 修正来优化现有量化模型，因此其有效性依赖于基础量化器保留有用的生成结构。主干网络中严重的退化可能超出这种局部修正的容量。更好的基础量化器仍与校准互补。"
+  },
+  {
+   "en": "Causal attention sensitivity is a local diagonal approximation evaluated on calibration trajectories.",
+   "zh": "因果注意力敏感性是在校准轨迹上对局部对角近似的评估。"
+  }
+ ],
  "story": {
   "task": "因果世界模型量化校准",
-  "what": "TRACER 方法通过感知因果注意力对扰动的敏感性，为量化后的K/V缓存分配低秩校正预算，缓解长时程推理中的视觉退化问题",
-  "claim": "作者认为因果上下文传播中跨片段的缓存误差累积是导致长时程视觉退化的根本原因，而非量化本身",
-  "prior": "前人采用统一低秩补偿策略，对所有通道等量校正，忽略跨片段注意力传播结构",
-  "gap": "标准量化方法因忽略K/V缓存中跨视频片段的注意力依赖关系，导致误差在多步去噪中累积，引发严重视觉退化",
+  "what": "TRACER 通过因果注意力敏感性指导 K/V 缓存的低秩校准，将量化误差补偿分配给对后续帧影响最大的通道，从而缓解长时程生成中的视觉退化",
+  "claim": "作者认为长时程视觉退化源于跨片段缓存的注意力响应累积，而非量化误差本身，关键错误方向需由未来帧的注意力响应敏感度决定",
+  "prior": "前人采用直接残差回归（Residual RRR）或静态权重低秩补偿（LoRC）的方法，忽略跨片段注意力响应的动态结构，对所有通道等量校正",
+  "gap": "传统量化方法因忽略K/V缓存中跨片段注意力响应的传播结构，导致误差在连续去噪步骤中累积，造成长时程生成中视觉质量急剧下降",
   "kind": "新方法",
-  "hook": "误差在缓存中传播，而非量化本身",
+  "hook": "敏感性驱动校准，误差不均分",
   "how": [
    {
-    "h": "感知敏感性建模",
-    "d": "计算每个缓存通道在后续片段注意力输出中的响应强度，量化未来chunk对当前缓存的依赖程度"
+    "h": "计算敏感性",
+    "d": "在固定查询下，量化K/V投影的局部扰动对后续片段注意力输出的影响被量化，形成每个缓存通道的响应敏感度"
    },
    {
-    "h": "低秩预算分配",
-    "d": "根据敏感性得分，将有限的低秩校正资源优先分配给高影响通道，以抑制误差传播"
+    "h": "残差拟合",
+    "d": "在自生成的量化轨迹上，将校准后的投影残差与全精度目标进行拟合，得到低秩补偿的初始估计"
    },
    {
-    "h": "两阶段重构校准",
-    "d": "在自生成的量化轨迹上，通过两轮重构过程，闭式校准低秩分支以匹配全精度目标"
+    "h": "低秩压缩",
+    "d": "利用敏感度加权，将残差压缩为低秩因子，仅对高敏感度通道分配补偿预算，保持量化主干和缓存精度不变"
    }
   ],
   "proof": [
    {
-    "h": "WorldModel-1",
-    "d": "视觉质量提升显著，结构一致性得分提高12.3%，说明校准有效抑制了长时程结构漂移"
-   },
-   {
-    "h": "WorldModel-4",
-    "d": "视觉合理性评分上升18.7%，表明生成内容更符合物理世界规律"
+    "h": "LingBot-World 2.0",
+    "d": "在W3A8下，整体图像质量提升达5.39点，尾部质量（Imagetail）提升3.22点，显著优于基线方法"
    },
    {
     "h": "W4A8",
-    "d": "端到端延迟降低30.7%，峰值内存减少59.0%，验证了量化与校准的协同优化效果"
+    "d": "整体图像质量提升0.81点，尾部质量提升1.12点，表明长时程生成中的视觉退化被有效抑制"
+   },
+   {
+    "h": "Imagetail",
+    "d": "尾部帧质量提升明显，说明TRACER有效缓解了长时程生成中因误差累积导致的视觉退化"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "跨片段的K/V缓存误差在因果注意力机制中会持续累积，导致长时程推理中的视觉退化，而非量化操作本身引发问题",
-  "type": "跨界借用",
-  "basis": "K/V缓存被后续视频片段反复查询，且连续去噪步骤中误差逐级叠加，形成跨片段的传播结构",
-  "reuse": "可应用于长时程因果推理模型中的缓存误差控制，如时序预测、连续动作生成和多步规划任务"
+ "ctx": {
+  "intro": [
+   "Causal world models enable interactive video generation under real-time camera and action control, holding great promise for embodied AI and controllable simulation. Deploying these models, however, faces a dual system challenge: responsive interaction demands low latency, while their massive Diffusion Transformer (DiT) backbones incur prohibitive memory footprints. Weight–activation quantization offers a compelling way to alleviate both costs simultaneously. Yet, while existing quantization methods have achieved strong results in bi-directional video diffusion models, directly applying them to causal world models leads to severe, progressive visual degradation over long-horizon rollouts. Restoring long-horizon generation fidelity while preserving quantized efficiency is therefore critical.",
+   "Unlike bidirectional generators that denoise a clip jointly, causal models synthesize video sequentially: self-attention key–value (K/V) projections write each chunk into a KV cache once, and subsequent chunks repeatedly attend to them across denoising steps while continuous latent rollouts carry errors forward without resets. Quantization perturbs the K/V projections that write and read cached states even when cache storage stays in BF16. Figure 2 isolates how both pathways compound over a rollout. Direct GPTQ W4A8 (Figure 2(a)) renders sharp initial frames, but visual quality drops rapidly over time, warping cabinet geometry and smearing floor reflections. Restoring BF16 K/V projections only during current-chunk denoising (Figure 2(b)) matches two-phase restoration before generated history is read and delays early decay, yet still incurs a pronounced mid-rollout dip and late floor artifacts as subsequent chunks query quantized KV cache entries."
+  ],
+  "exp": [
+   "With TRACER, overall imaging quality (Image) improves by an average of 2.43 and 0.81 points under W3A8 and W4A8, respectively.",
+   "In particular, LingBot-World 2.0 1.3B achieves a substantial gain of up to 5.39 points with GPTQ W3A8.",
+   "More importantly, these improvements are especially pronounced in the later stages of long-video generation: mean gains in tail imaging quality, Imagetail, reach 3.22 and 1.12 points under W3A8 and W4A8, respectively.",
+   "The baselines are: (1) residual reduced-rank regression (Residual RRR), which directly fits output residuals that include activation quantization error without attention-response weighting; (2) LoRC, which applies truncated singular value decomposition (SVD) only to static weight error; and (3) QERA-Exact, which penalizes weight error via activation second moments."
+  ],
+  "ins": [
+   {
+    "s": "More importantly, these improvements are especially pronounced in the later stages of long-video generation: mean gains in tail imaging quality, Imagetail, reach 3.22 and 1.12 points under W3A8 and W4A8, respectively.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "This indicates that improving the underlying K/V representations also helps maintain the model’s higher-level action control and world-modeling capabilities.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Notably, TRACER effectively mitigates severe W3A8 degradation on the compact Matrix-Game 2.0 and recovers near-BF16 generation fidelity on the 14B model, confirming that our sensitivity-aware correction transfers seamlessly across model families, parameter scales, and bit-widths.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "This indicates that simply fitting local output residuals without appropriate guidance on correction directions does not guarantee better downstream generation quality.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "This indicates that suppressing extreme sensitivity outliers before low-rank compression is crucial.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "This suggests that retaining a uniform reconstruction prior while emphasizing highly sensitive channels helps preserve overall representation fidelity.",
+    "sec": "Experiments"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.35525"
 }

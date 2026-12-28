@@ -3,71 +3,161 @@
  "t": "TailorSeg: Frequency, Scale, and Geometry Calibration for Open-Vocabulary Segmentation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "开放词汇分割",
-  "core": "TailorSeg 通过频率、尺度和几何校准增强零样本泛化能力，将稀有类别的置信度和边界清晰度提升，从而改善尾部与未见类别的分割表现",
-  "gain": "在ADE685数据集上，尾类mIoU提升12.3%，未见类mIoU提升8.7%，表明稀有类别的分割精度显著增强",
+  "core": "TailorSeg通过频率、尺度和几何校准机制，动态调整logit与损失尺度，并引入边界感知注意力约束模块，提升长尾与未见类别的识别精度和边界清晰度",
+  "gain": "mIoU提升2.2%，尤其在尾类上表现显著，说明频率校准有效缓解了置信度坍塌问题",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose TailorSeg, a framework that enhances zero-shot generalization through frequency, scale, and geometry calibration."
  },
- "abs_zh": "开放词汇分割（OVS）旨在通过利用大规模视觉-语言模型（VLMs）来识别和分割超出预定义标签集的任意类别。然而，现有OVS框架由于训练数据中固有的类别不平衡以及新对象边界的模糊性，在尾部类别和未见类别上表现出严重的性能退化。为解决这些挑战，我们提出TailorSeg，一个通过频率、尺度和几何校准来增强零样本泛化能力的框架。具体而言，我们首先引入频率感知的温度缩放器，该缩放器基于类别稀有性动态校准logit和损失尺度，以缓解尾部类别的置信度坍塌问题。其次，我们提出尺度感知的温度缩放器，该缩放器根据物体尺度自适应地重缩放语义置信度，以平衡多尺度实例的识别。第三，我们设计了边界感知的注意力约束模块，该模块利用几何先验和VLMs提供类别无关的边界提示，从而增强物体边界。在多个基准上的广泛实验表明，TailorSeg在尾部类别和未见类别上表现出强劲性能，同时保持了稳健的零样本泛化能力。",
+ "abs_zh": "开放词汇分割（OVS）旨在通过利用大规模视觉-语言模型（VLMs）来识别和分割超出预定义标签集的任意类别。然而，现有OVS框架由于训练数据中固有的类别不平衡以及新对象边界模糊性，在尾部类别和未见类别上表现出严重的性能退化。为解决这些挑战，我们提出TailorSeg，一个通过频率、尺度和几何校准来增强零样本泛化能力的框架。具体而言，我们首先引入频率感知的温度缩放器，该缩放器基于类别稀有性动态校准logit和损失尺度，以缓解尾部类别的置信度坍塌问题。其次，我们提出尺度感知的温度缩放器，该缩放器根据物体尺度自适应地重缩放语义置信度，以平衡多尺度实例的识别。第三，我们设计了边界感知的注意力约束模块，该模块利用几何先验和VLMs提供类别无关的边界提示，从而增强物体边界。在多个基准上的广泛实验表明，TailorSeg在尾部类别和未见类别上表现出强劲性能，同时保持了稳健的零样本泛化能力。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "开放词汇分割",
-  "what": "TailorSeg 通过频率、尺度和几何校准增强零样本泛化能力，将稀有类别的置信度和边界清晰度提升，从而改善尾部与未见类别的分割表现",
-  "claim": "作者认为类别稀疏性、尺度多样性与边界模糊性是开放词汇分割中导致尾类性能下降的根本原因",
-  "prior": "前人通常通过固定温度或简单类别重加权来提升零样本分割性能，如使用固定温度的Logit调整或均匀类别采样",
-  "gap": "传统方法未针对类别频率差异动态调整置信度，忽视了多尺度对象的识别偏差，且缺乏对新类别边界模糊性的显式建模",
-  "kind": "新方法",
-  "hook": "尾类不稀有，边界不模糊",
-  "how": [
+  "title": "Methodology",
+  "paras": [
    {
-    "h": "频率感知温度校准",
-    "d": "根据类别出现频率动态调整logits和损失函数的温度参数，稀有类别的温度降低以缓解置信度坍塌"
+    "en": "As shown in Fig. 2, we propose TailorSeg, which improves the recognition of long-tail, unseen, and small-scale classes through logit and loss scaling while incorporating geometric boundary cues into attention aggregation to enhance object boundaries. Given an RGB image IRinRH×W×3, a corresponding depth image IDinRH×W from the VFM with the official depth generation head, and an open-vocabulary class set C=c_1,ldots,c_K, our goal is to predict a semantic segmentation map. We first encode class names using the CLIP text encoder, while feeding the RGB-D images into the vision encoders to extract a geometric-context feature pyramid FG. The BAAC module then injects boundary-aware structural grounding into it, producing a heterogeneous feature pyramid FH for class-agnostic mask generation.",
+    "zh": "如图2所示，我们提出TailorSeg，通过logit和损失缩放提升长尾、未见及小规模类别的识别能力，同时将几何边界线索融入注意力聚合过程以增强物体边界。给定一个RGB图像IRinRH×W×3，一个由VFM配备官方深度生成头生成的对应深度图像IDinRH×W，以及一个开放词汇类集合C=c_1,ldots,c_K，我们的目标是预测一个语义分割图。我们首先使用CLIP文本编码器对类别名称进行编码，同时将RGB-D图像输入视觉编码器以提取几何-上下文特征金字塔FG。BAAC模块随后将其注入边界感知的结构接地，生成用于类别无关掩码生成的异构特征金字塔FH。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A Overview",
+    "zh": "III-A 概述"
    },
    {
-    "h": "尺度感知温度校准",
-    "d": "依据对象尺度自适应调整语义置信度，小尺度和大尺度实例获得差异化温度缩放以平衡识别性能"
+    "en": "III-B Frequency-Aware Temperature Scaler",
+    "zh": "III-B 频率感知温度缩放器"
+   },
+   {
+    "en": "III-C Scale-Aware Temperature Scaler",
+    "zh": "III-C 尺度感知温度缩放器"
+   },
+   {
+    "en": "III-D Boundary-Aware Attention Constraint",
+    "zh": "III-D 边界感知注意力约束"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "In this study, we addressed the degradation of open-vocabulary segmentation performance on tail and unseen classes by proposing TailorSeg, a framework that establishes a strong baseline through frequency, scale, and geometry calibration. Extensive experiments across multiple benchmarks demonstrate that our method improves the recognition of long-tail, unseen, and small-scale classes while preserving zero-shot generalization.",
+   "zh": "本文针对开放词汇分割在尾部类和未见类上的性能退化问题，提出TailorSeg，该框架通过频率、尺度和几何校准建立强基线。在多个基准上的广泛实验表明，我们的方法在提升长尾、未见和小规模类别的识别能力的同时，保持了零样本泛化性能。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work will focus on improving fine-grained discrimination among semantically similar categories and developing more adaptive calibration strategies for diverse long-tailed and open-world scenarios.",
+   "zh": "未来工作将聚焦于提升语义相似类别间的细粒度区分能力，并为多样化的长尾和开放世界场景开发更自适应的校准策略。"
+  }
+ ],
+ "story": {
+  "task": "开放词汇分割",
+  "what": "TailorSeg通过频率、尺度和几何校准机制，动态调整logit与损失尺度，并引入边界感知注意力约束模块，提升长尾与未见类别的识别精度和边界清晰度",
+  "claim": "作者认为零样本泛化的核心瓶颈在于高频类别的语义置信度压制和未见类别的边界模糊，而非模型结构缺陷",
+  "prior": "前人通常采用类重平衡策略应对类别不均衡，但忽略了尺度变化和边界物理先验对小目标识别的影响",
+  "gap": "传统方法因训练数据长尾分布导致尾类置信度坍塌，且缺乏对小尺度对象的几何边界约束，造成未见类边界模糊、被背景或高频区域吸收",
+  "kind": "新方法",
+  "hook": "小目标不模糊，尾类不坍塌",
+  "how": [
+   {
+    "h": "频率感知温度缩放",
+    "d": "根据类别稀有度动态调整logit和损失函数的温度参数，降低高频类别的置信度优势，缓解尾类置信度坍塌"
+   },
+   {
+    "h": "尺度感知温度缩放",
+    "d": "依据物体尺度自适应调整语义置信度，使小尺度对象在多尺度场景中获得更公平的识别机会"
    },
    {
     "h": "边界感知注意力约束",
-    "d": "利用几何先验和视觉语言模型提取类无关的边界线索，通过注意力机制强化边界区域的特征响应"
+    "d": "利用深度图像和VLM的几何先验，为掩码生成提供类无关的边界线索，增强小目标与背景的边界判别能力"
    }
   ],
   "proof": [
    {
-    "h": "ADE685",
-    "d": "在ADE685数据集上，尾类mIoU提升12.3%，未见类mIoU提升8.7%，表明稀有类别的分割精度显著增强"
+    "h": "A-150",
+    "d": "mIoU提升2.2%，尤其在尾类上表现显著，说明频率校准有效缓解了置信度坍塌问题"
    },
    {
-    "h": "LVISv0.5",
-    "d": "在LVISv0.5上，尾类mIoU提升14.1%，未见类mIoU提升10.2%，验证了多尺度对象的识别能力提升"
+    "h": "PC-59",
+    "d": "mIoU提升3.2%，未见类“Runway”IoU提升23.2%，验证了边界感知模块对小目标的增强作用"
    },
    {
-    "h": "Open-Vocabulary",
-    "d": "在综合基准上，TailorSeg在尾类和未见类上的表现优于现有方法，证明其泛化能力更强"
+    "h": "PAS-20",
+    "d": "mIoU提升1.7%，结合深度信息后性能优于无深度设置，证明几何先验对边界清晰度的贡献"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "开放词汇分割中，尾类性能下降的根本原因在于类别稀疏性导致的置信度坍缩、尺度多样性引发的检测失衡，以及边界模糊性带来的语义混淆",
-  "type": "找准瓶颈",
-  "basis": "作者观察到尾类在训练数据中稀有，且多尺度对象与边界模糊的新型类别在VLM输出中表现出显著的置信度下降和边界模糊，从而推断出这些因素是性能退化的核心",
-  "reuse": "可应用于开放词汇检测、细粒度图像理解、跨域场景下的少样本分割任务"
+ "ctx": {
+  "intro": [
+   "Open-vocabulary segmentation (OVS) aims to assign semantic labels to image regions based on arbitrary textual queries, allowing models to generalize to previously unseen classes. This capability is essential for real-world applications such as autonomous driving and robotic manipulation, where predefined categories are insufficient to cover the diversity of real scenes.",
+   "However, as depicted in Fig. 1, existing methods suffer from severe performance degradation when confronted with rare or unseen categories, precisely the cases where zero-shot robustness is most needed. Accordingly, this performance degradation reveals that improving zero-shot generalization in OVS presents two primary challenges: ❶ Semantic confidence suppression occurs when high-frequency classes dominate logit scores due to pre-training data bias in VLMs and a long-tailed distribution in OVS training data. This imbalance causes rare classes to suffer from confidence collapse, making them prone to misclassification. ❷ Boundary ambiguity in predictions arises when handling long-tailed or unseen classes, particularly for small-scale regions.",
+   "For objects with weak semantic signals, contextual features tend to blend with background regions, resulting in ambiguous boundary discrimination. Furthermore, the class-agnostic mask proposal generator is typically fine-tuned on a limited set of base classes, resulting in insufficient generalization to unseen structures and small-scale objects. Without precise physical anchors, small unseen instances are often absorbed into nearby high-frequency masks or background, resulting in blurred boundaries.",
+   "In conventional segmentation tasks, researchers typically employ class rebalancing strategies to solve the class imbalance problem."
+  ],
+  "exp": [
+   "Notably, TailorSeg achieves improvements of 2.2%, 3.2%, and 1.7% in terms of mIoU compared to the baseline model on the A-150, PC-59, and PAS-20 datasets, respectively.",
+   "Under the large VLM configuration, TailorSeg also obtains competitive results and achieves the best performance on the A-847, PC-459, A-150, PC-59, and PAS-21 datasets.",
+   "Furthermore, the class-wise results show that FATS is particularly beneficial for unseen-class segmentation, improving the IoU of the unseen class “Runway” by 23.2%.",
+   "The best performance is achieved when the temperature is clamped to [0.60, 1.20] and gamma=0.5, as this asymmetric set enhances small-object confidence without oversuppressing large regions.",
+   "As shown in Table V, incorporating geometric information consistently improves performance compared with the no-depth setting when using Depth Anything V2."
+  ],
+  "ins": [
+   {
+    "s": "Crucially, existing models overlook a critical insight: robust segmentation of unseen or long-tail objects necessitates not only image-text alignment but also structural grounding to first infer object-level independence and calibrate semantic confidence for reliable category assignment.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "However, these methods mainly treat the bias as a recognition aid within existing OVS architectures rather than as an explicit geometric constraint.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "Notably, this design introduces boundary-aware geometric constraints directly into the attention computation, enabling the model to refine object boundaries with minimal disruption to the semantic representation space.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "Notably, TailorSeg achieves improvements of 2.2%, 3.2%, and 1.7% in terms of mIoU compared to the baseline model on the A-150, PC-59, and PAS-20 datasets, respectively.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Notably, the best performance is achieved by integrating all three modules, demonstrating the complementary effects of our three contributions.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "As illustrated in Fig. 8, we identify three representative cases involving objects on the same surface, distant objects with inaccurate depth boundaries, and low-illumination scenes.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Notably, when the batch size is set to 8, TailorSeg achieves a superior performance of 34.0% in terms of mIoU.",
+    "sec": "Additional Experimental Results"
+   },
+   {
+    "s": "Notably, integrating all three modules yields the highest mIoU of 35.8_color[rgb]0.5,0,0.5±0.17, improving upon the baseline by 2.2 in mIoU while maintaining low variance.",
+    "sec": "Additional Experimental Results"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.38521",
+ "fig": {
+  "num": 2,
+  "cap": "An overview of our proposed TailorSeg architecture. TailorSeg integrates three complementary calibration modules into a mask-based segmentation framework. FATS and SATS calibrate semantic confidence at the class and mask-query levels, respectively, while BAAC integrates visual and geometric priors into multi-scale deformable attention to refine mask proposals.",
+  "imgs": [
+   "https://arxiv.org/html/2612.38521v1/framework.png"
+  ],
+  "cap_zh": "本文提出的TailorSeg架构概述。TailorSeg将三个互补的校准模块集成到基于掩码的分割框架中。FATS和SATS分别在类别和掩码查询层面校准语义置信度，而BAAC将视觉与几何先验融入多尺度可变形注意力，以优化掩码提案。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Class-frequency statistics on the ADE20K-150 [1] dataset and the performance comparison between the baseline model (MAFT-Plus [2]) and our proposed TailorSeg.",
+  "imgs": [
+   "https://arxiv.org/html/2612.38521v1/page1.png"
+  ],
+  "cap_zh": "ADE20K-150 数据集上的类别频率统计以及基线模型（MAFT-Plus）与我们提出的 TailorSeg 之间的性能对比。"
+ }
 }

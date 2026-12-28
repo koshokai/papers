@@ -3,71 +3,150 @@
  "t": "MemAnchor: Memory-Anchored Denoising for Video World Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "视频世界模型记忆一致性",
-  "core": "MemAnchor 通过重投影历史帧并利用3D点银行的补丁级记忆填充缺失区域，构建与目标视图对齐的潜在记忆画布，将画布噪声与当前去噪层级融合，实现场景布局稳定",
-  "gain": "PSNR 提升至 3.69 dB，优于最强基线，表明记忆锚定显著改善了首次视角下的场景一致性",
+  "core": "MemAnchor将重投影的历史画面作为目标视图的部分观测，构建目标对齐的潜在记忆画布，通过补全缺失区域并注入记忆内容，约束去噪过程中的潜在分布",
+  "gain": "PSNR从13.40 dB提升至17.09 dB，优于GIM-World，说明记忆锚定显著提升重访区域的视觉一致性",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose MemAnchor, a memory-anchored denoising framework that treats reprojected history as a partial observation of the target view."
  },
- "abs_zh": "交互式视频世界模型会根据用户操作生成场景。为了保持世界的一致性，先前观察到的区域在被重新访问时应保持其外观，即使经过长时间的rollout。现有基于记忆的模型将检索到的历史作为生成器的条件，但重新访问的区域仍表现出视觉漂移。我们提出MemAnchor，一种基于记忆锚点的去噪框架，将重投影的历史视为目标视图的局部观测。在历史上下文帧的基础上，MemAnchor通过利用深度和相机位姿对源帧进行重投影，构建一个与目标对齐的潜在记忆画布，然后使用3D点库的patch级记忆填充缺失区域。在覆盖的patch上，画布被去噪以匹配当前去噪水平，并直接融合到正在去噪的潜在空间中。一个退火调度在早期去噪阶段逐步将锚定强度降低至零，利用记忆来稳定场景布局，同时在后期步骤中让去噪过程专注于细化视觉细节，而不再注入画布。我们使用自生成的记忆对MemAnchor进行微调，不改变架构也不增加上下文token。在第一人称和第三人称MIND上，MemAnchor均取得了最佳的记忆一致性，分别将PSNR提升3.69 dB和1.05 dB，优于目前已发表的最强基线。",
- "contrib": [],
+ "abs_zh": "交互式视频世界模型会根据用户操作生成场景。为了保持世界的一致性，先前观察到的区域在被重新访问时应保持其外观，即使经过长时间的rollout。现有基于记忆的模型会将检索到的历史作为生成器的条件，但重新访问的区域仍表现出视觉漂移。我们提出MemAnchor，一种基于记忆锚定的去噪框架，将重投影的历史视为目标视图的局部观测。在历史上下文帧的基础上，MemAnchor通过利用深度和相机位姿对源帧进行重投影，构建一个与目标对齐的潜在记忆画布，然后使用3D点库的patch级记忆填充缺失区域。在已覆盖的patch上，画布被去噪以匹配当前去噪水平，并直接融合到正在去噪的潜在空间中。一个退火调度在早期去噪阶段逐步将锚定强度降低至零，利用记忆稳定场景布局，同时在后期步骤中让去噪过程专注于细化视觉细节，而不再注入画布。我们使用自生成的记忆对MemAnchor进行微调，不改变模型架构也不增加上下文token。在第一人称和第三人称MIND上，MemAnchor均实现了最佳的记忆一致性，分别将PSNR提升3.69 dB和1.05 dB，优于目前已发表的最强基线。该工作在约翰霍普金斯大学实习期间完成。",
+ "contrib": [
+  {
+   "en": "We introduce memory-anchored denoising, which directly constrains the noisy latent with reprojected history.",
+   "zh": "我们提出基于记忆锚定的去噪，该方法直接利用重投影历史对噪声潜变量进行约束。"
+  },
+  {
+   "en": "We develop a dual-granularity memory canvas that combines a coherent frame-level reference with patches from a 3D point bank.",
+   "zh": "我们设计了一种双粒度记忆画布，它结合了帧级的连贯参考与来自3D点库的patch。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given the rollout history and future camera poses and actions, MemAnchor aims to generate the next video chunk while preserving consistency with previously observed regions. As illustrated in Figure 2, MemAnchor employs two complementary memory mechanisms: 1) Context frames provide historical observations through in-context conditioning (Sec. 3.2), leaving the spatial correspondences between historical and target views to be implicitly inferred by the model; 2) Memory canvas addresses this limitation by explicitly aligning historical observations with each target view (Sec. 3.3) and directly anchoring the denoising process to the aligned memory (Sec. 3.4).",
+    "zh": "给定rollout历史、未来相机姿态和动作，MemAnchor旨在生成下一个视频块，同时保持与先前观测区域的一致性。如图2所示，MemAnchor采用两种互补的记忆机制：1）上下文帧通过上下文条件化（第3.2节）提供历史观测，将历史视图与目标视图之间的空间对应关系交由模型隐式推断；2）记忆画布通过显式地将历史观测与每个目标视图对齐（第3.3节），并将去噪过程直接锚定在对齐的记忆上（第3.4节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "简介"
+   },
+   {
+    "en": "Context frames",
+    "zh": "上下文帧"
+   },
+   {
+    "en": "Memory canvas",
+    "zh": "记忆画布"
+   },
+   {
+    "en": "Memory-anchored denoising",
+    "zh": "基于记忆的去噪"
+   },
+   {
+    "en": "Annealed anchoring schedule",
+    "zh": "退火锚定调度"
+   },
+   {
+    "en": "Training and inference",
+    "zh": "训练与推理"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We introduced MemAnchor, which turns reprojected history into a direct constraint on video denoising. Its memory canvas combines a coherent frame-level reference with complementary patches to preserve previously observed scene content. Experiments show that early anchoring improves consistency over reading the same canvas as context, while later steps refine visual details.",
+   "zh": "我们提出了 MemAnchor，它将重投影的历史信息转化为对视频去噪的直接约束。其记忆画布结合了统一的帧级参考与互补的补丁，以保留先前观察到的场景内容。实验表明，早期锚定在以相同画布作为上下文时提升了一致性，而后续步骤则细化了视觉细节。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "MemAnchor assumes that a revisited region has not changed; if an object has moved, anchoring imposes outdated content. The canvas also inherits errors of monocular depth and camera poses. Anchoring only acts on covered patches, so regions never observed before still rely entirely on the generator. Future work could explore adapting anchoring to patch reliability and updating memory as scenes change.",
+   "zh": "MemAnchor 假设已访问区域未发生改变；如果物体发生了移动，锚定会引入过时内容。画布也继承了单目深度和相机姿态的误差。锚定仅作用于已覆盖的 patch，因此从未观察过的区域仍完全依赖生成器。未来工作可以探索将锚定适应 patch 的可靠性，并随着场景变化更新记忆。"
+  }
+ ],
  "story": {
   "task": "视频世界模型记忆一致性",
-  "what": "MemAnchor 通过重投影历史帧并利用3D点银行的补丁级记忆填充缺失区域，构建与目标视图对齐的潜在记忆画布，将画布噪声与当前去噪层级融合，实现场景布局稳定",
-  "claim": "作者认为视觉漂移的根本原因在于历史区域的视觉信息未被有效锚定，而非去噪过程本身不充分",
-  "prior": "现有记忆增强模型仅将历史帧作为条件输入，无法在重访区域保持外观一致性",
-  "gap": "前人方法在长时序重访中仍出现视觉漂移，因未将历史信息以目标对齐方式显式锚定到当前视图",
+  "what": "MemAnchor将重投影的历史画面作为目标视图的部分观测，构建目标对齐的潜在记忆画布，通过补全缺失区域并注入记忆内容，约束去噪过程中的潜在分布",
+  "claim": "作者认为，仅通过条件生成无法保证重访区域的视觉一致性，必须将历史观测直接锚定到去噪过程的潜在状态中",
+  "prior": "前人通过检索历史帧并作为条件输入进行生成，如GIM-World，但记忆内容仅用于生成条件，未直接参与去噪过程",
+  "gap": "历史观测虽经几何重投影对齐，但去噪时仍从噪声初始化，导致重访区域出现布局漂移，记忆内容无法有效约束生成结果",
   "kind": "新方法",
-  "hook": "记忆锚定，而非去噪，才是关键",
+  "hook": "记忆直接锚定去噪，而非仅作条件输入",
   "how": [
    {
-    "h": "重投影历史帧",
-    "d": "利用深度图和相机位姿将源帧重投影到当前视图空间，生成目标对齐的候选历史区域"
+    "h": "重投影对齐",
+    "d": "利用深度图和相机位姿将源帧重投影到目标视图，建立历史帧与目标视图的空间对应关系"
    },
    {
     "h": "构建记忆画布",
-    "d": "基于3D点银行提取补丁级记忆，填充重投影区域中的缺失部分，形成与目标视图对齐的潜在记忆画布"
+    "d": "结合帧级参考与3D点银行中的补丁级记忆，生成目标对齐的潜在记忆画布，覆盖缺失区域"
    },
    {
-    "h": "噪声注入与融合",
-    "d": "在覆盖区域对画布进行去噪处理，使其匹配当前去噪阶段的噪声水平，并直接融合进待去噪的潜在特征中"
+    "h": "去噪锚定",
+    "d": "在去噪过程中，将画布中覆盖区域的潜在值注入当前去噪状态，作为直接约束，防止布局漂移"
    },
    {
-    "h": "渐进锚定衰减",
-    "d": "采用退火调度，在早期去噪阶段保持强锚定以稳定场景结构，后期逐步减弱锚定强度，避免过度约束细节"
+    "h": "渐进退锚",
+    "d": "采用退火调度，在早期去噪阶段保持强锚定以稳定场景结构，后期逐步减弱锚定以允许细节优化"
    }
   ],
   "proof": [
    {
-    "h": "MIND-First",
-    "d": "PSNR 提升至 3.69 dB，优于最强基线，表明记忆锚定显著改善了首次视角下的场景一致性"
+    "h": "first-person MIND",
+    "d": "PSNR从13.40 dB提升至17.09 dB，优于GIM-World，说明记忆锚定显著提升重访区域的视觉一致性"
    },
    {
-    "h": "MIND-Third",
-    "d": "PSNR 提升 1.05 dB，验证了在第三人称视角下重访区域的视觉漂移被有效抑制"
+    "h": "third-person MIND",
+    "d": "PSNR达到14.63 dB，优于GIM-World的13.58 dB，验证了在第三视角下记忆一致性也得到提升"
+   },
+   {
+    "h": "MemAnchor w/o PM",
+    "d": "补丁级记忆进一步提升所有记忆一致性指标，PSNR增加0.27 dB，表明细粒度记忆增强效果显著"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "历史区域的视觉信息未被有效锚定，是导致视觉漂移的根本原因",
-  "type": "找准瓶颈",
-  "basis": "历史区域在长时序中反复出现但外观变化，说明其视觉一致性依赖于记忆锚定而非去噪过程",
-  "reuse": "视频场景重建、长时序动作预测、具身智能中的世界一致性维护"
+ "ctx": {
+  "intro": [
+   "Interactive video world models offer a promising way to simulate environments for games and embodied agents. These models generate video in response to camera motion and keyboard actions. Their usefulness as simulators depends on maintaining a consistent environment across these interactions, including when an agent returns to a region explored earlier. As earlier observations leave the model’s finite temporal context, the model increasingly relies on self-generated frames, whose accumulated errors can cause revisited regions to drift from their original appearance.",
+   "Memory-augmented world models preserve access to earlier observations beyond the temporal window by retaining history and retrieving relevant information for generation. Spatial memory methods further align retrieved history with the target view through geometric reprojection. Despite this alignment, the target latent is still initialized from noise, and memory guides denoising only through the generator’s conditioning inputs. Previously observed regions can therefore be regenerated with a different layout, even when their earlier appearance is available (Tab. 1). This gap between retrieving observed content and reproducing it motivates anchoring the noisy latent directly to aligned memory.",
+   "We treat aligned history as a partial observation of the target frame, using the observed content to constrain the noisy sampling state directly. However, depth estimation errors can misplace reprojected content in the target view, while self-generated history may retain artifacts from earlier predictions. Enforcing agreement with such memory throughout sampling risks copying these errors into the output."
+  ],
+  "exp": [
+   "Table 1: MemAnchor achieves the best memory consistency on both views of MIND.",
+   "Table 1 shows that MemAnchor achieves the best memory consistency on first-person MIND.",
+   "It improves PSNR over GIM-World, from 13.40 to 17.09 dB, and also achieves the best results on the other three memory metrics.",
+   "Our context-only model differs from CaM mainly in the retrieval of Eq. 3; in the controlled setting of Tab. 2, adding the anchored canvas to it improves PSNR by 0.9 dB even without training.",
+   "Patch-level memory provides additional gains over MemAnchor w/o PM, improving all four memory-consistency metrics, including a 0.27 dB gain in PSNR.",
+   "On third-person MIND, MemAnchor also achieves the best memory consistency, with 14.63 dB PSNR compared to 13.58 dB for GIM-World, but its action errors are higher than those of GIM-World."
+  ],
+  "ins": [
+   {
+    "s": "For each uncovered target patch g, we identify candidate history patches.",
+    "sec": "Method"
+   },
+   {
+    "s": "We retain a single latent feature rather than averaging multiple candidates to avoid interpolation across observations.",
+    "sec": "Method"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.40151",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of MemAnchor. \\tiny1⃝ FoV retrieval selects $B$ history frames that maximize view coverage of the target as context tokens (Eq. 3). \\tiny2⃝ A source frame (Eq. 4) and patches from a 3D point bank are reprojected into each target view with depth from Depth Anything 3 [19], giving a canvas $c$ with coverage mask $m$ . \\tiny3⃝ In early steps ( $\\sigma>\\sigma_{\\mathrm{hi}}$ ), the noised canvas $c_{\\sigma}$ is blended into $z_{\\sigma}$ on covered patches (Eq. 8), adding no tokens; later steps denoise freely to the chunk $\\hat{z}_{0}$ , which is appended to $\\mathcal{H}_{n}$ .",
+  "imgs": [
+   "https://arxiv.org/html/2612.40151v1/overview.png"
+  ],
+  "cap_zh": "MemAnchor 的概述。\\tiny1⃝ FoV retrieval 选择 B 个历史帧，使其对目标的视角覆盖最大化，作为上下文 token（公式3）。\\tiny2⃝ 一个源帧（公式4）以及来自3D点库的patch，利用Depth Anything 3提供的深度信息，被重新投影到每个目标视角，生成一个画布c及其覆盖掩码m。\\tiny3⃝ 在早期阶段（sigma>sigma_hi），带噪声的画布c_sigma被融合到z_sigma中，仅在覆盖区域的patch上进行融合，不增加token；在后期阶段自由去噪至chunk hatz_0，该chunk被追加到H_n中。"
+ }
 }

@@ -3,72 +3,144 @@
  "t": "Observing and Steering Affordance in VLA Hidden States for Spatial Robustness",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "空间鲁棒性控制",
-  "core": "通过线性探针观察VLA隐藏状态，解码出3D 可供性成本场，并利用激活扰动在推理时引导该成本趋近目标值",
-  "gain": "在目标物体位置偏离训练位置时，OpenVLA任务成功率从16.6%提升至29.5%",
+  "core": "通过线性探针从VLA隐藏状态解码端效应器的可供性成本，并在推理时通过激活扰动将其引导至目标值，使机器人动作更稳定",
+  "gain": "在0–20mm位移下，成功率从76.0%提升至92.0%；在20–60mm位移中，基线跌至10.0%",
   "kind": "分析研究"
  },
  "about": {
   "en": "We show that a linear probe trained on VLA hidden states reliably decodes an affordance cost derived from a 3D affordance cost field, and that this cost can be driven toward a target value at inference time through probe-derived activation perturbations."
  },
- "abs_zh": "视觉-语言-动作（VLA）策略在操作基准测试中表现出色，但一旦物体位置偏离训练分布，其成功率会急剧下降，限制了在现实世界中的部署。我们探讨VLA内部表示是否已经编码了反映任务进展的高层语义特征，以及该特征是否能在推理阶段被观察和控制，而无需重新训练策略。我们证明，一个在VLA隐藏状态上训练的线性探针能够可靠地解码源自3D 可供性成本场的可供性成本，且通过探针导出的激活扰动，可以在推理阶段将该成本驱动至目标值。层间因果分析识别出扰动既降低预测成本又改变最终动作的层，指导了OOD基准中评估的干预层。我们在两个最新的开源VLA主干网络OpenVLA和π_0.5上评估了这一观察与控制方法，基于LIBERO-Pro构建了一个模拟闭环分布外基准，在该基准中目标物体相对于其训练位置的偏移半径逐渐增大。在不修改任何策略权重的情况下，通过引导干预使分布外任务成功率从OpenVLA的16.6%提升至29.5%，从π_0.5的34.5%提升至41.1%，在两个主干网络上平均绝对提升接近10个百分点。",
+ "abs_zh": "视觉-语言-动作（VLA）策略在操作基准测试中表现出色，但一旦物体位置偏离训练分布，其成功率会急剧下降，限制了在现实世界中的部署。我们提出一个问题：VLA的内部表示是否已经编码了反映任务进展的高层语义特征，以及该特征是否可以在推理阶段被观察和控制，而无需重新训练策略。我们证明，一个在VLA隐藏状态上训练的线性探针能够可靠地解码来自3D 可供性成本场的可供性成本，且该成本可通过探针导出的激活扰动在推理阶段被驱动至目标值。层间因果分析揭示了扰动既降低预测成本又改变最终动作的层位，指导了OOD基准中评估的干预层。我们在两个最新的开源VLA主干网络OpenVLA和pi_0.5上评估了这一观察与控制方法，基于LIBERO-Pro构建了一个模拟闭环分布外基准，其中目标物体相对于其训练位置的偏移半径逐渐增大。在不修改任何策略权重的情况下，通过引导操作使分布外任务成功率从OpenVLA的16.6%提升至29.5%，从pi_0.5的34.5%提升至41.1%，在两个主干网络上平均绝对提升接近10个百分点。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "空间鲁棒性控制",
-  "what": "通过线性探针观察VLA隐藏状态，解码出3D 可供性成本场，并利用激活扰动在推理时引导该成本趋近目标值",
-  "claim": "作者认为VLA内部表示中已蕴含反映任务进展的高层语义特征，可被直接观测并干预",
-  "prior": "前人依赖重训练或数据增强提升泛化能力，通过调整输入位置或使用鲁棒损失函数来应对OOD场景",
-  "gap": "前人方法需重训练或依赖特定数据分布，无法在推理时动态调整任务状态，而本文发现隐藏状态中的可供性成本可被直接操控",
-  "kind": "分析研究",
-  "hook": "隐藏状态可被观测并操控",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "训练探针",
-    "d": "在VLA隐藏状态上训练线性探针，使其能解码出与3D 可供性成本场相关的语义特征"
+    "en": "In this section, we detail our observe-and-steer framework for VLA models. Our approach operates in two phases: an observation phase, in which we construct a 3D affordance cost field and train linear probes to decode its cost at the end-effector position directly from the VLA’s hidden states; and a control phase, in which we leverage these probes to causally steer the internal representations toward lower-cost states during deployment, correcting the robot’s trajectory on the fly.",
+    "zh": "在本节中，我们详细阐述了面向视觉-语言智能体（VLA）模型的观察与引导框架。我们的方法分为两个阶段：观察阶段，其中我们构建一个3D 可供性成本场，并训练线性探针，直接从VLA的隐藏状态中解码末端执行器位置处的成本；控制阶段，我们利用这些探针在部署过程中引导内部表示朝向低成本状态演化，实时校正机器人的运动轨迹。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminary",
+    "zh": "初步"
    },
    {
-    "h": "推理扰动",
-    "d": "在推理阶段，通过探针预测的激活值施加扰动，将可供性成本驱动至预设目标值"
+    "en": "Observability: Linear Affordance Probes",
+    "zh": "可观测性：线性禀赋探针"
+   },
+   {
+    "en": "Affordance Cost Field Construction",
+    "zh": "可供性成本场构建"
+   },
+   {
+    "en": "Probe Training",
+    "zh": "探针训练"
+   },
+   {
+    "en": "Control: Probe-Direction Steering",
+    "zh": "控制：探针方向引导"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "We propose an observe-and-steer framework that connects the interpretability of VLA hidden states with inference-time control. Our probing experiments show that end-effector affordance cost is linearly decodable across two distinct VLA backbones. Building on this finding, probe-direction steering uses the decoded signal to guide hidden-state interventions, improving closed-loop task success under object displacement without updating policy weights.",
+   "zh": "我们提出一种观察-引导框架，将视觉-语言智能体（VLA）隐藏状态的可解释性与推理时的控制相连接。我们的探针实验表明，末端执行器的可及性成本在两个不同的VLA主干网络中均可线性解码。基于这一发现，探针方向引导利用解码信号来指导隐藏状态干预，从而在不更新策略权重的情况下，提升物体位移下的闭环任务成功率。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Our evaluation focuses on simulated object-position shifts, and large displacements remain challenging.",
+   "zh": "我们的评估聚焦于模拟的物体位置偏移，且较大的位移仍然具有挑战性。"
+  },
+  {
+   "en": "Extending steering beyond the grasping stage, evaluating broader distribution shifts, and validating the framework on physical robots are important directions for future work.",
+   "zh": "将控制策略扩展到抓取阶段之外，评估更广泛的分布偏移，并在物理机器人上验证该框架，是未来工作的重要方向。"
+  }
+ ],
+ "story": {
+  "task": "空间鲁棒性控制",
+  "what": "通过线性探针从VLA隐藏状态解码端效应器的可供性成本，并在推理时通过激活扰动将其引导至目标值，使机器人动作更稳定",
+  "claim": "作者认为VLA模型内部隐藏状态已隐含对目标物体可操作性的高阶语义表征，这种表征可被观察并用于实时干预",
+  "prior": "前人依赖视觉位置匹配或空间捷径进行任务执行，当物体位置偏移时，模型行为出现剧烈波动",
+  "gap": "前人未探索隐藏状态中是否包含可操作性的语义信息，且缺乏在部署时动态调整策略的方法，导致OOD场景下鲁棒性差",
+  "kind": "分析研究",
+  "hook": "隐藏状态可被用来实时控制动作",
+  "how": [
+   {
+    "h": "构建成本场",
+    "d": "基于3D可操作性成本场，定义工作空间中每个位置的可操作性得分，作为隐藏状态解码的目标"
+   },
+   {
+    "h": "训练线性探针",
+    "d": "在VLA隐藏状态上训练线性探针，使其能预测端效应器当前位置的可供性成本，拟合精度高，表明隐藏状态隐含了可操作性信息"
+   },
+   {
+    "h": "执行扰动控制",
+    "d": "在推理阶段，根据探针输出的可供性成本，对隐藏状态施加扰动，将其推向目标成本值，从而引导动作变化"
    },
    {
     "h": "层间因果分析",
-    "d": "逐层分析扰动对预测成本和最终动作的影响，识别出关键干预层，这些层在OOD场景下对动作变化起主导作用"
+    "d": "通过逐层分析扰动对预测成本和动作输出的影响，识别出关键干预层，这些层对动作稳定性起决定性作用"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-Pro",
-    "d": "在目标物体位置偏离训练位置时，OpenVLA任务成功率从16.6%提升至29.5%，$π_{0.5}$从34.5%提升至41.1%，平均提升近10个百分点"
+    "d": "在0–20mm位移下，成功率从76.0%提升至92.0%；在20–60mm位移中，基线跌至10.0%，而控制策略保持在33.0%以上，说明扰动有效缓解了偏移影响"
    },
    {
-    "h": "OoD基准",
-    "d": "干预后动作更接近目标，且在不同位移半径下任务成功率稳定提升，表明控制有效且具有泛化性"
+    "h": "OpenVLA",
+    "d": "在OpenVLA上，成功率达到16.6%→29.5%，平均提升近10个百分点，证明无需重训练即可显著提升OOD性能"
+   },
+   {
+    "h": "π₀.₅",
+    "d": "在π₀.₅上，成功率从34.5%提升至41.1%，表明该方法在不同VLA架构下均具鲁棒性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "VLA模型的隐藏状态中隐含了可被观测和干预的可操作性成本信号，该信号直接反映任务进展的语义状态",
-  "type": "换个视角",
-  "basis": "作者通过线性探针发现隐藏状态能可靠解码3D可操作性成本场，并能通过激活扰动引导其变化，表明内部表示中存在可控制的高层语义特征",
-  "reuse": "可应用于机器人抓取、物体移动、装配等需要动态调整操作策略的场景",
-  "quote": {
-   "en": "We show that a linear probe trained on VLA hidden states reliably decodes an affordance cost derived from a 3D affordance cost field, and that this cost can be driven toward a target value at inference time through probe-derived activation perturbations.",
-   "zh": "我们证明了一个在VLA隐藏状态上训练的线性探针能够可靠地解码从3D 可供性成本场导出的具身成本，并且通过探针导出的激活扰动，可以在推理时将该成本驱动至目标值。",
-   "sec": "Abstract"
-  }
+ "ctx": {
+  "intro": [
+   "Vision-Language-Action (VLA) models map visual inputs and natural language instructions directly to low-level robotic controls (Brohan et al., 2023; Kim et al., 2024; Black et al., 2024; Physical Intelligence et al., 2025). Despite strong in-distribution performance, these policies exhibit fragile robustness once deployed out-of-distribution (OOD) (Ross et al., 2011; de Haan et al., 2019)—most notably when the target object is spatially displaced from its training layout. We hypothesize that this bottleneck stems from the VLA’s inability to form a robust internal representation of the target object’s affordance—the actionable properties dictating where and how it can be interacted with—so that, instead of an invariant grounding of functional object regions, the policy relies on spurious spatial shortcuts that collapse under displacement, yielding erratic, goal-divergent actions (Xu et al., 2026; Pang et al., 2025; Li, 2025).",
+   "We diagnose and rectify this vulnerability by treating the VLA’s intermediate hidden states as the causal mediator between perception and action, and ask two coupled questions: can this affordance be linearly decoded from hidden states, and, if so, can it also be controlled—perturbed at inference time to steer the policy’s physical actions? For decoding, we construct a continuous 3D affordance cost field over the workspace (Huang et al., 2023) and train a linear probe on the VLA’s hidden states to predict the affordance cost at the robot’s current end-effector position; the probe fits this field with exceptional fidelity, showing that VLA hidden states implicitly track the end-effector–target affordance relationship."
+  ],
+  "exp": [
+   "At 0 – 20 mm, success improves from 76.0% to 92.0%; at intermediate offsets ( 20 – 60 mm), baseline falls from 39.5% to 10.0% while steering retains 64.5% to 33.0%.",
+   "Gains peak in the middle bins ( +10 points at 160 – 180 mm, +9 at 180 – 200 mm); at 260 – 280 mm, both conditions approach 10 %."
+  ],
+  "ins": [
+   {
+    "s": "We show that a linear probe trained on VLA hidden states reliably decodes an affordance cost derived from a 3D affordance cost field, and that this cost can be driven toward a target value at inference time through probe-derived activation perturbations.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "Despite strong in-distribution performance, these policies exhibit fragile robustness once deployed out-of-distribution (OOD) (Ross et al., 2011; de Haan et al., 2019)—most notably when the target object is spatially displaced from its training layout.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We hypothesize that, by jointly processing the task instruction u and the current visual observation I_t, the VLA understands both the task goal and the scene, and that its intermediate hidden states h_t,ell perceive the affordance of the robot’s current end-effector—i.e., how favorable its spatial position is for interacting with the target object and completing the task.",
+    "sec": "Method"
+   },
+   {
+    "s": "The results confirm our hypothesis that affordance is linearly decodable from hidden states on both backbones, with comparable best-layer accuracy ( R2=0.893 at OpenVLA L4; R2=0.916 at pi_0.5 L0), though where it is most decodable differs—OpenVLA shows a broad shallow plateau, while pi_0.5 peaks at the first layer and decays with depth.",
+    "sec": "Method"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.35018",
+ "fig": {
+  "num": 1,
+  "cap": "Observe-and-steer overview. Probing (left): a linear probe decodes the end-effector’s affordance cost from the VLA’s hidden states, supervised by a 3D affordance cost field built from the scene. Steering (right): under object displacement, the probe’s negative weight direction is added back into the hidden state at a selected layer to redirect the end-effector toward the target. The base policy remains frozen throughout.",
+  "imgs": [
+   "https://arxiv.org/html/2612.35018v1/pipeline_vector.png"
+  ],
+  "cap_zh": "观察与引导概览。探针（左）：一个线性探针从VLA的隐藏状态中解码末端执行器的具身成本，由从场景构建的3D具身成本场进行监督。引导（右）：在物体位移情况下，将探针的负权重方向加回到选定层的隐藏状态中，以将末端执行器引导至目标。基础策略在整个过程中保持冻结。"
+ }
 }

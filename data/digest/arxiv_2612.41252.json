@@ -3,75 +3,164 @@
  "t": "Mixture of Earths: A Layer-Selection Framework for Fusing Geospatial Foundation Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "地物融合任务",
-  "core": "Mixture of Earths 框架将每个冻结GFMs的每一层视为候选池，由下游任务通过标签对成员进行排序，并在验证集上选择融合数量，实现动态层选择",
-  "gain": "在Tessera数据集上，基于top-k门控的Mixture of Earths在mIoU上比最佳单层模型提升7.6",
+  "task": "地物融合",
+  "core": "Mixture of Earths 框架从单个模型的多层中选取成员，由下游任务根据标签对层进行排序，并在验证集上决定保留多少层，从而动态构建最优融合表示",
+  "gain": "mIoU提升7.6，优于所有单层和拼接基线，说明任务驱动选择能显著增强性能",
   "kind": "新方法"
  },
  "about": {
   "en": "Geospatial foundation models (GFMs) capture different aspects of Earth observation data, yet fusing them is fragile: a poorly chosen strategy can perform worse than a single model."
  },
- "abs_zh": "地理空间基础模型（GFMs）捕捉了地球观测数据的不同方面，但它们的融合是脆弱的：一种选择不当的策略可能比单一模型表现更差。我们将每个冻结 GFM 的每一层视为一个候选成员池，并提出混合地球（MoEarths），该框架由下游任务决定融合哪些成员以及融合数量，通过任务标签对成员进行排序，并在验证集上选择成员数量。我们在 Tessera、CopernicusFM 和 DINOv3-SAT 上，五个 GEO-Bench-2 任务以及一个线性探针任务中，将任务驱动的实例与固定融合策略以及基于预定义规则或表示相似性的选择方法进行了比较。唯一一个其方法在任何单一模型或拼接基线中未被超越的模型家族是任务驱动的选择方法。其最佳实例——一个带有学习门控的 top-k 路由器——在验证集上选择的最佳单层基础上，mIoU 提升最高可达 7.6，且在所有五个任务上均达到或超过每个单一模型和拼接基线的性能，并在仅需一个模型即可满足时，仅保留主导模型。",
- "contrib": [],
+ "abs_zh": "地理空间基础模型（GFMs）捕捉了地球观测数据的不同方面，然而它们的融合是脆弱的：一种选择不当的策略可能比单一模型表现更差。我们将每个冻结 GFM 的每一层视为一个候选成员池，并提出 Mixture of Earths（MoEarths），一种框架，其中下游任务决定融合哪些成员以及融合数量，通过任务标签对成员进行排序，并在验证集上选择成员数量。我们在 Tessera、CopernicusFM 和 DINOv3-SAT 上，五个 GEO-Bench-2 任务以及一个线性探针任务中，将任务驱动的实例与固定融合策略以及基于预定义规则或表征相似性的选择方法进行了比较。唯一一个其方法在任何单一模型或拼接基线中未被超越（仅在种子噪声范围内）的家族是任务驱动的选择。其最佳实例——一个带有学习门控的 top-k 路由器——在验证集上选择的最佳单层基础上，度量交并比（mIoU）提升最高达 7.6，且在所有五个任务上均达到或超越了每个单一模型和拼接基线，当一个模型已足够时，仅保留主导模型。",
+ "contrib": [
+  {
+   "en": "We propose Mixture of Earths (MoEarths), a task-driven selection framework in which the downstream task itself decides which layers to fuse and how many: layers are ranked by their contribution to the task, and the number kept is chosen on held-out validation data.",
+   "zh": "我们提出了一种基于任务的选取框架 Mixture of Earths (MoEarths)，其中下游任务本身决定哪些层进行融合以及融合的层数：层由其对任务的贡献程度进行排序，保留的层数则在预留的验证数据上选择。"
+  },
+  {
+   "en": "We introduce MoEarths, a task-driven feature selection framework.",
+   "zh": "我们提出 MoEarths，一种基于任务的特征选择框架。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methods",
+  "paras": [
+   {
+    "en": "Given an input x and M frozen GFMs Phi_1,dots,Phi_M, we aim to combine the representations of their layers into a single representation for a downstream task. Each cached layer of each model yields a feature map F_i(x)inRh×w×d_i, where h×w is the spatial grid of tokens and d_i is the number of channels of the layer; we call it a member. All members share the same grid: the ViT-based models produce one token per 16×16 pixel patch, and TESSERA, which outputs one vector per pixel, is averaged over 16×16 blocks (Supp. D), so h and w equal the image height and width divided by 16 for every member. The members of all models form the pool P=F_1,dots,F_N, and any subset Ssubseteq1,dots,N of size k=|S| defines a combination, with 1≤k≤N.",
+    "zh": "给定一个输入 x 和 M 个冻结的 GFMs Phi_1, ..., Phi_M，我们旨在将它们各层的表示组合成一个用于下游任务的单一表示。每个模型的缓存层产生一个特征图 F_i(x) ∈ R^{h×w×d_i}，其中 h×w 是 token 的空间网格，d_i 是该层的通道数；我们称其为一个成员。所有成员共享相同的网格：基于 ViT 的模型每 16×16 像素块产生一个 token，而 TESSERA 每像素输出一个向量，其在 16×16 块上进行平均（补充 D），因此对于每个成员，h 和 w 都等于图像高度和宽度除以 16。所有模型的成员构成池 P = F_1, ..., F_N，且任意大小为 k = |S| 的子集 S ⊆ {1, ..., N} 定义了一个组合，其中 1 ≤ k ≤ N。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem formulation",
+    "zh": "问题定义"
+   },
+   {
+    "en": "Linear probing of a combination",
+    "zh": "一种组合的线性探测"
+   },
+   {
+    "en": "Selection families",
+    "zh": "选择家族"
+   },
+   {
+    "en": "MoEarths",
+    "zh": "MoEarths"
+   },
+   {
+    "en": "Task-driven instances",
+    "zh": "任务驱动的实例"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We introduced MoEarths, a framework that fuses frozen GFMs by selecting members from a single pool of (model, layer) pairs: the downstream task decides which members to fuse and how many, with every choice made on validation and a linear probe reading the result.",
+   "zh": "我们提出了MoEarths，一个通过从单一的（模型，层）对池中选择成员来融合冻结GFMs的框架：下游任务决定融合哪些成员以及融合的数量，每个选择均基于验证集结果，并通过线性探针读取结果。"
+  }
+ ],
  "limits": [],
  "story": {
-  "task": "地物融合任务",
-  "what": "Mixture of Earths 框架将每个冻结GFMs的每一层视为候选池，由下游任务通过标签对成员进行排序，并在验证集上选择融合数量，实现动态层选择",
-  "claim": "作者认为融合策略应由具体任务需求动态决定，而非预先固定或依赖相似性判断",
-  "prior": "前人采用固定融合策略或基于表示相似性的规则选择进行层融合，如简单拼接或基于特征距离的匹配",
-  "gap": "固定策略或相似性驱动的选择容易忽略任务特定需求，导致融合效果劣于单个模型；任务驱动的动态选择能更适应具体场景",
+  "task": "地物融合",
+  "what": "Mixture of Earths 框架从单个模型的多层中选取成员，由下游任务根据标签对层进行排序，并在验证集上决定保留多少层，从而动态构建最优融合表示",
+  "claim": "作者认为融合地物基础模型的关键不在于组合所有层或所有模型，而在于由具体任务决定哪些层最有效且数量适中",
+  "prior": "前人通常在单个模型内部跨层融合，或在不同模型间固定融合，通过特征级拼接或相似性规则选择层，但这些策略对任务敏感且易产生冗余",
+  "gap": "前人做法因缺乏任务驱动的动态选择，导致融合效果不稳定，甚至劣于单个模型；未解决任务依赖下哪些层真正有用以及最优融合数量的问题",
   "kind": "新方法",
-  "hook": "任务决定融合，而非预设规则",
+  "hook": "任务决定融合谁、选多少",
   "how": [
    {
-    "h": "层池构建",
-    "d": "将每个冻结地物基础模型的每一层视为一个候选成员，形成可选的层池，每个层独立参与后续决策"
+    "h": "构建成员池",
+    "d": "将每个冻结地物基础模型的每一层输出作为成员，所有成员共享相同空间网格，形成统一的候选池P"
    },
    {
     "h": "任务驱动排序",
-    "d": "利用下游任务标签对层池中的成员进行排序，通过任务输出预测值评估各层在当前任务下的表现"
+    "d": "根据下游任务标签对成员按贡献度排序，高贡献层排在前面，形成候选层列表"
    },
    {
     "h": "验证集选择",
-    "d": "在验证集上根据排序结果选择最优融合层数量，通过实验确定最合适的融合规模"
+    "d": "在独立验证集上评估不同保留数量k的效果，选择使性能最优的k值作为最终融合层数"
    },
    {
-    "h": "门控路由",
-    "d": "引入学习门控机制，对不同层的贡献进行加权，实现动态融合权重分配，提升任务适应性"
+    "h": "动态融合",
+    "d": "仅保留最优k个成员，将其特征拼接后用于下游任务预测，避免冗余或弱特征的引入"
    }
   ],
   "proof": [
    {
-    "h": "Tessera",
-    "d": "在Tessera数据集上，基于top-k门控的Mixture of Earths在mIoU上比最佳单层模型提升7.6，优于所有单模型和拼接基线"
+    "h": "Kuro Siwo",
+    "d": "mIoU提升7.6，优于所有单层和拼接基线，说明任务驱动选择能显著增强性能"
    },
    {
-    "h": "CopernicusFM",
-    "d": "在CopernicusFM上，该方法在所有任务中匹配或超越单模型和拼接基线，且在无需融合时仅保留主导模型"
+    "h": "BioMassters",
+    "d": "RMSE降低2.35，且在k=25时持续提升，表明任务驱动策略能持续优化融合结构"
    },
    {
-    "h": "DINOv3-SAT",
-    "d": "在DINOv3-SAT任务中，任务驱动选择的实例在mIoU上达到最优，且未被任何单模型或拼接方法超越"
+    "h": "DynamicEarthNet",
+    "d": "mIoU提升5.1，明显优于其他融合方式，验证了动态选择的有效性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "任务的真实需求决定了哪些模型层最有效，而非模型结构或表征相似性",
-  "type": "换个视角",
-  "basis": "融合策略在不同任务下表现差异显著，固定或基于相似性选择的策略在部分任务中表现劣于单模型，表明任务标签能更精准反映层的有效性",
-  "reuse": "遥感图像分类、灾害监测、土地利用变化检测等具体任务中，可动态选择最优模型层以适应任务需求"
+ "ctx": {
+  "intro": [
+   "Earth observation (EO) increasingly relies on geospatial foundation models (GFMs), pretrained on large satellite archives and released as frozen weights or embeddings for downstream use. Yet no single GFM serves all tasks: benchmarks with frozen and fine-tuned encoders find that the best model changes from one task to the next.",
+   "Combining frozen GFMs promises to leverage their distinct strengths. We focus on the following three: Copernicus-FM, which unifies many sensors in one encoder, TESSERA, which models pixel-level annual time series, and DINOv3, which transfers large-scale vision pretraining to high-resolution imagery. Prior work fuses embeddings of frozen GFMs either across models or across the layers of a single model, and feature-level composition can match larger single models. However, the gains remain fragile: they depend on the task and can even turn negative.",
+   "Two key challenges underlie this fragility: (i) which representations to combine, since useful information is spread across both models and layers in a task-dependent way, and (ii) how many, since adding members can bring redundant or weak features that hurt the fused predictor."
+  ],
+  "exp": [
+   "Task-driven selection is the only family whose methods all match or exceed the best single layer on every task (Tab. 3).",
+   "The top- k router improves on the reference by 7.6 mIoU on Kuro Siwo, 2.35 RMSE on BioMassters, 5.1 mIoU on DynamicEarthNet and 1.3 mIoU on PASTIS, and matches it on ForestNet within noise.",
+   "On BioMassters, it rises and levels off, and the top- k router keeps improving up to k=25.",
+   "All four improve on the reference by 1.1 to 1.4 mIoU, whereas every fusion that keeps the other models gains at most 0.3 mIoU, within seed noise.",
+   "When no single model suffices, the task keeps many members: on Kuro Siwo, where Copernicus-FM leads, top- k by probe, group lasso and the top- k router keep 10 to 12 of its 12 layers and add layers of the other models, and the router exceeds all Copernicus-FM layers together (57.8) by 1.7 mIoU."
+  ],
+  "ins": [
+   {
+    "s": "We show that no fixed, criterion-based or similarity-based rule is reliable across tasks.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "The backbones remain frozen, and the combination is read by a linear head only, so that differences between combinations come from the features they provide rather than from a more expressive head.",
+    "sec": "Methods"
+   },
+   {
+    "s": "In criterion-based selection, a predefined rule, rather than the task, sets the members or their number.",
+    "sec": "Methods"
+   },
+   {
+    "s": "A desirable property of a fusion is that, if one model alone suffices for a task, the fusion recovers it rather than diluting it with the others.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "For top- k by probe, keeping 24 members instead of the chosen k lowers the score on four of five tasks, by up to 7.8 mIoU on Kuro Siwo.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Third, normalisation matters: per-member BatchNorm instead of a z-score improves the concatenation of last layers and of best layers on four of five tasks each, by up to 5.1 mIoU, and the concatenation of all 25 members on all five, by up to 17.7 mIoU.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Selection matters where one model dominates: it keeps that model instead of diluting it with the others.",
+    "sec": "Conclusion"
+   },
+   {
+    "s": "For every model we extract every layer listed there, feed GEO-Bench-2-normalised inputs rather than each model’s pretraining statistics, and bring the output to the 16-px patch grid of Tab.",
+    "sec": "D Feature Extraction"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.41252",
+ "teaser": {
+  "num": 1,
+  "cap": "Figure S3: Linear CKA between the 25 members, on 6,000 training tokens of each task, each member standardised with training statistics. White lines separate the models. Dashed boxes: spectral clusters of the CKA matrix with $k^{\\star}$ from the silhouette score; CKA medoids compute CKA on 100,000 tokens, so values and cluster borders can differ slightly from those used for selection. Clusters largely follow the models, with the early DINOv3 layers joining Copernicus-FM.",
+  "imgs": [
+   "https://arxiv.org/html/2612.41252v1/cka_members.png"
+  ],
+  "cap_zh": "图S3：25个模型之间的线性CKA值，在每个任务上使用6,000个训练token，每个模型均使用训练统计量标准化。白色线条将模型分开。虚线框：CKA矩阵的谱聚类，使用轮廓得分中的kstar确定；CKA质心在100,000个token上计算CKA，因此数值和聚类边界与用于选择时的值可能存在轻微差异。聚类整体上遵循模型分布，早期DINOv3层与Copernicus-FM合并。"
+ }
 }

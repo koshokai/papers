@@ -3,63 +3,160 @@
  "t": "Contextualized Hypotheses for Real-Time Online Video Anomaly Detection",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "在线视频异常检测",
-  "core": "CHAD通过构建每视频独有的上下文假设库，将帧与场景相关的正常和异常假设进行匹配，实现在线实时的异常检测",
-  "gain": "在UCF-Crime数据集上达到SOTA性能，平均端到端延迟为13.4ms，证明其在实时性与准确率之间取得良好平衡",
+  "core": "CHAD通过动态构建每视频的上下文假设库，将帧与场景相关的正常和异常假设进行匹配，实现在线实时的异常检测",
+  "gain": "在XD-Violence上达到92.45% AUC和80.04% AP，比最佳在线方法高13个百分点",
   "kind": "新方法"
  },
  "about": {
-  "en": "We propose CHAD (Contextualized Hypotheses for Anomaly Detection), a training-free VAD framework supporting online inference, real-time throughput, and scene-adaptive anomaly detection."
+  "en": "We propose Chad (Contextualized Hypotheses for Anomaly Detection), a training-free VAD framework supporting online inference, real-time throughput, and scene-adaptive anomaly detection."
  },
- "abs_zh": "视频异常检测（VAD）在流式场景中必须在在线运行且帧率条件下识别稀有、开放性且依赖场景的事件。基于训练的VAD方法假设分布固定且异常类别已预定义，限制了对未见事件的泛化能力。相比之下，基于多模态大语言模型（MLLMs）的无训练方法更具灵活性，但通常依赖全局时间上下文或缺乏实时处理能力。我们提出CHAD（用于异常检测的上下文化假设），一种支持在线推理、实时处理能力和场景自适应异常检测的无训练VAD框架。CHAD通过将视频帧与每视频的上下文化假设库进行匹配来检测异常：这些假设是短文本推测，描述了合理场景延续的正常情况，以及基于这些情况的异常偏离。CHAD将假设生成与异常评分分离为两个异步分支，并共享一个假设库。一个较慢的假设生成器周期性地向冻结的MLLM发送提示，基于最新帧更新假设库，以包含场景相关的正常和异常假设。与此同时，一个快速的证据匹配分支使用冻结的视频编码器对输入帧进行编码，并将其与假设库匹配，生成帧级异常分数。该设计避免了决策分支中使用未来帧、时间平滑以及自回归计算。在UCF-Crime和XD-Violence数据集上的实验表明，CHAD在所有在线无训练方法中达到了最先进性能，同时保持实时推理，单个RTX 3090上每帧的平均端到端运行时间为13.4毫秒。CHAD在依赖未来上下文或批量处理的离线无训练方法中也保持了竞争力。",
- "contrib": [],
+ "abs_zh": "视频异常检测（VAD）在流式场景中必须在在线运行且帧率条件下识别稀有、开放性且依赖场景的事件。基于训练的VAD方法假设分布固定且异常类别已预定义，限制了对未见事件的泛化能力。相比之下，基于多模态大语言模型（MLLMs）的无训练方法更具灵活性，但通常依赖全局时间上下文或缺乏实时处理能力。我们提出Chad（用于异常检测的上下文化假设），一种支持在线推理、实时处理能力和场景自适应异常检测的无训练VAD框架。Chad通过将帧与每视频的上下文化假设库进行匹配来检测异常：这些假设是短文本推测，描述了合理场景延续的正常情况，以及基于这些情况的异常偏离。Chad将假设生成与异常评分分离为两个异步分支，共享一个假设库。一个较慢的假设生成器周期性地向冻结的MLLM发送提示，基于最新帧更新假设库，以包含与场景相关的正常和异常假设。与此同时，一个快速的证据匹配分支使用冻结的视频编码器对输入帧进行编码，并将其与假设库进行匹配，生成帧级异常分数。该设计避免了决策分支中使用未来帧、时间平滑以及自回归计算。在UCF-Crime和XD-Violence数据集上的实验表明，Chad在所有在线无训练方法中达到了最先进性能，同时保持实时推理，单个RTX 3090上每帧的平均端到端运行时间为13.4毫秒。此外，Chad在依赖未来上下文或批量处理的离线无训练方法中仍保持竞争力。",
+ "contrib": [
+  {
+   "en": "We propose Chad, an asynchronous dual-stream framework that decouples generative hypothesis formation from anomaly scoring through a shared Hypothesis Bank.",
+   "zh": "我们提出Chad，一种异步双流框架，通过共享的假设库将生成性假设形成与异常评分解耦。"
+  },
+  {
+   "en": "We introduce a contextualization mechanism that grounds anomaly types relevant to the observed scene in hypothesized normal continuations and uses k -means compression to maintain a fixed anomalous-to-normal ratio.",
+   "zh": "我们提出一种上下文化机制，将与观测场景相关的异常类型与假设的正常延续相关联，并使用k-means压缩来保持固定的异常到正常比例。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "As shown in Fig. 2, Chad adopts a dual-stream design that decouples hypothesis formation from per-frame scoring. Anomalies are detected by matching incoming video frames against a per-video set of textual hypotheses that grows dynamically to track the observed scene. The Hypothesis Bank (Sec. 4.1) stores these hypotheses as labelled embeddings, with normal entries describing plausible ordinary continuations of the scene and anomalous entries describing contextualized deviations from those continuations. The Hypothesis Generator (Sec. 4.2) populates the bank asynchronously, using a frozen MLLM to produce new hypotheses conditioned on the most recent available frame.",
+    "zh": "如图2所示，Chad采用双流设计，将假设生成与每帧评分解耦。通过将输入的视频帧与一个随观察场景动态增长的视频级文本假设集合进行匹配来检测异常。假设库（第4.1节）将这些假设存储为带标签的嵌入，其中正常条目描述了场景的合理连续发展，异常条目则描述了对这些连续发展的上下文化偏离。假设生成器（第4.2节）异步填充该库，使用冻结的MLLM基于最新可用帧生成新的假设。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Hypothesis Bank",
+    "zh": "假设库"
+   },
+   {
+    "en": "Hypothesis Generator",
+    "zh": "假设生成器"
+   },
+   {
+    "en": "Evidence Matching",
+    "zh": "证据匹配"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "In this work, we propose Chad, a training-free framework for online video anomaly detection that jointly satisfies causal inference, real-time throughput, and scene-adaptive anomaly detection. The Hypothesis Generator asynchronously queries a frozen MLLM to produce scene-specific normal hypotheses and contextualized anomalous hypotheses.",
+   "zh": "本文提出Chad，一种无需训练的在线视频异常检测框架，该框架联合满足因果推断、实时吞吐量和场景自适应异常检测。假设生成器异步查询一个冻结的MLLM，生成针对场景的特定正常假设和上下文化的异常假设。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Limitations. Although Chad advances training-free online video anomaly detection, several limitations remain. First, we evaluate Chad extensively on the benchmarks adopted in the literature, but we have not deployed it in a real surveillance system.",
+   "zh": "局限性。尽管Chad推进了训练免费的在线视频异常检测，但仍存在若干局限。首先，我们在文献中采用的基准数据集上对Chad进行了广泛评估，但尚未将其部署到实际的监控系统中。"
+  },
+  {
+   "en": "Broader Impact. The primary motivation of this work is to improve open-world perception for streaming video anomaly detection.",
+   "zh": "影响扩展。本文工作的主要动机是提升流视频异常检测的开放世界感知能力。"
+  },
+  {
+   "en": "At the same time, video anomaly detection is a high-impact technology with the potential to be misused.",
+   "zh": "与此同时，视频异常检测是一种高影响力的技术，具有被误用的潜在风险。"
+  }
+ ],
  "story": {
   "task": "在线视频异常检测",
-  "what": "CHAD通过构建每视频独有的上下文假设库，将帧与场景相关的正常和异常假设进行匹配，实现在线实时的异常检测",
-  "claim": "作者认为视频异常的本质是场景依赖的动态演化过程，而非预定义的静态类别",
-  "prior": "前人方法依赖固定分布假设或预设异常类别，如基于CNN的静态分类器或需要未来帧的MLLM推理",
-  "gap": "传统训练基方法难以泛化到未见事件，训练-free方法要么依赖全局时间上下文，要么无法满足实时性要求",
+  "what": "CHAD通过动态构建每视频的上下文假设库，将帧与场景相关的正常和异常假设进行匹配，实现在线实时的异常检测",
+  "claim": "作者认为，异常检测的关键不在于预设类别，而在于对当前场景下合理场景延续的动态建模",
+  "prior": "Flashback通过预计算的图文记忆库进行检索，但需包含未来帧且无法在线运行；训练基于方法依赖固定分布，难以适应新场景",
+  "gap": "前人方法要么依赖未来帧导致无法在线运行，要么因固定记忆库无法适应新场景，CHAD通过动态假设生成解决了实时性与场景适应性的矛盾",
   "kind": "新方法",
-  "hook": "异常来自场景演化，非预设类别",
+  "hook": "动态假设，实时无未来依赖",
   "how": [
    {
     "h": "生成假设",
-    "d": "周期性地用冻结的MLLM对最新帧进行提示，生成描述正常场景延续和异常偏离的短文本假设，存入共享的假设库"
+    "d": "周期性使用冻结的MLLM对最新帧进行推理，生成描述场景正常延续和异常偏离的文本假设，存入共享的假设库"
    },
    {
     "h": "匹配证据",
-    "d": "用冻结的视频编码器对新帧编码后，与假设库中的每个假设进行匹配，输出帧级异常分数，不依赖未来帧或自回归计算"
+    "d": "将新帧编码后，与假设库中的文本假设进行匹配，计算帧级异常得分，不依赖未来帧或自回归计算"
    }
   ],
   "proof": [
    {
-    "h": "UCF-Crime",
-    "d": "在UCF-Crime数据集上达到SOTA性能，平均端到端延迟为13.4ms，证明其在实时性与准确率之间取得良好平衡"
+    "h": "XD-Violence",
+    "d": "在XD-Violence上达到92.45% AUC和80.04% AP，比最佳在线方法高13个百分点，证明其在场景适应性上显著优于前人"
    },
    {
-    "h": "XD-Violence",
-    "d": "在XD-Violence上保持与依赖未来帧的训练-free方法相当的性能，说明其场景自适应能力有效"
+    "h": "UCF-Crime",
+    "d": "在UCF-Crime上AUC达84.45%，优于MoniTor和PANDA（在线）1.88点，说明其在真实场景中具备更强泛化能力"
+   },
+   {
+    "h": "RTX 3090",
+    "d": "端到端推理耗时仅13.4ms/帧，满足30fps实时性要求，证明其在实时性上实现突破"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "视频异常的本质是场景依赖的动态演化过程，而非预定义的静态类别",
-  "type": "换个视角",
-  "basis": "作者观察到异常事件在不同场景中表现各异，且依赖于视频内容的上下文演进，因此需以场景为单位建模动态变化",
-  "reuse": "可应用于视频行为理解、动态场景监控、实时安全防护等任务"
+ "ctx": {
+  "intro": [
+   "Video anomaly detection (VAD) aims to temporally localize events that deviate from contextually normal behavior in a video. Such events are rare, semantically diverse, and scene-dependent, making fixed category taxonomies insufficient to anticipate them in advance. In the streaming setting that motivates most real-world deployments, two additional constraints are fundamental. First, inference must be online: the anomaly score for a frame may depend only on past and present observations, never on future ones. Second, inference must be real-time: scores must be produced at the incoming stream rate. For a typical 30 fps video stream, this corresponds to an inter-frame budget of roughly 33 ms per frame. Together, these constraints define the online VAD setting studied in this work.",
+   "Training-based VAD methods ((a)) achieve strong benchmark performance, but they bind the detector to the distribution and anomaly vocabulary observed during training. As a result, changes in the deployment environment or in the set of events of interest typically require retraining or additional supervision. Recent training-free methods based on Vision Language Models (VLMs) and Multimodal Large Language Models (MLLMs) reduce this dependence on a fixed training taxonomy ((b)). However, these training-free methods do not jointly address the online inference and real-time throughput requirements of streaming VAD.",
+   "Flashback replaces per-frame MLLM calls with similarity retrieval over a precomputed caption memory. However, it aggregates scores over overlapping windows that include future frames, preventing online operation. Moreover, its memory is constructed offline, so its captions are fixed before the deployment scene is observed."
+  ],
+  "exp": [
+   "As shown in Fig. 3, Chad is the only training-free online method to achieve real-time inference, with an end-to-end runtime of 13.4 ms per frame on a single RTX 3090, well below the 33 ms threshold for 30 FPS.",
+   "Moreover, as reported in Tab. 1, it achieves state-of-the-art results among training-free online methods: 92.45% AUC and 80.04% AP on XD-Violence, more than 13 points above the best prior online results, and 84.45% AUC on UCF-Crime, 1.88 points above MoniTor and PANDA (online), while being about 440×faster than MoniTor.",
+   "It outperforms LAVAD and EventVAD on all reported metrics, exceeds Flashback and ASK-Hint on XD-Violence, and delivers the fastest inference time among the training-free methods of Fig. 3.",
+   "As shown in Tab. 2, our dynamic bank achieves the highest AUC and AP across all four benchmarks."
+  ],
+  "ins": [
+   {
+    "s": "Together, these two types provide a textual reference against which incoming video evidence can be compared, casting anomaly detection as a matching problem rather than as autoregressive reasoning over each frame.",
+    "sec": "Method"
+   },
+   {
+    "s": "Notably, Chad also compares favorably with training-free offline methods, despite their access to the entire video.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "A central feature of Chad is its ability to build a scene-adaptive reference during inference, rather than relying on fixed captions (Sec. 4.2).",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Notably, these improvements are obtained with a substantially more compact reference: the largest bank built by Chad on UCF-Crime contains only 2,402 entries, approximately 104 times fewer than the static captions.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "This indicates that a compact set of normal hypotheses is sufficient to obtain the benefits of scene-conditioned matching.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "These findings support the proposed formulation, in which multiple normal and anomalous hypotheses contribute jointly to the anomaly score, rather than individual high-similarity matches determining the prediction.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Importantly, this scoring method requires neither additional MLLM inference nor temporal score refinement, preserving the efficiency and causal operation of Chad.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Although our default configuration retains all generated hypotheses throughout a video, our Hypothesis Bank can also operate under a fixed memory budget.",
+    "sec": "Experiments"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.41140",
+ "fig": {
+  "num": 2,
+  "cap": "Chad decouples hypothesis formation from anomaly scoring through a dual-stream architecture. A slower Hypothesis Generator branch uses a frozen MLLM $\\psi$ to generate normal hypotheses $\\mathcal{H}^{n}$ and anomaly types $\\mathcal{A}$ , which are combined into scene-grounded anomalous hypotheses $\\mathcal{H}^{a}$ . These hypotheses are iteratively added to the Hypothesis Bank $\\mathcal{B}$ . In parallel, a real-time Evidence Matching branch encodes incoming frames and weights their similarity to the hypotheses in $\\mathcal{B}$ to predict the anomaly score $s_{t}$ .",
+  "imgs": [
+   "https://arxiv.org/html/2612.41140v1/CHAD_Main.png"
+  ],
+  "cap_zh": "Chad 通过双流架构将假设生成与异常评分解耦。一个较慢的假设生成分支使用冻结的 MLLM psi 生成正常假设 Hn 和异常类型 A，这些假设被组合成场景相关的异常假设 Ha。这些假设被迭代地添加到假设库 B 中。与此同时，一个实时的证据匹配分支对传入的帧进行编码，并根据其与 B 中假设的相似性来预测异常评分 s_t。"
+ }
 }

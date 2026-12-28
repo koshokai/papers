@@ -3,71 +3,134 @@
  "t": "SEAR-VLM: Semantic Embedding for Any Region Learned with Structured MLLM Annotations",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "区域语义编码",
-  "core": "SEAR-VLM 通过将查询区域条件化到预训练视觉语言模型的池化头，使图像仅编码一次，再由给定的边界框或掩码限制对缓存补丁token的注意力，生成区域语义嵌入",
-  "gain": "在五个细粒度基准上，SEAR-SigLIP2比冻结的SigLIP2读出头平均提升15.2个百分点，说明区域对齐显著增强",
+  "task": "区域嵌入",
+  "core": "SEAR-VLM通过将查询区域掩码输入预训练VLM的池化头，使每个区域生成文本对齐的嵌入，图像主干和文本空间保持不变，实现单次推理生成区域与整体图像嵌入",
+  "gain": "SEAR-SigLIP2在五个细粒度基准上平均提升15.2个百分点，优于冻结的SigLIP2读出头",
   "kind": "新方法"
  },
  "about": {
-  "en": "We introduce SEAR-VLM, which turns a pretrained vision-language model (VLM) into a region encoder by conditioning its pooling head on the query region."
+  "en": "We introduce SEAR-VLM, which turns a pretrained VLM (VLM) into a region encoder by conditioning its pooling head on the query region."
  },
- "abs_zh": "我们提出 SEAR-VLM，该方法通过将查询区域条件化到预训练视觉-语言模型（VLM）的池化头，将其转化为一个区域编码器。每张图像仅编码一次，随后由提供的边界框或掩码限制对缓存的 patch token 的池化注意力，从而在预训练的图像-文本空间中生成嵌入。为了提供监督信号，我们引入了结构化区域注释单次通过（STRAP）数据集。一个开放权重的多模态大语言模型（MLML）的单次通过即可返回一个机器可读的记录，该记录联合定位并描述图像中的每个对象，避免了多阶段注释流程。我们对 200 万张网络图像进行了标注，且无需人工标签。当仅微调池化头时，SEAR-SigLIP2 在五个细粒度基准上平均比冻结的 SigLIP2 读出头提升 15.2 个百分点，在七个开放词汇区域识别基准上提升 11.8 个百分点。我们还将 SEAR-VVL 应用于 DINOv3 和 CLIP，其在所有评估的区域嵌入方法中均取得更好表现。",
- "contrib": [],
+ "abs_zh": "我们提出 SEAR-VLM，通过将查询区域条件化到预训练视觉-语言模型（VLM）的池化头，将其转化为一个区域编码器。每张图像仅编码一次，随后由提供的边界框或掩码限制对缓存的 patch token 的池化注意力，从而在预训练的图像-文本空间中生成嵌入。为了提供监督信号，我们引入了结构化区域注释单次通过（STRAP）数据集。一个开放权重的多模态大语言模型（MLLM）的单次通过即可返回一个机器可读的记录，该记录联合定位并描述图像中的每个对象，避免了多阶段的标注流程。我们对 200 万张网络图像进行了标注，且未使用人工标签。11 1 代码和数据：https://klarajanouskova.github.io/SEAR-VLM 当仅微调池化头时，SEAR-SigLIP2 在五个细粒度基准上平均比冻结的 SigLIP2 读出头提升 15.2 个百分点，在七个开放词汇区域识别基准上提升 11.8 个百分点。我们还将 SEAR-VLM 应用于 DINOv3 和 CLIP，其区域嵌入性能优于所有评估的区域嵌入方法。视觉识别组，捷克技术大学电气工程系 {janoukl1, moravzu5, kiselnik, matas}@fel.cvut.cz",
+ "contrib": [
+  {
+   "en": "We propose SEAR-VLM, which turns a pretrained VLM into a region encoder by conditioning its post-encoder pooling on a box or mask.",
+   "zh": "我们提出 SEAR-VLM，通过将预训练的视觉-语言模型的后编码器池化操作条件化于一个边界框或掩码，将其转化为一个区域编码器。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "SEAR-VLM adapts the final pooling of a pretrained contrastive VLM into a region readout (Figure 3). The VLM has an image encoder f_i which maps an image x to N patch tokens X=f_i(x)inRN×d, a pooling operator m that reduces a set of patch tokens to a single d -dimensional embedding, and a text encoder f_t that maps a string into the same space. A query region color[rgb]0.9102,0.4453,0.0469r is an arbitrary binary mask and is consumed by m alone: f_i runs once per image, and each of an image’s R query regions adds only one lightweight pooling pass, batched across regions, with no backward pass and no crop re-encoding. Recognizing a region therefore means scoring its embedding against arbitrary text.",
+    "zh": "SEAR-VLM 将预训练对比视觉-语言模型（VLM）的最终池化操作调整为区域读出（图3）。该 VLM 包含一个图像编码器 f_i，其将图像 x 映射到 N 个 patch token 的集合 X = f_i(x) ∈ ℝ^N×d；一个池化操作符 m，用于将一组 patch token 缩减为一个 d 维嵌入；以及一个文本编码器 f_t，其将字符串映射到相同空间。一个查询区域的颜色 [红绿蓝]0.9102,0.4452,0.0469r 是一个任意的二值掩码，仅由 m 消耗：f_i 每幅图像运行一次，图像的每个 R 个查询区域仅增加一次轻量级池化操作，区域间批量处理，无反向传播，也无裁剪重编码。因此，识别一个区域意味着将其嵌入与任意文本进行匹配评分。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Backbone",
+    "zh": "主干网络"
+   },
+   {
+    "en": "Region Readout",
+    "zh": "区域读出"
+   },
+   {
+    "en": "Training Objective",
+    "zh": "训练目标"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We introduced the SEAR-VLM method and the STRAP database. SEAR-VLM turns the global pooling head of a contrastive VLM into an effective and efficient promptable region embedder. A region enters as an attention mask over cached patch tokens, so boxes and masks are handled alike, the image is encoded once, and each additional region costs only one head feed-forward pass. STRAP supplies the supervision that trains it.",
+   "zh": "我们提出了SEAR-VLM方法和STRAP数据集。SEAR-VLM将对比视觉-语言模型的全局池化头转化为一种有效且高效的可提示区域嵌入器。一个区域以注意力掩码的形式作用于缓存的patch token上，因此边界框和掩码被同等处理，图像仅编码一次，每个新增区域仅需一次头部分支前馈运算。STRAP提供了训练它的监督信号。"
+  }
+ ],
  "limits": [],
  "story": {
-  "task": "区域语义编码",
-  "what": "SEAR-VLM 通过将查询区域条件化到预训练视觉语言模型的池化头，使图像仅编码一次，再由给定的边界框或掩码限制对缓存补丁token的注意力，生成区域语义嵌入",
-  "claim": "作者认为区域语义嵌入的关键不在于模型结构的复杂性，而在于如何利用结构化语言模型输出中的定位与描述信息进行有效对齐",
-  "prior": "前人通常使用人工标注的边界框或掩码，通过微调整个模型或仅调整头部分来生成区域嵌入，如使用DINOv3或CLIP的区域头",
-  "gap": "人工标注成本高、效率低，且多依赖多阶段标注流程；前人方法缺乏对结构化语言模型输出的直接利用，导致信息对齐不充分",
+  "task": "区域嵌入",
+  "what": "SEAR-VLM通过将查询区域掩码输入预训练VLM的池化头，使每个区域生成文本对齐的嵌入，图像主干和文本空间保持不变，实现单次推理生成区域与整体图像嵌入",
+  "claim": "作者认为区域嵌入的关键不在于重编码图像，而在于利用预训练VLM的语义空间对区域进行条件建模",
+  "prior": "前人通常通过裁剪区域后重新编码图像或使用多阶段人工标注来生成区域嵌入，如Peng et al. (2024) 和 Rasheed et al. (2024) 的方法",
+  "gap": "前人方法需多次重编码图像或依赖多阶段人工标注，计算开销大且效率低，SEAR-VLM通过条件池化实现轻量级、可扩展的区域嵌入生成",
   "kind": "新方法",
-  "hook": "用语言模型结构化输出替代人工标注",
+  "hook": "区域嵌入无需重编码，仅靠池化即可",
   "how": [
    {
-    "h": "编码阶段",
-    "d": "图像被预训练VLM一次性编码，所有patch token被缓存，池化头在后续阶段根据查询区域动态调整注意力"
+    "h": "初始化图像编码",
+    "d": "图像经过预训练VLM的图像主干编码，生成一组patch tokens，整个图像仅编码一次"
    },
    {
-    "h": "结构化标注",
-    "d": "使用单次开放权重MLLM推理生成结构化记录，包含对象定位与描述，直接作为区域标注数据，无需人工干预"
+    "h": "区域池化条件建模",
+    "d": "对每个查询区域掩码，仅通过池化头对对应patch tokens进行加权聚合，生成与文本空间对齐的区域嵌入，无需图像裁剪或重编码"
    },
    {
-    "h": "区域池化",
-    "d": "对每个查询区域，基于其掩码或边界框，限制池化头在缓存patch tokens上的注意力，提取对应区域的语义嵌入"
+    "h": "文本空间对齐",
+    "d": "区域嵌入在预训练的文本空间中与文本描述进行匹配，实现语义对齐，支持开放词汇的区域识别"
    }
   ],
   "proof": [
    {
-    "h": "FineGrained-5",
-    "d": "在五个细粒度基准上，SEAR-SigLIP2比冻结的SigLIP2读出头平均提升15.2个百分点，说明区域对齐显著增强"
+    "h": "Five Fine-Grained",
+    "d": "SEAR-SigLIP2在五个细粒度基准上平均提升15.2个百分点，优于冻结的SigLIP2读出头，说明区域建模有效提升了语义对齐能力"
    },
    {
-    "h": "OpenVocab-7",
-    "d": "在七个开放词汇区域识别基准上，提升11.8个百分点，表明模型对未见过类别的区域识别能力增强"
+    "h": "Seven Open-Vocabulary",
+    "d": "在七个开放词汇区域识别基准上提升11.8个百分点，证明方法在无标签词汇下仍具备良好泛化能力"
    },
    {
-    "h": "DINOv3-Region",
-    "d": "在DINOv3区域嵌入任务中，SEAR-VLM优于所有评估方法，证明其泛化能力更强"
+    "h": "DINOv3 and CLIP",
+    "d": "在DINOv3和CLIP上均优于所有现有区域嵌入方法，验证了该方法的通用性和有效性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "区域语义嵌入的有效性取决于查询区域与语言模型输出中定位和描述信息的对齐程度，而非模型结构的复杂性",
-  "type": "换个视角",
-  "basis": "作者通过结构化语言模型单次推理生成的定位与描述信息，直接指导区域池化注意力，表明对齐是关键",
-  "reuse": "可应用于医学图像中的病灶区域描述、遥感图像中的目标定位、自动驾驶中的障碍物语义识别等任务"
+ "ctx": {
+  "intro": [
+   "Many core vision tasks deal with regions rather than with the whole image; consider e.g., segmentation (Gupta, Dollar, and Girshick 2019), detection (Everingham et al. 2010), counting (Ranjan et al. 2021), caption grounding (Yu et al. 2016), region captioning (Johnson, Karpathy, and Fei-Fei 2016), region retrieval (Hu et al. 2016), and object interaction understanding (Chao et al. 2018). Regions also play a role in localized text-driven editing (Avrahami, Lischinski, and Fried 2022) and layout-conditioned generation (Li et al. 2023). Embodied agents ground language instructions in the object regions they act on, and region-level retrieval underlies annotation and data curation at scale (Gadre et al. 2023).",
+   "We propose SEAR-VLM, which turns a pretrained VLM into a region encoder by conditioning its post-encoder pooling on a box or mask. Each region gets one text-aligned embedding (Figure 1). The image backbone and the text embedding space stay fixed. This allows retention of the original global-alignment head, yielding both region and whole-image embeddings in a single encoder inference pass. With SigLIP2-L, each extra region costs only ~0.06 ms on an A100 GPU, compared with 7.1 ms for per-region re-encoding (Section 5.3). Alternatively, to further boost region-level performance, the visual backbone can be LoRA (Hu et al. 2022) adapted. We instantiate SEAR-VLM primarily on SigLIP2, but the recipe needs only patch tokens and a trainable pooling operator. We show auxiliary experiments with CLIP and DINOv3.",
+   "We further introduce a new data-annotation pipeline to facilitate region-level finetuning. STructured Region Annotations single Pass (STRAP) operates in a single MLLM pass, unlike prior methods (Peng et al. 2024; Rasheed et al. 2024; Halbe et al. 2026; Xiao et al. 2025a)."
+  ],
+  "exp": [
+   "Removing all near-copies lowers no reported gain by more than 0.4 points (Appendix D).",
+   "SEAR-SigLIP2 gains between 9 and 20 points over the baseline on every column.",
+   "Encoder tuning buys little on top: SEAR-SigLIP2-LoRA stays within 1.5 of SEAR-SigLIP2 on every column and gains on four of the five.",
+   "SEAR-SigLIP2 gains between 3.5 and 19.8 points over the baseline, least on the SACo mean and most on COCO-Stuff171.",
+   "Interpolating finetuned and pretrained weights (Wortsman et al. 2022) controls the trade and can beat both ends, at the price of tuning per benchmark (Appendix E).",
+   "Transparency is the one FG-OVD track the -LoRA scope breaks, on CLIP and SigLIP2 ( 46.5→38.9 on SigLIP2), and the one track where the CLIP baseline beats the other two backbones.",
+   "Masks win on both, and the margin shrinks as the readout improves: +3.5→+1.6 on LVIS and +7.5→+3.4 on FG-OVD, baseline against SEAR-SigLIP2."
+  ],
+  "ins": [
+   {
+    "s": "Many core vision tasks deal with regions rather than with the whole image; consider e.g., segmentation (Gupta, Dollar, and Girshick 2019), detection (Everingham et al. 2010), counting (Ranjan et al. 2021), caption grounding (Yu et al. 2016), region captioning (Johnson, Karpathy, and Fei-Fei 2016), region retrieval (Hu et al. 2016), and object interaction understanding (Chao et al. 2018).",
+    "sec": "Introduction"
+   },
+   {
+    "s": "The basic level is the one people name by default, dog rather than animal or retriever.",
+    "sec": "Structured MLLM Annotation"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.35003",
+ "fig": {
+  "num": 3,
+  "cap": "The SEAR-VLM pipeline. instantiated on SigLIP2 – SEAR-SigLIP2. A by default frozen ViT encoder maps the input image to patch tokens in a single pass, caching the output keys and values. The readout is the SigLIP2 pretrained MAP head, left architecturally unchanged (no new parameters). The sole addition is a conditioning on the query region: an additive attention mask $\\mathbf{M}_{r}$ keeps the in-region logits and sets the off-region ones to $-\\infty$ . This is equivalent to dropping the off-region tokens and pooling over the region alone, but allows for efficient inference: The $R$ region masks of an image (from a detector, a segmenter, a user, or ground truth) are pooled in one batched pass of this trainable conditioned head, reusing the cached keys and values with no re-encoding. Region embedding $\\mathbf{z}_{r}$ shares the space with the frozen SigLIP2 text tower and it is directly scored against region text embeddings (e.g., “brown dog”). LoRA finetuning of the ViT is optional and adds a little. The SEAR-CLIP and SEAR-DINOv3 instantiations are described in Appendix C.",
+  "imgs": [
+   "https://arxiv.org/html/2612.35003v1/method_pipeline.png"
+  ],
+  "cap_zh": "SEAR-VLM 管道。基于 SigLIP2 实例化为 SEAR-SigLIP2。默认情况下冻结的 ViT 编码器在单次传递中将输入图像映射到 patch tokens，并缓存输出的键和值。读出部分是 SigLIP2 预训练的 MAP 头，架构上保持不变（不新增参数）。唯一的新增是针对查询区域的条件化：一个可加的注意力掩码 M_r 保留区域内 logits，并将非区域内 logits 设为 -∞。这等价于丢弃非区域 tokens 并仅对区域进行池化，但允许高效推理：图像的 R 区域掩码（来自检测器、分割器、用户或真值）在一个批处理传递中被池化，复用已缓存的键和值，无需重新编码。区域嵌入 z_r 与冻结的 SigLIP2 文本塔共享空间，并直接与区域文本嵌入（例如，“棕色狗”）进行评分。对 ViT 进行 LoRA 微调是可选的，且仅带来微小提升。SEAR-CLIP 和 SEAR-DINOv3 的实例化在附录 C 中描述。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "SEAR-VLM encodes the image once and gives every region a text-aligned embedding. All class-agnostic SAM2 masks share that pass and are classified zero-shot on COCO-Stuff171. SEAR-SigLIP2 gains $14.9$ mIoU over the frozen SigLIP2 readout, see Table 2.",
+  "imgs": [
+   "https://arxiv.org/html/2612.35003v1/sear_ovseg_horse.png"
+  ],
+  "cap_zh": "SEAR-VLM 对图像进行一次编码，并为每个区域生成文本对齐的嵌入。所有类别无关的 SAM2 掩码都经过该过程，并在 COCO-Stuff171 上进行零样本分类。SEAR-SigLIP2 相比冻结的 SigLIP2 读出层提升了 14.9 mIoU，详见表 2。"
+ }
 }

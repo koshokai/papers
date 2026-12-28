@@ -3,75 +3,167 @@
  "t": "DR-JEPA: Dead Reckoning with JEPA World Models for Long-Horizon Manipulation under Unreliable Vision",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "长时程操作中的视觉-语言控制",
-  "core": "DR-JEPA联合学习前向与逆动力学，在共享潜空间中分解长时任务为子目标，并通过逆动力学实现控制，无需模仿专家行为或在线搜索",
-  "gain": "在每50步仅获取一张图像的情况下，平均成功率达到75.7%，优于同类方法，说明在稀疏视觉输入下仍具备强鲁棒性",
+  "task": "长时程操作控制",
+  "core": "DR-JEPA 在共享潜空间中联合学习前向与逆向动力学，将长时语言条件任务分解为子目标，并通过逆动力学实现控制，无需模仿专家行为或在线搜索",
+  "gain": "在每50步仅有一帧图像的设置下，DR-JEPA在目标和LIBERO-10上分别比逐步预测高出12.7和14.7个百分点",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose DR-JEPA, a lightweight JEPA world model that jointly learns forward and inverse dynamics to build a shared latent space for prediction and control."
  },
- "abs_zh": "JEPA世界模型学习在紧凑的潜在空间中预测动作的后果。然而，现有方法大多专注于短时视觉目标到达。近期方法将JEPA与行为克隆结合，以解决更复杂的任务，使得难以分离世界模型本身的贡献。此外，JEPA的预测能力在执行过程中仍被严重低估，仍然严重依赖最新的观测数据。我们提出DR-JEPA，一种轻量级的JEPA世界模型，通过联合学习前向与逆向动力学，在预测与控制中构建共享的潜在空间。在此空间中，DR-JEPA将长时域语言条件任务分解为子目标，并通过逆向动力学实现这些子目标的达成，无需模仿专家动作或进行在线搜索。在执行过程中，前向预测器从已执行的动作中估计机器人的当前状态，类似于死算。该估计结果我们称为信念状态，通过新观测数据进行修正，并指导子目标预测与动作生成。因此，机器人在帧丢失、延迟或损坏时仍可持续执行动作。仅包含30M参数，单个DR-JEPA模型即可处理四个LIBERO套件中的全部40个任务，并在OGBench和Push-T上进一步验证。即使每50步仅获取一张图像（是子目标时域的两倍），其在LIBERO上的平均成功率仍达到75.7%。在LIBERO-VPro中的陈旧相机流场景下，DR-JEPA在视觉-语言-动作模型和世界动作模型中取得了最高的成功率（58.9%），仅使用单个相机。代码可在 https://anonymous.4open.science/r/DR-JEPA 获取。",
- "contrib": [],
+ "abs_zh": "JEPA世界模型学习在紧凑的潜在空间中预测动作的后果。然而，现有方法大多集中在短时视觉目标到达上。近期方法将JEPA与行为克隆结合，以解决更复杂的任务，使得难以分离世界模型本身的贡献。此外，JEPA的预测能力在执行过程中仍被严重低估，仍然严重依赖最新的观测数据。我们提出DR-JEPA，一种轻量级的JEPA世界模型，通过联合学习前向与逆向动力学，在预测与控制中构建一个共享的潜在空间。在此空间中，DR-JEPA将长时域语言条件任务分解为子目标，并通过逆向动力学实现这些子目标的达成，无需模仿专家动作或进行在线搜索。在执行过程中，前向预测器从已执行的动作中估计机器人的当前状态，类似于死 reckoning。该估计结果我们称为信念状态，通过新观测数据进行修正，并指导子目标预测与动作生成。因此，机器人在帧缺失、延迟或损坏时仍可持续执行动作。仅使用30M参数，单个DR-JEPA模型即可处理LIBERO四套环境中的全部40个任务，并在OGBench和Push-T上进一步验证。即使每50步仅获取一张图像（是子目标时域的两倍），其在LIBERO上的平均成功率仍达到75.7%。在LIBERO-VPro中面对陈旧的相机流，DR-JEPA在视觉-语言-动作模型和世界动作模型中取得了最高的成功率（58.9%），仅使用单个相机。代码可在 https://anonymous.4open.science/r/DR-JEPA 获取。",
+ "contrib": [
+  {
+   "en": "We propose DR-JEPA, a 30M-parameter framework that brings JEPA directly into the control loop.",
+   "zh": "我们提出 DR-JEPA，一个包含 3000 万参数的框架，将 JEPA 直接引入控制循环。"
+  },
+  {
+   "en": "We introduce a latent-space dead reckoning mechanism that tracks the robot’s belief state through executed actions, enabling continuous decision-making even when visual frames are missing, delayed, or corrupted.",
+   "zh": "我们提出一种潜在空间死 reckoning 机制，通过执行的动作追踪机器人信念状态，即使视觉帧缺失、延迟或受损，也能实现持续决策。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "As shown in Figure 3, DR-JEPA performs prediction and control in a shared latent space. We first define the problem (§3.1) and then describe DR-JEPA around three questions: where to go (§3.2), how to get there (§3.3), and where the robot is (§3.4). Finally, we describe the two-stage training procedure (§3.5) and deployment (§3.6).",
+    "zh": "如图3所示，DR-JEPA在共享的潜在空间中进行预测与控制。我们首先定义问题（§3.1），然后围绕三个问题描述DR-JEPA：去往何处（§3.2）、如何到达（§3.3）以及机器人所在的位置（§3.4）。最后，我们描述两阶段训练过程（§3.5）和部署方式（§3.6）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Setting",
+    "zh": "问题设定"
+   },
+   {
+    "en": "Where to Go: Language-Conditioned Subgoals",
+    "zh": "去向何处：语言条件下的子目标"
+   },
+   {
+    "en": "How to Get There: Goal-Conditioned Inverse Dynamics",
+    "zh": "如何到达目的地：基于目标的逆动力学"
+   },
+   {
+    "en": "Where the Robot Is: Latent-Space Dead Reckoning",
+    "zh": "机器人所在之处：潜空间死定位"
+   },
+   {
+    "en": "Two-Stage Training",
+    "zh": "两阶段训练"
+   },
+   {
+    "en": "Stage 1: Learning a Shared Latent Space",
+    "zh": "阶段1：学习一个共享的潜在空间"
+   },
+   {
+    "en": "Stage 2: Learning Subgoals and Belief Estimation",
+    "zh": "阶段2：学习子目标和信念估计"
+   },
+   {
+    "en": "Deployment",
+    "zh": "部署"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented DR-JEPA, a JEPA-based architecture in which the world model is the core of execution rather than an auxiliary objective or a planner. Language-conditioned subgoals and goal-conditioned inverse dynamics let it complete long-horizon manipulation without expert actions or search. The forward predictor tracks the robot’s own state, so it keeps acting when camera frames are missing, delayed, or corrupted.",
+   "zh": "我们提出了 DR-JEPA，一种基于 JEPA 的架构，在该架构中，世界模型是执行的核心，而非辅助目标或规划器。语言条件下的子目标和目标条件下的逆动力学使其能够在无需专家动作或搜索的情况下完成长时域操作。前向预测器跟踪机器人的自身状态，因此在相机帧缺失、延迟或损坏时仍能持续执行动作。"
+  }
+ ],
  "limits": [],
  "story": {
-  "task": "长时程操作中的视觉-语言控制",
-  "what": "DR-JEPA联合学习前向与逆动力学，在共享潜空间中分解长时任务为子目标，并通过逆动力学实现控制，无需模仿专家行为或在线搜索",
-  "claim": "作者认为，世界模型在执行中应主动预测状态并持续更新信念，而非依赖最新视觉输入或专家行为",
-  "prior": "前人将JEPA与行为克隆结合解决复杂任务，依赖实时视觉输入进行动作决策，且多聚焦短时视觉目标到达",
-  "gap": "前人方法依赖最新视觉观测，难以在视觉中断或延迟时持续执行；世界模型的预测能力未被充分用于控制过程，导致鲁棒性不足",
+  "task": "长时程操作控制",
+  "what": "DR-JEPA 在共享潜空间中联合学习前向与逆向动力学，将长时语言条件任务分解为子目标，并通过逆动力学实现控制，无需模仿专家行为或在线搜索",
+  "claim": "作者认为，世界模型的核心作用应是持续执行中的状态估计与决策，而非仅作为规划辅助或目标预测工具",
+  "prior": "前人使用DINO-WM和V-JEPA 2-AC通过昂贵的在线搜索选择动作；LeWM等轻量模型虽快，但多用于短时操作，缺乏对长时语言任务的分解与持续控制能力",
+  "gap": "现有方法要么依赖昂贵搜索，要么仅适用于短时任务，未能在长时语言引导操作中实现稳定、鲁棒的持续决策与状态估计",
   "kind": "新方法",
-  "hook": "死 reckoning + 世界模型 = 视觉中断也不崩溃",
+  "hook": "世界模型直接参与执行，不依赖视觉",
   "how": [
    {
-    "h": "构建共享潜空间",
-    "d": "DR-JEPA同时学习前向和逆动力学，使动作与状态变化在统一潜空间中建模，实现预测与控制的统一表示"
+    "h": "定义子目标",
+    "d": "将语言条件的长时任务分解为一系列可执行的子目标，每个子目标由目标图像引导生成"
    },
    {
-    "h": "分解子目标",
-    "d": "将语言条件的长时任务拆解为一系列子目标，通过潜空间中的逆动力学预测路径，实现无专家模仿的规划"
+    "h": "逆动力学控制",
+    "d": "基于共享潜空间中的逆动力学模型，从当前状态预测下一步动作，直接生成控制指令，无需参考专家行为或搜索"
    },
    {
-    "h": "死 reckoning 状态估计",
-    "d": "执行中利用已执行动作通过前向预测器估计当前状态，形成信念状态，用于指导后续子目标预测和动作生成"
-   },
-   {
-    "h": "动态信念更新",
-    "d": "新观测到来时修正信念状态，保持状态估计的准确性，使系统在图像缺失、延迟或损坏时仍可持续运行"
+    "h": "信念状态更新",
+    "d": "通过前向预测器（GRU）根据执行动作估计当前状态，形成信念状态，当新观测到来时进行校正，用于指导子目标预测与动作生成"
    }
   ],
   "proof": [
    {
-    "h": "LIBERO",
-    "d": "在每50步仅获取一张图像的情况下，平均成功率达到75.7%，优于同类方法，说明在稀疏视觉输入下仍具备强鲁棒性"
+    "h": "LIBERO-10",
+    "d": "在每50步仅有一帧图像的设置下，DR-JEPA在目标和LIBERO-10上分别比逐步预测高出12.7和14.7个百分点，说明子目标分解有效提升性能"
    },
    {
     "h": "LIBERO-VPro",
-    "d": "在视觉流停滞场景下，成功率达到58.9%，是所有视觉-语言-动作模型和世界动作模型中的最高值，证明其在恶劣视觉条件下的稳定性"
+    "d": "在相机流暂时失效场景下，DR-JEPA成功率达到58.9%，高于其他视觉-语言-动作模型和世界动作模型，证明其在视觉缺失时仍能持续决策"
    },
    {
-    "h": "OGBench",
-    "d": "在OGBench上表现稳定，验证了模型在多样化任务中的泛化能力，尤其在长时程操作中保持一致性"
+    "h": "随机图像缺失",
+    "d": "在10%图像随机缺失场景中，固定增益为1时性能比干净图像高6点，表明信念状态在部分缺失下仍保持稳定"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "世界模型在执行中应主动预测状态并持续更新信念，以应对视觉输入缺失或延迟，从而实现鲁棒的长时操作",
-  "type": "换个视角",
-  "basis": "执行阶段依赖最新视觉输入易受干扰，而前向预测可提供连续状态估计，结合逆动力学实现稳定控制",
-  "reuse": "可应用于机器人在弱视觉条件下的抓取、装配和导航任务，尤其在动态环境或遮挡场景中"
+ "ctx": {
+  "intro": [
+   "World models let a robot anticipate how the world will change before it acts, by predicting the consequences of actions (Ha & Schmidhuber, 2018; Hafner et al., 2020). JEPA world models make this prediction in a compact latent space. They neither reconstruct pixels nor require rewards, and learn from offline trajectories how actions change the latent state (LeCun, 2022; Zhou et al., 2025; Assran et al., 2025; Sobal et al., 2025; Maes et al., 2026). In particular, LeWM (Maes et al., 2026) trains the encoder and predictor jointly and end-to-end from pixels, yielding a small and fast world model. The learned latent space supports visual control. Given a goal image, actions can be selected through online search or generated directly by an inverse dynamics model (Maes et al., 2026; Nguyen et al., 2026; Sun et al., 2026).",
+   "However, extending JEPA world models to long-horizon robotic manipulation remains challenging, as illustrated in Figure 1. As shown in Figure 1(a), pretrained JEPA world models such as DINO-WM and V-JEPA 2-AC build on large encoders. They select actions through computationally expensive online search (Zhou et al., 2025; Assran et al., 2025). As shown in Figure 1(b), end-to-end models such as PLDM and LeWM are small and fast. Yet they have mostly been applied to navigation and short-horizon manipulation (Sobal et al., 2025; Maes et al., 2026). Both approaches specify the task with a goal image and plan without hierarchical decomposition, limiting their applicability to long-horizon language-conditioned manipulation.",
+   "We extensively evaluate DR-JEPA across five benchmarks."
+  ],
+  "exp": [
+   "GRU belief replaces the forward predictor and the gain with a GRU (Cho et al., 2014).",
+   "When both are trained only on random drops, DR-JEPA is better in 26 of 28 unseen observation settings, including random delays and mixed camera failures, as detailed in Appendix D.",
+   "On corrupted frames, the mean learned gain drops from 0.75 to 0.12, so the belief follows the prediction until a clean image arrives.",
+   "Fixed gain (0.5) Goal Corruption 90.4 57.0 33.4",
+   "Predicting directly to the current step outperforms chaining one-step predictions by 12.7 and 14.7 points on Goal and LIBERO-10 with one image every 50 steps.",
+   "A fixed gain of 0.5 or 1 is competitive with clean or sparse images.",
+   "On LIBERO-10 with a random 10% of images, a gain of 1 is even 6 points higher.",
+   "Under temporary corruption, however, a fixed gain loses 33 to 44 points, as detailed in Appendix F."
+  ],
+  "ins": [
+   {
+    "s": "Motivated by these findings, our key insight is that a JEPA world model should be neither a mere auxiliary objective for representation learning nor a tool used only for planning, but the core of execution: in a single latent space, it decides where to go and how to get there while keeping track of where the robot is.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Even with SIGReg, we observe that a large prediction weight reduces the variance along some latent directions and weakens inverse dynamics (§4.5).",
+    "sec": "Method"
+   },
+   {
+    "s": "On LIBERO-10, it drops from 61.3% to 1.0% when images arrive every 50 instead of 25 steps, while DR-JEPA keeps 60.7%.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Our gain compares each image with the prediction instead of learning what corruptions look like, so it also rejects corruptions it has not seen.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Giving the predictor the executed rather than the planned actions raises success from 43.2% to 56.3% on Spatial and from 39.8% to 57.3% on LIBERO-10.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "We presented DR-JEPA, a JEPA-based architecture in which the world model is the core of execution rather than an auxiliary objective or a planner.",
+    "sec": "Conclusion"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.35193",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of DR-JEPA. (a) Frames can be missing, delayed, corrupted, or perturbed during execution. (b) DR-JEPA acts from a belief state that its forward predictor keeps up to date between frames.",
+  "imgs": [
+   "https://arxiv.org/html/2612.35193v1/teaser_v6.png"
+  ],
+  "cap_zh": "DR-JEPA 概述。(a) 在执行过程中，帧可能缺失、延迟、损坏或被扰动。(b) DR-JEPA 基于一个信念状态进行操作，其前向预测器在帧之间持续更新该信念状态。"
+ }
 }

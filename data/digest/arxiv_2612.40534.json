@@ -3,71 +3,159 @@
  "t": "TokenBox: Reusing Vision Tokens for Fast and Efficient VLM Serving",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "视频理解高效服务",
-  "core": "TokenBox系统将视觉token与KV缓存共同存储，通过动态分配存储空间，在请求处理时选择从视觉token复用或重新计算KV缓存，实现计算与存储的高效协同",
-  "gain": "TTFT降低45.6%，说明视觉token复用显著减少了首次响应延迟",
+  "task": "VLM视频服务效率优化",
+  "core": "TokenBox将视觉令牌与KV缓存共同存储，根据请求动态决定从缓存读取还是从视觉令牌重新计算，实现了跨提示和模型的复用",
+  "gain": "TTFT降低33–46%，在多数帧为KV命中时，通过部分重计算KV缓存，实现1.9倍于LMCache+Emb的好通量",
   "kind": "新方法"
  },
  "about": {
   "en": "We present TokenBox, a system that stores vision tokens alongside KV caches and serves VLM requests from both."
  },
- "abs_zh": "视觉-语言模型（VLMs）正被越来越多地用于视频理解，而视频智能体的兴起使得高效地服务VLM成为一个重要的系统问题。在众多并发用户和智能体的情况下，请求频繁地重新读取相同的视频帧，这使得早期计算结果的复用成为高效服务的核心。现有服务系统通过键值缓存（KV cache）、嵌入缓存或两者结合来实现这一点。然而，这些缓存难以扩展到大量并发用户，因为它们过大而难以保留，难以在不同提示和模型间复用，且彼此独立管理。相比之下，视觉token足够小，可以为多个用户保留，并且可以在不同提示和模型间复用。我们提出了TokenBox，一个将视觉token与键值缓存一同存储，并从两者中服务VLM请求的系统。TokenBox协同管理这两个组件，根据工作负载的变化在二者之间分配存储容量，并为每个请求决定应获取哪些键值缓存，以及哪些应从视觉token中重新计算。TokenBox被集成到vLLM中，并在四个视频工作负载上进行了评估，其将首次token到达时间（TTFT）降低了最高达45.6%，在良好吞吐量方面达到最佳基线的最高1.9倍，并且在存储容量减少最多7倍的情况下实现了相同的命中率。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）正被越来越多地用于视频理解，而视频智能体的兴起使得高效地服务VLM成为一个重要的系统问题。在众多并发用户和智能体的情况下，请求频繁地重新读取相同的视频帧，这使得早期计算结果的复用成为高效服务的核心。现有服务系统通过键值缓存（KV cache）、嵌入缓存或两者结合来实现这一点。然而，这些缓存难以扩展到大量并发用户，因为它们过大而难以保留，难以在不同提示和模型间复用，且彼此独立管理。相比之下，视觉token足够小，可以为多个用户保留，并且可以在不同提示和模型间复用。我们提出了TokenBox，一个将视觉token与KV缓存一同存储并从两者中服务VLM请求的系统。TokenBox协同管理这两个组件，根据工作负载的变化在二者之间分配存储容量，并为每个请求决定应获取哪些KV缓存，以及哪些应从视觉token中重新计算。TokenBox被集成到vLLM中，并在四个视频工作负载上进行了评估，其将首次token到达时间（TTFT）降低了最多45.6%，并维持了最高基准的1.9倍的吞吐量，且在最多减少7倍存储容量的情况下达到了相同的命中率。",
+ "contrib": [
+  {
+   "en": "We design a capacity allocator (§4.1) that measures how the hit rate of each grows with its share of the capacity and picks the division that saves the most TTFT.",
+   "zh": "我们设计了一个容量分配器（§4.1），用于衡量每种类型在容量份额增加时的命中率变化，并选择能够最大程度减少 TTFT 的分配方案。"
+  },
+  {
+   "en": "We design a scheduler that models the TTFT of each request and chooses how much of the data to fetch and how much to recompute (§4.2.1).",
+   "zh": "我们设计了一个调度器，该调度器建模每个请求的端到端延迟，并决定应获取多少数据以及需要重新计算多少数据（§4.2.1）。"
+  },
+  {
+   "en": "We present TokenBox, to our knowledge the first system that manages vision tokens and KV caches together, from storage to serving.",
+   "zh": "我们提出 TokenBox，据我们所知，这是首个能够协同管理视觉token和KV缓存的系统，从存储到服务全过程。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Motivation",
+  "paras": [
+   {
+    "en": "Object Footprint ( ×ours) Storage Cost",
+    "zh": "物体足迹（×我们方法）存储成本"
+   },
+   {
+    "en": "Table 1: Storage footprint per 1-hour video sampled at 1 fps, for InternVL3.5-8B.",
+    "zh": "表1：对InternVL3.5-8妈在1帧每秒下采样1小时视频的存储开销。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Limitations of existing systems",
+    "zh": "现有系统存在的局限性"
+   },
+   {
+    "en": "Vision tokens as a new reuse point",
+    "zh": "视觉 token 作为新的复用点"
+   },
+   {
+    "en": "Challenges",
+    "zh": "挑战"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "This paper presented TokenBox, a system that keeps vision tokens next to the KV cache and manages the two as one system, from how storage capacity is divided to how each request is served. TokenBox builds on a simple observation, that vision tokens are small enough to retain for many users and can be reused across prompts and models. Across four video workloads, TokenBox lowers TTFT and sustains more load than existing caching systems while using less storage capacity.",
+   "zh": "本文提出了 TokenBox，一个将视觉 token 与 KV 缓存保持在一起并将其作为一个系统进行管理的系统，涵盖存储容量划分方式以及每个请求的处理方式。TokenBox 基于一个简单观察：视觉 token 小巧，足以被多个用户保留，并且可以在不同提示和模型间复用。在四个视频工作负载中，TokenBox 降低了 TTFT 并在使用更少存储容量的情况下，比现有缓存系统承载更大的负载。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Existing VLM serving systems miss most re-reads under concurrent load. The two reuse points they rely on keep state that is large and tied to one prompt prefix or one model. To quantify this, we run the VTS agent of §2 interleaving questions across 900 videos with two models and 256 GB store on vLLM with LMCache, the most widely used open-source serving stack (detailed setup in §5). Figure 2b breaks down how this system serves the re-read frames.",
+   "zh": "现有的视觉-语言模型（VLM）服务系统在并发负载下忽略了大多数重复读取。它们依赖的两个重用点所保持的状态体积较大，且与单个提示前缀或单个模型绑定。为了量化这一问题，我们在 §2 中的 VTS 智能体在包含 900 个视频的场景中，交错地对两个模型进行问题查询，并在 vLLM 上使用 LMCache，这是目前最广泛使用的开源服务栈（详细设置见 §5）。图 2b 展示了该系统如何服务重复读取的帧。"
+  },
+  {
+   "en": "➌ The two caches are managed in isolation.",
+   "zh": "两个缓存是独立管理的。"
+  }
+ ],
  "story": {
-  "task": "视频理解高效服务",
-  "what": "TokenBox系统将视觉token与KV缓存共同存储，通过动态分配存储空间，在请求处理时选择从视觉token复用或重新计算KV缓存，实现计算与存储的高效协同",
-  "claim": "作者认为视觉token因其小尺寸和跨提示可复用性，比传统缓存更适合作为多用户并发场景下的计算重用单元",
-  "prior": "现有系统依赖KV缓存或嵌入缓存，但这些缓存规模大、难以跨提示复用、且彼此隔离管理，导致存储开销高且复用效率低",
-  "gap": "传统缓存难以在多用户并发下有效复用，且无法跨提示共享，而视觉token具备小体积、可复用、跨模型共享的特性，因此可显著降低重复计算开销",
+  "task": "VLM视频服务效率优化",
+  "what": "TokenBox将视觉令牌与KV缓存共同存储，根据请求动态决定从缓存读取还是从视觉令牌重新计算，实现了跨提示和模型的复用",
+  "claim": "作者认为视觉令牌因其体积小且可跨提示和模型复用，是比KV缓存更高效、更易共享的中间表示",
+  "prior": "现有系统使用KV缓存或嵌入缓存，但KV缓存过大难以持久保留，嵌入缓存受限于特定前缀和模型，且两个缓存独立管理，无法协同复用",
+  "gap": "KV缓存过大导致频繁被驱逐，嵌入缓存无法跨模型复用，两个缓存独立管理，无法联合利用，造成重复读取和计算浪费",
   "kind": "新方法",
-  "hook": "视觉token复用，存储少7倍",
+  "hook": "视觉令牌小且可复用，是更高效的共享中间表示",
   "how": [
    {
-    "h": "存储分配",
-    "d": "根据工作负载动态划分KV缓存与视觉token的存储容量，当视频帧重复率高时增加视觉token比例"
+    "h": "容量分配",
+    "d": "设计容量分配器，测量不同缓存占比对命中率的影响，选择最优分配比例以最小化平均首次响应时间"
    },
    {
-    "h": "请求决策",
-    "d": "对每个请求判断是否可复用已有视觉token，若可则直接使用，否则重新计算并存入视觉token缓存"
-   },
-   {
-    "h": "缓存选择",
-    "d": "根据请求内容决定从已有KV缓存中获取，或从视觉token中重建所需部分，实现灵活复用"
+    "h": "请求调度",
+    "d": "设计调度器，基于请求的TTFT模型预测，决定每帧从KV缓存读取还是从视觉令牌重新计算"
    }
   ],
   "proof": [
    {
-    "h": "VideoChat",
-    "d": "TTFT降低45.6%，说明视觉token复用显著减少了首次响应延迟"
+    "h": "ReAgent-V",
+    "d": "TTFT降低33–46%，在多数帧为KV命中时，通过部分重计算KV缓存，实现1.9倍于LMCache+Emb的好通量"
    },
    {
-    "h": "VideoQA",
-    "d": "好put达到基线的1.9倍，表明系统在并发请求下具备更强的吞吐能力"
+    "h": "VTS",
+    "d": "TTFT降低，通过更多帧从视觉令牌服务，提升帧密度，实现1.5倍好通量，存储容量减少7倍"
    },
    {
-    "h": "VideoAgent",
-    "d": "在7倍存储容量下达到与基线相同的命中率，证明视觉token在存储效率上具有显著优势"
+    "h": "DVD",
+    "d": "在TPOT SLO限制下好通量提升1.1倍，在TTFT SLO下提升1.4倍，说明在不同约束下均有效"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "视觉token因尺寸小且可跨提示复用，天然适合在多用户并发场景中作为计算重用单元，突破了传统缓存在规模与复用性上的瓶颈",
-  "type": "换个视角",
-  "basis": "视觉token小尺寸且可跨提示复用，能有效支持多用户并发下的计算重用，优于KV缓存和嵌入缓存的协同能力",
-  "reuse": "视频理解、多模态推理、长视频分析等需要频繁重读帧的场景"
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) let users query video in natural language. Video agents built on VLMs search, summarize, and answer open-ended questions over long videos, and they are being deployed for physical AI in factories, warehouses, and cities. One smart-city deployment already runs such agents over 30,000 camera streams, and serving VLMs efficiently has become a focus of recent serving systems.",
+   "Under concurrent load, however, both caches leave many repeated reads unserved, for three reasons. First, the KV cache is too large to keep for many users. One hour of video produces 135.9 GB of KV cache for InternVL3.5-8B, or 19.6 GB after compression. Even on remote storage, a KV cache is therefore often evicted before its frames are read again, and the next read pays for materialization and prefill in full. Second, both caches are specific to a prefix or a model. A KV cache is exact only for the prompt prefix and the model that built it. An embedding is also tied to one model, which limits direct reuse to these conditions. Prior work relaxes these constraints for a KV cache, across prefixes or across models. But they still rely on storing the large KV cache and thus face the first problem.",
+   "Finally, the two caches are managed in isolation. Existing systems keep the two caches in separate storage pools of fixed capacity and do not use the two caches together for the same frame. As a result, techniques that recompute part of a KV cache to hide its transfer cannot start from the stored embeddings and have to materialize the frames again when applied to video.",
+   "Our key observation is that vision tokens, the output of the vision encoder, are a reuse point free of these limits. Vision tokens are small enough to keep for many users."
+  ],
+  "exp": [
+   "At 0.5 requests/s, TokenBox achieves 33–46% lower mean TTFT than LMCache + Emb across all workloads.",
+   "As shown, TokenBox improves the goodput on every workload with different reuse patterns (Table 4).",
+   "When most frames are KV hits (ReAgent-V and Single), TokenBox gains by recomputing part of the KV cache from vision tokens while it fetches the rest, and has 1.9 ×the goodput of LMCache + Emb.",
+   "When few frames are KV hits (VTS and DVD), TokenBox gains by serving more frames from vision tokens, which fit more frames in the same capacity, and has 1.5 ×the goodput on VTS.",
+   "On DVD, the gain is 1.1 ×, as the TPOT SLO limits the goodput, and it is 1.4 ×under the TTFT SLO alone.",
+   "Lowering the keep ratio from 100% to 25% reduces the TTFT of TokenBox by 2.6 ×, retaining 98% of the original accuracy."
+  ],
+  "ins": [
+   {
+    "s": "Our key observation is that vision tokens, the output of the vision encoder, are a reuse point free of these limits.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We identify vision tokens as a reuse point for VLM serving that closes this gap.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "When a frame is materialized, its vision tokens are stored, and a later request that reads the same frame starts from these tokens instead of the video.",
+    "sec": "Motivation"
+   },
+   {
+    "s": "Additionally, our key insight is that tokens can, in principle, be shared across models.",
+    "sec": "Motivation"
+   },
+   {
+    "s": "Inspired by the observations, our goal is to use vision tokens and the KV cache together to minimize the TTFT.",
+    "sec": "Motivation"
+   },
+   {
+    "s": "As in LatentStore, separate partitions rather than one mixed LRU order let the size of each partition be set exactly and give each partition a hit-rate curve of a single format.",
+    "sec": "TokenBox Design"
+   },
+   {
+    "s": "The gain is smaller at 2.5 Gbps (7%), as TokenBox recomputes more of the KV cache from vision tokens rather than fetching it.",
+    "sec": "Evaluation"
+   },
+   {
+    "s": "TokenBox builds on a simple observation, that vision tokens are small enough to retain for many users and can be reused across prompts and models.",
+    "sec": "Conclusion"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.40534"
 }

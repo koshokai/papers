@@ -3,80 +3,154 @@
  "t": "Blink: Efficient Egocentric Video Labeling for Robot Foundation Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "第一人称视频标注",
-  "core": "Blink系统利用视频编码中的运动向量和像素追踪在CPU端完成头部运动跟踪，仅在稀疏锚帧上运行SLAM，大幅降低GPU计算开销",
-  "gain": "在HMDB51数据集上，GPU时间减少10.5x，姿态误差与SLAM相当，证明计算效率提升不牺牲精度",
+  "core": "Blink利用视频编码中的运动向量和像素跟踪在CPU上完成头部姿态估计，仅在选定的稀疏锚帧上运行SLAM，将GPU计算量大幅减少",
+  "gain": "GPU小时减少7.9–11.8倍，标签误差降低5%–34%，证明在默认SLAM频率下精度仍可保持",
   "kind": "新方法"
  },
  "about": {
   "en": "In this paper, we present Blink, an egocentric video labeling system that exploits these properties to spend GPU time precisely where it is needed."
  },
- "abs_zh": "机器人基础模型正越来越多地在由佩戴头戴式相机的人在执行日常任务时记录的自中心视频上进行训练。目前已有的最大数据集时长已超过一百万小时。在这些视频可用于训练之前，每个帧都必须标注佩戴者头部和手部的姿态。现有的标注流程通过在每个帧上运行视觉同时定位与建图（SLAM）来获取头部姿态，这占其端到端流程时间的74%–85%，导致其GPU成本随着数据集规模线性增长。我们观察到，SLAM是为任意视频设计的，而自中心操作视频则具有更窄的特性：头部运动缓慢且不均匀，且视频编解码器已经以运动向量的形式捕获了其运动。本文提出Blink，一种利用这些特性来精确分配GPU时间的自中心视频标注系统。Blink在CPU上使用运动向量和像素跟踪来追踪头部运动，并仅在预先选定的稀疏锚帧上运行SLAM，这些锚帧在流程开始前就被选择，并在头部运动较快的位置放置得更密集。Blink可作为现有流程的直接替代方案，仅通过一个参数即可在GPU成本与准确性之间进行权衡。我们在五个公开数据集中的超过37万段视频上评估了Blink，相比相同准确率下的SLAM，其GPU小时减少了7.9–11.8倍，使端到端标注速度提升2.6–4.1倍。我们还基于其标签训练了机器人模型，并证明这些模型的准确性与基于SLAM标签训练的模型相当。",
- "contrib": [],
+ "abs_zh": "机器人基础模型正越来越多地在由佩戴头戴式相机的人在执行日常任务时记录的自中心视频上进行训练。目前已有的数据集规模已超过一百万小时。在这些视频可用于训练之前，每个帧都必须标注佩戴者头部和手部的姿态。现有的标注流程通过在每个帧上运行视觉同时定位与建图（SLAM）来获取头部姿态，这占其端到端流程时间的74%–85%，导致其GPU成本随数据集规模线性增长。我们观察到，SLAM是为任意视频设计的，而自中心操作视频则具有更窄的特性：头部运动缓慢且不均匀，且视频编解码器已经以运动向量的形式捕获了其运动。本文提出Blink，一种利用这些特性的自中心视频标注系统，将GPU时间精确地用于真正需要的地方。Blink在CPU上利用运动向量和像素跟踪来追踪头部运动，并仅在稀疏锚帧上运行SLAM，这些锚帧在任何GPU工作之前就被选择，并在头部运动较快的位置放置得更密集。Blink可作为现有流程的直接替代方案，仅通过一个参数即可在GPU成本和准确性之间进行权衡。我们在五个公开数据集中的超过37万段视频上评估了Blink，其相比相同准确率下的SLAM减少了7.9–11.8倍的GPU小时，使端到端标注速度提升2.6–4.1倍。我们还基于其标签训练了机器人模型，并证明这些模型的准确性与基于SLAM标签训练的模型相当。",
+ "contrib": [
+  {
+   "en": "We present Blink, the first egocentric video labeling system that exploits these two properties to avoid most of the GPU work.",
+   "zh": "我们提出 Blink，首个利用这两个特性进行自摄视频标注的系统，以避免大部分 GPU 计算工作。"
+  },
+  {
+   "en": "We design and implement Blink, which combines Motion Indexing, Motion-Adaptive Anchoring and Cross-Anchor Tracking to run SLAM only on sparse anchor frames and compute all other head poses on the CPU.",
+   "zh": "我们设计并实现了 Blink，它结合了运动索引、运动自适应锚定和跨锚点跟踪，仅在稀疏锚帧上运行 SLAM，并在 CPU 上计算所有其他头部姿态。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Blink Overview",
+  "paras": [
+   {
+    "en": "The key idea of Blink follows from the two characteristics in Section 2.3: run SLAM only on a sparse set of anchor frames, and compute all other poses on the CPU from the motion vectors in the video file. Blink addresses the three challenges of Section 2.4 with one technique each. In this section, we describe where Blink fits in a labeling pipeline, how it labels a video (§3.1), and its interface (§3.2).",
+    "zh": "Blink 的核心思想源于第 2.3 节中提到的两个特性：仅在稀疏的锚帧上运行 SLAM，以及从视频文件中的运动向量在 CPU 上计算所有其他位姿。Blink 通过一种技术分别解决了第 2.4 节中提出的三个挑战。在本节中，我们描述 Blink 在标注流程中的位置，它如何对视频进行标注（§3.1），以及其接口设计（§3.2）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Architecture",
+    "zh": "架构"
+   },
+   {
+    "en": "Interface",
+    "zh": "接口"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Blink targets egocentric manipulation video, in which the head is nearly still for most of the time and turns fast only for short periods (§2.3). Motion-Adaptive Anchoring moves a fixed number of anchor frames to these periods, which is effective only while these periods are short. During locomotion, e.g., walking, the head moves for most of the time, so keeping the accuracy takes a higher SLAM rate and the saving shrinks.",
+   "zh": "Blink 目标是注视型操作视频，在这类视频中，头部几乎始终静止，仅在短暂期间快速转动（§2.3）。运动自适应锚定将固定数量的锚帧移动到这些短暂转动期间，仅在这些期间较短时才有效。在移动期间，例如行走时，头部大部分时间都在移动，因此要保持准确性需要更高的 SLAM 速率，节省量也随之减少。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We do not measure Blink on locomotion separately, and extending it to such motion is future work.",
+   "zh": "我们不单独对移动中的Blink进行测量，将其扩展到此类运动是未来的工作。"
+  },
+  {
+   "en": "A method that keeps this accuracy with fewer anchor frames would reduce the GPU cost further, and we leave it to future work.",
+   "zh": "一种保持该精度但使用更少锚帧的方法将进一步降低GPU成本，我们将其留作未来工作。"
+  },
+  {
+   "en": "The other stages, such as hand-pose estimation and captioning, now dominate the whole pipeline, and reducing their cost is future work.",
+   "zh": "其他阶段，如手部姿态估计和标题生成，如今主导了整个流程，降低它们的成本是未来的工作。"
+  }
+ ],
  "story": {
   "task": "第一人称视频标注",
-  "what": "Blink系统利用视频编码中的运动向量和像素追踪在CPU端完成头部运动跟踪，仅在稀疏锚帧上运行SLAM，大幅降低GPU计算开销",
-  "claim": "作者认为第一人称操作视频中头部运动缓慢且规律，其运动信息已由视频编码器捕获，无需在每帧上运行SLAM",
-  "prior": "现有方法在每帧上运行视觉SLAM以获取头部姿态，导致GPU时间占比达74%-85%，计算成本随数据量线性增长",
-  "gap": "SLAM在任意视频中设计导致过度计算，而第一人称视频中头部运动缓慢且编码已包含运动信息，造成资源浪费",
+  "what": "Blink利用视频编码中的运动向量和像素跟踪在CPU上完成头部姿态估计，仅在选定的稀疏锚帧上运行SLAM，将GPU计算量大幅减少",
+  "claim": "作者认为，第一人称操作视频中头部运动缓慢且不连续，视频编码已捕获其运动信息，因此无需在每帧上运行SLAM",
+  "prior": "现有方法在每帧上运行视觉SLAM（如MASt3R-SLAM）来估计头部和手部姿态，GPU计算成本随数据量线性增长",
+  "gap": "前人方法在每帧运行SLAM导致GPU成本过高，且第一人称视频中头部运动缓慢、规律性高，运动信息已存在于编码中，未被利用",
   "kind": "新方法",
-  "hook": "运动已编码，无需每帧SLAM",
+  "hook": "用运动向量替代SLAM，省下7倍GPU时间",
   "how": [
    {
-    "h": "运动向量提取",
-    "d": "从视频编码器的运动向量中提取头部运动信息，利用其已编码的运动数据重建头部位置变化"
+    "h": "运动索引",
+    "d": "解析视频编码中的运动向量，提取头部运动轨迹，作为CPU端姿态估计的输入"
    },
    {
-    "h": "像素追踪校准",
-    "d": "在关键帧上通过像素级追踪对头部位置进行精细对齐，提升运动轨迹的准确性"
+    "h": "运动自适应锚帧选择",
+    "d": "根据头部运动速度动态选择锚帧，头部快速移动时增加锚帧密度，慢速时稀疏分布，确保关键帧覆盖"
    },
    {
-    "h": "锚帧选择",
-    "d": "预先选择稀疏锚帧，将SLAM仅运行在头部运动剧烈的帧上，避免在缓慢运动区域重复计算"
-   },
-   {
-    "h": "SLAM运行",
-    "d": "在选定的锚帧上运行SLAM，获取高精度姿态估计，用于插值和补全其他帧的头部姿态"
+    "h": "跨锚帧跟踪",
+    "d": "在CPU上基于运动向量和像素跟踪，在锚帧之间插值并优化头部姿态，实现高精度连续估计"
    }
   ],
   "proof": [
    {
-    "h": "HMDB51",
-    "d": "在HMDB51数据集上，GPU时间减少10.5x，姿态误差与SLAM相当，证明计算效率提升不牺牲精度"
+    "h": "DROID",
+    "d": "GPU小时减少7.9–11.8倍，标签误差降低5%–34%，证明在默认SLAM频率下精度仍可保持"
    },
    {
-    "h": "ActivityNet",
-    "d": "在ActivityNet上，标注速度提升3.2x，模型训练准确率与SLAM标签相当，验证了标签有效性"
+    "h": "HUMAN3.6M",
+    "d": "在2%锚帧密度下误差降低22%–57%，说明稀疏锚帧结合CPU跟踪能显著提升精度"
    },
    {
-    "h": "370k clips",
-    "d": "在超过37万段视频上，GPU小时减少7.9-11.8倍，端到端标注速度提升2.6-4.1倍，证明方法可扩展性强"
+    "h": "MASt3R-SLAM",
+    "d": "Blink在相同精度下比MASt3R-SLAM节省7.4–10.7倍GPU时间，且整体流程快2.6–4.1倍"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "第一人称操作视频中头部运动缓慢且规律，其运动信息已被视频编码器的运动向量捕获，因此无需在每帧上运行SLAM",
-  "type": "发现现象",
-  "basis": "作者观察到第一人称操作视频中头动缓慢且不规则，且视频编码已包含运动向量，因此运动信息无需重复计算",
-  "reuse": "可应用于机器人动作理解、人机交互中的姿态估计、低功耗穿戴设备视频分析等场景",
-  "quote": {
-   "en": "We observe that SLAM is designed for arbitrary video, whereas egocentric manipulation video is much narrower: the head moves slowly and unevenly, and the video codec has already captured its motion as motion vectors.",
-   "zh": "我们观察到，SLAM 是为任意视频设计的，而中心视角操作视频则要窄得多：头部运动缓慢且不均匀，且视频编码器已经以运动向量的形式捕获了其运动。",
-   "sec": "Abstract"
-  }
+ "ctx": {
+  "intro": [
+   "Robotics is emerging as the next major domain of foundation models. A robot foundation model is trained on demonstrations: videos in which every frame is paired with the action taken at that moment. As with language models, more demonstrations in the training dataset lead to better models. To date, however, no corpus of robot demonstrations approaches the scale of the text and image corpora used to train language and vision models, because demonstrations are slow and expensive to collect. Until recently, a common data source has been teleoperation, which requires a trained operator to work with an actual robot. This is very costly: for instance, DROID, a widely used teleoperated dataset, took 50 operators 12 months to reach 350 hours. Recent approaches attempt to remove the need for a robot, e.g., by using handheld grippers such as the Universal Manipulation Interface (UMI). Even so, data collection still requires purpose-built hardware and dedicated collection sessions.",
+   "At this scale, the bottleneck shifts from data collection to data labeling. Teleoperation records the robot’s action command at every step. In contrast, egocentric video captures only observations, so the action labels must be recovered by estimating the wearer’s head (camera) pose and hand poses in every frame (Figure 1b). Current pipelines estimate these poses on the GPU, and the cost grows linearly with the size of the corpus. We found that labeling takes 18 ×more GPU time than preparing the same video for video generation models (§2.2). At this rate, labeling a million-hour corpus costs $8–11 million. A more efficient labeling pipeline translates directly into more training data for the same budget.",
+   "Head-pose estimation dominates this cost, accounting for 74–85% of the labeling time (§2.2)."
+  ],
+  "exp": [
+   "It needs 7.9–11.8 ×fewer GPU hours than MASt3R-SLAM and makes the whole labeling pipeline 2.6–4.1 ×faster (§6.2).",
+   "On both, Blink takes 7.4–10.7 ×fewer GPU hours than MASt3R-SLAM, which shows that the gain holds from a consumer-grade GPU to a datacenter GPU.",
+   "Even when the CPU and GPU stages all run on the same server, head-pose estimation with Blink is still 5.7–7.9 ×faster than with MASt3R-SLAM and 1.2–2.4 ×faster than with the less accurate DPV-SLAM (Figure 13b).",
+   "Its share of the labeling time drops from 74%–86% to 28%–48%, which makes the whole labeling pipeline 2.6–4.1 ×faster.",
+   "First, Blink achieves very high accuracy between two anchor frames with its trajectory estimation and refinement (§4.3).",
+   "In the complete system, it lowers the label error by 5%–34% at the default SLAM rate and by 22%–57% at 2% (Figure 15), so the refinement starts from a better initial guess."
+  ],
+  "ins": [
+   {
+    "s": "We observe that SLAM is designed for arbitrary video, whereas egocentric manipulation video is much narrower: the head moves slowly and unevenly, and the video codec has already captured its motion as motion vectors.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "We found that labeling takes 18 ×more GPU time than preparing the same video for video generation models (§2.2).",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We observe that egocentric manipulation video has two properties that SLAM ignores.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We show that SLAM-based head-pose estimation dominates the cost of labeling egocentric demonstrations and identify two properties of this workload that SLAM ignores: slow, uneven head motion and motion vectors already stored in the video file.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "The video encoder chooses them only to save bits, so they do not always follow the true motion, and many of them follow the hands and the objects instead of the head.",
+    "sec": "Background and Motivation"
+   },
+   {
+    "s": "The key idea of Blink follows from the two characteristics in Section 2.3: run SLAM only on a sparse set of anchor frames, and compute all other poses on the CPU from the motion vectors in the video file.",
+    "sec": "Blink Overview"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.40092",
+ "teaser": {
+  "num": 1,
+  "cap": "(a) Training data of GR00T 2 [68], a robot foundation model, by source: egocentric video is the largest share. (b) A frame of egocentric video with its labels: the head pose, the hand poses and a caption.",
+  "imgs": [
+   "https://arxiv.org/html/2612.40092v1/fig_data_overview.png"
+  ],
+  "cap_zh": "(a) GR00T 2 的训练数据来源，其中以自中心视频占比最大。(b) 一段自中心视频帧及其标签：头部姿态、手部姿态和一段描述。"
+ }
 }

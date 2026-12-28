@@ -3,67 +3,148 @@
  "t": "RayCode: Thinking with Rays for Zero-Shot Spatial Reasoning",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "零样本空间推理",
-  "core": "RayCode 基于感知阶段构建的射线世界，将每个检测到的对象表示为自身视角下的射线，查询时通过通用LLM读取射线记录并调用校准的射线工具，直接计算方向、距离、大小和空间顺序，无需访问图像或世界坐标",
-  "gain": "在VSI-Bench上比直接处理视频帧的方法提升5.5分，说明射线表示在绝对空间推理中更高效",
+  "core": "RayCode将场景感知构建的射线世界传递给语言模型，模型无需访问图像或世界坐标，仅通过射线记录和校准工具计算空间关系",
+  "gain": "在VSI-Bench上比直接处理视频帧的方法提升5.5分，说明在复杂空间关系推理中更稳定",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose RayCode, a training-free agent that leverages the representation passed from perception to reasoning."
  },
- "abs_zh": "多模态大语言模型在从视频中进行空间推理方面仍存在困难，尤其在方向判断上。现有的基于视频的模型通常为每个查询重新处理帧。需要读取世界坐标系场景描述的模型必须自行将坐标转换到查询的参考系中，常常会混淆左右方向。我们提出 RayCode，这是一种无需训练的智能体，利用感知阶段传递到推理阶段的表示。感知阶段为每个场景构建一个 Ray World，将每个检测到的对象编码为自身视角坐标系下的射线。对于每个查询，一个通用的大语言模型读取紧凑的射线记录，并调用校准的射线工具，在查询的参考系中计算方向、距离、尺寸以及空间顺序，而无需访问图像或世界坐标。与直接处理视频帧的相同模型相比，RayCode 在 VSI-Bench 上提升 5.5 分，在 STI-Bench 上提升 10.0 分，输入 token 数量少于一半，尤其在相对方向任务上提升显著，达到 29.1 分。",
- "contrib": [],
+ "abs_zh": "多模态大语言模型在从视频中进行空间推理方面仍存在困难，尤其在方向判断上。现有的基于视频的模型通常为每个查询重新处理帧。需要读取世界坐标系场景描述的模型必须自行将坐标转换到查询的参考系中，常常会混淆左右方向。我们提出 RayCode，这是一种无需训练的智能体，利用感知阶段传递到推理阶段的表示。感知阶段为每个场景构建一个 Ray World，将每个检测到的对象编码为自身视角坐标系下的射线。对于每个查询，通用大语言模型读取一个紧凑的射线记录，并调用校准过的射线工具，在查询的参考系中计算方向、距离、尺寸以及空间顺序，而无需访问图像或世界坐标。与直接处理视频帧的相同模型相比，RayCode 在 VSI-Bench 上提升 5.5 分，在 STI-Bench 上提升 10.0 分，且输入 token 数量少于一半，尤其在与相对方向相关的任务上提升 29.1 分。",
+ "contrib": [
+  {
+   "en": "We propose the Ray World, a representation that keeps every observation as a ray in its own viewpoint’s frame and exposes no world coordinates.",
+   "zh": "我们提出 Ray World，一种将每个观测值作为其自身视角帧下的射线进行表示，并不暴露世界坐标系的表示方法。"
+  },
+  {
+   "en": "We propose RayCode, a training-free agent: perception builds the Ray World once per scene, and a general LLM reads the measured rays and calls calibrated ray tools without seeing a pixel.",
+   "zh": "我们提出 RayCode，一个无需训练的智能体：感知模块在每个场景中构建一次 Ray World，一个通用的 LLM 阅读测得的射线并调用校准过的射线工具，而无需看到像素。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Problem Formulation and Overview.",
+    "zh": "问题建模与概述。"
+   },
+   {
+    "en": "Our approach addresses visual question answering using a frozen LLM that reasons without direct access to pixels. Given a scene observation O, which may be a video I_t_t=1T, an image, or an egocentric sequence with depth, and a query q, our goal is to generate an answer hata without additional model training.",
+    "zh": "我们的方法通过一个冻结的LLM来解决视觉问答问题，该LLM在不直接访问像素的情况下进行推理。给定一个场景观测O，它可能是一个视频I_t_t=1T、一张图像，或带有深度的自中心序列，以及一个查询q，我们的目标是在无需额外模型训练的情况下生成答案hata。"
+   },
+   {
+    "en": "RayCode consists of two main components, a perception module and an LLM agent, as illustrated in Fig. 2. The perception module P converts the scene observation O into a Ray World as W=P(O). W here is a geometric representation constructed from camera rays. Since W is independent of the query, it is built once per scene and reused across all queries about that scene.",
+    "zh": "RayCode 由两个主要组件构成，即一个感知模块和一个 LLM 智能体，如图 2 所示。感知模块 P 将场景观测 O 转换为 Ray World，即 W=P(O)。W 是一种由相机射线构建的几何表示。由于 W 与查询无关，因此它在每个场景中仅构建一次，并在该场景的所有查询中重复使用。"
+   },
+   {
+    "en": "Camera and object rays.",
+    "zh": "相机与物体射线。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We identify world-frame representations as a major source of left–right errors in 3D reasoning because they require the language model to transform coordinates into the query’s reference frame while preserving handedness. RayCode instead represents detections as rays in their source viewpoints’ coordinate frames and uses calibrated tools to compute spatial quantities in the query’s reference frame. Perception runs once per scene, and no additional training is required.",
+   "zh": "我们识别出世界坐标表示是3D推理中左右错误的主要来源，因为它们要求语言模型将坐标转换到查询的参考坐标系中，同时保持手性。RayCode将检测表示为源视角坐标系中的射线，并使用校准工具计算查询参考坐标系中的空间量。Perception每场景运行一次，且无需额外训练。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "零样本空间推理",
-  "what": "RayCode 基于感知阶段构建的射线世界，将每个检测到的对象表示为自身视角下的射线，查询时通过通用LLM读取射线记录并调用校准的射线工具，直接计算方向、距离、大小和空间顺序，无需访问图像或世界坐标",
-  "claim": "作者认为空间方向推理的本质是坐标系转换的可计算性，而非对图像内容的逐帧解析",
-  "prior": "现有视频模型通常对每个查询重新处理帧，或在世界坐标系中手动转换物体坐标，容易混淆左右方向",
-  "gap": "前人方法依赖图像帧的重复解析和坐标系转换，易出错且计算开销大，未充分解耦感知与推理阶段的坐标表示",
+  "what": "RayCode将场景感知构建的射线世界传递给语言模型，模型无需访问图像或世界坐标，仅通过射线记录和校准工具计算空间关系",
+  "claim": "作者认为空间推理的瓶颈在于世界坐标系下的坐标变换导致左右混淆，而非模型对空间结构的理解能力不足",
+  "prior": "现有视频模型对每个查询重新处理帧，或自行将坐标转换至查询参考系，容易混淆左右方向",
+  "gap": "前人方法依赖世界坐标系进行坐标变换，导致在方向判断上频繁出错，RayCode通过射线本地坐标避免了这一问题",
   "kind": "新方法",
-  "hook": "射线世界解耦感知与推理",
+  "hook": "本地射线避免坐标混淆",
   "how": [
    {
     "h": "构建射线世界",
-    "d": "感知阶段为每个场景构建射线世界，将检测到的物体表示为自身视角下的射线，记录其方向、长度和位置"
+    "d": "感知模块将场景观测转换为射线世界，每个检测到的对象以射线形式存储在其自身视角坐标系中，不包含世界坐标"
    },
    {
-    "h": "查询推理",
-    "d": "查询时，通用LLM读取射线记录，调用校准的射线工具，基于射线间几何关系计算方向、距离、大小和空间顺序"
+    "h": "读取射线记录",
+    "d": "语言模型在推理时读取射线世界中的射线记录，无需查看原始图像或世界坐标，直接获取物体在各自视角下的位置信息"
+   },
+   {
+    "h": "调用校准工具",
+    "d": "模型调用预校准的射线工具，根据射线在不同视角下的关系，计算出查询参考系下的方向、距离、大小和空间顺序"
    }
   ],
   "proof": [
    {
     "h": "VSI-Bench",
-    "d": "在VSI-Bench上比直接处理视频帧的方法提升5.5分，说明射线表示在绝对空间推理中更高效"
+    "d": "在VSI-Bench上比直接处理视频帧的方法提升5.5分，说明在复杂空间关系推理中更稳定"
    },
    {
     "h": "STI-Bench",
-    "d": "在STI-Bench上提升10.0分，表明在复杂空间关系推理中射线方法更具鲁棒性"
+    "d": "在STI-Bench上提升10.0分，表明在绝对位置和空间布局推理中表现更优"
    },
    {
     "h": "相对方向任务",
-    "d": "在相对方向任务上提升29.1分，证明射线表示在方向判断上显著优于传统帧级处理"
+    "d": "在相对方向任务上提升29.1分，显著缓解了左-右混淆问题，验证了本地坐标系的有效性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "空间方向推理的关键在于坐标系之间的可计算转换，而非对图像内容的逐帧理解",
-  "type": "换个视角",
-  "basis": "感知阶段构建的射线世界能直接编码视角下的物体位置，查询时通过工具调用实现坐标变换，避免了图像解析中的方向混淆",
-  "reuse": "机器人导航、自动驾驶中的相对位置判断、室内空间布局推理"
+ "ctx": {
+  "intro": [
+   "After briefly looking around a kitchen, for example, a person can recall which side of the sink the fridge is on, estimate how far the table is from the door, and remember whether the oven or the microwave appeared first. This ability to organize visual observations and reason about size, distance, direction, and order is central to visual-spatial intelligence, which plays a key role in robotics, autonomous driving, and augmented reality. Beyond recalling observed relationships, spatial reasoning also requires interpreting the layout from viewpoints that were never directly observed. This requires a coherent spatial representation that extends beyond any single observed view. Humans can construct such a representation by integrating a few views of an environment into a persistent spatial layout.",
+   "In computer vision and robotics, spatial understanding has traditionally relied on explicit 3D representations, including reconstructed scene geometry, 3D scene graphs, and point clouds for 3D question answering. While these approaches explicitly encode scene geometry, multimodal large language models (MLLMs) have more recently emerged as an alternative, learning to interpret scenes directly from visual and textual inputs. However, recognizing objects does not imply understanding how they are arranged in 3D. These models can often identify what is present but struggle to determine where objects are relative to one another, even when trained on spatial data or augmented with depth and reconstruction features. VSI-Bench further demonstrated that MLLMs still struggle to integrate observations across views into a consistent global layout."
+  ],
+  "exp": [],
+  "ins": [
+   {
+    "s": "When shifting between these frames, the LLM may reverse left and right despite otherwise correct reasoning, or default to the camera’s viewpoint rather than adopt the requested one.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We show that a world-frame scene description makes the LLM change reference frames by itself, reversing left and right about three times as often as with the same perception given as rays.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "When a question describes an object in a given frame instead of naming its category, a VLM draws its box in that frame directly.",
+    "sec": "Method"
+   },
+   {
+    "s": "Here, range denotes Euclidean distance from the camera, rather than depth along the optical axis.",
+    "sec": "Method"
+   },
+   {
+    "s": "It equals the azimuth alpha with the camera replaced by an imagined observer, so the tool performs the frame change instead of the LLM.",
+    "sec": "Method"
+   },
+   {
+    "s": "Specifically, processing 32 video frames instead of using RayCode lowers the average score by 5.5 points and the score on relative direction by 29.1 points, while increasing left–right reversals from 12.5% to 41.3%.",
+    "sec": "Results and Discussions"
+   },
+   {
+    "s": "We identify world-frame representations as a major source of left–right errors in 3D reasoning because they require the language model to transform coordinates into the query’s reference frame while preserving handedness.",
+    "sec": "Conclusion"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.37097",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of RayCode. Perception compiles the video into a Ray World once per scene, keeping each detection as a ray in its own view’s coordinate frame. For each question, a frozen LLM receives only text, including the question, a compact ray record, and tool specifications. At each step, the LLM either calls a tool and receives its output as additional context or returns the final answer, without ever accessing images.",
+  "imgs": [
+   "https://arxiv.org/html/2612.37097v1/raycode_architecture_final.png"
+  ],
+  "cap_zh": "RayCode 的概述。感知模块将视频编译为每个场景中的一个 Ray World，将每个检测结果作为该视角坐标系下的一个射线保留。对于每个问题，一个冻结的 LLM 仅接收文本输入，包括问题本身、一个紧凑的射线记录以及工具规格。在每一步中，LLM 要么调用工具并将其输出作为额外上下文接收，要么直接返回最终答案，整个过程中从未访问图像。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Three ways to answer the same direction question. (1) A VLM reprocesses sampled frames for each question without seeing all three objects together (G1). (2) Spatial code relies on the LLM to transform coordinates into the question’s reference frame, leading to a left–right reversal (G2); correcting such errors has required training (G3). (3) Our RayCode constructs a Ray World once per scene. A zero-shot agent then reads the ray record, calls turn, and answers correctly.",
+  "imgs": [
+   "https://arxiv.org/html/2612.37097v1/raycode_teaser_v10.png"
+  ],
+  "cap_zh": "回答同一个方向问题的三种方式。(1) 一个视觉-语言模型（VLM）为每个问题单独处理采样的帧，而未同时看到三个物体（G1）。(2) 空间编码依赖于大语言模型（LLM）将坐标转换到问题的参考系中，导致左右颠倒（G2）；纠正此类错误需要训练（G3）。(3) 我们的 RayCode 为每个场景构建一个射线世界。随后，一个零样本智能体读取射线记录，调用转向操作，并正确作答。"
+ }
 }

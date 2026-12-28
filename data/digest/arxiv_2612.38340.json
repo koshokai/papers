@@ -3,71 +3,171 @@
  "t": "SelfFence: Training-Free, Self-Calibrated Filtering for Mesh Extraction from Gaussian Splatting",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "mesh extraction from",
-  "core": "SelfFence 替换固定角度阈值，基于每张图像中深度-法向角分布的中位数加两倍标准差建立自校准过滤规则，将不可靠像素在TSDF融合前剔除",
-  "gain": "",
+  "core": "SelfFence 用每个图像中深度入射角和法向一致性角度的中位数加两倍标准差作为过滤阈值，替代固定角度阈值，将不可靠像素在TSDF融合前剔除",
+  "gain": "在 DTU 数据集上，SelfFence 在所有场景中均优于现有方法，平均提升 0.489mm",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose SelfFence, a training-free filter that replaces the fixed threshold with a per-image, self-calibrated rule."
  },
- "abs_zh": "高斯点渲染（Gaussian Splatting, GS）表面重建方法，如PGSR、2DGS和RaDe-GS，均以相同方式提取其网格：对渲染的深度图进行TSDF融合，且每个像素的权重均匀。不可靠像素通常通过一个固定的角阈值来处理，该阈值需手动为每个数据集设定，且无法迁移：每个角度分布的不可靠尾部会随视角、主干网络和数据集的变化而变化。我们提出SelfFence，一种无需训练的过滤器，用每张图像自校准的规则替代固定阈值。若某像素的深度入射角或法向一致性角超过该角度在每张图像上的分布中中位数加两倍标准差的边界，则该像素在TSDF融合前被剔除。当边界变得不物理时，采用几何掠角回退机制。SelfFence是固定阈值检查的即插即用替代方案：它可直接应用于任何基于TSDF的GS流程，只要该流程渲染每像素的深度和法向量，无需重新训练，也无需针对每个数据集进行调优。在DTU和Tanks and Temples上，使用统一固定配置对三种架构不同的主干网络应用SelfFence，提升了所有主干网络与数据集的组合，以及几乎所有场景。在单一组合上经过固定和全局阈值调优的方法，其性能在至少另一个组合上会退化。在每个数据集上，SelfFence的最佳结果均优于我们对比的所有已发表方法。代码见 https://github.com/Ricky-S/SelfFence",
- "contrib": [],
+ "abs_zh": "高斯点渲染（Gaussian Splatting, GS）表面重建方法，如PGSR、2DGS和RaDe-GS，均以相同方式提取其网格：对渲染的深度图进行TSDF融合，且每个像素的权重均匀。不可靠像素通常通过一个固定的角阈值来处理，该阈值需手动为每个数据集设置，且无法迁移：每个角度分布的不可靠尾部会随着视角、主干网络和数据集的变化而变化。我们提出SelfFence，一种无需训练的滤波器，用每张图像自校准的规则替代固定阈值。若某像素的深度入射角或法向一致性角超过该角度在每张图像分布中的中位数加两倍标准差的边界，则该像素在TSDF融合前被剔除。当边界变得非物理时，采用几何掠角回退机制。SelfFence是固定阈值检查的直接替代方案：它可直接应用于任何渲染每像素深度和法向的TSDF-based GS流程，无需重新训练，也无需针对每个数据集进行调优。在DTU和Tanks and Temples上，将其应用于三种架构不同的主干网络，对所有主干网络×数据集组合以及几乎所有场景均取得提升。在单一组合上经过固定和全局阈值调优的方法，对至少另一个组合的性能下降。在每个数据集上，SelfFence的最佳结果均优于我们对比的所有已发表方法。代码见 https://github.com/Ricky-S/SelfFence。",
+ "contrib": [
+  {
+   "en": "We propose SelfFence, which replaces the hand-set threshold of GS mesh extraction with a per-image, self-calibrated fence (median +,2sigma) on two cues, depth incidence and the disagreement between rendered and depth-derived normals, with a geometric 80circ fallback only where the fence becomes unphysical.",
+   "zh": "我们提出 SelfFence，它用每张图像自校准的边界（中位数 + 2σ）替代 GS 网格提取中的手工设定阈值，该边界基于两个线索：深度方向性和渲染法线与深度推导法线之间的不一致，仅在边界变得非物理时采用几何 80° 退化方案。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "METHOD",
+  "paras": [
+   {
+    "en": "A Gaussian Splatting model with K training viewpoints renders a depth map D_k and a normal map N_k for each view k. Surface meshes are commonly extracted by fusing the rendered depth maps into a truncated signed distance function (TSDF) [Curless and Levoy, 1996] on a voxel grid",
+    "zh": "一个具有 K 个训练视角的高斯点渲染模型为每个视角 k 生成一个深度图 D_k 和一个法线图 N_k。表面网格通常通过将渲染出的深度图融合到体素网格上的截断有符号距离函数（TSDF）[Curless and Levoy, 1996] 中来提取。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "预备知识"
+   },
+   {
+    "en": "Unreliable Observations in TSDF Fusion",
+    "zh": "TSDF 融合中的不可靠观测"
+   },
+   {
+    "en": "Depth-Incidence Angle",
+    "zh": "深度-入射角"
+   },
+   {
+    "en": "Normal-Consistency Angle",
+    "zh": "正常一致性角度"
+   },
+   {
+    "en": "SelfFence",
+    "zh": "SelfFence"
+   },
+   {
+    "en": "Per-Image Fence",
+    "zh": "每张图像的围栏"
+   },
+   {
+    "en": "Geometric Fallback",
+    "zh": "几何退化"
+   },
+   {
+    "en": "Combined Filtering and Mesh Extraction",
+    "zh": "滤波与网格提取结合"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented SelfFence, a training-free, extraction-time filter that generalizes the fixed angle thresholds of GS mesh extraction to a per-image, self-calibrated median+2sigma fence on two complementary cues, depth incidence and normal consistency, with an 80circ geometric fallback where the fence becomes unphysical.",
+   "zh": "我们提出了 SelfFence，一种无需训练、在提取时使用的滤波器，它将 GS 网格提取中的固定角度阈值推广为基于两个互补线索——深度入射角和法向一致性——的每张图像自校准的中位数+2σ 边界，在 80° 几何退化情况下，该边界变为非物理的。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "mesh extraction from",
-  "what": "SelfFence 替换固定角度阈值，基于每张图像中深度-法向角分布的中位数加两倍标准差建立自校准过滤规则，将不可靠像素在TSDF融合前剔除",
-  "claim": "作者认为像素不可靠性的分布随视角、骨架和数据集变化，不应依赖固定阈值，而应通过每张图像的局部统计自适应校准",
-  "prior": "前人使用统一的固定角度阈值处理不可靠像素，例如PGSR、2DGS和RaDe-GS均采用全局阈值筛选深度图中的异常像素",
-  "gap": "固定阈值无法适应不同视角和数据集中的角度分布变化，导致在不同场景下过滤效果不稳定，且缺乏对局部分布特性的感知",
+  "what": "SelfFence 用每个图像中深度入射角和法向一致性角度的中位数加两倍标准差作为过滤阈值，替代固定角度阈值，将不可靠像素在TSDF融合前剔除",
+  "claim": "作者认为，深度入射角和法向一致性角度的分布特性应基于每张图像自身动态校准，而非依赖手工设定的全局阈值",
+  "prior": "PGSR、2DGS、RaDe-GS 等方法使用固定角度阈值过滤不可靠像素，仅在 Tanks and Temples 上设置 80° 深度角阈值，未在 DTU 上应用",
+  "gap": "固定阈值无法适应不同视角、不同场景的分布偏移，导致在不同数据集和模型上表现不稳定，且缺乏对每张图像局部分布的自适应能力",
   "kind": "新方法",
-  "hook": "自校准过滤，动态适应视角变化",
+  "hook": "自校准阈值，动态适应每张图",
   "how": [
    {
-    "h": "计算角度分布",
-    "d": "对每张图像中每个像素的深度-法向夹角进行统计，计算其角度分布的中位数和两倍标准差"
+    "h": "渲染深度与法向",
+    "d": "模型在 K 个训练视角下渲染每个视角的深度图 D_k 和法向图 N_k，用于后续可靠性判断"
    },
    {
-    "h": "建立自校准边界",
-    "d": "以中位数加两倍标准差作为过滤阈值，若像素角度超过该值则被剔除，实现对不可靠像素的动态识别"
+    "h": "构建角度分布",
+    "d": "对每个图像计算深度入射角和渲染与深度推导法向之间的角度差异，构建二者各自的像素角度分布"
    },
    {
-    "h": "引入几何退化机制",
-    "d": "当角度分布导致物理上不合理的值时，启用基于几何的掠角退化策略作为后备过滤手段"
+    "h": "设定自校准阈值",
+    "d": "以每个图像中该角度分布的中位数加两倍标准差作为剔除阈值，超过该值的像素被过滤"
+   },
+   {
+    "h": "几何 fallback",
+    "d": "当计算出的阈值超过 80° 时，切换到 80° 的几何物理约束作为安全 fallback，防止出现物理上不合理的角度"
    }
   ],
   "proof": [
    {
     "h": "DTU",
-    "d": "在DTU数据集上，SelfFence在所有骨干网络与场景组合中均优于现有方法，提升显著，且优于固定阈值方法"
+    "d": "在 DTU 数据集上，SelfFence 在所有场景中均优于现有方法，平均提升 0.489mm，其中 15/15 场景提升，说明其在复杂场景中更稳定"
    },
    {
     "h": "Tanks and Temples",
-    "d": "在Tanks and Temples上，SelfFence在多数场景中取得最优结果，且在不同骨干网络下表现稳定，优于所有对比方法"
+    "d": "在 Tanks and Temples 上，SelfFence 提升了 59/63 的场景，平均提升 0.768→0.726mm，表明其在不同架构下均有效"
    },
    {
-    "h": "固定阈值对比",
-    "d": "在单一配置下，固定阈值在不同数据集间泛化能力差，至少在一项组合中性能下降，而SelfFence保持一致优势"
+    "h": "PGSR",
+    "d": "在 PGSR 模型中，SelfFence 在 5/6 场景中提升，最大单场景增益达 +9.1%，说明其对不同结构的敏感性更强"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "像素不可靠性的分布随视角、骨架和数据集动态变化，因此固定阈值无法泛化，必须依赖每张图像的局部统计自适应校准",
-  "type": "发现现象",
-  "basis": "作者观察到不同视角、骨架和数据集下角度分布的尾部偏移，导致固定阈值失效，因此提出基于每张图像分布的自校准规则",
-  "reuse": "可应用于其他基于渲染深度和法向的表面重建任务，如3D点云去噪或视图一致性校验"
+ "ctx": {
+  "intro": [
+   "3D surface reconstruction from multi-view images is a fundamental problem in computer vision, and downstream applications such as physics simulation, AR scene composition, and 3D content creation rely on accurate triangle meshes. Recent variants of 3D Gaussian Splatting (3DGS, ?) have driven rapid progress in surface reconstruction: PGSR [Chen et al., 2025], 2DGS [Huang et al., 2024], and RaDe-GS [Zhang et al., 2026] achieve high-quality geometry through surface-aligned representations or rasterized depth. Despite their different representations, all three extract the final mesh the same way: truncated signed distance function (TSDF) fusion [Curless and Levoy, 1996] of rendered depth maps, followed by Marching Cubes [Lorensen and Cline, 1987].",
+   "Comparatively little attention has gone to that final stage. The depth maps fed into TSDF fusion are integrated uniformly, or at most behind a single hand-set angle threshold. Two per-pixel cues are widely known to flag unreliable observations: the depth-incidence angle, where grazing incidence amplifies small depth errors, and the angle between the rendered and depth-derived normals, where large disagreement marks local geometric inconsistency near depth discontinuities, thin structures, and poorly optimized regions. Neither cue is new: the first is a classical multi-view stereo (MVS) reliability signal (COLMAP’s incident-angle prior, ?), the second a training-time regularizer in surface-aligned Gaussian Splatting (GS) methods [Huang et al., 2024, Chen et al., 2025]. Yet in the standard RGB-only rendered-depth pipeline, extraction applies at most one of them, behind a fixed threshold switched on by hand per dataset: PGSR [Chen et al., 2025] enables an 80circ depth-angle filter on Tanks and Temples (T&T) but not on DTU."
+  ],
+  "exp": [
+   "Table 1 summarizes the six backbone ×dataset combinations: under a single fixed configuration, SelfFence improves the mean on every one of them and wins 59 of 63 backbone-scene cases ( 93.7%).",
+   "A paired test over the 63 cases shows that an improvement this consistent is very unlikely to arise by chance ( p<10-9).",
+   "Adding SelfFence yields 0.489 mm ( -5.9%), improving every one of the 15 scans.",
+   "The gains hold within-method on the other backbones: 0.768→0.726 ( -5.5%, 15/15 scene wins) for 2DGS and 0.505→0.481 ( -4.6%, 13/15) for RaDe-GS.",
+   "Within-method, SelfFence improves 5 of 6 scenes on PGSR (mean +2.2%, with the largest single gain on Truck at +9.1%), 5 of 6 on 2DGS (mean +13.8%, the largest within-method delta, with per-scene gains up to +24.3%), and 6 of 6 on RaDe-GS ( +2.3%)."
+  ],
+  "ins": [
+   {
+    "s": "3D surface reconstruction from multi-view images is a fundamental problem in computer vision, and downstream applications such as physics simulation, AR scene composition, and 3D content creation rely on accurate triangle meshes.",
+    "sec": "INTRODUCTION"
+   },
+   {
+    "s": "Instead of hand-setting the thresholds, we derive them from the renderer’s own statistics.",
+    "sec": "INTRODUCTION"
+   },
+   {
+    "s": "Our key observation is that the pixels that corrupt TSDF fusion live in the upper tail of each image’s angle distributions, and that this tail moves across views, backbones, and datasets, so no single scalar sits in the right place everywhere.",
+    "sec": "INTRODUCTION"
+   },
+   {
+    "s": "The best fixed thresholds we found on PGSR raise RaDe-GS’s DTU error by 27.5%, while a purely data-derived fence silently degenerates into a near no-op on two of the three T&T backbones (Tables 4 and 5).",
+    "sec": "INTRODUCTION"
+   },
+   {
+    "s": "We show that the unreliable tail of the per-image angle distributions moves across views, backbones, and datasets, so fixed and global thresholds tuned on one combination do not transfer: the best fixed pair falls below the baseline on three of the six combinations and a global fence on four.",
+    "sec": "INTRODUCTION"
+   },
+   {
+    "s": "We identify two types of unreliable observations that can degrade mesh quality when integrated into TSDF fusion.",
+    "sec": "METHOD"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.38340",
+ "fig": {
+  "num": 3,
+  "cap": "Per-view SelfFence pipeline. The trained model renders a depth map $D_{k}$ and a normal map $\\mathbf{N}_{k}$ . SelfFence fences the depth-incidence and normal-consistency angle maps with their per-image $\\mathrm{median}+2\\sigma$ (Eqs. (5)–(6), with an $80^{\\circ}$ fallback on the depth axis when the fence exceeds $90^{\\circ}$ ) and passes the masked depth $D^{\\prime}_{k}$ to standard TSDF integration [Curless and Levoy, 1996] and Marching Cubes [Lorensen and Cline, 1987]. Bottom: baseline mesh, the regions SelfFence removes (red), and the cleaned mesh.",
+  "imgs": [
+   "https://arxiv.org/html/2612.38340v1/fig3_pipeline.png"
+  ],
+  "cap_zh": "每视图自适应边界（SelfFence）管线。训练好的模型渲染出深度图 D_k 和法向图 N_k。SelfFence 使用每张图像的中位数+2σ 对深度发生性和法向一致性角度图进行边界裁剪（公式（5）–（6），当边界角度超过90°时，在深度轴上采用80°作为回退值），并将掩码后的深度图 Dprime_k 传递给标准的TSDF积分 [Curless and Levoy, 1996] 和等值面提取 [Lorensen and Cline, 1987]。底部：基线网格，SelfFence 移除的区域（红色），以及去噪后的网格。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "SelfFence cleans local geometry across three Gaussian Splatting backbones with one fixed configuration. Top: reference views, with the zoomed region boxed in red. Bottom: the extracted meshes of the boxed region on PGSR scan40, 2DGS scan69, and RaDe-GS scan83: the baseline with SelfFence-removed vertices in red (left) and the filtered result (right).",
+  "imgs": [
+   "https://arxiv.org/html/2612.38340v1/fig1_teaser.png"
+  ],
+  "cap_zh": "SelfFence 在三个高斯溅射主干网络上通过一个固定配置清理局部几何结构。上图：参考视图，其中放大区域用红色框出。下图：在 PGSR scan40、2DGS scan69 和 RaDe-GS scan83 上提取的框出区域的网格：移除 SelfFence 顶点的基线结果（左，红色）和过滤后的结果（右）。"
+ }
 }

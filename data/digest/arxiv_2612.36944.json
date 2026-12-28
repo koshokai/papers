@@ -3,75 +3,157 @@
  "t": "VGGT-Confluence: Frame Sinks as Bridges for Consistent Long-Sequence 3D Reconstruction",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "长序列3D重建",
-  "core": "VGGT-Confluence利用帧沉降token引导选择性跨窗口通信，通过动态控制各头对远程参考和Patch token的访问，实现高效一致的长序列重建",
-  "gain": "平均ATE RMSE达到15.891 m，优于现有方法，说明长序列轨迹估计更稳定",
+  "core": "VGGT-Confluence利用帧sink参考token引导选择性跨窗口通信，通过头自适应路由远程参考和Patch信息，提升窗口间几何一致性",
+  "gain": "平均ATE RMSE为15.891米，比VGGT-Long降低42.9%，在11个序列中10个达到最低ATE",
   "kind": "新方法"
  },
  "about": {
   "en": "Motivated by these observations, we introduce VGGT-Confluence, a training-free framework that uses these reference tokens to guide selective cross-window communication."
  },
- "abs_zh": "类似于视觉几何有依据的 transformer（VGGT）的前馈三维重建模型从多张图像中联合估计相机位姿和场景几何结构。然而，将这些模型扩展到长序列时，受到昂贵的密集跨帧注意力、长距离几何不一致性以及尺度漂移的限制。我们对VGGT的分析揭示了“帧坑”现象：参考帧的相机位姿和注册token接收了特别高的跨帧注意力，且在不同注意力头之间存在显著变化。受这些观察的启发，我们提出了VGGT-Confluence，一种无需训练的框架，利用这些参考token来引导选择性的跨窗口通信。在每个全局注意力层的每个窗口中，我们的方法选择互补的支持窗口，并自适应地控制每个头对远程参考token和Patch token的访问。我们进一步从稀疏采样的帧构建了一个参考重建的层级结构，以约束在逐渐延长的时间跨度上的相对窗口尺度。在室内和驾驶基准测试中，VGGT-Confluence在关键的长序列跟踪和重建指标上取得了最先进结果，包括在KITTI Odometry上平均ATE RMSE为15.891 m，在1000帧ScanNet-50上ATE为0.131 m，Chamfer距离为0.373 m。在三个KITTI序列的前1000帧中，相比VGGT-Long，其运行时间减少了21.6%，相比VGGT*峰值GPU内存减少了66.2%。代码将公开提供。",
- "contrib": [],
+ "abs_zh": "类似视觉几何有依据的 transformer（VGGT）的前馈三维重建模型从多张图像中联合估计相机位姿和场景几何结构。然而，将这些模型扩展到长序列时，受到密集跨帧注意力计算成本高、长距离几何不一致性以及尺度漂移的限制。我们对VGGT的分析揭示了“帧坑”现象：参考帧的相机位姿与注册token在每个token上接收的跨帧注意力显著较高，且在不同注意力头之间存在较大变化。受这些观察的启发，我们提出了VGGT-Confluence，一种无需训练的框架，利用这些参考token来引导选择性的跨窗口通信。在每个全局注意力层中，针对每个窗口，我们的方法选择互补的支持窗口，并自适应地控制每个头对远程参考token和Patch token的访问。我们进一步从稀疏采样的帧中构建了一级参考重建结构，以约束在逐步延长的时间跨度上各相对窗口尺度。在室内和驾驶基准测试中，VGGT-Confluence在关键的长序列跟踪与重建指标上取得了最先进结果，包括在KITTI Odometry上平均ATE RMSE为15.891 m，在1000帧ScanNet-50上ATE为0.131 m，Chamfer距离为0.373 m。在三个KITTI序列的前1000帧中，相比VGGT-Long，其运行时间减少了21.6%，相比VGGT∗，峰值GPU内存减少了66.2%。代码将公开提供。",
+ "contrib": [
+  {
+   "en": "We develop a training-free mechanism that selects complementary support windows and adaptively routes remote reference and Patch information through individual attention heads, improving prediction consistency across windows while preserving the memory efficiency.",
+   "zh": "我们提出一种无需训练的机制，该机制选择互补的支持窗口，并通过独立的注意力头自适应地路由远程参考和Patch信息，从而在保持内存效率的同时提升窗口间的预测一致性。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "VGGT-Confluence improves long-sequence consistency through two complementary stages (Fig. 2). During prediction, it preserves dense intra-window attention with selective cross-window communication. After decoding, a hierarchy of sparse reference reconstructions provides long-range relative-scale constraints for joint Sim(3) alignment.",
+    "zh": "VGGT-Confluence 通过两个互补阶段提升长序列的一致性（图 2）。在预测阶段，它保留了窗口内的密集自注意力，并通过选择性的跨窗口通信实现信息传递。解码之后，一个层次化的稀疏参考重建为联合 Sim(3) 对齐提供了长距离的相对尺度约束。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Windowed Geometric Reconstruction",
+    "zh": "基于窗口的几何重建"
+   },
+   {
+    "en": "Cross-Window Geometric Context",
+    "zh": "跨窗口几何上下文"
+   },
+   {
+    "en": "Adaptive Head-Wise Routing",
+    "zh": "自适应头级路由"
+   },
+   {
+    "en": "Hierarchical Scale Coordination",
+    "zh": "层级尺度协调"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented VGGT-Confluence, a training-free framework for consistent long-sequence 3D reconstruction. Guided by frame-level attention sinks, it selectively exchanges geometric context across windows and incorporates complementary Patch information through adaptive head-wise routing. Hierarchical scale coordination further constrains relative window scales over longer temporal spans.",
+   "zh": "我们提出了 VGGT-Confluence，一种无需训练的、用于一致长序列3D重建的框架。在帧级注意力汇流的引导下，它选择性地在窗口之间交换几何上下文，并通过自适应的头级路由融合互补的Patch信息。层次化尺度协调进一步约束了在较长时序跨度上的相对窗口尺度。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "VGGT-Confluence improves geometric consistency over long sequences, but its performance remains influenced by geometric predictions of the frozen backbone, scene structure and availability of informative cross-window views. Although the pipeline achieves competitive efficiency, hierarchical reference reconstruction introduces additional computational overhead. Future work could explore more efficient cross-window information selection and scale coordination for complex scenes and camera motions.",
+   "zh": "VGGT-Confluence 在长序列上的几何一致性方面有所提升，但其性能仍受冻结主干网络的几何预测、场景结构以及具有信息量的跨窗口视图可用性的影响。尽管该流程实现了有竞争力的效率，但分层参考重建引入了额外的计算开销。未来工作可探索更高效的跨窗口信息选择与复杂场景及相机运动下的尺度协调。"
+  }
+ ],
  "story": {
   "task": "长序列3D重建",
-  "what": "VGGT-Confluence利用帧沉降token引导选择性跨窗口通信，通过动态控制各头对远程参考和Patch token的访问，实现高效一致的长序列重建",
-  "claim": "作者认为长序列重建中的几何不一致源于跨帧注意力的冗余和不均衡，而非模型容量不足",
-  "prior": "前人使用VGGT等模型通过密集的跨帧注意力进行长序列重建，依赖全局注意力层中的全连接交互",
-  "gap": "密集跨帧注意力导致计算开销大且出现长程几何不一致和尺度漂移，现有方法未能有效约束跨窗口的相对尺度关系",
+  "what": "VGGT-Confluence利用帧sink参考token引导选择性跨窗口通信，通过头自适应路由远程参考和Patch信息，提升窗口间几何一致性",
+  "claim": "作者认为长序列重建中的几何不一致源于跨帧注意力的冗余与不均衡，而非计算成本或窗口划分本身",
+  "prior": "前人通过稀疏注意力或局部窗口划分处理长序列，但独立重建窗口缺乏几何上下文交换，导致尺度不一致",
+  "gap": "前人方法因缺乏跨窗口几何信息共享，导致长序列中相对尺度失配和几何漂移，VGGT-Confluence通过参考token引导通信解决了这一问题",
   "kind": "新方法",
-  "hook": "帧沉降是几何一致性的关键桥梁",
+  "hook": "帧sink驱动跨窗通信",
   "how": [
    {
-    "h": "识别帧沉降",
-    "d": "分析VGGT中参考帧的Camera和Register token在跨帧注意力中获得的注意力权重，发现其在不同注意力头间存在显著变化"
-   },
-   {
     "h": "选择支持窗口",
-    "d": "对每个窗口在全局注意力层中，选择与之互补的邻近支持窗口，以增强局部与全局信息的协同"
+    "d": "对每个窗口在全局注意力层中，选择互补的邻近支持窗口，以增强跨窗口的几何信息传递"
    },
    {
-    "h": "控制头访问",
-    "d": "为每个注意力头动态调整其访问远程参考token和Patch token的权限，避免冗余和不一致的跨帧交互"
+    "h": "头自适应路由",
+    "d": "每个注意力头根据其对参考帧的关注度，自适应控制对远程参考token和Patch token的访问，实现差异化信息融合"
    },
    {
     "h": "构建参考层级",
-    "d": "从稀疏采样的帧构建多层级参考重建，约束不同时间跨度下窗口间的相对尺度，提升长期一致性"
+    "d": "从稀疏采样帧构建多级参考重建，为不同时间跨度的窗口提供相对尺度约束，确保长期一致性"
    }
   ],
   "proof": [
    {
     "h": "KITTI Odometry",
-    "d": "平均ATE RMSE达到15.891 m，优于现有方法，说明长序列轨迹估计更稳定"
+    "d": "平均ATE RMSE为15.891米，比VGGT-Long降低42.9%，在11个序列中10个达到最低ATE，证明长序列下几何一致性显著提升"
+   },
+   {
+    "h": "Virtual KITTI",
+    "d": "平均ATE为1.276米，比VGGT-Long和VGGT-Omega分别降低32.8%和27.3%，在雾天和阴天场景中均优于前者，说明鲁棒性增强"
    },
    {
     "h": "ScanNet-50",
-    "d": "ATE为0.131 m，Chamfer距离为0.373 m，表明几何重建精度显著提升，结构一致性增强"
-   },
-   {
-    "h": "KITTI前1000帧",
-    "d": "相比VGGT-Long运行时间减少21.6%，GPU内存占用降低66.2%，证明方法在效率上具有明显优势"
+    "d": "随着输入长度增长，相机跟踪误差持续下降，表明长序列下几何漂移得到有效抑制"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "长序列重建中的几何不一致并非源于模型容量不足，而是由跨帧注意力的冗余与不均衡导致，尤其体现在关键参考帧上注意力分布的剧烈波动",
-  "type": "找准瓶颈",
-  "basis": "分析发现参考帧的Camera和Register token在跨帧注意力中获得极高且头间差异显著的注意力权重，表明其成为几何不一致的源头",
-  "reuse": "可用于视频语义理解、长时序动作识别和动态场景建模中的时序一致性优化"
+ "ctx": {
+  "intro": [
+   "Reconstructing a coherent 3D scene from visual observations is fundamental to robotics, autonomous driving, and spatial perception. Recent feed-forward geometric models enable direct prediction of 3D structure from images. DUSt3R formulates two-view reconstruction as dense pointmap regression, while MASt3R incorporates feature matching into this framework. To handle more views, CUT3R progressively integrates new observations through a persistent state, whereas Fast3R and VGGT jointly infer geometry from multiple views. VGGT alternates frame-wise and global attention to predict camera parameters and dense scene geometry within a unified network; VGGT- Omega further improves reconstruction for both static and dynamic scenes.",
+   "Despite VGGT’s strong multi-view geometric predictions, applying it directly to long videos remains challenging. As the number of input frames grows, dense global attention incurs increasing computational and memory costs. In addition, our analysis shows that longer contexts can be accompanied by larger camera-pose and geometric errors in some scenes (Supplementary Sec. 7). Existing approaches to handling long sequences broadly follow two directions. One line of work reduces the cost of cross-view interactions through token compression or sparse attention. A second line of work divides a long sequence into overlapping local windows and aligns their independently reconstructed geometry. While windowing limits the cost of local interactions, independently inferred windows lack direct geometric context exchange during inference and can lead to inconsistent predictions. Local alignment alone may also leave the relative scales of distant windows insufficiently constrained."
+  ],
+  "exp": [
+   "On KITTI Odometry (Table 1), Ours-W24 achieves a mean ATE of 15.891 m, a 42.9% reduction relative to VGGT-Long.",
+   "Across the three window configurations, our method achieves the lowest ATE among all compared methods on 10 of the 11 sequences.",
+   "On Virtual KITTI (Table 2), Ours-W24 achieves a mean ATE of 1.276 m, reducing the error by 32.8% and 27.3% relative to VGGT-Long and VGGT- Omega, respectively.",
+   "It also outperforms VGGT-Long in 27 of the 30 cases, including all fog and overcast cases, demonstrating robust tracking improvements across diverse weather and lighting conditions.",
+   "Among the tested window lengths, Ours-W24 achieves the lowest mean ATE on both benchmarks, while larger windows perform better in some cases.",
+   "On ScanNet-50 (Table 3), VGGT-Confluence shows increasingly pronounced improvements in camera tracking as the input length grows."
+  ],
+  "ins": [
+   {
+    "s": "This suggests that first frame reference tokens may provide a compact interface for exchanging window-level geometric context.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This observation motivates adaptive rather than uniform cross-window communication.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We identify frame-level attention sinks in VGGT, where the reference frame’s Camera and Register tokens receive particularly high attention per token from other frames, with patterns that vary across layers and heads.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This suggests that the effect of increasing local context on trajectory accuracy is sequence-dependent.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Here, normalized enrichment near 1 indicates stable relative preference, rather than uniform attention allocation.",
+    "sec": "Context-Length Scaling of Pose Error and"
+   },
+   {
+    "s": "We hypothesize that this more distributed allocation can weaken the influence of individual geometric cues on camera-pose prediction, providing a possible explanation for the long-context degradation observed above.",
+    "sec": "Context-Length Scaling of Pose Error and"
+   },
+   {
+    "s": "We hypothesize that these overlapping views provide coordinated geometric cues, helping reduce errors in some regions.",
+    "sec": "Context-Length Scaling of Pose Error and"
+   },
+   {
+    "s": "In multi-frame geometric inference with VGGT, we observe a related concentration associated with the reference frame.",
+    "sec": "Attention and Frame Sinks"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.36944",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of VGGT-Confluence. (a) A long sequence is organized into overlapping windows and processed by frozen VGGT with selective communication across windows. The resulting predictions are aligned through a joint Sim(3) graph. (b) Complementary support windows are selected to provide remote Patch information, while each attention head adaptively routes reference and Patch tokens. (c) A three-level hierarchy of sparse reference contexts provides scale constraints over progressively longer temporal spans.",
+  "imgs": [
+   "https://arxiv.org/html/2612.36944v1/overall_formula_fixed_global_corrected.png"
+  ],
+  "cap_zh": "VGGT-Confluence 概览。(a) 一个长序列被组织成重叠的窗口，并通过冻结的 VGGT 进行处理，窗口之间采用选择性通信。生成的预测通过联合 Sim(3) 图对齐。(b) 选择互补的支持窗口以提供远程 Patch 信息，而每个注意力头自适应地路由参考 token 和 Patch token。(c) 一个三级稀疏参考上下文层次结构为逐渐更长的时间跨度提供了尺度约束。"
+ }
 }

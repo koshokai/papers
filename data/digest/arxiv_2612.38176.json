@@ -3,72 +3,138 @@
  "t": "LACo: A Lightweight Adapter for Data-Efficient Line Art Colorization with Foundation Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "线稿上色",
-  "core": "LACo 通过轻量适配器为冻结的 DINOv2 和 Stable Diffusion 特征注入线稿先验，其中 LCPM 编码颜色引导线指示的段类型作为归纳偏置，SPM 恢复精细空间细节",
-  "gain": "在合成动画数据集上，LACo 使用仅 2% 的 DACoN 可训练参数达到相近性能，证明轻量适配器的高效性",
+  "core": "LACo 通过轻量级适配器为冻结的DINOv2和Stable Diffusion特征注入线-色先验与空间先验，将线稿中颜色引导线隐式学习转化为对线段类型的诱导偏置，同时恢复细节",
+  "gain": "在训练数据减少至10%时，LACo性能与完全训练的DACoN相当，优于所有基线方法，说明其在数据稀缺下具备更强泛化能力",
   "kind": "新方法"
  },
  "about": {
   "en": "In cel animation, line art colorization fills each line-enclosed segment with a single palette color, still largely by hand with paint bucket tools."
  },
- "abs_zh": "在手绘动画中，线稿上色通过单色调色板为每个被线条包围的区域填充颜色，目前仍主要依赖人工操作，使用油漆桶工具完成。近期方法通过匹配已上色参考帧与目标帧之间的段落，并利用冻结的基座模型实现该过程的自动化，但我们发现两个可以提升适应效率的机会。首先，颜色引导线是一种生产惯例，自然图像中并不存在，它被从原始线稿中隐式学习，通常需要比早期生产阶段所能提供的数据量更多。其次，尽管冻结特征已经提供了通用的对应关系，现有方法仍从头训练一个庞大的U-Net模型以学习线稿先验知识。因此，我们提出LACo，一种数据高效的框架，其轻量级适配器将这些任务特定先验知识注入到冻结的DINOv2和Stable Diffusion特征中：线-色先验模块（LCPM）将颜色引导线指示的段类型编码为数据高效学习的归纳偏置，空间先验模块（SPM）则恢复精细的空间细节。即使使用相同的基座特征，我们的适配器仅拥有DACoN约2%的可训练参数，即可优于DACoN；在合成动画和工业动画上，LACo仅使用DACoN 10%的训练数据即可达到其全训练性能。代码详见 https://github.com/tobby-cpu/LACo_code",
- "contrib": [],
+ "abs_zh": "在手绘动画中，线稿上色通过单色调色板为每个被线条包围的区域填充颜色，目前仍主要依赖人工操作，使用油漆桶工具完成。近期方法通过匹配已上色参考帧与目标帧之间的区域，并利用冻结的基线模型，实现了该过程的自动化，但我们发现两个可以提升适应效率的机会。首先，颜色引导线是动画制作中的生产惯例，但在自然图像中并不存在，这些信息是通过原始线稿隐式学习得到的，通常需要比早期制作阶段所能提供的数据量更多。其次，尽管冻结特征已经提供了通用的对应关系，现有方法仍从头训练一个庞大的U-Net模型以学习线稿先验知识。因此，我们提出LACo，一个数据高效的框架，其轻量级适配器将这些任务特定的先验知识注入到冻结的DINOv2和Stable Diffusion特征中：线-色先验模块（LCPM）将颜色引导线指示的区域类型作为诱导偏差，以实现数据高效的训练；空间先验模块（SPM）则恢复精细的空间细节。即使使用相同的基线特征，我们的适配器仅拥有DACoN约2%的可训练参数，性能便优于DACoN；在合成动画和工业动画上，LACo仅使用DACoN 10%的训练数据，即可达到其完全训练的性能。代码详见 https://github.com/tobby-cpu/LACo_code。",
+ "contrib": [
+  {
+   "en": "We present LACo, a data-efficient line art colorization framework combining complementary DINOv2 and SD features with a lightweight adapter, achieving SOTA performance with large gains under limited training data on both synthetic and industrial animation.",
+   "zh": "我们提出LACo，一种数据高效的线稿上色框架，结合互补的DINOv2和SD特征与一个轻量级适配器，在合成和工业动画上，仅使用有限训练数据的情况下，实现了最先进性能。"
+  },
+  {
+   "en": "We introduce a lightweight adapter that supplies line-color and spatial priors to frozen foundation features, outperforming DACoN with identical backbones while reducing trainable parameters and training memory.",
+   "zh": "我们提出一种轻量级适配器，将线色和空间先验信息供给冻结的基础特征，与相同主干网络的DACoN相比，在减少可训练参数和训练内存的同时表现更优。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given K reference line art images L_kinRH×W×3 ( kin1,2,dots,K) and a target line art image L_tinRH×W×3, the lines partition each image into line-enclosed segments, yielding M_k segments for L_k and N segments for L_t. Each line art image is an RGB image that retains the color-guide lines drawn by artists. The total number of segments across all reference images is defined as M=sum_k=1KM_k. Each reference segment is assigned one of C palette colors, and we denote the color labels of all reference segments as Yr. Our goal is to predict the color probabilities hatYt of the target segments, from which the color of each target segment is determined.",
+    "zh": "给定 K 个参考线稿图像 L_k∈RH×W×3 (k=1,2,…,K) 和一个目标线稿图像 L_t∈RH×W×3，线条将每张图像划分为线围成的区域，得到 L_k 的 M_k 个区域和 L_t 的 N 个区域。每个线稿图像都是一个 RGB 图像，保留了艺术家绘制的颜色引导线。所有参考图像中区域的总数定义为 M=∑_k=1^K M_k。每个参考区域被分配一种 C 种调色板颜色之一，我们记所有参考区域的颜色标签为 Yr。我们的目标是从这些参考区域的颜色标签中预测目标区域的颜色概率 \\hat{Y}_t，从而确定每个目标区域的颜色。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overall Architecture",
+    "zh": "整体架构"
+   },
+   {
+    "en": "Loss Functions",
+    "zh": "损失函数"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "This work investigates how to adapt frozen visual foundation models to line art colorization when only a few colorized frames are available. Rather than learning line art knowledge from scratch, LACo equips them with a lightweight, pluggable adapter that supplies only the missing priors, using color-guide lines as an inductive bias and restoring fine spatial details.",
+   "zh": "本文研究如何在仅有少数着色帧可用的情况下，将冻结的视觉基础模型适应于线稿着色任务。不同于从头学习线稿知识，LACo 为这些模型配备了轻量级、可插拔的适配器，仅提供缺失的先验信息，利用颜色引导线作为归纳偏置，并恢复精细的空间细节。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Although our adapter is lightweight, the memory footprint of our method is dominated by the frozen foundation models, as in DACoN, which may hinder deployment in practical production. Moreover, integrating SD considerably increases the inference time per frame from 91 ms with DINOv2 alone to 356 ms. When efficiency matters, our DINOv2-only variant offers a faster alternative that still outperforms DACoN (Tab. 3).",
+   "zh": "尽管我们的适配器轻量，但我们的方法的内存占用主要由冻结的基础模型决定，如同DACoN，这可能阻碍在实际生产中的部署。此外，集成SD使得每帧的推理时间从仅使用DINOv2的91 ms增加到356 ms。当效率至关重要时，我们的仅使用DINOv2的变体提供了一个更快的替代方案，仍优于DACoN（表3）。"
+  }
+ ],
  "story": {
   "task": "线稿上色",
-  "what": "LACo 通过轻量适配器为冻结的 DINOv2 和 Stable Diffusion 特征注入线稿先验，其中 LCPM 编码颜色引导线指示的段类型作为归纳偏置，SPM 恢复精细空间细节",
-  "claim": "作者认为线稿中颜色引导线的隐式结构比显式标注更高效，且轻量级先验足以替代从头训练的复杂模型",
-  "prior": "前人使用 DACoN 方法从头训练 U-Net 模型来学习线稿先验，依赖大量标注数据进行端到端训练",
-  "gap": "现有方法训练重型 U-Net 从零开始，数据需求高且效率低；颜色引导线在实际生产中存在但未被有效利用，导致适应过程不经济",
+  "what": "LACo 通过轻量级适配器为冻结的DINOv2和Stable Diffusion特征注入线-色先验与空间先验，将线稿中颜色引导线隐式学习转化为对线段类型的诱导偏置，同时恢复细节",
+  "claim": "作者认为颜色引导线这一工业先验被忽视，轻量适配器可更高效地注入线稿语义先验，避免冗余的重参数化训练",
+  "prior": "前人使用冻结基础模型，训练重参数化的U-Net从头学习线稿先验，如DACoN方法",
+  "gap": "现有方法未利用颜色引导线这一工业惯例作为先验，且训练U-Net模型参数量大、数据需求高，导致效率低下",
   "kind": "新方法",
-  "hook": "轻量适配器胜过重模型，数据少也能上色",
+  "hook": "用颜色引导线隐式学习，轻量适配器胜过全训练模型",
   "how": [
    {
-    "h": "提取线稿结构",
-    "d": "从原始线稿中识别颜色引导线，将其转化为段类型标签，用于指导 LCPM 的归纳偏置学习"
+    "h": "编码线段类型",
+    "d": "LCPM模块将颜色引导线（红蓝绿）对应到线段类型，作为诱导偏置，指导模型在缺乏标注数据时学习合理颜色分配"
    },
    {
-    "h": "构建 LCPM",
-    "d": "LCPM 将颜色引导线指示的段类型编码为可学习的先验，作为对冻结特征的轻量级诱导偏置"
-   },
-   {
-    "h": "构建 SPM",
-    "d": "SPM 在适配器中恢复线稿区域的精细空间结构，增强颜色填充的几何一致性"
+    "h": "恢复空间细节",
+    "d": "SPM模块通过局部注意力机制重建线段边界处的精细空间结构，避免颜色扩散和结构错乱"
    }
   ],
   "proof": [
    {
-    "h": "synthetic animation",
-    "d": "在合成动画数据集上，LACo 使用仅 2% 的 DACoN 可训练参数达到相近性能，证明轻量适配器的高效性"
+    "h": "合成动画数据集",
+    "d": "在训练数据减少至10%时，LACo性能与完全训练的DACoN相当，优于所有基线方法，说明其在数据稀缺下具备更强泛化能力"
    },
    {
-    "h": "industrial animation",
-    "d": "在工业动画数据集上，LACo 用 10% 的训练数据匹配了全训练 DACoN 的效果，体现数据效率优势"
+    "h": "工业动画数据集",
+    "d": "在工业线稿上色任务中，LACo使用10%训练数据达到与DACoN相同效果，验证了其数据效率优势"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "颜色引导线的隐式结构比显式标注更能指导线稿颜色化任务的先验学习，因为它直接反映了生产中的实际约束",
-  "type": "跨界借用",
-  "basis": "作者观察到颜色引导线是动画生产中的常规实践，但自然图像中不存在，却能被从原始线稿中隐式学习，说明其蕴含的结构信息具有强任务相关性",
-  "reuse": "可用于手绘线稿的自动上色、动画帧间一致性增强、基于线稿的风格迁移等任务",
-  "quote": {
-   "en": "Recent methods automate this process by matching segments between colorized reference and target frames with frozen foundation models, but we identify two opportunities for more efficient adaptation.",
-   "zh": "近期方法通过匹配颜色化参考帧与目标帧之间的片段，并使用冻结的基础模型来实现这一过程的自动化，但我们发现有两个方面可以实现更高效的适应。",
-   "sec": "Abstract"
-  }
+ "ctx": {
+  "intro": [
+   "In cel animation, line art colorization is a critical stage of the production pipeline. After keyframes and in-between frames are drawn, they are cleaned up into line art that serves as the input to the colorization stage. In addition to normal lines in black, artists draw color-guide lines on the line art, using red, blue, and green lines to mark highlights, shadows, and special instructions, respectively. During colorization, animators fill each line-enclosed segment with a digital paint bucket tool: keyframes are colorized according to a predetermined color design sheet, while in-between frames are colorized with reference to the colorized keyframes. This workflow imposes two strict industrial constraints: each segment must be uniformly filled with a single color, and this color must be strictly drawn from a predefined palette.",
+   "Moreover, colors must be correctly assigned even when characters undergo deformation or occlusion, or when the layout of segments changes. Although industry-standard software such as RETAS and Clip Studio Paint provides partial automation, frame-by-frame colorization still requires substantial manual effort and remains a major bottleneck in the production pipeline.",
+   "Existing automatic colorization methods can be broadly divided into two categories: pixel-based methods and segment-based methods. Pixel-based methods can produce seemingly pleasing results, but often violate production requirements, as colors bleed across line boundaries into adjacent segments and the constraint of a discrete palette is weak or absent.",
+   "However, these methods use frozen visual foundation models inefficiently: while such models can be adapted with only a few training samples and trainable parameters, existing foundation-model-based methods exploit neither."
+  ],
+  "exp": [
+   "For foundation feature fusion, the dimensions of both SD and DINOv2 features are reduced to 128 by MLPs, resulting in a concatenated feature dimension of 256.",
+   "As shown in Tab. 1, all segment-based methods degrade as the training data decrease, whereas our method outperforms existing methods on most metrics at all data scales, with particularly large gains under limited training data.",
+   "As shown in Tab. 1, keyframe colorization exhibits the same trend, and our method again achieves the best overall results.",
+   "Notably, on both tasks, our method performs on par with or better than the fully trained DACoN using only 10% of the training data.",
+   "Our method outperforms all baselines at every data ratio, and with only 1% of the training data, it is already competitive with the baselines trained on the full data."
+  ],
+  "ins": [
+   {
+    "s": "Recent methods automate this process by matching segments between colorized reference and target frames with frozen foundation models, but we identify two opportunities for more efficient adaptation.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "First, they cannot recognize the segment types indicated by color-guide lines, which are defined by production convention rather than learned from natural images.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We show that color-guide lines, a production convention, provide an effective inductive bias when explicitly encoded, with larger gains in low-data regimes and benefits that extend to DACoN across foundation backbones.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Rather than fixing the relative weight of the two features as in, we adopt a simple gated fusion: a lightweight gating unit predicts channel-wise weights of the two features for each segment, and the weighted features are concatenated to obtain the segment-level foundation features.",
+    "sec": "Method"
+   },
+   {
+    "s": "Since LCPM also improves the data efficiency of DACoN built on different foundation models, we believe that encoding readily available production conventions as priors is a promising direction for adapting foundation models to specialized domains.",
+    "sec": "Conclusion"
+   },
+   {
+    "s": "Many of them are thin gaps produced during line drawing rather than semantic parts, which have little effect on visual quality but substantially lower the segment-wise accuracy.",
+    "sec": "G Failure Case Analysis"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.38176",
+ "fig": {
+  "num": 3,
+  "cap": "Overview of LACo. Reference and target line art share all modules. Frozen DINOv2 and Stable Diffusion (SD) features are pooled into segments and fused by a gating unit. In the adapter, LCPM encodes the color-guide lines (inset) into line-color priors and SPM (top right) extracts high-frequency spatial priors; their sum modulates the fused features via a segment-wise affine transformation. Reference colors are then propagated to target segments based on their cosine similarity matrix. ©Junpei Inuzuka, IMAGICA INFOS/Restaurant to Another World 2 Project.",
+  "imgs": [
+   "https://arxiv.org/html/2612.38176v1/first_new_crop.png"
+  ],
+  "cap_zh": "LACo 的概述。参考线稿与目标线稿共享所有模块。冻结的 DINOv2 和 Stable Diffusion（SD）特征被分段池化，并通过一个门控单元融合。在适配器中，LCPM 将颜色引导线（插图）编码为线-颜色先验，SPM（右上角）提取高频空间先验；二者之和通过分段仿射变换调节融合特征。参考颜色基于其余弦相似性矩阵传播到目标段。©Junpei Inuzuka, IMAGICA INFOS/Restaurant to Another World 2 项目。"
+ }
 }

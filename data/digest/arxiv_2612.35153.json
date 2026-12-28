@@ -3,59 +3,162 @@
  "t": "REARVIEW: A Memory-Augmented World-Action Model with Key-Moment Lookahead for Humanoid Whole-Body Manipulation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "人形机器人全身体操作",
-  "core": "REARVIEW模型构建固定大小上下文，通过流式记忆保留关键历史事件，并从世界模型预测中选择一个关键时刻作为未来输入，实现高效动作生成",
-  "gain": "在人形机器人操作任务中，REARVIEW平均阶段完成得分比最强基线提升24.3点，表明其在复杂任务中更稳定可靠",
+  "core": "REARVIEW 构建固定大小的上下文，通过流式记忆模块保留关键历史事件，并从世界模型预测的未来中选择一个关键时刻的潜帧传递给策略网络",
+  "gain": "平均阶段完成率提升至82.1%，比最强基线MemoryVLA高24.3个百分点，证明记忆与关键时刻选择对任务完成至关重要",
   "kind": "新方法"
  },
  "about": {
   "en": "World-action models (WAMs) generate robot actions from predictions of how a scene will evolve."
  },
- "abs_zh": "世界-动作模型（WAMs）从对场景演化方式的预测中生成机器人动作。大多数WAMs仅依赖最近一段短时间内的帧作为输入，这对于长时域的人形全身体操作而言是不足的。当人形机器人转动躯干时，与任务相关的线索会离开头部相机视野，并在不同任务阶段重复出现相似的视图。保留完整历史记录不切实际，因为上下文长度和延迟会随着任务进程增长，而对每一个预测的未来帧进行条件化既昂贵又大部分是冗余的。然而，下一个动作通常仅依赖于少数过去的事件以及任务中的下一个关键时刻。因此，我们提出REARVIEW，一种用于人形机器人的WAM，能够学习构建一个固定大小的上下文以用于动作生成。对于过去，一个具有固定数量槽位的流式记忆会更新槽位，仅当新内容被路由到该槽位且一个学习到的门控机制接受写入操作时才会更新，因此早期事件能够在恒定的记忆大小下得以保留。对于未来，REARVIEW从世界模型的预测中选择一个关键时刻，并将其潜在帧输入策略而无需解码该帧。这两个选择均从动作损失中学习，无需相关性标注。由于所选时刻在任务阶段内变化缓慢，世界模型可以以较低速率异步运行而不会导致控制停滞。在一系列人形机器人任务上的实验表明，REARVIEW相比最强基线将平均阶段完成得分提升了24.3点。",
- "contrib": [],
+ "abs_zh": "世界-动作模型（WAMs）从对场景演化方式的预测中生成机器人动作。大多数WAMs仅依赖最近一段短时间内的帧作为输入，这对于长时域的人形全身体操作而言是不足的。当人形机器人转动躯干时，与任务相关的线索会离开头部相机视野，并在不同任务阶段重复出现相似的视图。保留完整历史记录不现实，因为上下文长度和延迟会随着任务进程增长，而对每一个预测的未来帧进行条件化既昂贵又大多冗余。然而，下一步的动作通常仅依赖于少数过去的事件以及任务中的下一个关键时刻。因此，我们提出Rearview，一种用于人形机器人的WAM，能够学习构建一个固定大小的上下文以进行动作生成。对于过去，一个具有固定数量槽位的流式记忆会更新槽位，仅当新内容被路由到该槽位且一个学习到的门控机制接受写入操作时才会更新，因此早期事件能够在恒定的记忆大小下得以保留。对于未来，Rearview从世界模型的预测中选择一个关键时刻，并将其潜在帧输入策略而无需解码该帧。这两个选择均从动作损失中学习，无需相关性标注。由于所选时刻在任务阶段内变化缓慢，世界模型可以以较低速率异步运行而不会导致控制停滞。在一系列人形机器人任务上的实验表明，Rearview相比最强基线将平均阶段完成得分提升了24.3点。",
+ "contrib": [
+  {
+   "en": "We propose a streaming slot memory with selective writes: routing decides where new content goes, and a learned gate decides whether a slot accepts it, so early events can persist at a constant cost per step.",
+   "zh": "我们提出一种带选择性写入的流式槽记忆：路由决定新内容去向，一个学习到的门控机制决定槽是否接受该内容，因此早期事件可以在恒定的每步成本下得以持久保存。"
+  },
+  {
+   "en": "We propose a label-free key-moment selector that passes one undecoded predicted latent frame to the policy, and run the world model asynchronously so that a real-time policy can use it without waiting.",
+   "zh": "我们提出一种无标签的关键时刻选择器，将一个未经解码的预测潜在帧传递给策略，并异步运行世界模型，从而使得实时策略能够在无需等待的情况下使用它。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Rearview conditions the policy of a WAM on a fixed-size context and learns what enters it (Fig. 2). We define this context in Sec. 3.1, describe how a streaming slot memory summarizes the past (Sec. 3.2) and how a selector extracts one key moment from the predicted future (Sec. 3.3), and then present end-to-end training (Sec. 3.4) and asynchronous execution (Sec. 3.5). The appendix provides further implementation details.",
+    "zh": "后视条件对WAM的策略在固定大小的上下文中进行约束，并学习进入其中的内容（图2）。我们在第3.1节中定义这个上下文，描述流式槽记忆如何总结过去（第3.2节），以及选择器如何从预测的未来中提取一个关键时刻（第3.3节），然后介绍端到端训练（第3.4节）和异步执行（第3.5节）。附录提供了进一步的实现细节。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Setup",
+    "zh": "问题设定"
+   },
+   {
+    "en": "Streaming Memory with Selective Writes",
+    "zh": "带选择性写入的流式记忆"
+   },
+   {
+    "en": "Key-Moment Lookahead",
+    "zh": "关键时刻前瞻"
+   },
+   {
+    "en": "Policy and Training",
+    "zh": "策略与训练"
+   },
+   {
+    "en": "Asynchronous Execution",
+    "zh": "异步执行"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented Rearview, a world-action model for long-horizon humanoid manipulation under a fixed temporal context budget. Rearview uses selective slot writes to retain relevant past events and selects one key moment from the predicted future for action generation. We evaluate the approach on five real-world tasks that require retaining out-of-view cues or disambiguating perceptually similar task stages.",
+   "zh": "我们提出了Rearview，一种用于在固定时间上下文预算下实现长时域人形机器人操作的世界-动作模型。Rearview通过选择性槽写来保留相关的历史事件，并从预测的未来中选择一个关键时刻用于动作生成。我们在五个需要保留视线外线索或区分感知上相似任务阶段的现实世界任务上对该方法进行了评估。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "人形机器人全身体操作",
-  "what": "REARVIEW模型构建固定大小上下文，通过流式记忆保留关键历史事件，并从世界模型预测中选择一个关键时刻作为未来输入，实现高效动作生成",
-  "claim": "作者认为任务动作依赖于少数过去事件和下一个关键时刻，而非完整历史或所有未来帧的预测",
-  "prior": "传统WAMs仅依赖短时间窗口的近期帧进行动作预测，无法捕捉长时程任务中的关键状态变化",
-  "gap": "前人方法因依赖完整历史或逐帧预测未来帧，导致上下文长度随任务增长而膨胀，且计算开销大、冗余严重，难以支持长时程人形机器人操作",
+  "what": "REARVIEW 构建固定大小的上下文，通过流式记忆模块保留关键历史事件，并从世界模型预测的未来中选择一个关键时刻的潜帧传递给策略网络",
+  "claim": "作者认为，长期任务中动作依赖的并非完整历史或全部未来预测，而是少数关键事件和特定任务阶段的标志性时刻",
+  "prior": "大多数世界动作模型仅依赖短时间内的最近帧，而现有方法要么直接使用当前观测，要么在推理时丢弃未来预测或全部传递潜帧",
+  "gap": "前人方法无法保留已离开视野的早期线索，且未来预测冗余严重，导致上下文长度增长和推理延迟，难以支持长周期人形机器人操作",
   "kind": "新方法",
-  "hook": "关键时刻预测，而非完整历史",
+  "hook": "关键时刻选帧，而非全历史",
   "how": [
    {
     "h": "流式记忆更新",
-    "d": "记忆模块包含固定数量的槽位，新内容仅在学习到的门控机制允许时写入，确保早期事件得以持久保留而不随时间稀释"
+    "d": "新内容通过路由机制决定写入位置，由学习到的门控机制判断是否写入，确保早期事件在固定内存槽中持续保留"
    },
    {
     "h": "关键时刻选择",
-    "d": "从世界模型对未来帧的预测中，学习性地选择一个关键时刻的潜在帧，直接输入策略网络，无需解码该帧"
+    "d": "从世界模型预测的未来潜帧中，无标签地学习选择一个关键时刻的潜帧，直接传递给策略网络而不进行解码"
    }
   ],
   "proof": [
    {
-    "h": "humanoid manipulation",
-    "d": "在人形机器人操作任务中，REARVIEW平均阶段完成得分比最强基线提升24.3点，表明其在复杂任务中更稳定可靠"
+    "h": "五项真实任务",
+    "d": "平均阶段完成率提升至82.1%，比最强基线MemoryVLA高24.3个百分点，证明记忆与关键时刻选择对任务完成至关重要"
+   },
+   {
+    "h": "移除记忆模块",
+    "d": "阶段完成率从82.5%降至26.7%，说明记忆对保留关键历史信息不可或缺"
+   },
+   {
+    "h": "移除关键潜帧选择",
+    "d": "阶段完成率降至62.5%，表明关键时刻选择对区分相似任务阶段具有关键作用"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "任务动作的关键依赖于少数过去事件和下一个关键时刻，而非完整历史或所有未来帧的预测",
-  "type": "换个视角",
-  "basis": "在人形整体操作中，当机器人转体时，任务相关线索离开头部视野，且相似场景在不同任务阶段重复出现，说明动作决策只依赖于关键时刻和有限历史",
-  "reuse": "可应用于机器人路径规划、动态环境下的服务机器人操作、具身智能中的任务阶段切换决策"
+ "ctx": {
+  "intro": [
+   "Humanoid whole-body manipulation unfolds over extended interactions in which later actions often depend on much earlier observations: as the humanoid turns its torso to reach objects around it, task-relevant cues leave the view of its head-mounted camera, and visually similar observations recur at different task stages. In Fig. 1, a human points to the target container, but the gesture is no longer visible when the robot must place the switch; when cooking rice, the robot returns to nearly the same view after each scoop, yet must either scoop again or close the lid.",
+   "World-action models (WAMs) couple video prediction with action generation. Compared with vision-language-action (VLA) models that map the current observation to actions, WAMs also anticipate how the scene will evolve, which has led to strong results in manipulation and in generalization to new tasks. However, most WAMs condition on only a short window of recent frames, and recent whole-body humanoid VLAs act on the current observation alone. Neither design can recover a cue that has left its window, a limitation also identified by recent humanoid VLA studies, and future prediction does not help when the world model sees the same limited window as the policy.",
+   "The predicted future poses a complementary selection problem. A world model may produce multiple latent frames, each containing thousands of tokens, making it costly to condition the policy on all predicted frames, many of which carry highly redundant information. Existing approaches reduce or bypass future generation at inference time or distill iterative denoising into a single step, while other methods pass all predicted latents to the policy."
+  ],
+  "exp": [
+   "Table 1 shows that Rearview achieves the highest SCS on every task, with an average of 82.1%, 24.3 points above the strongest baseline, MemoryVLA.",
+   "Removing memory produces the largest reduction in SCS, from 82.5% to 26.7%, while removing the key latent lowers it to 62.5%.",
+   "Asynchronous execution reduces the blocking replanning latency from 1051.7 ms to 369.8 ms (64.8%) while increasing the mean latent age from 1.05 s to 1.89 s."
+  ],
+  "ins": [
+   {
+    "s": "Many of them decide what to keep with hand-designed rules or a separate vision-language model (VLM) rather than with the action objective, and fixed-size recurrent states, which are learned end-to-end, rewrite the whole state at every step, so early events can fade.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We argue that both problems call for selection, because the next action usually depends on only a few events, such as where an object was placed or when the next grasp will occur.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Instead of only the last few frames, Rearview conditions its policy on",
+    "sec": "Method"
+   },
+   {
+    "s": "After the cue disappears, Psi_0, Fast-WAM, and GR00T N1.7 exhibit a preference for the middle cup in Pour Coffee, rather than adapting their target choice to the earlier cue.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "MemoryVLA performs well on Collect Switches and Retrieve Switches in Order, but exhibits stage-transition errors in Cook Rice: it may reopen the lid after closing it instead of activating the switch, and occasionally performs too many or too few scoops.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "The second intervenes at a_8, testing whether the policy proceeds to a_9 to activate the start button rather than returning to a_2 to reopen the lid.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "This behavior emerges without annotations of task stages or relevant historical events, and together with the history interventions in Sec. 4.3, it indicates that the memory preserves task-relevant history rather than overwriting it at every step.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "At the 10.5 s query, the selector chooses latent 2, depicting scooping, rather than the final latent in the prediction window.",
+    "sec": "Experiments"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.35153",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of Rearview. (a) Key-moment lookahead (slow loop). The world model predicts future latent frames $\\hat{z}_{1},\\dots,\\hat{z}_{F}$ from recent frames. A scorer compares each frame with the present and with its neighbors; the deviation from a straight-line extrapolation is large where the predicted motion changes direction. The latent $z^{\\star}_{t}$ of the top-scoring frame is written to a buffer without being decoded. During training, the selection is hard in the forward pass and soft in the backward pass. (b) Streaming memory (fast loop). Each new chunk $C_{t}$ is compressed into a few tokens and routed to the slots (where to write). The write strength $g_{t}$ combines the routed mass with a learned gate (whether to write), so a slot can receive content and still be kept. Learnable queries read the slots into history tokens $H_{t}$ . (c) Policy. A DiT-based flow-matching policy module produces the action chunk $A_{t}$ , which the robot executes while new observations stream back.",
+  "imgs": [
+   "https://arxiv.org/html/2612.35153v1/figures/overview.png"
+  ],
+  "cap_zh": "后视图概述。(a) 关键时刻前瞻（慢循环）。世界模型从最近的帧中预测未来潜在帧 hatz_1,dots,hatz_F。一个评分器将每一帧与当前帧及其邻帧进行比较；当预测运动方向发生改变时，与直线外推的偏差较大。得分最高的帧的潜在表示 zstar_t 被写入缓冲区，而不会被解码。在训练过程中，选择在前向传播中是硬选择，在反向传播中是软选择。(b) 流式记忆（快循环）。每个新块 C_t 被压缩为少数几个 token，并路由到槽位（写入位置）。写入强度 g_t 将路由的信号与一个学习到的门控（是否写入）结合，因此槽位可以接收内容同时仍被保留。可学习的查询将槽位内容读入历史 token H_t。(c) 策略。基于 DiT 的流匹配策略模块生成动作块 A_t，机器人在新观测数据回传的同时执行该动作块。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Long-horizon humanoid whole-body manipulation requires selective temporal context. Left: The robot must place the switch into the container indicated earlier, but the pointing gesture is no longer visible at the placement stage. Current-observation and fixed-window policies can no longer access the cue, recurrent memories rewritten at every step may overwrite it, and hybrid short- and long-term memories rely on predefined consolidation rules rather than action-supervised writes [37]. Rearview retains the cue from the beginning of the episode and combines it with one selected future key moment to choose the correct container. Right: Full-history conditioning makes the context and inference cost grow with the episode, whereas Rearview keeps a fixed-size history and one selected future latent.",
+  "imgs": [
+   "https://arxiv.org/html/2612.35153v1/figures/teaser.png"
+  ],
+  "cap_zh": "长时域人形机器人全身体操作需要选择性的时序上下文。左图：机器人必须将开关放入之前指示的容器中，但到放置阶段时，指向手势已不可见。当前观测和固定窗口策略已无法访问该提示，每一步更新的循环记忆可能覆盖该信息，而混合的短期与长期记忆依赖于预定义的整合规则，而非由动作监督写入。Rearview从任务开始阶段就保留该提示，并将其与一个选定的未来关键时刻结合，以选择正确的容器。右图：全历史条件化使得上下文和推理开销随任务长度增长，而Rearview保持一个固定大小的历史和一个选定的未来潜在表示。"
+ }
 }

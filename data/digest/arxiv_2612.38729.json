@@ -3,71 +3,167 @@
  "t": "Event-ReHead: Event-Aware Head Retrieval and Memory-Augmented Streaming Video Understanding",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "流式视频理解",
-  "core": "Event-ReHead 引入事件语义重构 KV-cache 检索，将分散的视觉token组织为事件骨架，同时通过查询特定注意力头选择构建更具判别性的检索表示",
-  "gain": "在Streaming-VQA上实现+4.1%的准确率提升，说明事件语义结构显著增强了流式场景下的理解能力",
+  "core": "Event-ReHead将视频记忆组织为事件骨架，引入事件语义进行检索，使碎片化的帧级检索变为结构化、连贯的证据获取",
+  "gain": "在LLaVA-OV-7B上提升2.07点，说明事件结构显著增强了流式场景下的检索精度和响应一致性",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose Event-ReHead, a training-free framework that improves streaming video understanding by introducing event semantics into KV-cache retrieval."
  },
- "abs_zh": "视觉-语言模型（VLMs）在视频理解方面取得了优异性能，但流式视频问答仍面临挑战，主要源于在严格内存和延迟约束下对准确检索的需求。现有基于键值缓存（KV-cache）的方法通常将视频记忆组织为独立的视觉token，忽略了视频中的潜在时间语义，导致检索碎片化，无法捕捉连续证据。我们提出Event-ReHead，一种无需训练的框架，通过将事件语义引入KV缓存检索，提升流式视频理解性能。该方法在保持帧级检索效率的同时，将检索到的证据重新组织为一个\\emph{事件骨架}（event skeleton），这是一种紧凑且连贯的表示，能够捕捉视频背后的时序结构。在此基础上，我们引入一种针对查询的注意力头选择策略，以构建更具判别性的检索表示，实现与问题相关视觉信号的精确对齐。我们进一步融合了一个轻量级交互记忆模块，选择性地重用先前的问题-答案上下文，提供有用的时序先验，而不会引入噪声。我们在四个流式和三个离线基准上评估Event-ReHead，展示了在不同VLM主干网络上的持续性能提升。在流式场景中，其性能提升最高可达+4.1%，同时在离线场景中也取得了一致的性能提升，平均提升约为+2--3%。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）在视频理解方面取得了优异性能，但流式视频问答仍面临挑战，主要源于在严格内存和延迟约束下对准确检索的需求。现有基于键值缓存（KV-cache）的方法通常将视频记忆组织为独立的视觉token，忽略了视频中的潜在时间语义，导致检索碎片化，无法捕捉连续证据。我们提出Event-ReHead，一种无需训练的框架，通过将事件语义引入KV缓存检索，提升流式视频理解性能。该方法在保持帧级检索效率的同时，将检索到的证据重新组织为事件骨架（事件骨架），一种紧凑且连贯的表示，能够捕捉视频背后的时序结构。在此基础上，我们引入一种针对查询的注意力头选择策略，以构建更具判别性的检索表示，实现与问题相关视觉信号的精确对齐。我们进一步融合了一个轻量级交互记忆模块，选择性地重用先前的问题-答案上下文，提供有用的时序先验，而不会引入噪声。我们在四个流式和三个离线基准上评估Event-ReHead，展示了在不同VLM主干网络上的持续性能提升。在流式场景中，其性能提升最高可达+4.1%，同时在离线场景中也取得一致的性能提升，平均提升约为+2–3%。",
+ "contrib": [
+  {
+   "en": "We introduce an event-aware KV-cache retrieval paradigm for streaming video understanding, which enhances frame-level retrieval with semantically coherent event structures.",
+   "zh": "我们提出一种事件感知的键值缓存检索范式用于流视频理解，该范式通过语义一致的事件结构增强了帧级检索。"
+  },
+  {
+   "en": "We develop a query-adaptive retrieval mechanism that combines attention head selection and event-aware context construction to improve the precision and completeness of retrieved evidence.",
+   "zh": "我们提出一种查询自适应检索机制，结合注意力头选择和事件感知上下文构建，以提升检索证据的准确性和完整性。"
+  },
+  {
+   "en": "We propose a lightweight interaction memory that reuses historical question-answer context in a controlled manner, improving efficiency and temporal consistency in streaming scenarios.",
+   "zh": "我们提出一种轻量级的交互记忆，以受控的方式重用历史问题-答案上下文，提升流式场景中的效率和时间一致性。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We propose Event-ReHead, a training-free framework that introduces event-aware retrieval into streaming video understanding. Given a video stream V=x_t_t=1T and a user query q, the model incrementally encodes incoming frames into a KV cache and retrieves relevant historical evidence when the query arrives. Unlike prior KV-cache retrieval methods that treat the cache as a flat sequence of visual blocks, Event-ReHead organizes retrieval around event semantics. It identifies query-relevant attention heads, constructs question-aware event boundaries, retrieves the most relevant event skeleton, and reuses compact interaction history through a lightweight memory bank.",
+    "zh": "我们提出 Event-ReHead，一个无需训练的框架，将事件感知检索引入流式视频理解。给定一个视频流 V=x_t_t=1T 和一个用户查询 q，模型会将新到达的帧增量编码到 KV 缓存中，并在查询到来时检索相关的历史证据。不同于以往将缓存视为一组视觉块的扁平序列的 KV 缓存检索方法，Event-ReHead 是围绕事件语义来组织检索的。它识别出与查询相关的注意力头，构建具有问题感知的事件边界，检索最相关的事件骨架，并通过一个轻量级的记忆库重用紧凑的交互历史。"
+   },
+   {
+    "en": "Let the VLM contain L transformer layers.",
+    "zh": "设视觉-语言模型包含 L 个Transformer层。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Query-Specific Attention Head Retrieval",
+    "zh": "查询特定注意力头检索"
+   },
+   {
+    "en": "Question-Conditioned Event Discovery",
+    "zh": "基于问题的事件发现"
+   },
+   {
+    "en": "Event-Centric KV Retrieval",
+    "zh": "基于事件的键值检索"
+   },
+   {
+    "en": "Lightweight Interaction Memory",
+    "zh": "轻量级交互记忆"
+   },
+   {
+    "en": "Inference",
+    "zh": "推理"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We propose Event-ReHead, a training-free framework for efficient streaming video understanding. Instead of treating video memory as isolated frames or fixed visual blocks, Event-ReHead introduces event-aware memory organization to preserve temporally coherent semantics. It further improves retrieval with query-adaptive attention head selection and a lightweight interaction memory bank for reusing relevant historical QA context.",
+   "zh": "我们提出 Event-ReHead，一种用于高效流式视频理解的训练免费框架。不同于将视频记忆视为孤立的帧或固定的视觉块，Event-ReHead 引入事件感知的记忆组织方式以保留时间上一致的语义。它进一步通过查询自适应注意力头选择和轻量级交互记忆库来提升检索效果，以复用相关的历史问答上下文。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "流式视频理解",
-  "what": "Event-ReHead 引入事件语义重构 KV-cache 检索，将分散的视觉token组织为事件骨架，同时通过查询特定注意力头选择构建更具判别性的检索表示",
-  "claim": "作者认为视频理解中的关键瓶颈是忽略时间语义导致的证据碎片化，而非检索效率或模型容量不足",
-  "prior": "现有基于KV-cache的方法将视频记忆视为独立视觉token，缺乏对时间结构的建模，导致检索结果不连贯",
-  "gap": "前人方法因忽略视频的内在时间语义，造成检索证据碎片化，无法形成连续的时序证据链，Event-ReHead 通过事件骨架结构解决了这一问题",
+  "what": "Event-ReHead将视频记忆组织为事件骨架，引入事件语义进行检索，使碎片化的帧级检索变为结构化、连贯的证据获取",
+  "claim": "作者认为视频理解中的关键瓶颈是忽略了时间上连续的事件结构，导致检索证据碎片化且无法支撑语义完整回答",
+  "prior": "现有方法如ReKV和HERMES将视频记忆视为独立的视觉块序列，仅在帧或块级别进行检索，忽略事件层面的时序结构",
+  "gap": "前人方法因缺乏事件语义建模，导致检索结果碎片化，无法捕捉连续事件的完整语义，难以满足流式场景中对时序一致性的需求",
   "kind": "新方法",
-  "hook": "事件骨架重构时间语义",
+  "hook": "事件骨架重构碎片化检索",
   "how": [
    {
-    "h": "构建事件骨架",
-    "d": "将检索到的视觉token按时间顺序聚合成事件骨架，保留关键时间点和事件关系，形成结构化、连贯的时序表示"
+    "h": "识别相关头",
+    "d": "根据查询内容动态选择与问题相关的注意力头，聚焦于对问题响应更敏感的视觉特征通道"
    },
    {
-    "h": "选择查询头",
-    "d": "根据问题类型动态选择最相关的注意力头，使检索表示更精准对齐问题相关的视觉信号"
+    "h": "构建事件边界",
+    "d": "基于查询语义推断出事件的起止时间点，形成具有明确时序结构的事件边界，用于组织检索范围"
+   },
+   {
+    "h": "生成事件骨架",
+    "d": "从缓存中提取与事件边界相关的帧，构建一个紧凑且连贯的事件骨架，替代原始的帧级块序列"
    },
    {
     "h": "轻量交互记忆",
-    "d": "引入轻量级交互记忆模块，选择性重用历史问题-答案上下文，提供时间先验信息而不引入噪声"
+    "d": "选择性重用历史问题-答案上下文，通过轻量记忆模块提供时间先验，避免引入噪声并增强时序一致性"
    }
   ],
   "proof": [
    {
-    "h": "Streaming-VQA",
-    "d": "在Streaming-VQA上实现+4.1%的准确率提升，说明事件语义结构显著增强了流式场景下的理解能力"
+    "h": "StreamingBench",
+    "d": "在LLaVA-OV-7B上提升2.07点，说明事件结构显著增强了流式场景下的检索精度和响应一致性"
    },
    {
-    "h": "Offline-VQA",
-    "d": "在Offline-VQA上平均提升+2--3%，验证了事件骨架在离线场景中对连续证据的建模有效性"
+    "h": "OVO-Bench-real-time",
+    "d": "在Qwen2.5-VL-7B上提升4.09点，表明事件感知检索在实时流式场景中更有效捕捉相关证据"
    },
    {
-    "h": "VidQA",
-    "d": "在VidQA上表现稳定，表明方法对不同视频理解任务具有通用性"
+    "h": "OVO-Bench-Backward",
+    "d": "在Qwen2.5-VL-32B上提升1.57点，验证了事件骨架在反向查询中的时序完整性优势"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "视频理解的性能瓶颈在于忽略时间语义导致的证据碎片化，而非检索效率或模型容量不足",
-  "type": "找准瓶颈",
-  "basis": "故事线明确指出现有方法因忽略视频的内在时间结构而造成检索碎片化，从而导致理解失效",
-  "reuse": "可应用于视频事件检测、动作识别、时序异常监测等需要时间结构建模的任务"
+ "ctx": {
+  "intro": [
+   "Recent advances in Vision-Language Models (VLMs) have significantly improved video understanding across tasks such as captioning, question answering, and retrieval Bai et al. (2025a); Bai et al. (2025b); Li et al. (2024a). However, most existing approaches Tao et al. (2025b); Wang et al. (2025b); Yang et al. (2025b) operate in an offline setting, where the entire video is processed jointly with the query. This paradigm becomes increasingly impractical for long videos due to high latency and memory costs Huang et al. (2020), and fails to reflect real-world scenarios such as autonomous driving, embodied agents, and surveillance, where visual streams arrive continuously and queries may be issued at arbitrary times Xiong et al. (2025); Yang et al. (2025a); Wang et al. (2025a).",
+   "Streaming video understanding Xiong et al. (2025); Huang et al. (2020) introduces a fundamentally different requirement: models must incrementally encode incoming frames, maintain a compact memory of past observations, and efficiently retrieve relevant evidence upon query Wang et al. (2025a). Recent KV-cache-based methods (e.g., ReKV Di et al. and HERMES Zhang et al. (2026)) address this challenge by compressing accumulated visual tokens and performing retrieval over the cached representations. While effective, these methods treat video memory as a collection of flat visual blocks, leading to several structural limitations.",
+   "(I) Semantic Fragmentation. Retrieval is typically performed at the frame or block level, ignoring the event-level structure of videos Lin et al. (2026). As many queries depend on temporally coherent events, retrieving isolated frames often produces fragmented evidence that fails to capture complete semantics.",
+   "(II) Uniform Head Aggregation. Existing methods Di et al. ; Ning et al."
+  ],
+  "exp": [
+   "Compared with HERMES, Event-ReHead brings average gains of 1.63, 2.11, and 1.50 points on LLaVA-OV-7B Li et al.",
+   "On LLaVA-OV-7B, Event-ReHead improves StreamingBench, OVO-Bench-real-time, and OVO-Bench-Backward by 2.07, 1.35, and 1.38 points over HERMES.",
+   "On Qwen2.5-VL-7B, the improvements are larger on OVO-Bench, with gains of 4.09 and 2.09 points on the real-time and backward splits.",
+   "On Qwen2.5-VL-32B, Event-ReHead further improves OVO-Bench-real-time and OVO-Bench-Backward by 1.94 and 1.57 points.",
+   "For example, it improves LLaVA-OV-7B by 1.84, 1.55, and 1.59 points on MVBench, EgoSchema, and VideoMME, respectively.",
+   "With Qwen2.5-VL-7B, it improves the same datasets by 1.25, 2.20, and 2.46 points.",
+   "For Qwen2.5-VL-32B, it achieves clear gains on MVBench and EgoSchema, while remaining comparable on VideoMME."
+  ],
+  "ins": [
+   {
+    "s": "Videos are naturally structured as events rather than isolated frames.",
+    "sec": "Method"
+   },
+   {
+    "s": "These results suggest that event-aware memory organization is particularly useful for retrospective search tasks: instead of relying only on scattered frame-level evidence, Event-ReHead retrieves temporally coherent event context, which provides more reliable support for locating and reasoning over past visual observations.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "This shows that event-aware retrieval and query-adaptive head selection improve retrieval quality without adding noticeable response overhead.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Instead of treating video memory as isolated frames or fixed visual blocks, Event-ReHead introduces event-aware memory organization to preserve temporally coherent semantics.",
+    "sec": "Conclusion"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.38729",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of Event-ReHead. Given a streaming video and a user query, Event-ReHead selects query-relevant attention heads, discovers query-conditioned events, retrieves coherent event-level evidence from the KV cache, and combines it with useful historical QA context for final response generation.",
+  "imgs": [
+   "https://arxiv.org/html/2612.38729v1/framework.png"
+  ],
+  "cap_zh": "事件-ReHead 概述。给定一个流式视频和用户查询，Event-ReHead 选择与查询相关的注意力头，发现条件于查询的事件，从 KV 缓存中检索一致的事件级证据，并将其与有用的历史问答上下文结合，以生成最终响应。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Compared with previous KV-cache retrieval methods that aggregate all heads and retrieve fragmented visual blocks, Event-ReHead selects query-related heads, routes retrieval to coherent event skeletons, and reuses relevant QA memory for more reliable streaming video understanding.",
+  "imgs": [
+   "https://arxiv.org/html/2612.38729v1/intro.png"
+  ],
+  "cap_zh": "与以往聚合所有头并检索碎片化视觉块的KV-cache检索方法相比，Event-ReHead选择与查询相关的头，将检索路由到一致的事件骨架，并重用相关的问答记忆，以实现更可靠的流视频理解。"
+ }
 }

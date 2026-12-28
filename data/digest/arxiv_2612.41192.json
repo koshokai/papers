@@ -3,75 +3,190 @@
  "t": "One-shot contact-rich manipulation via keypoint-anchored retargeting",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "接触丰富场景下的单次操作迁移",
-  "core": "该方法仅用一个演示，通过视觉语言模型回答关键点问题，结合分割掩码和深度图像的四个关键点，推导出物体的六自由度姿态",
-  "gain": "在正确答案下成功率达81%，使用Qwen3-VL-32B模型时达68%，远高于基于标记点的23%和约束写作基线的45%",
+  "task": "one-shot",
+  "core": "基于一个演示，通过视觉语言模型回答关键点问题，确定物体轴端点，再从四个关键点计算六自由度姿态，结合有限注册与阻尼控制完成动作复现",
+  "gain": "在正确离散答案下成功率达81%，使用Qwen3-VL-32B模型时达68%",
   "kind": "新方法"
  },
  "about": {
   "en": "We present a retargeting method that consumes one demonstration and trains nothing."
  },
- "abs_zh": "将已演示的操纵技能迁移到新场景需要毫米级精度，即使物体的外观、尺度和姿态均已改变——这正是短批次产线上的一次性机器人编程场景，其中夹具每几天重建一次，且不存在数据预算来重新训练策略。我们提出一种迁移方法，仅消耗一次演示且无需训练任何模型。该方法将视觉上模糊的内容与可计算的内容分离：一个视觉-语言模型回答几个多项选择问题——主要是图像中标记的两点中哪两点是物体的轴向端点——一旦这些问题的答案确定，物体的六自由度姿态便可以从四个由分割掩码和深度图像构建的关键点中以闭式形式求出。一个有界的配准优化姿态，容错控制吸收残余接触误差。在包含五个任务的模拟基准测试中，当给出正确的离散答案时，该流程在300次试验中成功率达到81%；当使用开放模型Qwen3-VL-32B回答问题时，成功率为68%；而基于标记的方法和基于约束书写的基线方法在相同场景下的成功率分别为45%和23%；在第二个模型家族中，相对于基于标记的基线方法的优势消失，说明该性能更多取决于模型本身，而非接口设计。在物理UR3机械臂上，该流程在五个接触丰富的任务中完成了50次rollout中的34次。由于成功依赖于少数几个可计数的答案，部署前即可进行验证：在测试前，每个任务约需60次离线查询即可区分两种模型。",
+ "abs_zh": "将已演示的操纵技能迁移到新场景需要毫米级精度，即使物体的外观、尺度和姿态均已改变——这正是短批次产线上的一次性机器人编程场景，其中夹具每隔几天就需要重建，且不存在数据预算来重新训练策略。我们提出一种迁移方法，仅消耗一次演示且无需训练。该方法将视觉上模糊的内容与可计算的内容分离：一个视觉-语言模型回答几个多项选择问题——主要是图像中标记的点中哪两个是物体的轴向端点——一旦这些答案确定，物体的六自由度姿态便可以从四个由分割掩码和深度图像构建的关键点中以闭式形式推导出来。一个有界的配准优化姿态，容错控制吸收残余接触误差。在包含五个任务的模拟基准测试中，当给出正确的离散答案时，该流程在300次试验中成功率达到81%；当使用开放模型Qwen3-VL-32B回答问题时，成功率为68%；而基于标记的方法和基于约束书写的基线方法在相同场景下的成功率分别为45%和23%；在第二个模型家族上，相对于基于标记的基线方法的优势消失，说明该性能更多取决于模型本身，而非接口设计。在物理UR3机械臂上，该流程在五个接触丰富的任务中完成了50次rollout中的34次。由于成功依赖于少数几个可计数的答案，部署前即可进行验证：在测试前，每个任务大约需要60次离线查询即可区分两种模型。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given one RGB-D demonstration of a single-object manipulation skill and the corresponding end-effector trajectory Td_k_k=1K with Td_kin SE(3), the robot must reproduce the skill on a similar object instance in a novel target scene. Our objective is to compute a rigid retargeting map T_mapin SE(3) such that reproduces the demonstrated motion.",
+    "zh": "给定一个单物体操作技能的RGB-D演示及其对应的末端执行器轨迹Td_k_k=1K，其中Td_k属于SE(3)，机器人必须在类似物体实例的新目标场景中重现该技能。我们的目标是计算一个刚体重映射矩阵T_map属于SE(3)，以实现对演示动作的重现。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem setting and pipeline overview",
+    "zh": "问题设定与流程概述"
+   },
+   {
+    "en": "Discrete and continuous stages",
+    "zh": "离散阶段和连续阶段"
+   },
+   {
+    "en": "Segmentation and candidate generation",
+    "zh": "分割与候选生成"
+   },
+   {
+    "en": "Axis-Lateral Keypoint (ALK) construction",
+    "zh": "轴向-横向关键点（ALK）构造"
+   },
+   {
+    "en": "Axial endpoints ( c_1,c_2)",
+    "zh": "轴向端点 (c_1,c_2)"
+   },
+   {
+    "en": "Lateral centroids ( c_3,c_4)",
+    "zh": "侧向质心 (c_3,c_4)"
+   },
+   {
+    "en": "VLM-based discrete disambiguation",
+    "zh": "基于视觉-语言模型的离散消歧"
+   },
+   {
+    "en": "Closed-form alignment and bounded registration",
+    "zh": "闭式对齐与有界注册"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "What the decoupling claim means.",
+   "zh": "解耦声明的含义是什么。"
+  },
+  {
+   "en": "Scope as checkable conditions.",
+   "zh": "范围作为可检查的条件。"
+  },
+  {
+   "en": "The identifiability conditions of Section 4.2 convert the method’s assumptions into quantities the system measures at runtime: the margins separate in-scope from out-of-scope objects on our benchmark, with the cut point read off the same six objects, as for tau_sigma, and the near-cube experiment shows what out-of-scope failure looks like.",
+   "zh": "第4.2节的可识别性条件将方法的假设转化为系统在运行时测量的量：边距在我们的基准上将范围内的对象与范围外的对象分开，切割点从相同的六个对象中读取，与tau_sigma的情况一致，而近立方体实验展示了范围外失败的具体表现。"
+  },
+  {
+   "en": "Relation to VLA policies.",
+   "zh": "与VLA策略的关系。"
+  },
+  {
+   "en": "What the two model families changed.",
+   "zh": "两个模型家族发生了什么变化。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "With ten rollouts per task and method, the hardware campaign cannot statistically separate the methods, so its comparisons are reported descriptively and every significance claim in this article rests on the simulation benchmark of Section 5. Outcomes were scored at execution time from a single camera viewpoint, with contact engagement logged separately for the two twisting tasks.",
+   "zh": "每种任务和方法进行十次rollout，硬件实验无法在统计上区分不同方法，因此其比较以描述性方式报告，本文中每一个显著性声明均基于第五节的模拟基准。结果在单个相机视角下执行时进行评分，两个扭转任务的接触交互分别单独记录。"
+  }
+ ],
  "story": {
-  "task": "接触丰富场景下的单次操作迁移",
-  "what": "该方法仅用一个演示，通过视觉语言模型回答关键点问题，结合分割掩码和深度图像的四个关键点，推导出物体的六自由度姿态",
-  "claim": "作者认为视觉模糊的部分无需建模，真正决定操作可行性的只是少数可计算的离散答案",
-  "prior": "前人使用标记点方法或手写约束条件来定义物体姿态，依赖大量标注数据或复杂手工设计",
-  "gap": "前人方法在物体外观、尺度和姿态变化时精度不足，且需要大量标注数据，无法满足短批次产线中无数据预算的实时部署需求",
+  "task": "one-shot",
+  "what": "基于一个演示，通过视觉语言模型回答关键点问题，确定物体轴端点，再从四个关键点计算六自由度姿态，结合有限注册与阻尼控制完成动作复现",
+  "claim": "作者认为，视觉任务中的几何精度瓶颈源于感知与动作的耦合，真正可计算的几何信息应与视觉语义解耦，由可验证的离散答案驱动",
+  "prior": "前人使用端到端视觉运动策略或大模型系统，依赖大量训练数据，或使用几何方法如ICP，但这些方法在外观变化下精度不足或缺乏可解释性",
+  "gap": "现有方法在物体外观、尺度和姿态变化下难以保持毫米级精度，且视觉语义与几何计算耦合，导致在复杂接触操作中泛化能力差且不可验证",
   "kind": "新方法",
-  "hook": "关键点答案决定成败",
+  "hook": "关键点答案决定姿态，无需训练即可复现",
   "how": [
    {
-    "h": "视觉问答",
-    "d": "视觉语言模型回答关键问题，确定物体轴向端点的两个关键点位置"
+    "h": "识别轴端点",
+    "d": "视觉语言模型对图像中标记的点进行多选判断，确定哪两个点是物体的轴向端点，该判断是后续姿态计算的唯一输入"
    },
    {
-    "h": "姿态推导",
-    "d": "基于四个关键点和物体轴向端点，通过几何关系闭式求解物体的六自由度姿态"
+    "h": "构建姿态映射",
+    "d": "基于分割掩码和深度图像提取四个关键点，利用轴端点信息通过闭式解算得到物体的六自由度姿态"
    },
    {
-    "h": "姿态精修",
-    "d": "使用有界注册算法对姿态进行微调，提升定位精度"
+    "h": "姿态注册优化",
+    "d": "引入有界注册模块对姿态进行微调，确保在不同场景下姿态对齐的稳定性"
    },
    {
-    "h": "接触补偿",
-    "d": "采用容错控制策略吸收接触过程中的残余误差，增强操作鲁棒性"
+    "h": "接触误差补偿",
+    "d": "采用阻尼控制吸收实际接触过程中的微小偏差，提升动作执行的鲁棒性"
    }
   ],
   "proof": [
    {
-    "h": "五任务模拟基准",
-    "d": "在正确答案下成功率达81%，使用Qwen3-VL-32B模型时达68%，远高于基于标记点的23%和约束写作基线的45%"
+    "h": "five-task simulation",
+    "d": "在正确离散答案下成功率达81%，使用Qwen3-VL-32B模型时达68%，远高于基于标记的基线（45%）和约束写作基线（23%）"
    },
    {
-    "h": "物理UR3实验",
-    "d": "在五个接触丰富任务中完成34/50次运行，验证了方法在真实机器人上的可行性"
+    "h": "physical UR3 arm",
+    "d": "在五项接触丰富任务中完成34/50次演示，验证了方法在真实物理平台上的可行性"
    },
    {
-    "h": "离线验证",
-    "d": "每个任务约60次离线查询即可提前判断模型表现，说明关键答案可提前验证"
+    "h": "offline query test",
+    "d": "每个任务仅需约60次离线查询即可提前验证模型有效性，说明方法的可部署性和可检查性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "操作的成功不依赖于对视觉模糊部分的复杂建模，而取决于少数可计算的离散答案是否正确",
-  "type": "换个视角",
-  "basis": "在模拟和物理实验中，即使视觉变化大，只要关键点答案正确，姿态推导即可成功，且性能远超依赖视觉建模的基线方法",
-  "reuse": "可应用于机器人抓取、装配、短批次线上的快速编程任务，尤其在接触丰富且场景多变的场景中"
+ "ctx": {
+  "intro": [
+   "Contact-rich manipulation skills—twisting a bottle cap, opening a carton flap, loosening a bolt—demand millimeter-level geometric precision under occlusions and appearance changes. One-shot demonstration is an attractive programming interface for such tasks, but reproducing a demonstrated trajectory in a new scene is hard (Fig. 1): the target object’s appearance, scale, and pose may all differ from the demonstration’s.",
+   "Existing approaches to this mapping face a precision–generality trade-off. End-to-end visuomotor policies (Chi et al., 2025; Shridhar et al., 2023; Brohan et al., 2022; Brohan et al., 2023a; Team et al., 2024; O’Neill et al., 2024) and large-scale generalist systems (Bousmalis et al., 2023) achieve broad task coverage but provide no geometric precision guarantees and require substantial training data; in the sparse-data regime a diffusion policy has been shown to recall the training action sequence nearest the observation rather than to generalize (He et al., 2025b). Foundation-model-driven approaches—VoxPoser (Huang et al., 2023), ReKep (Huang et al., 2024), MOKA (Liu et al., 2024a), KITE (Sundaresan et al., 2023)—exploit semantic priors but remain brittle when the perception-to-action mapping must be accurate to the millimeter, because they entangle semantic reasoning with continuous geometric computation. Geometry-only methods such as ICP are deterministic but fail under appearance variation and locally ambiguous geometry."
+  ],
+  "exp": [
+   "Two properties matter for the results below: pour’s criterion is orientation-aware, so a 180circ body flip of the vessel fails it even when the lift succeeds, and box-open’s threshold ( 17.2circ) lies within 3circ of the swing the demonstration achieves ( ≈20circ), the strictest criterion in the suite.",
+   "Registration: pooled 243 vs. 231 (ours_full vs. ours_noreg), McNemar p=0.0501 raw, p_holm=0.25 —not separable on a clean sensor—with the direction favoring registration on four of five tasks, no task favoring the ablation, and mean rotation error on the three trivial-stabilizer tasks improving from 6.3circ to 3.3circ."
+  ],
+  "ins": [
+   {
+    "s": "A method that consumes one demonstration and recovers the rigid map to the new placement replaces that re-teaching with a single recording, and returns a transform an engineer can inspect and bound rather than a policy that has to be trusted.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Three ordered, non-collinear correspondences already fix an element of SE(3), so under the margin conditions of Section 4.2 the quadruple determines T up to the object’s symmetry stabilizer, and the fourth point buys conditioning—through the sigma_2+sigma_3 that governs the Procrustes perturbation scaling (Section 3.7)—rather than identifiability.",
+    "sec": "Method"
+   },
+   {
+    "s": "Unlike standard ICP, the initialization encodes semantic ALK correspondences rather than nearest-neighbor associations, and the bounded search prevents drift to spurious symmetry-equivalent alignments—at scale, the dominant ICP failure mode (Section 5.2).",
+    "sec": "Method"
+   },
+   {
+    "s": "Residual geometric and contact errors are absorbed during contact-critical segments by admittance control, used in its admittance rather than impedance form because the manipulator accepts velocity commands.",
+    "sec": "Method"
+   },
+   {
+    "s": "We assert that lower bound rather than prove it, and only for (phi_1,phi_2,phi_3), since delta_sem is a function of the ALK quadruple alone.",
+    "sec": "Analysis: conditional decoupling and"
+   },
+   {
+    "s": "(7) Four of the simulated baselines are upper bounds rather than systems (Section 5.1), and under that advantage two of them rank above us pooled—we place third; the relational-constraint ceiling likewise matches our real-VLM pipeline given oracle correspondences and beats us on pour.",
+    "sec": "Discussion"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.41192",
+ "fig": {
+  "num": 2,
+  "cap": "Pipeline overview. SAM masks of both scenes yield indexed candidates ( $k$ -means, $k=8$ ) and masked clouds. Left column: all the VLM touches, queried for indices only—axial endpoints $\\phi_{1},\\phi_{2}$ (the lateral swap bit $\\phi_{3}$ is pinned by prompt, Section 3.5) and grasp regions $\\phi_{4},\\phi_{5}$ . Right band: all that comes from the masked point cloud—the ALK quadruple $\\mathbf{c}_{1..4}$ , closed-form Procrustes (Eq. 7), conditioning-adaptive bounded registration, admittance-controlled execution; the disc glyph is the registration bound about the ALK axis, with the $\\pm 90^{\\circ}$ sector the gate opens when the ALK is slender. Photographs are from a bolt-loosening run; the hardware markup numbers markers from $0$ , so marker $j$ is index $j{+}1$ in the notation of Section 3.5.",
+  "imgs": [
+   "https://arxiv.org/html/2612.41192v1/x1.png",
+   "https://arxiv.org/html/2612.41192v1/seg_demo.png",
+   "https://arxiv.org/html/2612.41192v1/seg_tgt.png",
+   "https://arxiv.org/html/2612.41192v1/x2.png"
+  ],
+  "cap_zh": "管道概述。两个场景的SAM掩码生成索引候选（k-means，k=8）和遮蔽点云。左列：所有VLM的接触点，仅查询索引——轴向端点phi_1,phi_2（横向交换位phi_3由提示固定，第3.5节）以及抓取区域phi_4,phi_5。右栏：全部来自遮蔽点云的内容——ALK四元组c_1..4，闭式Procrustes（式7），条件自适应有界对齐，容许控制执行；盘状图示为关于ALK轴的对齐边界，±90circ扇区在ALK细长时打开。照片来自一个松动螺栓的运行；硬件标注编号从0开始，因此在第3.5节的记号中，标记j的索引为j+1。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Problem setting. One RGB-D demonstration (left) must be transferred to a novel target scene (right) by estimating a single rigid map $\\mathbf{T}_{\\mathrm{map}}\\in SE(3)$ ; the object instance changes in appearance, scale, position and pose, no demonstration is collected in the target scene, and no policy is trained. Close-ups: the demonstrated and target objects of the bolt-loosening task, with the four ALK keypoints of Section 3.4—axial endpoints $\\mathbf{c}_{1},\\mathbf{c}_{2}$ (orange) and lateral centroids $\\mathbf{c}_{3},\\mathbf{c}_{4}$ (green)—whose ordered correspondence, fixed by the discrete answers $\\phi$ , is what the map is solved from.",
+  "imgs": [
+   "https://arxiv.org/html/2612.41192v1/rgb_demo.png",
+   "https://arxiv.org/html/2612.41192v1/rgb_tgt.png",
+   "https://arxiv.org/html/2612.41192v1/figures/panels/obj_demo.png",
+   "https://arxiv.org/html/2612.41192v1/figures/panels/obj_tgt.png"
+  ],
+  "cap_zh": "问题设定。一个RGB-D演示（左）必须通过估计一个单一的刚体映射T_map∈SE(3)转移到一个新目标场景（右）；物体实例在外观、尺度、位置和姿态上发生变化，目标场景中未收集任何演示，且未训练任何策略。特写：螺栓松动任务中演示对象与目标对象，以及第3.4节中的四个ALK关键点——轴向端点c_1,c_2（橙色）和横向中心点c_3,c_4（绿色）——其有序对应关系由离散答案φ固定，该对应关系是映射求解的基础。"
+ }
 }

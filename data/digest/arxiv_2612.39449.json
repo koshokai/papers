@@ -3,71 +3,141 @@
  "t": "BatonKV: Full-FOV Visual KV Group Selection for Unseen Multi-Turn Queries in Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "多轮视觉语言查询中的视觉KV分组选择",
-  "core": "BatonKV在GQA头维度上分配视觉KV，用静态二值掩码保留选定组中的所有视觉位置和四个均匀空间锚点，其余组仅保留锚点，不改变文本KV，且无需在线选择开销",
-  "gain": "在四任务未见查询连续追问平均上，BatonKV在25%组（~25.5%视觉KV）下达到83.75（单轮主任务）",
+  "task": "多轮视觉查询中的KV选择",
+  "core": "BatonKV在GQA头维度上分配视觉KV，用静态二值掩码保留选定组的全部视觉位置和四个均匀空间锚点，保持所有文本KV不变，且无需在线选择开销",
+  "gain": "在未见多轮查询下，BatonKV在25%组（~25.5%视觉KV）达到83.75（单轮主任务）",
   "kind": "新方法"
  },
  "about": {
   "en": "Compressing a vision-language model's visual key-value (KV) cache before subsequent questions arrive can discard fine-grained details needed in later turns."
  },
- "abs_zh": "在后续问题到来之前对视觉-语言模型的视觉键值（KV）缓存进行压缩，可能会丢弃后续回合所需的关键细节。BatonKV 沿着分组查询注意力（GQA）头维度分配视觉 KV：一个静态二值掩码在选定的 KV 组中保留每个视觉位置，并在其余组中保留四个均匀的空间锚点，所有文本 KV 保持完整，且无需在线选择开销。通过从 24 个 GUI 和 24 个文档的仅答案探针中离线选择组，我们分析了 GQA 组和在预softmax（1-m）阶段的敏感度衰减，通过后softmax 插值避免该问题，并将部署二值化成本分解为连续损失加上硬 Top-K 投影误差。在 Qwen3-VL-32B-Instruct 上，针对统一的四任务未见查询后续平均，BatonKV 在 25% 组（约 25.5% 视觉 KV）下达到 83.23（两轮参考）和 83.75（一轮主任务），优于 Full KV 的 83.78，超越 Task-KV（+49.30 pp）、KVzip（+35.83 pp）、Ada-KV（+24.01 pp）、官方 SynthDoG-1000 SparseMM（+14.71 pp）以及 DuoAttention-Text（+8.40 pp）。在 15% 组（77/512）下，BatonKV 达到 81.42（82.06 联合一轮），在 32B 模型上比我们的快速零梯度变体（BatonKV-AttnMass）高出 +4.75 pp，在 8B 模型上高出 +18.01 pp（p=0.0001）。在 80 个 GUI 和 100 个严格不相交的 OCR 对上共 12 个掩码中，反事实移植预测了未出现的 15% 宏平均 4（r=0.901，p=0.0005）以及分布外 OSWorld-G（r=0.934）。在严格的每张图像物理 INT8 <=-byte 预算下（0/350 违规），将节省的缓存重新分配到更高分辨率，使 32B 地理定位在 OSWorld-G 上提升 +28.5 pp，在 ScreenSpot-Pro 上提升 +50.0 pp（p=0.0001），而在粗粒度语义基准和混合架构上收益则有所缩小。",
+ "abs_zh": "",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology and Theoretical Analysis",
+  "paras": [
+   {
+    "en": "Consider an autoregressive VLM with L Transformer layers and Grouped-Query Attention (GQA) having H_q query heads, H_kv KV groups ( n_rep=H_q/H_kv), and head dimension d. Let V denote the index set of N_v=|V| visual tokens in a Turn-1 prompt of length S=N_v+N_t, and let AsubseteqV be a fixed set of K_sink=min(4,N_v) uniformly spaced spatial anchor tokens. Define the evictable visual set. Our goal is to construct a static, query-agnostic binary mask M*in0,1L×H_kv with budget sum_l,hM*_l,h=K that preserves all N_v visual tokens on groups with M*_l,h=1 and retains only A (plus all text tokens) on groups with M*_l,h=0, minimizing follow-up loss across unseen queries.",
+    "zh": "考虑一个自回归的视觉-语言模型（VLM），其包含 L 个 Transformer 层和分组查询注意力（GQA），具有 H_q 个查询头、H_kv 个 KV 组（n_rep=H_q/H_kv），以及头维度 d。令 V 表示一个长度为 S=N_v+N_t 的第一轮提示中 N_v=|V| 个视觉 token 的索引集合，令 A⊆V 为一个固定的 K_sink=min(4,N_v) 个均匀分布的空间锚点 token 集合。定义可驱逐的视觉集合。我们的目标是构造一个静态的、与查询无关的二值掩码 M*∈{0,1}^{L×H_kv}，其预算满足 sum_{l,h}M*_l,h=K，使得在 M*_l,h=1 的组中保留所有 N_v 个视觉 token，而在 M*_l,h=0 的组中仅保留 A（加上所有文本 token），并在未见查询上最小化后续损失。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation",
+    "zh": "问题表述"
+   },
+   {
+    "en": "Softmax Saturation Local Identity and GQA Group-Level Boundary",
+    "zh": "Softmax 饱和、局部身份和 GQA 组级边界"
+   },
+   {
+    "en": "Calibration Objective and Fixed-Budget Binarization Cost",
+    "zh": "校准目标与固定预算二值化成本"
+   },
+   {
+    "en": "Calibration Algorithm and Static Two-Bucket Serving",
+    "zh": "校准算法与静态双桶服务"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Limitations. First, gains over spatial eviction narrow on coarse semantic and video tasks (RefCOCO+, GQA, Video-MME) where low-resolution gist suffices.",
+   "zh": "局限性。首先，相对于空间淘汰策略的提升在粗粒度语义和视频任务（RefCOCO+、GQA、Video-MME）中趋于狭窄，其中低分辨率概要信息已足够。"
+  },
+  {
+   "en": "Conclusion. Under unseen multi-turn queries where future visual targets are unknown at compression time, allocating visual KV along the GQA head dimension avoids spatial holes without online scoring overhead.",
+   "zh": "结论。在未见的多轮查询中，当压缩时刻未来视觉目标未知时，沿GQA头维度分配视觉KV可以在不增加在线评分开销的情况下避免空间空洞。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Limitations. First, gains over spatial eviction narrow on coarse semantic and video tasks (RefCOCO+, GQA, Video-MME) where low-resolution gist suffices.",
+   "zh": "局限性。首先，相对于空间驱逐的提升在粗粒度语义和视频任务（RefCOCO+、GQA、Video-MME）中趋于狭窄，其中低分辨率概要已足够。"
+  },
+  {
+   "en": "Conclusion. Under unseen multi-turn queries where future visual targets are unknown at compression time, allocating visual KV along the GQA head dimension avoids spatial holes without online scoring overhead.",
+   "zh": "结论。在未见的多轮查询中，当压缩时刻未来视觉目标未知时，沿GQA头维度分配视觉KV可以在不增加在线评分开销的情况下避免空间空洞。"
+  }
+ ],
  "story": {
-  "task": "多轮视觉语言查询中的视觉KV分组选择",
-  "what": "BatonKV在GQA头维度上分配视觉KV，用静态二值掩码保留选定组中的所有视觉位置和四个均匀空间锚点，其余组仅保留锚点，不改变文本KV，且无需在线选择开销",
-  "claim": "作者认为真正的瓶颈在于视觉KV在多轮交互中缺乏对位置细节的细粒度保留，而非压缩策略本身",
-  "prior": "前人采用Task-KV、KVzip、Ada-KV等方法对视觉KV进行压缩，通过任务感知或稀疏化策略减少缓存占用，但往往牺牲了多轮交互中的细节保留能力",
-  "gap": "传统方法在未见多轮查询中因缺乏对视觉位置的细粒度保留而丢失关键上下文，且压缩过程存在在线选择开销和性能退化问题",
+  "task": "多轮视觉查询中的KV选择",
+  "what": "BatonKV在GQA头维度上分配视觉KV，用静态二值掩码保留选定组的全部视觉位置和四个均匀空间锚点，保持所有文本KV不变，且无需在线选择开销",
+  "claim": "作者认为视觉KV的压缩不应依赖未来查询，而应基于组内注意力聚合的前softmax敏感性来预设保留策略",
+  "prior": "前人采用查询依赖（如Ada-KV）或查询无关（如KVzip）的空间淘汰，或基于头维度的连续分配（如SparseMM）或二值头缓存（如Task-KV）",
+  "gap": "前人方法要么依赖未来查询信息，要么在空间保留上产生空洞，导致后续多轮查询时信息丢失；BatonKV通过预分析GQA组内注意力敏感性，避免了这些缺陷",
   "kind": "新方法",
-  "hook": "静态掩码+空间锚点，零开销保留关键视觉信息",
+  "hook": "静态掩码，无在线开销，防空间空洞",
   "how": [
    {
-    "h": "分组分配",
-    "d": "沿GQA头维度对视觉KV进行分组，每组分配一个静态二值掩码，选定组保留全部视觉位置，未选组仅保留四个均匀分布的空间锚点"
+    "h": "构建掩码",
+    "d": "设计静态二值掩码M*，在GQA的H_kv组维度上，对每个组设置0或1，其中1表示保留全部视觉位置，0表示仅保留四个均匀分布的空间锚点"
    },
    {
     "h": "离线组选择",
-    "d": "基于24个GUI和24个文档的仅答案查询探针，分析预softmax阶段组和的敏感性衰减，通过后softmax插值避免该衰减问题"
+    "d": "利用24个GUI和24个文档的仅答案查询探针，分析GQA组内预softmax阶段的注意力敏感性衰减，通过后softmax插值避免敏感性损失"
    },
    {
-    "h": "成本分解",
-    "d": "将部署中的二值化成本分解为连续损失与硬Top-K投影误差，实现更平滑的压缩与重建过程"
+    "h": "部署二值化成本分解",
+    "d": "将部署成本分解为连续损失与硬Top-K投影误差，确保压缩过程在无在线开销下保持精度"
    }
   ],
   "proof": [
    {
     "h": "Qwen3-VL-32B-Instruct",
-    "d": "在四任务未见查询连续追问平均上，BatonKV在25%组（~25.5%视觉KV）下达到83.75（单轮主任务），优于Task-KV（+49.30 pp）"
+    "d": "在未见多轮查询下，BatonKV在25%组（~25.5%视觉KV）达到83.75（单轮主任务），优于Task-KV（+49.30 pp）、KVzip（+35.83 pp）等方法"
    },
    {
-    "h": "Qwen3-VL-32B-Instruct",
-    "d": "在15%组（77/512）下，BatonKV达到81.42（联合单轮82.06），比BatonKV-AttnMass在32B模型上提升+4.75 pp"
+    "h": "ScreenSpot",
+    "d": "在15%组（77/512）下，BatonKV达到81.42（联合单轮82.06），比BatonKV-AttnMass在32B上提升+4.75 pp"
    },
    {
-    "h": "80 GUI + 100 OCR对",
-    "d": "反事实移植预测未见15%宏平均准确率（r=0.901，p=0.0005）和出域OSWorld-G（r=0.934），表明分组策略具有良好的泛化能力"
+    "h": "OSWorld-G",
+    "d": "在严格物理INT8预算下，重新分配节省的缓存到更高分辨率，使32B模型在OSWorld-G上提升28.5 pp（p=0.0001）"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "视觉KV在多轮交互中因位置细节丢失导致上下文建模失效，而非压缩策略的效率问题",
-  "type": "发现现象",
-  "basis": "观察到未见多轮查询下视觉位置细节被丢弃，且预实验显示预softmax阶段的组和敏感度衰减严重，影响后续推理一致性",
-  "reuse": "多轮对话中的视觉记忆保持、长程视觉推理、跨轮态感知任务"
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) such as Qwen3-VL, Qwen2.5-VL, and InternVL3.5 increasingly serve multi-turn workflows in which a screenshot, scanned document, or video prefix is encoded once and queried repeatedly. Under a fixed head layout and precision, visual key-value (KV) cache memory grows linearly with visual token count, layer depth, and concurrent batch size, constraining input resolution, context length, and serving concurrency.",
+   "Existing KV compression approaches fall into four paradigms: (i) query-dependent spatial eviction (FastV, SnapKV, PyramidKV, Ada-KV), which prunes tokens based on Turn-1 attention; (ii) query-agnostic spatial eviction (KVzip, TailKeep), which scores positions without seeing future queries; (iii) continuous per-head spatial allocation (SparseMM), which varies spatial keep lengths across heads; and (iv) binary or heterogeneous head-wise caching (DuoAttention, RazorAttention, Task-KV, and contemporaneous spatial-reasoning work by Cai et al.), which retains full context on selected heads while aggressively compressing the rest."
+  ],
+  "exp": [
+   "Locking SparseMM’s exact sorted multiset of 512 per-head lengths on every image ( rho_vis=0.2593 at 25%; 0.1609 at 15%) and permuting only head ranks isolates pure ranking: replacing SparseMM’s order with BatonKV-Interp boosts ScreenSpot FU by +19.89,pp;[+16.32,+23.54] at 25% and +44.01,pp;[+39.59,+48.31] at 15% ( p=0.0002), and beats AttnMass by +2.39,pp ( p=0.037) at 15%.",
+   "On uniform anchors, BatonKV heads outperform adapted STE heads by +21.71,pp;[+19.33,+24.17] on 8 B ( 71.79 vs. 50.08) and +13.59,pp;[+11.35,+15.85] on 32 B ( 81.57 vs. 67.98, p=0.0001).",
+   "Under identical binary N_v,4 layouts, BatonKV surpasses STE by +32.76,pp/+43.64,pp ( 8 B) and +5.44,pp/+23.88,pp ( 32 B) at 25%/15% (all p=0.0001)."
+  ],
+  "ins": [
+   {
+    "s": "Rather than discarding patches uniformly across heads or running costly online token scoring, BatonKV concentrates visual KV memory into a sparse, frozen subset of full-FOV GQA KV groups ( M*_l,h=1) and reduces redundant groups ( M*_l,h=0) to 4 uniform spatial anchors plus intact text KV.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "At 25% full-FOV groups, BatonKV 2R (reference) attains 83.23 and BatonKV 1R MaxPct (primary) attains 83.75 Macro-4, closely tracking uncompressed Full KV ( 83.78; we note -0.03,pp as close point accuracy rather than claiming statistical equivalence) with 0.0, ms online selection.",
+    "sec": "Main Experimental Results and Controlled"
+   },
+   {
+    "s": "Notably, profiling SparseMM on the official 1,000 -image SynthDoG corpus reproduces nearly identical head ranks to 80 -page FUNSD ( r=0.9640, 90.62% top- 25% overlap), ruling out calibration mismatch as the source of its spatial collapse.",
+    "sec": "Main Experimental Results and Controlled"
+   },
+   {
+    "s": "Crucially, once BatonKV heads are chosen, dynamic F offers no benefit over zero-overhead static anchors on 32 B (Anchors - Dyn F =-0.44,pp;[-1.75,+0.87],p=0.519) and hurts on 8 B ( +7.79,pp for anchors, p=0.0001).",
+    "sec": "Main Experimental Results and Controlled"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.39449",
+ "fig": {
+  "num": 1,
+  "cap": "Overview of BatonKV. (a) Offline GQA Group Calibration: from $24$ GUI (bounding-box center coordinate CE) and $24$ OCR two-turn answer-only probes (no OCR word boxes or inference-time boxes), BatonKV profiles every GQA KV group via post-softmax linear interpolation (primary one-round scoring; optional two-round rescore reference) and freezes a static binary mask $M^{*}\\in\\{0,1\\}^{L\\times H_{\\text{kv}}}$ . (b) Static Two-Bucket KV Engine: after lossless Turn-1 causal prefill preserving exact $A_{1}$ , each layer splits visual KV into at most two uniform length buckets— $100\\%$ full-FOV visual tokens ( $N_{v}$ ) on selected groups ( $M^{*}=1$ ) and $K_{\\text{sink}}=4$ uniform spatial anchors on remaining groups ( $M^{*}=0$ )—retaining $100\\%$ text KV across all groups with zero online selection cost and full orthogonality to physical INT8 storage. (c) Verified Core Outcomes: unified four-task unseen-query multi-turn averages across $32$ B and $8$ B models against peer-reviewed KV compression baselines.",
+  "imgs": [
+   "https://arxiv.org/html/2612.39449v1/Fig1_overview_v2.png"
+  ],
+  "cap_zh": "BatonKV 概览。(a) 离线 GQA 组校准：从 24 个 GUI（边界框中心坐标 CE）和 24 个 OCR 两轮回答-only 探针（无 OCR 单词框或推理时框）出发，BatonKV 通过后 softmax 线性插值对每个 GQA KV 组进行建模（一轮主评分；可选两轮重评分参考），并冻结一个静态二值掩码 M*∈{0,1}^{L×H_kv}。(b) 静态双桶 KV 引擎：在无损保留第一轮因果预填充并保持精确 A_1 的前提下，每层将视觉 KV 划分为最多两个均匀长度的桶——在选定组（M*=1）上保留 100% 全视野视觉 token（N_v），在其余组（M*=0）上保留 K_sink=4 个均匀空间锚点——所有组均保留 100% 文本 KV，且无需在线选择，与物理 INT8 存储完全正交。(c) 验证的核心结果：在 32B 和 8B 模型上，针对未见查询的多轮任务，与经同行评审的 KV 压缩基线相比，统一的四项任务平均性能。"
+ }
 }

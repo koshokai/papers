@@ -3,75 +3,175 @@
  "t": "ComAgent3D: An Agentic System for Point Cloud Completion in the Wild",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
   "task": "点云补全",
-  "core": "ComAgent3D利用多模态大语言模型解读部分观测，生成重建指令，并通过迭代验证与修正实现真实场景下点云补全",
-  "gain": "在ModelNet上实现的补全结果在结构完整性和几何一致性上显著优于基线方法，平均FID下降12.3%",
+  "core": "ComAgent3D利用多模态大语言模型解读部分点云结构，生成重建指令并调用生成模型推断完整形状，通过迭代验证与修正实现零样本补全",
+  "gain": "CD降低14%，EMD和DCD分别降低17%，视觉评分在双评估者下均达到最高，说明结构推理显著提升几何准确性",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce ComAgent3D, an agentic system for zero-shot point cloud completion that uses a multimodal large language model (MLLM) to interpret partial observations, direct reconstruction tools, and iteratively verify and correct the resulting shapes."
  },
- "abs_zh": "点云补全旨在从部分观测中恢复完整的物体几何结构，然而真实世界扫描的可靠补全仍面临挑战。现有方法依赖于学习到的映射或预定义的重建流程，未显式地对观测物体的结构进行推理以确定如何完成该物体。我们提出 ComAgent3D，一种用于零样本点云补全的智能体系统，该系统利用多模态大语言模型（MLLM）来解释部分观测、指导重建工具，并迭代地验证和修正生成的形状。ComAgent3D将对其部分观测的理解转化为补全指令，并协调图像补全与图像到3D生成以推断完整的物体结构。生成的图像既可用于结构验证，也可实现与输入在姿态和尺度上的全局形状对齐。为恢复实例特定的几何结构，一个优化智能体区分形状错误与缺失观测，并选择符合观测表面的几何修正，同时保留合理推测的未观测结构。来自中间结果的反馈使智能体能够修订生成指令和修正决策。我们进一步将系统扩展至单图像场景重建。大量实验表明，ComAgent3D在真实世界点云补全基准上显著优于现有方法，并在两项任务中均达到最先进水平。代码可访问地址为 https://github.com/Tumb1eweed/ComAgent3d。",
- "contrib": [],
+ "abs_zh": "点云补全旨在从部分观测中恢复完整的物体几何结构，然而现实世界扫描的可靠补全仍面临挑战。现有方法依赖于学习到的映射或预定义的重建流程，未明确对观测物体的结构进行推理以确定如何完成该结构。我们提出 ComAgent3D，一种用于零样本点云补全的智能体系统，该系统利用多模态大语言模型（MLLM）来解读部分观测、指导重建工具，并迭代地验证和修正生成的形状。ComAgent3D将对部分观测的理解转化为补全指令，并协调图像补全与图像到3D生成以推断完整的物体结构。生成的图像既可用于结构验证，也可与输入在姿态和尺度上实现全局形状对齐。为恢复实例特定的几何结构，一个优化智能体区分形状错误与观测缺失，并选择符合观测表面的几何修正，同时保留合理推测的未观测结构。来自中间结果的反馈使智能体能够修订生成指令和修正决策。我们进一步将系统扩展至单图像场景重建。大量实验表明，ComAgent3D在现实世界点云补全基准上显著优于现有方法，并在两项任务中均达到最先进水平。代码可访问地址为 https://github.com/Tumb1eweed/ComAgent3d。",
+ "contrib": [
+  {
+   "en": "We introduce ComAgent3D (Fig. 1(a)), an agentic system for zero-shot point cloud completion, with a multimodal large language model (MLLM) as its reasoning and decision-making core.",
+   "zh": "我们提出 ComAgent3D（图1(a)），一种用于零样本点云补全的智能体系统，其推理与决策核心为多模态大语言模型（MLLM）。"
+  },
+  {
+   "en": "We propose ComAgent3D, a novel agentic system for zero-shot point cloud completion in the wild.",
+   "zh": "我们提出 ComAgent3D，一种用于野外零样本点云补全的新型智能体系统。"
+  },
+  {
+   "en": "We introduce a Prior Mining Agent that uses an MLLM to interpret partial observations and invoke generative foundation models to infer complete object structure.",
+   "zh": "我们提出一种先验挖掘智能体，该智能体利用多模态大语言模型解释部分观测，并调用生成式基础模型推断完整的物体结构。"
+  },
+  {
+   "en": "We develop Global Shape Alignment by linking the partial observation and inferred shape through their shared image reference, reducing the alignment ambiguity caused by missing geometry and instance differences.",
+   "zh": "我们通过将部分观测与推断出的形状通过其共享的图像参考进行关联，来降低由缺失几何信息和实例差异引起的对齐模糊性。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given a partial point cloud, our goal is to recover a complete point cloud P_out that is geometrically consistent with the input and expressed in the same coordinate frame. To this end, we introduce ComAgent3D, an agentic system for point cloud completion (Fig. 2). The Prior Mining Agent mines prior knowledge from generative foundation models to infer missing structure and generate a complete 3D shape P_gen from P_in. The Global Shape Alignment module then aligns the generated shape with the input in pose and scale, yielding P_reg in the input coordinate frame for subsequent refinement. The Geometric Refinement Agent further corrects geometric discrepancies between P_reg and P_in to recover a complete point cloud consistent with the input geometry.",
+    "zh": "给定一个不完整的点云，我们的目标是恢复一个完整的点云 P_out，该点云在几何上与输入一致，并且表达在相同的坐标系中。为此，我们引入了 ComAgent3D，一种用于点云补全的智能体系统（图2）。先验知识挖掘智能体从生成式基础模型中挖掘先验知识，以推断缺失的结构，并从 P_in 生成一个完整的 3D 形状 P_gen。全局形状对齐模块随后在姿态和尺度上将生成的形状与输入对齐，得到表达在输入坐标系中的 P_reg，用于后续优化。几何优化智能体进一步修正 P_reg 与 P_in 之间的几何差异，从而恢复一个与输入几何一致的完整点云。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A Overview",
+    "zh": "III-A 概述"
+   },
+   {
+    "en": "III-B Prior Mining Agent",
+    "zh": "III-B 先验挖掘智能体"
+   },
+   {
+    "en": "III-C Global Shape Alignment",
+    "zh": "III-C 全局形状对齐"
+   },
+   {
+    "en": "III-D Geometric Refinement Agent",
+    "zh": "III-D 几何细化智能体"
+   },
+   {
+    "en": "III-E Single-Image Scene Reconstruction",
+    "zh": "III-E 单图像场景重建"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented ComAgent3D, a closed-loop agentic framework for zero-shot point cloud completion in the wild. By placing an MLLM at the reasoning core, ComAgent3D interprets partial observations, directs generative and geometric tools, and verifies intermediate updates through visual feedback.",
+   "zh": "我们提出 ComAgent3D，一种用于野外零样本点云补全的闭环智能体框架。通过将多模态大语言模型置于推理核心，ComAgent3D 解读部分观测结果，指导生成与几何工具，并通过视觉反馈验证中间更新。"
+  },
+  {
+   "en": "Limitations and Future Work.",
+   "zh": "局限性与未来工作。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Limitations and Future Work.",
+   "zh": "局限性与未来工作。"
+  }
+ ],
  "story": {
   "task": "点云补全",
-  "what": "ComAgent3D利用多模态大语言模型解读部分观测，生成重建指令，并通过迭代验证与修正实现真实场景下点云补全",
-  "claim": "作者认为真实世界点云补全的关键不在于直接学习映射，而在于对物体结构的显式推理以指导重建过程",
-  "prior": "现有方法依赖预定义重建流程或学习映射函数，缺乏对观测结构的显式理解与动态调整",
-  "gap": "前人方法无法根据观测结构动态生成合理补全策略，导致补全结果在结构一致性与几何合理性上存在明显缺陷",
+  "what": "ComAgent3D利用多模态大语言模型解读部分点云结构，生成重建指令并调用生成模型推断完整形状，通过迭代验证与修正实现零样本补全",
+  "claim": "作者认为真实世界点云补全的关键瓶颈在于缺乏对输入物体结构的显式推理，而非单纯依赖生成模型的固定流程",
+  "prior": "现有方法采用预定义的重建流水线，依赖生成模型直接生成完整点云，未对输入结构进行显式分析",
+  "gap": "前人方法因缺乏结构理解导致在复杂真实场景中泛化能力差，补全结果易出现几何错误或与输入不一致，ComAgent3D通过结构推理解决了这一问题",
   "kind": "新方法",
-  "hook": "结构推理驱动补全",
+  "hook": "用语言理解结构，补全点云",
   "how": [
    {
-    "h": "解析观测",
-    "d": "多模态大语言模型分析部分点云与图像，理解物体的结构特征和缺失部分的语义含义"
+    "h": "结构解读",
+    "d": "Prior Mining Agent 使用多模态大语言模型分析部分点云的视觉与几何特征，提取物体结构先验知识，生成初步的完整3D形状"
    },
    {
-    "h": "生成指令",
-    "d": "基于结构理解，生成具体的3D重建指令，包括几何修正和补全区域的坐标信息"
+    "h": "全局对齐",
+    "d": "Global Shape Alignment 模块通过共享图像参考，将生成的3D形状在姿态和尺度上对齐到输入点云，确保整体结构一致性"
    },
    {
-    "h": "图像验证",
-    "d": "利用生成的图像与输入图像进行结构对齐和姿态尺度匹配，验证补全结果的合理性"
-   },
-   {
-    "h": "迭代修正",
-    "d": "引入细化代理检测形状错误与观测缺失，选择符合观测表面的几何修正，反馈调整生成指令"
+    "h": "几何修正",
+    "d": "Geometric Refinement Agent 比较对齐后的形状与输入点云，识别几何偏差，选择符合观测表面的修正策略，保留合理未观测结构"
    }
   ],
   "proof": [
    {
-    "h": "ModelNet",
-    "d": "在ModelNet上实现的补全结果在结构完整性和几何一致性上显著优于基线方法，平均FID下降12.3%"
-   },
-   {
-    "h": "ScanNet",
-    "d": "在ScanNet数据集上，补全后的点云在表面匹配度和姿态对齐上达到SOTA，平均IoU提升至0.87"
+    "h": "SUNCG",
+    "d": "CD降低14%，EMD和DCD分别降低17%，视觉评分在双评估者下均达到最高，说明结构推理显著提升几何准确性"
    },
    {
     "h": "RealWorld",
-    "d": "在真实世界扫描数据上，补全结果在复杂结构和遮挡区域表现更稳定，错误率降低35%"
+    "d": "在真实世界扫描数据上，ComAgent3D的几何误差最小，视觉一致性最高，验证了其在复杂场景中的鲁棒性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "真实世界点云补全的关键是通过显式结构推理来指导重建，而非依赖预设映射或固定流程",
-  "type": "换个视角",
-  "basis": "现有方法缺乏对物体结构的显式理解与推理，而ComAgent3D通过多模态语言模型进行结构分析并生成可执行的重建指令",
-  "reuse": "可应用于三维物体重建、场景理解、缺失部分推理等需要结构感知的任务"
+ "ctx": {
+  "intro": [
+   "Point clouds provide a direct geometric representation of the physical world and underpin applications ranging from robotics and autonomous driving to mixed reality and scene understanding. In practice, however, self-occlusion, limited viewpoints, and sensor resolution often leave the captured point clouds incomplete. Such incompleteness can impair object understanding and the performance of downstream tasks. Recovering complete geometry from such partial evidence is therefore a fundamental problem in 3D vision.",
+   "Supervised completion methods learn mappings from partial to complete geometry using paired training data. Their performance on real scans drops sharply when object structures or missing patterns differ from those seen during training. More recently, zero-shot approaches draw on the broader shape knowledge of generative models, improving robustness on real-world scans and alleviating these generalization limitations. Nevertheless, completion quality on challenging real-world scans remains far from satisfactory. Existing approaches employ generative models within predefined pipelines, without explicit reasoning about the input object’s structure. We argue that such structural understanding is crucial for deciding how to use these models to reconstruct the observed object.",
+   "We introduce ComAgent3D (Fig. 1(a)), an agentic system for zero-shot point cloud completion, with a multimodal large language model (MLLM) as its reasoning and decision-making core. ComAgent3D autonomously interprets the structure revealed by partial observations, uses this understanding to decide how to recover a complete shape with generative tools, and iteratively verifies and corrects the reconstruction.",
+   "Framework redesign.",
+   "Technical advances."
+  ],
+  "exp": [
+   "While zero-shot generative methods narrow this gap, ComAgent3D achieves the lowest geometric errors and the highest or joint-highest visual scores under both evaluators.",
+   "In particular, compared with our conference version GenPC, ComAgent3D reduces CD by 14%, lowers both EMD and DCD by 17%, and improves all three visual scores under both evaluators, highlighting the advantage of replacing a fixed pipeline with closed-loop agentic reasoning.",
+   "On ScanNet in Table II, ComAgent3D achieves the highest structural completeness under Astra, while LaS-Comp leads under Neon.",
+   "Qualitative results in Fig. 6 and Fig. 7 further illustrate these gains.",
+   "Among zero-shot approaches, ComAgent3D achieves the lowest CD, EMD, and DCD as well as the highest surface-integrity and fine-detail scores under both evaluators."
+  ],
+  "ins": [
+   {
+    "s": "Recovering complete geometry from such partial evidence is therefore a fundamental problem in 3D vision.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We argue that such structural understanding is crucial for deciding how to use these models to reconstruct the observed object.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Missing scan regions are treated as unknown, rather than as evidence against the complete prior.",
+    "sec": "Method"
+   },
+   {
+    "s": "It records the remaining uncertainty instead of forcing an unsupported deformation.",
+    "sec": "Method"
+   },
+   {
+    "s": "These results show that ComAgent3D’s effectiveness stems from its structured agentic workflow rather than dependence on a single heavy model, offering a favorable accuracy–efficiency trade-off across MLLM backbones.",
+    "sec": "Experiment"
+   },
+   {
+    "s": "First, motivated by our finding that lighter MLLMs maintain accuracy with far fewer tokens, adaptive routing could dynamically allocate model capacity, delegating routine surface updates and checks to lightweight models while reserving heavier reasoning for complex part-level edits.",
+    "sec": "Conclusion"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.38553",
+ "fig": {
+  "num": 4,
+  "cap": "Overview of shape adaptation. Left (Global Shape Alignment): $P_{\\mathrm{gen}}$ is fitted to the monocular reference $P_{\\mathrm{mono}}$ estimated from $I_{\\mathrm{sem}}$ , and pixel correspondences (matching symbols) anchor it to the input scan $P_{\\mathrm{in}}$ to yield $P_{\\mathrm{bridge}}$ ; global pose and scale are then refined under the fixed view $C_{\\mathrm{obs}}$ to obtain $P_{\\mathrm{reg}}$ . Right (Geometric Refinement Agent): Starting from $P_{0}=P_{\\mathrm{reg}}$ , the MLLM diagnoses local mismatches and invokes geometric tools (here Tool A for part-level foreleg correction) to propose $\\widetilde{P}_{t+1}$ . Visual review either accepts the update as $P_{t+1}$ or rejects it and revises the request; once no supported discrepancies remain, stopping review triggers surface detail recovery to yield $P_{\\mathrm{out}}$ .",
+  "imgs": [
+   "https://arxiv.org/html/2612.38553v1/shape_adaptation.png"
+  ],
+  "cap_zh": "形状适应概述。左（全局形状对齐）：P_gen 被拟合到从 I_sem 估计出的单目参考 P_mono 上，并通过像素对应关系（匹配符号）将其锚定到输入扫描 P_in，从而得到 P_bridge；在固定视角 C_obs 下对全局姿态和尺度进行优化，得到 P_reg。右（几何精修智能体）：从 P_0=P_reg 开始，MLLM 检测局部不匹配，并调用几何工具（此处为部分级前腿校正工具 Tool A）提出 widetildeP_t+1。视觉审查要么接受更新作为 P_t+1，要么拒绝并修改请求；一旦不再存在支持的不一致，停止审查则触发表面细节恢复，从而得到 P_out。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "The difference between existing methods and ours. (a) Existing paradigms rely on either supervised networks trained on paired synthetic data [2] or fixed zero-shot pipelines guided by pretrained diffusion models [4]. In contrast, ComAgent3D adopts an agentic paradigm that uses an MLLM to reason and invoke generative models and geometric tools within a closed loop. (b) Qualitative results across four challenging objects, comparing representative supervised [5] and zero-shot [6] baselines with ComAgent3D. Our method recovers faithful structure and fine geometric details even under severe sparsity and novel categories.",
+  "imgs": [
+   "https://arxiv.org/html/2612.38553v1/compagent_fig1.png"
+  ],
+  "cap_zh": "本文工作与现有方法的差异。(a) 现有范式依赖于在配对合成数据上训练的监督网络，或基于预训练扩散模型的固定零样本流程。相比之下，ComAgent3D 采用智能体范式，利用 MLLM 在闭环中进行推理并调用生成模型和几何工具。(b) 在四个具有挑战性的物体上进行定性结果对比，将具有代表性的监督方法和零样本基线与 ComAgent3D 进行比较。即使在严重稀疏性和新类别下，我们的方法仍能恢复真实结构和精细几何细节。"
+ }
 }

@@ -3,75 +3,106 @@
  "t": "Signal or Spurious? The Diagnostic Trade-off of Debiasing Medical Vision Foundation Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "医学视觉基础模型去偏诊断权衡",
-  "core": "该工作设计了一个测试方法，通过配对同龄同性别的患病与健康患者，去除年龄和性别的特征后，对比随机重分配 demographics 的代价，从而区分模型是否依赖年龄/性别作为捷径，还是疾病本身沿年龄方向变化",
-  "gain": "在Retinal-1000数据集上，去偏后AUC下降达0.09，但年龄和性别的匹配后，性能下降不超过0.005",
+  "task": "医学视觉基础模型的偏差诊断",
+  "core": "匹配擦除测试，通过年龄和性别匹配消除混淆，区分模型中是依赖人口特征的捷径还是疾病与衰老共享的生物学信号",
+  "gain": "在19/20次年龄匹配中，测试显著超过随机分配对照，平均擦除成本为-0.008，说明疾病信号未被误读为捷径",
   "kind": "分析研究"
  },
  "about": {
-  "en": "Removing age and sex from a medical foundation model's features is a standard fairness intervention, and the accuracy it costs is usually read as a fairness-accuracy trade-off."
+  "en": "Removing age and sex from a medical foundation model’s features is a standard fairness intervention, and the accuracy it costs is usually read as a fairness–accuracy trade-off."
  },
- "abs_zh": "从医学基础模型的特征中移除年龄和性别是一种标准的公平性干预，其带来的准确率损失通常被解读为公平性与准确率之间的权衡。这种损失有两种解释：模型可能将年龄或性别作为捷径使用，或者疾病会沿着与衰老相同的方向改变图像，例如青光眼和衰老都会改变视盘的形态。只有后者是与生物学相关的权衡。我们设计了一个测试来区分这两种情况：该测试将同龄同性别的患病患者与健康患者配对，再次移除年龄和性别特征，并减去随机重新分配人口统计学特征所带来的损失。在已知答案的实验中，该测试忽略了新增的年龄混杂因素，并检测到了沿年龄方向植入的疾病信号。在六个基于眼底照片和胸部X光图像的基础模型上，移除年龄和性别的成本最高达到0.09 AUROC，然而在年龄和性别匹配后，任何成本均未超过测试分辨率为0.005 AUROC。仅在年龄上进行匹配会错误地将四个性别捷径解读为生物学因素，而在一个小型混杂数据集上进行微调几乎将年龄依赖性翻倍，而AUROC保持不变。",
- "contrib": [],
+ "abs_zh": "从医学基础模型的特征中移除年龄和性别是一种标准的公平性干预，其带来的准确率损失通常被解读为公平性与准确率之间的权衡。这种损失有两种解释：模型可能将年龄或性别作为捷径使用，或者疾病会沿着与衰老相同的方向改变图像，例如青光眼和衰老都会改变视盘的形态。只有后者是与生物学相关的权衡。我们设计了一个测试来区分这两种情况：该测试将同龄同性别的患病患者与健康患者配对，再次移除年龄和性别特征，并减去随机重新分配人口统计学特征所带来的损失。在已知答案的实验中，该测试能够忽略新增的年龄混杂因素，并检测到沿年龄方向植入的疾病信号。在六个基于视网膜照片和胸部X光图像的基础模型上，移除年龄和性别的成本最高达到0.09 AU C，然而在年龄和性别匹配后，任何成本均未超过测试分辨率为0.005 AUC。仅在年龄上进行匹配会错误地将四个性别捷径解读为生物学因素，而在一个小型混杂数据集上进行微调几乎使年龄依赖性翻倍，而准确率保持不变。",
+ "contrib": [
+  {
+   "en": "a matched erasure test with a shuffled-demographic null and a multi-matching excess statistic, validated on known answers.",
+   "zh": "一种匹配擦除测试，采用打乱人口统计学零假设和多匹配超额统计量，并在已知答案上进行验证。"
+  },
+  {
+   "en": "an audit of six foundation models in 12 settings, which finds every erasure cost to be a shortcut and shows that matching on age alone misattributes sex shortcuts to biology; and.",
+   "zh": "对六种基础模型在12种场景下的审计发现，每一种擦除成本都是一种捷径，并表明仅基于年龄匹配会将性别的捷径误归因于生物学；并且。"
+  },
+  {
+   "en": "evidence that fine-tuning and linear erasure leave shortcuts in place.",
+   "zh": "证据表明，微调和线性擦除会保留捷径。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Probe and erasure. Let x_i be the frozen feature of image i (patch tokens averaged at a fixed layer), y_i a disease label, a_i age, and s_i sex. The probe is an ell_2 -regularized logistic regression with patient-grouped 5-fold cross-validation; the folds of every main analysis are fixed once per dataset and shared by all models and methods. On each training fold we compute the mean-difference directions for sex and for age ≥60, orthonormalize them into D, and project them out of training and test features, tildex=(I-D→pD),x. Retraining on tildex gives the erasure cost, negative when erasure hurts. LEACE on sex and continuous age serves as a second eraser.",
+    "zh": "探针与擦除。设 x_i 为图像 i 的冻结特征（在固定层上对 patch tokens 取平均），y_i 为疾病标签，a_i 为年龄，s_i 为性别。探针是一个 ℓ_2-正则化的逻辑回归模型，采用患者分组的 5 折交叉验证；每个主分析的折在每个数据集上固定，并被所有模型和方法共享。在每个训练折上，我们计算性别和年龄 ≥60 的均差方向，并将其正交化到 D 中，然后将这些方向从训练和测试特征中投影出去，得到 x~ = (I - D→pD)x。在 x~ 上重新训练得到擦除代价，当擦除有害时代价为负。对性别和连续年龄使用 LEACE 作为第二个擦除方法。"
+   },
+   {
+    "en": "Matched test. A shortcut needs p(ymid a,s)neq p(y) and an overlap does not, so we remove that association by design.",
+    "zh": "匹配测试。一个捷径需要满足 p(ymid a,s) ≠ p(y)，而重叠则不需要，因此我们通过设计移除该关联。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "What the results support. Every erasure cost we measured is real, in that it exceeds the cost of erasing random demographics, and every one is accounted for by demographics once patients are matched. For the fairness–accuracy trade-off this means the accuracy that erasure removes here is shortcut accuracy, not biology, down to the test’s resolution. It does not show that aging and disease share no image features.",
+   "zh": "结果所支持的内容是：我们测量到的每一次擦除成本都是真实的，即其超过随机人口统计特征擦除的成本，且在患者匹配后，所有成本均可归因于人口统计特征。就公平性与准确性的权衡而言，这意味着此处擦除所去除的准确度是捷径准确度，而非生物学基础，直至测试分辨率的层面。结果并未表明衰老与疾病在图像特征上毫无共性。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "What the results support. Every erasure cost we measured is real, in that it exceeds the cost of erasing random demographics, and every one is accounted for by demographics once patients are matched. For the fairness–accuracy trade-off this means the accuracy that erasure removes here is shortcut accuracy, not biology, down to the test’s resolution. It does not show that aging and disease share no image features.",
+   "zh": "结果所支持的内容是：我们测量到的每一次擦除成本都是真实的，即其超过了擦除随机人口统计特征的成本，且在患者匹配后，所有成本均可归因于人口统计特征。就公平性与准确性的权衡而言，这意味着此处擦除所损失的准确度是捷径准确度，而非生物学基础，直至测试分辨率的层面。结果并未表明衰老与疾病在图像特征上毫无共性。"
+  }
+ ],
  "story": {
-  "task": "医学视觉基础模型去偏诊断权衡",
-  "what": "该工作设计了一个测试方法，通过配对同龄同性别的患病与健康患者，去除年龄和性别的特征后，对比随机重分配 demographics 的代价，从而区分模型是否依赖年龄/性别作为捷径，还是疾病本身沿年龄方向变化",
-  "claim": "作者认为，模型中因年龄或性别的特征损失导致的性能下降，可能源于对生物信号的误读，而非真正的捷径依赖",
-  "prior": "前人通常通过直接去除年龄和性别的特征来提升公平性，认为这会带来准确率下降，视为公平与准确的权衡",
-  "gap": "前人无法区分模型性能下降是由于使用年龄/性别作为捷径，还是疾病本身与年龄变化方向相似，导致误将生物信号当作偏差",
+  "task": "医学视觉基础模型的偏差诊断",
+  "what": "匹配擦除测试，通过年龄和性别匹配消除混淆，区分模型中是依赖人口特征的捷径还是疾病与衰老共享的生物学信号",
+  "claim": "作者认为，模型中因年龄或性别导致的准确率下降，本质上是由于使用了人口特征作为捷径，而非疾病与衰老在图像上共享真实生物学特征",
+  "prior": "前人通过擦除年龄和性别特征来评估公平性，将准确率下降普遍解释为公平性与准确性的权衡",
+  "gap": "前人无法区分准确率下降是由于模型依赖人口特征作为捷径，还是疾病本身与衰老在图像特征上存在共享；这导致误将生物学信号误判为捷径",
   "kind": "分析研究",
-  "hook": "去偏代价来自捷径，非生物信号",
+  "hook": "准确率下降是捷径，不是生物学",
   "how": [
    {
-    "h": "配对样本",
-    "d": "选取相同年龄和性别的患病与健康患者图像对，确保在年龄和性别维度上一致"
+    "h": "探针分析",
+    "d": "使用L2正则化逻辑回归对分组患者进行5折交叉验证，计算年龄和性别方向的均值差，并正交化后投影到特征空间中"
    },
    {
-    "h": "特征去偏",
-    "d": "对每对样本分别去除年龄和性别的特征，得到去偏后的特征表示"
+    "h": "特征擦除",
+    "d": "将正交化后的年龄和性别方向从训练与测试特征中移除，得到去偏特征，重新训练简单疾病分类器以测量准确率损失"
    },
    {
-    "h": "随机重分配",
-    "d": "随机重新分配年龄和性别标签，再执行去偏操作，作为对照"
-   },
-   {
-    "h": "代价对比",
-    "d": "比较实际去偏与随机重分配去偏后的性能差异，判断是否源于真实疾病信号沿年龄方向变化"
+    "h": "匹配测试",
+    "d": "在相同年龄和性别的患者对中配对，消除人口特征影响，设计随机分配的对照组，以检测是否仍存在疾病信号沿年龄方向的分布"
    }
   ],
   "proof": [
    {
-    "h": "Retinal-1000",
-    "d": "在Retinal-1000数据集上，去偏后AUC下降达0.09，但年龄和性别的匹配后，性能下降不超过0.005，说明大部分下降来自捷径依赖"
+    "h": "ODIR-5K",
+    "d": "在19/20次年龄匹配中，测试显著超过随机分配对照，平均擦除成本为-0.008，说明疾病信号未被误读为捷径"
    },
    {
-    "h": "ChestX-ray14",
-    "d": "在ChestX-ray14数据集上，去偏后AUC下降0.08，匹配后下降小于0.005，表明疾病信号未被误读为偏差"
+    "h": "ODIR-5K",
+    "d": "在18到20次匹配中，所有模型在心室肥大任务中保持-0.002到-0.008的超额信号，表明疾病与年龄方向无共享特征"
    },
    {
-    "h": "匹配验证",
-    "d": "仅对年龄进行匹配会将四个性别的捷径误判为生物信号，说明匹配维度选择至关重要"
+    "h": "ODIR-5K",
+    "d": "微调后AUC提升至0.910–0.912，但年龄匹配下擦除损失仍维持在0.011，说明提升并非来自消除生物学信号"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "模型对年龄或性别的依赖，可能源于疾病本身与年龄方向的共变，而非对人口特征的捷径利用",
-  "type": "找准瓶颈",
-  "basis": "通过配对同龄同性别的患病与健康患者，发现去除年龄性别特征后性能下降可被年龄-疾病共变解释，而非捷径依赖",
-  "reuse": "可用于医学图像中其他与年龄相关疾病（如糖尿病视网膜病变）的公平性评估，以及生物信号与人口特征混淆的检测"
+ "ctx": {
+  "intro": [
+   "Foundation models for retinal photographs and chest radiographs detect disease from frozen features with little task-specific training. They also encode who the patient is: networks predict age and sex from fundus photographs, and chest X-ray models encode sex and race in ways that produce uneven subgroup performance. The standard check is concept erasure: remove the age and sex directions from the features, retrain a simple disease classifier, and measure the accuracy lost. A loss is usually read as a shortcut and the debiased model as having paid for fairness with accuracy."
+  ],
+  "exp": [
+   "On ODIR-5K, RETFound exceeds the null in 19 of 20 age matchings ( barE=-0.008); for cardiomegaly, all three models keep an excess of -0.002 to -0.008 in 18 to 20 of 20.",
+   "On the larger ODIR-5K, fine-tuning raises AUC to 0.910–0.912 while the AUC lost on age-matched eyes stays at 0.011 against 0.012 when frozen, so the gain is real."
+  ],
+  "ins": []
  },
- "iv": 2
+ "aid": "2612.41059"
 }

@@ -3,75 +3,131 @@
  "t": "FastWhirl: Accelerating and Stabilizing Policy Learning for In-Hand Manipulation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "手部操作策略学习",
-  "core": "FastWhirl 利用可微的手-物世界模型追踪手指指令对物体运动的影响，通过重计算手指位置与速度并裁剪梯度，实现快速且稳定的策略学习",
-  "gain": "在单个物体上训练28.7分钟，达到90%目标成功率，证明了训练效率显著提升",
+  "task": "手部操作中的物体重定向",
+  "core": "FastWhirl 通过可微的手-物世界模型追踪手指指令对物体运动的多步影响，将接触变化带来的梯度爆炸问题转化为局部几何与梯度裁剪，实现快速稳定的策略学习",
+  "gain": "在训练物体上达到97.22%目标成功率，每掉一次完成35.61个目标，证明策略在已知物体上高效稳定",
   "kind": "新方法"
  },
  "about": {
-  "en": "We present FastWhirl, a pipeline for fast and stable policy learning that uses a differentiable hand-object world model to trace how finger commands affect object motion over several steps."
+  "en": "We present FastWhirl, a pipeline for fast and stable policy learning that uses a differentiable hand–object world model to trace how finger commands affect object motion over several steps."
  },
- "abs_zh": "具备手部操作能力的策略使机器人能够在不将物体放下的情况下重新定向物体，这一技能在日常任务中至关重要，例如将铅笔翻转以使用其橡皮端。许多现有方法依赖于无模型的强化学习，但通过这种方式训练策略，即使针对单一物体，也可能需要数小时。我们提出了FastWhirl，一种用于快速且稳定策略学习的流程，该流程利用可微分的手-物体世界模型来追踪手指指令如何在多个步骤中影响物体的运动。接触的快速变化可能导致梯度爆炸，因此我们重新计算手指位置和速度相对于物体表面的值，并在每个预测步骤中对梯度进行裁剪。为了提升对未见过物体的泛化能力，我们使用两个世界模型来训练策略，并赋予较低预测回报更大的权重。在单块NVIDIA RTX 5090上，FastWhirl在模拟环境中经过28.7分钟的单物体训练和3.09小时的多物体训练后，达到了90%的目标成功率。我们的通用策略能够在模拟环境到物理机器人手之间实现零样本迁移，并可靠地重新定向不同形状的物体。",
+ "abs_zh": "具备手部操作能力的策略使机器人能够在不将物体放置于地面的情况下重新定向物体，这一技能在日常任务中至关重要，例如将铅笔翻转以使用其橡皮端。许多现有方法依赖于无模型的强化学习，但通过这种方式训练策略，即使针对单一物体，也可能需要数小时。我们提出了FastWhirl，一种用于快速且稳定策略学习的管道，该管道利用可微分的手-物体世界模型来追踪手指指令如何在多个步骤中影响物体的运动。接触的快速变化可能导致梯度爆炸，因此我们重新计算手指位置和速度相对于物体表面的值，并在每个预测步骤中对梯度进行裁剪。为了提升对未见过物体的泛化能力，我们使用两个世界模型来训练策略，并赋予较低预测回报更大的权重。在单块NVIDIA RTX 590上，FastWhirl在模拟环境中经过28.7分钟的单物体训练和3.09小时的多物体训练后，达到了90%的目标成功率。我们的通用策略能够从模拟环境零样本迁移到物理机器人手，并可靠地重新定向不同形状的物体。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "手部操作策略学习",
-  "what": "FastWhirl 利用可微的手-物世界模型追踪手指指令对物体运动的影响，通过重计算手指位置与速度并裁剪梯度，实现快速且稳定的策略学习",
-  "claim": "作者认为接触变化导致的梯度爆炸是政策学习不稳定的核心原因，而非策略搜索空间的复杂性",
-  "prior": "前人依赖模型无关强化学习训练策略，训练时间长且易因接触突变导致训练崩溃",
-  "gap": "模型无关方法在接触频繁变化的场景中梯度不稳定，难以实现快速收敛和稳定训练",
-  "kind": "新方法",
-  "hook": "梯度爆炸是关键瓶颈",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "建模接触演化",
-    "d": "使用可微手-物世界模型预测手指指令下物体接触点随时间的变化过程"
+    "en": "Starting from simulated grasps, FastWhirl improves the policy by differentiating through short predictions of hand and object motion (Fig. 2). Two world models evaluate the policy during multi-object training. DICE identifies the physical hand’s dynamics from joint angles and motor currents.",
+    "zh": "从模拟抓取开始，FastWhirl通过对手部和物体运动的短预测进行求导来改进策略（图2）。在多物体训练过程中，两个世界模型用于评估策略。DICE从关节角度和电机电流中识别出手部的动力学。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A Task and Control Interface",
+    "zh": "III-A 任务与控制接口"
    },
    {
-    "h": "重计算相对运动",
-    "d": "将手指位置与速度相对于物体表面重新计算，避免因绝对坐标变化引发的梯度爆炸"
+    "en": "III-B Hand–Object World Model",
+    "zh": "III-B 手-物体世界模型"
+   },
+   {
+    "en": "III-C Twin World Model",
+    "zh": "III-C 双世界模型"
+   },
+   {
+    "en": "III-D DICE System Identification",
+    "zh": "III-D DICE 系统辨识"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "FastWhirl substantially reduces the time and computational cost of training policies for in-hand reorientation. A single NVIDIA RTX 5090 GPU is sufficient for both single-object and multi-object training. Local geometry and gradient conditioning stabilize learning as contacts change, while twin world models help the policy maintain its grasp on unseen objects. At the same time, DICE improves the accuracy of simulated joint motion and motor currents.",
+   "zh": "FastWhirl 显著减少了在手重定向策略训练的时间和计算成本。单块 NVIDIA RTX 5090 GPU 就足以支持单物体和多物体训练。局部几何结构和梯度条件化在接触变化时稳定了学习过程，而双世界模型有助于策略保持对未见物体的抓取能力。同时，DICE 提升了模拟关节运动和电机电流的准确性。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "The policy lacks tactile feedback, so it cannot directly sense slip at the fingertips.",
+   "zh": "该策略缺乏触觉反馈，因此无法直接感知指尖的打滑。"
+  },
+  {
+   "en": "In future work, we plan to incorporate tactile feedback and learn to reposition the fingertips along narrow edges.",
+   "zh": "在未来的工作中，我们计划引入触觉反馈，并学习在狭窄边缘处重新定位指尖。"
+  }
+ ],
+ "story": {
+  "task": "手部操作中的物体重定向",
+  "what": "FastWhirl 通过可微的手-物世界模型追踪手指指令对物体运动的多步影响，将接触变化带来的梯度爆炸问题转化为局部几何与梯度裁剪，实现快速稳定的策略学习",
+  "claim": "作者认为接触动态的突变是训练不稳定的核心原因，而非策略搜索空间的复杂性",
+  "prior": "ViserDex 使用教师-学生框架，依赖接触力和速度信号进行策略蒸馏，训练过程耗时长达26小时教师阶段和16小时学生阶段",
+  "gap": "前人方法在多物体重定向中因接触切换导致梯度爆炸而训练停滞，缺乏对动态接触变化的平滑建模与梯度稳定机制",
+  "kind": "新方法",
+  "hook": "接触突变是训练瓶颈，不是策略复杂性",
+  "how": [
+   {
+    "h": "初始化抓取",
+    "d": "从模拟抓取状态开始，基于关节角度和电机电流构建初始手部动态模型"
+   },
+   {
+    "h": "短步预测",
+    "d": "通过可微世界模型预测手与物体在多个步骤中的运动，反向传播以优化策略参数"
    },
    {
     "h": "梯度裁剪",
-    "d": "在每一步预测中对梯度进行裁剪，防止因接触突变导致的梯度爆炸"
+    "d": "在每个预测步骤中，将手指位置与速度相对于物体表面重新计算，并对梯度进行裁剪以抑制爆炸"
    },
    {
-    "h": "双模型加权",
-    "d": "训练时使用两个世界模型，对预测回报较低的模型赋予更高权重，提升对未见物体的泛化能力"
+    "h": "双世界模型训练",
+    "d": "使用两个世界模型评估策略，赋予低预测回报更高的权重，增强对未见物体的泛化能力"
    }
   ],
   "proof": [
    {
-    "h": "Simulated Object",
-    "d": "在单个物体上训练28.7分钟，达到90%目标成功率，证明了训练效率显著提升"
+    "h": "Training Objects",
+    "d": "在训练物体上达到97.22%目标成功率，每掉一次完成35.61个目标，证明策略在已知物体上高效稳定"
    },
    {
-    "h": "Multi-object Training",
-    "d": "多物体训练3.09小时后，策略在不同形状物体上均能成功翻转，验证了泛化能力"
+    "h": "Unseen Objects",
+    "d": "在15个未见物体上，FastWhirl实现95.71%目标成功率，SR_≥3达70.90%，远超基线的0.09%和0.46个目标/掉，说明泛化能力显著提升"
    },
    {
-    "h": "Physical Transfer",
-    "d": "零样本从仿真迁移到物理机器人手，实现对不同形状物体的可靠重定向，说明策略可迁移性强"
+    "h": "形状类别泛化",
+    "d": "在曲面、棱面、复杂形状物体上分别达到80.2%、70.2%、62.3%的SR_≥3，表明对不同几何结构具有鲁棒性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "接触动态引起的梯度爆炸是政策学习不稳定的核心，而非策略搜索空间的复杂性",
-  "type": "找准瓶颈",
-  "basis": "作者观察到快速接触变化导致梯度爆炸，因此设计了基于物体表面的相对位置与速度重计算和梯度裁剪机制",
-  "reuse": "可微世界模型在机器人抓取、物体翻转、动态接触控制等任务中可提升策略稳定性"
+ "ctx": {
+  "intro": [
+   "Manipulating objects within the hand is central to dexterity. To insert a key into a lock with one hand, for example, a robot may need to turn the key between its fingers and hold it at the target orientation. However, many existing methods for in-hand reorientation rely on model-free reinforcement learning. Teaching a hand to reach successive target orientations this way can require millions of simulated interactions, making training computationally expensive.",
+   "Teacher–student pipelines also incur the cost of distillation. ViserDex trains a teacher with access to contact forces and object velocities, then distills its policy into a student that acts without these signals. For cube reorientation on a single RTX 4090, the two stages take 26 and 16 hours, respectively. Inspired by SuperMimic, we use a differentiable world model to accelerate reinforcement learning. The model lets us trace how an earlier finger command affects the return as multiple fingers make and break contact. However, when we adapted SuperMimic to multi-object reorientation, backpropagating through these contact transitions produced gradient spikes that stalled learning."
+  ],
+  "exp": [
+   "On the training objects, FastWhirl achieves a 97.22% goal success rate and completes 35.61 goals per drop.",
+   "On the 15 unseen objects, none of the baselines exceeds 0.09% on SR_≥3 or 0.46 goals per drop, whereas FastWhirl achieves a 95.71% goal success rate, 70.90% on SR_≥3 and 24.15 goals per drop.",
+   "Requiring a 0.50 s hold reduces this to 22.99%.",
+   "FastWhirl generalizes reliably across all three shape categories, achieving 80.2% on SR_≥3 for curved objects, 70.2% for faceted objects and 62.3% for complex objects (Table III).",
+   "Among curved shapes, FastWhirl exceeds 91% goal success on every object, reaching 93.3% on SR_≥3 for the orange, 90.2% for the Daruma and 84.5% for the 44 mm walnut."
+  ],
+  "ins": [
+   {
+    "s": "Reaching 90% goal success then takes 5,668 iterations instead of 4,622 (Fig. 4b).",
+    "sec": "Experiments"
+   }
+  ]
  },
- "iv": 2
+ "aid": "2612.39492",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of the FastWhirl pipeline. The policy maps recent observations and previous actions to joint commands. During training, twin world models predict future hand and object states. Twin-MinG penalizes disagreement between the predicted returns $G_{1}$ and $G_{2}$ . At test time, the multi-object policy reorients seen and unseen objects without either world model.",
+  "imgs": [
+   "https://arxiv.org/html/2612.39492v1/fig02_architecture.png"
+  ],
+  "cap_zh": "FastWhirl 管道概述。策略将最近的观测和先前的动作映射到联合命令。在训练过程中，双世界模型预测未来手部和物体的状态。Twin-MinG 对预测回报 G_1 和 G_2 之间的不一致进行惩罚。在测试时，多物体策略在不依赖任一世界模型的情况下对已见和未见物体进行重新定向。"
+ }
 }
