@@ -866,6 +866,9 @@ def run_brief(doc: dict, todo: list[dict], dry_run: int, t_end: float, searches:
             if dry_run:
                 show(rec, pr)
             else:
+                prev = (load_json(digest_path(p["id"]), {}) or {}).get("insight") or {}
+                if prev.get("text") and "insight" not in rec:
+                    rec["insight"] = prev   # 轻量升级成完整：先留着旧洞察（不带 iv，稍后按全文重写），页面不出现空白
                 save_json(digest_path(p["id"]), rec, indent=1)
             done += 1
         log(f"   {'轻量' if lite else '完整'}速览 {done}/{len(todo)}（取全文 {t1 - t0:.0f}s，翻译 {n_seg} 段 + 提炼 {len(chunk)} 篇 "
