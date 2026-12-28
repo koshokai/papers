@@ -444,7 +444,7 @@ _INS_CLICHE = re.compile(r"真正.{0,15}(?:不是|并非|而非)|(?:不是|并�
 
 
 # 句子里明说了是在诊断原因：直接归「找准瓶颈」，不用问模型
-_DIAG = re.compile(r"瓶颈(?:在于|源于|是|来自)|根本原因|根源(?:在于|是)|(?:失败|不足|不准|误差|歧义|幻觉|困难|退化|下降|缺失|受限)[^，。]{0,12}(?:源于|在于|是因为|来自)")
+_DIAG = re.compile(r"瓶颈(?:在于|源于|是|来自|并非|不是|不在)|根本原因|根源(?:在于|是)|(?:失败|不足|不准|误差|歧义|幻觉|困难|退化|下降|缺失|受限)[^，。]{0,12}(?:源于|在于|是因为|来自)")
 # 只报成绩或没有信息量的句子，不当「作者原话」
 _QUOTE_BAD = re.compile(r"\d\s*%|state-of-the-art|\bsota\b|outperform|results (?:confirm|demonstrate|show|validate)|performance gain", re.I)
 
@@ -453,12 +453,18 @@ def insight_type(ins: str, basis: str, en: str = "") -> str:
     if _DIAG.search(ins):
         return "找准瓶颈"
     user = f"洞察：{ins}\n依据：{basis or '（无）'}" + (f"\n作者原句：{en}" if en else "")
-    try:
-        t = json.loads(_chat([{"role": "system", "content": TYPE_SYSTEM}, {"role": "user", "content": user}],
-                             schema=TYPE_SCHEMA, max_tokens=30)).get("type")
-    except Exception:  # noqa: BLE001
-        return ""
-    return t if t in INSIGHT_TYPES else ""
+    for _ in range(2):
+        try:
+            r = _chat([{"role": "system", "content": TYPE_SYSTEM}, {"role": "user", "content": user}],
+                      schema=TYPE_SCHEMA, max_tokens=120)   # 留够余量：模型有时会先输出一串空白
+        except Exception as e:  # noqa: BLE001
+            print("   归类失败：", str(e)[:80], flush=True)
+            continue
+        t = next((x for x in INSIGHT_TYPES if x in r), "")
+        if t:
+            return t
+        print("   归类没有结果：", repr(r)[:120], flush=True)
+    return ""
 
 
 _INS_BAD = re.compile(r"提升了?\s*\d|\d+(?:\.\d+)?\s*%|优于|超过了?(?:现有|SOTA|基线)|达到(?:了)?(?:最优|SOTA)|提出了?|本文|该方法|我们")
