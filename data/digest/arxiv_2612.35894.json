@@ -3,75 +3,132 @@
  "t": "Pace Your Tokens: Efficient Embodied Search in Open-world Indoor Scenes",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "室内开放世界寻物",
-  "core": "PacedNav 通过持久化场景记忆作为长期记忆，仅在需要时调用视觉语言模型，将模型调用与证据保留解耦，实现了高效推理与行动规划",
-  "gain": "在20倍更便宜的VLM上仍优于使用昂贵VLM的前人零样本方法，说明成本敏感性下仍可保持性能优势",
+  "task": "室内场景物体搜索",
+  "core": "PacedNav将场景观测存储在外部记忆中，仅向VLM提供简化的地图和房间列表，根据需要按需检索细节，从而减少模型调用次数",
+  "gain": "",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce PacedNav, a search agent whose persistent scene memory serves as both its long-term memory and its interface to the VLM."
  },
- "abs_zh": "在未知环境中进行具身搜索需要智能体在部分可观测性和资源受限的情况下对目标可能位置进行推理。视觉-语言模型（VLMs）能够实现零样本推理，但每次决策都会引发一次模型调用，其成本随着智能体在搜索过程中需保留的证据量增加而增长。我们提出了PacedNav，这是一种搜索智能体，其持久的场景记忆既作为其长期记忆，也作为其与VLM交互的接口。VLM在该记忆的紧凑视图上进行推理，按需检索细节，并将高层动作组合成计划，因此它也决定下一次何时被调用。在GOAT-Bench上四个VLM模型的对比中，PacedNav在接近最小token成本的情况下取得了最高的成功率；在使用成本仅为昂贵VLM 20倍的模型上，它仍优于此前在昂贵VLM上运行的零样本智能体。在HM3D-OVON上，它在未见过的类别上优于最强的训练策略。因此，基于VLM的有效且高效的搜索不仅依赖于语义推理，还依赖于智能体如何表示和暴露其证据。",
+ "abs_zh": "在未知环境中进行具身搜索需要智能体在部分可观测性和资源受限的情况下对目标可能的位置进行推理。视觉-语言模型（VLMs）能够实现零样本推理，但每个决策都会引发一次模型调用，其成本随着智能体在搜索过程中必须保留的证据量增加而增长。我们提出了PacedNav，这是一种搜索智能体，其持久的场景记忆既作为其长期记忆，也作为其与VLM交互的接口。VLM在该记忆的紧凑视图上进行推理，按需检索细节，并将高层动作组合成计划，因此它也决定下一次调用VLM的时间。在GOAT-Bench上四个VLM模型的对比中，PacedNav在接近最小token成本的情况下取得了最高的成功率；在使用成本仅为昂贵VLM模型20倍的VLM上，它仍优于此前在昂贵VLM上运行的零样本智能体。在HM3D-OVON上，它在未见过的类别上优于最强的训练策略。因此，基于VLM的有效且高效的搜索不仅依赖于语义推理，还依赖于智能体如何表示和暴露其证据。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "室内开放世界寻物",
-  "what": "PacedNav 通过持久化场景记忆作为长期记忆，仅在需要时调用视觉语言模型，将模型调用与证据保留解耦，实现了高效推理与行动规划",
-  "claim": "作者认为，视觉语言模型的推理效率不取决于其计算能力，而取决于证据的表示方式和访问策略",
-  "prior": "前人使用零样本视觉语言模型直接进行推理，每次决策都调用模型并保留完整观测证据，导致token消耗高且资源浪费",
-  "gap": "前人方法在每次决策中都调用模型并保留完整证据，造成token成本激增；PacedNav通过记忆压缩和按需检索，降低了模型调用频率与成本",
-  "kind": "新方法",
-  "hook": "记忆决定调用，而非调用决定记忆",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "构建持久记忆",
-    "d": "将环境观测持续存储为紧凑的场景记忆，避免每次决策都重新构建完整视图"
+    "en": "We search an initially unexplored, static indoor environment for objects requested one at a time (Supplementary Material). An episode contains multiple requests in the same environment, each defining one search task. A request names an object category, such as a mug, or specifies a particular instance through a description or a reference image. After each search, the robot receives the next request and continues from its current position, retaining what it has observed. The content of future requests and the number of tasks remain unknown to the robot. It receives egocentric color and depth observations and moves through discrete forward steps and turns. We assume known poses, supplied by the simulator’s position and compass sensors in our experiments.",
+    "zh": "我们对一个最初未探索的静态室内环境进行对象搜索，每次仅请求一个对象（补充材料）。一个episode包含同一环境中的多个请求，每个请求定义一个搜索任务。一个请求可以指定一个对象类别，例如“马克杯”，或者通过描述或参考图像指定特定实例。每次搜索后，机器人接收到下一个请求，并从当前位置继续搜索，保留已观察到的内容。机器人无法得知未来请求的具体内容以及任务数量。它接收自中心颜色和深度观测，并通过离散的前移步进和转向动作移动。我们在实验中假设已知的姿态，由模拟器的位置和罗盘传感器提供。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Searching with memory and tools",
+    "zh": "基于记忆与工具的搜索"
    },
    {
-    "h": "压缩视图推理",
-    "d": "VLM仅基于记忆的压缩视图进行高层推理，生成行动计划，而非实时处理全部观测"
+    "en": "Scene memory",
+    "zh": "场景记忆"
+   },
+   {
+    "en": "Compact working memory",
+    "zh": "紧凑的工作记忆"
+   },
+   {
+    "en": "Tools and pacing",
+    "zh": "工具与节奏控制"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "We presented PacedNav, a training-free search agent that keeps its memory outside the VLM and lets the VLM decide what to read and when it is next called. Across four VLMs on GOAT-Bench, PacedNav succeeds most often while spending the fewest or nearly the fewest tokens. With the cheaper VLM, it succeeds more often than prior zero-shot agents running on a far more expensive VLM. On HM3D-OVON, it succeeds more often on unseen categories than the strongest policy trained on the benchmark.",
+   "zh": "我们提出了 PacedNav，一种无需训练的搜索智能体，其记忆位于视觉-语言模型（VLM）之外，由 VLM 决定应读取什么内容以及何时被再次调用。在 GOAT-Bench 上的四个 VLM 模型中，PacedNav 大多数情况下成功，且消耗的 token 数量最少或几乎最少。相较于在更昂贵的 VLM 上运行的先前零样本智能体，PacedNav 在较便宜的 VLM 上成功率更高。在 HM3D-OVON 上，其在未见过的类别上的成功率高于在基准上训练的最强策略。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Limitations and future work.",
+   "zh": "局限性与未来工作。"
+  },
+  {
+   "en": "Our agent also only moves and looks, so it cannot open drawers or cabinets, although the Stretch robot can.",
+   "zh": "我们的智能体也仅能移动和观察，因此无法打开抽屉或柜子，尽管 Stretch 机器人可以。"
+  }
+ ],
+ "story": {
+  "task": "室内场景物体搜索",
+  "what": "PacedNav将场景观测存储在外部记忆中，仅向VLM提供简化的地图和房间列表，根据需要按需检索细节，从而减少模型调用次数",
+  "claim": "作者认为高效搜索的关键不在于VLM的推理能力，而在于如何组织和暴露证据以降低调用频率",
+  "prior": "前人使用零样本VLM直接进行搜索，每次决策都调用完整模型，保留全部观测信息，导致token成本高",
+  "gap": "前人方法因每次调用都传递完整上下文而浪费大量token，且缺乏对记忆的结构化管理，无法有效控制调用频率",
+  "kind": "新方法",
+  "hook": "记忆外置，VLM只看摘要",
+  "how": [
+   {
+    "h": "构建场景记忆",
+    "d": "存储机器人观测到的图像帧、空间地图和分层场景图，包括房间、区域和物体，作为长期记忆保持在VLM之外"
+   },
+   {
+    "h": "构造简化输入",
+    "d": "每次调用VLM时仅提供顶部视图地图和房间文本列表，避免传递完整观测序列，降低输入长度"
    },
    {
     "h": "按需检索细节",
-    "d": "当计划执行需要具体细节时，从记忆中按需检索并传入VLM进行细化推理"
+    "d": "当VLM需要具体信息时，由代理主动查询历史记忆中的特定帧或对象，实现细节的延迟获取"
    },
    {
-    "h": "动态决策调用",
-    "d": "VLM自身判断何时需要再次被调用，根据推理进度和不确定性决定下一次调用时机"
+    "h": "自主执行工具",
+    "d": "代理自行执行如移动到房间、写笔记等高阶动作，减少对VLM的直接调用，实现决策解耦"
    }
   ],
   "proof": [
    {
     "h": "GOAT-Bench",
-    "d": "在四个VLM上达到最高成功率，且token成本接近最小，证明高效推理依赖于记忆表示而非频繁调用"
+    "d": "在四个VLM上实现最高成功率，且token消耗接近最少，证明在零样本设置下能以更低成本获得更优性能"
    },
    {
     "h": "GOAT-Bench",
-    "d": "在20倍更便宜的VLM上仍优于使用昂贵VLM的前人零样本方法，说明成本敏感性下仍可保持性能优势"
+    "d": "在价格更低的VLM上，其成功率仍超过此前基于昂贵VLM的零样本方法，说明成本控制有效"
    },
    {
     "h": "HM3D-OVON",
-    "d": "在未见过的类别上超越最强训练策略，说明其泛化能力不受训练数据限制"
+    "d": "在未见过的类别上优于最强训练策略，表明其泛化能力与证据管理机制有效"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "模型调用效率的根本瓶颈是证据的表示方式，而非模型本身计算能力",
-  "type": "找准瓶颈",
-  "basis": "前人方法在每次决策中保留完整证据并调用模型，导致token成本激增；PacedNav通过按需检索和记忆压缩，将调用频率与证据保留解耦，证明效率源于证据管理策略",
-  "reuse": "可应用于低资源场景下的视觉导航、机器人环境探索、零样本室内搜索任务"
+ "ctx": {
+  "intro": [
+   "Agents built on general-purpose vision-language models (VLMs) can now perform, zero-shot, many robotic tasks that once required specialist models. Object search is a clear example: drawing on what VLMs know about where objects usually are, agents find whatever object a person names in homes they have never seen. The main concern for these agents, besides their speed, is their cost. Such an agent is the software that runs the robot and calls the VLM whenever it needs a decision; each call is paid for by the token, in money in the cloud or in compute on the robot. Unlike reactive control such as obstacle avoidance, search does not need split-second responses and can benefit from chains of reasoning, but their cost remains a bottleneck.",
+   "We take a different approach and present PacedNav, a training-free search agent that keeps its memory outside the VLM and shows the VLM only a compact summary, much as an operating system pages memory into a limited workspace. The agent stores what the robot observes in a scene memory: its camera frames, a spatial map, and a hierarchical scene graph, consisting of rooms, regions, and objects. At each call, the VLM reads only a top-down map image and a (textual) list of rooms, and asks for details when it needs them, such as an earlier frame of a fridge to check for the ketchup; thus, the agent, by deciding when and what to read, paces itself. Because the scene memory persists, each task starts with a fresh, short context without forgetting what earlier tasks explored. To call the VLM less often, we let it choose high-level tools, such as walking to a room or writing a note, that the agent carries out with its own code.",
+   "We evaluate PacedNav on searches for several objects in a row in GOAT-Bench, and for single objects in HM3D-OVON."
+  ],
+  "exp": [
+   "Tool calls exceed model calls even without chaining, since the opening sweep (Sec. 3.2) counts as a move and refused calls count as tool calls."
+  ],
+  "ins": [
+   {
+    "s": "Our core idea is to keep what the robot observes outside the VLM, and let the VLM choose both what evidence to read and how much to do before reading again.",
+    "sec": "Method"
+   },
+   {
+    "s": "If an object also receives an added name, we show that name beside its category, as in cup/mug.",
+    "sec": "Method"
+   },
+   {
+    "s": "All captured frames stay in scene memory until the VLM requests them, rather than entering its context as they are captured.",
+    "sec": "Method"
+   },
+   {
+    "s": "Objects matter most: without the object detector, and thus without objects and detect, success drops by 11.0 points and SPL by 15.7, and points take 60% of moves instead of 7%, and frontiers 29% instead of 57%.",
+    "sec": "Experiments"
+   }
+  ]
  },
- "iv": 1
+ "aid": "2612.35894"
 }
