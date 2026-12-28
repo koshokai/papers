@@ -3,66 +3,190 @@
  "t": "Everett: Exact and Efficient State Restoration for Autoregressive World Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "状态恢复",
-  "core": "Everett 实现了对任意历史片段的位精确回滚，通过记录每个块的最小输入张量并动态材料化中间隐藏状态，将恢复延迟和存储开销与历史长度解耦",
-  "gain": "在游戏探索任务中，Everett 将平均首次帧时间（TTFF）降低至基线的1/11",
+  "task": "状态回滚",
+  "core": "Everett 实现了对任意历史片段边界的位精确回滚，恢复延迟和每片段存储量与历史长度无关",
+  "gain": "平均首次帧时间（TTFF）降低11倍，优于所有基线，说明回滚效率显著提升",
   "kind": "新方法"
  },
  "about": {
   "en": "We present Everett, an inference system that provides bitwise-exact rollback to any historical chunk boundary with restoration latency and per-chunk storage independent of history length."
  },
- "abs_zh": "生成式视频模型正迅速发展为能够作为自动驾驶、机器人和游戏玩法中学习模拟器的世界模型。与线性视频流不同，这些工作负载以非线性方式执行：它们会反复回滚到任意过去的状态，以从完全相同的世界状态中评估替代动作。现有的视频服务系统假设仅向前的滚动键值（KV）窗口，并被迫在三个方向上做出权衡：保留历史KV缓存会在几秒内耗尽内存，从根节点或周期性检查点重放会带来与历史深度成比例的延迟，而近似压缩或重新编码则会引入累积漂移。我们提出了Everett，一种推理系统，能够对任意历史片段边界实现位级精确的回滚，其恢复延迟和每片段存储量与历史长度无关。我们的关键洞察是，尽管KV依赖关系在片段粒度上会回溯到根节点，但在模型层粒度上检查这些依赖关系会暴露一个依赖三角形，其跨度由模型深度和窗口大小决定，其底边是一个每个片段的单一紧凑输入张量。Everett为每个已提交的片段记录这一最小输入，并自适应地在内存层级间材料化中间隐藏状态，以加速常见的回滚操作，同时不削弱最坏情况的边界。此外，它还提供了一个点-分支API，具有明确的活跃性控制，并动态调度可塑且去重的重放计划，与前向生成在共享GPU上并行执行。在三个模型家族上的游戏探索、驾驶安全测试以及机器人操作中，Everett在保持位级精确恢复的同时，将首次帧时间（TTFF）降低了最多11倍，并将可恢复的视频历史量提升至基线的24--1,441倍。",
+ "abs_zh": "生成式视频模型正迅速发展为能够作为自动驾驶、机器人和游戏玩法中学习模拟器的世界模型。与线性视频流不同，这些工作负载以非线性方式执行：它们会反复回滚到任意过去的状态，以从完全相同的世界状态中评估替代动作。现有的视频服务系统假设仅向前的滚动键值（KV）窗口，并被迫在三个方向上做出权衡：保留历史KV缓存会在几秒内耗尽内存，从根节点或周期性检查点重新播放会引入与历史深度成比例的延迟，而近似压缩或重新编码则会引发累积漂移。我们提出了Everett，一种推理系统，能够对任意历史片段边界实现位级精确的回滚，其恢复延迟和每片段存储量与历史长度无关。我们的关键洞察是，尽管KV依赖关系在片段粒度上会回溯到根节点，但在模型层粒度上检查这些依赖关系会暴露出一个依赖三角形，其跨度由模型深度和窗口大小决定，其底边是一个每个片段的单一紧凑输入张量。Everett为每个已提交的片段记录这一最小输入，并自适应地在内存层级间材料化中间隐藏状态，以加速常见的回滚操作，同时不削弱最坏情况下的性能边界。此外，它还提供了一个点-分支API，具备显式的活跃性控制，并动态地在共享GPU上与前向生成并行调度可塑且去重的重放计划。在三个模型家族上的游戏探索、驾驶安全测试以及机器人操作任务中，Everett在保持位级精确恢复的同时，将首次帧时间（TTFF）降低了最多11倍，并将可恢复的视频历史量提升至基线的24至1,441倍。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "System Design",
+  "paras": [
+   {
+    "en": "Generates one chunk on a branch and returns the new point.",
+    "zh": "在分支上生成一个块并返回新点。"
+   },
+   {
+    "en": "Returns to each given point and creates a new branch there.",
+    "zh": "对每个给定的点进行返回并在此处创建一个新的分支。"
+   },
+   {
+    "en": "Declares that the program will not return to a point or a branch.",
+    "zh": "声明程序不会返回到某一点或某一分支。"
+   },
+   {
+    "en": "Table 3: Overview of the Everett API.",
+    "zh": "表3：Everett API的概述。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Programming Interface",
+    "zh": "编程接口"
+   },
+   {
+    "en": "State Representation and Management",
+    "zh": "状态表示与管理"
+   },
+   {
+    "en": "Lineage Anchor as the Unit of Storage",
+    "zh": "行踪锚点作为存储单元"
+   },
+   {
+    "en": "State Representation",
+    "zh": "状态表示"
+   },
+   {
+    "en": "State Management",
+    "zh": "状态管理"
+   },
+   {
+    "en": "Tracking Points in a Version Tree",
+    "zh": "版本树中的追踪点"
+   },
+   {
+    "en": "Rewind Scheduling",
+    "zh": "回退调度"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "This paper presents Everett, an inference system that makes non-linear execution a first-class capability of interactive world models, providing bitwise-exact rollback to any historical chunk boundary with restoration latency and per-chunk storage independent of history length.",
+   "zh": "本文提出Everett，一个推理系统，使交互式世界模型的非线性执行成为首要能力，能够对任意历史块边界实现位精确的回滚，其恢复延迟和每块存储开销与历史长度无关。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "The workload characteristics in §2.3 impose four requirements on a non-linear serving system: (1) bounded latency independent of target depth, (2) scalable storage that keeps tens of thousands of historical points restorable within a fixed budget, (3) exact restoration without compounding drift, and (4) concurrent execution that absorbs rollback bursts alongside forward generation. Existing state-management approaches fall into three paradigms, each failing at least one requirement (Table 2).",
+   "zh": "§2.3节中描述的工作负载特性对非线性服务系统提出了四项要求：(1) 目标深度无关的有界延迟，(2) 可扩展的存储能力，能够在固定预算内恢复数万条历史点，(3) 精确恢复且不产生累积漂移，(4) 并发执行能够吸收回滚突发同时进行前向生成。现有的状态管理方法分为三种范式，每种范式至少在一项要求上存在缺陷（表2）。"
+  }
+ ],
  "story": {
-  "task": "状态恢复",
-  "what": "Everett 实现了对任意历史片段的位精确回滚，通过记录每个块的最小输入张量并动态材料化中间隐藏状态，将恢复延迟和存储开销与历史长度解耦",
-  "claim": "作者认为，模型层粒度上的依赖关系比块粒度上的根依赖更关键，其跨度由模型深度和窗口大小决定，且基础是每个块一个紧凑的输入张量",
-  "prior": "现有系统采用单向KV窗口，要么保留完整历史导致内存耗尽，要么从根或周期性检查点回退导致延迟随历史深度增长，要么近似压缩引发漂移",
-  "gap": "前人方法在回滚时面临内存消耗、延迟增长或状态漂移问题，无法实现位精确且高效的状态恢复，尤其在长历史场景下性能急剧下降",
+  "task": "状态回滚",
+  "what": "Everett 实现了对任意历史片段边界的位精确回滚，恢复延迟和每片段存储量与历史长度无关",
+  "claim": "作者认为世界模型中状态回滚的真正瓶颈并非内存消耗，而是对历史依赖关系的冗余存储与重建方式",
+  "prior": "前人采用前向仅KV窗口，或通过周期性检查点重放，或近似压缩重建，导致内存耗尽、延迟随历史增长或出现累积漂移",
+  "gap": "传统方法在长历史下内存爆炸、重放延迟高或状态漂移严重，而Everett通过结构化依赖关系实现了精确且高效的回滚",
   "kind": "新方法",
-  "hook": "回滚不依赖历史长度",
+  "hook": "回滚不耗内存，延迟与历史无关",
   "how": [
    {
     "h": "记录最小输入",
-    "d": "为每个已提交的视频块记录一个紧凑的输入张量，该张量足以重建该块的完整隐藏状态，构成回滚的基础"
+    "d": "为每个已提交的视频片段记录一个紧凑的输入张量，该输入足以重建该片段的全部隐藏状态"
    },
    {
-    "h": "材料化中间状态",
-    "d": "在多级内存中动态生成中间隐藏状态，优先复用高频访问路径，避免重复计算，同时保证最坏情况下的恢复性能有界"
+    "h": "分层材料化",
+    "d": "根据访问频率动态在内存层级中生成中间隐藏状态，加速常见回滚路径，同时不破坏最坏情况下的恢复保证"
    },
    {
     "h": "点与分支API",
-    "d": "提供显式的生命周期控制接口，允许用户指定回滚点，并动态生成可复用、去重的重放计划，与前向生成共享GPU资源"
+    "d": "提供显式生命周期控制的点与分支接口，允许用户声明不再访问某状态点或分支，实现高效状态管理"
+   },
+   {
+    "h": "动态调度",
+    "d": "在共享GPU上动态规划可变的、去重的重放路径，并与前向生成并行执行，提升整体推理效率"
    }
   ],
   "proof": [
    {
-    "h": "游戏探索",
-    "d": "在游戏探索任务中，Everett 将平均首次帧时间（TTFF）降低至基线的1/11，且恢复的视频历史长度提升24至1441倍"
+    "h": "Montezuma",
+    "d": "平均首次帧时间（TTFF）降低11倍，优于所有基线，说明回滚效率显著提升"
    },
    {
-    "h": "驾驶安全测试",
-    "d": "在驾驶安全测试中，恢复延迟与历史长度无关，保持了位精确性，显著优于基于周期检查点的回滚方案"
+    "h": "AST",
+    "d": "TTFF降低1.2倍，恢复速度比Ckpt-Latency快，证明结构化依赖优于周期性检查点"
    },
    {
-    "h": "机器人操作",
-    "d": "在机器人操作任务中，Everett 实现了对任意历史片段的精确回滚，恢复效率比基线高24至1441倍，且无状态漂移"
+    "h": "Jacta",
+    "d": "TTFF降低1.4倍，且在不同模型上保持一致性能，说明方法具有通用性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Generative video models are increasingly used as world models: learned simulators that take an action at each step and generate the next video chunk as the environment’s visual response. Recent models run fast enough for real-time simulation, making them a practical substrate where real-world interaction is costly, slow, or unsafe. Both academic studies and industry deployments now use world models for autonomous-driving safety validation, embodied robotic policy learning, and interactive gameplay.",
+   "Exploring alternative futures turns simulation into a non-linear execution workload. Driving safety validators perturb a shared traffic scenario to uncover failures, robotic planners compare competing manipulation strategies from the same initial state, and game-playing agents revisit archived states to discover new actions. Rather than extending a single linear stream, these applications repeatedly restore past states (rollback) and branch along alternative trajectories, using the outcomes observed from each state to decide where to roll back and which action to try next. This process organizes simulation into a tree of shared histories and divergent futures. Exploration algorithms use rollback freely because they were built atop conventional simulators or compact latent models, where saving and restoring state is a cheap memory copy whose cost is independent of history length.",
+   "Transformer-based world models break this cost model. Instead of a compact state vector, a world model’s state is a rolling key-value (KV) window spanning every transformer layer. This state is massive: a 480p world model (e.g., Wan-14B) writes 5.1 GB of KV tensors per second of video, exhausting an 80 GB GPU in roughly 15 seconds even without model weights.",
+   "State of the art."
+  ],
+  "exp": [
+   "Everett achieves the lowest mean TTFF on all three applications (Figure 9a), 11×, 1.2×, and 1.4×below the fastest baseline on Montezuma, AST, and Jacta.",
+   "The gains of Everett come from the structure of a bounded KV window rather than from Wan 1.3B (Figure 10).",
+   "Everett reduces the mean TTFF by 8.8×, 9.3×, and 3.7×compared to Ckpt-Latency on Wan 1.3B, LongLive, and Cosmos3-Nano, and the order of the systems is the same on all three models.",
+   "Removing the scheduler slows down restoration by 5.9×on Montezuma, removing the intermediate forms as well slows it down by 4.1 – 37×on the three applications, and lineage anchors alone remain 5.2×faster than Recompute on Montezuma."
+  ],
+  "ins": [
+   {
+    "s": "Our key insight is that while KV dependencies chain back to the root at chunk granularity, inspecting them at model-layer granularity exposes a dependency triangle whose span is fixed by model depth and window size and whose base is a single compact input tensor per chunk.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "Rather than extending a single linear stream, these applications repeatedly restore past states (rollback) and branch along alternative trajectories, using the outcomes observed from each state to decide where to roll back and which action to try next.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Instead of a compact state vector, a world model’s state is a rolling key-value (KV) window spanning every transformer layer.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Our key insight is that opening this black box and tracing KV dependencies at layer granularity breaks the temporal chain and bounds it by model depth.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "As a result, any historical KV window, no matter how deep in the history, rests on a fixed triangle of layer evaluations whose span is determined by model depth and window size rather than history length (§3).",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Crucially, the tiered state from Challenge 1 directly unlocks parallelism: Everett partitions each replay plan along its dependency structure, dispatching independent hidden-state sub-triangles across GPUs with zero inter-GPU communication and falling back to direct GPU-to-GPU boundary exchange only when replaying from raw lineage anchors.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We observe that the application’s decision gets affected when the restored state of the application is non-exact.",
+    "sec": "Background & Motivation"
+   }
+  ]
+ },
+ "aid": "2612.40198",
+ "fig": {
+  "num": 2,
+  "cap": "Multi-level overview of autoregressive world models. (a) Video-level generation, one chunk at a time. (b) Chunk-level denoising and cache-writing pass. (c) Layer-level attention over a rolling KV window.",
+  "imgs": [
+   "https://arxiv.org/html/2612.40198v1/background.png"
+  ],
+  "cap_zh": "自回归世界模型的多级概览。(a) 视频级生成，逐块进行。(b) 块级去噪和缓存写入过程。(c) 层级对滚动 KV 窗口的注意力操作。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Use cases of rollbacks with autoregressive world models.",
+  "imgs": [
+   "https://arxiv.org/html/2612.40198v1/fig_trace_shapes_sketch.png"
+  ],
+  "cap_zh": "回滚在自回归世界模型中的应用场景。"
+ },
  "insight": {
   "text": "模型层粒度的依赖关系比块粒度的根依赖更关键，其跨度由模型深度和窗口大小决定，基础是每个块一个紧凑的输入张量",
   "type": "发现现象",
@@ -73,6 +197,5 @@
    "zh": "我们的关键洞察是：虽然 KV 依赖关系在裁剪块粒度上会回溯到根节点，但在模型层粒度上检查它们时，会暴露一个依赖三角形，其跨度由模型深度和窗口大小决定，其底边是一个每个裁剪块对应的单一紧凑输入张量。",
    "sec": "Abstract"
   }
- },
- "iv": 2
+ }
 }

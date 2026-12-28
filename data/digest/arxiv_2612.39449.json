@@ -141,9 +141,15 @@
   "cap_zh": "BatonKV 概览。(a) 离线 GQA 组校准：从 24 个 GUI（边界框中心坐标 CE）和 24 个 OCR 两轮回答-only 探针（无 OCR 单词框或推理时框）出发，BatonKV 通过后 softmax 线性插值对每个 GQA KV 组进行建模（一轮主评分；可选两轮重评分参考），并冻结一个静态二值掩码 M*∈{0,1}^{L×H_kv}。(b) 静态双桶 KV 引擎：在无损保留第一轮因果预填充并保持精确 A_1 的前提下，每层将视觉 KV 划分为最多两个均匀长度的桶——在选定组（M*=1）上保留 100% 全视野视觉 token（N_v），在其余组（M*=0）上保留 K_sink=4 个均匀空间锚点——所有组均保留 100% 文本 KV，且无需在线选择，与物理 INT8 存储完全正交。(c) 验证的核心结果：在 32B 和 8B 模型上，针对未见查询的多轮任务，与经同行评审的 KV 压缩基线相比，统一的四项任务平均性能。"
  },
  "insight": {
-  "text": "视觉KV在多轮交互中因位置细节丢失导致上下文建模失效，而非压缩策略的效率问题",
+  "text": "视觉KV的保留应基于组内注意力前softmax阶段的敏感性衰减规律，而非依赖未来查询的动态反馈",
   "type": "发现现象",
-  "basis": "观察到未见多轮查询下视觉位置细节被丢弃，且预实验显示预softmax阶段的组和敏感度衰减严重，影响后续推理一致性",
-  "reuse": "多轮对话中的视觉记忆保持、长程视觉推理、跨轮态感知任务"
- }
+  "basis": "作者通过分析GQA组和解聚合前softmax的敏感性衰减，发现其与最终注意力权重强相关，从而提出静态预选策略",
+  "reuse": "多轮对话中的视觉记忆压缩、跨场景视觉问答、长序列视觉推理任务",
+  "quote": {
+   "en": "Rather than discarding patches uniformly across heads or running costly online token scoring, BatonKV concentrates visual KV memory into a sparse, frozen subset of full-FOV GQA KV groups ( M*_l,h=1) and reduces redundant groups ( M*_l,h=0) to 4 uniform spatial anchors plus intact text KV.",
+   "zh": "与其在头之间均匀丢弃patch或运行昂贵的在线token评分，BatonKV将视觉KV记忆集中到一个稀疏、冻结的全视野GQA KV组子集（M*_l,h=1）中，并将冗余组（M*_l,h=0）缩减为4个均匀的空间锚点加上完整的文本KV。",
+   "sec": "Introduction"
+  }
+ },
+ "iv": 2
 }

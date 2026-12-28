@@ -3,71 +3,119 @@
  "t": "ConWise-FT: Fine-Tuning and Blending the Image Projector for Few-Shot Biomedical VLM Adaptation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "少样本医学视觉语言模型适应",
-  "core": "ConWise-FT仅微调BiomedCLIP的图像投影层，不添加新参数，将冻结的图像编码器和完整文本路径与更新的投影层结合，实现高效少样本适应",
-  "gain": "在11个数据集上平均准确率达到67.70%，优于BiomedCoOp的64.17%，证明在所有shot数量下性能更优",
+  "task": "few-shot biomedical ",
+  "core": "ConWise-FT 仅微调 BiomedCLIP 的图像投影层，不添加新参数，将图像特征投影到预训练的文本原型上，通过交叉熵损失和监督对比损失优化投影矩阵",
+  "gain": "在 1 到 16 射中平均准确率达到 67.70%，优于 BiomedCoOp 的 64.17%，且在所有数据集上均领先",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose ConWise-FT, a new few-shot adaptation method that fine-tunes only the image projection layer of BiomedCLIP and adds no new parameters."
  },
- "abs_zh": "近期用于生物医学视觉-语言模型（VLMs）少样本适应的方法通常在模型中添加提示、原型学习器或适配器。这些新增组件会增加训练难度，在某些方法中甚至会增加推理复杂度，往往并非必要。我们提出 ConWise-FT，一种新的少样本适应方法，仅对 BiomedCLIP 的图像投影层进行微调，并不引入新参数。它保持图像编码器和完整的文本处理流程冻结，仅通过交叉熵损失和监督对比项更新图像投影层。仅在少数验证样本上选择超参数是不可靠的，且一些少样本方法完全避免使用验证集。由于训练过程轻量（仅微调一个层——投影器——在缓存的特征上），ConWise-FT 一次性在批量运行中为固定超参数网格的所有配置训练投影器。然后，它将每个训练得到的投影器以在验证集上选择的混合权重回退至预训练权重，并将这些混合结果平均为一个最终投影器。一旦特征被缓存，整个过程在单个 GPU 上的中位时间低于两分钟。VLM 的推理路径保持不变，因此推理开销与零样本 BiomedCLIP 相同。在包含 BiomedCoOp、CLIP-SVD 和 ProLIP 的 11 数据集 BiomedCoOp 基准上，与保持 BiomedCLIP 推理路径的方法相比，ConWise-FT 在每个样本数量下均达到最高的平均准确率（在 1 到 16 个样本上平均准确率为 67.70%，而 BiomedCoOp 为 64.17%）。在未见目标数据集（领域泛化）上，ConWise-FT 也比其他比较方法具有更高的平均准确率，并在部分新类别准确率有所下降的情况下，其基础到新类的调和均值高于 BiomedCoOp。代码可在 https://github.com/alperbahcekapili/conwise-ft-midl2027 公开获取。",
- "contrib": [],
+ "abs_zh": "近年来，针对生物医学视觉-语言模型（VLMs）的少样本适应方法通过添加提示、原型学习器或适配器来实现。这些新增组件会复杂化训练过程，在某些方法中甚至会增加推理的难度，往往并非必要。我们提出 ConWise-FT，一种新的少样本适应方法，仅对 BiomedCLIP 的图像投影层进行微调，并不引入新的参数。它保持图像编码器和完整的文本处理流程冻结，并通过交叉熵损失和监督对比项更新图像投影层。仅在少数验证样本上选择超参数是不可靠的，且一些少样本方法完全避免使用验证集。由于训练过程轻量（仅微调一个层——投影器——在缓存的特征上），ConWise-FT 一次性在批量运行中为固定超参数网格下的所有配置训练投影器。然后，它将每个训练得到的投影器以在验证集上选择的混合权重回退至预训练权重，并将这些混合结果平均得到一个最终投影器。一旦特征被缓存，整个过程在单个 GPU 上的耗时中位数低于两分钟。VLM 的推理路径保持不变，因此推理开销与零样本 BiomedCLIP 相同。在包含 BiomedCoOp、CLIP-SVD 和 ProLIP 的 11 数据集 BiomedCoOp 基准测试中，当在相同数据集上比较时，ConWise-FT 在每个样本数量下均达到最高的平均准确率（1 到 16 个样本的平均准确率为 67.70%，高于 BiomedCoOp 的 64.17%）。在未见目标数据集（领域泛化）上，ConWise-FT 也比所比较方法具有更高的平均准确率，并在某些新类别准确率下降的情况下，其基础到新类的调和平均值高于 BiomedCoOp。代码可在 github.com/alperbahcekapili/conwise-ft-midl2027 公开获取。",
+ "contrib": [
+  {
+   "en": "We propose ConWise-FT, a few-shot VLM adaptation method that keeps CLIP-style inference and does not add new parameters.",
+   "zh": "我们提出 ConWise-FT，一种少样本视觉-语言模型适应方法，保持 CLIP 风格的推理，并不增加新参数。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "f_v hinR768 WinR512×768 z=Wh L_CE w_n lambda,L_SupCon f_t w_n W_T(g) g W_init",
+    "zh": "f_v hinR768 WinR512×768 z=Wh L_CE w_n lambda,L_SupCon f_t w_n W_T(g) g W_init"
+   },
+   {
+    "en": "Let f_v be the image encoder up to, but excluding, its final projection, so that be the pre-trained projection. For each of the C classes, BiomedCoOp’s per-class LLM prompts are encoded by the frozen text encoder and averaged into a prototype w_ninR512. The zero-shot prediction is. ConWise-FT keeps this classifier and replaces W_init by a learned W, initialised at W_init.",
+    "zh": "设 f_v 为图像编码器，直到但不包括其最终投影，因此其最终投影为预训练投影。对于每个 C 类，BiomedCoOp 的每类 LLM 提示通过冻结的文本编码器进行编码，并平均得到一个原型 w_ninR512。零样本预测为。ConWise-FT 保留该分类器，并将 W_init 替换为一个学习得到的 W，初始化为 W_init。"
+   },
+   {
+    "en": "For a batch B with projected embeddings z_i=Wh_i, the logits are. Cross-entropy places each embedding relative to the prototypes; the supervised contrastive loss on the normalised tildez_i also arranges embeddings of the same class together and different classes are pushed apart",
+    "zh": "对于一个批次 B，其投影嵌入表示为 z_i = Wh_i，logits 为。交叉熵使每个嵌入相对于原型进行相对定位；在归一化后的 tildez_i 上的监督对比损失也使同一类别的嵌入彼此聚集，而不同类别的嵌入被推远。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "The deployed model is BiomedCLIP with one weight matrix replaced, so a site that runs zero-shot BiomedCLIP keeps its inference code and cost; re-fitting it needs a few labelled cases per class and minutes on one GPU.",
+   "zh": "部署的模型是 BiomedCLIP，其中一个权重矩阵被替换，因此运行零样本 BiomedCLIP 的站点可以保持其推理代码和成本；重新训练该模型需要每类几个标注样本以及在一台 GPU 上几分钟的时间。"
+  },
+  {
+   "en": "Limitations. From eight shots on, ConWise-FT is about 1.5 points ahead of a cosine probe trained under the same protocol, and methods that add modules or per-image text-encoder passes, such as BiomedCCPL, remain more accurate.",
+   "zh": "局限性。从第八次采样开始，ConWise-FT 比在相同协议下训练的余弦探针高出约 1.5 个点，而添加模块或每张图像文本编码器传递的方法，如 BiomedCCPL，仍保持更高的准确性。"
+  }
+ ],
  "limits": [],
  "story": {
-  "task": "少样本医学视觉语言模型适应",
-  "what": "ConWise-FT仅微调BiomedCLIP的图像投影层，不添加新参数，将冻结的图像编码器和完整文本路径与更新的投影层结合，实现高效少样本适应",
-  "claim": "作者认为图像投影层的微调足以捕捉新类别的视觉语义，无需引入额外模块或复杂结构",
-  "prior": "前人通过添加提示词、原型学习器或适配器来实现少样本适应，如BiomedCoOp、CLIP-SVD和ProLIP",
-  "gap": "这些方法引入额外参数和复杂结构，导致训练与推理复杂化，且验证样本少或完全避免验证，影响稳定性与泛化能力",
+  "task": "few-shot biomedical ",
+  "what": "ConWise-FT 仅微调 BiomedCLIP 的图像投影层，不添加新参数，将图像特征投影到预训练的文本原型上，通过交叉熵损失和监督对比损失优化投影矩阵",
+  "claim": "作者认为真正制约few-shot适应性能的不是模型复杂度，而是投影层的静态表达能力，其可通过轻量级微调与动态融合获得",
+  "prior": "BiomedCoOp 使用 LLM 生成的提示集合正则化可学习的上下文向量；Evi-Steer 在两个编码器中插入不确定性门控适配器；BiomedCCPL 为每个测试图像构建图像条件提示，运行文本编码器",
+  "gap": "前人方法通过添加新模块或运行文本编码器多次来提升性能，导致模型复杂、推理开销大且训练不稳定；ConWise-FT 通过仅更新投影层解决了参数冗余和推理路径复杂的问题",
   "kind": "新方法",
-  "hook": "只调投影层，不加参数",
+  "hook": "仅调投影层，零开销推理",
   "how": [
    {
-    "h": "微调投影层",
-    "d": "在缓存的图像特征上，仅更新图像投影层，使用交叉熵损失和监督对比损失进行联合优化"
+    "h": "冻结编码器与文本路径",
+    "d": "保持图像编码器和完整文本推理路径不变，仅更新图像投影层，避免引入额外参数或推理分支"
    },
    {
-    "h": "批量训练投影配置",
-    "d": "在固定超参数网格下，批量训练所有配置的投影器，避免逐配置单独训练"
+    "h": "构建类原型",
+    "d": "利用 BiomedCoOp 的每类 LLM 提示编码后平均得到类原型 w_n，作为分类的参考向量"
    },
    {
-    "h": "验证选择混合权重",
-    "d": "在验证集上选择最优混合权重，将各配置投影器按权重线性融合，形成最终投影器"
+    "h": "联合优化投影层",
+    "d": "在批量训练中同时优化图像投影矩阵 W，使用交叉熵损失对齐类原型，使用监督对比损失增强同类别特征聚类、跨类别分离"
+   },
+   {
+    "h": "混合与平均投影",
+    "d": "在验证集上选择超参数混合权重，将不同超参数配置下训练的投影矩阵加权平均，得到最终的统一投影矩阵"
    }
   ],
   "proof": [
    {
     "h": "BiomedCoOp",
-    "d": "在11个数据集上平均准确率达到67.70%，优于BiomedCoOp的64.17%，证明在所有shot数量下性能更优"
+    "d": "在 1 到 16 射中平均准确率达到 67.70%，优于 BiomedCoOp 的 64.17%，且在所有数据集上均领先"
    },
    {
-    "h": "领域泛化",
-    "d": "在未见目标数据集上表现最优，说明其具备更强的领域适应能力"
+    "h": "unseen target datasets",
+    "d": "在领域泛化任务中，ConWise-FT 在未见目标数据集上表现最优，优于所有对比方法"
    },
    {
-    "h": "基类到新类调和均值",
-    "d": "在部分shot配置下，基类到新类调和均值高于BiomedCoOp，尽管新类准确率略有下降"
+    "h": "base-to-新颖harmonic mean",
+    "d": "在部分成本上，ConWise-FT 的基类到新类调和平均高于 BiomedCoOp，尽管新类准确率略有下降"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Expert annotation is the bottleneck of most medical image classification problems. As a result, it is both typical and reasonable for a clinical task to start in the few-shot regime, with only one to sixteen labeled images per class. Biomedical vision-language models such as BiomedCLIP make this regime workable: a class name alone already gives a usable zero-shot classifier (one that needs no labeled images), and a handful of labeled images can improve it.",
+   "Recent methods for this setting add new trainable parts to the model: CoOp learns context tokens (learnable prompt vectors) for the text encoder, BiomedCoOp regularizes them with LLM-generated prompt ensembles, Evi-Steer inserts uncertainty-gated adapters into both encoders, and BiomedCCPL builds image-conditioned prompts from multi-scale patch prototypes. These additions improve accuracy; however, they also make the model more complex. Some methods also deviate from the simplicity of CLIP-style inference: Evi-Steer runs adapters inside both encoders, and BiomedCCPL runs the text encoder for every class on each test image (since it conditions its prompts on each test image). It is also unclear how much of the gain needs the added parts."
+  ],
+  "exp": [
+   "First, the text prior matters most when labels are scarce: ConWise-FT outperforms the cosine probe by 10.2 points at one shot, and by about 1.5 points from eight shots onward.",
+   "It is 1.7, 3.1, 4.4, 4.4 and 4.1 points above BiomedCoOp at 1–16 shots and better on 9 or 10 of its 11 datasets; paired over datasets the difference is significant from four shots on.",
+   "Acc11: mean over 11 datasets and 1–16 shots; †10 datasets (without DermaMNIST, ours achieves 68.86 under same setting).",
+   "Against that starting point, it gains 27.4 points on base classes and loses 4.4 on novel ones, on 7 of the 10 datasets: the projector is shared by all classes, so adapting it to the base classes costs accuracy on the novel ones."
+  ],
+  "ins": [
+   {
+    "s": "ConWise-FT fine-tunes only one existing layer, averages the projectors trained on a fixed grid instead of picking one, and achieves state of the art accuracy on the 11-dataset BiomedCoOp benchmark, outperforming all existing VLM adaptation methods that keep the CLIP-style inference intact (Section 4.2).",
+    "sec": "Introduction"
+   }
+  ]
+ },
+ "aid": "2612.39196",
  "insight": {
   "text": "图像投影层的可学习性足以编码新类别的视觉语义，因此无需额外模块来实现少样本适应",
   "type": "去繁就简",
   "basis": "图像投影层微调在少样本场景下能有效捕捉新类别的语义，且不破坏原有推理路径，验证了其核心作用",
   "reuse": "可应用于医学图像分类、病理切片理解、低资源场景下的医学VLM快速适配"
- },
- "iv": 2
+ }
 }
