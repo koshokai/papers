@@ -434,12 +434,24 @@ TYPE_SYSTEM = """给一条论文洞察归类。看这条洞察主要在说什么
 - 去繁就简：主张某个常用的组件、步骤、数据或假设可以拿掉。例：做检测不需要手工设计的锚框。
 - 跨界借用：主张别的领域、任务或预训练模型已有的能力可以拿来用。例：图像生成模型学到的先验可以直接用来估计深度。
 - 换个视角：把问题重新表述成另一种问题，或换一种看待它的方式。例：把目标检测当作集合预测来做。
-只看洞察本身的意思，不要因为出现「不」「无需」就选去繁就简，也不要因为提到前人不足就选找准瓶颈。"""
+区分办法：
+- 句子在解释「某件事做不好，是因为某个原因」，选找准瓶颈，哪怕这个原因是作者通过实验观察到的。
+- 句子只陈述规律，没有用它解释前人的失败，才选发现现象。
+- 换个视角要求句子里有「把 A 当成 / 看作 B」或重新定义了问题；只是说「关键在于某方面」不算。
+- 去繁就简要求句子主张原来常用的东西可以省掉。"""
 TYPE_SCHEMA = {"type": "object", "properties": {"type": {"type": "string", "enum": INSIGHT_TYPES}}, "required": ["type"]}
 _INS_CLICHE = re.compile(r"真正.{0,15}(?:不是|并非|而非)|(?:不是|并非).{0,30}真正|本质(?:上)?是.{0,30}(?:而非|而不是)|(?:此前|之前|以往).{0,6}未被|未被(?:充分)?(?:注意|观察)")
 
 
+# 句子里明说了是在诊断原因：直接归「找准瓶颈」，不用问模型
+_DIAG = re.compile(r"瓶颈(?:在于|源于|是|来自)|根本原因|根源(?:在于|是)|(?:失败|不足|不准|误差|歧义|幻觉|困难|退化|下降|缺失|受限)[^，。]{0,12}(?:源于|在于|是因为|来自)")
+# 只报成绩或没有信息量的句子，不当「作者原话」
+_QUOTE_BAD = re.compile(r"\d\s*%|state-of-the-art|\bsota\b|outperform|results (?:confirm|demonstrate|show|validate)|performance gain", re.I)
+
+
 def insight_type(ins: str, basis: str, en: str = "") -> str:
+    if _DIAG.search(ins):
+        return "找准瓶颈"
     user = f"洞察：{ins}\n依据：{basis or '（无）'}" + (f"\n作者原句：{en}" if en else "")
     try:
         t = json.loads(_chat([{"role": "system", "content": TYPE_SYSTEM}, {"role": "user", "content": user}],
@@ -500,7 +512,7 @@ def insight_one(title: str, abstract: str, cands: list[dict], story: dict) -> di
     out = {"text": _s(best.get("insight"), 100), "type": "",
            "basis": _s(best.get("basis"), 100), "reuse": _s(best.get("reuse"), 80)}
     k = best.get("src") or 0
-    if isinstance(k, int) and 1 <= k <= len(cands):
+    if isinstance(k, int) and 1 <= k <= len(cands) and not _QUOTE_BAD.search(cands[k - 1]["s"]):
         en = cands[k - 1]["s"]
         try:
             zh = _one(en)
