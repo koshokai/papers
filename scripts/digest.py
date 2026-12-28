@@ -683,6 +683,7 @@ BCFG = config.BRIEF
 
 
 IV = 2  # 关键洞察版本（2：先如实写洞察，再单独归类）
+TV = 1  # 洞察归类版本：改了归类方法就加 1，只重判类型、不动洞察内容
 SV = 2  # 故事线版本（2 = 换 Qwen3-4B + 主张检查）：做了什么 → 主张 → 前人 → 问题 → 方法 → 实验证明
 GV = 1  # 速览规则版本：1 = 有「任务/核心/亮点」提炼、过滤公式表格碎片、残留英文重翻
 
@@ -1050,6 +1051,27 @@ def insight_ctx(d: dict, p: dict) -> list[dict]:
     return extract.insight_bits_text(texts)
 
 
+def run_types(todo: list[dict], t_end: float) -> int:
+    """只重判洞察的类型；没判出来的保留原来的类型，下次再试。"""
+    import mt
+
+    done = ok = 0
+    for k in range(0, len(todo), 40):
+        if time.time() > t_end:
+            break
+        chunk = todo[k:k + 40]
+        t0 = time.time()
+        for d, t in zip(chunk, mt.insight_types([d["insight"]["text"] for d in chunk])):
+            done += 1
+            if not t:
+                continue
+            d["insight"]["type"], d["tv"] = t, TV
+            save_json(os.path.join(DIGEST_DIR, d["_file"]), {a: b for a, b in d.items() if a != "_file"}, indent=1)
+            ok += 1
+        log(f"   归类 {done}/{len(todo)}（成功 {ok}，{time.time() - t0:.0f}s）")
+    return ok
+
+
 def run_insight(papers: dict, todo: list[dict], dry_run: int, t_end: float) -> int:
     """慢慢补「关键洞察」：每次用剩下的时间做一批，新论文优先。"""
     import mt
@@ -1073,6 +1095,8 @@ def run_insight(papers: dict, todo: list[dict], dry_run: int, t_end: float) -> i
             if (ins or {}).get("text") or not old.get("text"):   # 重写失败就保留旧的，不让已有的洞察消失
                 d["insight"] = ins or {"text": ""}
             d["iv"] = IV
+            if (ins or {}).get("type"):
+                d["tv"] = TV
             fn = d.pop("_file")
             if dry_run:
                 log(f"-- {d['t'][:90]}\n   [洞察] 候选原句 {len(c)}：" + " ｜ ".join(x["s"][:90] for x in c[:3]))
@@ -1154,6 +1178,9 @@ def free_run(doc: dict, digests: dict, args):
         run_story(papers, nost, args.dry_run, t_end)
     if ups and time.time() < t_end:
         run_brief(doc, ups[: args.limit or BCFG["per_run"]], args.dry_run, t_end, searches)
+    noty = [d for d in digests.values() if d.get("iv") == IV and d.get("tv") != TV and (d.get("insight") or {}).get("text") and mine(d["id"])]
+    if noty and not args.dry_run and time.time() < t_end:
+        run_types(noty, t_end)
     if noins and time.time() < t_end:
         run_insight(papers, noins, args.dry_run, t_end)
     if args.dry_run or shard is not None:

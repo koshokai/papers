@@ -109,7 +109,7 @@ def _chat(messages, schema=None, max_tokens=3000, timeout=600, grammar=None):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         res = json.loads(r.read())
     tm = res.get("timings") or {}
-    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "claim" if messages[0]["content"] is CLAIM_SYSTEM else "insight" if schema is INSIGHT_SCHEMA else "type" if messages[0]["content"] is TYPE_SYSTEM else "titles" if schema else "one" if len(messages) == 2 else "retry"
+    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "claim" if messages[0]["content"] is CLAIM_SYSTEM else "insight" if schema is INSIGHT_SCHEMA else "type" if grammar else "titles" if schema else "one" if len(messages) == 2 else "retry"
     with _LOCK:
         st = STATS.setdefault(kind, [0, 0, 0, 0.0])
         st[0] += 1
@@ -432,44 +432,90 @@ INSIGHT_SCHEMA = {
                    "src": {"type": "integer"}, "reuse": {"type": "string"}},
     "required": ["insight", "basis", "src", "reuse"],
 }
-# 类型单独判断：和洞察一起写时，小模型要么一律选「找准瓶颈」，要么为了凑类型把洞察写歪
-TYPE_SYSTEM = """给一条论文洞察归类。看这条洞察主要在说什么，从五类里选最贴切的一类：
-- 发现现象：陈述一个观察到的规律或反常现象（什么情况下会发生什么）。例：推理链越长，模型对图像的关注越弱。
-- 找准瓶颈：解释前人方法为什么做不好，指出具体原因。例：深度尺度不准是因为缺少相机内参。
-- 去繁就简：主张某个常用的组件、步骤、数据或假设可以拿掉。例：做检测不需要手工设计的锚框。
-- 跨界借用：主张别的领域、任务或预训练模型已有的能力可以拿来用。例：图像生成模型学到的先验可以直接用来估计深度。
-- 换个视角：把问题重新表述成另一种问题，或换一种看待它的方式。例：把目标检测当作集合预测来做。
-区分办法：
-- 句子在解释「某件事做不好，是因为某个原因」，选找准瓶颈，哪怕这个原因是作者通过实验观察到的。
-- 句子只陈述规律，没有用它解释前人的失败，才选发现现象。
-- 换个视角要求句子里有「把 A 当成 / 看作 B」或重新定义了问题；只是说「关键在于某方面」不算。
-- 去繁就简要求句子主张原来常用的东西可以省掉。
-只输出类型名，不要解释。"""
+# 类型单独判断：和洞察一起写时，小模型要么一律选「找准瓶颈」，要么为了凑类型把洞察写歪。
+# 做法是在 tests/type_gold.json 上比出来的（scripts/type_eval.py）：逐条问「是 / 否」最准，再用词面规则和带例子的五选一补漏。
+_F, _B, _Q, _K, _V = INSIGHT_TYPES[0], INSIGHT_TYPES[1], INSIGHT_TYPES[2], INSIGHT_TYPES[3], INSIGHT_TYPES[4]
+TYPE_SYSTEM = """给一条论文洞察归类，五选一：
+- 去繁就简：主张某个常用的模块、步骤、数据、标注或假设可以不要，现有的东西就够了。
+- 跨界借用：主张把别的领域、别的任务、别的模型里已有的知识或能力搬过来用。
+- 找准瓶颈：指出某件事做不好、失败或受限的具体原因。
+- 换个视角：把问题、数据或任务重新定义成另一种东西，或者换一个标准来衡量它。
+- 发现现象：陈述一条规律、性质或相关关系（什么随什么变化，什么里面含有什么）。
+出现「而非」「关键」「本质」不代表是换个视角；只是在陈述事实或规律的，归发现现象。
+只输出类型名。"""
+_TYPE_SHOTS = [
+    ("深层的大部分视觉token对回答几乎没有贡献，去掉它们也不影响结果", _F),
+    ("模型越大，对图像中细小文字的识别反而越不稳定", _F),
+    ("注意力图中的高响应区域与物体边界高度重合，说明模型内部已编码了分割信息", _F),
+    ("时间顺序的一致性比单帧清晰度更能决定长视频的观感质量", _F),
+    ("多视角重建失败的主要原因是相机位姿误差逐帧累积，而非特征匹配不准", _B),
+    ("模型答错空间问题，是因为训练数据里几乎没有距离标注", _B),
+    ("现有方法把几何与外观混在一起学习，导致换光照后性能大幅下降", _B),
+    ("检测任务不需要手工设计的锚框和后处理，直接预测集合就够了", _Q),
+    ("预训练特征本身已足够表达深度，无需额外的解码网络", _Q),
+    ("不用相机标定也能完成重建，标定信息可由网络自行推断", _Q),
+    ("图像生成模型学到的场景先验可以直接拿来估计深度", _K),
+    ("语言模型的思维链做法同样适用于机器人动作规划", _K),
+    ("把目标检测当作序列生成来做，就能直接用语言模型的框架", _V),
+    ("视频可以看作一个随时间变形的三维场景，而不是一串独立的图片", _V),
+    ("评价世界模型应看它能否支持决策，而不是看画面是否逼真", _V),
+]
+_TYPE_YN = [  # 逐条问「是 / 否」，第一个「是」就定下来
+    (_Q, "这句话是不是主张：某个通常要用的模块、步骤、数据、标注或外部工具可以不要？"),
+    (_K, "这句话是不是主张：把别的领域、别的任务或别的模型里已有的知识、能力拿过来用？"),
+    (_B, "这句话是不是在解释：某件事为什么做不好、失败或受限制，并给出了原因？"),
+    (_V, "这句话是不是把问题、数据或任务重新定义成另一种东西，或主张换一个标准来衡量它？"),
+]
 TYPE_GRAMMAR = "root ::= " + " | ".join(f'"{t}"' for t in INSIGHT_TYPES)   # 只能输出五个类型名之一
 _INS_CLICHE = re.compile(r"真正.{0,15}(?:不是|并非|而非)|(?:不是|并非).{0,30}真正|本质(?:上)?是.{0,30}(?:而非|而不是)|(?:此前|之前|以往).{0,6}未被|未被(?:充分)?(?:注意|观察)")
 
 
 # 句子里明说了是在诊断原因：直接归「找准瓶颈」，不用问模型
-_DIAG = re.compile(r"瓶颈(?:在于|源于|是|来自|并非|不是|不在)|根本原因|根源(?:在于|是)|(?:失败|不足|不准|误差|歧义|幻觉|困难|退化|下降|缺失|受限)[^，。]{0,12}(?:源于|在于|是因为|来自)")
+_DIAG = re.compile(r"瓶颈(?:在于|源于|是|来自|并非|不是|不在)|(?:根本|核心|主要|真正|关键)原因|根源(?:在于|是)|(?:真正|根本)(?:限制|制约)|短板(?:是|在于)|"
+                   r"之所以.{0,20}因为|难以.{0,25}是因为|(?:失败|不足|不准|误差|歧义|幻觉|困难|退化|下降|缺失|受限)[^，。]{0,12}(?:源于|在于|是因为|来自)")
+# 「换个视角」要有重新定义或换标准的说法；只是「A 取决于 X 而非 Y」的，是在陈述规律
+_REFRAME = re.compile(r"看作|看成|视为|视作|当作|当成|理解为|转化为|转换为|重构为|重新|统一为|归结为|本质(?:上)?(?:是|就是)|评价|评估|衡量|量化|指标|标准|"
+                      r"应(?:该|当|被|以|主动|基于)?|真正的")
 # 只报成绩或没有信息量的句子，不当「作者原话」
 _QUOTE_BAD = re.compile(r"\d\s*%|state-of-the-art|\bsota\b|outperform|results (?:confirm|demonstrate|show|validate)|performance gain", re.I)
 
 
-def insight_type(ins: str, basis: str, en: str = "") -> str:
+def insight_type(ins: str) -> str:
+    """洞察 → 五类之一；请求失败返回空字符串。"""
     if _DIAG.search(ins):
-        return "找准瓶颈"
-    user = f"洞察：{ins}\n依据：{basis or '（无）'}" + (f"\n作者原句：{en}" if en else "")
-    for g in (TYPE_GRAMMAR, None):   # 先硬性限定输出；万一服务端不认，再让它自由回答
-        try:
-            r = _chat([{"role": "system", "content": TYPE_SYSTEM}, {"role": "user", "content": user}], grammar=g, max_tokens=20)
-        except Exception as e:  # noqa: BLE001
-            print("   归类失败：", str(e)[:80], flush=True)
-            continue
-        t = next((x for x in INSIGHT_TYPES if x in r), "")
-        if t:
-            return t
-        print("   归类没有结果：", repr(r)[:120], flush=True)
-    return ""
+        return _B
+    try:
+        for k, q in _TYPE_YN:
+            if k == _V and not _REFRAME.search(ins):
+                continue
+            sysm = "判断下面这句论文洞察。问题：" + q + "\n要很明确才答「是」，否则答「否」。只输出一个字。"
+            if _chat([{"role": "system", "content": sysm}, {"role": "user", "content": ins}],
+                     grammar='root ::= "是" | "否"', max_tokens=5).strip() == "是":
+                if k == _V and _chat(_reframe_msgs(ins), grammar='root ::= "是" | "否"', max_tokens=5).strip() != "是":
+                    break
+                return k
+        ms = [{"role": "system", "content": TYPE_SYSTEM}]
+        for t, k in _TYPE_SHOTS:
+            ms += [{"role": "user", "content": f"洞察：{t}"}, {"role": "assistant", "content": k}]
+        r = _chat(ms + [{"role": "user", "content": f"洞察：{ins}"}], grammar=TYPE_GRAMMAR, max_tokens=20)
+        return _K if _K in r else _F
+    except Exception as e:  # noqa: BLE001
+        print("   归类失败：", str(e)[:80], flush=True)
+        return ""
+
+
+def _reframe_msgs(ins: str) -> list[dict]:
+    ms = [{"role": "system", "content": "判断一句论文洞察。问题：这句话是不是在说：应该把 A 看作 B、把 A 转化成 B，或者应该换一个标准来评价它？\n"
+                                        "要很明确才答「是」，否则答「否」。只输出一个字。"}]
+    for t, y in (("把目标检测当作序列生成来做，就能直接用语言模型的框架", "是"), ("评价世界模型应看它能否支持决策，而不是画面是否逼真", "是"),
+                 ("空间理解取决于几何线索，而非语言能力", "否"), ("多视角之间的一致性是提升重建质量的关键", "否")):
+        ms += [{"role": "user", "content": t}, {"role": "assistant", "content": y}]
+    return ms + [{"role": "user", "content": ins}]
+
+
+def insight_types(texts: list[str]) -> list[str]:
+    with cf.ThreadPoolExecutor(CFG.get("parallel", 2)) as ex:
+        return list(ex.map(insight_type, texts))
 
 
 _INS_BAD = re.compile(r"提升了?\s*\d|\d+(?:\.\d+)?\s*%|优于|超过了?(?:现有|SOTA|基线)|达到(?:了)?(?:最优|SOTA)|提出了?|本文|该方法|我们")
@@ -530,7 +576,7 @@ def insight_one(title: str, abstract: str, cands: list[dict], story: dict) -> di
         except Exception:  # noqa: BLE001
             zh = ""
         out["quote"] = {"en": en, "zh": zh, "sec": cands[k - 1].get("sec", "")}
-    out["type"] = insight_type(out["text"], out["basis"], (out.get("quote") or {}).get("en", ""))
+    out["type"] = insight_type(out["text"])
     return out
 
 
