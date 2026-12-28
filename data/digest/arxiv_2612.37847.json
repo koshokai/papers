@@ -3,75 +3,144 @@
  "t": "PAVE: Prompt-Aligned Video Exploration via Training-Free Inpainting-to-Video World Model",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-25",
+ "at": "2026-12-28",
  "gist": {
-  "task": "文本引导的视频世界生成",
-  "core": "PAVE 通过虚拟3D锚点连接文本引导的图像修复与冻结的视频世界模型，在每个相机运动段中合成符合提示的内容，并将其投影到轨迹上指导视频生成",
-  "gain": "在photorealistic split上，Object Control从53.50提升至88.12",
+  "task": "多段文本引导的世界生成",
+  "core": "PAVE通过虚拟3D锚点连接文本引导的图像修复与冻结的视频世界模型，在每个相机运动段中合成符合提示的内容，并将新区域升维为虚拟锚点以指导视频生成",
+  "gain": "在该数据集上，PAVE将Object Control从53.50提升至88.12，说明新内容在空间中被更准确地引入和保留",
   "kind": "新方法"
  },
  "about": {
   "en": "Generating explorable photorealistic worlds that faithfully follow text instructions while remaining consistent over long camera trajectories is essential for interactive world generation."
  },
- "abs_zh": "生成能够忠实遵循文本指令且在长相机轨迹中保持一致的可探索的逼真世界，对于交互式世界生成至关重要。显式3D方法结合图像修复技术提供了强大的几何基础、相机控制能力以及对新合成内容的控制，但随着世界扩展，常常积累渲染伪影和外观不一致性。视频扩散模型能够生成真实且时间上连贯的过渡，但对新揭示区域的内容和空间布局控制有限。我们提出了多段式文本引导的世界生成方法，并引入PAVE，这是一种无需训练的框架，通过虚拟3D锚点连接文本引导的图像修复与冻结的视频世界模型。对于每个相机运动段，图像修复模型在覆盖引导的目标视图中合成由提示指定的内容。我们将完成的视图与当前重建对齐，将新生成的区域提升至一个姿态已知的RGB-D虚拟锚点，并沿轨迹重新投影该锚点以指导视频生成。在长视距探索中，生成的观测结果被逐步注册到一个持久的全局3D地图中，补充了视频模型固有的短程记忆，为后续生成和重访提供可复用的世界表示。在WorldScore-Static的逼真分割上，PAVE将物体控制从53.50提升至88.12，与相同的视频主干模型相比。在81个包含静态物体的多段rollout中，PAVE在插入和保留方面有所提升，但以较低的摄影一致性为代价。在持续探索过程中，PAVE对单个物体的跟踪表现优于FantasyWorld，在返回访问时则表现差异较小。",
- "contrib": [],
+ "abs_zh": "生成能够忠实遵循文本指令且在长相机轨迹中保持一致的可探索的逼真世界，对于交互式世界生成至关重要。显式3D方法结合图像修复技术提供了强大的几何基础、相机控制能力以及对新合成内容的控制，但随着世界扩展，往往累积渲染伪影和外观不一致性。视频扩散模型能够生成真实且在时间上连贯的过渡，但对新揭示区域的内容和空间布局控制有限。我们提出了多段式文本引导的世界生成方法，并引入PAVE，一种无需训练的框架，通过虚拟3D锚点连接文本引导的图像修复与冻结的视频世界模型。对于每个相机运动段，图像修复模型在覆盖引导的目标视图中合成符合提示指定的内容。我们将完成的视图与当前重建对齐，将新生成的区域提升至一个姿态已知的RGB-D虚拟锚点，并沿轨迹重新投影该锚点以指导视频生成。对于长视距探索，生成的观测结果被逐步注册到一个持久的全局3D地图中，补充了视频模型固有的短程记忆，为后续生成和重访提供可复用的世界表示。在WorldScore-Static的逼真分割上，PAVE将物体控制从53.50提升至88.12，与相同的视频主干模型相比。在81个包含静态物体的多段rollout中，PAVE在插入和保留方面有所提升，但以较低的摄影一致性为代价。在持续探索过程中，PAVE对单个物体的跟踪表现优于FantasyWorld，在返回访问时则表现差异较小。1芝加哥大学，美国伊利诺伊州芝加哥市 2香港中文大学（深圳），中国深圳 3深圳环区研究院，中国深圳 jiangli@cuhk.edu.cn 项目页面属性 /边框 [0 0 0] 用户 /子类型 /链接 /A << /类型 /URI /URI (https://chengy-uchi.github.io/papers/pave/) >> https://chengy-uchi.github.io/papers/pave/",
+ "contrib": [
+  {
+   "en": "We propose a virtual-anchor interface that spatially bridges prompt-conditioned image completion and 3D-aware video generation.",
+   "zh": "我们提出一种虚拟锚点接口，能够在空间上连接基于提示的图像补全与具有3D感知的视频生成。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "PAVE is a training-free framework for long-horizon, content-guided world exploration. Given a reference image I_0 and a sequence of camera-motion segments P_k_k=1K, each paired with a segment-level text prompt S_k, it generates a continuous exploration video in which each prompt controls the content introduced along its corresponding motion segment. Meanwhile, a streaming reconstruction module incrementally integrates generated observations into a global 3D memory shared across all segments. Our framework combines a depth estimator, an image-editing model, and a distilled video diffusion model, all of which remain frozen throughout the generation process.",
+    "zh": "PAVE 是一个无需训练的框架，用于长时域、内容引导的世界探索。给定一个参考图像 I_0 和一系列配对相机运动段 P_k（k=1 到 K），每个运动段配有一个段级文本提示 S_k，它生成一个连续的探索视频，其中每个提示控制其对应运动段中引入的内容。同时，一个流式重建模块会逐步将生成的观测结果整合到一个跨所有段共享的全局 3D 记忆中。我们的框架结合了深度估计器、图像编辑模型和一个蒸馏的视频扩散模型，所有组件在整个生成过程中均保持冻结状态。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Coverage-Guided Content Authoring",
+    "zh": "基于覆盖引导的内容创作"
+   },
+   {
+    "en": "Virtual-Anchor Registration and Streaming Global Memory",
+    "zh": "虚拟锚点注册与流式全局记忆"
+   },
+   {
+    "en": "Memory-Conditioned Multi-Segment Generation",
+    "zh": "基于记忆的多段生成"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "PAVE turns a prompt-guided image completion into a temporary 3D anchor that guides a frozen video model. After each segment, the anchor is discarded and the generated frames update the global map. Later views therefore reflect what appeared in the video. Across 81 multi-segment rollouts, PAVE doubles Injection Success relative to Lyra 2.0 DMD ( 43.21% to 86.42%) and raises Retention from 45.68% to 76.54%.",
+   "zh": "PAVE将一个基于提示的图像补全转化为一个临时的3D锚点，用于引导冻结的视频模型。在每个片段之后，锚点被丢弃，生成的帧会更新全局地图。因此，后续的视图反映了视频中出现的内容。在81个多片段rollout中，PAVE将注入成功率相对于Lyra 2.0 DMD从43.21%提升至86.42%，并将保留率从45.68%提升至76.54%。"
+  },
+  {
+   "en": "We evaluate static objects and leave motion and interaction for future work.",
+   "zh": "我们评估了静态物体，运动和交互部分留待未来工作。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "PAVE turns a prompt-guided image completion into a temporary 3D anchor that guides a frozen video model. After each segment, the anchor is discarded and the generated frames update the global map. Later views therefore reflect what appeared in the video. Across 81 multi-segment rollouts, PAVE doubles Injection Success relative to Lyra 2.0 DMD ( 43.21% to 86.42%) and raises Retention from 45.68% to 76.54%.",
+   "zh": "PAVE 将一个基于提示的图像补全转化为一个临时的 3D 锚点，用于引导冻结的视频模型。在每个片段之后，锚点被丢弃，生成的帧会更新全局地图。后续的视图因此反映了视频中出现的内容。在 81 个多片段 rollout 中，PAVE 相较于 Lyra 2.0 DMD 的注入成功率从 43.21% 提升至 86.42%，保留率从 45.68% 提升至 76.54%。"
+  },
+  {
+   "en": "We evaluate static objects and leave motion and interaction for future work.",
+   "zh": "我们评估了静态物体，运动和交互留待未来工作。"
+  }
+ ],
  "story": {
-  "task": "文本引导的视频世界生成",
-  "what": "PAVE 通过虚拟3D锚点连接文本引导的图像修复与冻结的视频世界模型，在每个相机运动段中合成符合提示的内容，并将其投影到轨迹上指导视频生成",
-  "claim": "作者认为内容一致性与空间布局控制的关键瓶颈在于缺乏对新区域生成的显式几何约束和长期一致性维护机制",
-  "prior": "前人使用显式3D方法结合图像修复提供几何基础和相机控制，但易积累渲染伪影；视频扩散模型虽具时间一致性，却难以控制新区域的内容与空间结构",
-  "gap": "显式3D方法在长期扩展中出现渲染不一致，视频模型缺乏对新区域内容和空间布局的可控性，导致世界生成既不真实也不可探索",
+  "task": "多段文本引导的世界生成",
+  "what": "PAVE通过虚拟3D锚点连接文本引导的图像修复与冻结的视频世界模型，在每个相机运动段中合成符合提示的内容，并将新区域升维为虚拟锚点以指导视频生成",
+  "claim": "作者认为内容在空间上的逐步引入必须依赖于明确的几何锚点，而非简单地切换提示或依赖视频模型的内部记忆",
+  "prior": "前人使用Lyra、FantasyWorld等方法结合显式几何预测或空间记忆来实现长时程探索，但无法在不同运动段间精确、一致地插入新内容",
+  "gap": "前人方法在多段探索中容易出现内容缺失或错位，因为缺乏对新内容在空间中位置的显式建模和持久化，导致新区域无法被正确识别和复现",
   "kind": "新方法",
-  "hook": "修复+锚点=可控长程探索",
+  "hook": "用虚拟锚点连接修复与视频生成",
   "how": [
    {
-    "h": "图像修复合成",
-    "d": "在覆盖引导的目标视角下，使用图像修复模型根据文本提示合成新区域内容"
+    "h": "生成目标视图",
+    "d": "根据当前相机运动段的文本提示，使用图像修复模型在覆盖引导下合成目标视角的图像内容"
    },
    {
     "h": "构建虚拟锚点",
-    "d": "将合成后的区域提升为一个姿态化的RGB-D虚拟锚点，用于建立新区域与世界模型的几何关联"
+    "d": "将新生成的区域以RGB-D形式升维为一个虚拟3D锚点，并将其投影到当前相机姿态下，作为后续视频生成的引导"
    },
    {
-    "h": "轨迹投影引导",
-    "d": "将虚拟锚点沿相机轨迹重新投影，作为视频生成的引导，确保内容与运动路径一致"
-   },
-   {
-    "h": "全局地图注册",
-    "d": "将生成的观测结果逐步注册到持久的全局3D地图中，为后续探索提供可复用的世界表示"
+    "h": "全局地图更新",
+    "d": "所有生成的观测结果被增量注册到一个共享的全局3D地图中，用于后续探索时的场景一致性与内容复现"
    }
   ],
   "proof": [
    {
-    "h": "WorldScore-Static",
-    "d": "在photorealistic split上，Object Control从53.50提升至88.12，表明新区域内容与提示对齐更准确"
+    "h": "WorldScore-Static-photorea",
+    "d": "在该数据集上，PAVE将Object Control从53.50提升至88.12，说明新内容在空间中被更准确地引入和保留"
    },
    {
-    "h": "81段多段探索",
-    "d": "在静态物体场景中，PAVE提升了新区域插入与保留率，尽管牺牲了部分摄影一致性"
+    "h": "Lyra2.0 DMD",
+    "d": "加入PAVE后，Object Control提升34.62，ID-Ret从19.8%升至60.5%，表明新内容的插入与回忆能力显著增强"
    },
    {
-    "h": "对象追踪",
-    "d": "在持续探索中，PAVE对单个物体的跟踪优势显著优于FantasyWorld，说明其长期一致性更强"
+    "h": "多段探索实验",
+    "d": "在81次多段探索中，PAVE将Injection Success从43.21%提升至86.42%，Retention从45.68%提升至76.54%"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "新区域的生成缺乏显式几何约束，才是导致内容与空间不一致的真正瓶颈，而非模型能力不足",
-  "type": "找准瓶颈",
-  "basis": "显式3D方法在长期扩展中积累渲染不一致，视频模型无法控制新区域布局，说明几何约束缺失是核心问题",
-  "reuse": "可应用于长时序场景下的3D世界生成、交互式虚拟环境构建、持续探索的机器人导航任务"
+ "ctx": {
+  "intro": [
+   "Turning a single image into an explorable world requires plausible novel views, control over camera navigation, and control over what appears in newly revealed regions. For example, a user may want to first extend the current living room, then reveal a bookshelf beside a window, and finally enter an adjacent dining area. Such an exploration is naturally described by a sequence of camera motions, each paired with a text prompt specifying the content to appear in the corresponding portion of the trajectory. We refer to this setting as multi-segment text-guided world generation. As illustrated in Fig. 1, this setting jointly requires the ability to follow prescribed camera motion, precisely introduce different prompt-specified content across successive segments, and preserve the authored world when the camera later revisits it.",
+   "Recent camera-controlled video models have substantially advanced trajectory following and geometric consistency. Geometry-conditioned approaches use point clouds or 3D caches to preserve previously observed structures, while Lyra and FantasyWorld further couple video synthesis with explicit geometry prediction. Long-horizon systems retrieve non-local scene context through explicit or latent spatial memory to reduce forgetting and drift, while recent interactive models support promptable events, switchable text instructions, or trajectory control over selected objects (DreamX Team et al. 2026; AlayaWorld Team et al. 2026; Gu et al. 2026). However, these capabilities do not explicitly address stage-wise, spatially grounded insertion of previously absent content along a prescribed exploration. Directly switching prompts between video segments can therefore still produce missing or misplaced objects, or content that changes during camera motion."
+  ],
+  "exp": [
+   "PAVE achieves the highest Object Control score ( 88.12) and ranks second in Camera Control and Content Alignment (Table 1).",
+   "On the same inputs, adding PAVE to Lyra 2.0 DMD improves Object Control by 34.62 points and Content Alignment by 11.67.",
+   "Relative to the unmodified Lyra 2.0 DMD backbone, PAVE improves ID-Ret from 19.8% to 60.5% and ID-Rev from 11.1% to 38.3%.",
+   "In Table 3, removing inpainting reduces Injection Success from 86.42 to 33.33.",
+   "Disabling global point-cloud updates while keeping Lyra’s native retrieval reduces Retention from 76.54 to 55.56 and Revisit from 53.33 to 40.74."
+  ],
+  "ins": [
+   {
+    "s": "Before generating each camera-motion segment, we identify the trajectory view with the largest uncovered region among poses that retain sufficient overlap with the current 3D representation.",
+    "sec": "Introduction"
+   }
+  ]
  },
- "iv": 1
+ "aid": "2612.37847",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of PAVE. We select a target view and complete its uncovered region using the segment prompt. Depth alignment on known surfaces places the new content in a temporary 3D anchor. Reprojections of the anchor and global memory guide the video generator. Streaming reconstruction of the generated frames updates the global point cloud in the bottom panel.",
+  "imgs": [
+   "https://arxiv.org/html/2612.37847v1/Figures/Overview_final_v2.jpg"
+  ],
+  "cap_zh": "PAVE 的概述。我们选择一个目标视角，并使用分割提示完成其未覆盖区域。在已知表面上的深度对齐将新内容置于一个临时的 3D 锚点上。锚点的重投影以及全局记忆引导视频生成器。生成帧的流式重建更新底部面板中的全局点云。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Step-wise text-guided world generation. Starting from a single image, the camera follows a sequence of motion segments. Each prompt describes new content for the corresponding segment. A virtual 3D anchor places this content along the camera path. The task requires following the prescribed motion (Navigate), introducing the specified object (Precisely Author), and preserving it when the camera returns (Remember).",
+  "imgs": [
+   "https://arxiv.org/html/2612.37847v1/Figures/Intro_figure_v3.jpg"
+  ],
+  "cap_zh": "分步文本引导的世界生成。从单张图像开始，相机沿一系列运动段进行移动。每个提示描述对应运动段的新内容。一个虚拟的3D锚点将该内容沿相机路径定位。该任务要求遵循规定的运动（导航）、引入指定的物体（精确创作）以及当相机返回时保持该物体（记忆）。"
+ }
 }

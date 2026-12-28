@@ -3,75 +3,179 @@
  "t": "Inner PieceS: Temporally Consistent Depth for Dynamic Regions via Piecewise-Rigid Motion Averaging",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-27",
+ "at": "2026-12-28",
  "gist": {
-  "task": "时序一致深度估计",
-  "core": "Inner PieceS 将动态区域分解为小块，每个块近似刚性运动，结合2D轨迹估计多帧间的刚性运动，通过运动平均使其一致，并利用邻帧预测的深度进行鲁棒聚合",
-  "gain": "在MPI Sintel上，动态区域的一致性误差降低21--35%，说明运动建模显著改善了深度的时序稳定性",
+  "task": "动态区域的时间一致性深度估计",
+  "core": "Inner PieceS 将移动内容分解为小块局部刚体，通过两帧间的2D轨迹匹配估计刚体运动，再进行运动平均，利用这些运动信息融合邻帧预测的深度",
+  "gain": "在MPI Sintel上，动态区域的时序一致性误差降低21%至35%，且AbsRel指标在所有设置下均提升",
   "kind": "新方法"
  },
  "about": {
   "en": "We present Inner PieceS (IPS), a training-free, model-agnostic method that decomposes moving content into small pieces that move approximately rigidly."
  },
- "abs_zh": "应用如4D重建和机器人领域需要时间上一致的深度，尤其是在移动物体上。然而，学习此类深度需要真实世界的4D真值，这很难收集。因此，现有方法在移动内容上仍存在不一致性：前馈模型产生波动的深度，而基于优化的方法主要稳定静态背景，动态区域则大多未受约束。我们提出Inner PieceS (IPS)，一种无需训练、模型无关的方法，将移动内容分解为若干小块，这些小块近似刚性移动。对于每个小块，IPS结合预测深度与2D轨迹，估计多帧对之间的刚性运动，通过运动平均使这些运动保持一致，并利用这些运动来稳健地聚合相邻帧对每个点的预测深度。为了衡量时间一致性，我们比较预测与真值3D位移沿点轨迹，按深度归一化，使得误差无量纲，从而捕捉到每帧深度指标所忽略的误差。在VGGT-Ω、MegaSaM和Depth Anything 3上应用IPS，其在MPI Sintel和Dynamic Replica上动态区域的一致性误差降低了21--35%，在所有设置中均提升了AbsRel，且在真实世界视频上表现出明显的定性改进。",
- "contrib": [],
+ "abs_zh": "4D重建和机器人等应用需要时间上一致的深度，尤其是在移动物体上。然而，学习此类深度需要真实世界的4D真值，这很难收集。因此，现有方法在移动内容上仍存在不一致性：前馈模型产生波动的深度，而基于优化的方法主要稳定静态背景，动态区域则大多未受约束。我们提出Inner PieceS (IPS)，一种无需训练、模型无关的方法，将移动内容分解为若干小块，这些小块近似刚性移动。对于每个小块，IPS结合预测深度与2D轨迹，估计多帧对之间的刚性运动，通过运动平均使这些运动保持一致，并利用这些运动来稳健地聚合相邻帧对每个点的预测深度。为了衡量时间一致性，我们比较预测与真值3D位移沿点轨迹，按深度归一化，使得误差无量纲，从而捕捉到每帧深度指标所忽略的误差。在VGGT-Omega、MegaSaM和Depth Anything 3上应用IPS，其在MPI Sintel和Dynamic Replica上动态区域的一致性误差降低21–35%，在所有设置下均提升了AbsRel，且在真实世界视频中表现出明显的定性改进。详见我们的项目页面。",
+ "contrib": [
+  {
+   "en": "We present Inner PieceS (IPS), a training-free, model-agnostic method that restores the missing constraint by approximating moving content with small, locally rigid pieces.",
+   "zh": "我们提出 Inner PieceS (IPS)，一种无需训练、模型无关的方法，通过用小的局部刚性块近似移动内容来恢复缺失的约束。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "时序一致深度估计",
-  "what": "Inner PieceS 将动态区域分解为小块，每个块近似刚性运动，结合2D轨迹估计多帧间的刚性运动，通过运动平均使其一致，并利用邻帧预测的深度进行鲁棒聚合",
-  "claim": "作者认为动态区域的时序一致性瓶颈在于运动建模的局部性与刚性假设的缺失，而非深度预测本身",
-  "prior": "现有方法中，feed-forward模型产生深度波动，优化方法主要稳定静态背景，动态区域缺乏有效约束",
-  "gap": "前人方法在动态区域中无法建立可靠的运动模型，导致深度在时间上不一致，而刚性运动建模可提供可传播的时序约束",
-  "kind": "新方法",
-  "hook": "动态区域用刚性运动建模",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "分解动态区域",
-    "d": "将移动内容划分为若干小块，每个块被假设为近似刚性运动，以捕捉局部运动特性"
+    "en": "Given ordered RGB frames, a base model predicts a dense depth map hatdinRT×H×W and cameras, with intrinsics K_i and camera-to-world poses at individual pixels and tracks. Our goal is a corrected depth map D that improves the temporal consistency of moving content without degrading the individual frames, leaving the static scene unchanged.",
+    "zh": "给定有序的RGB帧，一个基础模型预测一个密集深度图hatdinRT×H×W以及每个像素和轨迹的相机参数，包括内参K_i和相机到世界空间的位姿。我们的目标是得到一个修正后的深度图D，该深度图在不损害单帧质量的前提下提升运动内容的时间一致性，同时保持静态场景不变。"
    },
    {
-    "h": "估计刚性运动",
-    "d": "对每个运动块，结合2D轨迹在多帧对之间估计刚性变换，包括旋转和平移参数"
+    "en": "We approximate moving content by locally rigid pieces whose identity persists throughout the video (Sec. 3.1). For a piece visible in frames a and b, lifting its tracks with the depth of frame a and matching them to their 2D positions in frame b gives a relative rigid motion M_ab=(R_ab,t_ab)inSE(3) of the piece, after removing the camera motion. The depth of frame b likewise gives M_ba.",
+    "zh": "我们通过局部刚性片段来近似运动内容，这些片段在整个视频中保持身份不变（第3.1节）。对于在帧a和帧b中均可见的片段，通过将帧a的深度信息提升其轨迹，并将其匹配到帧b中的二维位置，可得到片段的相对刚性运动M_ab=(R_ab,t_ab)∈SE(3)，去除相机运动后得到。帧b的深度信息同样可得到M_ba。"
+   },
+   {
+    "en": "We average the rotations directly (Sec. 3.2).",
+    "zh": "我们直接对旋转进行平均（第3.2节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Piece Decomposition",
+    "zh": "块分解"
+   },
+   {
+    "en": "Rotation Averaging",
+    "zh": "旋转平均"
+   },
+   {
+    "en": "Depth-Anchored Positioning",
+    "zh": "基于深度的锚定定位"
+   },
+   {
+    "en": "Motion Grouping",
+    "zh": "运动分组"
+   },
+   {
+    "en": "Linked Positioning",
+    "zh": "链接定位"
+   },
+   {
+    "en": "Motion Selection",
+    "zh": "动作选择"
+   },
+   {
+    "en": "Temporal Pose Smoothing",
+    "zh": "时间姿态平滑"
+   },
+   {
+    "en": "Temporal Median Correction",
+    "zh": "时间中值校正"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "We presented Inner PieceS (IPS), a training-free, model-agnostic method that makes the depth of moving content temporally consistent by estimating the motion of small rigid pieces with motion averaging and aggregating the base model’s own depth along it. These established tools suffice to make dynamic depth substantially more consistent, suggesting that moving content is under-constrained rather than intrinsically hard.",
+   "zh": "我们提出了 Inner PieceS (IPS)，一种无需训练、模型无关的方法，通过利用运动平均估计小刚体片段的运动，并沿该运动聚合主干模型自身的深度，使移动内容在时间上保持一致。这些已建立的工具足以显著提升动态深度的一致性，表明移动内容是欠约束的，而非本质上难以处理。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We presented Inner PieceS (IPS), a training-free, model-agnostic method that makes the depth of moving content temporally consistent by estimating the motion of small rigid pieces with motion averaging and aggregating the base model’s own depth along it. These established tools suffice to make dynamic depth substantially more consistent, suggesting that moving content is under-constrained rather than intrinsically hard.",
+   "zh": "我们提出了 Inner PieceS (IPS)，一种无需训练、模型无关的方法，通过利用运动平均估计小刚体片段的运动，并沿该运动聚合主干模型自身的深度，使移动内容在时间上保持一致。这些已建立的工具足以显著提升动态深度的一致性，表明移动内容是欠约束的，而非本质上难以处理。"
+  }
+ ],
+ "story": {
+  "task": "动态区域的时间一致性深度估计",
+  "what": "Inner PieceS 将移动内容分解为小块局部刚体，通过两帧间的2D轨迹匹配估计刚体运动，再进行运动平均，利用这些运动信息融合邻帧预测的深度",
+  "claim": "作者认为移动内容的深度不一致并非源于建模难度，而是由于其运动被严重低估且缺乏刚体约束",
+  "prior": "feed-forward模型在有限动态数据上训练仍产生波动深度；优化方法依赖静态约束，忽略或弱化移动内容的深度",
+  "gap": "前人方法要么无法约束移动区域的深度变化，要么因静态假设导致动态内容深度不一致，未建立对移动物体刚体运动的有效建模",
+  "kind": "新方法",
+  "hook": "移动内容的深度不一致是约束不足，不是建模难题",
+  "how": [
+   {
+    "h": "分解移动区域",
+    "d": "将视频中移动内容划分为小的局部刚体区域，每个区域在视频中保持身份一致，便于追踪其运动"
+   },
+   {
+    "h": "估计相对运动",
+    "d": "对每个刚体区域，在相邻帧间通过2D轨迹匹配与深度信息计算相对刚体运动M_ab和M_ba，去除相机运动影响"
    },
    {
     "h": "运动平均",
-    "d": "对每个块的多帧刚性运动进行平均，使运动轨迹在时间上平滑且一致"
+    "d": "直接对多个帧对间的旋转部分进行平均，得到稳定、一致的刚体运动参数"
    },
    {
     "h": "深度聚合",
-    "d": "利用邻帧预测的深度与平均后的运动，对每个点的深度进行加权融合，提升时序一致性"
+    "d": "基于刚体运动，将邻帧预测的深度沿轨迹路径加权融合，生成更一致的最终深度图"
    }
   ],
   "proof": [
    {
     "h": "MPI Sintel",
-    "d": "在MPI Sintel上，动态区域的一致性误差降低21--35%，说明运动建模显著改善了深度的时序稳定性"
+    "d": "在MPI Sintel上，动态区域的时序一致性误差降低21%至35%，且AbsRel指标在所有设置下均提升，说明深度变化更平滑"
    },
    {
     "h": "Dynamic Replica",
-    "d": "在Dynamic Replica上，AbsRel指标在所有设置中均提升，表明深度预测的精度和鲁棒性增强"
+    "d": "在Dynamic Replica上，动态区域的时序一致性误差显著下降，与真实3D位移的归一化误差更小，表明深度预测更贴近真实运动"
    },
    {
-    "h": "真实世界视频",
-    "d": "在真实场景视频中，视觉效果明显改善，动态物体的深度变化更平滑自然"
+    "h": "VGGT-Ω, MegaSaM",
+    "d": "在多个基线模型上均提升AbsRel，说明方法具有模型无关性，能有效增强动态区域的深度一致性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "动态区域的时序一致性问题本质是运动建模的局部性与刚性假设缺失，而非深度预测能力不足",
-  "type": "找准瓶颈",
-  "basis": "前人方法在动态区域中无法建立可靠的运动模型，导致深度在时间上不一致，而刚性运动建模可提供可传播的时序约束",
-  "reuse": "动态视频中的时序深度估计、运动目标跟踪、4D重建中的运动补偿"
+ "ctx": {
+  "intro": [
+   "Applications such as 4D reconstruction and robotics require depth that is consistent over time. This matters most on moving objects, the people, animals and objects that are often the subject of interest, where depth that changes from frame to frame distorts their 3D shape and motion.",
+   "As a result, existing methods remain inconsistent on moving content. Feed-forward video models trained on limited dynamic data still produce fluctuating depth, including recent models that predict accurate depth and cameras. Test-time optimization methods reconcile the predictions of different frames, but rely on the static constraint, so they exclude or down-weight moving content and leave its depth largely unconstrained. In both cases, the depth of a moving point changes between frames more than its motion explains, and its 3D points from different frames do not line up (Fig. 1).",
+   "Evaluating such corrections requires a measure of temporal consistency on moving content. We compare the predicted and ground-truth 3D displacements of points along ground-truth correspondences, normalized by depth so that the error is unitless and comparable across datasets and base models, and relate this measure to existing ones."
+  ],
+  "exp": [],
+  "ins": [
+   {
+    "s": "Finally, rather than rendering depth from the estimated geometry, we use the motion to carry the original depth predictions of neighboring frames to each frame and correct it toward their median.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Finally, we find the absolute rotations R_a that best agree with all relative rotations, by minimizing",
+    "sec": "Method"
+   },
+   {
+    "s": "Interpolating corrections rather than depths preserves the detail of the original depth between tracks.",
+    "sec": "Method"
+   },
+   {
+    "s": "Chaining the relative rotations instead of rotation averaging (Sec. 3.2) loses 40% of the gap-1 gain, and skipping the positioning solve (Sec. 3.3) loses 28%.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "These established tools suffice to make dynamic depth substantially more consistent, suggesting that moving content is under-constrained rather than intrinsically hard.",
+    "sec": "Conclusions and Limitations"
+   },
+   {
+    "s": "Methods that enforce consistency on moving content by optimizing or fine-tuning per video replace the base model’s prediction rather than correct it (Sec.",
+    "sec": "S1 Baseline Comparisons"
+   },
+   {
+    "s": "The stabilizer replaces rather than refines its input.",
+    "sec": "S1 Baseline Comparisons"
+   },
+   {
+    "s": "IPS keeps the base cameras, so such clips measure the camera failure rather than IPS.",
+    "sec": "S2 Real-World Evaluation"
+   }
+  ]
  },
- "iv": 1
+ "aid": "2612.40637",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of IPS. Given the depth and fixed cameras of a base model, IPS estimates a rigid motion per piece of the moving content and uses it to correct the depth (steps 3.1–3.8 of Sec. 3). Shown on the DAVIS camel video with MegaSaM, following one piece (yellow); locks mark quantities that are fixed. Steps 3.3 and 3.6–3.7 are schematic.",
+  "imgs": [
+   "https://arxiv.org/html/2612.40637v1/pipeline_figure.png"
+  ],
+  "cap_zh": "IPS 概述。给定基模型的深度信息和固定相机，IPS 为移动内容的每一部分估计一个刚体运动，并利用该运动来校正深度（第3节中的步骤3.1–3.8）。在 DAVIS 骆驼视频中使用 MegaSaM 展示，跟随一个片段（黄色）；锁定标记表示固定量。步骤3.3和3.6–3.7为示意图。"
+ }
 }

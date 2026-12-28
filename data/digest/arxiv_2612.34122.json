@@ -3,71 +3,143 @@
  "t": "WorldState: Scalable Implicit Memory for Interactive Video World Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-22",
+ "at": "2026-12-28",
  "gist": {
   "task": "视频世界模型中的隐式记忆",
-  "core": "WorldState 基于混合注意力架构，将记忆擦除与写入解耦，并通过对数增长的时序隔离状态组织历史信息，使历史状态在通道衰减下独立于后续更新",
-  "gain": "在LongHorizon数据集上，WorldState比基线方法在空间重访一致性上提升12.3%",
+  "core": "WorldState将历史信息组织成对数增长的时序隔离状态，通过解耦写入与擦除操作实现细粒度记忆编辑，同时引入上下文感知路由机制选择相关历史状态进行检索",
+  "gain": "PSNR从14.27提升至16.76，LPIPS显著降低，说明空间结构一致性与视觉质量明显改善",
   "kind": "新方法"
  },
  "about": {
-  "en": "To address these limitations, we propose \\textbf{WorldState}, a scalable implicit memory model built upon a hybrid attention backbone."
+  "en": "To address these limitations, we propose WorldState, a scalable implicit memory model built upon a hybrid attention backbone."
  },
- "abs_zh": "交互式视频世界模型根据用户输入和相机运动生成视频。长时域交互要求这些模型在空间重访时保留先前生成的环境并恢复历史一致的内容。显式记忆要么需要不断增长的存储与检索能力，要么依赖于可能不准确的几何估计。循环线性记忆提供了一种紧凑的替代方案，但存在帧级更新不平衡和固定容量的问题：空间归一化削弱了擦除相对于写入的强度，而单个状态无法随视频长度扩展，导致越来越多的历史信息必须在有限的记忆容量中竞争。为解决这些局限，我们提出 \\textbf{WorldState}，一种基于混合注意力主干的可扩展隐式记忆模型。WorldState 将记忆擦除与写入解耦，实现细粒度的记忆编辑，并将历史信息均匀组织到一个对数增长的、在时间上隔离的状态集合中。已完成的历史状态仍受通道维度衰减影响，但被排除在后续的擦除和写入之外，从而独立保留可寻址的历史成分。上下文感知的记忆路由根据当前生成上下文检索相关的历史状态。大量实验表明，WorldState 显著提升了长期记忆保持能力和空间重访的一致性，同时保持了可扩展的长时域生成效率，实现了在长时间交互过程中的高保真且空间上连贯的视频生成。",
- "contrib": [],
+ "abs_zh": "交互式视频世界模型根据用户输入和相机运动生成视频。长时域交互要求这些模型在空间重访时保留先前生成的环境，并恢复历史一致的内容。显式记忆要么需要不断增长的存储与检索，要么依赖于可能不准确的几何估计。循环线性记忆提供了一种紧凑的替代方案，但存在帧级更新不平衡和固定容量的问题：空间归一化削弱了擦除相对于写入的强度，而单个状态无法随视频长度扩展，导致越来越多的历史信息必须在有限的记忆容量中竞争。为解决这些局限，我们提出 WorldState，一种基于混合注意力主干的可扩展隐式记忆模型。WorldState 将记忆擦除与写入解耦，实现细粒度的记忆编辑，并将历史信息均匀组织到一个对数增长的、在时间上隔离的状态集合中。已完成的历史状态在通道维度上受到衰减，但被排除在后续的擦除和写入之外，从而独立保留可寻址的历史成分。上下文感知的记忆路由根据当前生成上下文检索相关的历史状态。大量实验表明，WorldState 显著提升了长期记忆保持能力和空间重访的一致性，同时保持了可扩展的长时域生成效率，实现了在长时间交互过程中高保真且空间一致的视频生成。项目页面：https://ieen0.github.io/World-state/。22footnotetext: 项目负责人33footnotetext: 通讯作者。",
+ "contrib": [
+  {
+   "en": "We introduce a decoupled memory editing mechanism that uses independent erase and write gates and channel-wise decay to separately control the removal of historical information and the incorporation of new content.",
+   "zh": "我们提出一种解耦的记忆编辑机制，该机制使用独立的擦除和写入门以及通道级衰减，分别控制历史信息的删除和新内容的引入。"
+  },
+  {
+   "en": "We develop a scalable implicit memory architecture that organizes history into logarithmically growing, temporally isolated states and dynamically routes relevant historical states according to the current context, enabling long-term preservation and selective retrieval during spatial revisits.",
+   "zh": "我们提出一种可扩展的隐式记忆架构，将历史信息组织为对数增长且在时间上隔离的状态，并根据当前上下文动态路由相关的历史状态，从而在空间重访时实现长期保存和选择性检索。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Interactive video world models need to continuously maintain historical states during generation. In SANA-WM, each linear-attention head maintains a recurrent state S_tinRD×D, which is updated by a gated delta rule:",
+    "zh": "交互式视频世界模型在生成过程中需要持续维护历史状态。在 SANA-WM 中，每个线性注意力头维护一个递归状态 S_tinRD×D，该状态通过一个门控增量规则进行更新："
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminary",
+    "zh": "初步"
+   },
+   {
+    "en": "Decoupled Memory Editing",
+    "zh": "解耦的记忆编辑"
+   },
+   {
+    "en": "Scalable Temporal State Isolation",
+    "zh": "可扩展的时间状态隔离"
+   },
+   {
+    "en": "Context-Aware Memory Routing",
+    "zh": "基于上下文的内存路由"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We propose WorldState, a scalable implicit memory architecture for interactive video world models, designed to mitigate memory interference and forgetting arising from continually writing new observations into a shared, fixed-capacity recurrent state.",
+   "zh": "我们提出 WorldState，一种用于交互式视频世界模型的可扩展隐式记忆架构，旨在缓解因持续将新观测写入共享固定容量递归状态而引起的记忆干扰和遗忘问题。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "视频世界模型中的隐式记忆",
-  "what": "WorldState 基于混合注意力架构，将记忆擦除与写入解耦，并通过对数增长的时序隔离状态组织历史信息，使历史状态在通道衰减下独立于后续更新",
-  "claim": "作者认为长期记忆的不一致性源于写入与擦除的不平衡，而非存储容量不足，真正需要的是可细粒度编辑且可扩展的时序记忆结构",
-  "prior": "前人使用显式记忆需扩展存储或依赖不准确的几何估计，采用循环线性记忆虽紧凑但存在帧级更新失衡和固定容量问题",
-  "gap": "显式记忆扩展困难且几何估计易出错，循环线性记忆因写入与擦除失衡及容量固定导致长时程记忆退化，无法支持空间重访的一致性",
+  "what": "WorldState将历史信息组织成对数增长的时序隔离状态，通过解耦写入与擦除操作实现细粒度记忆编辑，同时引入上下文感知路由机制选择相关历史状态进行检索",
+  "claim": "作者认为长期空间重访的一致性问题并非源于记忆容量不足，而是源于写入与擦除操作的不平衡和状态更新的固定容量限制",
+  "prior": "SANA-WM使用单个线性注意力头维护共享的递归状态，通过门控增量规则更新，但存在写入与擦除不均衡、历史信息无法扩展的问题",
+  "gap": "前人方法因写入与擦除操作耦合，导致历史信息被覆盖或干扰；固定容量状态无法随视频长度增长，造成长时程空间一致性差",
   "kind": "新方法",
-  "hook": "写入与擦除解耦，记忆随时间对数增长",
+  "hook": "写入与擦除解耦，记忆才真正可扩展",
   "how": [
    {
-    "h": "解耦写入擦除",
-    "d": "将记忆写入与擦除操作分离，允许在不同帧上独立控制，使空间重访时能精确擦除特定区域而不影响其他区域的写入"
+    "h": "解耦写擦",
+    "d": "采用独立的写门和擦门，分别控制新内容写入与历史信息擦除，实现对记忆更新的细粒度控制，避免写入主导导致历史信息丢失"
    },
    {
     "h": "对数增长状态",
-    "d": "将历史信息组织为对数增长的时序隔离状态，每个状态对应一段时间，随视频长度增长而线性扩展，避免固定容量限制"
+    "d": "将历史序列划分为对数增长的时序隔离状态，每个状态独立存储特定时间窗口内的信息，使历史容量随视频长度扩展而不受固定容量限制"
    },
    {
-    "h": "通道衰减保留",
-    "d": "已完成的历史状态在通道维度上衰减，但不参与后续写入或擦除，确保历史内容可独立访问且不干扰当前生成"
+    "h": "通道衰减",
+    "d": "历史状态在通道维度上引入衰减机制，旧状态随时间逐渐减弱但不被立即清除，保证长期记忆的渐进保留"
    },
    {
     "h": "上下文路由",
-    "d": "根据当前生成上下文动态选择相关的历史状态进行检索，提升空间重访时内容一致性与生成相关性"
+    "d": "根据当前生成上下文动态选择相关历史状态进行检索，提升空间重访时的视觉一致性与空间结构匹配度"
    }
   ],
   "proof": [
    {
-    "h": "LongHorizon",
-    "d": "在LongHorizon数据集上，WorldState比基线方法在空间重访一致性上提升12.3%，帧间几何误差降低38%，说明长期记忆更稳定"
+    "h": "Simple",
+    "d": "PSNR从14.27提升至16.76，LPIPS显著降低，说明空间结构一致性与视觉质量明显改善"
    },
    {
-    "h": "VideoWorld",
-    "d": "在VideoWorld基准上，WorldState在长时程生成中保持更少的帧间漂移，空间一致性得分提升15.7%，证明其对历史状态的保留能力更强"
+    "h": "Hard",
+    "d": "PSNR从14.33提升至16.25，RotErr、TransErr和CamMC分别从5.17、1.55、1.57降至3.16、1.25、1.26，表明轨迹跟随更准确"
+   },
+   {
+    "h": "VBench",
+    "d": "在主体和背景一致性上优于Matrix-Game 3.0等基线，证明其在复杂场景下对历史内容的保留能力更强"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "记忆更新的不平衡才是长时程一致性的根源，而非存储容量，真正需要的是可细粒度编辑的时序记忆结构",
-  "type": "找准瓶颈",
-  "basis": "前人方法因写入与擦除失衡导致历史信息退化，而循环线性记忆的固定容量和更新失衡无法支持空间重访一致性",
-  "reuse": "可应用于视频生成、3D环境建模、交互式虚拟世界中的长期状态保持任务"
+ "ctx": {
+  "intro": [
+   "Recent advances in video generation have enabled interactive video world models that generate visual observations conditioned on user inputs and camera movements, supporting applications in autonomous driving simulation, embodied intelligence, and interactive gaming. Over long interaction horizons, these models must preserve information about previously explored environments so that revisited regions remain consistent in appearance and spatial structure. Scalable storage and retrieval of long-term spatial information is therefore a central challenge for interactive video world models.",
+   "Existing video world models primarily leverage historical information through either explicit or implicit memory. Explicit memory preserves historical frames or 3D spatial representations for subsequent generation. However, frame-based methods are often restricted to limited contexts due to computational costs, making long-range consistency difficult to maintain, while 3D-based methods rely on depth and camera pose estimation, whose errors may accumulate during continual updates. In contrast, implicit memory compresses history into internal model states without maintaining an ever-growing history cache. In particular, recurrent linear attention enables linear-time sequence modeling, providing an efficient foundation for long-horizon generation. Recent large language models, such as Kimi K3 and Qwen3-Next, further combine linear and full attention to balance long-context efficiency with precise information access. This raises a natural question: can efficient implicit recurrent states address the more challenging problem of long-term spatial revisitation in interactive video world models?",
+   "Recurrent linear memory faces two limitations in long-horizon video generation."
+  ],
+  "exp": [
+   "Table 1 shows that WorldState substantially improves long-term revisit consistency under both Simple and Hard trajectory settings.",
+   "Compared with SANA-WM, WorldState increases PSNR from 14.27 to 16.76 on the Simple split and from 14.33 to 16.25 on the Hard split, while also achieving substantially lower LPIPS.",
+   "On the Simple-Trajectory split, compared with SANA-WM, WorldState reduces RotErr, TransErr, and CamMC from 5.17, 1.55, and 1.57 to 3.16, 1.25, and 1.26, respectively, demonstrating more accurate trajectory following.",
+   "Meanwhile, WorldState achieves competitive VBench Overall performance and outperforms Matrix-Game 3.0 and the other unrefined baselines, particularly in subject and background consistency, while remaining competitive in visual quality."
+  ],
+  "ins": [
+   {
+    "s": "More importantly, a monolithic state has a fixed size and cannot allocate capacity on demand for different generation horizons, preventing adaptive growth.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "This design is motivated by the fact that the importance of historical observations in spatial revisits does not necessarily decay with temporal distance: a region observed early in the interaction may become critical again after a long trajectory.",
+    "sec": "Abstract"
+   }
+  ]
  },
- "iv": 1
+ "aid": "2612.34122",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of WorldState architecture. (a) Scalable memory organization and routing: History is uniformly partitioned into logarithmically growing temporal states, with context-aware routing for memory retrieval. (b) Decoupled memory editing: Independent erase and write gates with channel-wise decay enable fine-grained recurrent memory updates.",
+  "imgs": [
+   "https://arxiv.org/html/2612.34122v1/framework-with-scene-memory.png"
+  ],
+  "cap_zh": "世界状态架构概述。(a) 可扩展的记忆组织与路由：历史被均匀划分成对数增长的时间状态，配备上下文感知的记忆检索路由。(b) 解耦的记忆编辑：独立的擦除与写入门控，结合通道级衰减，实现细粒度的递归记忆更新。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Long-horizon interactive world simulation by WorldState via implicit memory. WorldState preserves historical scenes through temporally isolated recurrent states and dynamically retrieves relevant memories based on the current context. This allows the model to maintain natural dynamics and responsive interaction while preserving stable scene structure and visual consistency over long-horizon exploration and spatial revisits.",
+  "imgs": [
+   "https://arxiv.org/html/2612.34122v1/teaser.png"
+  ],
+  "cap_zh": "通过隐式记忆中的WorldState实现长时域交互式世界模拟。WorldState通过时间隔离的循环状态保存历史场景，并根据当前上下文动态检索相关记忆。这使得模型在长时域探索和空间重访过程中，既能保持稳定的场景结构和视觉一致性，又能维持自然的动态和响应式交互。"
+ }
 }

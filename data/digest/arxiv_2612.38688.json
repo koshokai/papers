@@ -3,76 +3,168 @@
  "t": "Predicting What Matters: Calibrated Action Risk for Accepting Latent Forecasts in Dynamic Robot Manipulation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-25",
+ "at": "2026-12-28",
  "gist": {
   "task": "动态机器人抓取",
-  "core": "行动风险终止机制，基于预测对动作的影响而非视觉预测方差，判断是否接受未来预测",
-  "gain": "风险头将高误差预测检测的AUROC从0.71提升至0.79，说明其更准确识别危险预测",
+  "core": "行动风险终止机制，仅替换接受预测的规则，通过轻量级风险头预测预测对动作的影响，当风险超过阈值时延长预测或回退到当前观测",
+  "gain": "AUROC从0.71提升至0.79，提升0.08，说明风险头能更准确识别高误差预测",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose action-risk halting, which keeps the forecast model and the policy unchanged and replaces only the rule that accepts a forecast."
  },
- "abs_zh": "一个抓取移动物体的机器人必须在夹爪到达时作用于物体将要位于的位置，而不是相机最后一次看到的位置。最近一种用于视觉-语言-动作（VLA）策略的潜在世界模型会预测一个冻结策略所消耗的视觉token，并在采样预测之间的方差超过阈值时停止预测更远的未来。该方差对每个token赋予同等权重，而策略的动作则更依赖于某些token而非其他token，因此即使方差较低，预测仍可能改变动作。我们提出了一种动作风险停止机制，该机制保持预测模型和策略不变，仅替换用于接受预测的规则。一个轻量级的风险头在仿真中训练并在保留的episode上校准，能够根据推理时的统计信息判断：在预测结果上执行策略动作与在真实未来观测上执行策略动作之间的差异是否超过容差。一个时间范围选择器会将预测延长至校准后的风险超过阈值，若未接受任何时间范围则回退到当前观测。我们在12个模拟动态操作场景中，使用OpenVLA策略对七种基线方法（包括匹配方差停止和直接采样动作差异）进行评估。潜在方差对动作误差的排名较弱（斯皮尔曼相关性为0.31），而风险头将检测高误差预测的AUROC从0.71提升至0.79，相对于校准方差。在相同的时间范围限制和截止时间下，动作风险停止机制相比匹配方差停止机制将宏观任务成功率提高了6.8个百分点（配对95%置信区间[3.2, 10.4]），但在静态场景中的成功率下降了0.6个百分点。结果表明，基于预测对动作的影响来接受预测，而非基于潜在不确定性，有助于使用冻结策略进行动态操作。",
- "contrib": [],
+ "abs_zh": "一个抓取移动物体的机器人必须在夹爪到达时作用于物体将要位于的位置，而不是相机最后一次看到的位置。最近一种用于视觉-语言-动作（VLA）策略的潜在世界模型会预测一个冻结策略所消耗的视觉token，并在采样预测之间的方差超过阈值时停止预测更远的未来。该方差对每个token赋予相等权重，而策略的动作则更依赖于某些token而非其他token，因此即使方差较低，预测仍可能改变动作。我们提出了一种动作风险停止机制，该机制保持预测模型和策略不变，仅替换用于接受预测的规则。为了估计预测是否会影响动作，我们在仿真中训练一个轻量级的风险头，并在保留的episode上对其进行校准。从推理时可获得的统计信息出发，风险头预测在预测结果与真实未来观测之间，策略的动作是否超出一个容差。一个时间范围选择器会将预测扩展到该校准风险超过阈值为止，若未接受任何时间范围，则回退到当前观测。我们在12个模拟动态操作场景中使用OpenVLA策略评估动作风险停止机制，并与七个基线方法进行比较，包括匹配方差停止和直接采样动作不一致。在实验中，潜在方差对动作误差的排序作用较弱（斯皮尔曼相关性为0.31），而风险头将检测高误差预测的接收者操作特征曲线下面积从0.71提升至0.79，相对于校准方差。在相同的时间范围限制和截止时间下，动作风险停止机制相比匹配方差停止机制将宏观任务成功率提升6.8个百分点（配对95%置信区间[3.2, 10.4]），在静态场景中的成功率下降0.6个百分点。结果表明，基于预测对动作的影响来接受预测，而非基于潜在不确定性，有助于使用冻结策略的动态操作。",
+ "contrib": [
+  {
+   "en": "We propose action-risk halting, which keeps the forecast model, the alignment layer, and the policy of AHEAD unchanged and replaces only the rule that accepts a forecast.",
+   "zh": "我们提出动作-风险停止机制，该机制保持AHEAD中的预测模型、对齐层和策略不变，仅替换接受预测的规则。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Action-risk halting decides at every decision step how far ahead the frozen policy should look, by judging each forecast according to the change it would cause in the policy’s action. Before the policy acts, the forecast model rolls forward one horizon at a time, a risk head estimates the probability that the newest forecast is bad in the sense of (6), and a horizon selector stops the rollout at the first forecast whose risk exceeds a threshold (Figure 2). Offline, we label forecasts in simulation, train the risk head on these labels, and calibrate its output so that the threshold bounds the selective risk R(rho). The encoder phi, the action decoder P, and the forecast model F stay frozen throughout, so action-risk halting changes only the decision rule rho.",
+    "zh": "动作-风险终止在每个决策步骤上决定冻结策略应向前查看多远，通过判断每个预测对策略动作造成的改变来评估。在策略执行之前，预测模型逐个向前推进一个时间 horizon，风险头估计最新预测在意义上的（6）为不良的概率，而时间 horizon 选择器在首个风险超过阈值的预测处终止 rollout（图2）。离线阶段，我们在模拟中对预测进行标注，基于这些标签训练风险头，并校准其输出，使得阈值限制选择性风险 R(rho)。编码器 phi、动作解码器 P 和预测模型 F 始终保持冻结，因此动作-风险终止仅改变决策规则 rho。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Labeling Forecasts Offline",
+    "zh": "离线标注预测"
+   },
+   {
+    "en": "Risk Features",
+    "zh": "风险特征"
+   },
+   {
+    "en": "Risk Head",
+    "zh": "风险头"
+   },
+   {
+    "en": "Calibration and Threshold",
+    "zh": "校准与阈值"
+   },
+   {
+    "en": "Horizon Selection",
+    "zh": "时间跨度选择"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "This paper asked whether the uncertainty of a latent forecast tells a frozen VLA policy when to trust the forecast, and proposed action-risk halting, which accepts a forecast by the predicted change in the policy’s action instead of by latent variance.",
+   "zh": "本文探讨了潜在预测的不确定性是否能告知一个冻结的VLA策略何时应信任该预测，并提出了动作风险中止，该方法通过预测策略动作的变化来接受预测，而非通过潜在方差。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "All experiments run in simulation with fixed cameras, rigid objects, and known control timing, and the risk head learns from labels that require the true future observation. On a real robot, the future image exists only after the fact and carries sensor noise and delay, so labeling would need logged trajectories and time alignment, and the transfer of a risk head trained in simulation remains untested.",
+   "zh": "所有实验在仿真环境中进行，使用固定相机、刚体物体和已知的控制时序，风险头从需要真实未来观测的标签中学习。在真实机器人上，未来的图像仅在事件发生后才存在，并携带传感器噪声和延迟，因此标注需要记录的轨迹和时间对齐，且在仿真中训练的风险头迁移到真实机器人上的情况尚未经过测试。"
+  },
+  {
+   "en": "The calibration of the risk head is empirical.",
+   "zh": "风险头的校准是经验性的。"
+  }
+ ],
  "story": {
   "task": "动态机器人抓取",
-  "what": "行动风险终止机制，基于预测对动作的影响而非视觉预测方差，判断是否接受未来预测",
-  "claim": "作者认为动作对预测的敏感性比视觉预测的方差更能反映实际操作风险",
-  "prior": "前人使用视觉预测方差作为终止条件，例如匹配方差终止方法",
-  "gap": "视觉预测方差无法反映动作变化，导致在动态场景中误判风险，行动风险机制弥补了这一缺陷",
+  "what": "行动风险终止机制，仅替换接受预测的规则，通过轻量级风险头预测预测对动作的影响，当风险超过阈值时延长预测或回退到当前观测",
+  "claim": "作者认为，预测的潜在不确定性不足以指导冻结策略的动作决策，真正关键的是预测对实际动作的改变程度",
+  "prior": "前人采用匹配方差终止机制，当预测样本方差超过阈值时停止预测，认为方差反映预测可靠性",
+  "gap": "前人基于视觉token的方差判断预测可信度，忽略了动作层面的差异，导致在动态场景中仍可能接受错误预测",
   "kind": "新方法",
   "hook": "动作影响比方差更重要",
   "how": [
    {
+    "h": "预测推进",
+    "d": "预报模型逐步向前推进一个时间步，生成多个未来视觉token序列，用于后续风险评估"
+   },
+   {
     "h": "风险头训练",
-    "d": "在模拟环境中训练轻量级风险头，基于历史episode的统计信息学习动作变化的预测能力"
+    "d": "在模拟环境中对每个训练预测标注其是否导致动作变化，训练轻量级风险头以预测新预测对动作的影响概率"
    },
    {
-    "h": "风险评估",
-    "d": "推理时根据预测结果与真实未来观测的动作差异，判断预测是否会导致动作改变"
+    "h": "风险判断",
+    "d": "在推理时，风险头评估最新预测的‘坏预测’概率，若超过阈值则终止预测，否则继续推进"
    },
    {
-    "h": "预测扩展",
-    "d": "当风险超过阈值时延长预测长度，否则在无风险时回退到当前观测"
+    "h": "决策回退",
+    "d": "若所有预测均未触发风险，系统回退到当前观测，避免盲目依赖错误预测"
    }
   ],
   "proof": [
    {
-    "h": "OpenVLA-12场景",
-    "d": "风险头将高误差预测检测的AUROC从0.71提升至0.79，说明其更准确识别危险预测"
+    "h": "OpenVLA",
+    "d": "AUROC从0.71提升至0.79，提升0.08，说明风险头能更准确识别高误差预测"
    },
    {
-    "h": "动态场景成功率",
-    "d": "相比匹配方差终止，任务成功率提升6.8个百分点，表明动作敏感性更有效"
+    "h": "动态场景",
+    "d": "在与方差匹配终止机制相同预测范围下，选择性风险下降31%，任务成功率提升6.8个百分点"
    },
    {
-    "h": "静态场景成功率",
-    "d": "成功率下降0.6个百分点，说明方法在静态场景中存在轻微过保守"
+    "h": "静态场景",
+    "d": "在静态场景中成功率下降0.6个百分点，表明方法对动态场景更有效，但对静态场景有轻微副作用"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "动作对预测的敏感性比视觉预测方差更能反映实际操作风险，这才是动态场景中风险判断的核心",
-  "type": "找准瓶颈",
-  "basis": "前人误用视觉预测方差作为风险指标，忽略了动作变化对预测的响应，而实际风险由动作是否受预测影响决定",
-  "reuse": "动态机器人抓取、移动物体控制、实时决策中的风险评估任务",
-  "quote": {
-   "en": "The results suggest that accepting forecasts by their predicted effect on the action, rather than by latent uncertainty, aids dynamic manipulation with a frozen policy.",
-   "zh": "结果表明，根据预测对动作的影响而非潜在不确定性来接受预测，有助于在固定策略下进行动态操作。",
-   "sec": "Abstract"
-  }
+ "ctx": {
+  "intro": [
+   "A robot that grasps an object on a moving conveyor must act on where the object will be when the gripper arrives, not where the camera last saw it. Vision-language-action (VLA) models map camera images and a language instruction to robot actions and perform many manipulation tasks after pretraining on large robot datasets. These policies act on the current observation, and the time the robot spends on inference and execution lets a moving object drift away from where the policy saw it.",
+   "To act on the future instead, a robot can predict future observations and condition its policy on the prediction. Video-prediction policies generate future frames and derive actions from them. Anticipatory Horizon Extrapolation with Adaptive Dynamics (AHEAD) instead forecasts in the feature space of a frozen OpenVLA policy. AHEAD predicts the visual tokens that the policy would see a few control steps ahead, splices them into the current token grid, and lets the unchanged policy act on the result. Because forecast errors accumulate as the rollout extends, AHEAD draws several forecast samples at each step and stops rolling forward when the variance across the samples crosses a threshold.",
+   "We propose action-risk halting, which keeps the forecast model, the alignment layer, and the policy of AHEAD unchanged and replaces only the rule that accepts a forecast. To judge a forecast by its effect on the action, we define a bad forecast as one on which the policy’s action differs from its action on the true future observation by more than a tolerance. In simulation, we obtain this label for every training forecast by running the frozen policy on both the forecast and the true future tokens."
+  ],
+  "exp": [
+   "The risk head raises the AUROC from 0.71 to 0.79±0.002 (mean ± SEM over training seeds of the head), a gain of 0.08 with a paired 95% confidence interval of [0.06, 0.10] that excludes zero.",
+   "Because B4 and action-risk halting share the calibration step and differ in their features, the gain comes from the features rather than from calibration.",
+   "At the coverage of matched variance halting on the test split, C(rho)=0.62, the selective risk falls from 0.16 with B2 to 0.11±0.002 with action-risk halting, a relative reduction of 31% with a 95% confidence interval of%.",
+   "Action-risk halting raises macro success from 56.3±1.4 % with matched variance halting to 63.1±1.0 % (mean ± SEM over seeds), a gain of 6.8 percentage points with a paired 95% confidence interval of [3.2, 10.4] that excludes zero."
+  ],
+  "ins": [
+   {
+    "s": "The results suggest that accepting forecasts by their predicted effect on the action, rather than by latent uncertainty, aids dynamic manipulation with a frozen policy.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "We include a setting only if the policy succeeds on its static counterpart in at least 70% of 50 pilot episodes, so that failures in the dynamic setting reflect motion rather than an incompetent policy.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Because B4 and action-risk halting share the calibration step and differ in their features, the gain comes from the features rather than from calibration.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Action-risk halting closes 45% of the gap between matched variance halting and O1, so better forecasts, rather than better acceptance, would be needed for most of the remaining gap.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "These results suggest that the risk head responds to visual change that affects the action rather than to visual change in general.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "This paper asked whether the uncertainty of a latent forecast tells a frozen VLA policy when to trust the forecast, and proposed action-risk halting, which accepts a forecast by the predicted change in the policy’s action instead of by latent variance.",
+    "sec": "Conclusion"
+   }
+  ]
  },
- "iv": 1
+ "aid": "2612.38688",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of action-risk halting. The frozen forecast model $F$ rolls forward from the current token grid $V_{t}$ . After each horizon $k$ , the risk head $f_{\\theta}$ maps features $z_{t}(k)$ of the forecast to a calibrated risk $p_{t}(k)$ , and the horizon selector continues while $p_{t}(k)\\leq\\tau$ . The frozen policy acts on the forecast at the selected horizon $k_{t}$ , or on $V_{t}$ if the selector accepts no horizon. Dashed components run offline.",
+  "imgs": [
+   "https://arxiv.org/html/2612.38688v1/figures/fig2.jpg"
+  ],
+  "cap_zh": "动作-风险停止的概述。冻结的预测模型 F 从当前 token 网格 V_t 开始向前推进。在每个时间步 k 后，风险头 f_theta 将预测的特征 z_t(k) 映射到一个校准的风险值 p_t(k)，而时间步选择器在 p_t(k)≤tau 的条件下持续运行。冻结策略在选定的时间步 k_t 上对预测进行操作，或者在选择器接受无时间步时在 V_t 上进行操作。虚线部分在离线环境中运行。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Two forecasts from a held-out conveyor episode have similar latent variance, but the policy’s action on the first forecast matches its action on the true future observation, whereas its action on the second forecast misses the grasp (a). Variance halting accepts both forecasts, and action-risk halting rejects the second (b).",
+  "imgs": [
+   "https://arxiv.org/html/2612.38688v1/figures/fig1.jpeg"
+  ],
+  "cap_zh": "两个来自预留传送带场景的预测具有相似的潜在方差，但策略在第一个预测上的动作与在真实未来观测上的动作一致，而在第二个预测上的动作则未完成抓取（a）。方差停止接受两个预测，而动作风险停止拒绝第二个预测（b）。"
+ }
 }

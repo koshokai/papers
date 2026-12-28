@@ -3,67 +3,120 @@
  "t": "GeoPrune: Task-Aware Training-Free Structured Head Pruning for Visual Geometry Transformers",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-22",
+ "at": "2026-12-28",
  "gist": {
-  "task": "视觉几何变换器结构剪枝",
-  "core": "GeoPrune 在预训练的视觉几何变换器中引入完整头门控，通过任务感知的门控矩阵估计和收缩操作，选择固定预算下的结构化子网络，不进行微调",
-  "gain": "在50%头保留率下，比现有最优方法提升5.93个百分点，说明结构化剪枝有效保留了关键几何任务能力",
+  "task": "视觉几何变换器头剪枝",
+  "core": "GeoPrune 通过任务感知的门控矩阵估计，在不训练的情况下直接剪枝视觉几何变换器中的完整注意力头，生成专为不同几何任务优化的固定预算子网络",
+  "gain": "在50%头保留率下，GeoPrune在AUC@30上比HeSS高出5.93个百分点，说明其在相机姿态估计中更优",
   "kind": "新方法"
  },
  "about": {
   "en": "To investigate this question, we present GeoPrune, which instruments both frame and global attention with complete-head gates and treats the pretrained model as a frozen parent network of candidate geometric subnetworks."
  },
- "abs_zh": "如视觉几何有依据的 transformer（VGGT）这样的前馈3D重建模型使用单一网络预测相机位姿、深度和点图。然而，其部署受到十亿级参数和二次复杂度的限制。现有VGGT加速方法主要通过减少token或稀疏化注意力项来实现，而完整注意力头中的冗余性及其任务依赖性仍被忽视。我们反过来探究一个冻结的视觉几何transformer是否包含针对不同几何任务集的小型、结构可执行的子网络。为回答这一问题，我们提出GeoPrune，该方法在帧注意力和全局注意力中引入完整头门控，并将预训练模型视为候选几何子网络的冻结父网络。利用密集模型预测作为无标签任务教师，GeoPrune估计任务感知的门控高斯-牛顿矩阵，并通过收缩操作保留有用的跨头交互，同时抑制估计噪声。给定目标头保留比例，GeoPrune通过归一化的多任务目标直接选择固定预算的子网络，无需微调即可生成不同规模的子网络。在保留50%头的情况下，GeoPrune在相机位姿估计任务上相较于最先进方法在对应保留设置下提升5.93个百分点，并将点图估计结果提升43.5%。代码将在接受后公开。",
- "contrib": [],
+ "abs_zh": "如视觉几何有依据的 transformer（VGGT）这样的前馈3D重建模型使用单一网络预测相机位姿、深度和点图。然而，其部署受到十亿级参数和二次复杂度的制约。现有VGGT加速方法主要通过减少token或稀疏化注意力条目来实现，而完整注意力头中的冗余性及其任务依赖性角色仍被忽视。我们反过来探讨一个冻结的视觉几何transformer是否包含针对不同几何任务集的小型、结构可执行的子网络。为探究这一问题，我们提出了GeoPrune，该方法在帧注意力和全局注意力中引入完整头门控，并将预训练模型视为候选几何子网络的冻结父网络。利用密集模型预测作为无标签任务教师，GeoPrune估计任务感知的门控高斯-牛顿矩阵，并通过收缩操作保留有用的跨头交互，同时抑制估计噪声。给定目标头保留比例，GeoPrune通过归一化的多任务目标直接选择固定预算的子网络，从而在无需微调的情况下生成不同规模的子网络。在保留50%头的情况下，GeoPrune在相机位姿估计任务上相较于最先进方法在对应保留设置下提升5.93个百分点，并将点图估计结果提升43.5%。代码将在接受后公开。",
+ "contrib": [
+  {
+   "en": "We introduce a label-free and training-free head pruning estimator based on gate-space generalized Gauss–Newton matrices.",
+   "zh": "我们提出一种无需标签且无需训练的头剪枝估计器，基于门控空间广义高斯-牛顿矩阵。"
+  },
+  {
+   "en": "We develop a fixed-budget selector that extracts subnetworks for individual geometric tasks or a requested combination of tasks.",
+   "zh": "我们开发了一种固定预算选择器，用于为单个几何任务或请求的多个任务组合提取子网络。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Reliable Modeling of Head Interactions",
+  "paras": [
+   {
+    "en": "Pruning heads for a requested task set requires assessing how well a set of retained heads preserves the requested geometric outputs. As discussed in the introduction, this assessment faces two challenges: scoring heads independently overlooks their interactions, while estimating these interactions from limited calibration data can be unreliable. As shown in Fig. 2, GeoPrune works in two stages. Stage 1 addresses both challenges by building a task-specific predictor of subnetwork fidelity in four steps and then using it to select heads. In this stage, Step ① defines a fidelity loss for each task, using dense-model predictions as label-free targets.",
+    "zh": "为请求的任务集剪枝头部需要评估一组保留的头部如何良好地保持所需的几何输出。如引言中所讨论的，这一评估面临两个挑战：独立评分头部会忽略它们之间的相互作用，而从有限的校准数据中估计这些相互作用可能不可靠。如图2所示，GeoPrune分为两个阶段。第一阶段通过构建一个针对特定任务的子网络保真度预测器来同时应对这两个挑战，该预测器分为四个步骤，然后利用该预测器来选择头部。在该阶段，步骤①为每个任务定义一个保真度损失，使用密集模型预测作为无标签目标。"
+   },
+   {
+    "en": "Step ①: Label-free task fidelity.",
+    "zh": "步骤①：无标签任务保真度。"
+   },
+   {
+    "en": "Step ②: Modeling individual and joint head effects.",
+    "zh": "步骤②：建模单个头部和联合头部效应。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We presented GeoPrune, a training-free framework for extracting compact, task-aware head subnetworks from a frozen visual geometry transformer. Treating the pretrained model as a parent network, GeoPrune selects complete heads across frame and global attention using dense-model predictions as label-free targets. Task-aware gate-space Gauss-Newton matrices model joint head effects, while shrinkage limits the influence of estimation noise.",
+   "zh": "我们提出了GeoPrune，一种无需训练的框架，用于从冻结的视觉几何变换器中提取紧凑且任务感知的头部子网络。将预训练模型视为父网络，GeoPrune利用密集模型预测作为无标签目标，选择帧级和全局注意力中的完整头部。任务感知的门空间高斯-牛顿矩阵建模多个头部的联合效应，而收缩项限制了估计噪声的影响。"
+  }
+ ],
  "limits": [],
  "story": {
-  "task": "视觉几何变换器结构剪枝",
-  "what": "GeoPrune 在预训练的视觉几何变换器中引入完整头门控，通过任务感知的门控矩阵估计和收缩操作，选择固定预算下的结构化子网络，不进行微调",
-  "claim": "作者认为视觉几何变换器中不同任务对注意力头的依赖是结构化且可分离的，冗余头的存在可被任务感知地识别并剪除",
-  "prior": "现有方法主要通过减少token或稀疏化注意力项来加速VGGT，未深入探索完整注意力头在不同任务中的结构性冗余",
-  "gap": "前人忽视了注意力头在不同几何任务中的任务依赖性差异，未能识别出可被结构化剪除的冗余头，导致模型参数量和计算复杂度居高不下",
+  "task": "视觉几何变换器头剪枝",
+  "what": "GeoPrune 通过任务感知的门控矩阵估计，在不训练的情况下直接剪枝视觉几何变换器中的完整注意力头，生成专为不同几何任务优化的固定预算子网络",
+  "claim": "作者认为完整注意力头在不同任务中具有结构性冗余，且其功能可被任务特定的子集所替代，而非所有头都必须保持激活",
+  "prior": "现有方法通过降低数值精度、合并token或稀疏化注意力来加速VGGT，但均保留所有完整注意力头，未探索头级别的结构化剪枝",
+  "gap": "前人方法未考虑注意力头在不同任务中的功能差异和冗余性，且缺乏对头间交互的建模，导致无法形成任务感知的紧凑子网络",
   "kind": "新方法",
-  "hook": "剪枝无需微调，结构感知任务分离",
+  "hook": "剪枝完整头，任务自适应",
   "how": [
    {
-    "h": "构建门控矩阵",
-    "d": "利用密集模型预测作为无标签任务教师，估计每个注意力头在不同任务下的任务感知门控高斯-牛顿矩阵"
+    "h": "任务保真度建模",
+    "d": "使用密集模型预测作为无标签目标，为每个任务定义保真度损失，以衡量保留头集对目标输出的还原能力"
    },
    {
-    "h": "应用收缩操作",
-    "d": "对门控矩阵进行收缩，保留有益的跨头交互，同时抑制估计噪声，增强结构稳定性"
+    "h": "个体与联合头效应建模",
+    "d": "构建个体头和联合头交互的建模框架，通过门控空间广义高斯-牛顿矩阵捕捉头间依赖关系，避免独立评估带来的信息丢失"
    },
    {
-    "h": "固定预算选择",
-    "d": "根据目标头保留比例，通过归一化的多任务目标函数直接选择固定预算的子网络结构"
+    "h": "门控矩阵收缩",
+    "d": "对估计的门控矩阵应用收缩操作，抑制估计噪声，保留有效跨头交互，提升子网络在任务上的稳定性与表现"
+   },
+   {
+    "h": "固定预算子网络选择",
+    "d": "基于归一化的多任务目标函数，在给定头保留比例下，直接选择最优的固定预算子网络，无需微调"
    }
   ],
   "proof": [
    {
-    "h": "camera pose estimation",
-    "d": "在50%头保留率下，比现有最优方法提升5.93个百分点，说明结构化剪枝有效保留了关键几何任务能力"
+    "h": "Co3Dv2",
+    "d": "在50%头保留率下，GeoPrune在AUC@30上比HeSS高出5.93个百分点，说明其在相机姿态估计中更优"
    },
    {
-    "h": "point map estimation",
-    "d": "点图估计结果提升43.5%，表明剪枝后子网络在细节重建上仍保持良好性能"
+    "h": "DTU",
+    "d": "相比HeSS在相同配置下，GeoPrune将Chamfer距离降低43.5%，表明点云估计精度显著提升"
+   },
+   {
+    "h": "Co3Dv2",
+    "d": "在80%保留率下，基于姿态条件的掩码达到93.52 AUC@30，远高于点云条件掩码的66.43，说明任务感知选择更有效"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "注意力头的冗余性是任务依赖的，而非全局均匀，不同几何任务对头的依赖可被结构化分离并剪除",
-  "type": "找准瓶颈",
-  "basis": "前人忽视了注意力头在不同几何任务中的依赖差异，GeoPrune通过任务感知门控发现头的结构化冗余",
-  "reuse": "视觉几何变换器中的相机位姿估计、点云重建、深度预测等任务的结构化剪枝"
+ "ctx": {
+  "intro": [
+   "Feed-forward visual geometry models recover 3D scene structure from multiple images in a single forward pass. The Visual Geometry Grounded Transformer (VGGT) alternates frame and global attention to jointly predict camera poses, depth, and point maps. However, its billion-scale parameter count and repeated attention operations impose substantial computational and memory costs, which constrain its deployment. Moreover, downstream applications do not always require all of these outputs. For example, PointWorld uses VGGT for camera pose initialization in robotic data annotation, while Prior Depth Anything uses VGGT’s depth and confidence predictions for depth refinement. These costs and selective output requirements motivate identifying smaller subnetworks that preserve the predictions each application needs.",
+   "Existing VGGT acceleration methods reduce numerical precision, merge tokens, or sparsify attention. Several studies further show that VGGT’s sensitivity varies across tasks: FGQ reports different quantization sensitivity profiles across tasks, blocks, and channels, while HeSS identifies attention heads with different sensitivities to camera pose and point cloud errors. However, they generally keep every complete attention head active. Therefore, whether complete heads can be pruned from both frame and global attention to form smaller task-aware subnetworks remains unexplored.",
+   "Structured head pruning provides a useful perspective for studying this question. Prior studies have shown that Transformer heads contain substantial redundancy while some heads learn specialized functions. Studies in mechanistic interpretability further show that a specific model behavior can often be attributed to a small subset of model components."
+  ],
+  "exp": [
+   "Higher AUC and delta_1 and lower Acc, Comp, CD, Abs Rel, and RMSE indicate better performance.",
+   "At 50% retention, GeoPrune exceeds HeSS by 5.93 percentage points in AUC@30 on Co3Dv2.",
+   "On DTU, it reduces Chamfer distance by 43.5% relative to HeSS at the same operating point.",
+   "Combining GeoPrune with SparseVGGT further improves pose performance: SparseVGGT+GeoPrune with 25% block pruning gains 1.02 AUC@30 points over standalone GeoPrune at this head budget.",
+   "Fig. 4 explains this gain using the global-attention heads at 90% retention.",
+   "On Co3Dv2, the pose-conditioned mask achieves 93.52 AUC@30 at 80% retention, compared with 66.43 for the point-map-conditioned mask.",
+   "The advantage widens at 50% retention, where the two masks achieve 87.15 and 6.32, respectively."
+  ],
+  "ins": []
  },
- "iv": 1
+ "aid": "2612.33895",
+ "teaser": {
+  "num": 1,
+  "cap": "VGGT model structure.",
+  "imgs": [
+   "https://arxiv.org/html/2612.33895v1/VGGT_DAC_architecture_large.png"
+  ],
+  "cap_zh": "VGGT 模型结构。"
+ }
 }

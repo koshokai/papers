@@ -3,67 +3,160 @@
  "t": "Learning When to Stop: Adaptive Depth for Spatial Gene Expression Prediction from Histology",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-22",
+ "at": "2026-12-28",
  "gist": {
   "task": "空间基因表达预测",
-  "core": "ADePT学习每个斑点的终止时机，通过共享Transformer块融合邻域信息与滑片级上下文，用学习到的终止路由模块决定每斑点的迭代次数",
-  "gain": "相比固定深度（K=4），平均每个斑点更新次数减少56.7%，保持预测精度同时降低推理延迟",
+  "core": "ADePT通过学习每个斑点的停止时机，动态调整迭代深度，将固定更新次数的模式改为按需递归，从而减少计算量并保持预测精度",
+  "gain": "在50基因面板上，ADePT比HyperST和TRIPLEX分别提升0.024和0.029的PCC",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose ADePT, an adaptive-depth model that learns when to stop refining each spot."
  },
- "abs_zh": "空间转录组学（ST）在组织位置上测量基因表达，但其实验成本促使从常规组织学图像中预测空间表达。现有方法通常对每个斑点应用固定数量的计算更新，尽管不同位置可能需要不同程度的优化。我们提出ADEPT，一种自适应深度模型，能够学习在何时停止对每个斑点的优化。ADEPT反复应用一个共享的Transformer模块，该模块将空间邻域信息与池化切片级上下文相结合。一个学习到的终止路由模块决定每个斑点的优化步数，同时保留已完成的表示作为邻近位置的上下文。在五个ST数据集上，ADEPT在评估的最先进方法中实现了最高的平均皮尔逊相关性（PCC），在不同基因面板大小和选择策略下均保持一致。与固定深度优化（K=4）相比，ADEPT将每个斑点的平均队列级更新次数减少了56.7%，同时保持了相当的预测准确性，并在五个数据集中的四个上实现了更低的推理延迟。ADEPT还在每个被排除训练的器官上实现了最高的平均PCC。",
+ "abs_zh": "空间转录组学（ST）在组织位置上测量基因表达，但其实验成本促使从常规组织学图像中预测空间表达。现有方法通常对每个斑点应用固定数量的计算更新，尽管不同位置可能需要不同程度的优化。我们提出ADEPT，一种自适应深度模型，能够学习在何时停止对每个斑点的优化。ADEPT反复应用一个共享的Transformer模块，该模块整合空间邻域信息与池化切片级上下文。一个学习到的终止路由模块决定每个斑点的优化步数，同时保留已完成的表示作为邻近位置的上下文。在五个ST数据集上，ADEPT在评估的最先进方法中实现了最高的平均皮尔逊相关性（PCC），在不同基因面板大小和选择策略下均保持一致。与固定深度优化（K=4）相比，ADEPT将每个斑点的平均队列级更新次数减少了56.7%，同时保持了相当的预测准确性，并在五个数据集中的四个上实现了更低的推理延迟。ADEPT还在每个被排除训练的器官上实现了最高的平均PCC。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "空间基因表达预测",
-  "what": "ADePT学习每个斑点的终止时机，通过共享Transformer块融合邻域信息与滑片级上下文，用学习到的终止路由模块决定每斑点的迭代次数",
-  "claim": "作者认为不同组织位置需要不同程度的优化，固定迭代深度无法适应空间异质性",
-  "prior": "现有方法普遍采用固定迭代次数（K=4）对每个斑点进行计算更新",
-  "gap": "固定迭代深度忽略了组织空间异质性，导致部分区域过度计算，部分区域未充分优化，ADePT通过自适应深度机制解决了这一不匹配问题",
-  "kind": "新方法",
-  "hook": "不同位置用不同步数，真正适配空间异质性",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "共享Transformer块",
-    "d": "整合邻域空间信息与滑片级别的全局上下文，实现局部与全局表达的联合建模"
+    "en": "P=(x,y) k X(0) boldsymbolB k h_i(t)=sigma(r(·)) h_i(t)>gamma x_i(t) l_i(t),g(t) t≤ftarrow t+1 K=4 d_i hatY d_i",
+    "zh": "P=(x,y) k X(0) boldsymbolB k h_i(t)=sigma(r(·)) h_i(t)>gamma x_i(t) l_i(t),g(t) t≤ftarrow t+1 K=4 d_i hatY d_i"
    },
    {
-    "h": "学习终止路由",
-    "d": "为每个斑点学习一个终止信号，决定其迭代更新的步数，保留已完成表示作为邻域上下文"
+    "en": "ADePT maps frozen spot-level histology features and spot coordinates to spatial gene expression, one slide at a time (Fig. 2). The model has four parts: a spatial neighbor graph (Sec. 3.2), one shared block that combines local neighbor attention with a pooled slide summary (Sec. 3.3), a recursion that applies the block up to K times under a per-spot halting router (Sec. 3.4), and a correlation-aware loss (Sec. 3.5).",
+    "zh": "ADePT 将冻结的斑点级组织学特征和斑点坐标映射到空间基因表达，逐张切片进行（图 2）。该模型包含四个部分：一个空间邻域图（第 3.2 节），一个共享块，该块结合局部邻域注意力与池化切片摘要（第 3.3 节），一个递归结构，在每个斑点的停止路由机制下最多应用 K 次（第 3.4 节），以及一个相关性感知损失（第 3.5 节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Setup",
+    "zh": "问题设定"
+   },
+   {
+    "en": "Spatial Neighborhood Construction",
+    "zh": "空间邻域构建"
+   },
+   {
+    "en": "Shared Local–Slide Refinement Block",
+    "zh": "共享局部滑动细化块"
+   },
+   {
+    "en": "Adaptive-Depth Recursion with Per-Spot Halting",
+    "zh": "具有每点停止的自适应深度递归"
+   },
+   {
+    "en": "Training Objective",
+    "zh": "训练目标"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "In this work, we introduce ADePT, an adaptive-depth model for predicting spatial gene expression from histology images. Our method applies one shared local–slide block repeatedly and uses a halting router to learn how many updates each spot receives. This approach lets most spots halt after one update while others continue to deeper refinement, which reduces computation without lowering accuracy.",
+   "zh": "本文提出ADEPT，一种用于从组织学图像中预测空间基因表达的自适应深度模型。我们的方法反复应用一个共享的局部-切片块，并使用一个停止路由器来学习每个斑点接收多少次更新。该方法使得大多数斑点在一次更新后停止，而其他斑点则继续进行更深层次的优化，从而在不降低准确率的情况下减少了计算量。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Despite its accuracy and lower computation, ADePT matches rather than exceeds the deepest fixed-depth model on average, and our evaluation relies on slide-level splits of five cohorts with frozen pathology encoders. A per-spot depth map on a real slide and an analysis of which spots benefit from the extra updates are given for a single slide in Fig. 5 and the Appendix. Future work includes patient-stratified evaluation, transcriptome-wide prediction and end-to-end image encoding.",
+   "zh": "尽管其精度高且计算开销较低，ADePT 在平均性能上并未超越最深的固定深度模型，且我们的评估依赖于五个队列的滑片级划分，并使用冻结的病理编码器。图5及附录中给出了单个滑片上真实滑片的每个斑点深度图，以及哪些斑点受益于额外更新的分析。未来工作包括按患者分层评估、全转录组预测以及端到端图像编码。"
+  }
+ ],
+ "story": {
+  "task": "空间基因表达预测",
+  "what": "ADePT通过学习每个斑点的停止时机，动态调整迭代深度，将固定更新次数的模式改为按需递归，从而减少计算量并保持预测精度",
+  "claim": "作者认为，不同组织区域对上下文信息的需求存在差异，应允许每个斑点根据局部形态特征自主决定是否继续迭代，而非统一使用固定深度",
+  "prior": "现有方法对所有斑点施加固定迭代次数（K=4），无论其位于组织边界还是均匀区域，均需相同计算量",
+  "gap": "前人做法忽略了斑点位置差异带来的计算需求差异，导致冗余计算和低效推理，ADePT通过自适应深度机制解决了这一不匹配问题",
+  "kind": "新方法",
+  "hook": "每个斑点自己决定何时停止",
+  "how": [
+   {
+    "h": "构建邻域图",
+    "d": "基于斑点空间位置构建局部邻域图，仅连接相邻斑点，避免全局自注意力带来的高计算开销"
+   },
+   {
+    "h": "共享Transformer块",
+    "d": "使用一个共享的Transformer模块，融合局部邻域信息与整张切片的池化上下文，实现高效信息传递"
+   },
+   {
+    "h": "递归更新与停止决策",
+    "d": "对每个斑点重复应用共享模块，由学习到的停止路由器根据局部图像特征判断是否终止迭代，保留已完成表示作为邻域上下文"
+   },
+   {
+    "h": "相关性感知损失",
+    "d": "引入基于相关性的损失函数，优化预测结果与真实表达谱之间的匹配度，提升整体预测准确性"
    }
   ],
   "proof": [
    {
-    "h": "five ST cohorts",
-    "d": "在五个ST数据集上达到最高平均皮尔逊相关性（PCC），且在不同基因面板规模和选择策略下表现稳定"
+    "h": "Five ST cohorts",
+    "d": "在五个ST数据集上，ADePT获得最高均值Pearson相关性（PCC），在不同基因面板大小和选择策略下均保持领先，说明其泛化能力更强"
    },
    {
-    "h": "cohort-level updates",
-    "d": "相比固定深度（K=4），平均每个斑点更新次数减少56.7%，保持预测精度同时降低推理延迟"
+    "h": "50-gene panel",
+    "d": "在50基因面板上，ADePT比HyperST和TRIPLEX分别提升0.024和0.029的PCC，且与固定深度方法（K=4）预测精度相当，但更新次数减少56.7%"
    },
    {
-    "h": "held-out organs",
-    "d": "在所有训练外器官上均取得最高平均PCC，表明泛化能力更强"
+    "h": "100- and 150-gene panels",
+    "d": "在100和150基因面板上，PCC差异仅0.001和0.005，但更新次数分别减少57.4%和59.6%，表明方法在大规模基因组场景下仍高效稳定"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "固定迭代深度忽略了组织空间异质性，真正限制预测精度的是不同区域对细化程度的差异需求",
-  "type": "找准瓶颈",
-  "basis": "前人方法采用统一迭代次数，未考虑不同位置的表达复杂度差异，导致资源浪费与精度损失",
-  "reuse": "可应用于医学图像中其他空间异质性任务，如肿瘤异质性分析、病理切片中细胞类型推断"
+ "ctx": {
+  "intro": [
+   "Gene expression varies across a tissue section: a tumor region, its margin and the surrounding stroma express different genes. Spatial transcriptomics measures this variation by mapping expression to tissue locations, called spots. Measuring expression at many spots remains costly and experimentally demanding. Hematoxylin and eosin (H&E) slides, in contrast, are produced routinely, and their tissue morphology provides information about molecular state. Recent methods therefore learn to predict the expression profile of each spot from the H&E image.",
+   "Patch-level regression learns from pairs of histology patches and expression profiles, graph and transformer models add information from nearby tissue, and cross-modal retrieval aligns image and expression representations. However, these models apply a fixed number of updates to every spot (Fig. 1a). A spot in a uniform region receives the same computation as a spot at a boundary between tissue compartments, although the boundary spot may require more context.",
+   "A deeper conventional transformer adds separate parameters for each layer, and global self-attention compares every spot with every other spot on a slide. We therefore reuse one shared block, restrict attention to nearby spots, and allow each spot to stop early. The stopping decision must be made from histology features available at test time and cannot use the expression values that are being predicted."
+  ],
+  "exp": [
+   "To answer RQ1, we compare ADePT with six state-of-the-art methods across different HVG gene-panel sizes (see Table 1).",
+   "The gain at 50 genes is significant in a paired test over cohort–seed runs, and the mean PCC is highest under both further selection strategies.",
+   "Over the 15 cohort–seed runs at 50 genes, ADePT exceeds HyperST by 0.024 mean PCC (95% confidence interval [0.015,0.033], Wilcoxon p=2×10-4) and exceeds TRIPLEX by 0.029 ( [0.020,0.039], p=6×10-5).",
+   "On the 50-gene panel, ADePT and fixed depth ( K=4) achieve the same mean PCC ( 0.477), while ADePT reduces updates per spot by 56.7% (from 4 to 1.73; Fig. 3).",
+   "The spot-weighted mean depth is 1.34, corresponding to a 66.5% reduction (see detail in the Appendix).",
+   "On the 100- and 150-gene panels, PCC differs by only 0.001 and 0.005, respectively, despite reducing updates by 57.4% and 59.6%."
+  ],
+  "ins": [
+   {
+    "s": "Self-attention instead of slide token 0.581±0.008",
+    "sec": "Results"
+   },
+   {
+    "s": "Self-attention instead of local attention 0.576±0.008",
+    "sec": "Results"
+   },
+   {
+    "s": "Removing the neighbors lowers PCC to 0.575, and replacing them with random spots lowers it further to 0.572, suggesting that the gain comes from spatially adjacent spots rather than from additional context alone.",
+    "sec": "Results"
+   },
+   {
+    "s": "This suggests that the two encoders provide complementary morphological features.",
+    "sec": "Results"
+   },
+   {
+    "s": "ADePT achieves the same PCC ( 0.477) using only 1.73 updates per spot instead of 4.",
+    "sec": "Results"
+   },
+   {
+    "s": "Despite its accuracy and lower computation, ADePT matches rather than exceeds the deepest fixed-depth model on average, and our evaluation relies on slide-level splits of five cohorts with frozen pathology encoders.",
+    "sec": "Limitations"
+   }
+  ]
  },
- "iv": 1
+ "aid": "2612.33832",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of ADePT. Frozen UNI and CONCH encoders embed spot-centered patches, and spot coordinates define a spatial $k$ -nearest-neighbor graph. One shared block is applied up to $K{=}4$ times; after each update the halting router stops or continues each spot, and a linear head maps the final state of each spot to gene expression. The recursion is shown at inference.",
+  "imgs": [
+   "https://arxiv.org/html/2612.33832v1/spotbiomor_overview.png",
+   "https://arxiv.org/html/2612.33832v1/x1.png",
+   "https://arxiv.org/html/2612.33832v1/x2.png",
+   "https://arxiv.org/html/2612.33832v1/x3.png"
+  ],
+  "cap_zh": "ADEPT 的概述。冻结的 UNI 和 CONCH 编码器嵌入以斑点为中心的裁剪块，斑点坐标定义了一个空间 k-最近邻图。应用一个共享模块最多 K=4 次；每次更新后，停止路由器会停止或继续每个斑点，一个线性头将每个斑点的最终状态映射到基因表达。递归过程在推理时展示。"
+ }
 }

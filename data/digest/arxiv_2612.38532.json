@@ -3,71 +3,156 @@
  "t": "PhyMem: Retrieved Predictive Memories for Physically Plausible Video Generation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-24",
+ "at": "2026-12-28",
  "gist": {
   "task": "物理可信视频生成",
-  "core": "PhyMem将文本提示匹配到真实视频字幕，压缩V-JEPA2编码器的特征为记忆令牌，并在自注意力机制中作为额外键值输入，引导视频扩散模型生成更符合物理规律的视频",
-  "gain": "最终得分提升12.9%，在保持语义一致性的前提下显著增强物理合理性",
+  "core": "PhyMem 通过检索真实视频的物理交互行为，将其编码为记忆token，并注入到冻结的视频扩散Transformer的自注意力机制中，使生成视频在保持语义一致性的基础上增强物理合理性",
+  "gain": "类别宏平均得分提升12.9%，其中力学类绝对提升0.13，表明物理过程的合理性显著增强",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce PhyMem, a plug-in interface that guides a frozen video diffusion Transformer with predictive representations of retrieved real videos."
  },
- "abs_zh": "文本到视频扩散模型可以生成视觉上令人信服的场景，其中物体的运动或交互却显得不合常理。一个提示可能指定两个物体发生碰撞，但并未描述碰撞后的运动方式。我们提出 PhyMem，一种插件接口，通过检索到的真实视频的预测表示来引导冻结的视频扩散 Transformer 模型。PhyMem 将提示与视频字幕进行匹配，并将来自冻结 V-JEPA2 编码器的特征压缩为记忆 token。该接口分别对每个片段的 token 进行优化，并将其作为自注意力机制中的额外键和值提供。在 Wan2.1 上，我们仅训练接口的 33.9M 参数，使用约 0.8K 训练视频。在匹配的推理设置下，PhyMem 相比原生 Wan2.1 将 PhyGenBench Final 分数提升了 12.9%。在 VideoPhy2 的一个平衡的 120 提示子集上，物理常识通过率从 51.7% 提升至 61.7%（+10.0 个百分点），语义一致性几乎无变化。在 PhyGenBench 的消融实验中，V-JEPA2 记忆在类别宏平均得分上优于 Wan VAE 记忆。与随机排列的参考相比，匹配提示的参考表现更优，且分数在三个参考时达到峰值。在一项人类研究中，与目标动力学相匹配的参考生成的视频比与不匹配或重复帧参考生成的视频获得了更高的物理合理性评分。代码和项目材料可在 https://shphoebus.github.io/PhyMem/ 获取。",
- "contrib": [],
+ "abs_zh": "文本到视频扩散模型可以生成视觉上令人信服的场景，其中物体的运动或交互却显得不合常理。一个提示可能指定两个物体发生碰撞，但并未描述碰撞后的运动方式。我们提出 PhyMem，一种插件接口，通过检索到的真实视频的预测表示来引导冻结的视频扩散 Transformer 模型。PhyMem 将提示与视频字幕进行匹配，并将来自冻结 V-JEPA2 编码器的特征压缩为内存 token。该接口分别对每个片段的 token 进行优化，并将其作为自注意力机制中的额外键和值提供。在 Wan2.1 上，我们仅训练接口的 33.9 M 个参数，使用约 0.8 K 个训练视频。在匹配的推理设置下，PhyMem 相对于原生 Wan2.1 提升了 PhyGenBench Final 评分 12.9%。在 VideoPhy2 的一个平衡的 120 提示子集上，物理常识通过率从 51.7% 提升至 61.7%（+10.0 个百分点），语义一致性变化不大。在 PhyGenBench 的消融实验中，V-JEPA2 内存在类别宏评分上优于 Wan VAE 内存。与匹配提示的参考相比，打乱的参考表现更差，且评分在三个参考时达到峰值。在一项人工研究中，生成时参考与目标动态匹配的视频获得了比与不匹配或重复帧参考生成的视频更高的物理合理性评分。代码和项目材料可在 https://shphoebus.github.io/PhyMem/ 获取。",
+ "contrib": [
+  {
+   "en": "We propose PhyMem, a plug-in memory interface for latent video diffusion Transformers with accessible self-attention layers.",
+   "zh": "我们提出 PhyMem，一种为具有可访问自注意力层的潜在视频扩散变换器设计的插件式记忆接口。"
+  },
+  {
+   "en": "We introduce PhyMem, which uses predictive representations from a pretrained video encoder to provide a frozen video generator with examples of how physical interactions unfold over time.",
+   "zh": "我们提出 PhyMem，它利用预训练视频编码器的预测表示，为一个冻结的视频生成器提供物理交互随时间演化的示例。"
+  },
+  {
+   "en": "We develop a lightweight module that refines each reference independently and injects the resulting memories as additional keys and values in self-attention.",
+   "zh": "我们设计了一个轻量级模块，独立地优化每个参考项，并将生成的记忆作为额外的键和值注入自注意力机制中。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given a text prompt p, our goal is to generate a video haty that remains semantically aligned with the prompt while exhibiting temporally coherent and physically plausible dynamics. PhyMem assumes access to a captioned retrieval pool D of real videos and augments a frozen Transformer-based latent video diffusion backbone with retrieved world-model memories. For Wan2.1, we express this pipeline as",
+    "zh": "给定一个文本提示 p，我们的目标是生成一个视频 haty，该视频在语义上与提示保持一致，同时表现出时间上连贯且物理上合理的动态。PhyMem 假设可以访问一个带有字幕的视频检索池 D 的真实视频，并在冻结的基于 Transformer 的潜在视频扩散主干网络上添加检索到的世界模型记忆。对于 Wan2.1，我们将这一流程表示为"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Reference Retrieval and V-JEPA2 Memory Extraction",
+    "zh": "参考检索和 V-JEPA2 记忆提取"
+   },
+   {
+    "en": "Memory Reorganization and Key/Value Injection",
+    "zh": "记忆重组和键/值注入"
+   },
+   {
+    "en": "Training and Inference",
+    "zh": "训练和推理"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "The reference study in Section 4.5 highlights the value of matching the dynamics of the target interaction. Raters judged videos generated with matched references more physically plausible than those generated with mismatched references, even though the two conditions had nearly identical semantic adherence and identical mean ratings for interaction completion and motion intensity. These conditions used different clips, so scene details could also contribute to the gap.",
+   "zh": "第4.5节中的参考研究强调了匹配目标交互动态的重要性。评估者认为，使用匹配参考生成的视频比使用不匹配参考生成的视频在物理合理性上更可信，即使两种情况在语义一致性方面几乎相同，且在交互完成度和运动强度的平均评分上也完全一致。这两种情况使用了不同的片段，因此场景细节也可能导致这一差距。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "The reference study in Section 4.5 highlights the value of matching the dynamics of the target interaction. Raters judged videos generated with matched references more physically plausible than those generated with mismatched references, even though the two conditions had nearly identical semantic adherence and identical mean ratings for interaction completion and motion intensity. These conditions used different clips, so scene details could also contribute to the gap.",
+   "zh": "第4.5节中的参考研究强调了匹配目标交互动态的重要性。评分者认为，使用匹配参考生成的视频比使用不匹配参考生成的视频更具物理合理性，即使两种情况在语义一致性方面几乎完全相同，且在交互完成度和运动强度的平均评分上也完全一致。这两种情况使用了不同的片段，因此场景细节也可能导致这一差距。"
+  }
+ ],
  "story": {
   "task": "物理可信视频生成",
-  "what": "PhyMem将文本提示匹配到真实视频字幕，压缩V-JEPA2编码器的特征为记忆令牌，并在自注意力机制中作为额外键值输入，引导视频扩散模型生成更符合物理规律的视频",
-  "claim": "作者认为物理合理性并非依赖于模型内部的动态模拟，而是可以通过检索到的真实视频中的预测行为来显式约束生成过程",
-  "prior": "前人通过物理规则建模或显式动力学建模来约束视频生成，如使用物理引擎或基于微分方程的运动预测",
-  "gap": "前人方法在处理复杂交互时缺乏对真实世界物理行为的直接参考，导致生成内容虽视觉逼真但物理上不一致，PhyMem通过引入真实视频中的预测行为缓解了这一问题",
+  "what": "PhyMem 通过检索真实视频的物理交互行为，将其编码为记忆token，并注入到冻结的视频扩散Transformer的自注意力机制中，使生成视频在保持语义一致性的基础上增强物理合理性",
+  "claim": "作者认为物理过程的可信度源于对真实世界动态的显式参考，而非依赖模型内部的隐式推理",
+  "prior": "现有方法通过扩大模型容量或优化架构设计提升生成质量，如Wan2.1、DiT-Mem等依赖内部预测机制模拟物理过程",
+  "gap": "文本提示仅描述场景内容而缺乏对物体交互方式的明确说明，导致模型生成的动态过程在物理上不一致，真实世界动态缺失成为关键瓶颈",
   "kind": "新方法",
-  "hook": "用真实视频预测行为约束生成",
+  "hook": "用真实物理动态指导生成，而非依赖模型想象",
   "how": [
    {
-    "h": "提示匹配",
-    "d": "将文本提示与真实视频字幕进行匹配，确定最相关的参考视频片段"
+    "h": "检索匹配",
+    "d": "根据文本提示匹配视频描述，从预训练的captioned视频池中检索出与提示语语义一致的真实视频片段"
    },
    {
     "h": "特征压缩",
-    "d": "从冻结的V-JEPA2编码器提取参考视频的特征，压缩为记忆令牌，保留关键物理动态信息"
+    "d": "使用冻结的V-JEPA2编码器提取检索视频的时空特征，将其压缩为可存储的记忆token，保留关键物理交互信息"
    },
    {
-    "h": "记忆注入",
-    "d": "将压缩后的记忆令牌作为额外的键和值注入到视频扩散Transformer的自注意力层中，引导生成过程"
+    "h": "独立优化",
+    "d": "对每个参考视频的token进行独立精细化调整，确保其在动态演化上的物理一致性"
+   },
+   {
+    "h": "注意力注入",
+    "d": "将优化后的记忆token作为额外的key和value注入扩散Transformer的自注意力层，增强对物理过程的感知能力"
    }
   ],
   "proof": [
    {
     "h": "PhyGenBench",
-    "d": "最终得分提升12.9%，在保持语义一致性的前提下显著增强物理合理性"
+    "d": "类别宏平均得分提升12.9%，其中力学类绝对提升0.13，表明物理过程的合理性显著增强"
    },
    {
     "h": "VideoPhy2",
-    "d": "物理常识通过率从51.7%提升至61.7%，提升10.0个百分点，说明生成内容更符合真实物理规律"
+    "d": "物理常识通过率从51.7%提升至61.7%，+10.0个百分点，说明生成视频在细粒度物理行为上更符合现实"
    },
    {
     "h": "V-JEPA2对比",
-    "d": "在类别宏平均得分上，V-JEPA2记忆优于Wan VAE记忆，表明真实视频特征更有效"
+    "d": "在类别宏得分上，V-JEPA2记忆优于Wan VAE记忆，证明真实物理动态比模型内部表示更有效"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
- "insight": {
-  "text": "物理合理性并非来自模型内部模拟，而是能通过检索的真实视频中已有的预测行为直接约束生成过程",
-  "type": "换个视角",
-  "basis": "前人方法依赖内部动态模拟，而PhyMem通过匹配真实视频字幕并引入其预测行为，显式地将物理常识注入生成过程",
-  "reuse": "可应用于其他需要物理一致性约束的文本到视频生成任务，如机器人交互、自动驾驶场景模拟"
+ "ctx": {
+  "intro": [
+   "Recent video diffusion models have achieved remarkable progress in visual fidelity, temporal coherence, and text-video alignment (Blattmann et al., 2023a; Blattmann et al., 2023b; Bar-Tal et al., 2024). Modern systems such as Latte (Ma et al., 2025), CogVideoX (Yang et al., 2025), and Wan (Team Wan et al., 2025) scale latent diffusion (Rombach et al., 2022) and diffusion Transformer architectures (Peebles & Xie, 2023) to generate high-quality videos from text. Yet the resulting videos often remain more visually convincing than physically faithful. Physics-focused evaluations such as PhyGenBench (Meng et al., 2025) and VideoPhy2 (Bansal et al., 2026) reveal persistent failures in fine-grained physical processes and action-centric physical commonsense: inconsistent object interactions, implausible material transformations, unrealistic fluid dynamics, and smooth-looking motion that violates causal constraints. Figure 1 illustrates several representative cases where the native backbone produces visually plausible but physically incorrect temporal evolution.",
+   "One important limitation is an information gap: text prompts specify what should happen in a scene but provide little evidence about how the scene should physically unfold. Existing efforts to bridge this gap broadly fall into two categories. One line improves the generative backbone itself through scaling model capacity, data curation, and architecture design (Blattmann et al., 2023a; Yang et al., 2025; Team Wan et al., 2025).",
+   "Real videos show how objects move, make contact, and respond to one another over time. World models and video encoders such as V-JEPA learn spatiotemporal representations through prediction (Ha & Schmidhuber, 2018; Hafner et al., 2019; Hafner et al., 2025; Bardes et al., 2024)."
+  ],
+  "exp": [
+   "We compute relative gains before rounding for display and report subcategory changes on the original 0–3 scale.",
+   "On PhyGenBench, PhyMem improves the category macro score by 13.6% relative to the matched Wan2.1 baseline.",
+   "Mechanics shows the largest absolute gain ( 0.50 to 0.63).",
+   "Figure 4 shows the physical processes with the largest gains and declines.",
+   "Table 1: PhyGenBench domain scores on $$ (higher is better).",
+   "On PhyGenBench, PhyMem improves the Final score by 12.9% relative to native Wan2.1 and wins 64.8% of non-tied comparisons.",
+   "On the 120-prompt VideoPhy2 subset, PhyMem improves mean physical commonsense (PC) from 3.58 to 3.73 and raises the PC ≥4 pass rate from 51.7% to 61.7% ( +10.0 percentage points).",
+   "On the 80-prompt PhyGenBench subset from Section 4.4, PhyMem achieves a Final score of 0.550 versus 0.533 for DiT-Mem (Song et al., 2025) on Wan2.1-1.3B (Figure 4)."
+  ],
+  "ins": [
+   {
+    "s": "Recent video diffusion models have achieved remarkable progress in visual fidelity, temporal coherence, and text-video alignment (Blattmann et al., 2023a; Blattmann et al., 2023b; Bar-Tal et al., 2024).",
+    "sec": "Introduction"
+   },
+   {
+    "s": "These models are part of the experimental evaluation pipeline rather than assistance in manuscript preparation.",
+    "sec": "AI use statement"
+   }
+  ]
  },
- "iv": 1
+ "aid": "2612.38532",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of PhyMem. For each text prompt, PhyMem retrieves top- $K$ reference videos from a captioned video bank, encodes them with the frozen V-JEPA2 encoder to obtain world-model token grids, compresses these tokens into compact memories via 3D adaptive pooling, and reorganizes them through a lightweight self-attention memory module. The resulting memory sequence is injected into the self-attention layers of the frozen video diffusion backbone as additional key/value context, providing retrieved predictive guidance throughout denoising.",
+  "imgs": [
+   "https://arxiv.org/html/2612.38532v1/mainG.png"
+  ],
+  "cap_zh": "PhyMem 概述。对于每个文本提示，PhyMem 从一个带字幕的视频库中检索 top-K 个参考视频，使用冻结的 V-JEPA2 编码器对这些视频进行编码以获得世界模型 token 网格，通过 3D 自适应池化将这些 token 压缩为紧凑的记忆，再通过一个轻量级的自注意力记忆模块对记忆进行重组。得到的记忆序列被注入到冻结的视频扩散主干网络的自注意力层中作为额外的键/值上下文，从而在去噪过程中提供检索到的预测引导。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Qualitative comparisons on physics-aware prompts. Each example shows five sampled frames from native Wan2.1 (top) and Wan2.1 + PhyMem (bottom). PhyMem produces more physically plausible behavior across examples involving surface tension, microgravity, light and shadow, and object interactions.",
+  "imgs": [
+   "https://arxiv.org/html/2612.38532v1/fig1n.png"
+  ],
+  "cap_zh": "物理感知提示的定性对比。每个示例展示了原生 Wan2.1（顶部）和 Wan2.1 + PhyMem（底部）的五个采样帧。在涉及表面张力、微重力、光线与阴影以及物体交互的例子中，PhyMem 生成了更符合物理规律的行为。"
+ }
 }
