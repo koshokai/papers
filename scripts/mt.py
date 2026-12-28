@@ -486,13 +486,13 @@ def insight_type(ins: str) -> str:
         return _B
     try:
         for k, q in _TYPE_YN:
-            if k == _V and not _REFRAME.search(ins):
-                continue
             sysm = "判断下面这句论文洞察。问题：" + q + "\n要很明确才答「是」，否则答「否」。只输出一个字。"
             if _chat([{"role": "system", "content": sysm}, {"role": "user", "content": ins}],
                      grammar='root ::= "是" | "否"', max_tokens=5).strip() == "是":
                 if k == _V and _chat(_reframe_msgs(ins), grammar='root ::= "是" | "否"', max_tokens=5).strip() != "是":
                     break
+                if k == _V and not _REFRAME.search(ins):
+                    return _F   # 像「A 取决于 X 而非 Y」：是规律，也不用再判跨界借用（容易误判）
                 return k
         ms = [{"role": "system", "content": TYPE_SYSTEM}]
         for t, k in _TYPE_SHOTS:
