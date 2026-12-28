@@ -1066,10 +1066,15 @@ def run_insight(papers: dict, todo: list[dict], dry_run: int, t_end: float) -> i
         t1 = time.time()
         res = mt.insights(items)
         for d, ins, c in zip(chunk, res, cands):
-            d["insight"], d["iv"] = ins or {"text": ""}, IV
+            old = d.get("insight") or {}
+            if (ins or {}).get("text") or not old.get("text"):   # 重写失败就保留旧的，不让已有的洞察消失
+                d["insight"] = ins or {"text": ""}
+            d["iv"] = IV
             fn = d.pop("_file")
             if dry_run:
                 log(f"-- {d['t'][:90]}\n   [洞察] 候选原句 {len(c)}：" + " ｜ ".join(x["s"][:90] for x in c[:3]))
+                if old.get("text"):
+                    log(f"     旧：{old.get('type')} | {old['text']}")
                 for key, n in (("type", "类型"), ("text", "洞察"), ("basis", "依据"), ("reuse", "可借鉴")):
                     log(f"     {n}：{d['insight'].get(key, '')}")
                 q = d["insight"].get("quote")
@@ -1116,7 +1121,10 @@ def free_run(doc: dict, digests: dict, args):
     ups = [papers[d["id"]] for d in digests.values() if d.get("lite") and d["id"] in papers and mine(d["id"])]
     ups.sort(key=pri, reverse=True)
     noins = [d for d in digests.values() if d.get("ver") == "mt" and d.get("sv") == SV and d.get("iv") != IV and mine(d["id"])]
-    noins.sort(key=lambda d: pri(papers[d["id"]]) if d["id"] in papers else -1, reverse=True)
+    if args.dry_run:  # 测试：已有洞察的也重写，方便和旧的对比
+        noins = [d for d in digests.values() if d.get("ver") == "mt" and d.get("sv") == SV and mine(d["id"])]
+    # 还没有洞察的先写，再按新规则重写旧的
+    noins.sort(key=lambda d: (not (d.get("insight") or {}).get("text"), pri(papers[d["id"]]) if d["id"] in papers else -1), reverse=True)
     log(f"== 免费速览{' 分片 ' + args.shard if args.shard else ''}：旧速览待补 {len(olds)}，没有速览 {len(new)}，"
         f"轻量待升级 {len(ups)}，待写故事线 {len(nost)}，待写洞察 {len(noins)}（已有 {len(digests)} 篇）")
 
@@ -1125,7 +1133,7 @@ def free_run(doc: dict, digests: dict, args):
         b = [p for p in new if not p["l"].get("arxiv") and p["src"] != "arxiv"][: args.dry_run // 2]
         new, ups, olds = [], a + b, olds[:3]
         nost = nost[: args.dry_run]
-        noins = noins[: args.dry_run]
+        noins = noins[:: max(1, len(noins) // args.dry_run)][: args.dry_run]  # 均匀抽样
     if args.minutes:
         BCFG["time_budget_min"] = args.minutes
     if config.TRANSLATE["backend"] == "llm" and not mt.wait_server():
