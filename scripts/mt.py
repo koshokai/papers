@@ -97,24 +97,29 @@ STATS: dict[str, list] = {}
 _LOCK = threading.Lock()
 
 
-def _chat(messages, schema=None, max_tokens=3000, timeout=600):
+def _chat(messages, schema=None, max_tokens=3000, timeout=600, grammar=None):
     body = {"messages": messages, "temperature": 0.1, "max_tokens": max_tokens, "cache_prompt": True}
     if schema:
         body["response_format"] = {"type": "json_schema", "json_schema": {"schema": schema}}
+    if grammar:
+        body["grammar"] = grammar
     req = urllib.request.Request(URL + "/v1/chat/completions", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
     t0 = time.time()
     with urllib.request.urlopen(req, timeout=timeout) as r:
         res = json.loads(r.read())
     tm = res.get("timings") or {}
-    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "claim" if messages[0]["content"] is CLAIM_SYSTEM else "insight" if schema is INSIGHT_SCHEMA else "type" if schema is TYPE_SCHEMA else "titles" if schema else "one" if len(messages) == 2 else "retry"
+    kind = "gist" if schema is GIST_SCHEMA else "story" if schema is STORY_SCHEMA else "claim" if messages[0]["content"] is CLAIM_SYSTEM else "insight" if schema is INSIGHT_SCHEMA else "type" if messages[0]["content"] is TYPE_SYSTEM else "titles" if schema else "one" if len(messages) == 2 else "retry"
     with _LOCK:
         st = STATS.setdefault(kind, [0, 0, 0, 0.0])
         st[0] += 1
         st[1] += int(tm.get("prompt_n", 0))
         st[2] += int(tm.get("predicted_n", 0))
         st[3] += time.time() - t0
-    return res["choices"][0]["message"]["content"]
+    out = res["choices"][0]["message"].get("content") or ""
+    if not out:
+        print("   模型返回空内容：", json.dumps(res["choices"][0], ensure_ascii=False)[:400], flush=True)
+    return out
 
 
 def stats_line() -> str:
@@ -438,8 +443,9 @@ TYPE_SYSTEM = """给一条论文洞察归类。看这条洞察主要在说什么
 - 句子在解释「某件事做不好，是因为某个原因」，选找准瓶颈，哪怕这个原因是作者通过实验观察到的。
 - 句子只陈述规律，没有用它解释前人的失败，才选发现现象。
 - 换个视角要求句子里有「把 A 当成 / 看作 B」或重新定义了问题；只是说「关键在于某方面」不算。
-- 去繁就简要求句子主张原来常用的东西可以省掉。"""
-TYPE_SCHEMA = {"type": "object", "properties": {"type": {"type": "string", "enum": INSIGHT_TYPES}}, "required": ["type"]}
+- 去繁就简要求句子主张原来常用的东西可以省掉。
+只输出类型名，不要解释。"""
+TYPE_GRAMMAR = "root ::= " + " | ".join(f'"{t}"' for t in INSIGHT_TYPES)   # 只能输出五个类型名之一
 _INS_CLICHE = re.compile(r"真正.{0,15}(?:不是|并非|而非)|(?:不是|并非).{0,30}真正|本质(?:上)?是.{0,30}(?:而非|而不是)|(?:此前|之前|以往).{0,6}未被|未被(?:充分)?(?:注意|观察)")
 
 
@@ -453,10 +459,9 @@ def insight_type(ins: str, basis: str, en: str = "") -> str:
     if _DIAG.search(ins):
         return "找准瓶颈"
     user = f"洞察：{ins}\n依据：{basis or '（无）'}" + (f"\n作者原句：{en}" if en else "")
-    for _ in range(2):
+    for g in (TYPE_GRAMMAR, None):   # 先硬性限定输出；万一服务端不认，再让它自由回答
         try:
-            r = _chat([{"role": "system", "content": TYPE_SYSTEM}, {"role": "user", "content": user}],
-                      schema=TYPE_SCHEMA, max_tokens=120)   # 留够余量：模型有时会先输出一串空白
+            r = _chat([{"role": "system", "content": TYPE_SYSTEM}, {"role": "user", "content": user}], grammar=g, max_tokens=20)
         except Exception as e:  # noqa: BLE001
             print("   归类失败：", str(e)[:80], flush=True)
             continue
