@@ -4,12 +4,15 @@ import collections
 import concurrent.futures as cf
 import json
 import os
+import re
 import sys
 import time
 
 import mt
 
-GOLD = json.load(open(os.path.join(os.path.dirname(__file__), "..", "tests", "type_gold.json"), encoding="utf-8"))
+T = os.path.join(os.path.dirname(__file__), "..", "tests")
+GOLD = json.load(open(os.path.join(T, "type_gold.json"), encoding="utf-8"))        # 调方法用
+HOLD = json.load(open(os.path.join(T, "type_holdout.json"), encoding="utf-8"))     # 验收用，不拿来调
 F, B, Q, K, V = "发现现象", "找准瓶颈", "去繁就简", "跨界借用", "换个视角"
 
 DEFS = """给一条论文洞察归类，五选一：
@@ -75,10 +78,58 @@ def m_yesno(o):
     return F
 
 
-METHODS = {"A 现在的": m_now, "B 例子": lambda o: shots(o, False), "C 例子+做法": lambda o: shots(o, True), "D 逐条是否": m_yesno}
+DIAG = re.compile(mt._DIAG.pattern + r"|(?:核心|主要|真正|关键|根本)原因|(?:真正|根本)(?:限制|制约)|短板(?:是|在于)|之所以.{0,20}因为|难以.{0,25}是因为")
+YN2 = [  # 收紧「换个视角」、放宽「跨界借用」，每问带几个例子
+    (Q, "这句话是不是主张：某个通常要用的模块、步骤、数据、标注或外部工具可以不要，现有的就够了？",
+     [("检测任务不需要手工设计的锚框，直接预测集合就够了", 1), ("预训练特征已足够表达深度，无需额外的解码网络", 1),
+      ("深层视觉token冗余较高，需要按层动态剪枝", 0), ("关键在于数据多样性，而非模型规模", 0)]),
+    (B, "这句话是不是在解释：某件事为什么做不好、失败或受限制，并给出了具体原因？",
+     [("把几何与外观混在一起学习，导致换光照后性能大幅下降", 1), ("模型答错空间问题，是因为训练数据里没有距离标注", 1),
+      ("注意力图的高响应区域与物体边界高度重合", 0), ("图像生成模型学到的场景先验可以拿来估计深度", 0)]),
+    (K, "这句话是不是在说：一个已有的模型、领域或任务所具备的知识、能力或方法，可以拿来解决另一个任务？",
+     [("图像生成模型学到的场景先验可以拿来估计深度", 1), ("语言模型的思维链做法同样适用于机器人动作规划", 1),
+      ("视频相邻帧的特征高度相似，可以缓存重用", 0), ("模型的隐藏状态里包含了物体位置信息", 0)]),
+    (V, "这句话是不是在说：应该把 A 看作 B、把 A 转化成 B，或者应该换一个标准来评价它？",
+     [("把目标检测当作序列生成来做，就能直接用语言模型的框架", 1), ("评价世界模型应看它能否支持决策，而不是画面是否逼真", 1),
+      ("空间理解取决于几何线索，而非语言能力", 0), ("多视角之间的一致性是提升重建质量的关键", 0)]),
+]
+
+
+def yn2(o, order=(Q, B, K, V)):
+    if DIAG.search(o["text"]):
+        return B
+    for k in order:
+        q, ex = next((q, ex) for kk, q, ex in YN2 if kk == k)
+        ms = [{"role": "system", "content": "判断一句论文洞察。问题：" + q + "\n要很明确才答「是」，否则答「否」。只输出一个字。"}]
+        for t, y in ex:
+            ms += [{"role": "user", "content": t}, {"role": "assistant", "content": "是" if y else "否"}]
+        if ask(ms + [{"role": "user", "content": o["text"]}], 'root ::= "是" | "否"') == "是":
+            return k
+    return F
+
+
+def m_mix(o):
+    """第一版提问，但「换个视角」要两版都同意；都不沾边时再用带例子的五选一补「跨界借用」。"""
+    if DIAG.search(o["text"]):
+        return B
+    a = m_yesno(o)
+    if a == V and yn2(o, (V,)) != V:
+        a = F
+    if a == F and shots(o, False) == K:
+        a = K
+    return a
+
+
+METHODS = {"D 逐条是否": m_yesno, "E 收紧+例子": yn2, "F 混合": m_mix}
 
 
 def main():
+    for title, data in (("调试集", GOLD), ("验收集", HOLD)):
+        run(title, data)
+
+
+def run(title, GOLD):
+    print(f"######## {title} {len(GOLD)} 条，线上现有归类可接受 {sum(o['old'] in o['gold'] for o in GOLD)}")
     res = {}
     for name, fn in METHODS.items():
         t0 = time.time()
@@ -92,7 +143,7 @@ def main():
             p = [k in o["gold"] for a, o in zip(r, GOLD) if a == k]
             print(f"     {k}：标注 {len(g)} 找回 {sum(a == k for a in g)}；判成它的 {len(p)} 可接受 {sum(p)}")
         sys.stdout.flush()
-    print("RESULT " + json.dumps(res, ensure_ascii=False))
+    print("RESULT " + title + " " + json.dumps(res, ensure_ascii=False))
 
 
 if __name__ == "__main__":
