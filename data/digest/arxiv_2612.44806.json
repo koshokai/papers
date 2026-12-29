@@ -3,76 +3,175 @@
  "t": "Pair-IQA: Reference-based Image Quality Assessment via Guided Inspection",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "图像质量评估",
-  "core": "Pair-IQA通过对比图像与其内容对齐的参考图，学习二者视觉差异对感知质量的影响，结合工具引导的视觉检查实现从初步判断到精准评估的迭代过程",
-  "gain": "在TID2013数据集上，Pair-IQA在无参考IQA任务中达到优于现有VLM方法的性能，且在低质量图像上表现更稳定",
+  "task": "参考图像质量评估",
+  "core": "Pair-IQA通过对比图像与内容对齐参考图的视觉差异，学习感知偏好；引入同步缩放查看器和色调均衡工具，引导针对性视觉检查以暴露质量线索",
+  "gain": "在DiffIQA上，Pair-IQA在Ref>Test方向达到83.6，优于A-FINE的82.3",
   "kind": "新方法"
  },
  "about": {
   "en": "To address this challenge, we propose Pair-IQA, a reference-based IQA framework integrating pairwise preference learning with question-guided visual inspection."
  },
- "abs_zh": "由于其强大的语义理解与推理能力，视觉-语言模型（VLMs）已被成功应用于盲样或无参考图像质量评估（IQA）。尽管这些能力为将图像与内容对齐的参考图像进行比较提供了基础，但现有的基于VLM的IQA方法往往侧重于二者共享的内容，而忽略了纹理、边缘和伪影等差异，这些差异决定了感知偏好。为解决这一挑战，我们提出Pair-IQA，一种基于参考的IQA框架，融合了成对偏好学习与提示引导的视觉检查。首先，Pair-IQA联合评估图像与其内容对齐的参考图像，并学习其视觉差异如何影响相对感知质量。我们通过基于奖励的训练优化这一比较过程，无需蒸馏轨迹或人工标注的工具使用轨迹。其次，Pair-IQA引入了两种互补工具：一种同步缩放查看器用于检查对应局部区域，另一种色调均衡器用于暴露因强度不匹配而被遮蔽的质量线索。一个工具问题将每次检查与特定的不确定性关联，指导工具选择以及对返回证据的解释。因此，Pair-IQA从初步判断逐步过渡到有针对性的检查，最终形成评估，使视觉证据能够支持或修正初始偏好。实验表明，Pair-IQA在成对和全参考IQA基准上具有有效性与数据效率。",
- "contrib": [],
+ "abs_zh": "由于其强大的语义理解与推理能力，视觉-语言模型（VLMs）已被成功应用于盲样或无参考图像质量评估（IQA）。尽管这些能力为将图像与内容对齐的参考图像进行比较提供了基础，但现有的基于VLM的IQA方法往往侧重于二者共享的内容，而忽略了纹理、边缘和伪影等方面的差异，这些差异决定了感知偏好。为应对这一挑战，我们提出Pair-IQA，一种基于参考的IQA框架，融合了成对偏好学习与提示引导的视觉检查。首先，Pair-IQA联合评估图像与其内容对齐的参考图像，并学习其视觉差异如何影响相对感知质量。我们通过基于奖励的训练优化这一比较过程，无需蒸馏轨迹或人工标注的工具使用轨迹。其次，Pair-IQA引入了两种互补工具：一种同步缩放查看器用于检查对应局部区域，另一种色调均衡器用于暴露因强度不匹配而被遮蔽的质量线索。工具问题将每次检查与特定不确定性关联，指导工具选择以及对返回证据的解释。因此，Pair-IQA从初步判断逐步过渡到有针对性的检查，最终评估，使视觉证据能够支持或修正初始偏好。实验表明，Pair-IQA在成对和全参考IQA基准上具有有效性与数据效率。代码和模型可在此获取。",
+ "contrib": [
+  {
+   "en": "We propose Pair-IQA, a VLM-based framework for reference-based IQA that directly learns perceptual preferences between a candidate and its content-aligned reference, without assuming that the reference is pristine or perceptually superior.",
+   "zh": "我们提出 Pair-IQA，一种基于视觉-语言模型的参考式图像质量评估框架，该框架直接学习候选图像与其内容对齐的参考图像之间的感知偏好，而不假设参考图像是纯净的或在感知上更优。"
+  },
+  {
+   "en": "We introduce question-guided visual inspection with a Synchronized Zoom Viewer and a Tone Equalizer, making subtle quality cues accessible and connecting additional observations to specific comparison uncertainties.",
+   "zh": "我们引入了基于问题引导的视觉检测方法，结合同步变焦查看器和色调均衡器，使细微的质量线索变得可访问，并将额外的观察结果与特定的比较不确定性关联起来。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Let I_A and I_B denote two content-aligned images whose perceptual qualities are to be compared. Unlike conventional FR-IQA, in this work neither I_A nor I_B is designated as a pristine reference. Each image has an underlying perceptual quality, q_A=q(I_A) and q_B=q(I_B), represented either explicitly by a score or implicitly in human preference. The sign of Delta q=q_A-q_B defines the binary target:",
+    "zh": "令 I_A 和 I_B 表示两幅内容对齐的图像，其感知质量需要被比较。不同于传统的 FR-IQA，本文中 I_A 和 I_B 均未被指定为原始参考图像。每幅图像都具有一个潜在的感知质量，q_A = q(I_A) 和 q_B = q(I_B)，该质量要么以显式评分形式表示，要么以人类偏好隐式体现。Delta q = q_A - q_B 的符号定义了二值目标："
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation",
+    "zh": "问题表述"
+   },
+   {
+    "en": "Framework Overview",
+    "zh": "框架概述"
+   },
+   {
+    "en": "Toolset",
+    "zh": "工具集"
+   },
+   {
+    "en": "Tool Question-Guided Inspection",
+    "zh": "工具问题引导的检查"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "Reference fidelity does not always reflect perceptual preference, and VLMs may overlook the subtle differences that determine human preference. Reliable comparison, therefore, requires learning how to weigh competing quality cues and acquiring targeted visual evidence when the initial observation is insufficient.",
+   "zh": "参考保真度并不总是反映感知偏好，视觉-语言模型可能会忽略决定人类偏好的细微差异。因此，可靠的比较需要学习如何权衡相互竞争的质量线索，并在初始观察不足时获取有针对性的视觉证据。"
+  }
+ ],
  "limits": [],
  "story": {
-  "task": "图像质量评估",
-  "what": "Pair-IQA通过对比图像与其内容对齐的参考图，学习二者视觉差异对感知质量的影响，结合工具引导的视觉检查实现从初步判断到精准评估的迭代过程",
-  "claim": "作者认为图像质量的感知差异主要源于纹理、边缘和伪影等视觉差异，而非内容一致性",
-  "prior": "前人基于视觉语言模型进行无参考图像质量评估时，多关注图像与参考图的语义一致性，忽略二者在纹理、边缘和伪影上的差异",
-  "gap": "前人方法忽视了图像与参考图在纹理、边缘和伪影等细节上的差异，这些差异才是决定感知质量的关键因素，Pair-IQA通过引导检查弥补了这一缺陷",
+  "task": "参考图像质量评估",
+  "what": "Pair-IQA通过对比图像与内容对齐参考图的视觉差异，学习感知偏好；引入同步缩放查看器和色调均衡工具，引导针对性视觉检查以暴露质量线索",
+  "claim": "作者认为参考图像的感知保真度并不总是反映人类偏好，细微的视觉差异才是决定感知质量的关键",
+  "prior": "前人多采用全参考方法，以像素或特征保真度作为质量代理，假设参考图是理想状态，忽略图像间的差异对感知的影响",
+  "gap": "传统方法假设参考图是完美无瑕的，导致保真度高反而不等于质量高；忽视了图像间纹理、边缘和缺陷的差异对人类感知的真正影响",
   "kind": "新方法",
-  "hook": "看差异，而非内容",
+  "hook": "保真度不等于质量，细节差异才是关键",
   "how": [
    {
     "h": "对比学习",
-    "d": "Pair-IQA同时评估图像与其内容对齐的参考图，通过奖励机制学习二者视觉差异如何影响相对感知质量，不依赖人类标注的工具使用轨迹"
+    "d": "直接比较候选图像与内容对齐参考图，学习二者在视觉差异上的感知偏好，通过奖励机制优化比较过程，不依赖人类标注的工具使用轨迹"
    },
    {
     "h": "同步缩放查看器",
-    "d": "使用同步缩放查看器对图像与参考图的对应局部区域进行并行观察，突出显示局部纹理和边缘差异"
+    "d": "在对应局部区域进行同步缩放，使用户能观察到图像间在细节上的差异，如纹理变化或边缘失真"
    },
    {
     "h": "色调均衡器",
-    "d": "通过色调均衡器消除强度不匹配导致的视觉遮蔽，暴露被掩盖的伪影和质量线索"
+    "d": "对图像进行色调校正，消除强度不匹配造成的遮蔽，暴露被掩盖的视觉质量线索，如噪声或色彩偏差"
    },
    {
     "h": "工具问题引导",
-    "d": "为每个检查设置工具问题，将检查与特定不确定性关联，指导工具选择和证据解释，实现判断的动态修正"
+    "d": "每个检查步骤关联一个具体不确定性，通过问题驱动工具选择，将视觉证据与比较中的不确定因素连接起来，支持判断修正"
    }
   ],
   "proof": [
    {
-    "h": "TID2013",
-    "d": "在TID2013数据集上，Pair-IQA在无参考IQA任务中达到优于现有VLM方法的性能，且在低质量图像上表现更稳定"
+    "h": "DiffIQA",
+    "d": "在DiffIQA上，Pair-IQA在Ref>Test方向达到83.6，优于A-FINE的82.3，且在反向方向表现更平衡，说明其有效缓解了保真度偏差"
    },
    {
-    "h": "CIFAR-IQA",
-    "d": "在CIFAR-IQA基准上，Pair-IQA通过工具引导检查显著提升了对纹理和伪影差异的敏感性，其判别能力优于仅依赖语义对齐的方法"
+    "h": "Zoom路线",
+    "d": "在Zoom检查路径上相对提升达11.7%，表明视觉细节检查显著增强了对细微差异的感知能力"
    },
    {
-    "h": "Pair-IQA-PR",
-    "d": "在Pair-IQA-PR任务中，模型通过工具引导的检查过程实现了从初步判断到最终评估的迭代，且在复杂伪影场景下判断更准确"
+    "h": "Tone路线",
+    "d": "在Tone检查路径上提升8.6%，说明色调校正暴露了被遮蔽的质量线索，对判断有实质性帮助"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Image quality assessment (IQA) is crucial to the development and evaluation of image processing systems. With rapid advances in vision-language models (VLMs), a growing body of research has explored quality score prediction, distortion analysis, and language-based quality reasoning. Subsequent efforts have improved the consistency of VLM predictions with human perceptual judgments. Nevertheless, most existing methods remain centered on blind or no-reference (NR) IQA, assessing images individually.",
+   "In many practical scenarios, the task of IQA is instead to judge the quality of an image based on a content-aligned reference of it. Conventional full-reference (FR) IQA assesses a candidate image by measuring its perceptual fidelity against a pristine reference. In this formulation, the reference serves as the fidelity anchor, while greater fidelity is used as a proxy for better perceptual quality. However, such a pristine reference may not be always available, and reference-relative pixel or feature differences may disagree with human perceptual preferences, as illustrated in Fig. 1(a). VLMs offer an alternative way to reference-based IQA without assuming that the reference is pristine or perceptually superior. Here, the reference provides corresponding content for comparison rather than a fixed quality upper bound. Content alignment retains approximate spatial correspondence without requiring pixel-wise registration. VLMs’ visual-semantic priors provide a strong basis for relating visible defects to image content and reasoning about how they affect the viewing experience.",
+   "To address these challenges, we propose Pair-IQA, a reference-based IQA framework integrating preference learning with question-guided visual inspection, as illustrated in Fig. 1(c)."
+  ],
+  "exp": [
+   "On DiffIQA, most fidelity-driven methods exceed 89% for Ref. > Test but fall below 39% in the reverse direction because greater fidelity no longer indicates better quality.",
+   "Generalized approaches such as A-FINE can alleviate this unbalanced directional bias, providing a better balance at 78.5/82.3.",
+   "Their DiffIQA averages range from 73.3 to 74.7, indicating that both strategies reduce the reference bias but remain limited on subtle paired differences.",
+   "ACC-only paired fine-tuning further improves Qwen3-VL, while Pair-IQA achieves the strongest overall performance with learned comparative inspection.",
+   "Its weighted DiffIQA average is 83.6, exceeding A-FINE by 3.7 points.",
+   "The trained full pipeline shows larger relative gains on the Zoom and Tone routes ( 11.7% and 8.6%) than on the Answer route ( 8.0%)."
+  ],
+  "ins": [
+   {
+    "s": "Here, the reference provides corresponding content for comparison rather than a fixed quality upper bound.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "The original pair and initial analysis remain available, so the evidence is interpreted comparatively rather than as two independent views.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "Neither term prescribes the tool, inspection region, or Tool Question; these behaviors are learned from their effect on the final decision rather than from distilled reasoning trajectories or annotated tool-use traces.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "It maps both candidates toward a shared luminance space rather than mapping either candidate to the other.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "The returned low-chroma views are supplementary evidence rather than independent quality predictions.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "It retains its provisional leaning and expresses the missing evidence as a concrete comparative question Q, rather than invoking a tool without an inspection objective.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "These two models and our Tool-IQA receive no pristine source I_R and produce a joint preference rather than separate per-image scores.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "This gap localizes most failures to tool execution rather than question formation.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.44806",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of Pair-IQA. (a) Two content-aligned candidates are jointly provided without a privileged reference. (b) The VLM forms a provisional preference and decides whether the initial observation is sufficient. (c) A decision-relevant Tool Question routes synchronized zoom or tone equalization to acquire paired evidence. (d) The evidence updates the final judgment, while GRPO learns the inspect-and-decide policy from pairwise accuracy.",
+  "imgs": [
+   "https://arxiv.org/html/2612.44806v1/method.png"
+  ],
+  "cap_zh": "Pair-IQA 的概述。(a) 提供两个内容对齐的候选图像，且不提供特权参考。(b) 视觉-语言模型形成临时偏好，并决定初始观察是否充分。(c) 一个与决策相关的工具问题会触发同步缩放或音量均衡以获取配对证据。(d) 证据更新最终判断，同时 GRPO 从成对准确性中学习检测与决策策略。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Conceptual overview. (a) Conventional FR-IQA ranks candidates based on their perceptual fidelity to a pristine reference, but the resulting order may disagree with human perceptual preference. (b) VLMs can directly compare a candidate image with a content-aligned reference of it without requiring exact pixel-wise correspondence, yet most existing VLM-based IQA methods focus on salient image content and overlook decisive quality cues. (c) Pair-IQA connects quality comparison with a Tool Question targeted at visual inspection, without assuming that the reference is pristine or perceptually superior.",
+  "imgs": [
+   "https://arxiv.org/html/2612.44806v1/demo.png"
+  ],
+  "cap_zh": "概念概览。(a) 传统的 FR-IQA 方法基于候选图像与纯净参考图像之间的感知保真度对候选图像进行排序，但由此产生的排序结果可能与人类感知偏好不一致。(b) 视觉-语言模型（VLMs）能够直接将候选图像与内容对齐的参考图像进行比较，而无需精确的像素级对应关系，然而大多数现有的基于 VLM 的 IQA 方法侧重于显著图像内容，忽略了决定性质量特征。(c) Pair-IQA 将质量比较与针对视觉检查的工具问题相连接，不假设参考图像为纯净或在感知上更优。"
+ },
  "insight": {
   "text": "图像质量的感知差异关键在于纹理、边缘和伪影等视觉差异，而非内容是否一致",
   "type": "发现现象",
   "basis": "作者观察到现有方法聚焦内容一致性却忽视视觉差异对感知质量的影响，从而提出通过对比差异来评估质量",
   "reuse": "可用于图像去噪、超分辨率重建和压缩感知中的质量感知任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

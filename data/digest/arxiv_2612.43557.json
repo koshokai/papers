@@ -3,72 +3,141 @@
  "t": "VILM: Voxel-Indexed Latent Memory for Video World Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "视频世界模型中的记忆建模",
-  "core": "VILM将场景观测存储在稀疏体素中，并关联其原始视角几何；通过目标条件注意力聚合可见记忆条目，生成与目标视角对齐的潜在特征",
-  "gain": "在RealEstate10K上生成质量与基线相当，且在视角回访任务中表现更优，说明记忆结构更有效",
+  "task": "视频世界建模",
+  "core": "VILM将场景观测存储在稀疏体素中，并结合源视角几何信息，通过目标条件注意力聚合相关观测以生成目标对齐的潜在特征",
+  "gain": "PSNR达到17.65 dB，DINOv2相似度最高，说明空间一致性更强，生成质量更优",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose VILM, a voxel-indexed latent memory framework that stores observations in sparse voxels together with their source viewing geometry."
  },
- "abs_zh": "视频世界模型使用显式的3D记忆来保持生成视图之间的空间一致性。然而，RGB空间的记忆存储密集的场景观测，并需要渲染和重新编码以在新视图上进行条件生成。我们提出VILM，一种基于体素索引的潜在记忆框架，该框架将观测存储在稀疏体素中，并与它们的源视角几何信息一起存储。给定一个目标相机，VILM识别可见的记忆条目，并使用目标条件注意力将相关观测聚合为与目标对齐的潜在特征以进行生成。直接从潜在记忆中读取避免了RGB渲染和VAE重新编码。新生成的潜在表示被纳入记忆中以支持后续生成。VILM对存储的观测进行压缩以限制记忆增长，并重用同一读取操作中的可见性信息来检索历史关键帧，而无需额外的渲染过程。检索到的关键帧潜在表示保留其原始空间布局，并补充目标对齐的条件。在RealEstate10K和DL3DV上的实验表明，VILM在前向生成质量上达到有竞争力的水平，并在视点重访方面优于评估的基线方法，同时降低了计算和内存开销。",
- "contrib": [],
+ "abs_zh": "视频世界模型通过显式的3D记忆来维持生成视图间的空间一致性。然而，RGB空间的记忆存储密集的场景观测，并需要渲染和重新编码以在新视图上条件化生成。我们提出VILM，一种基于体素索引的潜在记忆框架，将观测存储在稀疏体素中，并与它们的源视图几何信息一起保存。给定目标相机，VILM识别可见的记忆条目，并使用目标条件化的注意力机制将相关观测聚合为与目标对齐的潜在特征以进行生成。直接从潜在记忆中读取避免了RGB渲染和VAE重新编码。新生成的潜在表示被纳入记忆中，以支持后续生成。VILM对存储的观测进行压缩，以限制记忆增长，并利用相同读取操作中的可见性信息来检索历史关键帧，而无需额外的渲染过程。检索到的关键帧潜在表示保留其原始空间布局，并补充目标对齐的条件。在RealEstate10K和DL3DV上的实验表明，VILM在前向生成质量方面具有竞争力，并在视点重访方面优于评估的基线方法，同时降低了计算和内存开销。",
+ "contrib": [
+  {
+   "en": "We propose VILM, a voxel-indexed latent memory framework for video world models, as illustrated in Fig. 1.",
+   "zh": "我们提出VILM，一种基于体素索引的潜在记忆框架，用于视频世界模型，如图1所示。"
+  },
+  {
+   "en": "We propose VILM, a voxel-indexed latent memory that stores representations of the same scene surface from multiple viewpoints.",
+   "zh": "我们提出 VILM，一种基于体素索引的潜在记忆，用于存储来自多个视角的同一场景表面的表示。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "As illustrated in Fig. 2, VILM organizes historical latent observations from multiple viewpoints in a voxel-indexed 3D memory. Given a target camera trajectory, it identifies visible voxels and aggregates their stored observations through target-conditioned cross-attention. We select keyframes by voting over the source frames associated with visible voxels. The selected keyframes provide unwarped reference latents. Together, these conditions guide the generator to synthesize the next video segment. We use estimated depth to place the newly generated latents in 3D and write them back to memory. During writeback, we compress the memory by sharing a latent code among nearby observations with similar geometry, viewing conditions, and latent features.",
+    "zh": "如图2所示，VILM将来自多个视角的历史潜在观测组织到一个体素索引的3D记忆中。给定目标相机轨迹，它识别可见体素并通过目标条件下的交叉注意力聚合其存储的观测。我们通过对与可见体素关联的源帧进行投票来选择关键帧。所选关键帧提供未扭曲的参考潜在。这些条件共同引导生成器合成下一个视频片段。我们使用估计的深度将新生成的潜在放置到3D空间中，并将其写回记忆。在写回过程中，我们通过共享具有相似几何结构、视角条件和潜在特征的邻近观测的潜在码来压缩记忆。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "简介"
+   },
+   {
+    "en": "Voxel-indexed latent memory",
+    "zh": "体素索引的潜在记忆"
+   },
+   {
+    "en": "Latent Readout and Keyframe Retrieval",
+    "zh": "潜在读出与关键帧检索"
+   },
+   {
+    "en": "Conditioning and training",
+    "zh": "条件化与训练"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented VILM, a voxel-indexed latent memory for camera-controlled video generation. A target-conditioned reader fuses latent observations from multiple viewpoints, while the same visibility query identifies historical keyframes through source-frame voting. During writeback, nearby observations can share a representative latent vector, reducing the storage needed as scene history accumulates.",
+   "zh": "我们提出 VILM，一种基于体素索引的潜在记忆，用于相机控制的视频生成。一个目标条件化的读取器融合来自多个视角的潜在观测，而相同的可见性查询通过源帧投票识别历史关键帧。在写回过程中，邻近的观测可以共享一个代表性潜在向量，随着场景历史的积累，从而减少所需存储空间。"
+  },
+  {
+   "en": "Our experiments assess spatial consistency over a limited generation horizon.",
+   "zh": "我们的实验评估了在有限生成时间范围内的空间一致性。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work will investigate how to identify reliable observations, use revisits to correct accumulated drift, and retain details that may be needed much later while keeping memory growth manageable.",
+   "zh": "未来工作将探究如何识别可靠的观测数据，利用重访来校正累积的漂移，并在保持记忆增长可控的前提下保留可能在很久之后才需要的细节。"
+  }
+ ],
  "story": {
-  "task": "视频世界模型中的记忆建模",
-  "what": "VILM将场景观测存储在稀疏体素中，并关联其原始视角几何；通过目标条件注意力聚合可见记忆条目，生成与目标视角对齐的潜在特征",
-  "claim": "作者认为真正的空间一致性瓶颈在于RGB记忆的重复渲染与重编码，而非模型架构本身",
-  "prior": "前人使用RGB空间记忆，需渲染和重编码以条件生成新视角",
-  "gap": "RGB记忆需反复渲染和重编码，计算开销大且难以保持空间一致性，VILM通过体素索引和注意力聚合解决了这一问题",
+  "task": "视频世界建模",
+  "what": "VILM将场景观测存储在稀疏体素中，并结合源视角几何信息，通过目标条件注意力聚合相关观测以生成目标对齐的潜在特征",
+  "claim": "作者认为真正的空间一致性瓶颈在于密集RGB记忆的渲染与重编码，而非模型架构本身",
+  "prior": "前人使用RGB空间记忆存储密集场景观测，需渲染和重编码以条件生成新视角",
+  "gap": "RGB记忆需反复渲染与重编码，计算开销大且难以保持空间一致性，VILM通过体素索引和潜在特征聚合解决了这一问题",
   "kind": "新方法",
-  "hook": "体素索引替代RGB记忆，省去渲染重编码",
+  "hook": "体素索引替代RGB记忆，读写更高效",
   "how": [
    {
     "h": "体素索引存储",
-    "d": "将观测压缩为稀疏体素并记录其源视角几何，避免存储密集RGB图像"
+    "d": "将多视角下的场景表面表示存储在稀疏体素网格中，每个体素关联其源视角几何信息"
    },
    {
-    "h": "目标条件注意力",
-    "d": "根据目标相机识别可见体素，使用目标条件注意力聚合相关体素特征生成目标对齐的潜在特征"
+    "h": "目标条件读取",
+    "d": "给定目标相机轨迹，识别可见体素并利用目标条件交叉注意力聚合其存储的观测，生成目标对齐的潜在特征"
    },
    {
-    "h": "记忆更新",
-    "d": "新生成的潜在表示被写入记忆，用于后续视角生成，实现记忆的持续扩展"
+    "h": "关键帧选择",
+    "d": "通过对可见体素关联的源帧进行投票，选出关键帧，提供未扭曲的参考潜在表示"
    },
    {
-    "h": "关键帧复用",
-    "d": "利用相同读出的可见性信息检索历史关键帧，其潜在特征保留原始空间布局，补充目标条件"
+    "h": "写回压缩",
+    "d": "将新生成的潜在表示写回记忆，通过共享几何相似、视角相近且特征相似的邻近观测的潜在码，实现内存压缩"
    }
   ],
   "proof": [
    {
     "h": "RealEstate10K",
-    "d": "在RealEstate10K上生成质量与基线相当，且在视角回访任务中表现更优，说明记忆结构更有效"
+    "d": "PSNR达到17.65 dB，DINOv2相似度最高，说明空间一致性更强，生成质量更优"
    },
    {
     "h": "DL3DV",
-    "d": "在DL3DV上显著降低渲染和重编码开销，同时保持生成质量，证明计算效率提升"
+    "d": "PSNR达15.23 dB，SSIM最高，LPIPS和CLIP相似度排名第二，表明视觉保真度领先"
+   },
+   {
+    "h": "Table 4",
+    "d": "推理时间与场景记忆占用最低，证明计算开销和内存开销显著减少"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Recent advances in camera-conditioned video diffusion models have enabled increasingly realistic video generation, creating new possibilities for visual world simulation. Conditioned on an initial image and a camera trajectory, these models can synthesize observations as a viewer explores an environment. Extending generation beyond a single clip can proceed autoregressively, with previously generated content conditioning subsequent predictions. However, without a memory of previously observed regions, these models can struggle to maintain spatial consistency. Scene layouts may gradually change, and objects may appear differently when the camera returns to a previously observed region."
+  ],
+  "exp": [
+   "As shown in Table 1, VILM achieves the highest PSNR on both datasets, with 17.65 dB on RealEstate10K and 15.23 dB on DL3DV.",
+   "It also achieves the highest DINOv2 similarity on both datasets, ranks second in SSIM, LPIPS, and CLIP similarity on RealEstate10K, and achieves the highest SSIM while ranking second in LPIPS and CLIP similarity on DL3DV.",
+   "As shown in Table 2, VILM achieves the highest PSNR on both datasets, with 16.93 dB on RealEstate10K and 14.59 dB on DL3DV.",
+   "It also achieves the best SSIM, LPIPS, and CLIP similarity on both datasets, while ranking first in DINOv2 similarity on DL3DV and second on RealEstate10K.",
+   "Table 3 shows that multi-view reading improves all three metrics under both retrieval strategies.",
+   "As shown in Table 4, VILM achieves the lowest inference time and scene-memory footprint."
+  ],
+  "ins": []
+ },
+ "aid": "2612.43557",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of VILM. We use estimated depth to place source latents in a sparse voxel memory. For each target view, a single visibility query identifies the voxels used for both latent reading and keyframe retrieval. Cross-attention uses the target camera rays and pose to fuse multi-view latents from the visible voxels. The same voxels vote for their associated source frames, and the selected keyframes provide reference latents in their original spatial layout. Both outputs condition the video DiT. During writeback, we place the generated latents in memory using estimated depth and compress redundant observations in local 3D regions by sharing latent codes.",
+  "imgs": [
+   "https://arxiv.org/html/2612.43557v1/VILM_Framework_Clean_Output.png"
+  ],
+  "cap_zh": "视觉-语言模型概述。我们使用估计深度将源潜变量放置在稀疏体素内存中。对于每个目标视角，一个可见性查询确定用于潜变量读取和关键帧检索的体素。交叉注意力利用目标相机射线和姿态融合来自可见体素的多视角潜变量。相同的体素对它们关联的源帧进行投票，而选定的关键帧在其原始空间布局中提供参考潜变量。两个输出均条件化视频DiT。在写回过程中，我们使用估计深度将生成的潜变量放置到内存中，并通过在局部3D区域中共享潜变量码来压缩冗余观测。"
+ },
  "insight": {
   "text": "空间一致性的问题根源在于RGB记忆的重复渲染与重编码，而非记忆结构或生成模型本身",
   "type": "找准瓶颈",
   "basis": "作者观察到RGB空间记忆需要频繁渲染和重编码，导致计算开销大且不高效，因此提出基于体素的稀疏存储以避免这一过程",
   "reuse": "可以用于视频理解、3D场景重建、动态环境建模等需要长期空间一致性维护的任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

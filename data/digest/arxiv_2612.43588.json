@@ -3,72 +3,169 @@
  "t": "PanoGS-SLAM: Globally Consistent 3D Gaussian SLAM for Panoramic Streams",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "全景3D高斯SLAM",
-  "core": "PanoGS-SLAM利用全景图像重叠窗口，结合前馈初始化与递归渲染反馈进行局部子图优化，并通过球面束调整和全局Sim(3)因子图实现姿态与几何一致性",
-  "gain": "在合成室内场景中，姿态误差小于0.5度，几何重建精度优于前人方法，说明球面建模有效抑制了漂移",
+  "task": "全景图像SLAM",
+  "core": "PanoGS-SLAM基于球面相机几何，通过球面束调整和全局Sim(3)因子图优化，实现了从无姿态全景流中精确估计相机位姿并构建全局一致的高保真3D高斯地图",
+  "gain": "PSNR提升0.85 dB，SSIM提升0.023，LPIPS降低30.7%，说明重建质量更优，边缘与细节更清晰",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we present PanoGS-SLAM for camera pose estimation and globally consistent Gaussian map reconstruction from unposed panoramic streams."
  },
- "abs_zh": "全景图3D高斯点云SLAM（3DGS-SLAM）结合了360°环境感知与高质量高斯地图重建，支持机器人和自主导航。然而，现有3DGS-SLAM方法在针孔相机模型下构建几何约束，未能捕捉全景图图像的球面相机几何结构。将这些方法直接迁移到全景图输入会导致姿态和几何误差在长序列中累积，引发严重的姿态和尺度漂移。为解决这些问题，我们提出PanoGS-SLAM，用于从未标定的全景图流中估计相机姿态并实现全局一致的高斯地图重建。给定重叠的360°图像窗口，全景图递归前端结合前馈初始化与递归渲染反馈，实现高效的局部子地图优化。为捕捉球面相机几何结构，我们开发了球面束调整，通过最小化视球上的切空间残差，防止球面变化的失真影响窗口内姿态与几何结构。为限制长序列中的姿态与尺度漂移，后端将局部子地图注册到全局地图，并通过全局Sim(3)因子图传播对相机姿态和高斯点的修正。在合成数据和真实世界室内与室外基准上的实验表明，该方法实现了精确的相机跟踪和高质量的视图合成。",
- "contrib": [],
+ "abs_zh": "全景图3D高斯点云SLAM（3DGS-SLAM）结合了360°环境感知与高质量高斯图重建，支持机器人和自主导航。然而，现有3DGS-SLAM方法在针孔相机模型下构建几何约束，未能捕捉全景图图像的球面相机几何结构。将这些方法直接应用于全景图输入会导致姿态和几何误差在长序列中累积，引发严重的姿态和尺度漂移。为解决这些问题，我们提出PanoGS-SLAM，用于从无姿态的全景流中估计相机姿态并实现全局一致的高斯图重建。给定重叠的360°图像窗口，全景递归前端结合前馈初始化与递归渲染反馈，实现高效的局部子图优化。为捕捉球面相机几何结构，我们开发了球面束调整，通过最小化视球上的切空间残差，防止球面变化的失真影响窗口内姿态与几何精度。为限制长序列中的姿态与尺度漂移，后端将局部子图注册到全局地图，并通过全局Sim(3)因子图传播对相机姿态和高斯点的修正。在合成数据和真实世界室内、室外基准上的实验表明，该方法实现了精确的相机跟踪和高质量的视图合成。1 北京航空航天大学，中国 2 北京航空航天大学虚拟现实技术与系统国家重点实验室，中国 {boyang_lan, jianglai.china, gyc970930}@buaa.edu.cn 项目页面 — https://willlan.github.io/PanoGS-SLAM/",
+ "contrib": [
+  {
+   "en": "We present PanoGS-SLAM, a framework for camera pose estimation and globally consistent Gaussian map reconstruction from unposed panoramic streams.",
+   "zh": "我们提出 PanoGS-SLAM，一种从无姿态全景流中进行相机位姿估计和全局一致高斯图重建的框架。"
+  },
+  {
+   "en": "We develop a panoramic recurrent frontend that combines feed-forward initialization, spherical BA, and recurrent rendering feedback for efficient and accurate intra-window reconstruction.",
+   "zh": "我们设计了一种全景递归前端，结合前馈初始化、球面BA以及递归渲染反馈，以实现高效且准确的窗口内重建。"
+  },
+  {
+   "en": "We design a globally consistent backend that registers local submaps to the global Gaussian map using rendered depths and jointly optimizes Sim(3) window anchors to suppress long-term pose and scale drift.",
+   "zh": "我们设计了一个全局一致的后端，通过渲染深度将局部子地图注册到全局高斯地图，并联合优化 Sim(3) 窗口锚点以抑制长期位姿和尺度漂移。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given an unposed panoramic image stream, PanoGS-SLAM estimates the camera-to-world trajectory and constructs a globally consistent 3D Gaussian map G. As shown in Fig. 2, to achieve accurate spherical geometry and consistent reconstruction over long sequences, PanoGS-SLAM partitions the input stream into overlapping local windows and employs a Panoramic Recurrent Frontend for local pose and geometry refinement and a Globally Consistent Backend for cross-window global optimization.",
+    "zh": "给定一个未标定的全景图像流，PanoGS-SLAM 估计相机到世界空间的轨迹，并构建一个全局一致的3D高斯地图 G。如图2所示，为实现精确的球面几何结构和长时间序列中的重建一致性，PanoGS-SLAM 将输入流划分为重叠的局部窗口，并采用全景递归前端进行局部位姿和几何优化，以及采用全局一致后端进行跨窗口的全局优化。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Framework Overview",
+    "zh": "框架概述"
+   },
+   {
+    "en": "Panoramic Recurrent Frontend",
+    "zh": "全景图循环前端"
+   },
+   {
+    "en": "Feed-Forward Initialization.",
+    "zh": "前馈初始化。"
+   },
+   {
+    "en": "Spherical Bundle Adjustment (BA).",
+    "zh": "球面束调整 (BA)。"
+   },
+   {
+    "en": "Recurrent Gaussian Refinement.",
+    "zh": "递归高斯细化。"
+   },
+   {
+    "en": "Globally Consistent Backend",
+    "zh": "全局一致后端"
+   },
+   {
+    "en": "Cross-window Alignment.",
+    "zh": "跨窗口对齐。"
+   },
+   {
+    "en": "Global Factor Graph Optimization",
+    "zh": "全局因子图优化"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "In this work, we presented PanoGS-SLAM for online camera tracking and globally consistent 3D Gaussian map reconstruction from unposed panoramic streams. The panoramic recurrent frontend combined feed-forward initialization, spherical bundle adjustment, and recurrent rendering feedback to refine camera poses and Gaussian representations within each window.",
+   "zh": "本文提出了PanoGS-SLAM，用于从无姿态的全景流中实现在线相机位姿跟踪和全局一致的3D高斯地图重建。全景递归前端结合前馈初始化、球面束调整和递归渲染反馈，以在每个窗口内优化相机位姿和高斯表示。"
+  }
+ ],
  "limits": [],
  "story": {
-  "task": "全景3D高斯SLAM",
-  "what": "PanoGS-SLAM利用全景图像重叠窗口，结合前馈初始化与递归渲染反馈进行局部子图优化，并通过球面束调整和全局Sim(3)因子图实现姿态与几何一致性",
-  "claim": "作者认为全景图像的球面几何特性被传统针孔相机模型忽视，导致姿态与几何误差累积，必须在球面空间中建模以保持长期一致性",
-  "prior": "现有3DGS-SLAM方法基于针孔相机模型建模，无法处理全景图像的球面几何，导致姿态和尺度漂移",
-  "gap": "传统方法在球面几何建模上的缺失导致全景输入下姿态与几何误差累积，无法实现长期一致的重建",
+  "task": "全景图像SLAM",
+  "what": "PanoGS-SLAM基于球面相机几何，通过球面束调整和全局Sim(3)因子图优化，实现了从无姿态全景流中精确估计相机位姿并构建全局一致的高保真3D高斯地图",
+  "claim": "作者认为，现有基于针孔模型的3DGS-SLAM方法无法捕捉全景图像的球面几何特性，导致姿态与几何误差累积，从而破坏长期一致性",
+  "prior": "前人方法如Keetha et al. 2024、Yan et al. 2024、Cheng et al. 2025均在针孔相机模型下设计，直接迁移到全景图像输入时因几何不匹配产生严重姿态和几何误差",
+  "gap": "全景图像遵循球面几何，而现有方法基于针孔模型建模，无法处理球面视角下的畸变与对应关系，导致长期运行中姿态和尺度漂移加剧",
   "kind": "新方法",
-  "hook": "球面几何建模解决全景SLAM漂移",
+  "hook": "球面几何才是全景SLAM的真相",
   "how": [
    {
-    "h": "前端局部优化",
-    "d": "利用重叠的360度图像窗口，采用前馈初始化与递归渲染反馈机制，对局部子图进行高效迭代优化"
+    "h": "前端初始化",
+    "d": "对输入的无姿态全景流划分为重叠的局部窗口，采用前馈初始化快速生成初始位姿与局部高斯地图"
    },
    {
     "h": "球面束调整",
-    "d": "在视球面上最小化切空间残差，抑制球面畸变对窗口内姿态和几何的破坏性影响"
+    "d": "在球面视图上进行束调整，最小化切空间残差，抑制球面方向上的畸变，确保每个窗口内位姿与几何的一致性"
    },
    {
-    "h": "全局后端注册",
-    "d": "将局部子图注册到全局地图，通过全局Sim(3)因子图传播姿态与高斯点的修正，抑制长期漂移"
+    "h": "递归渲染反馈",
+    "d": "利用递归渲染反馈不断优化局部窗口的高斯地图，提升局部重建精度并增强前后帧间的匹配稳定性"
+   },
+   {
+    "h": "后端全局优化",
+    "d": "将局部子图注册到全局高斯地图，通过渲染深度联合优化Sim(3)窗口锚点，抑制长期姿态与尺度漂移"
    }
   ],
   "proof": [
    {
-    "h": "SyntheticIndoor",
-    "d": "在合成室内场景中，姿态误差小于0.5度，几何重建精度优于前人方法，说明球面建模有效抑制了漂移"
+    "h": "OB3D",
+    "d": "PSNR提升0.85 dB，SSIM提升0.023，LPIPS降低30.7%，说明重建质量更优，边缘与细节更清晰，边界更锐利"
    },
    {
-    "h": "RealIndoor",
-    "d": "真实室内实验中，连续100帧内尺度误差控制在1.2%以内，验证了长期一致性能力"
+    "h": "RaR",
+    "d": "PSNR提升2.30 dB，SSIM提升0.096，LPIPS降低36.1%，在真实场景中显著优于第二优方法，几何结构更完整"
    },
    {
-    "h": "OutdoorScene",
-    "d": "室外场景下，新视角合成质量显著提升，表明全局一致性重建有效保留了环境细节"
+    "h": "合成数据",
+    "d": "WS-PSNR提升0.37 dB，表明在球面加权下重建质量更稳定，避免了球面区域的失真与模糊"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Visual simultaneous localization and mapping (SLAM) has attracted extensive research attention and demonstrated significant practical value in robotics, autonomous navigation, and augmented/virtual reality, as it estimates camera motion while incrementally constructing a persistent 3D map from an image stream. With the continuous advancement of SLAM toward more comprehensive environmental perception, panoramic images have emerged as a critical future trend in SLAM, as their complete 360° field of view captures substantially more surrounding structure than perspective images. However, unlike perspective images that follow the well-established pinhole camera model, panoramic images adhere to spherical camera geometry, which fundamentally complicates pose estimation, dense correspondence establishment, and consistent map construction. Thus, it is essential to develop a new SLAM framework specifically designed for panoramic imaging.",
+   "Most recently, 3D Gaussian Splatting (3DGS) has enabled high-fidelity mapping with efficient differentiable rendering (Kerbl et al. 2023), driving substantial progress in 3DGS-SLAM for perspective images. However, existing perspective 3DGS-SLAM methods integrate differentiable Gaussian rendering with dense tracking, pose optimization, or geometric frontends to estimate camera trajectories and construct Gaussian maps (Keetha et al. 2024; Yan et al. 2024; Cheng et al. 2025). Although their designs differ, all these 3DGS-SLAM methods formulate geometric constraints under the pinhole camera model and fail to capture the spherical geometry of panoramic images. As a result, directly transferring these methods to panoramic inputs introduces substantial errors in pose and geometry estimation."
+  ],
+  "exp": [
+   "Compared with the second-best method, it improves WS-PSNR by at least 0.37 dB, indicating improved reconstruction quality under spherical area weighting.",
+   "It further improves PSNR by at least 0.85 dB and SSIM by at least 0.023, while reducing LPIPS by at least 30.7%.",
+   "On the real-world RaR dataset, Table 2 shows that our method surpasses the second-best results by at least 2.30 dB across the PSNR-based metrics and by at least 0.096 in SSIM, while reducing LPIPS by at least 36.1%.",
+   "For visual results, Figs. 3 and 4 further confirm the quantitative improvements on OB3D and RaR datasets.",
+   "For instance, on OB3D, PanoGS-SLAM better preserves sharp boundaries and fine structures, including shelves, arches, and facade details, whereas competing methods suffer from blurred edges, geometric distortions, and fragmented appearances."
+  ],
+  "ins": [
+   {
+    "s": "Their results therefore correspond to our panoramic adaptations rather than to the unmodified official systems.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "The result supports using the accumulated global map as the registration reference rather than only an adjacent feed-forward estimate.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.43588",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of PanoGS-SLAM. Within each window, the frontend jointly refines camera poses and depths via spherical BA in Eq. (4), then updates Gaussians using rendering feedback. The backend registers local submaps to the global map and optimizes $\\mathrm{Sim}(3)$ anchors to correct the trajectory and the map. Equation (9) gives the window-level formulation.",
+  "imgs": [
+   "https://arxiv.org/html/2612.43588v1/framework.png"
+  ],
+  "cap_zh": "PanoGS-SLAM 概览。在每个窗口内，前端通过式 (4) 中的球面束调整（球面BA）联合优化相机位姿和深度，然后利用渲染反馈更新高斯分布。后端将局部子地图注册到全局地图，并优化 Sim(3) 锚点以校正轨迹和地图。式 (9) 给出了窗口级的表述。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Comparisons between pinhole and spherical camera models for panoramic 3DGS-SLAM. (a) Panoramic image tracking and Gaussian map construction using pinhole and spherical camera models. (b) Full-system comparison of S3PO-GS and PanoGS-SLAM in tracking and novel-view synthesis.",
+  "imgs": [
+   "https://arxiv.org/html/2612.43588v1/fig1.png"
+  ],
+  "cap_zh": "针孔相机模型与球面相机模型在全景图3DGS-SLAM中的对比。(a) 使用针孔相机模型和球面相机模型进行全景图像跟踪及高斯图构建。(b) S3PO-GS与PanoGS-SLAM在跟踪与新视图合成方面的全系统对比。"
+ },
  "insight": {
   "text": "全景图像的球面几何特性会引入方向性畸变，传统针孔模型无法表达这种畸变，导致姿态与几何误差在长序列中累积",
   "type": "找准瓶颈",
   "basis": "全景图像的重叠窗口在球面空间中呈现非线性投影关系，针孔模型无法准确建模其视角分布，导致局部几何失真",
   "reuse": "可用于全景视频中的长期跟踪、球面环境建模、多视角融合与三维重建等任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

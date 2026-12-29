@@ -3,76 +3,147 @@
  "t": "Will It Flip? Single-Run Detection of Answer Flips in Greedy LLM Inference",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "单次运行检测答案翻转",
-  "core": "单次运行翻转检测方法通过分析推理轨迹和隐藏状态，识别出在重复推理中可能改变的最终答案",
-  "gain": "在MMLU上，基于隐藏状态的探针平均预测效果最优，最高分组中翻转频率达全基准的3.5倍，说明隐藏状态蕴含强信号",
+  "task": "单次运行翻转检测",
+  "core": "从一次推理运行中识别出若重新执行会改变答案的问题，基于最终隐藏状态构建简单探针进行预测",
+  "gain": "在MMLU上，探针得分最高的10%问题中翻转频率是全基准的3.5倍，说明高分问题具有显著更高的翻转倾向",
   "kind": "分析研究"
  },
  "about": {
   "en": "We introduce single-run flip detection, the task of identifying from one inference run the answers that would change if the query were run again."
  },
- "abs_zh": "重复的贪婪推理使用大型语言模型并不一定返回相同的答案。动态批处理会改变非结合性浮点数归约的顺序，当领先token候选值几乎相等时，由此产生的扰动可能将生成过程引导至不同的路径，最终得到不同的答案。这种答案翻转现象已有文献记载，但在整体准确率中几乎不可见，而标准解决方案——批处理不变推理——必须应用于每个查询，从而减慢所有查询的推理速度。我们引入单次运行翻转检测，即从一次推理运行中识别出那些若再次运行查询则会改变的答案。我们测量每个问题的翻转概率，即两次独立执行结果不一致的可能性。可能引起翻转的原因，如问题模糊性、问题难度和模型置信度较低，各自只能部分解释该现象。因此，我们比较了基于提示、推理轨迹和模型隐藏状态的单次运行预测器。在四个模型和六个具有离散最终答案的基准上，对最终隐藏状态进行的简单探测在平均表现上预测翻转概率最佳，表明单次运行中蕴含了关于哪些答案会变化的有用信号。检测使推理更便宜且更准确，同时使评估更可靠。在探测得分最高的10%问题中，翻转频率是完整基准中的3.5倍。在MMLU上，仅对最高得分问题使用批处理不变内核，可将平均翻转概率减半，额外延迟为17%，而给予这些问题20%的自一致性预算，可恢复47%的oracle准确率增益。",
- "contrib": [],
+ "abs_zh": "重复的贪婪推理使用大型语言模型并不一定返回相同的答案。动态批处理会改变非结合性浮点数归约的顺序，当领先token候选值非常接近时，由此产生的扰动可能将生成过程引导至不同的路径，最终得到不同的答案。这种答案翻转现象已有文献记载，但在整体准确率中几乎不可见，而标准解决方案——批处理不变推理——必须应用于每个查询，从而减慢所有查询的推理速度。我们引入单次运行翻转检测，即从一次推理运行中识别出那些若重新运行查询则会改变的答案。我们测量每个问题的翻转概率，即两次独立执行结果不一致的概率。可能引起翻转的原因，如问题模糊性、问题难度和模型置信度较低，各自只能部分解释该现象。因此，我们比较了基于提示、推理轨迹和模型隐藏状态的单次运行预测器。在四个模型和六个具有离散最终答案的基准上，对最终隐藏状态进行的简单探测在平均表现上预测翻转概率最佳，表明单次运行中蕴含了关于哪些答案会变化的有用信号。检测使推理更便宜且更准确，也使评估更可靠。在探测得分最高的10%问题中，翻转频率是完整基准中的3.5倍。在MMLU上，仅对最高得分问题使用批处理不变内核，可将平均翻转概率减半，额外延迟为17%，而给予这些问题20%的自一致性预算，可恢复47%的oracle准确率增益。",
+ "contrib": [
+  {
+   "en": "We introduce single-run flip detection, the task of identifying from one inference run which answers would change if the query were run again.",
+   "zh": "我们提出单次运行翻转检测，即在一次推理运行中识别出哪些答案如果重新运行查询会发生变化。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Answer Flipping under Greedy Decoding",
+  "paras": [
+   {
+    "en": "Under greedy decoding, changes in batching and scheduling can alter floating-point reduction order and slightly perturb token logits (Yuan et al., 2025; He et al., 2025a). When competing tokens are nearly tied, a perturbation can change a token decision and propagate through subsequent generation, producing a different final answer (Figure 1). We formalize this sample-level susceptibility through the distribution of answers induced by repeated executions. Appendix A discusses related work.",
+    "zh": "在贪婪解码中，批处理和调度的变化会改变浮点运算的缩减顺序，并略微扰动token的对数概率（Yuan et al., 2025; He et al., 2025a）。当竞争的token几乎相等时，一个扰动可能改变一个token的决策，并通过后续生成传播，产生不同的最终答案（图1）。我们通过重复执行诱导的答案分布来形式化这种样本级别的敏感性。附录A讨论了相关工作。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Mechanism and Definition",
+    "zh": "机制与定义"
+   },
+   {
+    "en": "Prevalence and Severity of Answer Flipping",
+    "zh": "答案翻转的普遍性与严重性"
+   },
+   {
+    "en": "Implications for Model Errors and Reproducibility",
+    "zh": "对模型错误和可重复性的启示"
+   },
+   {
+    "en": "Potential Explanatory Factors for Answer Flipping",
+    "zh": "导致答案翻转的潜在解释因素"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Repeated greedy inference can change individual answers. We introduced single-run flip detection: identifying from one run the answers that would change on re-execution. Ambiguity, difficulty and model confidence each explain flipping only partly, but a simple probe on the final hidden state predicts flip probability best on average across four models and six benchmarks, and its scores make repeatable serving cheaper, direct self-consistency samples, and mark run-dependent evaluation results.",
+   "zh": "重复的贪婪推理可能改变单个答案。我们提出了单次运行翻转检测：从一次运行中识别出在重新执行时会改变的答案。模糊性、难度和模型置信度各自只能部分解释翻转现象，但对最终隐藏状态进行一个简单的探测，在四个模型和六个基准上平均表现最佳，其得分使得可重复服务更经济，支持直接的自一致性采样，并标记出依赖运行的评估结果。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Our experiments cover four compact models and six benchmarks on an A100-based vLLM deployment. Other model scales, hardware platforms and serving implementations may show different flip-probability distributions and latency trade-offs. Resource constraints kept us from measuring flip probability on substantially larger open-weight models, since each label requires 100 executions per question.",
+   "zh": "我们的实验涵盖了在基于A100的vLLM部署上四个紧凑模型和六个基准。其他模型规模、硬件平台和服务实现方式可能会表现出不同的翻转概率分布和延迟权衡。由于资源限制，我们未能对显著更大的开源模型进行翻转概率测量，因为每个标签需要每问题执行100次。"
+  },
+  {
+   "en": "We do not evaluate models served through APIs, which include most current state-of-the-art systems.",
+   "zh": "我们不评估通过API提供的模型，其中包含大多数当前最先进的系统。"
+  }
+ ],
  "story": {
-  "task": "单次运行检测答案翻转",
-  "what": "单次运行翻转检测方法通过分析推理轨迹和隐藏状态，识别出在重复推理中可能改变的最终答案",
-  "claim": "作者认为答案翻转的本质是模型在接近并列的候选中受微小扰动影响，而非推理过程的固有错误",
-  "prior": "前人通过批量不变推理来避免翻转，但会显著增加推理延迟且无法在单次运行中预测翻转风险",
-  "gap": "传统方法依赖重复推理，导致效率低下且无法在单次运行中识别翻转风险，忽略了隐藏状态中的潜在信号",
+  "task": "单次运行翻转检测",
+  "what": "从一次推理运行中识别出若重新执行会改变答案的问题，基于最终隐藏状态构建简单探针进行预测",
+  "claim": "作者认为答案翻转并非由单一因素主导，而是多因素共同作用的结果，最终隐藏状态蕴含了最可靠的翻转信号",
+  "prior": "前人通过多次运行比较评估翻转现象，或依赖问题模糊性、难度、模型置信度等间接因素解释翻转，但缺乏对单次运行中翻转信号的直接建模",
+  "gap": "前人方法依赖重复运行，计算开销大且无法在单次推理中提前判断翻转风险；现有解释因素各自贡献有限，缺乏统一、可操作的预测机制",
   "kind": "分析研究",
-  "hook": "隐藏状态预示翻转风险",
+  "hook": "最终隐藏状态预示翻转",
   "how": [
    {
-    "h": "提取提示信息",
-    "d": "从原始输入中提取问题文本和上下文，用于判断问题是否模糊或复杂"
+    "h": "构建翻转探针",
+    "d": "设计一个基于最终隐藏状态的简单探针，用于预测单次推理中答案是否可能发生翻转"
    },
    {
-    "h": "分析推理轨迹",
-    "d": "追踪模型在生成过程中的中间步骤，观察候选路径的稳定性与变化趋势"
+    "h": "评估探针性能",
+    "d": "在四个模型和六个基准数据集上测试探针对翻转概率的预测能力，比较其与基于提示、推理轨迹、置信度等其他特征的预测方法"
    },
    {
-    "h": "读取隐藏状态",
-    "d": "获取最终隐藏状态向量，作为预测翻转概率的直接输入特征"
-   },
-   {
-    "h": "构建预测模型",
-    "d": "基于上述特征训练一个简单探针模型，输出每个问题的翻转概率"
+    "h": "应用探针筛选",
+    "d": "将探针得分高的问题标记为高翻转风险，用于后续的重运行或自一致性采样策略中"
    }
   ],
   "proof": [
    {
     "h": "MMLU",
-    "d": "在MMLU上，基于隐藏状态的探针平均预测效果最优，最高分组中翻转频率达全基准的3.5倍，说明隐藏状态蕴含强信号"
+    "d": "在MMLU上，探针得分最高的10%问题中翻转频率是全基准的3.5倍，说明高分问题具有显著更高的翻转倾向"
    },
    {
-    "h": "MMLU",
-    "d": "仅对探针得分最高的10%问题重运行，翻转概率从原始17%降至一半，验证了高风险问题的可识别性"
-   },
-   {
-    "h": "MMLU",
-    "d": "给高分问题分配20%自一致性预算，恢复了47%的理论最优准确率，证明检测可提升实际性能"
+    "h": "Qwen3-4B-Instruct",
+    "d": "在20%自一致性预算下，探针恢复了47.4%的理论准确率增益，优于所有基线方法"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Large language models (LLMs) are increasingly used in conversational assistants, automated coding tools, and healthcare agents, where their outputs may guide real-world actions. Average accuracy does not capture whether a model gives the same answer to the same question under the same conditions (Song et al., 2025). Greedy decoding, which selects the highest-probability token at every step (temperature 0), is commonly assumed to guarantee this repeatability because, with sampling disabled, each token is selected deterministically in exact arithmetic.",
+   "In practice, however, this guarantee does not always hold. Even when the model weights, prompt, and decoding configuration are fixed, dynamic batching and scheduling can change the realized serving context. Because floating-point addition is non-associative, these changes can alter reduction order and slightly perturb token logits (Yuan et al., 2025; He et al., 2025a; Messina and Scotta, 2026). As illustrated in Figure 1(a), when the leading token candidates are nearly tied, such perturbations can change the selected token. The two generations may then follow different reasoning paths and produce different final answers. We study tasks whose responses end in a discrete, automatically extractable final answer (an option letter, a number or an expression), so that two executions either agree or disagree. We call this phenomenon answer flipping.",
+   "This non-determinism is well documented. Prior work has measured it through run-to-run variation in benchmark accuracy and through per-question agreement across runs (Atıl et al., 2025; Wang and Wang, 2025; Nicholson, 2026) and traced it to batch-dependent floating-point reduction order (Yuan et al., 2025; He et al., 2025a).",
+   "We show that detection is useful in practice."
+  ],
+  "exp": [
+   "We study reliability-aware inference and evaluation in three settings: reducing the system-level flip probability (§4.1), improving accuracy through selective self-consistency (§4.2), and marking which per-question evaluation results would change in another run (§4.3).",
+   "Self-consistency (SC) improves accuracy by aggregating multiple sampled responses (Wang et al., 2023).",
+   "Appendix Table 12 reports the fraction of oracle gain recovered at each budget, and Appendix D.2 the absolute accuracies.",
+   "At a 20% budget, the flip probe recovers 47.4% of the attainable gain for Qwen3-4B-Instruct and 26.8% for Ministral-3-8B-Reasoning, exceeding all compared selection baselines at this budget."
+  ],
+  "ins": [
+   {
+    "s": "The final answer comes at the end of a reasoning trace, so it reflects the path that trace took rather than one uncertain decision.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "On MMLU, difficulty and stated confidence correlate only weakly with flip probability (Spearman 0.31 and 0.26), and we find no evidence that disambiguating a question reduces its flip rate.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "With a detector, only those answers need to be made repeatable, instead of slowing every query with batch-invariant kernels.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We show that simple methods already solve this task to a good extent.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We show that detection is useful in practice.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We find no evidence that disambiguating AmbigQA questions reduces their observed flip rate.",
+    "sec": "Answer Flipping under Greedy Decoding"
+   }
+  ]
+ },
+ "aid": "2612.41823",
  "insight": {
   "text": "模型在候选答案接近并列时，微小的浮点扰动会因隐藏状态的敏感性导致路径偏移，从而引发翻转",
   "type": "找准瓶颈",
   "basis": "动态批处理改变浮点运算顺序，当候选首token接近时，扰动足以改变推理路径，且隐藏状态对初始扰动敏感",
   "reuse": "可应用于低置信度推理场景、多轮对话一致性检测、模型稳定性评估"
- },
- "iv": 2,
- "tv": 1
+ }
 }

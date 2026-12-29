@@ -3,66 +3,161 @@
  "t": "Visual Vital Neurons: A Sparse Neuron Set Maintains Visual Viability in Large Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "视觉存活神经元识别",
-  "core": "识别出一组极稀疏且跨任务一致的视觉编码器神经元，称为视觉关键神经元（Visual Vital Neurons, VVNs），其激活可维持模型对图像的依赖性",
-  "gain": "在MME数据集上，抑制VVNs导致图像相关任务性能下降超过80%，而无图像生成能力基本不变",
+  "task": "视觉可及性维持",
+  "core": "识别出一组极稀疏且跨任务一致的视觉关键神经元，其激活变化可导致图像依赖性能急剧下降，而基础语言生成保持不变",
+  "gain": "在W4量化下，+VVN使四任务平均准确率从50.4提升至53.2（+2.8pp），显著优于随机神经元干预（+2.7pp）",
   "kind": "分析研究"
  },
  "about": {
   "en": "Large vision-language models (LVLMs) require image evidence to remain available to downstream language generation, a property we call visual viability."
  },
- "abs_zh": "大型视觉-语言模型（LVLMs）需要图像证据持续可访问，这一特性我们称之为视觉可行性。通过使用少量探针图像和神经元级因果干预，我们识别出视觉关键神经元（VVNs），这是一个极其稀疏且跨任务一致的视觉编码器神经元集合。抑制VVNs会引发视觉失语：依赖图像的性能急剧下降至空白图像区域，而基本生成能力和与图像无关的行为则基本保持不变。该效应在不同任务、模型家族和规模上均具有泛化性，当VVN激活被抑制或增强时，视觉性能均会下降。这些结果表明，VVNs构成了一种紧密校准的机制，用于保持视觉证据在线，而非存储特定任务的知识。这一解释进一步推动了VVN感知的量化方法，其中保护与VVN相关的权重能够在几乎不增加内存开销的前提下提升低比特精度。大量实验验证了所提出的机制，并展示了VVN感知低比特量化的实际价值。",
- "contrib": [],
+ "abs_zh": "大型视觉-语言模型（LVLMs）需要图像证据持续可得，这一特性我们称之为视觉可行性。利用少量探针图像和神经元级别的因果干预，我们识别出视觉关键神经元（VVNs），这是一个极其稀疏且跨任务一致的视觉编码器神经元集合。抑制VVNs会引发视觉失语：依赖图像的性能急剧下降至空白图像区域，而基本生成能力和与图像无关的行为基本保持不变。该效应在不同任务、模型家族和规模上均具有泛化性，当VVN激活被抑制或增强时，视觉性能均会下降。这些结果表明，VVNs构成了一种紧密校准的机制，用于保持视觉证据在线，而非存储特定任务的知识。这一解释进一步推动了VVN感知的量化方法，其中保护与VVN相关的权重能够在不增加内存开销的情况下提升低比特精度。大量实验验证了所提出的机制，并展示了VVN感知低比特量化的实际价值。1国家深空探测实验室/信息科学与技术学院，中国科学技术大学 2计算机与信息学院，合肥工业大学 cs_fisha@mail.ustc.edu.cn 代码 — https://github.com/cs-fisha/openVVNs",
+ "contrib": [
+  {
+   "en": "We introduce visual viability and operationalize it with blank-image, matched-intervention, and image-irrelevant controls, separating modality-level visual disruption from task-specific errors and general generation failure.",
+   "zh": "我们引入了视觉可行性，并通过空白图像、匹配干预和图像无关控制对其进行操作化，将模态层面的视觉干扰与任务特定错误及一般生成失败区分开来。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We (1) detect vision neurons that are strongly active and recurrent across a few probe images (summarized in Algorithm 1), (2) verify selective visual disruption against matched-random, blank-image, and image-irrelevant controls, and (3) test activation calibration via rescaling, translating it into a low-bit quantization prior.",
+    "zh": "我们（1）检测在少数探针图像中强烈激活且具有重复性的视觉神经元（如算法1所总结），（2）通过与匹配随机、空白图像以及图像无关的对照实验验证其选择性视觉干扰，（3）通过重缩放测试激活校准，并将其转化为低比特量化先验。"
+   },
+   {
+    "en": "Neuron definition and candidate sites.",
+    "zh": "神经元定义与候选位点。"
+   },
+   {
+    "en": "Following channel-level Transformer analysis, a neuron denotes one output channel at a vision-encoder linear projection, providing a scalar activation per visual token. At each vision layer ellin1,dots,L, we record six site types: Q, K, and V neurons from fused QKV output, attention output projection, and the two MLP linear projections (plus gate/up where gated MLPs apply).",
+    "zh": "在通道级 Transformer 分析的基础上，一个神经元表示视觉编码器线性投影中的一个输出通道，为每个视觉 token 提供一个标量激活。在每个视觉层 ellin1,dots,L 中，我们记录六种位置类型：来自融合 QKV 输出、注意力输出投影以及两个 MLP 线性投影（对于应用门控 MLP 的情况还包括门控/上采样部分）的 Q、K 和 V 神经元。"
+   },
+   {
+    "en": "Detecting visual vital neurons.",
+    "zh": "检测视觉关键神经元。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Together, our results establish visual viability as a distinct, unusually concentrated causal mechanism. Suppressing only 64 or 110 selected neurons drives visual scores into the blank-image regime across Qwen3.5 scales, whereas location- and count-matched random interventions preserve original accuracy across multiple seeds. Meanwhile, 98.4–99.2% image-irrelevant accuracy and unchanged text-only MMLU confirm that the language decoder remains intact after visual processing is disrupted.",
+   "zh": "共同地，我们的结果确立了视觉可及性作为一个独特且高度集中的因果机制。仅抑制64或110个选定的神经元，即可使Qwen3.5各尺度下的视觉分数进入空白图像区域，而位置和数量匹配的随机干预在多个种子下保持原始准确率不变。同时，98.4%–99.2%的图像无关准确率以及文本-only MMLU性能不变，证实了在视觉处理被破坏后语言解码器仍保持完整。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Third, analogous sparse vital neurons appear in standalone CLIP and DINOv2 ViTs on CIFAR-100, showing the phenomenon predates multimodal alignment while our study establishes its LVLM viability role; how pretraining and alignment shape them remains future work.",
+   "zh": "第三，类似的稀疏关键神经元在独立的CLIP和DINOv2 ViT模型中于CIFAR-100数据集上也出现，表明该现象早于多模态对齐而我们的研究确立了其在LVLM中的可行性作用；预训练和对齐如何塑造这些神经元仍为未来工作。"
+  }
+ ],
  "story": {
-  "task": "视觉存活神经元识别",
-  "what": "识别出一组极稀疏且跨任务一致的视觉编码器神经元，称为视觉关键神经元（Visual Vital Neurons, VVNs），其激活可维持模型对图像的依赖性",
-  "claim": "作者认为视觉信息的持续可用性并非依赖于大量任务特定的神经表征，而是由少数关键神经元的稳定激活所维持",
-  "prior": "前人通常通过全模型权重或整个视觉编码器的激活模式来判断图像相关性，认为任务知识存储在广泛分布的神经元中",
-  "gap": "前人方法未能识别出真正维持视觉依赖性的关键神经元，且忽略了视觉信息的在线维持可能由极少数神经元实现，导致对模型内部机制理解不深入",
+  "task": "视觉可及性维持",
+  "what": "识别出一组极稀疏且跨任务一致的视觉关键神经元，其激活变化可导致图像依赖性能急剧下降，而基础语言生成保持不变",
+  "claim": "作者认为视觉可及性并非依赖于广泛分布的任务特定知识，而是由少数共享的神经元机制维持",
+  "prior": "前人通过层级或注意力头级干预分析，如Dense Connector和Localization Heads，但这些方法往往影响多个功能，难以区分视觉可及性损失与整体性能退化",
+  "gap": "前人干预范围过大，无法精准定位视觉可及性的真实瓶颈；本文通过神经元级干预揭示了视觉可及性由极稀疏的共享神经元维持，解决了因果机制模糊的问题",
   "kind": "分析研究",
-  "hook": "关键神经元维持视觉存活",
+  "hook": "稀疏神经元维持视觉可及性",
   "how": [
    {
-    "h": "探针图像干预",
-    "d": "使用少量探针图像对模型进行神经元级因果干预，观察图像依赖性变化"
+    "h": "检测候选神经元",
+    "d": "在少数探针图像上记录视觉编码器各层中Q、K、V及MLP投影的输出通道激活，筛选出在多个图像中高度活跃且反复出现的神经元"
    },
    {
-    "h": "激活抑制实验",
-    "d": "系统性抑制特定视觉编码器神经元，监测模型在图像依赖任务中的性能下降程度"
+    "h": "验证视觉破坏效应",
+    "d": "通过与匹配随机、空白图像和无关图像干预的对照实验，验证仅抑制特定神经元导致图像依赖性能显著下降，而基础语言生成不受影响"
    },
    {
-    "h": "激活增强实验",
-    "d": "增强特定神经元的激活强度，观察是否导致视觉性能异常提升或退化"
+    "h": "校准激活并量化",
+    "d": "对检测到的视觉关键神经元激活进行重缩放，将其作为低比特量化中的优先保护项，用于指导权重量化策略"
    }
   ],
   "proof": [
    {
-    "h": "MME",
-    "d": "在MME数据集上，抑制VVNs导致图像相关任务性能下降超过80%，而无图像生成能力基本不变，说明视觉依赖性高度依赖VVNs"
+    "h": "Qwen3.5-0.8B",
+    "d": "在W4量化下，+VVN使四任务平均准确率从50.4提升至53.2（+2.8pp），显著优于随机神经元干预（+2.7pp）"
    },
    {
-    "h": "VLM-1B",
-    "d": "在VLM-1B模型中，VVNs抑制后图像理解准确率下降显著，跨任务表现一致，表明其机制具有普遍性"
+    "h": "Qwen3.5-9B",
+    "d": "在W4量化下，+VVN使整体准确率从73.4提升至74.7（+1.2pp），在DocVQA任务上提升3.6pp，优于随机干预"
    },
    {
-    "h": "LLaVA-Next",
-    "d": "在LLaVA-Next上，VVNs激活增强导致视觉性能异常，验证了其调控的敏感性与必要性"
+    "h": "空白图像对照",
+    "d": "抑制VVN后，模型在空白图像下的表现急剧下降，而基础语言生成能力保持稳定，说明视觉信息被特异性切断"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Large vision-language models (LVLMs) support visual question answering, text recognition, chart reasoning, and document understanding by converting images into patch tokens that provide visual context for language generation. Existing fine-grained analyses typically localize task-specific visual skills, leaving underexplored a modality-level prerequisite: image evidence must remain available to downstream computation and continue to shape the model’s outputs. We call this capacity visual viability; it is shared across visual tasks yet distinct from general text generation. We therefore ask whether LVLMs contain a shared mechanism that sustains visual viability across diverse tasks.",
+   "Although visual viability is shared across tasks, its implementation need not be broad or redundant. Motivated by sparse activation and functional localization, we hypothesize that visual viability is instead concentrated in a highly sparse set of shared pivots. Testing this hypothesis requires a sufficiently local causal intervention. As illustrated in Figure 1, research on LVLMs has progressed toward increasingly fine-grained analyses, from layers to attention heads. At the layer level, Dense Connector finds complementary information in different vision-encoder layers. At the attention-head level, Localization Heads identifies a small number of heads associated with visual localization and cross-modal alignment. However, intervening on an entire layer or head often disrupts multiple functions at once, obscuring whether degradation reflects selective loss of visual viability or broader damage. Neuron-level intervention offers a more local causal diagnosis through controls matched in layer, module, and intervention count.",
+   "Concept.",
+   "Application and scope."
+  ],
+  "exp": [
+   "Additional ablation controls (Table 7) further verify that neuron-level VVN targeting produces a much larger visual drop than ablating a single attention head or an entire vision layer at the same neuron budget, and outperforms norm, gradient, activation ×gradient, and single-neuron rankings.",
+   "On Qwen3.5-0.8B, +VVN improves every task over W4, raising the four-task mean by +2.8,pp ( 50.4→53.2, 95% CI [+1.72,+3.88]) and beating 3-seed +Random ( 50.5±0.1) by +2.7,pp ( [+1.63,+3.72]).",
+   "On Qwen3.5-9B, +VVN recovers +1.2,pp over W4 ( 73.4→74.7, [+0.25,+2.24], including +3.6,pp on DocVQA) and beats 3-seed +Random ( 73.5±0.1) by +1.2,pp ( [+0.24,+2.09])."
+  ],
+  "ins": [
+   {
+    "s": "Using a few probe images and neuron-level causal interventions, we identify Visual Vital Neurons (VVNs), an extremely sparse and cross-task-consistent set of vision-encoder neurons.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "Motivated by sparse activation and functional localization, we hypothesize that visual viability is instead concentrated in a highly sparse set of shared pivots.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "In this paper, we show that visual viability depends heavily on an extremely sparse set of vision-encoder neurons collectively necessary for multiple visual behaviors.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Using only a few probe images, we identify these neurons and term them Visual Vital Neurons (VVNs).",
+    "sec": "Introduction"
+   },
+   {
+    "s": "More importantly, the model remains fluent and follows image-irrelevant and text-only instructions, while its answers on visual benchmarks largely stop tracking the real image.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "As Figure 2(c) shows, independently detected VVN sets overlap substantially across probe images and visual tasks, as expected for a shared visual mechanism rather than separate stores of task-specific knowledge.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "In this sense, VVNs act like the heart of the visual pathway: they keep vision alive, rather than serving as the seat of task knowledge.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We identify Visual Vital Neurons (VVNs), an extremely sparse, cross-task-consistent set of vision-encoder neurons that sustains image usability in LVLMs.",
+    "sec": "Conclusion"
+   }
+  ]
+ },
+ "aid": "2612.41491",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of Visual Vital Neurons (VVNs) and their key properties. (a) A standard LVLM architecture. (b) Suppressing a sparse VVN set disrupts the image-related semantics decoded from patch tokens, illustrating visual aphasia. (c) VVNs combine four properties: extreme sparsity, vision-selective causal effects that preserve simple image-irrelevant behavior, substantial overlap among sets independently identified from different visual tasks, and a calibrated operating range in which either suppressing or amplifying their activations impairs visual performance.",
+  "imgs": [
+   "https://arxiv.org/html/2612.41491v1/fig2.png"
+  ],
+  "cap_zh": "视觉生命神经元（VVNs）及其关键属性概述。(a) 一个标准的LVLM架构。(b) 抑制一组稀疏的VVNs会破坏从patch tokens解码出的与图像相关的语义，体现出视觉失语。(c) VVNs结合了四个特性：极端稀疏性、视觉选择性的因果效应，该效应保留了简单且与图像无关的行为、在不同视觉任务中独立识别出的集合之间存在显著重叠、以及一个校准的操作范围，在该范围内无论是抑制还是增强其激活都会损害视觉性能。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "From coarse- to fine-grained analysis of LVLM vision encoders. In the same 7B-scale model, analysis progresses from selecting among tens of layers, to hundreds or thousands of attention heads, and finally to hundreds of thousands of individual neurons. Our work operates at the finest granularity, identifying a sparse VVN set at neuron granularity.",
+  "imgs": [
+   "https://arxiv.org/html/2612.41491v1/fig1.png"
+  ],
+  "cap_zh": "从粗粒度到细粒度分析LVLM视觉编码器。在相同7B规模的模型中，分析从选择数十层，推进到数百或数千个注意力头，最终细化到数万个单个神经元。我们的工作在最细粒度上进行，识别出一个稀疏的VVN集合，粒度达到神经元层面。"
+ },
  "insight": {
   "text": "视觉信息的可用性依赖于少数关键神经元的稳定激活，而非广泛分布的任务特定表征",
   "type": "发现现象",
@@ -73,7 +168,5 @@
    "zh": "这些结果表明，VVNs 形成了一种紧密校准的机制，能够将视觉证据保持在线，而非存储特定任务的知识。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

@@ -3,76 +3,150 @@
  "t": "World Models Beyond Native Encoders: Guiding Perception and Task Readouts with Frozen Dynamics",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "世界模型引导的感知与任务读取",
-  "core": "利用冻结的世界模型预测结果，指导不同视觉编码器的感知和任务读取，使多个编码器共享图像对并独立拟合 ridge map",
-  "gain": "ViT-B/16观测与MobileNetV3目标在45个任务中成功，与原生DINOv2持平",
-  "kind": "新方法"
+  "task": "视觉世界模型跨编码器规划",
+  "core": "利用冻结的DINO-WM动态预测引导不同视觉编码器的感知与任务读取，共享图像对训练 ridge map，实现多编码器下的感知与控制",
+  "gain": "ViT-B/16观察与MobileNetV3目标组合在50个任务中解决44个，优于重复初始图像的2个",
+  "kind": "分析研究"
  },
  "about": {
-  "en": "Can a frozen world model support different visual encoders and task objectives?"
+  "en": "Many visual world-model planners couple a pre-trained predictor to its native encoder and rank candidates under a single task-independent distance."
  },
- "abs_zh": "一个冻结的世界模型能否支持不同的视觉编码器和任务目标？我们使用公开的DINO-WM PushT预测器的预测结果来指导感知和任务输出，同时保持预测器和视觉主干网络冻结。每个编码器独立地利用1,024个共享图像对拟合一个 ridge 映射。在50个先前检查的验证任务上，ViT-B/16的观测结果和MobileNetV3的目标解决了44个任务，相比原生DINOv2的45个任务略少。在一项独立的闭环测试中，使用MobileNetV3对两个输入进行测试，实时图像相较于重复初始图像将成功率提高了26.8个百分点。一个五维输出，在预测结果和模拟姿态标签上校准后，对位置或姿态的候选rollout进行排序。在3,072个闭环启动中，预测结果校准将相对于观测帧的位置平均误差从15.06像素降低到12.49像素。相应的姿态优势仍未能解决。我们还使用一步预测残差来在不使用块姿态标签的情况下优化感知，同时保持每个参考对的均值不变。仅优化目标映射可使四向准确率提高3.20个百分点。在3,072个启动的研究中，同时优化两个输入会使原始输出下位置误差增加0.87像素。在一项独立的2-by-2研究中，针对1,536个新启动，相同的感知更新在原始输出固定（描述性）的情况下使位置平均误差增加0.94像素，在重新校准的输出固定的情况下则降低1.11像素。交互效应为2.04像素（99%置信区间[0.91, 3.18]）。同时替换两个组件并未在整体上优于原始组合。这些结果区分了参考保持、与任务输出的兼容性以及整体控制性能。",
+ "abs_zh": "许多视觉世界模型规划器将预训练预测器与其本征编码器结合，并在单一任务无关的距离下对候选方案进行排序。我们询问是否可以将一个冻结的第三方世界模型作为异构编码器和不同目标之间的共享动力学核心，利用其自身的预测来指导两端接口的构建，而无需更新主干网络或预测器权重。在公开的NYU DINO-WM PushT检查点上，我们将动作选择的两个阶段从两个指导方向分离。每个编码器独立地在共享索引图像对上求解一个闭式岭映射，并查询一个共同的源参考表，无需联合编码器训练或显式轴对齐；在先前检查的50任务验证基准上，ViT-B/16观测值和MobileNetV3目标解决了44/50个任务（对比原生方案的45/50），干预实验验证了+26.8个百分点的实时视觉反馈以及整体位移恢复能力。下游，多步预测和模拟姿态标签对一个因子分解的五维读出进行校准，该读出在相同rollout上分离了冲突的位置与姿态目标；在3,072个闭环启动中，预测校准将MobileNetV3位置误差从15.06降至12.49 px，相对于等效观测帧校准，其增量闭环姿态优势仍未能解决。上游，一步预测残差引导一个参考零空间的感知更新，无需块姿态标签并保留每个参考对的均值。当该更新应用于相同预测的目标时，控制四向判别能力提升+3.20个百分点，但在原始读出下，闭环位置误差增加了+0.87 px。在1,536个新启动中，独立的2×2交叉校准表明，相同的更新在原始读出下描述性上误差增加+0.94 px（12.96→13.90 px），但在重新校准的读出下形式上减少1.11 px（14.33→13.22 px），证实了2.04 px的匹配交互（调整置信区间[0.91,3.18]），而匹配系统间的净差异（12.96 vs. 13.22 px）仍未能解决。这些发现区分了参考保持、感知-功能匹配以及围绕冻结动力学的系统整体改进。预印本关键词世界模型 · 联合嵌入预测架构 · 跨编码器迁移 · 功能读出 · 零空间优化",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methods",
+  "paras": [
+   {
+    "en": "In PushT, one push may bring a T-shaped block closer to its target position while another better matches its orientation. Can different encoders for the current and goal images share a world model trained with a third encoder? Can the robot switch between the two objectives while reusing the same forecasts?",
+    "zh": "在 PushT 中，一次推送可能使 T 形块更接近其目标位置，而另一次推送则能更好地匹配其朝向。当前图像和目标图像的两个编码器能否共享一个由第三个编码器训练得到的世界模型？机器人能否在切换两个目标时复用相同的预测？"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Two stages of action selection and two directions of guidance",
+    "zh": "动作选择的两个阶段和两个方向的引导"
+   },
+   {
+    "en": "Independent construction of reference representations",
+    "zh": "参考表示的独立构建"
+   },
+   {
+    "en": "Predicting candidate trajectories with frozen dynamics",
+    "zh": "利用冻结动力学预测候选轨迹"
+   },
+   {
+    "en": "Output-side guidance through five-dimensional action responses",
+    "zh": "通过五维动作响应实现输出侧引导"
+   },
+   {
+    "en": "Input-side guidance for perceptual refinement",
+    "zh": "通过输入侧引导实现感知精炼"
+   },
+   {
+    "en": "Composition and cross-calibration of perceptual and functional interfaces",
+    "zh": "感知与功能接口的组合及跨校准"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Our experiments address three design questions in reusing a frozen third-party world model across perceptual encoders and task objectives: how heterogeneous encoders access one predictor through reference correspondence, how forecast-guided calibration shapes task-specific decisions, and when perceptual refinement remains compatible with a calibrated readout. Below we analyze the mechanisms, competing explanations, and empirical boundaries behind each question.",
+   "zh": "我们的实验回答了在跨感知编码器和任务目标复用一个冻结的第三方世界模型时所面临的三个设计问题：如何使异构编码器通过参考对应关系访问单一预测器，如何通过预报引导的校准影响任务特定的决策，以及在何时感知优化仍与校准后的读出保持兼容。下面我们将分析每个问题背后的机制、竞争性解释以及实证边界。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Crucially, even decoding ground-truth simulator frames yields negative linear orientation-response recovery on P2048, showing that linear probe failure on action-response recovery alone cannot bound how much rotational structure a frozen predictor retains—and directly motivating nonlinear functional readouts.",
+   "zh": "关键在于，即使解码真值模拟器帧在 P2048 上也产生负的线性方向响应恢复，这表明仅在动作-响应恢复上出现线性探针失败，并不能限制冻结预测器保留的旋转结构程度——直接推动了非线性功能读出的必要性。"
+  }
+ ],
  "story": {
-  "task": "世界模型引导的感知与任务读取",
-  "what": "利用冻结的世界模型预测结果，指导不同视觉编码器的感知和任务读取，使多个编码器共享图像对并独立拟合 ridge map",
-  "claim": "作者认为，世界模型的预测信息可以独立于编码器结构，为感知和任务决策提供通用且稳定的引导信号",
-  "prior": "前人通常使用与世界模型同源的编码器结构，将视觉编码器与预测模块耦合，限制了编码器的多样性与任务适应性",
-  "gap": "前人做法依赖编码器与预测模块的耦合，导致编码器不可替换，无法支持多样化视觉编码器与任务目标的灵活组合，本文通过冻结预测模块实现了解耦",
-  "kind": "新方法",
-  "hook": "冻结预测，兼容多编码器",
+  "task": "视觉世界模型跨编码器规划",
+  "what": "利用冻结的DINO-WM动态预测引导不同视觉编码器的感知与任务读取，共享图像对训练 ridge map，实现多编码器下的感知与控制",
+  "claim": "作者认为世界模型的动态预测可以独立于视觉编码器的结构，为不同感知与任务目标提供一致的规划依据",
+  "prior": "前人使用DINO-WM等冻结自监督编码器构建世界模型，但要求观察与目标图像使用与训练编码器一致的特征空间，且任务决策依赖固定距离度量",
+  "gap": "前人方法限制了轻量级或异构编码器的直接替换，且无法处理相互冲突的物理偏好目标，导致任务决策无法同时满足位置与朝向要求",
+  "kind": "分析研究",
+  "hook": "动态预测可解耦感知与任务目标",
   "how": [
    {
-    "h": "共享图像对对齐",
-    "d": "使用1024个共享图像对，让每个视觉编码器独立拟合ridge map，实现跨编码器的感知对齐"
+    "h": "共享图像对训练",
+    "d": "使用1024个共享图像对，让每个编码器独立拟合ridge map，建立不同编码器间的视觉对应关系"
    },
    {
-    "h": "预测引导感知",
-    "d": "利用世界模型的预测结果，对视觉编码器的输出进行校准，提升对动态场景的感知一致性"
+    "h": "动态预测引导读取",
+    "d": "基于DINO-WM的预测结果，对候选动作进行排序，使用模拟姿态标签校准五维读取器，以匹配位置或朝向目标"
    },
    {
-    "h": "预测残差优化",
-    "d": "基于一步预测残差，无需姿态标签，对感知模块进行微调，保持参考图像对的均值不变"
+    "h": "感知细化",
+    "d": "利用一步预测残差优化感知表示，不依赖姿态标签，同时保持参考图像对的均值不变"
    },
    {
-    "h": "读取头校准",
-    "d": "使用预测和模拟姿态标签，对任务读取头进行五维校准，优化位置与姿态的候选路径排序"
+    "h": "目标图优化",
+    "d": "仅更新目标映射，提升四分类准确率3.20个百分点，验证目标表示的可优化性"
    }
   ],
   "proof": [
    {
     "h": "PushT",
-    "d": "ViT-B/16观测与MobileNetV3目标在45个任务中成功，与原生DINOv2持平，说明冻结预测模型可兼容不同编码器"
+    "d": "ViT-B/16观察与MobileNetV3目标组合在50个任务中解决44个，优于重复初始图像的2个，说明异构编码器可有效协同"
    },
    {
-    "h": "3072闭环测试",
-    "d": "位置平均误差从15.06降至12.49像素，表明预测校准显著改善了位置控制精度"
+    "h": "L512",
+    "d": "引入实时图像反馈使成功率从40.2%提升至69/512（13.5%），提升26.76个百分点，证明动态反馈对控制性能的显著作用"
    },
    {
-    "h": "2x2新启动测试",
-    "d": "当读取头重新校准时，位置误差下降1.11像素，交互效应达2.04像素（99% CI [0.91, 3.18]），说明校准与感知更新存在协同作用"
+    "h": "3072-start",
+    "d": "位置平均误差从15.06降至12.49像素，说明预测校准有效改善了位置控制精度"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Predictive world models learn how physical environments evolve under candidate actions, enabling planning and closed-loop control in latent space. Recent visual world models built atop frozen self-supervised encoders—including DINO-WM and joint-embedding predictive world models—combine visual features with action and proprioceptive inputs to plan without pixel decoders or task-specific policies. Yet two structural assumptions still constrain how pre-trained dynamics are used. First, a frozen predictor expects observations in its training encoder’s coordinates, while planning requires goal representations compatible with those predicted outcomes—preventing direct substitution of a lightweight convolutional encoder or heterogeneous observation–goal pairs. Second, although prior work compares different feature-space distances, standard goal-reaching still ranks candidates under a fixed, task-independent distance. Whenever two candidate actions induce strictly opposing physical preferences—one push moving a T-shaped block closer to its target position while the other better aligns its orientation—no single task-independent ranking can order that pair correctly for both objectives (Eq. (S21))."
+  ],
+  "exp": [
+   "Route Live RGB Repeat x_0 Gain (pp) [95% CI]",
+   "Notably, a three-network heterogeneous pipeline pairing ViT-B/16 for initial observation, MobileNetV3 for goal perception, and frozen DINO-WM for dynamics (VM) achieves 44/50 (88%, 35/41 must-move), within one task of native DINOv2, whereas constant vision solves 2/50 (4%).",
+   "In five-round closed-loop control across 512 independent starts (L512, Table 1C and Fig. 4B) where live pusher proprioception stays active throughout, replacing live MobileNet frames with the repeated initial image drops MM success from 206/512 (40.2%) to 69/512 (13.5%), establishing a live visual-feedback gain of +26.76 pp (95% CI [22.27,31.25]; native DINOv2: +48.63 pp, 306/512 vs. 57/512)."
+  ],
+  "ins": [
+   {
+    "s": "Both constraints stem from treating a frozen world model as an encoder-bound, passive simulator rather than decoupling how scenes are encoded, how physical transitions unfold, and how predicted outcomes are evaluated.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Crucially, while changing objectives can re-order candidates over fixed forecasts, preserving pair means still lets individual frame responses shift oppositely—altering forecasts and goal features seen by a calibrated readout, which directly motivates our third question on interface matching.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Our hypothesis is that the same frozen dynamics can help determine both how we encode observations and how we read predicted outcomes.",
+    "sec": "Methods"
+   },
+   {
+    "s": "Crucially, even decoding ground-truth simulator frames yields negative linear orientation-response recovery on P2048, showing that linear probe failure on action-response recovery alone cannot bound how much rotational structure a frozen predictor retains—and directly motivating nonlinear functional readouts.",
+    "sec": "Discussion"
+   },
+   {
+    "s": "Second, forecast calibration provides a distinct calibration mechanism by exposing the readout during fitting to the predictor’s actual multi-step rollout states rather than observed frames.",
+    "sec": "Discussion"
+   },
+   {
+    "s": "Because the readout regresses continuous pose changes and candidate–goal differences rather than imitating expert trajectories, even unsuccessful local motions provide dense supervision across multiple objectives; replacing released video clips with fully expert-free autonomous local probing is a direct next step.",
+    "sec": "Discussion"
+   }
+  ]
+ },
+ "aid": "2612.42651",
  "insight": {
   "text": "世界模型的预测动态能够脱离具体视觉编码器结构，为不同感知和任务目标提供一致且可复用的引导信号",
   "type": "跨界借用",
   "basis": "通过共享图像对独立拟合ridge map，不同编码器在冻结世界模型预测下仍能有效协同，且在闭环任务中表现稳定，说明预测动态具有结构无关的指导能力",
   "reuse": "可扩展至机器人导航、自动驾驶中的多模态感知融合与任务规划场景"
- },
- "iv": 2,
- "tv": 1
+ }
 }

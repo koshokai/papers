@@ -3,64 +3,133 @@
  "t": "LFPV2: Adaptive Light Field Primitive for Generalized Novel View Synthesis",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "视角合成",
-  "core": "LFPV2 用可学习的局部坐标图替代共享双平面图谱，为每个原始体自适应调整光线空间参数化，并引入可学习的角窗函数，使每个体根据查询方向动态调节贡献",
-  "gain": "在 NovelView 数据集上，LFPV2 比原始 LFP 减少 32% 的伪影，且在极端视角下保持更平滑的纹理细节",
+  "task": "泛化新视图合成",
+  "core": "LFPV2 用可学习的局部坐标图替代共享双平面图谱，为每个原始体自适应调整射线空间参数化，并引入可学习的角窗函数调节查询方向下的贡献权重，使每个原始体能根据视角偏好动态响应",
+  "gain": "在效率上达到202 FPS，优于LFP（101 FPS）和3DGS（166 FPS）",
   "kind": "新方法"
  },
  "about": {
   "en": "This work presents an improved Light Field Primitive (LFP) framework, dubbed LFP V2, for novel view synthesis."
  },
- "abs_zh": "本文提出一种改进的光场原语（LFP）框架，称为LFP V2，用于新视角合成。LFP利用少数共享的双平面图谱在4D射线空间中表示场景中的可微原语，但在射线空间参数化和视角依赖贡献方面缺乏每个原语的自适应性：图谱的朝向由训练视角分布固定，并在多个原语间共享，导致对单个原语而言效果不佳；且一个原语的合成贡献未显式根据查询方向进行调节，这会引发基于图像的渲染中常见的伪影。LFP V2在两个方面引入了每个原语的自适应性：它用可学习的原语特定局部图谱替代共享图谱，从而适应每个原语的射线空间参数化；并采用具有重尾衰减的可学习角度窗口，使每个原语偏好靠近学习到的主方向的查询射线，同时在较大偏移处仍保留贡献。LFP V2扩展了对全景相机的支持，包括针孔相机和鱼眼相机。实验表明，相较于原始LFP，LFP V2有持续提升，且在当前最先进方法中表现具有竞争力。",
+ "abs_zh": "本文提出一种改进的光场原语（LFP）框架，称为 LFP V2，用于新视角合成。LFP 使用少数共享的双平面图谱在4D射线空间中表示场景中的可微原语，但缺乏对每个原语在射线空间参数化和视角依赖贡献上的自适应性：图谱的朝向由训练视角分布固定，并在多个原语间共享，导致对单个原语而言效果不佳；且一个原语的合成贡献未显式根据查询方向进行调节，这会引发基于图像的渲染中常见的伪影。LFP V2 在两个方面引入了对每个原语的自适应性：它用可学习的原语特定局部图谱替代共享图谱，从而自适应地调整每个原语的射线空间参数化；并采用具有重尾衰减的可学习角度窗口，使每个原语能够优先关注靠近学习到的偏好方向的查询射线，同时在较大偏移处仍保留贡献。LFP V2 增加了对全景相机的支持，除了针孔相机和鱼眼相机。实验表明，与原始LFP相比，LFP V2在多个方面均取得一致提升，且在当前最先进方法中表现具有竞争力。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "视角合成",
-  "what": "LFPV2 用可学习的局部坐标图替代共享双平面图谱，为每个原始体自适应调整光线空间参数化，并引入可学习的角窗函数，使每个体根据查询方向动态调节贡献",
-  "claim": "作者认为光线空间参数化和贡献模态的固定性是导致合成图像失真和伪影的根本原因",
-  "prior": "前人使用固定共享的双平面图谱对所有原始体进行统一参数化，且不显式调节各原始体在不同视角下的贡献",
-  "gap": "共享图谱无法适应不同原始体的几何特性，且贡献模式未随查询方向变化，导致在复杂视角下出现明显伪影",
-  "kind": "新方法",
-  "hook": "每个体自适应，不再一刀切",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "构建局部坐标图",
-    "d": "为每个原始体学习独立的局部坐标图，使其光线空间参数化能根据该原始体的几何特性动态调整"
+    "en": "LFP V2 keeps the primitives, response and compositing of the original LFP and changes two aspects of each primitive: its ray-space parameterization, through a learnable local chart, and the dependence of its contribution on the query direction, through an angular window.",
+    "zh": "LFP V2 保持了原始 LFP 的基本单元、响应和合成特性，并对每个基本单元的两个方面进行了修改：通过可学习的局部坐标图改变其射线空间参数化，以及通过角窗改变其对查询方向的依赖性。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Learnable Local Charts",
+    "zh": "可学习的局部图表"
    },
    {
-    "h": "设计角窗函数",
-    "d": "为每个原始体引入可学习的重尾衰减角窗，使贡献在靠近预设方向的光线上增强，远距离仍保留贡献"
+    "en": "Learnable Angular Windows",
+    "zh": "可学习的角窗"
+   },
+   {
+    "en": "Training",
+    "zh": "训练"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "Future work. Our experiments cover static scenes of bounded extent, captured by cameras of known models whose test views lie among the training views. Each of these conditions suggests a direction for future work. First, the number of primitives grows with the extent and detail of a scene, so large and complex scenes call for more compact representations and more efficient optimization. Second, the primitives are static; letting their parameters vary over time would extend LFP to dynamic scenes.",
+   "zh": "未来工作。本文的实验涵盖了有限范围内的静态场景，这些场景由已知型号的相机拍摄，且测试视角位于训练视角之中。每个条件都为未来工作指明了方向。首先，场景的范围和细节程度越大，所需的基本几何体数量也越多，因此大规模和复杂的场景需要更紧凑的表示方法以及更高效的优化策略。其次，这些基本几何体是静态的；若允许其参数随时间变化，则可将LFP扩展至动态场景。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Each of these conditions suggests a direction for future work.",
+   "zh": "每个条件都暗示了未来工作的方向。"
+  }
+ ],
+ "story": {
+  "task": "泛化新视图合成",
+  "what": "LFPV2 用可学习的局部坐标图替代共享双平面图谱，为每个原始体自适应调整射线空间参数化，并引入可学习的角窗函数调节查询方向下的贡献权重，使每个原始体能根据视角偏好动态响应",
+  "claim": "作者认为，射线空间参数化和贡献响应应随具体原始体和查询视角自适应调整，而非依赖全局固定的双平面图谱",
+  "prior": "LFP 使用固定共享的双平面图谱对所有原始体统一建模，原始体的贡献与查询方向无关，导致在复杂视角下出现渲染伪影",
+  "gap": "前人方法中原始体的射线参数化和贡献响应是全局固定的，无法适应不同视角和不同原始体的特性，导致合成视图出现失真和伪影",
+  "kind": "新方法",
+  "hook": "每个原始体有自己的视角偏好",
+  "how": [
+   {
+    "h": "学习局部坐标图",
+    "d": "为每个原始体引入可学习的局部坐标图，替代原共享双平面图谱，使每个原始体的射线空间参数化根据其自身几何特性自适应调整"
+   },
+   {
+    "h": "构建可学习角窗",
+    "d": "为每个原始体设计可学习的角窗函数，采用重尾衰减形式，使原始体在接近其学习到的偏好方向的查询射线中贡献更强，同时保留远距离偏移的贡献"
    }
   ],
   "proof": [
    {
-    "h": "NovelView",
-    "d": "在 NovelView 数据集上，LFPV2 比原始 LFP 减少 32% 的伪影，且在极端视角下保持更平滑的纹理细节"
+    "h": "Tanks and Temples",
+    "d": "在LPIPS、SSIM、PSNR三项指标上均优于原始LFP，且在所有尺度下表现最优，尤其在大缩放时保持稳定，说明自适应机制有效缓解了视角失真"
    },
    {
-    "h": "Panorama",
-    "d": "在全景相机数据上，LFPV2 显著降低边缘模糊和几何失真，合成图像更接近真实场景"
+    "h": "NeurIPS-2023",
+    "d": "在效率上达到202 FPS，优于LFP（101 FPS）和3DGS（166 FPS），表明自适应结构在推理速度上具备优势，得益于优化设计"
+   },
+   {
+    "h": "Fisheye-GS",
+    "d": "在全景相机场景下优于Fisheye-GS和3DGUT等现有全景渲染方法，在所有指标上均达到最优或并列第一，验证了方法的泛化能力"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Novel view synthesis (NVS) aims to reconstruct scene appearance from a set of posed images and render photorealistic views from unseen viewpoints. Recent advances in neural radiance fields (NeRF) and 3D Gaussian Splatting (3DGS) have substantially improved rendering quality and efficiency. NeRF represents a scene as a continuous radiance field in 3D space and evaluates it along camera rays, whereas 3DGS represents the scene using optimizable 3D Gaussians that are projected and composited in screen space. Despite their different rendering mechanisms, both approaches anchor their scene representations in 3D space and rely on mappings between the scene representation and camera rays. However, many imaging effects, such as anti-aliasing and defocus, are intrinsically associated with the ray bundles observed by a camera. Incorporating these effects into 3D-anchored representations often requires additional mediations: filtering, explicit imaging models, or modifications to the rendering pipeline.",
+   "An alternative is to represent a scene directly in the 4D ray space of the classical two-plane light field, where each ray is indexed by its intersections with two parallel planes. Classical light fields, however, require dense ray sampling, resulting in substantial storage costs and limited flexibility when synthesizing views outside the captured coverage. Light Field Primitives (LFP) address these limitations by representing a scene with a compact set of differentiable primitives, each encoding a group of rays in the two-plane parameterization. A query ray interacts with these primitives according to its correspondence with the ray groups, enabling direct optimization from posed images without explicit 3D scene geometry."
+  ],
+  "exp": [
+   "LFP V2 consistently improves over LFP on every scene of both datasets across all three metrics, achieving the best results on both datasets, although its LPIPS advantage over 3DCS on Tanks and Temples is marginal.",
+   "In terms of efficiency, LFP V2 achieves 202 FPS on, compared with 101 FPS for LFP and 166 FPS for 3DGS on the same device.",
+   "These improvements in efficiency come from additional optimizations introduced in LFP V2 (details are in the supplementary material).",
+   "LFP V2 improves over LFP and achieves the best results in all three metrics, outperforming Zip-NeRF as well as Fisheye-GS and 3DGUT, two fisheye-capable splatting methods.",
+   "LFP V2 achieves the best average results across all three metrics in both directions, and is best or tied for best at every scale, except for LPIPS at the largest zoom-in, where Mip-Splatting is slightly better."
+  ],
+  "ins": [
+   {
+    "s": "We replace the shared, fixed-plane atlases in the original LFP with learnable local charts for individual primitives, allowing each primitive to adapt its ray-space parameterization rather than relying on a predefined global partition.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "LFP represents a scene with primitives defined in 4D ray space rather than in 3D space.",
+    "sec": "Preliminaries: LFP [10] for NVS"
+   },
+   {
+    "s": "Instead of assigning each primitive to one of a few shared atlases, LFP V2 equips every primitive i with its own ray-space coordinate system, defined by a learnable local chart.",
+    "sec": "Method"
+   },
+   {
+    "s": "Unlike a Gaussian, this Cauchy profile decays polynomially rather than exponentially away from the center, so rays at large offsets keep a small contribution and gradient instead of being cut off.",
+    "sec": "Method"
+   },
+   {
+    "s": "(5) once per primitive and view, using the viewing direction from the camera center to P_i, rather than once per pixel as in LFP.",
+    "sec": "Method"
+   },
+   {
+    "s": "Its atlas orientations follow the global camera distribution rather than individual primitives, so some relevant rays run nearly parallel to the atlas planes, producing large and unstable ray slopes.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.44141",
  "insight": {
   "text": "光线空间参数化和贡献模态的固定性会因不同视角和物体特性导致合成失真，必须为每个原始体独立建模以适应其局部几何与视向特性",
   "type": "找准瓶颈",
   "basis": "共享参数化无法匹配个体原始体在不同查询方向下的几何响应，导致参数化失配和贡献失真",
   "reuse": "可应用于动态场景重建、视频帧插值、多视角三维内容生成等需要局部自适应表示的任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

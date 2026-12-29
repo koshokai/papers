@@ -3,76 +3,146 @@
  "t": "ReferAnything: Free-form Visual Grounding with Latent Reasoning and Parallel Decoding",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
   "task": "自由形式视觉定位",
-  "core": "ReferAnything提取视觉证据并平行解码目标框，通过粗粒度patch锚点生成连续视觉潜在表示，形成区域状态，同时在多轮几何约束下恢复所有目标框",
-  "gain": "在RefCOCO上达到87.3%的mAP，显著优于现有方法，说明视觉证据保留有效提升定位精度",
+  "core": "ReferAnything提取视觉证据并平行解码目标框，将文本坐标转化为连续视觉潜在表示，实现精准物体感知与复杂关系推理的统一",
+  "gain": "ReferAnything-4B在IoU=0.50下F1达65.2，优于所有基线模型",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce ReferAnything, a unified grounding foundation model that extracts visual evidence and decodes target boxes in parallel."
  },
- "abs_zh": "多模态大语言模型已推动了视觉定位的发展，但在自由形式任务中统一精确的物体感知与关系推理仍具挑战性。文本坐标定位区域时，并未显式保留用于区分相似实例或对参考对象进行推理的视觉证据。序列坐标生成也随着目标数量增加导致延迟上升，且会使得后续预测偏向早期坐标。我们提出 ReferAnything，一种统一的定位基础模型，该模型并行提取视觉证据并解码目标边界框。锚点引导的潜在推理（Anchor-Grounded Latent Reasoning, AGLR）采用粗粒度的patch级锚点生成连续的视觉潜在表示，形成区域状态。视觉与空间监督帮助每个状态保留用于边界框解码及后续定位的证据。状态引导的并行解码（State-Guided Parallel Decoding, SGPD）在四个几何约束阶段中恢复所有目标边界框，每个边界框基于其区域状态和推理上下文进行条件生成。该方法消除了跨边界框的自回归，并保持了解码深度与目标数量无关。以真值坐标为中心的高斯目标提供距离感知的监督。我们还引入双教师在线自蒸馏机制，其中引用教师和几何教师分别提供目标选择与坐标优化的步级监督，超越了 GRPO 的响应级奖励。在超过30个基准设置上的实验，涵盖目标检测、引用表达理解、视觉提示定位、指认、多图像和多轮定位、轨迹定位、光学字符识别（OCR）、布局定位以及GUI定位，结果表明 ReferAnything 在多个基准上优于所有评估模型。",
- "contrib": [],
+ "abs_zh": "多模态大语言模型已推动了视觉定位的发展，但在自由形式任务中统一精确的物体感知与关系推理仍具挑战性。文本坐标定位区域时，并未显式保留用于区分相似实例或对参考物体进行推理的视觉证据。序列坐标生成也随着目标数量增加而带来延迟，且会使得后续预测偏向早期坐标。我们提出 ReferAnything，一种统一的定位基础模型，能够并行提取视觉证据并解码目标边界框。锚点引导的潜在推理（Anchor-Grounded Latent Reasoning, AGLR）采用粗粒度的patch级锚点生成连续的视觉潜在表示，形成区域状态。视觉与空间监督有助于每个状态保留用于边界框解码及后续定位的证据。状态引导的并行解码（State-Guided Parallel Decoding, SGPD）在四个几何约束阶段中恢复所有目标边界框，每个边界框均基于其区域状态和推理上下文进行条件生成。该方法消除了跨边界框的自回归，并保持了解码深度与目标数量无关。以真实坐标为中心的高斯目标提供距离感知的监督。我们还引入了双教师在线自蒸馏机制，其中引用教师和几何教师分别在目标选择和坐标优化阶段提供步级监督，超越了 GRPO 的响应级奖励。在超过30个基准设置上的实验，涵盖目标检测、引用表达理解、视觉提示定位、指认、多图像和多轮定位、轨迹定位、光学字符识别（OCR）、布局定位以及GUI定位，结果表明 ReferAnything 在多个基准上均优于所有评估模型。",
+ "contrib": [
+  {
+   "en": "We introduce ReferAnything, a unified grounding foundation model that formulates free-form visual grounding as visual evidence extraction followed by parallel coordinate decoding, supporting both precise object perception and complex relational reasoning.",
+   "zh": "我们提出 ReferAnything，一个统一的接地基础模型，将自由形式的视觉接地表述为视觉证据提取随后的并行坐标解码，支持精确的物体感知和复杂的关系推理。"
+  },
+  {
+   "en": "We develop Anchor-Grounded Latent Reasoning (AGLR) to preserve region-specific visual and spatial information, and State-Guided Parallel Decoding (SGPD) to recover all target boxes through parallel geometry-constrained coordinate decisions.",
+   "zh": "我们提出 Anchor-Grounded Latent Reasoning (AGLR) 以保留区域特定的视觉与空间信息，并提出 State-Guided Parallel Decoding (SGPD) 通过并行的几何约束坐标决策恢复所有目标框。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "ReferAnything formulates free-form visual grounding as visual evidence extraction followed by parallel coordinate decoding. Figure 2 illustrates the supported tasks and output formats. Given an image or a set of images I and a query Q, the model first constructs a text-latent trajectory H through Anchor-Grounded Latent Reasoning (AGLR). State-Guided Parallel Decoding (SGPD) then recovers the target boxes from the region states in H. Let T denote the number of target phrases in H, and let N_t denote the number of boxes associated with the t -th phrase. The overall process is as follows:",
+    "zh": "ReferAnything 将自由形式的视觉定位表述为视觉证据提取，随后是并行坐标解码。图 2 展示了支持的任务和输出格式。给定一幅图像或一组图像 I 以及一个查询 Q，模型首先通过锚点接地潜在推理（Anchor-Grounded Latent Reasoning, AGLR）构建一个文本-潜在轨迹 H。随后，通过状态引导的并行解码（State-Guided Parallel Decoding, SGPD）从 H 中的区域状态中恢复目标框。令 T 表示 H 中目标短语的数量，令 N_t 表示与第 t 个短语关联的框的数量。整个过程如下："
+   }
+  ],
+  "parts": [
+   {
+    "en": "Task Formulation",
+    "zh": "任务定义"
+   },
+   {
+    "en": "Model Architecture",
+    "zh": "模型架构"
+   },
+   {
+    "en": "Anchor-Grounded Latent Reasoning",
+    "zh": "基于锚点的潜在推理"
+   },
+   {
+    "en": "State-Guided Parallel Decoding",
+    "zh": "基于状态的并行解码"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We present ReferAnything, a free-form visual grounding framework that combines visual evidence extraction with parallel coordinate decoding. AGLR retains target-specific visual content in continuous region states to support target discrimination and reasoning across grounding steps. SGPD decodes target boxes in parallel through four geometry-constrained rounds, eliminating cross-box autoregression.",
+   "zh": "我们提出 ReferAnything，一种自由形式的视觉定位框架，结合了视觉证据提取与并行坐标解码。AGLR 在连续区域状态中保留目标特定的视觉内容，以支持跨定位步骤的目标判别与推理。SGPD 通过四个几何约束轮次并行解码目标框，消除跨框自回归。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "自由形式视觉定位",
-  "what": "ReferAnything提取视觉证据并平行解码目标框，通过粗粒度patch锚点生成连续视觉潜在表示，形成区域状态，同时在多轮几何约束下恢复所有目标框",
-  "claim": "作者认为视觉证据的保留与区域状态的持续推理比逐个生成坐标更关键，能够支持对相似实例的区分和跨目标的推理",
-  "prior": "前人采用文本坐标定位，但未显式保留视觉证据，且序列生成导致延迟和后期预测偏倚",
-  "gap": "文本坐标丢失视觉证据，序列解码引入延迟和偏置，难以支持多目标间的相互推理与区分",
+  "what": "ReferAnything提取视觉证据并平行解码目标框，将文本坐标转化为连续视觉潜在表示，实现精准物体感知与复杂关系推理的统一",
+  "claim": "作者认为视觉证据的保留与区域状态的持续建模比文本坐标或离散token更能支持复杂关系推理和细粒度定位",
+  "prior": "前人使用文本坐标或量化坐标token表示区域，如T-Rex2和SAM 3依赖显式文本描述，存在无法保留视觉细节、易受早期预测偏移的问题",
+  "gap": "文本坐标丢失视觉证据，且序列生成导致后续预测偏倚；平行解码机制缺失，使解码深度依赖目标数量，限制了复杂任务表现",
   "kind": "新方法",
-  "hook": "并行解码，无偏推理",
+  "hook": "视觉证据保留，解码独立于目标数量",
   "how": [
    {
-    "h": "锚点级潜在建模",
-    "d": "使用粗粒度patch锚点生成连续视觉潜在表示，形成区域状态，使每个区域保留视觉上下文信息"
+    "h": "锚定潜在推理",
+    "d": "采用粗粒度patch级锚点生成连续视觉潜在表示，形成区域状态，通过视觉与空间监督使每个状态保留对应区域的视觉证据"
    },
    {
     "h": "状态引导并行解码",
-    "d": "在四轮几何约束下恢复所有目标框，每轮解码基于区域状态和推理上下文，避免跨框自回归"
-   },
-   {
-    "h": "距离感知监督",
-    "d": "采用以真实坐标为中心的高斯目标，提供对位置偏差的明确监督，增强解码准确性"
-   },
-   {
-    "h": "双教师自蒸馏",
-    "d": "引入引用和几何教师，分别提供目标选择与坐标优化的步级监督，超越GRPO的响应级奖励"
+    "d": "在四轮几何约束下并行恢复所有目标框，每框基于其区域状态和推理上下文进行条件生成，避免跨框自回归"
    }
   ],
   "proof": [
    {
-    "h": "RefCOCO",
-    "d": "在RefCOCO上达到87.3%的mAP，显著优于现有方法，说明视觉证据保留有效提升定位精度"
+    "h": "COCO",
+    "d": "ReferAnything-4B在IoU=0.50下F1达65.2，优于所有基线模型，表明在常见和长尾类别上具备更广的物体覆盖能力"
    },
    {
-    "h": "RefCOCO+",
-    "d": "在RefCOCO+上mAP提升至89.1%，表明对复杂场景中相似实例的区分能力增强"
-   },
-   {
-    "h": "V-PG",
-    "d": "在V-PG中多目标定位准确率提升12.4%，证明并行解码避免了自回归偏置"
+    "h": "LVIS",
+    "d": "在IoU=0.50下F1达58.7，显著优于基线，体现对长尾类别的鲁棒性与泛化能力"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Visual grounding is a fundamental task in computer vision that requires identifying and precisely localizing objects in images. Early detectors such as YOLO and DETR focused on predefined object categories, while open-vocabulary detectors such as Grounding DINO and YOLO-World extended detection to a broader range of categories specified through text. Methods such as T-Rex2 and SAM 3 further expanded how targets can be specified through visual prompts. More recently, visual grounding has become an important component of downstream applications, including interactive and embodied systems, where models must interpret diverse and complex instructions and reason about object attributes and relationships. These developments have motivated efforts to build unified grounding models capable of handling diverse concepts, prompts, and task requirements.",
+   "Multimodal large language models (MLLMs) have advanced unified grounding through their broad pretrained knowledge and instruction-following capabilities, supporting tasks ranging from locating all matching objects to resolving complex referring expressions and rejecting queries with no valid target. Despite this progress, existing methods still struggle to unify fine-grained object perception and complex relational reasoning. These tasks use visual evidence in different ways: object perception requires discovering and precisely localizing all relevant instances, whereas complex referring requires retaining the visual details of reference objects and using their attributes and relationships to identify the target specified by the query.",
+   "Existing methods face two interrelated limitations in region representation and coordinate prediction. First, regions are often represented with textual digits or quantized coordinate tokens."
+  ],
+  "exp": [
+   "The minimum IoU threshold and the required IoU improvement are set to delta_IoU=0.5 and delta_gain=0.05, respectively.",
+   "As shown in Table 3, ReferAnything-4B achieves the highest mean F1 on all three detection benchmarks, reaching 65.2 on COCO, 58.7 on LVIS, and 70.3 on OdinW-13.",
+   "Both the 2B and 4B models outperform the compared baselines at IoU=0.50 on COCO and LVIS, indicating broad object coverage across common and long-tailed categories.",
+   "On OdinW-13, ReferAnything-4B improves over WeVisOne-VL-4B by 7.2 points, showing its ability to handle diverse visual domains, including aerial maritime scenes, aquariums, and thermal imagery.",
+   "As shown in Table 4, ReferAnything achieves competitive results on RefCOCO, RefCOCO+, and RefCOCOg, demonstrating reliable grounding of single-target expressions."
+  ],
+  "ins": [
+   {
+    "s": "Second, as the number of targets grows, sequential coordinate generation increases decoding latency and accumulates coordinate tokens in the answer history, progressively biasing subsequent grounding toward previously generated coordinates rather than visual evidence.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "The accumulating coordinate history can also bias subsequent grounding toward previously generated coordinates rather than newly extracted visual evidence.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Rather than externalizing intermediate region representations as discrete coordinate tokens, AGLR feeds the generated latents directly back as continuous input embeddings.",
+    "sec": "Method"
+   },
+   {
+    "s": "With visual evidence captured by the region states and coordinate slots reserved in each block, SGPD formulates coordinate decoding as a 1,000-way decision over these tokens rather than full-vocabulary prediction.",
+    "sec": "Method"
+   },
+   {
+    "s": "To provide distance-aware supervision, we use a Gaussian target distribution centered on each ground-truth coordinate instead of a one-hot label.",
+    "sec": "Method"
+   },
+   {
+    "s": "More importantly, ReferAnything maintains consistently high accuracy in later rounds, while most baselines decline substantially as the dialogue progresses.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.42564",
+ "fig": {
+  "num": 5,
+  "cap": "Overview of the ReferAnything data engine for constructing perception, reasoning, and reject grounding data.",
+  "imgs": [
+   "https://arxiv.org/html/2612.42564v1/data_engine_v2.png"
+  ],
+  "cap_zh": "ReferAnything数据引擎概述，用于构建感知、推理和拒绝定位数据。"
+ },
  "insight": {
   "text": "视觉证据的持续保留能支持对相似实例的区分和跨目标的推理，而逐个生成坐标会丢失关键上下文并引入偏差",
   "type": "找准瓶颈",
   "basis": "作者观察到文本坐标无法保留视觉证据，且序列生成导致后续预测偏倚，因此强调区域状态的持续推理对区分相似实例和跨目标推理至关重要",
   "reuse": "相似实例区分任务、多目标推理场景、跨模态对齐任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

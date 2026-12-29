@@ -3,72 +3,145 @@
  "t": "PhyStory Technical Report: Persistent Chronological Memory and Real-Time Egocentric World Modeling",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
   "task": "egocentric world",
-  "core": "PhyStory 保持长达17分钟的时序历史，在每个30fps片段中关注最多2048帧，结合相机位姿、手骨架和时间戳，学习动作如何改变场景",
-  "gain": "在LotusTea-Bench上，PhyStory比Seedance 2.0回忆后交互状态高出19点",
+  "core": "PhyStory 保持长达17分钟的完整时间序列历史，将每个30fps片段与最多2048帧的过去帧关联，通过相机位姿、手骨架和时间戳标记，学习动作如何改变场景",
+  "gain": "在该基准上，PhyStory比Seedance 2.0在交互后状态回忆上高出19点，说明其对动作因果链的建模更准确",
   "kind": "新方法"
  },
  "about": {
   "en": "We present PhyStory, an open-source 5B egocentric world model that instead keeps the full chronological history in context."
  },
- "abs_zh": "手改变世界；相机只是观察它。因此，一种以自我为中心的世界模型必须记住不仅物体的位置，还要它们发生的变化，例如哪个抽屉被打开或什么被放入杯子中，即使这些物体离开视野之后也是如此。大多数长时域视频世界模型在训练中构建检索规则，如相机重叠或滑动窗口，这些规则会丢弃解释这些变化的中间动作。我们提出 PhyStory，一个开源的 5B 参数以自我为中心的世界模型，它将完整的时序历史保留在上下文中。每个 30 fps 的片段最多关注 2,048 个过去的帧，约 17 分钟，附带相机位姿、手骨架和时间戳，因此模型能够端到端地学习动作如何改变场景。一种混合主干网络避免了密集注意力，使这一设计成为可能：FlowDelta 线性注意力层承载演化的状态，块稀疏层检索细节，历史信息每块编码一次。我们在 WMData 上训练，包含超过 1.1 亿个以自我为中心的片段，采用统一的相机和手接口，并通过 CausalStream 进行蒸馏，得到一个三步实时模型。在 LotusTea-Bench 上，PhyStory 在交互后状态的回忆上比 Seedance 2.0 好 19 点，在 WorldOracle Human Hand 上分别在 30 秒和 2 分钟时均排名第一，在 WorldMemBench 对象几何上也排名第一。该三步模型保持了这一性能，并在 NVIDIA B300 和 Moore Threads S5000 GPU 上以 480p 分辨率运行速度超过实时。我们发布了模型权重、数据工具和内核。",
- "contrib": [],
+ "abs_zh": "双手改变世界；相机只是观察它。因此，一种以自我为中心的世界模型必须记住不仅物体的位置，还要它们发生的变化，例如哪个抽屉被打开，或者什么被放入杯子中，即使这些物体离开视野之后也是如此。大多数长时域视频世界模型在训练中构建检索规则，如相机重叠或滑动窗口，这些规则会丢弃解释这些变化的中间动作。我们提出 PhyStory，一个开源的 5B 参数以自我为中心的世界模型，它将完整的时序历史保留在上下文中。每个 30 fps 的片段最多关注 2,048 个过去的帧，约 17 分钟，附带相机位姿、手部骨骼和时间戳，因此模型能够端到端地学习动作如何改变场景。一种混合主干网络避免了密集注意力，使得这一设计成为可能：FlowDelta 线性注意力层承载演化的状态，块稀疏层检索细节，历史信息每块编码一次。我们在 WMData 上进行训练，包含超过 1.1 亿个以自我为中心的视频片段，采用统一的相机与手部接口，并通过 CausalStream 进行蒸馏，得到一个三步实时模型。在 LotusTea-Bench 上，PhyStory 在交互后状态的回忆上比 Seedance 2.0 好 19 点，在 WorldOracle Human Hand 上分别在 30 s 和 2 min 时排名第一，在 WorldMemBench 对象几何上也排名第一。该三步模型保持了这一性能，并在 NVIDIA B300 和 Moore Threads S5000 GPU 上以 480p 分辨率运行速度超过实时。我们发布了模型权重、数据工具和内核。",
+ "contrib": [
+  {
+   "en": "We introduce PhyStory, a 5B egocentric world model conditioned on head and hand motion.",
+   "zh": "我们提出 PhyStory，一个基于头部和手部运动的5B视角世界模型。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Architecture and Pre-Training",
+  "paras": [
+   {
+    "en": "This section presents the Delta–Sparse Hybrid DiT backbone and the progressive pre-training pipeline underlying PhyStory Base 5B ( K=8, 25-step, CFG =1.0). Retaining an unpruned 2,048-frame chronological observation–action history alongside a 30 fps K=8 generation chunk ( 166,540 tokens at 480×640) creates a direct architectural tension: dense quadratic self-attention is prohibitively expensive to train and serve beyond 160k tokens, whereas compressing minutes of history solely into a fixed-size recurrent state blurs fine spatial textures of small manipulated objects. Across 30 Diffusion Transformer blocks—with zero dense global-attention layers—Delta–Sparse Hybrid DiT (Figure 2) resolves this tension through two complementary mechanisms:",
+    "zh": "本节介绍了PhyStory Base 5B（K=8，25步，CFG=1.0）所采用的Delta–Sparse Hybrid DiT主干网络以及渐进式预训练流程。保留未经剪枝的2048帧时序观测–动作历史，以及一个30帧/秒、K=8的生成片段（480×640分辨率下共166,540个token），在架构上产生了直接的矛盾：密集的二次自注意力机制在超过16万token时训练和推理成本过高，而将数分钟的历史信息仅压缩到一个固定大小的循环状态中，则会模糊小物体操作时的精细空间纹理。在包含30个扩散变换器块、且无任何稠密全局注意力层的情况下，Delta–Sparse Hybrid DiT（图2）通过两种互补机制解决了这一矛盾："
+   },
+   {
+    "en": "Backbone and delta-rule preliminaries",
+    "zh": "主干网络和delta规则初步说明"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Chronological Memory and Action Conditioning",
+    "zh": "时间记忆与动作条件化"
+   },
+   {
+    "en": "FlowDelta Linear Attention",
+    "zh": "FlowDelta 线性注意力"
+   },
+   {
+    "en": "Memory-Routed Sparse Attention",
+    "zh": "基于记忆路由的稀疏注意力"
+   },
+   {
+    "en": "Progressive Pre-Training",
+    "zh": "渐进式预训练"
+   }
+  ]
  },
  "concl": [],
  "limits": [],
  "story": {
   "task": "egocentric world",
-  "what": "PhyStory 保持长达17分钟的时序历史，在每个30fps片段中关注最多2048帧，结合相机位姿、手骨架和时间戳，学习动作如何改变场景",
-  "claim": "作者认为世界模型的关键不是简单地记录位置，而是必须保留动作发生的完整时序因果链以理解场景变化",
-  "prior": "前人使用相机重叠或滑动窗口机制，仅依赖视觉重合或固定时间窗口来重建场景，忽略动作对环境的动态影响",
-  "gap": "前人方法丢弃了动作之间的中间变化信息，无法还原物体状态的完整演化过程，导致对后交互状态的推理能力不足",
+  "what": "PhyStory 保持长达17分钟的完整时间序列历史，将每个30fps片段与最多2048帧的过去帧关联，通过相机位姿、手骨架和时间戳标记，学习动作如何改变场景",
+  "claim": "作者认为，世界模型必须记住动作发生的完整时间线，而非仅依赖视场重叠或滑动窗口来推断状态变化",
+  "prior": "前人多使用相机重叠或滑动窗口机制，仅保留可见帧的重合部分，无法追踪隐藏物体的动作历史",
+  "gap": "前人方法因依赖视场重叠而丢失了动作间因果关系，无法理解物体被遮挡后如何被后续动作改变，导致长期状态预测失效",
   "kind": "新方法",
-  "hook": "记忆动作，而非位置",
+  "hook": "记住动作，而非只看画面",
   "how": [
    {
     "h": "历史编码",
-    "d": "每个30fps视频块编码一个完整时序历史，包含最多2048帧，附带相机位姿、手骨架和时间戳，形成带标签的时序上下文"
+    "d": "每个2fps存档帧携带原始时间戳、相机位姿和双手21个关节的投影位置，形成完整的时间-空间-动作标签序列"
    },
    {
-    "h": "状态演化",
-    "d": "FlowDelta线性注意力层持续更新场景状态，跟踪物体位置与动作变化的动态演化过程"
+    "h": "混合骨干结构",
+    "d": "采用FlowDelta线性注意力层维护演化状态，块稀疏层用于检索细节，避免密集自注意力在长序列中计算爆炸"
    },
    {
-    "h": "细节检索",
-    "d": "块稀疏层在需要时检索高分辨率细节，仅在特定帧或动作关键点进行细粒度特征提取"
+    "h": "状态编码策略",
+    "d": "每段历史仅编码一次，以固定长度状态表示，平衡了长期记忆与计算开销，确保小物体纹理不失真"
    }
   ],
   "proof": [
    {
     "h": "LotusTea-Bench",
-    "d": "在LotusTea-Bench上，PhyStory比Seedance 2.0回忆后交互状态高出19点，说明其对动作后场景变化的建模更准确"
+    "d": "在该基准上，PhyStory比Seedance 2.0在交互后状态回忆上高出19点，说明其对动作因果链的建模更准确"
    },
    {
     "h": "WorldOracle Human Hand",
-    "d": "在30秒和2分钟任务中均排名第一，表明其对人类手部操作后场景状态的推理能力最强"
+    "d": "在30秒和2分钟任务中均排名第一，表明其对人类手部操作的动态变化具有更强的感知能力"
    },
    {
     "h": "WorldMemBench",
-    "d": "在物体几何重建任务中排名第一，证明其对物体结构变化的感知能力优于现有方法"
+    "d": "在物体几何重建上表现最优，证明其对空间结构变化的长期记忆能力优于现有模型"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "In egocentric manipulation, an object can move while it remains hidden from view. In PhyStory Technical Report, a hand covers a blue cup with a white one and then rearranges the cups. Predicting where the blue cup will reappear requires tracking the subsequent motion of the white cup.",
+   "Video generators often lose track of how earlier actions affect later events (Brooks et al., 2024; Motamed et al., 2026; Bansal et al., 2026; Meng et al., 2025). Many interactive simulators focus on navigation through largely static scenes (Valevski et al., 2025; Bruce et al., 2024; He et al., 2025; Hu et al., 2023; Parker-Holder and Fruchter, 2025; NVIDIA et al., 2025). In this setting, a model can often reconstruct the current view from cached 3D geometry (Ren et al., 2025) or earlier views with overlapping camera frusta (Yu et al., 2025). During manipulation, however, the same camera pose can correspond to several different object configurations. Across 300 tabletop trajectories, 97% of historical frames overlap the current field of view (Section 6.5). Overlap alone gives little indication of when an object changed position.",
+   "Manipulation spans two time scales. A grasp can change within a few video frames, while the last unobstructed view of an object may precede the current action by several minutes. PhyStory generates video at 30 fps and archives observations at 2 fps, so the 2,048-frame window spans about 17 minutes. Each archived frame carries its original timestamp, a camera pose, and the projected positions of 21 joints on each hand (Section 3.1)."
+  ],
+  "exp": [
+   "(Q2) Does 3-NFE CausalStream distillation preserve closed-loop world-modeling quality while achieving real-time cross-hardware streaming (Section 6.3)?",
+   "Across 649 cases, PhyStory Base 5B and Streaming 5B achieve Memory Scores of 73.77 and 73.79, respectively (Table 8).",
+   "Among trajectory-conditioned models, Base and Streaming also achieve the two lowest LPIPS values (0.111 and 0.117) and the two highest MS-SSIM scores (0.863 and 0.856).",
+   "Table 11: End-to-end streaming latency and real-time factor at 480×640 in unquantized BF16 with stateless single-frame VAE encoding ( 1,066.7 ms video per K=8 chunk; 533.3 ms per K=4 chunk; real-time factor <1.0 s/s indicates faster-than-real-time synthesis).",
+   "Switching from AdamW to Muon reduces distillation loss by 10.3% with timestamps (a to c) and 9.8% without them (b to d)."
+  ],
+  "ins": [
+   {
+    "s": "Unobserved or tracking-failed hands and out-of-frustum joints are left undrawn rather than zero-filled or extrapolated, keeping camera-only roaming sequences and partial frustum exits unambiguous.",
+    "sec": "Action Space and Data"
+   },
+   {
+    "s": "Rather than quantile aesthetic pruning, we reject hard sensor and kinematic faults (corrupt or extreme-exposure frames, color banding, dropped frames, or persistent wrist/bone outliers) and split internal SE(3) pose discontinuities—via kinematic jump checks after flow/epipolar verification—into separate continuous sub-trajectories T_a,T_b with re-anchored origins (Figure 1, middle).",
+    "sec": "Action Space and Data"
+   },
+   {
+    "s": "On multi-minute autoregressive rollouts, pixel-averaged metrics diverge from object permanence: under pose uncertainty, PSNR rewards blending a displaced object smoothly into background texture rather than risking a slight spatial offset, whereas high-frequency sharpness proxies reward ringing accumulated across writeback cycles.",
+    "sec": "Action Space and Data"
+   },
+   {
+    "s": "Because archived memory frames serve solely as clean read-only conditioning rather than denoising targets, we patchify them at lower per-latent token density in the spirit of FramePack (Zhang et al., 2025a).",
+    "sec": "Architecture and Pre-Training"
+   },
+   {
+    "s": "(Q3) Does PhyStory read historical visual memory causally rather than relying on scene priors or boundary-frame shortcuts (Section 6.4)?",
+    "sec": "Evaluation"
+   }
+  ]
+ },
+ "aid": "2612.42818",
+ "fig": {
+  "num": 1,
+  "cap": "Overview of the WMData pipeline and capability mixture. Left: Boundary-anchored $SE(3)$ camera frustums ( $p\\in\\mathbb{R}^{12}$ ) and pinhole-projected 21-joint bimanual skeleton canvases encoded into spatially aligned VAE tokens $(z,u)$ . Middle: Trajectory-level geometric normalization and visual–kinematic quality filtering that preserves contact motion blur and $5\\%\\text{--}15\\%$ stationary intervals, splits internal $SE(3)$ pose discontinuities into continuous sub-trajectories, and rejects hard sensor faults. Right: Multi-source raw archive ( $>110\\text{M}$ raw video clips) passing deduplication with session-level benchmark decontamination, pose verification, and splitting, paired with decoupled final training shares of 75% interaction, 15% roaming, and 10% physical dynamics.",
+  "imgs": [
+   "https://arxiv.org/html/2612.42818v1/sec2_wmdata_pipeline.png"
+  ],
+  "cap_zh": "WMData 管道及能力混合的概述。左：以边界为锚点的 SE(3) 相机视锥（pinR12）和通过等距柱状投影编码到空间对齐 VAE token（z,u）中的 21 关节双手骨架画布。中：轨迹级几何归一化和视觉-运动学质量过滤，保留接触运动模糊和 5%--15% 的静止区间，将内部 SE(3) 位姿不连续性分解为连续的子轨迹，并拒绝严重传感器故障。右：多源原始档案（>110M 原始视频片段）经过去重处理，并进行会话级基准去污染、姿态验证和分割，配以解耦的最终训练数据，占比为 75% 的交互、15% 的漫游和 10% 的物理动力学。"
+ },
  "insight": {
   "text": "世界模型必须保留动作发生的完整时序因果链，才能理解物体状态变化的真正原因",
   "type": "找准瓶颈",
   "basis": "大多数模型仅依赖相机重叠或滑动窗口，丢失了动作对场景改变的解释性信息",
   "reuse": "可应用于人机交互中的意图预测、家居环境状态推理、机器人自主操作决策"
- },
- "iv": 2,
- "tv": 1
+ }
 }

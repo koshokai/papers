@@ -3,64 +3,134 @@
  "t": "SpecAhead: Lookahead Scheduling and Speculative Decoding for Fast Autoregressive Video Diffusion",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
   "task": "视频扩散生成加速",
-  "core": "SpecAhead 使用小规模 Drafter 预测后续帧，同时冻结的大规模 Target 负责生成所有内存内容，通过提前调度和锁步推测解码实现帧级加速",
-  "gain": "在 VBench 子集上，SpecAhead 的美学、成像和一致性评分与纯 Target 生成相差不超过 0.88 分",
+  "core": "SpecAhead 通过小模型Drafter提前草拟未来帧，大模型Target冻结生成并写入记忆，利用预测误差和位置先验决定草拟数量，实现帧级加速",
+  "gain": "在VBench子集上，与纯Target生成相比，美学、成像和一致性评分均在0.88分以内，说明生成质量未下降",
   "kind": "新方法"
  },
  "about": {
   "en": "We present SpecAhead, in which a small Drafter drafts upcoming frames while a frozen large Target writes all the memory."
  },
- "abs_zh": "自回归视频扩散模型作为交互式世界模型和流式生成的基础，通过KV缓存逐帧生成视频帧；即使是一个四步大型模型，每帧也需要进行四次去噪传递和一次提交操作。我们提出了SpecAhead，其中一个小的Drafter提前起草后续帧，而一个冻结的大型Target负责写入所有内存。在锚帧完成第一次去噪步骤后，Lookahead Scheduling基于当前锚帧的难度估计和位置先验，预测后续帧的起草误差，并在预算λ的约束下决定起草多少帧。Lockstep Speculative Decoding利用Target在飞行过程中的特征和干净估计，在锚帧的噪声水平下对草案进行去噪，由Target提交每一个被起草的帧，并通过锁步轨迹蒸馏训练Drafter。当51%的潜在帧被起草时，使用一个14B的少量步Target和一个1.3B的Drafter，SpecAhead将生成循环速度提升1.73倍，与步蒸馏方法正交，并通过单一λ参数覆盖从仅Target生成到最密集路线的全部范围。在VBench子集上，SpecAhead在各个评估维度上的表现与仅Target生成基本相当，美学、成像及一致性相关得分均在0.88分以内。",
+ "abs_zh": "自回归视频扩散模型作为交互式世界模型和流式生成的基础，通过KV缓存逐帧生成视频帧；即使是一个四步大型模型，每帧也需要进行四次去噪传递和一次提交操作。我们提出了SpecAhead，其中一个小的Drafter提前起草后续帧，而一个冻结的大型Target负责写入所有内存。在锚帧完成首次去噪步骤后，Lookahead Scheduling基于当前锚帧的难度估计和位置先验，预测下一帧的起草误差，并在预算lambda的约束下决定起草多少帧。Lockstep Speculative Decoding利用Target在飞行过程中的特征和干净估计，在锚帧的噪声水平下对草稿帧进行去噪，由Target提交每一个被起草的帧，并通过锁步轨迹蒸馏训练Drafter。在使用一个14B的少步Target和一个1.3B的Drafter时，当51%的潜在帧被起草时，SpecAhead将生成循环速度提升1.73倍，与步长蒸馏方案正交，并通过一个lambda参数覆盖从仅Target生成到最密集路径的全部范围。在VBench子集上，SpecAhead在各个评估维度上的表现与仅Target生成基本相当，美学、成像和一致性相关得分均在0.88分以内。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Figure 2 shows inference (pseudocode in Appendix B). The Drafter comes first, as the scheduler predicts its error.",
+    "zh": "图2展示了推理过程（附录B中的伪代码）。Drafter首先出现，因为调度器预测了其误差。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Lockstep Speculative Decoding",
+    "zh": "锁步推测解码"
+   },
+   {
+    "en": "Lockstep Trajectory Distillation",
+    "zh": "锁步轨迹蒸馏"
+   },
+   {
+    "en": "Lookahead Scheduling",
+    "zh": "前瞻调度"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "SpecAhead predicts, then drafts: Lookahead Scheduling decides how many frames to draft, and Lockstep Speculative Decoding lets a small model, trained by lockstep trajectory distillation, denoise in lockstep with a large one while the large model writes the memory. The Target stays frozen, the method is orthogonal to step distillation, and one lambda spans Target-only generation to the densest route.",
+   "zh": "SpecAhead 预测，然后草拟：Lookahead Scheduling 决定草拟多少帧，而 Lockstep Speculative Decoding 让一个通过 lockstep 轨迹蒸馏训练的小模型，与一个大模型同步进行去噪，同时大模型负责写入记忆。Target 保持冻结，该方法与 step 蒸馏正交，一个 lambda 值覆盖从 Target 仅生成到最密集路径的整个范围。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Drafted frames differ from Target-only results, so the speedup is lossy (Section 5.2). The scheduler updates difficulty at each visited anchor, but keeps the chosen length fixed within a group. We validate on 5-second videos and one Wan2.1 model pair; longer videos need a position prior over more anchors. All experiments are text-to-video, and frame-by-frame control inputs allow drafting only while they do not change.",
+   "zh": "草图帧与仅目标结果存在差异，因此加速是有损的（第5.2节）。调度器在每个访问的锚点更新难度，但在一组内保持所选长度固定。我们在5秒视频和一个Wan2.1模型配对上进行验证；更长的视频需要在更多锚点上使用位置先验。所有实验均为文本到视频，且帧级控制输入允许在不改变的情况下进行草图生成。"
+  }
+ ],
  "story": {
   "task": "视频扩散生成加速",
-  "what": "SpecAhead 使用小规模 Drafter 预测后续帧，同时冻结的大规模 Target 负责生成所有内存内容，通过提前调度和锁步推测解码实现帧级加速",
-  "claim": "作者认为视频扩散生成的瓶颈在于帧间依赖的延迟计算，而非模型规模或推理复杂度",
-  "prior": "前人采用逐帧生成方式，每帧需完成四步去噪和一次提交，计算开销高且无法并行",
-  "gap": "前人方法因帧间依赖导致生成延迟严重，无法有效并行处理后续帧，SpecAhead 通过预生成和锁步校准实现了并行与延迟控制的统一",
+  "what": "SpecAhead 通过小模型Drafter提前草拟未来帧，大模型Target冻结生成并写入记忆，利用预测误差和位置先验决定草拟数量，实现帧级加速",
+  "claim": "作者认为生成速度瓶颈在于帧间依赖的等待，而非模型容量或推理复杂度",
+  "prior": "前人采用逐帧生成，每帧需完成四步去噪和提交，延迟高且无法并行处理未来帧",
+  "gap": "前人方法因帧间串行依赖导致生成延迟大，无法提前规划未来帧，SpecAhead通过预测误差和草拟机制打破串行瓶颈",
   "kind": "新方法",
-  "hook": "预生成帧，不牺牲质量",
+  "hook": "草拟未来帧，不等不靠",
   "how": [
    {
     "h": "预测调度",
-    "d": "基于当前锚帧的去噪难度估计和位置先验，预测后续帧的 drafting 错误，并在预算 λ 内选择需预生成的帧数量"
+    "d": "在锚帧第一步去噪后，用530万参数MLP更新当前帧难度估计，结合位置先验调整未来帧的预测误差，根据预算λ决定草拟数量"
    },
    {
-    "h": "锁步推测解码",
-    "d": "在锚帧去噪水平下，利用 Target 的中间特征和干净估计对 Drafted 帧进行去噪，Target 每生成一个预生成帧即提交，Drafter 通过锁步轨迹蒸馏进行训练"
+    "h": "锁步草拟",
+    "d": "Drafter在锚帧噪声水平下，利用Target的实时特征和干净估计进行去噪，所有草拟帧由Target最终提交，形成一致生成轨迹"
+   },
+   {
+    "h": "轨迹蒸馏",
+    "d": "用锁步生成轨迹对Drafter进行训练，使其学习Target的完整去噪路径，提升草拟帧的生成质量"
    }
   ],
   "proof": [
    {
     "h": "VBench",
-    "d": "在 VBench 子集上，SpecAhead 的美学、成像和一致性评分与纯 Target 生成相差不超过 0.88 分，说明生成质量未下降"
+    "d": "在VBench子集上，与纯Target生成相比，美学、成像和一致性评分均在0.88分以内，说明生成质量未下降"
    },
    {
-    "h": "生成速度",
-    "d": "在 51% 潜变量帧被预生成时，生成循环速度提升 1.73 倍，验证了加速效果"
+    "h": "速度提升",
+    "d": "在51%帧被草拟时，生成循环速度提升1.73倍，验证了并行草拟的有效性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Autoregressive video diffusion generates a video frame by frame, keeps the past in a KV cache, and can take new conditions while it generates. This makes it the engine of interactive world models, of streaming generation with per-frame deadlines and prompt switches (Feng et al., 2026; Yang et al., 2026; AlayaWorld Team et al., 2026), and of driving and robotics simulators that need many rollouts.",
+   "Here, lookahead means deciding before drafting how many future frames to draft; it is unrelated to Lookahead Decoding for language models. After step 0 of each candidate anchor, a 5.3M-parameter MLP updates the difficulty estimate. A position prior scales it for each future frame, and lambda controls how many frames to draft (Sections 4.3 and 5.4)."
+  ],
+  "exp": [
+   "The full history is better, but W=3 keeps the Drafter’s cost independent of the video length, so we use F.",
+   "Difficulty-guided routing has the highest point estimate and improves over fixed routing by +0.1496 aggregate units (95% CI [+0.0095,+0.3195]), with random routing between them by point estimate."
+  ],
+  "ins": [
+   {
+    "s": "A draft group costs 5+k Target forwards (four denoising steps and a commit for the anchor, and a commit per drafted frame) instead of 5(k+1), plus four Drafter forwards.",
+    "sec": "Preliminaries"
+   },
+   {
+    "s": "It records (x_j(s),y(s),y*_s) and re-noises all frames to t_s+1 with the inference noise; committing the clean estimate rather than the re-noised state keeps noise out of the KV cache.",
+    "sec": "Method"
+   },
+   {
+    "s": "This reference is defined under the lockstep information structure, rather than against a Target-only continuation, which waits for the anchor’s fully denoised commit before generating future frames.",
+    "sec": "Method"
+   },
+   {
+    "s": "The parameter lambda rewards each drafted frame, trading off draft length against cumulative predicted error rather than imposing a per-frame error threshold.",
+    "sec": "Method"
+   },
+   {
+    "s": "We therefore compute each lambda operating point from its actual route with a length-aware FLOPs model calibrated on those measurements, rather than timing every route separately.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Thus Table 3 reports a single route-level diagnostic rather than separate metric percentages.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "The bracketed group needs 8 Target forwards instead of 20: 2.5×fewer, not 4×, as each frame still needs its own commit.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.41851",
  "insight": {
   "text": "视频生成的延迟主要来自帧间依赖的计算链，而非模型规模或单帧推理成本，因此可以通过提前预测并并行处理后续帧来缓解整体生成瓶颈",
   "type": "发现现象",
   "basis": "作者观察到每帧需多次去噪且依赖前帧结果，导致生成过程存在固定延迟，因此设计了提前调度机制以打破帧间等待",
   "reuse": "可应用于视频生成、时序图像预测、动态场景建模等需要帧间依赖强但生成节奏慢的任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

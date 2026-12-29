@@ -3,72 +3,152 @@
  "t": "GeoAct: Queryable Geometric Representations for Autonomous Driving",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "自动驾驶场景几何表示",
-  "core": "GeoAct将多相机图像历史编码为一个共享几何记忆，通过密集和稀疏两种方式读取，实现推理时的度量几何信息",
-  "gain": "在NAVSIM/OpenScene测试集上达到0.1093 AbsRel",
+  "task": "可查询的几何表示",
+  "core": "GeoAct将多相机图像历史编码为一个共享几何记忆，通过密集头预测每像素的度量深度和点图，通过稀疏点查询在请求时间定位像素表面位置，实现可查询且度量一致的场景几何",
+  "gain": "在NAVSIM测试集上达到0.1093 AbsRel，无需测试时尺度对齐，精度优于GeoX即使在每场景oracle尺度下",
   "kind": "新方法"
  },
  "about": {
   "en": "We present GeoAct, a calibration-aware encoder that turns multi-camera image histories into one shared geometric memory."
  },
- "abs_zh": "驾驶堆栈需要在推理时具备度量级别的场景几何信息，并且下游模块能够直接读取该信息而无需重新运行重建过程。我们提出了GeoAct，一种校准感知的编码器，将多相机图像历史转化为一个共享的几何记忆。该记忆以两种方式被读取：密集地，通过类似DPT的头部预测每个像素的度量深度和点图；稀疏地，通过一个点查询询问在某个像素和时间点处观察到的表面在请求时间点的位置。编码器约有100M参数，其训练基于投影的LiDAR数据和单目伪标签，无需蒸馏一个大型3D模型。在NAVSIM/OpenScene测试集上，其在无需测试时尺度对齐的情况下达到0.1093 AbsRel，精度优于GeoX，即使在每个场景拥有理想尺度的情况下也是如此。在编码器冻结的前提下，一个训练好的适配器与DrivoR-based规划器组合达到91.78 PDMS，优于在相同规划器预算下冻结的GeoX记忆（90.83）。从一个检查点进行受控延续揭示了一个权衡：减少密集监督提升了运动预测，但恶化了当前帧的几何信息。在我们的冻结迁移协议下，这两种变体在规划性能上无明显差异。",
+ "abs_zh": "驾驶栈需要在推理时具备度量级别的场景几何信息，并且下游模块能够直接读取而无需重新运行重建过程。我们提出了GeoAct，一种校准感知的编码器，将多相机图像历史转化为一个共享的几何记忆。该记忆以两种方式读取：密集地，通过类似DPT的头预测每个像素的度量深度和点图；稀疏地，通过一个点查询询问在某个像素和时间点观测到的表面在请求时间点的位置。编码器参数量约为108，训练过程使用投影的LiDAR数据和单目伪标签，无需蒸馏大型3D模型。在NAVSIM/OpenScene测试集上，其在无推理时尺度对齐的情况下达到0.1093 AbsRel，精度优于GeoX，即使在每场景拥有理想尺度的情况下也是如此。在编码器冻结的前提下，一个训练好的适配器与DrivoR-based规划器达到91.78 PDMS，优于在相同规划器预算下冻结的GeoX记忆（90.83）。从一个检查点进行受控延续揭示了一种权衡：减少密集监督提升了观测运动的预测性能，但恶化了当前帧的几何精度。在我们的冻结迁移协议下，这两种变体在规划性能上无显著差异。GeoAct：用于自动驾驶的可查询几何表示赵海阳陈庆江苏文亮陈阳王慧婷王朔王宇文恒南李浩太阳荆州，中国",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "GeoAct (Figure 1) trains one encoder with two geometric read-outs — a dense head and a point query head — and then freezes it and trains a planner on its memory. Section 3.1 describes the encoder, Section 3.2 the two read-outs and their supervision, and Section 3.3 planning. Parameterisation details that do not affect the argument are in Appendix A.2.",
+    "zh": "GeoAct（图1）训练一个编码器，包含两个几何读取头——一个密集头和一个点查询头——然后将其冻结，并在记忆上训练一个规划器。第3.1节描述编码器，第3.2节描述两个读取头及其监督，第3.3节描述规划过程。不影响论点的参数化细节见附录A.2。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Shared Encoder",
+    "zh": "共享编码器"
+   },
+   {
+    "en": "Two Geometric Read-outs",
+    "zh": "两个几何读出"
+   },
+   {
+    "en": "Planning on the Frozen Memory",
+    "zh": "在冻结记忆上的规划"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Information budget and labels.",
+   "zh": "信息预算和标签。"
+  },
+  {
+   "en": "GeoAct consumes intrinsics, extrinsics and history ego poses. This is realistic for a vehicle and is why we report metric numbers without test-time alignment, but it makes every comparison with unposed models a protocol comparison; we never rank a GeoAct metric row against an oracle-scaled row without saying so.",
+   "zh": "GeoAct 消耗内参、外参以及历史的自身位姿。这对车辆而言是现实的，因此我们报告度量数值时无需测试时对齐，但这使得与未加姿态模型的每项比较都成为协议层面的比较；我们从未在未明确说明的情况下，将 GeoAct 的度量行与理想姿态缩放后的度量行进行排名。"
+  },
+  {
+   "en": "All results use one training seed, so bootstrap intervals capture evaluation variability only.",
+   "zh": "所有结果均使用一个训练种子，因此Bootstrap区间仅反映评估的变异性。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "GeoAct consumes intrinsics, extrinsics and history ego poses. This is realistic for a vehicle and is why we report metric numbers without test-time alignment, but it makes every comparison with unposed models a protocol comparison; we never rank a GeoAct metric row against an oracle-scaled row without saying so.",
+   "zh": "GeoAct 消耗内参、外参以及历史的自身位姿。这对车辆而言是现实的，因此我们报告度量数值时无需测试时对齐，但这使得与未对齐模型的每项比较都成为协议层面的比较；我们从未在未明确说明的情况下，将 GeoAct 的度量行与理想对齐的度量行进行排名。"
+  },
+  {
+   "en": "All results use one training seed, so bootstrap intervals capture evaluation variability only.",
+   "zh": "所有结果均使用一个训练种子，因此Bootstrap区间仅反映评估的变异性。"
+  }
+ ],
  "story": {
-  "task": "自动驾驶场景几何表示",
-  "what": "GeoAct将多相机图像历史编码为一个共享几何记忆，通过密集和稀疏两种方式读取，实现推理时的度量几何信息",
-  "claim": "作者认为场景几何的可查询性比重建精度更重要，且无需在推理时重新重建即可支持下游模块使用",
-  "prior": "前人依赖重构建模获取几何信息，如GeoX通过逐帧重建生成3D结构",
-  "gap": "前人方法在推理时需重新重建几何，导致延迟且无法支持实时查询；GeoAct通过共享记忆实现即查即用，避免了重建开销",
+  "task": "可查询的几何表示",
+  "what": "GeoAct将多相机图像历史编码为一个共享几何记忆，通过密集头预测每像素的度量深度和点图，通过稀疏点查询在请求时间定位像素表面位置，实现可查询且度量一致的场景几何",
+  "claim": "作者认为驾驶系统真正需要的不是重建模型，而是能直接在推理时提供度量几何并支持灵活查询的共享记忆结构",
+  "prior": "前人使用feed-forward 3D模型或单目几何模型进行无姿态重建，但这些模型通常在未知尺度下评估，且无法直接支持下游模块的灵活查询",
+  "gap": "前人方法在推理时依赖重建，无法提供度量一致的几何信息，且下游模块难以直接读取；GeoAct通过共享几何记忆解决了度量性、时序性和可查询性之间的矛盾",
   "kind": "新方法",
   "hook": "几何可查询，无需重建",
   "how": [
    {
     "h": "编码阶段",
-    "d": "利用投影LiDAR和单目伪标签训练一个校准感知的编码器，将多相机图像历史转化为共享几何记忆"
+    "d": "利用投影LiDAR和单目伪标签训练一个校准感知的编码器，将多相机图像历史编码为共享几何记忆，参数量约100M"
    },
    {
     "h": "密集读取",
-    "d": "通过DPT风格的头预测每个像素的度量深度和点云图，实现像素级几何输出"
+    "d": "通过DPT风格的头预测每个像素的度量深度和点图，实现对场景表面的密集感知"
    },
    {
-    "h": "稀疏读取",
-    "d": "通过点查询机制，询问某一像素在特定时间点对应的表面位置，实现对历史几何的动态查询"
+    "h": "稀疏查询",
+    "d": "通过点查询机制，询问在特定时间和像素下表面点的位置，支持下游模块按需读取几何信息"
+   },
+   {
+    "h": "冻结编码器+规划器",
+    "d": "冻结编码器后，训练一个适配器和DrivoR-based规划器，使规划器基于共享几何记忆进行决策"
    }
   ],
   "proof": [
    {
-    "h": "NAVSIM/OpenScene",
-    "d": "在NAVSIM/OpenScene测试集上达到0.1093 AbsRel，优于GeoX即使在每场景使用oracle尺度的情况下"
+    "h": "NAVSIM",
+    "d": "在NAVSIM测试集上达到0.1093 AbsRel，无需测试时尺度对齐，精度优于GeoX即使在每场景oracle尺度下"
    },
    {
-    "h": "PDMS指标",
-    "d": "在91.78 PDMS表现优于冻结GeoX记忆下的规划性能（90.83），说明几何记忆对规划有效"
+    "h": "NAVSIM",
+    "d": "移除密集分支后，移动点EPE从5.565降至5.236米（-5.9%），I_zero从0.025升至0.082，且随位移增加，位移超过10米时提升达-6.8%"
    },
    {
-    "h": "持续推理实验",
-    "d": "减少密集监督改善了运动预测，但损害当前帧几何精度，揭示了两种模式间的权衡关系"
+    "h": "NAVSIM",
+    "d": "在相同规划器预算下，GeoAct记忆比冻结的GeoX记忆在PDMS上提升0.95和1.04，最大增长来自自车进度提升"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Driving systems need a scene representation that is simultaneously metric (usable in meters without test-time calibration tricks), temporal (aware of what moved), and queryable (readable by downstream modules with heterogeneous interfaces without re-running a reconstruction). Feed-forward 3D models (Wang et al., 2024; Wang et al., 2025a) and monocular geometry models (Yang et al., 2024; Wang et al., 2025b; Wang et al., 2025c) have made unposed reconstruction remarkably strong, but they are typically evaluated up to an unknown scale and on single or few frames, whereas a driving stack already owns camera intrinsics, extrinsics, and ego odometry. Conversely, planning-oriented driving stacks (Hu et al., 2023; Li et al., 2022) build task-specific bird’s-eye-view features whose geometric fidelity is rarely measured directly.",
+   "A controlled measurement of the supervision trade-off. From one shared initialisation checkpoint, matching token list, optimizer reset, schedule and sample budget, we continue with both branches (N1), the query branch only (D0), or the dense branch only (D1). Removing the dense branch improves moving-point prediction, increasingly with displacement, and reliably degrades current-frame geometry; removing the query branch leaves current-frame geometry essentially unchanged (Section 4.4)."
+  ],
+  "exp": [
+   "Table 1: Planning on NAVSIM v1 NAVTEST, non-reactive evaluation. 0 – 100 scale, higher is better; C and L denote camera and LiDAR inputs at inference.",
+   "Removing the dense branch improves motion: moving-point EPE falls from 5.565 to 5.236 m ( -5.9%) and I_zero rises from 0.025 to 0.082 (Figure 3); the gain grows with displacement, from -5.1% at 1 – 3 m to -6.8% above 10 m.",
+   "We keep N1 as the main model because it is the only arm that is strong on both axes at once: it matches D1 on dense geometry, beats D0 on query-head geometry, and is statistically indistinguishable from the best arm on PDMS (Section 4.5).",
+   "Both GeoAct memories beat the frozen GeoX memory under the same planner budget ( +0.95 and +1.04 PDMS; log-clustered paired intervals [+0.35,+1.59] and [+0.40,+1.74] after Bonferroni correction over seven metrics), with the largest increase in ego progress."
+  ],
+  "ins": [
+   {
+    "s": "Feed-forward 3D models (Wang et al., 2024; Wang et al., 2025a) and monocular geometry models (Yang et al., 2024; Wang et al., 2025b; Wang et al., 2025c) have made unposed reconstruction remarkably strong, but they are typically evaluated up to an unknown scale and on single or few frames, whereas a driving stack already owns camera intrinsics, extrinsics, and ego odometry.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "The encoder is small — about 108 parameters, comparable to GeoX ( 155 M) and an order of magnitude below VGGT-Omega ( 1 B) and DVGT-2 ( 1.8 B) — and is trained from projected LiDAR and monocular pseudo-labels rather than by distilling one of those models.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This is a failure to detect a difference, not a proof of equivalence, and N1 and D0 differ in two abilities in opposite directions rather than in geometry alone.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Second, for literature-search assistance and for editing the manuscript’s English; the authors are responsible for all claims and citations, and checked each reference against its source or, where a field could not be confirmed, flagged it internally rather than asserting it.",
+    "sec": "Conclusion"
+   }
+  ]
+ },
+ "aid": "2612.44652",
+ "fig": {
+  "num": 1,
+  "cap": "Overview of GeoAct. A calibrated multi-camera history is encoded into a shared geometric memory $M$ . The dense head reads intermediate encoder stages; the point query head reads $M$ . Both train the encoder. For planning, the encoder is frozen and a scene-token adapter compresses $M$ into $128$ tokens for the planner; neither geometric head runs on the planning path.",
+  "imgs": [
+   "https://arxiv.org/html/2612.44652v1/overview.png"
+  ],
+  "cap_zh": "GeoAct 的概述。一个校准的多相机历史被编码到一个共享的几何记忆 M 中。密集头读取编码器的中间阶段；点查询头读取 M。两者都对编码器进行训练。在规划阶段，编码器被冻结，一个场景-token 转换器将 M 压缩为 128 个 token 供规划器使用；两个几何头在规划路径上均不运行。"
+ },
  "insight": {
   "text": "场景几何的可查询性比重建精度更关键，因为下游模块需要在推理时直接访问几何信息而无需重复计算",
   "type": "发现现象",
   "basis": "作者观察到在推理时无需重建即可支持下游模块使用几何信息，且在冻结编码器下规划性能稳定，表明可查询性对实际驾驶决策更有效",
   "reuse": "自动驾驶中的路径规划、行为预测、轨迹预测等任务中，需要实时访问场景几何信息以支持决策"
- },
- "iv": 2,
- "tv": 1
+ }
 }

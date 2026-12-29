@@ -3,68 +3,151 @@
  "t": "HiFiNVS: High-Fidelity Novel View Synthesis from Unposed Images",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "无姿态图像的高保真新视角合成",
-  "core": "HiFiNVS 利用预测的几何信息构建跨视角图结构，通过几何约束传播特征并优化相机参数，使高斯重建在不同视角间更一致",
-  "gain": "在无姿态图像新视角合成基准上，HiFiNVS在PSNR和SSIM指标上均优于DA3、π³和VGGT",
+  "task": "高保真无姿态视图合成",
+  "core": "HiFiNVS 从无姿态图像直接重建3D高斯场景，利用3D重投影构建视图间特征图，通过几何约束传播信息，同时引入渲染反馈优化相机姿态",
+  "gain": "加入RGGA后，PSNR从25.62提升至26.40 dB，经相机优化后进一步提升至27.30 dB",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce HiFiNVS, a backbone-agnostic NVS framework that exploits predicted geometry not only for reconstruction, but also to establish explicit cross-view constraints for feature adaptation and camera refinement."
  },
- "abs_zh": "从未标定图像进行前馈视图合成最近受益于预训练的视觉几何模型，这些模型为高斯重建提供了强大的相机和密集几何先验。然而，生成的高斯预测在不同视图之间仍可能存在不一致性，而估计相机中的误差往往导致鬼影和细节模糊。我们提出 HiFiNVS，一种主干网络无关的视图合成框架，该框架不仅利用预测的几何结构进行重建，还通过建立显式的跨视图约束来指导特征适应和相机优化。具体而言，我们的重投影接地图注意力机制通过将3D点在不同图像间重投影构建patch图，并沿具有几何基础的对应边传播信息，从而提升高斯预测的跨视图一致性。我们进一步引入一个前馈相机优化器，利用初始高斯场景的渲染反馈更新预测相机。使用优化后的相机重新运行一次重建过程，能有效抑制渲染伪影。HiFiNVS保持视觉几何主干网络冻结，并可与DA3、π3和VGGT实例化。在所有三种主干网络上，相机优化均提升了相机精度和渲染质量。在未标定视图基准测试中，HiFiNVS实现了最先进的视图合成性能。",
- "contrib": [],
+ "abs_zh": "从未标定图像进行前馈视图合成最近受益于预训练的视觉几何模型，这些模型为高斯重建提供了强大的相机和密集几何先验。然而，生成的高斯预测在不同视图之间仍可能不一致，而估计相机中的误差常常导致鬼影和细节模糊。我们提出了HiFiNVS，一种主干网络无关的NVS框架，该框架不仅利用预测的几何结构进行重建，还通过建立显式的跨视图约束来实现特征适应和相机优化。具体而言，我们的重投影接地图注意力通过将3D点在不同图像间重投影构建patch图，并沿具有几何基础的对应边传播信息，从而提升高斯预测的跨视图一致性。我们进一步引入了一种前馈相机优化器，利用初始高斯场景的渲染反馈更新预测相机。使用优化后的相机重新运行一次重建过程，能有效抑制渲染伪影。HiFiNVS保持视觉几何主干网络冻结，并可与DA3、pi3和VGGT实例化。在所有三种主干网络上，相机优化均提升了相机精度和渲染质量。在未标定视图基准测试上的实验表明，HiFiNVS达到了最先进的NVS性能。",
+ "contrib": [
+  {
+   "en": "We introduce HiFiNVS, a feed-forward Gaussian reconstruction framework for high-fidelity NVS from unposed images, instantiated with frozen DA3, pi3, and VGGT backbones.",
+   "zh": "我们提出 HiFiNVS，一种用于从未标定图像生成高保真 NVS 的前馈高斯重建框架，采用冻结的 DA3、pi3 和 VGGT 主干网络实现。"
+  },
+  {
+   "en": "We propose RGGA, which constructs a patch correspondence graph through 3D reprojection and aggregates features along its edges, promoting more consistent Gaussian predictions across views.",
+   "zh": "我们提出 RGGA，通过 3D 重投影构建 patch 对应图，并沿其边聚合特征，促进不同视角下更一致的高斯预测。"
+  },
+  {
+   "en": "We develop a feed-forward camera refiner that uses rendering feedback to correct predicted source cameras, improving both source camera accuracy and NVS quality.",
+   "zh": "我们提出一种前馈相机细化模块，利用渲染反馈来修正预测的源相机，从而提升源相机的准确性以及NVS质量。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given unposed source images, HiFiNVS reconstructs a 3D Gaussian scene for novel view synthesis (Figure 2). A frozen visual geometry backbone extracts patch features and predicts cameras, while a trainable depth head initialized from the backbone predicts dense depth. The predicted cameras and depth define a reprojection graph connecting patches across views. Within the Gaussian head, alternating graph attention and frame attention adapt the patch features, and the Gaussian decoder predicts per-view Gaussian parameters to form the initial scene. A feed-forward camera refiner then uses feedback from source-view renderings of this scene to refine the predicted cameras.",
+    "zh": "给定未配准的源图像，HiFiNVS 重建一个 3D 高斯场景以实现新视角合成（图 2）。一个冻结的视觉几何主干网络提取 patch 特征并预测相机参数，而一个可训练的深度头从主干网络初始化，预测密集深度。预测的相机参数和深度定义了一个将不同视角间 patch 连接起来的重投影图。在高斯头中，交替的图注意力和帧注意力调整 patch 特征，高斯解码器预测每个视角的高斯参数以形成初始场景。一个前馈相机优化器则利用该场景在源视角上的渲染反馈来优化预测的相机参数。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation and Overview",
+    "zh": "问题建模与概述"
+   },
+   {
+    "en": "Reprojection-Grounded Graph Attention",
+    "zh": "基于重投影的图注意力机制"
+   },
+   {
+    "en": "Gaussian Decoding",
+    "zh": "高斯解码"
+   },
+   {
+    "en": "Render-Aware Camera Refinement",
+    "zh": "基于渲染的相机精修"
+   },
+   {
+    "en": "Training Objectives",
+    "zh": "训练目标"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "Limitations. Our method relies on the initial geometry predicted by the frozen backbone. Errors in depth or camera estimates can compromise both reprojection correspondences and rendering feedback, even with a fine-tuned depth head and a single camera update.",
+   "zh": "局限性。我们的方法依赖于冻结主干网络预测的初始几何结构。深度或相机估计中的误差可能损害重投影对应关系和渲染反馈，即使深度头经过微调且仅进行一次相机更新。"
+  },
+  {
+   "en": "We present HiFiNVS, which exploits predicted geometry not only for reconstruction but also to establish explicit cross-view constraints for feature adaptation and camera refinement.",
+   "zh": "我们提出 HiFiNVS，它不仅利用预测的几何信息进行重建，还用于建立显式的跨视图约束以实现特征适应和相机精调。"
+  }
+ ],
  "limits": [],
  "story": {
-  "task": "无姿态图像的高保真新视角合成",
-  "what": "HiFiNVS 利用预测的几何信息构建跨视角图结构，通过几何约束传播特征并优化相机参数，使高斯重建在不同视角间更一致",
-  "claim": "作者认为视角间几何一致性是提升重建质量的核心，而非仅依赖相机估计精度",
-  "prior": "前人方法如DA3、π³、VGGT依赖预训练视觉几何模型进行相机估计和重建，但未建立跨视角的几何约束来统一特征和相机",
-  "gap": "前人方法中相机估计误差导致视角间不一致和伪影，缺乏利用3D点重投影建立跨视角几何约束的机制",
+  "task": "高保真无姿态视图合成",
+  "what": "HiFiNVS 从无姿态图像直接重建3D高斯场景，利用3D重投影构建视图间特征图，通过几何约束传播信息，同时引入渲染反馈优化相机姿态",
+  "claim": "作者认为相机预测误差导致视图间不一致是影响重建质量的核心瓶颈，而基于几何重投影的特征传播能有效增强跨视图一致性",
+  "prior": "前人如ReSplat通过kNN邻域聚合特征，YoNoSplat混合真实与预测相机，2Xplat联合训练相机与重建，但均未充分利用几何一致性约束",
+  "gap": "现有方法依赖相机姿态准确度，而姿态预测误差引发几何错位和渲染伪影，缺乏对跨视图几何一致性的显式建模与传播",
   "kind": "新方法",
-  "hook": "几何一致性优于相机精度",
+  "hook": "用几何重投影约束特征，让无姿态重建更一致",
   "how": [
    {
     "h": "构建重投影图",
-    "d": "通过将3D点重投影到不同图像平面，形成基于几何对应关系的图结构，其中节点为图像中的图像块，边表示重投影一致性"
+    "d": "通过预测的深度和相机姿态，将3D点重投影到不同视图上，形成基于patch的对应关系图，建立几何约束的边"
    },
    {
-    "h": "图注意力特征传播",
-    "d": "在重投影图上使用图注意力机制，沿几何对应边传播特征，使相邻视角的高斯预测相互校准，增强跨视角一致性"
+    "h": "特征图注意力传播",
+    "d": "在高斯头中，利用Reprojection-Grounded Graph Attention模块，沿几何对应边进行特征聚合，提升跨视图特征一致性"
    },
    {
     "h": "相机反馈优化",
-    "d": "基于初始高斯场景的渲染结果反向更新相机参数，利用渲染误差最小化调整预测相机位置和姿态"
+    "d": "使用初始场景对源视图的渲染结果作为反馈，训练一个前馈相机修正器，迭代更新预测相机姿态"
    }
   ],
   "proof": [
    {
-    "h": "Unposed-View Benchmark",
-    "d": "在无姿态图像新视角合成基准上，HiFiNVS在PSNR和SSIM指标上均优于DA3、π³和VGGT，尤其在边缘和细节区域表现更清晰"
+    "h": "DL3DV",
+    "d": "加入RGGA后，PSNR从25.62提升至26.40 dB，经相机优化后进一步提升至27.30 dB，说明几何一致性增强显著改善重建质量"
    },
    {
-    "h": "Camera Refinement",
-    "d": "相机优化后，鬼影和模糊细节显著减少，渲染结果在多视角下更连贯，说明几何约束有效抑制了视觉伪影"
+    "h": "DL3DV",
+    "d": "相机修正器在所有后端模型上均提升PSNR和pose AUC@5circ，表明其对渲染反馈的泛化能力优于现有方法"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Feed-forward Gaussian reconstruction predicts 3D Gaussian parameters directly from images (Charatan et al., 2024; Chen et al., 2024; Zhang et al., 2024), replacing costly per-scene optimization in NeRF and 3D Gaussian Splatting (Mildenhall et al., 2020; Kerbl et al., 2023). Recent advances have enabled high-fidelity novel view synthesis (NVS) at higher resolutions and with more input views (Xu et al., 2025a; Xu et al., 2026; Kang et al., 2026b; Chen et al., 2025). Despite this progress, reconstruction quality still depends on the accuracy of input camera poses, making high-fidelity reconstruction from unposed images challenging (Kang et al., 2026b).",
+   "HiFiNVS uses Reprojection-Grounded Graph Attention (RGGA) to adapt features across views. RGGA simply derives coarse correspondences across views from predicted depth and cameras. Unlike ReSplat (Xu et al., 2026), which aggregates features over kNN neighborhoods of Gaussian centers, we use 3D reprojection to construct a correspondence graph at the patch level for feature aggregation. This design avoids costly attention over dense Gaussian points while retaining the native patch structure of the backbone features. RGGA thus promotes more consistent Gaussian predictions across views, leading to higher-fidelity novel-view renderings.",
+   "Errors in source camera predictions from visual geometry models can misalign observations across views, leading to inconsistent geometry and rendering artifacts. Existing methods address this challenge differently. YoNoSplat mixes ground-truth and predicted poses during training, while 2Xplat jointly trains camera estimation and Gaussian reconstruction (Ye et al., 2026; Jeong et al., 2027)."
+  ],
+  "exp": [
+   "On DL3DV, reconstruction quality improves with additional input views, while the gap between posed and unposed results remains small.",
+   "Figure 5 shows corresponding reductions in blur and ghosting.",
+   "Refinement improves PSNR and narrows the gap to posed reconstruction across all evaluated methods (Table 5), showing that the camera refiner generalizes to rendering feedback from different NVS models.",
+   "For unposed inputs, adding RGGA improves PSNR from 25.62 to 26.40 dB before camera refinement and from 26.35 to 27.30 dB after refinement.",
+   "Across all three backbones, our feed-forward refiner achieves higher PSNR and pose AUC@ 5circ in less time than TTO.",
+   "DA3-L with refinement achieves comparable PSNR and higher pose AUC@ 5circ than DA3-G without refinement at similar end-to-end latency."
+  ],
+  "ins": [
+   {
+    "s": "By operating on these renderings rather than internal reconstruction features, the refiner can be coupled to different NVS architectures.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.44226",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of HiFiNVS. Given unposed source images, a frozen visual geometry backbone extracts patch features and predicts cameras $C$ , while a trainable depth head predicts dense depth. RGGA aggregates features across views using a patch graph $G$ constructed from predicted cameras and depth, alternating graph and frame attention to adapt patch features for Gaussian decoding. With the initial Gaussian scene built, the camera refiner uses Gaussian reprojection to align source-view rendering feedback with source patch features and combines both into patch feedback tokens. Camera tokens conditioned on embeddings of $C$ aggregate patch feedback tokens within each view through cross-attention, followed by global attention across all camera tokens. The camera decoder predicts residuals $\\Delta C$ to obtain refined cameras $C^{\\prime}$ . We then rebuild the graph and Gaussian scene with $C^{\\prime}$ .",
+  "imgs": [
+   "https://arxiv.org/html/2612.44226v1/pipeline_0923.png"
+  ],
+  "cap_zh": "HiFiNVS 概述。给定未标定的源图像，一个冻结的视觉几何主干网络提取 patch 特征并预测相机参数 C，同时一个可训练的深度头预测密集深度。RGGA 利用从预测相机参数和深度构建的 patch 图 G，在图和帧注意力之间交替，以适应 patch 特征用于高斯解码。在构建初始高斯场景后，相机细化器利用高斯重投影将源视图渲染反馈与源 patch 特征对齐，并将两者结合为 patch 反馈 token。条件于 C 的嵌入的相机 token 通过交叉注意力在每个视图内聚合 patch 反馈 token，随后在所有相机 token 上进行全局注意力。相机解码器预测相机残差 Delta C 以获得细化后的相机参数 Cprime。然后我们使用 Cprime 重建图和高斯场景。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "High-fidelity feed-forward novel view synthesis from unposed images. HiFiNVS builds on a frozen visual geometry backbone, using explicit 3D correspondences derived from predicted depth and cameras to adapt features across views for Gaussian reconstruction. Rendering feedback from the initial scene then guides feed-forward refinement of the predicted cameras. Reconstructing the scene once with the refined cameras suppresses rendering artifacts, as shown on the right. The center plot shows that HiFiNVS achieves competitive rendering quality compared with methods supplied with ground truth poses on the DL3DV dataset.",
+  "imgs": [
+   "https://arxiv.org/html/2612.44226v1/teaser_0923.png"
+  ],
+  "cap_zh": "从未标定图像生成高保真度的视图合成。HiFiNVS 基于一个冻结的视觉几何主干网络，利用从预测深度和相机中显式推导出的3D对应关系，对不同视图间的特征进行适应，以实现高斯重建。初始场景的渲染反馈则指导预测相机的前向优化。使用优化后的相机对场景进行一次重建，能够有效抑制渲染伪影，如右图所示。中心图显示，HiFiNVS 在 DL3DV 数据集上与使用真值姿态的现有方法相比，实现了具有竞争力的渲染质量。"
+ },
  "insight": {
   "text": "视角间的几何一致性比相机参数的绝对精度更能保障高斯重建的跨视角一致性",
   "type": "发现现象",
   "basis": "预测的几何信息可用于建立跨视角的对应关系，通过几何约束传播特征，显著提升了重建的一致性，而相机误差主要导致渲染伪影",
   "reuse": "可用于无姿态图像的3D重建、跨视角纹理补全、动态场景的多视角一致性生成等任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

@@ -3,66 +3,168 @@
  "t": "The Glance Already Knows: Decode-Free Hidden-State Readout for Efficient GUI Grounding",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
   "task": "GUI grounding",
-  "core": "Fovea 方法通过一个小型MLP探针直接从冻结VLM的单次前填充隐藏状态中读取粗略目标中心，无需自回归解码，同时联合预测目标大小和不确定性以实现正则化与后验诊断",
-  "gain": "在ScreenSpot-Pro上，Fovea的准确率提升至53.1%，相比单阶段基线28.5%显著提高",
+  "core": "Fovea 通过一个轻量级MLP探针直接从冻结VLM的单个隐藏状态中读取粗略目标中心，无需自回归解码；联合预测目标大小和不确定性对位置读出进行正则化，并在Qwen2.5-VL-7B上比线性探针精度低不到2个百分点",
+  "gain": "在ScreenSpot-Pro上准确率提升24.6个百分点，同时减少37%视觉token，运行速度提升1.24倍",
   "kind": "新方法"
  },
  "about": {
   "en": "We show that autoregressive decoding is unnecessary for an initial coarse localization: a small MLP probe reads a coarse target center directly from a single prefill hidden state of a frozen VLM at zero decode steps."
  },
- "abs_zh": "GUI 定位将自然语言指令映射到屏幕截图上的点击坐标，使用视觉-语言模型（VLM）。标准流程会填充高分辨率图像，并自回归地解码坐标 token。我们证明，对于初始粗略定位而言，自回归解码是不必要的：一个小型 MLP 探针可以直接从冻结 VLM 的单个预填充隐藏状态中读取粗略目标中心，而无需进行解码步骤。联合预测目标大小和不确定性可以正则化这一位置读取过程，并在无需额外 VLM 调用的情况下提供事后诊断；在 Qwen2.5-VL-7B 上，线性探针比 MLP 的性能仅落后不到 2 pp。由于小批量解码受限于内存，消除 Pass-1 解码将视觉 token 的减少转化为实际运行时间的加速。基于这一读取机制，Fovea 在冻结主干网络上运行一个三阶段级联流程：一个低分辨率的快速浏览由探针直接定位，一个原分辨率的中央聚焦裁剪块，以及一个上采样的微缩放大。在 ScreenSpot-Pro 上使用 Qwen2.5-VL-7B 时，Fovea 的精度层级达到 53.1%，而单次流程基线仅为 28.5%，同时使用 37% 更少的视觉 token、30% 更少的 TFLOPs，并且运行速度提升 1.24 倍；其两阶段快速层级运行速度提升 1.88 倍。在 Qwen2.5-VL-7B 上的三个基准和 ScreenSpot-Pro 上的五个主干网络上，性能提升均保持稳定。",
+ "abs_zh": "GUI 地址映射将自然语言指令映射到屏幕截图上的点击坐标，使用视觉-语言模型（VLM）。标准流程会填充高分辨率图像，并自回归地解码坐标 token。我们证明，对于初始粗略定位而言，自回归解码是不必要的：一个小型 MLP 探针可以直接从冻结 VLM 的单个预填充隐藏状态中读取粗略目标中心，无需解码步骤。联合预测目标大小和不确定性能够正则化该位置读取过程，并在无需额外 VLM 调用的情况下提供事后诊断；在 Qwen2.5-VL-7B 上，线性探针比 MLP 模型性能高出不足 2 pp。由于小批量解码受限于内存，消除 Pass-1 解码将视觉 token 的减少转化为实际运行时间的加速。基于该读取机制，Fovea 在冻结主干网络上运行一个三阶段级联流程：一个低分辨率的快速浏览由探针直接定位，一个原分辨率的中央聚焦裁剪块，以及一个上采样的微缩放大。在 ScreenSpot-Pro 上使用 Qwen2.5-VL-7B 时，Fovea 的精度层级达到 53.1%，相比单阶段基线的 28.5% 提升显著，同时视觉 token 减少 37%，TFLOPs 减少 30%，运行速度提升 1.24 倍；其两阶段快速层级运行速度提升 1.88 倍。在 Qwen2.5-VL-7B 上的三个基准和 ScreenSpot-Pro 上的五个主干网络中，性能提升均保持稳定。关键词：GUI 地址映射，视觉-语言模型，解码自由读取，高效推理，视聚焦级联",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Fovea: Decode-Free Foveated Grounding",
+  "paras": [
+   {
+    "en": "Fovea (Figure 1) runs a three-pass coarse-to-fine pipeline over a frozen VLM inspired by human active vision. Pass 1, the glance, prefills a low-resolution view of the full screenshot, and a lightweight probe reads a coarse target center directly from one hidden state without autoregressive decoding. Pass 2, the foveal crop, extracts the surrounding window from the original high-resolution screenshot and decodes a refined coordinate. Pass 3, the micro-zoom, crops and upscales a tighter window around the Pass-2 prediction for the final click. Fovea offers two operating modes: the fast tier runs Passes 1–2; the accuracy tier runs all three passes. We begin with the cost model that motivates skipping Pass-1 decoding.",
+    "zh": "Fovea（图1）运行一个从粗到细的三阶段管道，其主干网络是冻结的视觉-语言模型（VLM），灵感来源于人类的主动视觉机制。第一阶段，即“扫视”阶段，对整个屏幕截图进行低分辨率预填充，一个轻量级探针直接从一个隐藏状态中读取粗略的目标中心，无需自回归解码。第二阶段，即“注视裁剪”阶段，从原始高分辨率截图中提取周围窗口，并解码一个更精细的坐标。第三阶段，即“微缩放”阶段，围绕第二阶段的预测结果裁剪并上采样一个更紧密的窗口，用于最终点击。Fovea 提供两种运行模式：快速模式运行第一、二阶段；精度模式运行全部三个阶段。我们从成本模型出发，说明为何可以跳过第一阶段的解码。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Setup and Cost Model",
+    "zh": "问题设定与成本模型"
+   },
+   {
+    "en": "Decode-Free Multi-Quantity Readout",
+    "zh": "无需解码的多量纲读取"
+   },
+   {
+    "en": "Three-Pass Foveated Cascade",
+    "zh": "三阶段注视级联"
+   },
+   {
+    "en": "Probe Training and Backbone Onboarding",
+    "zh": "探针训练与主干网络入驻"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Role of the auxiliary readouts.",
+   "zh": "辅助读出的作用。"
+  },
+  {
+   "en": "In deployment, hatsigma_xy serves as a self-check rather than a router: it ranks Pass-1 misses across backbones at zero extra calls, whereas confidence-threshold routing trails always running the cascade (50.6% vs. 52.6% across four benchmarks; Appendix B). On the three main benchmarks the cascade always wins, so Fovea routes nothing.",
+   "zh": "在部署阶段，hatsigma_xy 作为一种自检机制而非路由机制：它在不增加额外调用的情况下对主干网络中的 Pass-1 缺失进行排序，而基于置信度阈值的路由机制始终运行级联过程（在四个基准测试中，分别为 50.6% 对 52.6%；附录 B）。在三个主要基准测试中，级联过程始终表现更优，因此 Fovea 不进行任何路由。"
+  },
+  {
+   "en": "Operating boundary on strong native-resolution baselines.",
+   "zh": "在强原生分辨率基线上的运行边界。"
+  },
+  {
+   "en": "Configuration SS-Pro OS-G UI-Vis",
+   "zh": "配置 SS-Pro OS-G UI-Vis"
+  }
+ ],
+ "limits": [
+  {
+   "en": "In deployment, hatsigma_xy serves as a self-check rather than a router: it ranks Pass-1 misses across backbones at zero extra calls, whereas confidence-threshold routing trails always running the cascade (50.6% vs. 52.6% across four benchmarks; Appendix B). On the three main benchmarks the cascade always wins, so Fovea routes nothing.",
+   "zh": "在部署阶段，hatsigma_xy 作为一种自检机制而非路由机制：它在不增加额外调用的情况下对主干网络中的 Pass-1 缺失进行排序，而基于置信度阈值的路由机制始终运行级联过程（在四个基准测试中，分别为 50.6% 对 52.6%；附录 B）。在三个主要基准测试中，级联过程始终表现更优，因此 Fovea 不进行任何路由。"
+  },
+  {
+   "en": "Operating boundary on strong native-resolution baselines.",
+   "zh": "在强原分辨率基线上的运行边界。"
+  },
+  {
+   "en": "Table 6: Qwen3-VL-32B accuracy (%) across three full benchmarks.",
+   "zh": "表6：Qwen3-VL-32B在三个完整基准上的准确率（%）。"
+  }
+ ],
  "story": {
   "task": "GUI grounding",
-  "what": "Fovea 方法通过一个小型MLP探针直接从冻结VLM的单次前填充隐藏状态中读取粗略目标中心，无需自回归解码，同时联合预测目标大小和不确定性以实现正则化与后验诊断",
-  "claim": "作者认为初始粗略定位无需自回归解码，仅通过隐藏状态中的局部信息即可准确获取目标中心位置",
-  "prior": "传统方法在高分辨率图像上进行前填充后，通过自回归解码逐步生成点击坐标",
-  "gap": "前人依赖自回归解码进行初始定位导致计算开销大、内存瓶颈明显，且隐藏状态信息未被有效利用",
+  "what": "Fovea 通过一个轻量级MLP探针直接从冻结VLM的单个隐藏状态中读取粗略目标中心，无需自回归解码；联合预测目标大小和不确定性对位置读出进行正则化，并在Qwen2.5-VL-7B上比线性探针精度低不到2个百分点",
+  "claim": "作者认为粗略空间定位发生在预填充阶段的隐藏状态中，而非自回归解码过程中",
+  "prior": "现有方法依赖自回归坐标生成来指导后续阶段，通过裁剪和重查询缓解分辨率损失，但无法将视觉token减少转化为实际运行速度提升",
+  "gap": "前人方法将粗略定位与解码耦合，导致视觉token减少无法转化为实际速度提升，且难以实现高效、低延迟的GUI定位",
   "kind": "新方法",
-  "hook": "零解码读出，隐藏状态即答案",
+  "hook": "粗定位无需解码",
   "how": [
    {
-    "h": "隐藏状态探针",
-    "d": "使用一个小型MLP探针直接读取冻结VLM在零解码步长下的单次前填充隐藏状态，提取粗略目标中心位置"
+    "h": "glance",
+    "d": "对全图进行低分辨率预填充，使用轻量级MLP探针直接从冻结VLM的单个隐藏状态中读取粗略目标中心，无需自回归解码"
    },
    {
-    "h": "联合预测",
-    "d": "在位置读出基础上，同时预测目标尺寸和不确定性，实现输出正则化并提供后验诊断能力"
+    "h": "foveal_crop",
+    "d": "提取原始高分辨率截图中的周围窗口，对坐标进行自回归解码以获得更精确的位置预测"
    },
    {
-    "h": "三阶段级联",
-    "d": "构建三阶段流程：首先用探针在低分辨率图像上完成粗略定位，再对高分辨率区域进行局部放大，最后进行微缩聚焦以获得最终坐标"
+    "h": "micro_zoom",
+    "d": "围绕Pass-2的预测结果进一步裁剪并上采样，生成最终点击坐标"
    }
   ],
   "proof": [
    {
     "h": "ScreenSpot-Pro",
-    "d": "在ScreenSpot-Pro上，Fovea的准确率提升至53.1%，相比单阶段基线28.5%显著提高，且使用37%更少的视觉token和30%更少的TFLOPs"
+    "d": "在ScreenSpot-Pro上准确率提升24.6个百分点，同时减少37%视觉token，运行速度提升1.24倍，说明粗略定位可显著提升效率"
    },
    {
-    "h": "Qwen2.5-VL-7B",
-    "d": "在Qwen2.5-VL-7B模型上，线性探针性能仅比MLP低不到2个百分点，表明隐藏状态信息足够可靠"
+    "h": "OSWorld-G",
+    "d": "准确率提升10.5个百分点，且在高分辨率下仍保持稳定性能，证明方法在不同场景下具有鲁棒性"
    },
    {
-    "h": "多基准测试",
-    "d": "在三个基准和五个不同后端模型上均保持性能优势，验证了方法的通用性和鲁棒性"
+    "h": "UI-Vision",
+    "d": "准确率提升10.4个百分点，快级模式在ScreenSpot-Pro上提速1.88倍且精度持平，说明低延迟与高精度可兼得"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Language-model agents are beginning to operate real software by reading a screen, planning an action, and clicking. High-level planning improves with each generation of foundation models (Bai et al., 2025b; Qin et al., 2025; Bai et al., 2025a), yet visual execution remains fragile. GUI grounding, which maps an instruction to a target pixel on raw screenshots, frequently fails on professional desktop interfaces where targets are icons only a few dozen pixels wide (Cheng et al., 2024; Li et al., 2025). Every downstream action inherits the error rate of this step, and every step in an interactive loop pays its latency.",
+   "Grounding faces two coupled bottlenecks. First, squeezing a multi-megapixel display into a fixed visual-token budget blurs small icons and text. Second, emitting coordinates token by token is memory-bandwidth-bound at small batch sizes (Pope et al., 2023), imposing a fixed per-call latency floor even when visual tokens are pruned (Chen et al., 2024; Zhang et al., 2025b; Yang et al., 2025). Many existing coarse-to-fine methods address resolution loss by cropping and re-querying, relying on autoregressive coordinate generation to guide subsequent passes and preventing token reductions from translating proportionally into wall-clock speedups (Nguyen, 2024; Luo et al., 2025; Jiang et al., 2025). Moreover, prior cascades rarely report end-to-end latency or total FLOPs.",
+   "Autoregressive decoding, however, is not where coarse spatial selection happens. By the end of prefill, the frozen backbone already encodes a rough target region, and subsequent coordinate generation primarily formats and refines it (Lin et al., 2026).",
+   "A lightweight decode-free readout primitive.",
+   "Mechanistic analyses and operating boundaries."
+  ],
+  "exp": [
+   "The 75% readout depth transfers cleanly across backbones and random seeds, outperforming fragile shallower layers and monotonically degrading deeper layers (Appendix A).",
+   "Fovea’s accuracy tier improves over the single-pass baseline on all three benchmarks (Table 1): +24.6 pp on ScreenSpot-Pro, +10.5 pp on OSWorld-G, and +10.4 pp on UI-Vision.",
+   "On high-resolution ScreenSpot-Pro, it simultaneously cuts visual tokens by 37% and runs 1.24 ×faster (Section 3.4).",
+   "The fast tier prioritizes minimum latency, gaining +10.0 pp on ScreenSpot-Pro and +2.9 pp on UI-Vision at a 1.88 ×ScreenSpot-Pro speedup while matching single-pass accuracy on OSWorld-G (35.1% vs. 35.6%).",
+   "All accuracy-tier gains are significant under paired McNemar tests ( p<10-5), and retraining probes with alternate seeds shifts ScreenSpot-Pro by at most 0.8 pp."
+  ],
+  "ins": [
+   {
+    "s": "We show that autoregressive decoding is unnecessary for an initial coarse localization: a small MLP probe reads a coarse target center directly from a single prefill hidden state of a frozen VLM at zero decode steps.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "Building on evidence that prefill determines grounding targets (Lin et al., 2026), we show that a small MLP probe reads coarse position from one prefill hidden state at zero decode steps.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Through controlled ablations, we decompose multi-view context fusion failures, show that Pass-3 gains require pixel upscaling rather than spatial reframing, separate glance misses from in-crop recognition errors, and characterize operating boundaries on low-resolution screens and strong native-resolution baselines.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Failure analysis before Pass 3 (Section 3.8) shows that 43.4% of all ScreenSpot-Pro instances fail from in-crop near-misses rather than glance misses, motivating an f=0.15 micro-zoom upscaled 3 ×around the Pass-2 click.",
+    "sec": "Experiments and Analysis"
+   },
+   {
+    "s": "In deployment, hatsigma_xy serves as a self-check rather than a router: it ranks Pass-1 misses across backbones at zero extra calls, whereas confidence-threshold routing trails always running the cascade (50.6% vs. 52.6% across four benchmarks; Appendix B).",
+    "sec": "Discussion and Limitations"
+   },
+   {
+    "s": "Second, stateful multi-turn loops that retain historical views inside one VLM context inflate attention compute and induce cross-view interference (Section 3.5), whereas Fovea executes stateless single-image passes (at the cost of requiring white-box hidden-state access rather than black-box APIs).",
+    "sec": "Discussion and Limitations"
+   }
+  ]
+ },
+ "aid": "2612.43168",
+ "teaser": {
+  "num": 1,
+  "cap": "Single-pass grounding versus Fovea on a real ScreenSpot-Pro instance (Qwen2.5-VL-7B). Drawn from our per-sample records, both branches start from the same screenshot. The single pass encodes the entire screen under one budget, decodes a coordinate string token by token, and misses the 8 px target. Fovea glances at low resolution, reads a coarse target center from one prefill hidden state without decoding, crops and zooms where needed, and hits.",
+  "imgs": [
+   "https://arxiv.org/html/2612.43168v1/Figures/fig1.png"
+  ],
+  "cap_zh": "单次定位与焦斑在真实 ScreenSpot-Pro 实例上的对比（Qwen2.5-VL-7B）。根据我们的每样本记录，两个分支均从同一截图开始。单次定位在单一预算内对整个屏幕进行编码，逐个解码坐标字符串，却错过了 8 px 目标。焦斑以低分辨率快速浏览，从一个预填充隐藏状态中读取粗略的目标中心，无需解码，按需裁剪并放大，最终命中。"
+ },
  "insight": {
   "text": "初始粗略定位只需隐藏状态中的局部信息，无需自回归解码即可准确获取目标中心位置",
   "type": "去繁就简",
@@ -73,7 +175,5 @@
    "zh": "我们证明，自回归解码对于初始粗略定位是不必要的：一个小型MLP探针可直接从一个冻结的VLM在零解码步数下的单个预填充隐藏状态中读取粗略目标中心。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

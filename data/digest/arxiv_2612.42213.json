@@ -3,72 +3,154 @@
  "t": "TerraWeld: Persistent 3D Worlds from Imperfect Generated Views",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "3D场景持久重建",
-  "core": "TerraWeld 从稀疏生成全景图重建持久3D高斯场景，先构建几何骨架，再逐点焊接视觉细节",
-  "gain": "在50个场景上，TerraWeld在平均视觉质量、美学评分上优于基线方法，同时降低跟踪与流循环误差",
+  "task": "3D场景重建",
+  "core": "TerraWeld 从稀疏生成全景图重建持久的3D高斯场景，先构建几何骨架再逐点焊接视觉细节，实现结构与纹理的持久一致性",
+  "gain": "TerraAlign使PSNR提升0.413 dB，SSIM提升0.0222，表明深度对齐显著增强了几何一致性",
   "kind": "新方法"
  },
  "about": {
   "en": "We present TerraWeld, which reconstructs persistent 3D Gaussian scenes from sparse generated panoramas by first building a geometric scaffold and then welding visual details into it one location at a time."
  },
- "abs_zh": "世界生成需要高质量的全新视图以及能够持久保持场景结构和纹理细节的三维重建。我们提出了TerraWeld，该方法通过首先构建几何框架，然后逐位置将视觉细节焊接进该框架中，从稀疏生成的全景图重建持久的三维高斯场景。我们通过基于patch的深度对齐（TerraAlign）来优化相机条件下的前馈三维重建模型预测的几何结构，以减少跨视图表面分离并建立一致的场景框架。随后，一个定制的前馈高斯预测器（TerraInit）初始化场景属性，从而在新视图下提升渲染质量，同时保持恢复的几何结构。在场景优化方面，我们的逐位置场景焊接策略（3D Spot-Welding）逐个采样场景位置。在每个位置，我们渲染覆盖周围方向的视图，并使用单步、参考条件的扩散变换器（TerraFix）恢复这些视图。我们保持恢复的目标固定，并执行多次高斯更新以整合局部纹理细节，然后再移动到下一个位置。在50个场景上的实验表明，相比现有重建基线，TerraWeld在平均视觉质量与美学评分上更高，在平均跟踪和光流循环误差上更低。消融研究支持了深度对齐和学习初始化的作用，而目标复用相比每步刷新减少了恢复调用次数。项目页面：https://ealicesora.github.io/TerraWeld/",
- "contrib": [],
+ "abs_zh": "世界生成需要高质量的全新视图以及能够持久保持场景结构和纹理细节的3D重建。我们提出了TerraWeld，该方法从稀疏生成的全景图中重建持久的3D高斯场景，首先构建几何骨架，然后逐位置将视觉细节焊接到该骨架上。我们通过基于patch的深度对齐（TerraAlign）来优化相机条件下的前馈3D重建模型预测的几何结构，以减少跨视图表面分离并建立一致的场景骨架。随后，一个定制的前馈高斯预测器（TerraInit）初始化场景属性，从而在新视图下提升渲染质量，同时保持恢复的几何结构。在场景优化阶段，我们的位置级场景焊接策略（3D Spot-Welding）逐个采样场景位置。在每个位置，我们渲染覆盖周围方向的视图，并使用单步、参考条件的扩散变换器（TerraFix）恢复这些视图。我们保持恢复的目标固定，并进行多次高斯更新以融合局部纹理细节，然后移动到下一个位置。在50个场景上的实验表明，相比现有重建基线，TerraWeld在平均视觉质量与美学评分上更高，在平均跟踪和流循环误差上更低。消融研究支持了深度对齐和学习初始化的作用，而目标复用相对于每步刷新减少了恢复调用次数。项目页面：https://ealicesora.github.io/TerraWeld/",
+ "contrib": [
+  {
+   "en": "We present TerraWeld, a framework for reconstructing persistent 3D Gaussian scenes from sparse generated panoramas (Fig. 1).",
+   "zh": "我们提出TerraWeld，一种从稀疏生成的全景图中重建持久3D高斯场景的框架（图1）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given sparse panoramas P=P_i_i=1K synthesized by an upstream novel-view generator and their known cameras Pi=pi_i_i=1K, we construct a persistent 3D Gaussian world G with camera poses fixed. Persistence denotes a shared representation retained for direct rendering across viewpoints and revisits. Figure 2 summarizes depth coordination with TerraAlign (Sec. 3.1), Gaussian initialization with TerraInit (Sec. 3.2), and reference-guided refinement with TerraFix and 3D Spot-Welding (Sec. 3.3).",
+    "zh": "给定由上游新型视图生成器合成的稀疏全景图 P = {P_i}_{i=1}^K 及其已知的相机参数 Pi = {pi_i}_{i=1}^K，我们构建一个具有固定相机姿态的持久3D高斯世界 G。持久性表示一种在不同视图和重复访问中共享的表示，用于直接渲染。图2总结了与TerraAlign（第3.1节）的深度协调、与TerraInit（第3.2节）的高斯初始化，以及与TerraFix和3D Spot-Welding（第3.3节）的参考引导优化。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "TerraAlign: Patch-wise Depth Alignment",
+    "zh": "TerraAlign: Patch-wise Depth Alignment"
+   },
+   {
+    "en": "TerraInit: Feedforward Gaussian Initialization",
+    "zh": "TerraInit: Feedforward Gaussian Initialization"
+   },
+   {
+    "en": "3D Spot-Welding with TerraFix",
+    "zh": "3D Spot-Welding with TerraFix"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "TerraWeld builds persistent, explorable 3D Gaussian worlds from sparse synthesized panoramas through geometric coordination, depth-conditioned initialization, and reference-guided refinement. TerraAlign and TerraInit establish a coherent scaffold and surface-aware attributes, while TerraFix and 3D Spot-Welding consolidate restored detail through repeated local updates. This staged design supports direct rendering across viewpoints and revisits.",
+   "zh": "TerraWeld 通过几何协调、深度条件初始化和参考引导优化，从稀疏合成的全景图构建持久且可探索的3D高斯世界。TerraAlign 和 TerraInit 建立了连贯的框架和表面感知属性，而 TerraFix 和 3D Spot-Welding 通过反复的局部更新整合恢复的细节。这种分阶段设计支持在不同视角和重访场景下的直接渲染。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work spans other generators, distant regions, and broader ground-truth geometry evaluation.",
+   "zh": "未来工作涵盖其他生成器、远距离区域以及更广泛的真值几何评估。"
+  }
+ ],
  "story": {
-  "task": "3D场景持久重建",
-  "what": "TerraWeld 从稀疏生成全景图重建持久3D高斯场景，先构建几何骨架，再逐点焊接视觉细节",
-  "claim": "作者认为场景结构的持久性依赖于几何一致性而非局部纹理完整度",
-  "prior": "前人使用直接从生成视图重建3D模型的方法，如基于深度学习的3D重建模型，依赖完整视图输入",
-  "gap": "前人方法因视图不完整导致几何不连贯，纹理恢复易产生表面分离，无法保持场景结构一致性",
+  "task": "3D场景重建",
+  "what": "TerraWeld 从稀疏生成全景图重建持久的3D高斯场景，先构建几何骨架再逐点焊接视觉细节，实现结构与纹理的持久一致性",
+  "claim": "作者认为3D场景的持久性瓶颈在于生成视图间的几何与外观不一致，而非单纯依赖高精度渲染",
+  "prior": "前人通过变形感知的高斯优化或迭代渲染与场景重拟合来缓解问题，但优化过程仍会导致细节丢失",
+  "gap": "生成视图间存在几何与外观差异，导致表面重复和纹理模糊，现有方法无法在保持结构的同时恢复精细纹理",
   "kind": "新方法",
-  "hook": "几何先于纹理，持久性靠骨架",
+  "hook": "逐点焊接修复，细节不丢失",
   "how": [
    {
-    "h": "构建几何骨架",
-    "d": "通过相机条件化的前馈3D重建模型预测初始几何结构，再用补丁级深度对齐（TerraAlign）优化跨视图表面一致性，建立连贯的场景骨架"
+    "h": "几何骨架构建",
+    "d": "通过相机条件下的前馈3D重建模型预测深度，利用补丁级深度对齐（TerraAlign）减少跨视图表面分离，建立一致的场景结构基础"
    },
    {
-    "h": "初始化场景属性",
-    "d": "采用定制的前馈高斯预测器（TerraInit）初始化场景属性，提升新视角渲染质量，同时保留已重建的几何结构"
+    "h": "高斯初始化",
+    "d": "采用定制的前馈高斯预测器（TerraInit）初始化场景属性，提升新视角下的渲染质量，同时保留已重建的几何结构"
    },
    {
-    "h": "逐点焊接细节",
-    "d": "采用位置级场景焊接策略（3D Spot-Welding），逐点采样场景位置，渲染周围方向视图，并用单步参考条件扩散变换器（TerraFix）恢复视图"
+    "h": "逐点焊接优化",
+    "d": "采用位置级场景焊接策略（3D Spot-Welding），每次只处理一个位置，渲染周围方向视图，用单步参考条件扩散变换器（TerraFix）恢复视图"
    }
   ],
   "proof": [
    {
-    "h": "50场景实验",
-    "d": "在50个场景上，TerraWeld在平均视觉质量、美学评分上优于基线方法，同时降低跟踪与流循环误差，证明其在持久性重建上的有效性"
+    "h": "DL3DV",
+    "d": "在退化高斯渲染上，TerraFix使PSNR提升，说明参考引导的修复有效改善了纹理失真"
    },
    {
-    "h": "消融研究",
-    "d": "消融实验表明深度对齐和学习初始化对重建质量有显著贡献，说明几何一致性与属性初始化是关键环节"
+    "h": "Tab.3",
+    "d": "TerraAlign使PSNR提升0.413 dB，SSIM提升0.0222，表明深度对齐显著增强了几何一致性"
    },
    {
-    "h": "目标复用",
-    "d": "目标复用策略减少恢复调用次数，说明固定目标可提升效率，避免重复计算"
+    "h": "Tab.3",
+    "d": "学习初始化在LPIPS指标下优于传统初始化，说明属性初始化对视觉质量有关键作用"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "3D-based world generation aims to create persistent, explorable environments from text or sparse visual inputs. Commercial systems such as Marble and Echo bring this goal to practical world creation and editing. Much of the recent progress, however, focuses on novel-view synthesis (NVS) and interactive video generation. Reconstructing these generated observations into a consistent 3D scene while preserving structure and fine texture remains challenging.",
+   "Across generated views of a shared scene, geometric and appearance discrepancies can lead to duplicated surfaces and blurred textures during reconstruction. Existing methods mitigate these issues through deformation-aware Gaussian optimization or iterative restoration of rendered views and scene refitting, but residual inconsistencies can still wash out fine details during optimization."
+  ],
+  "exp": [
+   "With TerraInit fixed, alignment improves validation PSNR by 0.413 dB and SSIM by 0.0222 (Tab. 3).",
+   "Per-pixel correction achieves the lowest fitted median, but its held-out P90 exceeds that of raw depth, so a closer fit need not generalize.",
+   "Learned Gaussian attributes improve LPIPS over conventional initialization under both depth settings (Tab. 3).",
+   "On degraded Gaussian renderings from held-out DL3DV scenes, TerraFix improves PSNR (Tab. 5).",
+   "We choose LPIPS+DINOv2 because we observe that adding DINOv2 reduces some visible artifacts present with LPIPS as the sole perceptual loss."
+  ],
+  "ins": [
+   {
+    "s": "Our core idea is to first establish a geometric scaffold and then weld texture details into it one location at a time.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Rather than randomly switching locations at every update, 3D Spot-Welding applies multiple Gaussian updates at each location to embed restored textural details in the 3D scene.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Using predicted rather than ground-truth depths exposes the initializer to reconstruction errors, reducing the training–inference mismatch.",
+    "sec": "Method"
+   },
+   {
+    "s": "We include DINOv2 because we observe that it reduces some artifacts that arise when LPIPS is used as the sole perceptual loss.",
+    "sec": "Method"
+   },
+   {
+    "s": "We choose LPIPS+DINOv2 because we observe that adding DINOv2 reduces some visible artifacts present with LPIPS as the sole perceptual loss.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.42213",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of TerraWeld. (a) TerraAlign uses RoMa v2 correspondences to align camera- $Z$ depths with fixed camera poses. Orange dots trace one RGB correspondence onto both depth grids. (b) TerraInit predicts Gaussian attributes relative to each pixel’s surface footprint. The inset shows scale correction. (c) At each sampled location, TerraFix restores a scene rendering using its opacity and an input view as an appearance reference. 3D Spot-Welding reuses the restored views as RGB targets to integrate details into the shared scene. Bottom renderings and insets compare the same novel view before and after refinement.",
+  "imgs": [
+   "https://arxiv.org/html/2612.42213v1/reworld_pipeline_v2.png"
+  ],
+  "cap_zh": "TerraWeld 概览。(a) TerraAlign 使用 RoMa v2 的对应关系将相机-Z 深度与固定相机姿态对齐。橙色点迹表示一个 RGB 对应关系在两个深度网格上的映射。(b) TerraInit 预测每个像素表面足迹相对的高斯属性。插图展示了尺度校正。(c) 在每个采样位置，TerraFix 使用其不透明度和输入视图作为外观参考，恢复场景渲染。3D 焊接利用恢复的视图作为 RGB 目标，将细节集成到共享场景中。底部渲染图和插图比较了同一新视图在精炼前后的效果。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "From sparse generated panoramas to a persistent, explorable 3D Gaussian world. TerraWeld reconciles cross-view geometry and consolidates restored details in one scene (center) for direct novel-view rendering (right, A–D). Blue dots mark input panorama locations. A–D markers and arrows indicate novel-view cameras and directions.",
+  "imgs": [
+   "https://arxiv.org/html/2612.42213v1/teaser_reworld_20261111.png"
+  ],
+  "cap_zh": "从稀疏生成的全景图到一个持久且可探索的3D高斯世界。TerraWeld融合了跨视角几何关系，并在一个场景中整合恢复的细节，以实现直接的新型视角渲染（右，A–D）。蓝色点标记输入全景图的位置。A–D中的标记和箭头表示新型视角的相机位置和方向。"
+ },
  "insight": {
   "text": "场景的持久性源于几何结构的一致性，而非局部纹理的完整度",
   "type": "发现现象",
   "basis": "作者通过先构建几何骨架再逐点焊接纹理，强调几何一致性在维持场景结构中的核心作用",
   "reuse": "可用于3D场景持续渲染、动态物体跟踪、虚拟环境持久化等任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

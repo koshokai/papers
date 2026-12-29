@@ -3,60 +3,142 @@
  "t": "Don't Lose the Reference: Preserving Visual Grounding under Token Compression",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
   "task": "视觉定位",
-  "core": "FRAME-P 方法在不训练的情况下，通过保留网格原点参考帧，并利用即将写入第一坐标的位置token定位证据，实现了压缩下视觉定位的稳定表现",
-  "gain": "在GRIP基准上，FRAME-P在所有18项对比中优于十一种官方方法，且在RefCOCO标准测试集上",
+  "core": "FRAME-P 在压缩视觉令牌时保留图像原点参考帧，通过定位即将写入第一坐标的目标令牌来维持视觉定位准确性",
+  "gain": "在18项对比中，FRAME-P显著优于十一种官方方法，在Qwen2.5-VL上1/9压缩下准确率从74.4%提升至81.",
   "kind": "新方法"
  },
  "about": {
   "en": "Based on this, we design an origin attribution probe, which together with controlled keep sets shows that Qwen2.5-VL and Qwen3-VL read the origin from the first row of the token grid, InternVL3.5 from its global thumbnail, GLM-4.6V mostly from outside the grid once the image is compressed, and MiMo-VL hardly from position ids at all."
  },
- "abs_zh": "无训练的视觉token压缩在视觉-语言模型（VLMs）上的视觉问答任务中保留了大部分准确性，但在视觉定位任务中准确性大幅下降。我们追溯这一差距到目标框的预测方式：框是相对于图像原点测量的目标位置。在旋转位置嵌入机制下，原点通过恰好三个通道可达预测：其他视觉token的位置id、图像周围token的位置id，以及视觉特征；压缩只能移除前一个通道。基于此，我们设计了一个原点归因探针，结合受控保留集的实验表明，Qwen2.5-VL和Qwen3-VL从token网格的第一行读取原点，InternVL3.5从其全局缩略图读取原点，GLM-4.6V在图像压缩后主要从网格外部读取原点，而MiMo-VL几乎完全不从位置id中获取原点。通道因此被学习到，现有标准仅将网格原点作为副产品保留。随后我们提出FRAME-P，一种无需训练的方法，该方法在网格原点处保留一个参考帧，当注意力在此处衰减时，通过即将写入第一个坐标的token定位证据。在我们从十个数据集中构建的视觉定位基准GRIP上，FRAME-P在三个VLMs的18项对比中显著优于十一种官方方法中的最强方法，并且在标准RefCOCO测试分割上，将Qwen2.5-VL在1/9的视觉token数量下从74.4%提升至81.1%（未压缩时为85.5%）。",
- "contrib": [],
+ "abs_zh": "无训练的视觉token压缩在视觉-语言模型（VLMs）上的视觉问答任务中保留了大部分准确性，但在视觉定位任务中保留的准确性则远为不足。我们追溯这一差距的根源在于目标框的预测方式：一个框是相对于图像原点测量的目标位置。在旋转位置嵌入机制下，原点可通过恰好三个通道到达预测结果：其他视觉token的位置id、图像周围token的位置id，以及视觉特征；压缩操作只能移除前一个通道。基于此，我们设计了一个原点归因探针，结合受控保留集的实验表明，Qwen2.5-VL和Qwen3-VL从token网格的第一行读取原点，InternVL3.5从其全局缩略图读取原点，GLM-4.6V在图像被压缩后主要从网格外部读取原点，而MiMo-VL几乎完全不从位置id中获取原点。因此，通道已被学习，现有标准仅将网格原点作为副产品保留。随后我们提出FRAME-P，一种无需训练的方法，该方法在网格原点处保留一个参考帧，当注意力在此处衰减时，通过即将书写第一个坐标的token定位证据。在我们从十个数据集中构建的视觉定位基准GRIP上，FRAME-P在三个VLMs的全部18项对比中显著优于十一种官方方法中的最强方法，并且在标准RefCOCO测试分割上，将Qwen2.5-VL的视觉token数量减少至原来的1/9，准确率从74.4%提升至81.1%（未压缩时为85.5%）。",
+ "contrib": [
+  {
+   "en": "We develop an origin attribution probe that measures responses to position and feature shifts.",
+   "zh": "我们开发了一种起源归因探针，用于测量对位置和特征变化的响应。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Why Does Token Compression Break Grounding?",
+  "paras": [
+   {
+    "en": "Existing methods select important or diverse visual tokens. Grounding also requires a reference for locating the target in the whole image. We investigate where this reference comes from and when compression removes it.",
+    "zh": "现有方法选择重要或多样性的视觉 token。定位也需一个参考点以确定目标在整个图像中的位置。我们探究这个参考来源以及压缩在何时会消除它。"
+   },
+   {
+    "en": "We study Qwen2.5-VL, Qwen3-VL, MiMo-VL and GLM-4.6V (M-RoPE), and InternVL3.5 (tiles, a global thumbnail and 1-D positions). Compression keeps B=lceil rNrceil of N visual tokens V with their original position IDs. On 1,019 single-target GRIP dev samples at r=1/9, controlled sets retain all target tokens T covered by the ground-truth box and compare a candidate reference against equally many random context tokens (paired-bootstrap 95% CIs in Appendices B and B.2).",
+    "zh": "我们研究 Qwen2.5-VL、Qwen3-VL、MiMo-VL 和 GLM-4.6V (M-RoPE)，以及 InternVL3.5 (tiles，全局缩略图和 1-D 位置)。压缩保持 B=lceil rN ⌈ 的 N 个视觉 token V 及其原始位置 ID。在 1,019 个单目标 GRIP dev 样本上，当 r=1/9 时，控制集保留被真值框覆盖的所有目标 token T，并将候选参考与同等数量的随机上下文 token 进行比较（配对自助法 95% 置信区间见附录 B 和 B.2）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Three Channels for the Origin",
+    "zh": "三个通道用于起源"
+   },
+   {
+    "en": "Probe Results: Five Models, Three Paths",
+    "zh": "探测结果：五种模型，三条路径"
+   },
+   {
+    "en": "What Determines the Reference?",
+    "zh": "是什么决定了参考值？"
+   },
+   {
+    "en": "Implications for Compression Methods",
+    "zh": "对压缩方法的启示"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We study why visual token compression hurts grounding much more than question answering. A box is predicted as the position of the target measured from the origin of the image, and in a VLM with rotary positions the origin can reach the prediction only through three channels, of which compression can remove only one. An origin attribution probe locates the origin in five VLMs and shows that the channel is learned.",
+   "zh": "我们研究为何视觉token压缩对定位任务的损害远大于对问答任务的影响。一个框被预测为从图像原点到目标位置的坐标，而在具有旋转位置的视觉-语言模型中，原点只能通过三个通道到达预测结果，其中压缩可能移除的通道仅有一个。一个原点归因探针在五个视觉-语言模型中定位了原点，结果表明该通道已被学习。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "视觉定位",
-  "what": "FRAME-P 方法在不训练的情况下，通过保留网格原点参考帧，并利用即将写入第一坐标的位置token定位证据，实现了压缩下视觉定位的稳定表现",
-  "claim": "作者认为视觉定位中的原点信息并非通过位置id传递，而是通过特定通道的特征或全局结构被学习和保留",
-  "prior": "前人通过压缩视觉token进行训练-free压缩，但未关注原点信息的传递路径，通常依赖位置id作为原点参考",
-  "gap": "前人压缩方法仅保留位置id通道中的原点信息，而实际模型中原点信息主要来自其他通道，导致压缩后视觉定位性能显著下降",
+  "what": "FRAME-P 在压缩视觉令牌时保留图像原点参考帧，通过定位即将写入第一坐标的目标令牌来维持视觉定位准确性",
+  "claim": "作者认为视觉定位依赖的参考原点并非来自视觉令牌网格的固定位置，而是通过特定通道学习获得，且这些通道在压缩中易被破坏",
+  "prior": "前人通过保留目标区域内的关键令牌或多样性令牌进行压缩，如IVC-Prune和FastV",
+  "gap": "前人方法仅保留目标区域令牌，未关注原点参考的来源，导致压缩后原点信息丢失，严重损害视觉定位性能",
   "kind": "新方法",
-  "hook": "原点来自通道，非位置id",
+  "hook": "原点来自通道，非网格固定",
   "how": [
    {
-    "h": "原点归因探针",
-    "d": "通过控制保留的token集合，分析不同VLM在压缩下对原点的依赖来源，发现Qwen2.5-VL从第一行token获取，InternVL3.5依赖全局缩略图"
+    "h": "探针分析",
+    "d": "使用原点属性探针测量不同通道对位置预测的贡献，分析五种VLM在压缩下的原点信息来源"
    },
    {
-    "h": "构建参考帧",
-    "d": "在token网格原点处设置参考帧，当注意力下降到该位置时，利用即将写入第一坐标的token作为证据定位点"
+    "h": "控制保留集",
+    "d": "在压缩下保留目标区域所有令牌，并与等量随机上下文令牌对比，验证原点参考的可识别性"
+   },
+   {
+    "h": "引入参考帧",
+    "d": "在网格原点处设置参考帧，当注意力下降时定位即将写入第一坐标的令牌，作为定位的锚点"
    }
   ],
   "proof": [
    {
     "h": "GRIP",
-    "d": "在GRIP基准上，FRAME-P在所有18项对比中优于十一种官方方法，且在RefCOCO标准测试集上"
+    "d": "在18项对比中，FRAME-P显著优于十一种官方方法，在Qwen2.5-VL上1/9压缩下准确率从74.4%提升至81.1%，接近未压缩性能"
+   },
+   {
+    "h": "GRIP",
+    "d": "在InternVL3.5上1/18压缩下，FRAME-P比FastV高26.4点，优于resize方法在预算内表现"
+   },
+   {
+    "h": "RefCOCO",
+    "d": "在Qwen2.5-VL上，FRAME-P在1/9压缩下平均准确率提升，且在所有分割上优于IVC-Prune，提升幅度随压缩强度增大"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Visual tokens account for much of the input to vision–language models (VLMs), making token compression an important approach to efficient inference. Existing training-free methods retain much of the performance on visual question answering, but degrade more sharply on visual grounding. As shown in Fig. 1, retaining tokens on the target can still produce a displaced box. This raises a question: what information does grounding require beyond the target itself?"
+  ],
+  "exp": [
+   "We match the visual-token budget B=lceil rNrceil; entries that exceed it are marked in Tab. 2.",
+   "FRAME-P achieves the highest in-budget accuracy across all models and retention ratios on GRIP dev (Tab. 2).",
+   "On InternVL3.5, it outperforms FastV by 26.4 points at 1/18; resize is competitive but exceeds that token budget.",
+   "At 1/9, FRAME-P improves the average accuracy from 74.4% with IVC-Prune to 81.1%, retaining about 95% of the uncompressed performance.",
+   "On Qwen2.5-VL, FRAME-P outperforms IVC-Prune on every split at both budgets, with a larger average margin under stronger compression.",
+   "Average accuracy also improves on Qwen3-VL and InternVL3.5.",
+   "The pointer provides the larger gain on Qwen2.5-VL, whereas the frame contributes more on Qwen3-VL at 1/9, improving accuracy by about six points with or without the pointer."
+  ],
+  "ins": [
+   {
+    "s": "A training intervention further shows that reference dependence can change, indicating that it is learned rather than fixed by architecture.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "The weights therefore compare reference sensitivity rather than define an exact percentage breakdown.",
+    "sec": "Why Does Token Compression Break Groundi"
+   },
+   {
+    "s": "We keep the no-quota configuration selected on tune rather than choosing from dev results.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.41930",
+ "teaser": {
+  "num": 1,
+  "cap": "Token compression breaks grounding, and a reference frame restores it. Top: examples from GRIP at $1/9$ of the visual tokens on Qwen2.5-VL and InternVL3.5, with the removed tokens masked (inset: the thumbnail of InternVL3.5). VisionZip and IVC-Prune retain tokens on and around the target but predict a displaced box. FRAME-P also retains the reference of each model, part of the first row of the token grid on Qwen2.5-VL and most of the thumbnail on InternVL3.5, and localizes the target. Bottom: Acc@0.5 on GRIP dev at four retention ratios.",
+  "imgs": [
+   "https://arxiv.org/html/2612.41930v1/fig_teaser.png"
+  ],
+  "cap_zh": "Token压缩会破坏接地能力，而参考帧能够恢复这一能力。上图：来自GRIP在Qwen2.5-VL和InternVL3.5上的1/9视觉token示例，被移除的token被遮蔽（插图：InternVL3.5的缩略图）。VisionZip和IVC-Prune保留目标附近的token，但预测出偏移的边界框。FRAME-P也保留了每个模型的参考信息，Qwen2.5-VL第一行token网格中的部分token以及InternVL3.5缩略图中的大部分内容，并实现了目标的定位。下图：在GRIP dev上，不同保留比例下的Acc@0.5。"
+ },
  "insight": {
   "text": "视觉定位的原点信息并非依赖位置id，而是通过特定通道的视觉特征或全局结构被模型学习并保留",
   "type": "发现现象",
   "basis": "压缩下视觉定位性能下降，且不同模型对原点的依赖路径不同，表明原点信息通过非位置id通道传递",
   "reuse": "可应用于视觉定位、场景理解、目标检测等需要空间参考的下游任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

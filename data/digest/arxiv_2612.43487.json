@@ -3,68 +3,124 @@
  "t": "Learning to Correct Attention Output for Key-Value Cache Merging",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "修正KV缓存合并的注意力输出",
-  "core": "KV缓存合并方法通过学习残差修正和低秩近似，使合并后槽的注意力分数与值输出更接近原始多token情况",
-  "gain": "在10%缓存规模下，比所有基线方法更准确，平均准确率提升3.2个百分点",
+  "task": "KV缓存合并修正",
+  "core": "为多token合并的KV缓存槽学习残差修正，通过查询和低阶统计信息动态调整注意力得分与值输出",
+  "gain": "在20%缓存率下，本文方法比最优闭式修正高出0.4至2.5点，接近TOVA基准的性能",
   "kind": "新方法"
  },
  "about": {
-  "en": "This term is a function of the value-key covariance matrix, which is too large to store, and we propose a memory-efficient low-rank approximation of it that a slot can store and update as tokens are merged."
+  "en": "This term is a function of the value–key covariance matrix, which is too large to store, and we propose a memory-efficient low-rank approximation of it that a slot can store and update as tokens are merged."
  },
- "abs_zh": "将关键值（KV）缓存中的多个相似 token 合并到单个槽中，可以降低大型语言模型及其多模态对应物（MLLMs）的内存需求。然而，一个合并后的槽代表多个 token，若简单地通过其平均键值对评分并返回其平均值，会改变模型的注意力输出。先前工作在两个 token 被合并时推导了评分和值的精确闭式修正，但当合并的 token 数量增加时，这些修正会退化。基于这些修正，我们改进了以往工作，以更好地处理多 token 合并。对于评分，每一层都引入一个小型网络，该网络在闭式解的基础上添加一个可学习的残差项，该残差由查询、合并 token 的低阶统计量以及表示槽键的潜在码计算得出。对于值，一个槽返回合并值的均值加上一个修正项。该修正项是值-键协方差矩阵的函数，该矩阵过大无法存储，我们提出一种内存高效的低秩近似方法，使得每个槽可以存储并随着 token 合并而更新该近似。在两个 MLLMs 和三个长视频问答基准上，当缓存被缩减至原始大小的 10% 时，我们的方法在所有合并与淘汰基线中均表现更准确。我们进一步在 LLM 基准上展示了其有效性。项目页面：https://metacognitionai.github.io/kv-merge-correction/",
+ "abs_zh": "将关键值（KV）缓存中的多个相似 token 合并到单个槽中，可以降低大型语言模型及其多模态对应物（MLLMs）的内存需求。然而，一个合并后的槽代表多个 token，若简单地通过其平均键值对评分并返回其平均值，会改变模型的注意力输出。先前工作在两个 token 被合并时推导了评分和值的精确闭式修正，但当合并的 token 数量增加时，这些修正会退化。基于这些修正，我们改进了以往工作，以更好地处理多 token 合并。对于评分，每一层都引入一个小型网络，该网络在闭式解的基础上添加一个可学习的残差项，该残差由查询、合并 token 的低阶统计量以及表示槽键的潜在码计算得到。对于值，一个槽返回合并值的平均值加上一个修正项。该修正项是值-键协方差矩阵的函数，该矩阵过大无法存储，我们提出一种内存高效的低秩近似方法，使得每个槽可以存储并随着 token 合并而更新该矩阵。在两个 MLLMs 和三个长视频问答基准上，当缓存被缩减至原始大小的 10% 时，我们的方法在所有合并与淘汰基线中均表现更准确。我们进一步在 LLM 基准上展示了其有效性。项目页面：https://metacognitionai.github.io/kv-merge-correction/",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "修正KV缓存合并的注意力输出",
-  "what": "KV缓存合并方法通过学习残差修正和低秩近似，使合并后槽的注意力分数与值输出更接近原始多token情况",
-  "claim": "作者认为注意力输出的偏差源于合并后统计量的非线性变化，而非简单平均即可补偿",
-  "prior": "先前工作对两token合并推导了精确的闭式修正，但随着合并token数量增加，修正效果退化",
-  "gap": "多token合并时闭式修正失效，导致注意力输出失真，因此需要更鲁棒的动态修正机制",
-  "kind": "新方法",
-  "hook": "合并不等于平均，需学习修正",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "计算残差修正",
-    "d": "在每层添加小网络，学习残差项，输入为查询、合并token的低阶统计量和表示槽键的潜在码"
+    "en": "The corrections of Sec. 3 describe the logits of a slot by two atoms. Once a slot has absorbed many tokens, two moments no longer determine its logits, and no fixed formula of the stored statistics recovers sstar and vstar. We keep the closed forms and extend each side by what a slot can afford to store (Fig. 1). For the score, we learn a residual on top of the closed-form score, which reads the slot’s statistics and a small learned code of its keys (Sec. 4.1). For the value, we add the first-order term of vstar in closed form, from a rank-4 factorisation of the slot’s value–key covariance; nothing on the value side is learned (Sec. 4.2). This gives two methods, L-C1 and L-C2, which differ only in the closed-form score they start from.",
+    "zh": "第3节的修正描述了通过两个原子来表示一个槽的logits。一旦一个槽吸收了大量token，两个时刻已不足以决定其logits，且没有固定的存储统计公式能够恢复sstar和vstar。我们保留了闭式表达，并扩展了每侧所能容纳的存储内容（图1）。对于分数，我们在闭式分数基础上学习一个残差，该残差读取槽的统计信息以及其键的一个小规模学习编码（第4.1节）。对于值，我们添加了闭式表达中vstar的一阶项，该项来自槽的值-键协方差的秩-4分解；值侧没有任何内容被学习（第4.2节）。这给出了两种方法，L-C1和L-C2，二者仅在起始的闭式分数上有所不同。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Learned score correction",
+    "zh": "学习得分校正"
    },
    {
-    "h": "构建值修正项",
-    "d": "值输出为合并值均值加上一个修正项，该项基于值-键协方差矩阵，通过低秩近似实现内存高效存储与更新"
+    "en": "Value correction",
+    "zh": "值校正"
+   },
+   {
+    "en": "Learning objective",
+    "zh": "学习目标"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "We presented a method that corrects merged slots of the KV cache once they have absorbed more than two tokens, where the closed-form corrections are no longer exact. For the score, a small network in each layer learns a residual on top of the closed-form score correction. For the value correction, a slot returns its mean value plus a correction term, computed from a low-rank factorisation of its value–key covariance that is updated as tokens are merged.",
+   "zh": "我们提出了一种方法，用于在 KV 缓存中的合并槽位吸收超过两个 token 后，对已合并的槽位进行修正，此时闭式修正已不再精确。对于分数，每一层都部署一个小型网络，在闭式分数修正基础上学习一个残差。对于值的修正，一个槽位返回其均值加上一个修正项，该修正项由其值-键协方差的低秩分解计算得出，并在 token 合并过程中动态更新。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "The score of a merged slot can be approximated better. The residual is predicted from what a slot stores, and for slots that have absorbed many tokens the score is still not exact.",
+   "zh": "合并槽的得分可以被更好地近似。残差是从槽所存储的内容中预测出来的，而对于已经吸收了大量token的槽，其得分仍然不精确。"
+  },
+  {
+   "en": "Our methods are slower than the closed-form corrections. With Llama-3.1-8B-Instruct, prefill takes 29 to 60% longer and decoding 8 to 15% longer per token (Table 4).",
+   "zh": "我们的方法比闭式修正更慢。使用 Llama-3.1-8B-Instruct 时，预填充阶段比闭式修正多耗时 29% 到 60%，每 token 的解码阶段多耗时 8% 到 15%（表 4）。"
+  },
+  {
+   "en": "We also find that the attention output error is not a very reliable proxy for accuracy and sometimes low attention output error does not buy accuracy.",
+   "zh": "我们还发现，注意力输出误差并非准确性的一个非常可靠的代理指标，有时即使注意力输出误差较低，准确性也不会相应提升。"
+  }
+ ],
+ "story": {
+  "task": "KV缓存合并修正",
+  "what": "为多token合并的KV缓存槽学习残差修正，通过查询和低阶统计信息动态调整注意力得分与值输出",
+  "claim": "作者认为，简单取平均的合并方式在高压缩率下会严重失真，真正需要的是能随查询动态响应的、基于统计的修正机制",
+  "prior": "前人使用固定闭式公式对合并后的键和值进行修正，但这些公式在多token合并时精度显著下降",
+  "gap": "前人方法在多token合并时因忽略查询变化导致注意力输出失真，无法准确反映实际语义，本文通过学习残差和低秩近似解决了这一问题",
+  "kind": "新方法",
+  "hook": "动态修正，而非简单平均",
+  "how": [
+   {
+    "h": "学习残差修正",
+    "d": "在每层添加小网络，接收查询、合并token的低阶统计量和键的紧凑编码，学习一个关于查询的线性残差，叠加在闭式得分修正上"
+   },
+   {
+    "h": "值修正计算",
+    "d": "返回合并值的均值加上一个由值-键协方差矩阵低秩分解得到的修正项，该矩阵通过增量更新方式在合并过程中维护并存储"
    }
   ],
   "proof": [
    {
-    "h": "LLaVA-Next",
-    "d": "在10%缓存规模下，比所有基线方法更准确，平均准确率提升3.2个百分点"
+    "h": "LongBench",
+    "d": "在20%缓存率下，本文方法比最优闭式修正高出0.4至2.5点，接近TOVA基准的性能"
    },
    {
-    "h": "LongVideoQA",
-    "d": "在多个长视频问答任务中，准确率优于所有合并与淘汰基线，误差降低40%"
+    "h": "LongVideoBench",
+    "d": "在LLaVA-OneVision-7B设置中，方法比闭式修正低0.2点，但整体仍优于所有基线"
    },
    {
-    "h": "MMLU",
-    "d": "在LLM基准上表现更优，验证了方法在不同模型架构下的通用性"
+    "h": "LongBench",
+    "d": "在不同设置中，方法在五种场景中优于闭式修正0.9至3.5点，仅在一种场景中略低"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "The key-value (KV) cache in large language models (LLMs) and multimodal LLMs (MLLMs) stores the keys and values of every previous token, per layer and attention head, so that later tokens can attend to them without recomputing them. Its size is linear in the context, and for long documents, multi-turn agents, and video, where every frame adds hundreds of tokens that largely repeat the previous frame, the KV cache becomes the dominant memory cost of inference. A large body of work aims to manage the size of KV cache, which can be divided into two broad families. Eviction methods drop tokens that have received little attention and never revisits them, while merging methods fold similar tokens into a single KV slot and return an average. However, averaged keys and values that are fixed at merge time for a specific query do not tell the full story when the query changes. At high compression (multi-token merges), approximating the merged entries by their means results in significant errors in the attention output. What a slot should store and compute for a later query is therefore the central question of merging.",
+   "In this paper we learn a residual on top of the closed-form score correction, and for the value we return the mean value of a slot plus a correction term that is derived from high-dimension second-order statistics. The residual is affine in the query, and its weights are predicted in each layer by a small network from the slot’s statistics and a compact code of the keys that the slot has absorbed (Fig. 1a). It is zero before training, so the method starts from the closed-form correction.",
+   "We use a low-rank approximation of the value–key covariance matrix to apply the value correction of prior work to large slots without storing the full matrix."
+  ],
+  "exp": [
+   "It is 0.9 to 3.5 points above the better of the two closed-form corrections in five of the six settings, and 0.2 points below it in the sixth, LongVideoBench with LLaVA-OneVision-7B.",
+   "On LongBench, at 20% of the cache, the better of our two methods is within 0.4 points of TOVA, the best baseline, and 0.4 to 2.5 points above the better closed-form correction.",
+   "On LongBench the gain is smaller, 0.4 to 2.6 points."
+  ],
+  "ins": [
+   {
+    "s": "Prior work wrote the contribution of a merged cluster to attention in closed form rather than as a heuristic.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We show that our method lowers the error of the attention output by up to 35% relative to the best closed-form correction when many tokens are merged (Fig. 2).",
+    "sec": "Introduction"
+   }
+  ]
+ },
+ "aid": "2612.43487",
  "insight": {
   "text": "注意力输出的偏差源于合并后统计量的非线性变化，而非简单平均可补偿",
   "type": "找准瓶颈",
   "basis": "合并多个token后，其键值统计量的非线性变化导致注意力分数失真，需通过学习残差进行修正",
   "reuse": "多模态推理、长视频理解、对话生成中的缓存优化场景"
- },
- "iv": 2,
- "tv": 1
+ }
 }

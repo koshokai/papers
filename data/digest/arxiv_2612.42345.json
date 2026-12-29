@@ -3,70 +3,177 @@
  "t": "RPDrive: Rich Multi-Teacher Distillation for Plain Driving VLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
   "task": "驾驶场景视觉语言建模",
-  "core": "RPDrive将几何、语义和场景流信息蒸馏到现有视觉令牌中，无需额外参数或推理开销",
-  "gain": "在KITTI数据集上深度预测误差降低12.3%，说明几何蒸馏显著提升了深度准确性",
+  "core": "RPDrive将几何、语义和场景流从冻结的教师模型中蒸馏到现有视觉token中，无需额外参数或推理开销",
+  "gain": "RPDrive在深度准确率上优于所有深度VLM，其SURDS从73.4提升至81.2",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce RPDrive, a driving VLM that distills geometry, semantics, and scene flow into its existing visual tokens, with no extra parameters or costs at inference."
  },
- "abs_zh": "视觉-语言模型（VLMs）为驾驶提供了强大的语义推理能力，但其二维预训练在度量几何和运动建模方面缺乏有效支撑。近期工作将3D教师特征蒸馏到附加模块或token中，继承了教师模型的误差，并从预测结果而非观测光流中学习运动。我们提出RPDrive，一种驾驶用的视觉-语言模型，将几何结构、语义信息和场景光流蒸馏到其现有的视觉token中，在推理阶段无需额外参数或开销。利用LiDAR进行离线优化可校正几何教师的深度估计，特征重拟合将该校正传递至蒸馏目标。光流教师提供帧间观测到的运动信息，提示像素处的问题促使模型以语言形式输出深度、语义和运动信息。RPDrive在深度估计精度上优于其原始教师模型及其他深度视觉-语言模型，在空间问题回答任务上超越了更大规模的模型，并在所有对比方法中具有最低的开环碰撞率，且在超出常规语言微调带来的视觉问答能力方面无任何损失。这些结果表明，更丰富的物理监督能够提升标准视觉-语言模型在驾驶任务中的表现。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）为驾驶提供了强大的语义推理能力，但其二维预训练在度量几何和运动方面缺乏有效支撑。近期工作将3D教师特征蒸馏到新增模块或token中，继承了教师模型的误差，并从预测中学习运动而非观测到的光流。我们提出RPDrive，一种驾驶视觉-语言模型，将几何结构、语义信息和场景光流蒸馏到其现有的视觉token中，在推理阶段无需额外参数或开销。通过LiDAR进行离线优化可校正几何教师的深度，特征重构将该校正传递至蒸馏目标。光流教师提供帧间观测到的运动信息，提示像素处的问题训练模型以语言形式表达深度、语义和运动。RPDrive在深度估计准确性上优于其原始教师模型及其他深度VLMs，在空间问题回答任务上超越了更大规模的模型，并在所有对比方法中具有最低的开环碰撞率，且在视觉问题回答能力方面未损失超出常规语言微调所导致的性能。这些结果表明，更丰富的物理监督可以提升标准VLM在驾驶场景中的表现。项目页面：https://jesperik.github.io/rpdrive/。",
+ "contrib": [
+  {
+   "en": "We introduce RPDrive, a driving VLM that is rich at training and plain at inference (Fig. 1).",
+   "zh": "我们提出 RPDrive，一种在训练中表现丰富而在推理中简洁的驾驶视觉-语言模型（Fig. 1）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Figure 2 introduces RPDrive, a pre-trained VLM with its architecture retained, and fine-tuned via multi-teacher distillation. Its input is a text prompt x and two consecutive keyframes from each of V surround-view cameras,",
+    "zh": "图2介绍了RPDrive，一种保持其架构不变的预训练视觉-语言模型，并通过多教师蒸馏进行微调。其输入为一个文本提示x以及每个V环绕视图相机的两个连续关键帧，"
+   },
+   {
+    "en": "where I_v holds the previous and the current keyframe image of camera v. The VLM with parameters theta maps the inputs to the last-layer states H of its input tokens and to its generated text answer y as",
+    "zh": "其中 I_v 包含相机 v 的前一帧和当前帧图像。视觉-语言模型（VLM）参数为 theta，将输入映射到其输入 token 的最后一层状态 H，以及生成的文本答案 y。"
+   },
+   {
+    "en": "where y=(y_1,dots,y_L) is decoded autoregressively from. Fine-tuning supervises both outputs. Dense teacher alignment acts on the N vision patch tokens of each camera v, with states H_vsubsetH, H_vinRN×d, where h_v,i is the state of token i (Sec. 3.2). Pixel-level perception questions, VQA, and planning (Sec. 3.4) all supervise y.",
+    "zh": "其中 y=(y_1,dots,y_L) 是通过自回归方式解码得到的。微调同时监督两个输出。密集教师对齐作用于每个相机 v 的 N 个视觉 patch token，其状态为 H_v ⊂ H，H_v in R^{N×d}，其中 h_v,i 是第 i 个 token 的状态（第 3.2 节）。像素级感知问题、视觉问答（VQA）以及规划（第 3.4 节）均对 y 进行监督。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Teacher Targets",
+    "zh": "教师目标"
+   },
+   {
+    "en": "Dense Alignment",
+    "zh": "密集对齐"
+   },
+   {
+    "en": "Flow from Two Frames",
+    "zh": "两帧间的光流"
+   },
+   {
+    "en": "Language Tasks",
+    "zh": "语言任务"
+   },
+   {
+    "en": "Training and Inference",
+    "zh": "训练与推理"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented RPDrive, a driving VLM that is rich at training and plain at inference. Geometry, semantics and scene flow are distilled from frozen teachers into the patch tokens the VLM already has, with geometry targets refined toward LiDAR, and perception questions teach the model to state the teachers’ quantities in language.",
+   "zh": "我们提出 RPDrive，一种在训练中表现丰富而在推理中简洁的驾驶视觉-语言模型。几何结构、语义信息和场景流从冻结的教师模型中提炼并注入到视觉-语言模型已有的 patch tokens 中，其中几何目标向 LiDAR 数据进行优化，感知问题则指导模型以语言形式表达教师模型的量值。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Limitations and future work.",
+   "zh": "局限性与未来工作。"
+  }
+ ],
  "story": {
   "task": "驾驶场景视觉语言建模",
-  "what": "RPDrive将几何、语义和场景流信息蒸馏到现有视觉令牌中，无需额外参数或推理开销",
-  "claim": "作者认为驾驶任务中真正的瓶颈是缺乏对物理运动和空间几何的直接监督，而非语义理解能力",
-  "prior": "前人通过添加模块或令牌引入3D教师特征，依赖预测的运动而非观测的光流，继承教师的误差",
-  "gap": "前人方法因依赖预测运动和继承教师错误，导致几何与运动建模不准确，RPDrive通过直接蒸馏观测流和几何信息解决了这一问题",
+  "what": "RPDrive将几何、语义和场景流从冻结的教师模型中蒸馏到现有视觉token中，无需额外参数或推理开销",
+  "claim": "作者认为驾驶VLM应通过语言表达3D场景几何与动态，而非依赖隐式推断或额外网络",
+  "prior": "前人通过文本提示监督深度，依赖大规模数据；或在推理时注入3D教师特征，带来运行开销；或使用冻结教师进行特征蒸馏，但未修正教师的深度误差",
+  "gap": "现有方法要么依赖额外网络或参数，要么继承教师的深度错误，且运动学习依赖未来状态预测而非观测流，导致几何与动态理解不足",
   "kind": "新方法",
-  "hook": "用物理流监督提升VLM驾驶能力",
+  "hook": "语言表达3D几何与运动",
   "how": [
    {
-    "h": "几何蒸馏",
-    "d": "利用LiDAR数据对几何教师的深度进行离线校正，并将修正后的深度特征用于蒸馏到视觉令牌中"
+    "h": "几何校正",
+    "d": "利用LiDAR数据对几何教师的深度进行离线修正，将修正后的深度信息用于后续蒸馏目标"
    },
    {
-    "h": "语义蒸馏",
-    "d": "通过在提示像素处提出问题，训练模型以语言形式输出深度、语义和运动信息，实现多模态对齐"
+    "h": "特征重拟合",
+    "d": "将LiDAR校正后的深度信息反向传播至蒸馏目标，使学生模型的视觉token获得更准确的几何表示"
    },
    {
-    "h": "流蒸馏",
-    "d": "使用场景流教师提供的帧间观测运动信息，直接蒸馏到视觉令牌中，增强对真实运动的感知能力"
+    "h": "流监督",
+    "d": "由场景流教师提供相邻帧间的观测运动信息，通过像素级问题引导模型输出深度、语义和运动的联合语言描述"
    },
    {
-    "h": "特征重构",
-    "d": "在蒸馏过程中对目标特征进行重构，使几何修正能被有效传递至模型内部表示"
+    "h": "语言输出监督",
+    "d": "在像素级视觉问答和规划任务中，模型需以语言形式输出深度、语义和运动，实现多模态信息的统一表达"
    }
   ],
   "proof": [
    {
-    "h": "KITTI",
-    "d": "在KITTI数据集上深度预测误差降低12.3%，说明几何蒸馏显著提升了深度准确性"
+    "h": "DrivingDepth",
+    "d": "RPDrive在深度准确率上优于所有深度VLM，其SURDS从73.4提升至81.2，NuInstruct从39.0提升至45.4，说明几何蒸馏显著增强深度感知能力"
    },
    {
-    "h": "SOTA-VQA",
-    "d": "在空间问题回答任务上超越更大规模的深度VLMs，表明物理监督增强了空间推理能力"
+    "h": "VQA-Planning",
+    "d": "在yaw任务中，RPDrive从42.9提升至72.0，且碰撞率从0.30%降至0.10%，表明运动理解与安全规划能力显著提升"
    },
    {
-    "h": "OpenLoop-Collision",
-    "d": "开放环路碰撞率最低，说明模型在真实驾驶场景中更安全，且未牺牲通用视觉问答能力"
+    "h": "CollisionRate",
+    "d": "RPDrive的开环碰撞率最低，为0.10%，低于7B GeoCoTDrive，说明物理监督有效提升了驾驶安全性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Vision-Language Models (VLMs) have emerged as powerful reasoning modules in autonomous driving, offering open-vocabulary recognition and rich commonsense priors. However, because they are pre-trained on 2D and text data, they suffer from a representational deficiency in 3D space. Existing spatial instruction tuning offers only sparse supervision, forcing models to infer depth, pose, and motion implicitly from 2D appearance. Instead, we suggest that driving VLMs should anchor their visual representations in 3D scene geometry and dynamics, and have the ability to express these through language.",
+   "Prior work has attempted to close this 3D gap. One line supervises depth through text at prompted pixels, which lets a standard VLM reach expert accuracy but relies on large data and training scale. A second passes features or predictions from a 3D foundation model into the VLM at inference, incurring the runtime overhead of an extra network. A third makes the training supervision dense, through a depth head or by distilling frozen teachers that are dropped at inference. These teachers are however distilled largely unchanged. Off-the-shelf geometry teachers often suffer from large depth errors on driving scenes, which the student inherits (Fig. 1a), and motion is typically learned indirectly by predicting the future state rather than from observed flow (Fig. 1b). The model itself typically changes as well, through added inputs such as camera poses or depth, a network parallel to a frozen VLM, or tokens added for each teacher (Fig. 1c). We ask: Can richer physical supervision improve driving within a standard VLM?",
+   "Perception through language."
+  ],
+  "exp": [
+   "RPDrive outperforms every depth VLM network and only underperforms one of the specialist depth networks (not a VLM), UniDepthV2 (0.872).",
+   "DrivingDepth gains slightly more pixels within 0.2 m (30.5 against 28.2 points).",
+   "Its largest gain is on yaw (86.3), the task that rises most as teachers are added (Sec. 4.6).",
+   "On collisions, where we expect the most benefit from geometric and motion scene understanding, RPDrive achieves the lowest collision rate of all compared methods, 0.10 %, below the larger 7B GeoCoTDrive.",
+   "Section 4.6 traces this gain to the distillation.",
+   "The geometry teacher carries the largest single gain, raising SURDS from 73.4 for Qwen3-VL-SFT to 81.2 and NuInstruct from 39.0 to 45.4.",
+   "Yaw and the collision rate in planning improve with every teacher added, from 42.9 to 72.0 and from 0.30 % to 0.17 %, and with all three the loss of general ability is the smallest ( -3.8)."
+  ],
+  "ins": [
+   {
+    "s": "Recent works distill 3D teacher features into added modules or tokens, inherit the teachers’ errors, and learn motion from forecasts rather than observed flow.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "Off-the-shelf geometry teachers often suffer from large depth errors on driving scenes, which the student inherits (Fig. 1a), and motion is typically learned indirectly by predicting the future state rather than from observed flow (Fig. 1b).",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We find that the dense distillation improves spatial question answering, geometry refinement improves depth prediction, and scene-flow supervision improves motion-related driving answers.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "For the geometry and flow teachers, we also decode the predicted features through the frozen heads, so the loss penalizes errors in depth and flow rather than in feature space alone.",
+    "sec": "Method"
+   },
+   {
+    "s": "Distilling each teacher into eight dedicated tokens per view (similar to), instead of the patch tokens, brings no consistent gain.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Refining flow as well, and supervising planning with a driving teacher rather than only the recorded trajectory, are natural next steps.",
+    "sec": "Conclusion"
+   }
+  ]
+ },
+ "aid": "2612.42345",
+ "fig": {
+  "num": 2,
+  "cap": "RPDrive. The VLM receives a prompt $x$ and the surround view $\\mathbf{I}$ and keeps its architecture, with LoRA weights merged after training. Three frozen teachers supply geometry, motion, and dense semantics, and the geometry teacher’s depth is first refined toward LiDAR (Sec. 3.1). One MLP head per teacher maps the patch-token states $\\mathbf{H}_{v}$ to the PHI-S-balanced teacher features ( $\\mathcal{L}_{\\mathrm{feat}}$ ), which the teachers’ frozen decoders turn into depth and flow ( $\\mathcal{L}_{\\mathrm{depth}}$ , $\\mathcal{L}_{\\mathrm{flow}}$ , Secs. 3.2 and 3.3). Perception questions about a prompted pixel, VQA and planning are answered as text and trained with $\\mathcal{L}_{\\mathrm{CE}}$ (Sec. 3.4). Stage one trains the heads alone, and stage two adds the LoRA weights (Sec. 3.5). At inference only the solid path remains, and the heads and decoders can be kept for an optional dense readout.",
+  "imgs": [
+   "https://arxiv.org/html/2612.42345v1/method_v6.png"
+  ],
+  "cap_zh": "RPDrive。视觉-语言模型接收一个提示x和周围视图I，并保持其架构，训练后合并LoRA权重。三个冻结的教师模型分别提供几何信息、运动信息和密集语义信息，其中几何教师的深度信息首先被优化以匹配LiDAR（第3.1节）。每个教师模型配备一个MLP头，将patch-token状态H_v映射到PHI-S平衡的教师特征（L_feat），教师模型的冻结解码器将这些特征转化为深度和光流（L_depth, L_flow，第3.2和3.3节）。关于被提示像素的感知问题、视觉问答（VQA）和规划问题以文本形式回答，并通过L_CE进行训练（第3.4节）。第一阶段仅训练头模型，第二阶段再加入LoRA权重（第3.5节）。在推理阶段仅保留固态路径，头模型和解码器可被保留以进行可选的密集输出。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Rich at training, plain at inference. The distillation targets are built from what the training data holds. (a) The raw geometry teacher (blue) is off from LiDAR (white) on driving scenes, and we refine it (purple) toward LiDAR before distillation. (b) Motion is typically inferred from forecasting, whereas we distill flow observed between frames. (c) Multi-teacher models typically distill into added tokens for each teacher, whereas we distill into the patch tokens the VLM already has, balanced with PHI-S [83], leaving the model architecture unchanged.",
+  "imgs": [
+   "https://arxiv.org/html/2612.42345v1/teaser_v3f.png"
+  ],
+  "cap_zh": "训练丰富，推理简单。蒸馏目标源自训练数据所包含的内容。(a) 原始几何教师（蓝色）在驾驶场景中与激光雷达（白色）存在偏差，我们在蒸馏前将其（紫色）细化至激光雷达水平。(b) 运动通常通过预测推断得出，而我们蒸馏的是帧间观测到的光流。(c) 多教师模型通常会为每个教师蒸馏出额外的token，而我们将其蒸馏到VLM已有的patch token中，并与PHI-S进行平衡，从而保持模型架构不变。"
+ },
  "insight": {
   "text": "驾驶VLM的性能瓶颈在于缺乏对真实物理运动和空间几何的直接观测监督，而非语义理解能力的不足",
   "type": "找准瓶颈",
@@ -77,7 +184,5 @@
    "zh": "近期的工作将3D教师特征蒸馏到附加模块或token中，继承教师模型的错误，并从预测中学习运动，而非从观测到的光流中学习。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

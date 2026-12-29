@@ -3,72 +3,129 @@
  "t": "Associative Memory Mergers for Flexible Visual Token Compression",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
   "task": "视觉令牌压缩",
-  "core": "Associative Memory Mergers 通过多头键值记忆结构对局部窗口进行总结，利用共享特征投影和归一化读出层实现参数形状与窗口大小解耦，使同一组权重可适配不同空间和时间速率",
-  "gain": "在三个语言主干上，AMM-GDN在约3.7到7倍更少的训练步数内达到Concat-MLP的最终对齐损失",
+  "core": "Associative Memory Mergers（AMM）将每个局部窗口的特征存储为多头键值记忆，通过终端状态读出生成一个语言模型令牌，实现固定大小记忆与可切换压缩率",
+  "gain": "AMM-GDN使平均性能从31.72提升至34.56，在26个基准家族上优于Concat-MLP",
   "kind": "新方法"
  },
  "about": {
-  "en": "We introduce Associative Memory Mergers (AMM), visual connectors that summarize each local window in a fixed-size multi-head associative memory of key-value pairs."
+  "en": "We introduce Associative Memory Mergers (AMM), visual connectors that summarize each local window in a fixed-size multi-head associative memory of key–value pairs."
  },
- "abs_zh": "视觉分块控制多模态大语言模型（MLLM）可访问的视觉细节及其序列成本。不同任务对细节粒度的需求各异，从粗粒度的场景概要到小文本和GUI定位所需的细粒度局部细节。然而，基于拼接的连接器（Concat-MLP）通过其投影宽度固定了合并窗口，而局部池化或单查询重采样器将每个窗口压缩为一个向量。我们提出关联记忆融合器（Associative Memory Mergers, AMM），一种视觉连接器，能够将每个局部窗口在固定大小的多头关联记忆中以键值对形式进行总结。通过共享的每特征投影和归一化的终端状态读出，参数形状与窗口大小解耦，因此一组权重可切换空间和时间速率。该记忆可通过岭回归（AMM-TTR）或门控增量更新（AMM-GDN）构建。在主干网络块冻结的情况下，AMM-GDN在三个语言主干上达到Concat-MLP的最终对齐损失，步数约为3.7到7倍更少，并将主模型在30个公开基准家族上的平均性能从31.72提升至34.56。联合训练后，AMM在原生2×2预算下与Concat-MLP达到一致性能；在混合速率空间训练下，一个29.9M参数的AMM-GDN融合器在2×2、3×3和4×4下均优于单独训练的原生窗口Concat-MLP模型以及池化或重采样基线。精确状态分解进一步表明，AMM-GDN将更大的状态贡献份额分配给局部异常的patch。",
+ "abs_zh": "视觉分块控制多模态大语言模型（MLLM）可访问的视觉细节及其序列成本。不同任务对细节粒度的需求各异，从粗粒度的场景概要到小文本和GUI定位所需的细粒度局部细节。然而，基于拼接的连接器（Concat-MLP）通过其投影宽度固定了合并窗口，而局部池化或单查询重采样器将每个窗口压缩为一个向量。我们提出关联记忆融合器（Associative Memory Mergers, AMM），一种视觉连接器，能够将每个局部窗口在固定大小的多头关联记忆中以键-值对形式进行总结。通过共享的每特征投影和归一化的终端状态读出，参数形状与窗口大小解耦，因此一组权重可切换空间和时间速率。该记忆可通过岭回归（AMM-TTR）或门控增量更新（AMM-GDN）构建。在主干网络冻结的情况下，AMM-GDN在三个语言主干上达到与Concat-MLP相同的最终对齐损失，所需步数约为3.7至7倍更少，并将主模型在30个公开基准家族上的平均性能从31.72提升至34.56。联合训练后，AMM在原生2×2预算下与Concat-MLP达到一致性能；在混合速率空间训练下，一个29.9M参数的AMM-GDN融合器在2×2、3×3和4×4下均优于单独训练的原生窗口Concat-MLP模型以及池化或重采样基线。精确状态分解进一步表明，AMM-GDN将更大的状态贡献份额分配给局部异常的patch。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "An Associative Memory Merger (AMM) constructs matrix memories from a local window’s key–value features, then projects the terminal states to one language-model token (Fig. 1c). The three variants, AMM-Bilinear, AMM-TTR, and AMM-GDN, share the projection and readout architecture and differ only in the memory construction rule. Because no parameter shape depends on the window size, one checkpoint can switch spatial and temporal compression rates (Secs. 3.3 and 3.4). Algorithm 1 gives the pseudocode.",
+    "zh": "一个关联记忆融合器（AMM）从局部窗口的键-值特征中构建矩阵记忆，然后将终端状态投影到一个语言模型token上（图1c）。三种变体AMM-Bilinear、AMM-TTR和AMM-GDN共享相同的投影和读出架构，仅在记忆构建规则上有所不同。由于没有参数形状依赖于窗口大小，一个检查点可以切换空间和时间压缩率（第3.3和3.4节）。算法1给出了伪代码。"
+   },
+   {
+    "en": "An s×s spatial window contains n=s2 features x_1,ldots,x_ninRD in raster order. The output is one token zinRD_o, where D_o is the language-model width. AMM uses H heads with key dimension d_k and value dimension d_v.",
+    "zh": "一个 s×s 空间窗口包含 n=s² 个特征 x_1, …, x_n ∈ RD，按光栅顺序排列。输出是一个 token z ∈ RD_o，其中 D_o 是语言模型的宽度。AMM 使用 H 个头，键维度为 d_k，值维度为 d_v。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Associative Memory Merging",
+    "zh": "关联记忆融合"
+   },
+   {
+    "en": "Memory Construction Rules",
+    "zh": "记忆构建规则"
+   },
+   {
+    "en": "Spatial Rate Switching",
+    "zh": "空间速率切换"
+   },
+   {
+    "en": "Temporal Extension",
+    "zh": "时间扩展"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We introduced Associative Memory Mergers (AMM), visual connectors that summarize each local window in a fixed-size multi-head key–value memory, so that no parameter shape depends on the merging window. With frozen backbone blocks, gated delta updates (AMM-GDN) reach Concat-MLP’s final alignment loss in approximately 3.7 – 7×fewer steps across three language backbones.",
+   "zh": "我们提出了关联记忆融合器（AMM），这是一种视觉连接器，能够对每个局部窗口在固定大小的多头键-值记忆中进行总结，从而使得无需融合窗口的参数形状。在主干网络块冻结的情况下，带门控增量更新的AMM-GDN在三个语言主干网络上达到Concat-MLP的最终对齐损失的步数约为3.7至7倍更少。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "视觉令牌压缩",
-  "what": "Associative Memory Mergers 通过多头键值记忆结构对局部窗口进行总结，利用共享特征投影和归一化读出层实现参数形状与窗口大小解耦，使同一组权重可适配不同空间和时间速率",
-  "claim": "作者认为视觉令牌合并的瓶颈在于固定窗口结构与信息丢失，真正有效的压缩应基于可学习的关联记忆而非简单投影或池化",
-  "prior": "前人使用Concat-MLP通过固定宽度投影连接窗口，或采用局部池化、单查询重采样将每个窗口压缩为单一向量",
-  "gap": "Concat-MLP的投影宽度固定导致无法灵活调整合并粒度，池化和单查询重采样会丢失局部细节，AMM通过可学习的键值记忆实现了动态、细粒度的压缩",
+  "what": "Associative Memory Mergers（AMM）将每个局部窗口的特征存储为多头键值记忆，通过终端状态读出生成一个语言模型令牌，实现固定大小记忆与可切换压缩率",
+  "claim": "作者认为真正的压缩瓶颈在于忽略局部细节与动态合并能力，灵活的视觉记忆机制比固定投影或重采样更能适应多粒度任务需求",
+  "prior": "前人使用Concat-MLP拼接窗口特征后投影，或采用池化、单查询重采样方法，前者固定窗口大小且参数随窗口平方增长，后者丢失局部细节与位置信息",
+  "gap": "现有方法要么无法灵活切换压缩率，要么在合并过程中丢失关键局部细节，导致在不同任务需求下表现不一致",
   "kind": "新方法",
-  "hook": "记忆替代投影，动态适配窗口",
+  "hook": "一个记忆，两种速率",
   "how": [
    {
-    "h": "构建记忆结构",
-    "d": "为每个局部窗口构建固定大小的多头键值记忆，键表示特征，值表示对应位置信息，通过共享的特征投影层统一表示"
+    "h": "构建键值记忆",
+    "d": "对s×s窗口内的n=s²特征进行分头处理，每个头维护独立的键和值向量，形成多头键值记忆结构"
    },
    {
-    "h": "参数解耦设计",
-    "d": "引入共享的特征投影和归一化终端读出层，使参数形状不再依赖于窗口尺寸，支持不同空间和时间速率的灵活切换"
+    "h": "共享投影与读出",
+    "d": "所有变体共享相同的投影层和归一化终端状态读出层，参数形状与窗口大小解耦，支持在不同空间或时间尺度下切换压缩率"
    },
    {
-    "h": "记忆更新机制",
-    "d": "采用岭回归（AMM-TTR）或门控增量更新（AMM-GDN）两种方式构建记忆，前者通过回归优化，后者通过门控动态调整记忆状态"
+    "h": "记忆更新策略",
+    "d": "AMM-TTR通过岭回归构建记忆，AMM-GDN采用门控增量更新，动态调整记忆内容，保持对局部异常区域的敏感性"
    }
   ],
   "proof": [
    {
-    "h": "3个语言主干",
-    "d": "在三个语言主干上，AMM-GDN在约3.7到7倍更少的训练步数内达到Concat-MLP的最终对齐损失"
+    "h": "30个基准家族",
+    "d": "AMM-GDN使平均性能从31.72提升至34.56，在26个基准家族上优于Concat-MLP，GUI接地任务提升5.83分"
    },
    {
-    "h": "30个公开基准",
-    "d": "主模型在30个公开基准上的平均性能从31.72提升至34.56，表明压缩策略有效提升了整体性能"
+    "h": "GUI接地",
+    "d": "在GUI接地任务中，AMM-GDN得分41.87，优于Concat-MLP的39.30，提升显著"
    },
    {
-    "h": "2x2 4x4窗口",
-    "d": "在2x2、3x3、4x4窗口下，单个29.9M参数的AMM-GDN在混合速率训练下优于单独训练的Concat-MLP和池化基线"
+    "h": "4×4压缩率",
+    "d": "在4×4压缩下，AMM-GDN从40.56提升至44.39，优于池化和单查询重采样基线，且在混合率训练下超越单独训练的Concat-MLP"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Visual tokenization decides what a multimodal large language model (MLLM) can see and what seeing costs: the connector sets both the surviving detail and its token price. Documents, GUI screenshots, and long videos contribute thousands of visual tokens, yet tasks range from coarse scene summaries to the fine cues that small text and GUI grounding need. Local connectors merge each s×s window of encoder features into one token, so s fixes one point on this rate–detail trade-off at design time; we want an expressive fixed-budget summary whose rate switches at inference.",
+   "Existing connectors offer either an expressive summary or a switchable rate, not both, because each property follows from how a window is represented before projection. Concat-MLP concatenates the n=s2 features and projects them, keeping position-specific channels; its input width is nD, so each rate needs its own connector and training run, with parameters growing quadratically in n when hidden width scales with n. Pooling and single-query resamplers reduce before projecting, so their shapes are window-agnostic, yet the reduction returns one vector (channel-wise maxima or one attention-weighted average) that cannot keep several distinct items together with their positions."
+  ],
+  "exp": [
+   "AMM-GDN improves over Concat-MLP on 26 of 30 benchmark families, raising the mean from 31.72 to 34.56 (Tab. 1).",
+   "On GUI grounding, AMM-GDN gains 5.83 points over Concat-MLP.",
+   "Under the default video pipeline with the pre-ViT 3D convolution, AMM-GDN improves over Concat-MLP on GUI grounding (41.87 versus 39.30) and OCR (59.27 versus 58.52) but scores lower on video (52.30 versus 52.81).",
+   "Mixed-rate training reduces the cost of stronger compression (Fig. 3b).",
+   "At 4×4, AMM-TTR improves from 41.16 to 43.97, AMM-GDN from 40.56 to 44.39, Max Pooling from 39.37 to 43.76, and Single-Query Resampler from 40.50 to 43.71.",
+   "Together with the 2×2 comparison (48.78 for mixed-rate AMM-GDN versus 48.29), AMM-GDN exceeds the separately trained Concat-MLP reference at all three spatial rates while reusing one 29.9M-parameter merger."
+  ],
+  "ins": [
+   {
+    "s": "AMM-GDN reaches and sustains Concat-MLP’s final smoothed alignment loss in 430 steps rather than 3,000, approximately 7×fewer (Fig. 2a; protocol in Appendix E).",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Per-patch write gating therefore drives allocation toward locally atypical encoder features rather than raw edge strength (Appendix B).",
+    "sec": "Experiments"
+   },
+   {
+    "s": "For agentic models that read dense GUI screenshots in one step and skim long videos in the next, AMM makes the compression rate a per-input choice at deployment rather than a design-time commitment.",
+    "sec": "Conclusion"
+   }
+  ]
+ },
+ "aid": "2612.42848",
  "insight": {
   "text": "视觉令牌合并的真正瓶颈是固定窗口结构导致的信息丢失，有效压缩需依赖可学习的关联记忆来保留局部多样性",
   "type": "找准瓶颈",
   "basis": "固定窗口结构下，局部信息被简单投影或池化，无法捕捉局部异常或细节，而多头键值记忆能动态建模局部关联",
   "reuse": "可应用于视频帧压缩、遥感图像语义分割、低资源场景理解等需要保留局部异质性的任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

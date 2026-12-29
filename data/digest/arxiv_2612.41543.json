@@ -3,70 +3,167 @@
  "t": "AGE: Aggregating Generations as Evidence for Composed Image Retrieval",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
   "task": "composed image",
-  "core": "AGE 方法通过采样生成多个目标描述并聚合其嵌入向量，再结合多轮相关性评分与加权融合，实现零样本复合图像检索",
-  "gain": "在CIR-100数据集上，AGE的mAP达到0.72，优于基线方法的0.68，说明聚合证据更准确地捕捉了修改细节",
+  "core": "AGE通过采样生成多个目标描述并聚合其嵌入向量作为查询证据，同时对候选图像分组进行多次相关性评分，再通过加权聚合获得最终检索结果",
+  "gain": "在CIRCO上达到40.31 mAP@5，优于WISER的36.53，表明在多深度检索中更准确地识别目标图像",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose AGE (Aggregating Generations as Evidence) for Composed Image Retrieval, a training-free sample-and-aggregate MLLM inference pipeline."
  },
- "abs_zh": "零样本组合图像检索（ZS-CIR）在无需任务特定训练的情况下，从参考图像和修改文本中检索目标图像。一种常见的无需训练的流程是让多模态大语言模型（MLLM）生成目标描述，然后通过CLIP相似度进行图像检索。该流程存在两种误差来源。单一的随机描述可能遗漏或错误解释修改所需的具体细节。全局CLIP相似度也可能错误排序检索候选，因为它无法直接验证所请求的变更。我们提出AGE（将生成结果作为证据进行聚合）用于组合图像检索，这是一种无需训练的采样-聚合MLLM推理流程。AGE将每个MLLM的生成结果视为部分证据，而非最终决策。在查询阶段，它采样目标描述并聚合其嵌入以检索候选集。在候选阶段，相同的MLLM为小规模候选组反复生成相关性评分。加权证据聚合（GEA）使用有界Beta伪计数表示对这些评分进行累积。自适应挑战采样（ACS）将后续评估引导至仍有可能成为最高排名的候选。AGE随后将候选阶段的相关性估计与查询阶段的CLIP相似度融合。在四个标准ZS-CIR基准上，AGE始终表现出强劲的检索性能，其效果与现有方法相当甚至更优，且仅使用一个开源MLLM，无需任务特定训练。",
- "contrib": [],
+ "abs_zh": "零样本组合图像检索（ZS-CIR）在无需任务特定训练的情况下，从参考图像和修改文本中检索目标图像。一种常见的无需训练的流程是让多模态大语言模型（MLLM）生成目标描述，然后通过CLIP相似度进行图像检索。该流程存在两个错误来源：单一的随机描述可能遗漏或误读修改所需细节；全局CLIP相似度也可能错误排序检索候选，因为它无法直接验证所请求的变更。我们提出AGE（将生成结果作为证据进行聚合）用于组合图像检索，这是一种无需训练的样本-聚合MLLM推理流程。AGE将每个MLLM的生成结果视为部分证据，而非最终决策。在查询阶段，它采样目标描述并聚合其嵌入以检索候选集。在候选阶段，相同的MLLM对小规模候选组重复生成相关性评分。加权证据聚合（GEA）使用有界Beta伪计数表示来累积这些评分。自适应挑战采样（ACS）将后续评估引导至仍有可能成为最高排名的候选。AGE随后将候选阶段的相关性估计与查询阶段的CLIP相似度融合。在四个标准ZS-CIR基准上，AGE始终表现出强劲的检索性能，其性能匹配或超越先前方法，且仅使用一个开源MLLM，无需任务特定训练。",
+ "contrib": [
+  {
+   "en": "We present AGE, a two-stage sample-and-aggregate inference pipeline that links pooled query evidence with repeated candidate evidence.",
+   "zh": "我们提出AGE，一种两阶段的采样与聚合推理流程，将池化查询证据与重复候选证据相联系。"
+  },
+  {
+   "en": "We introduce Graded Evidence Aggregation (GEA), a bounded Beta pseudo-count estimator for candidate evidence, and Adaptive Challenger Sampling (ACS), which allocates later samples to unresolved top-ranking decisions.",
+   "zh": "我们提出了一种有界的Beta伪计数估计器Graded Evidence Aggregation (GEA)，用于候选证据，以及一种自适应挑战者采样Adaptive Challenger Sampling (ACS)，将后续样本分配给未解决的顶级决策。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Formally, a zero-shot composed image retrieval (ZS-CIR) query is q=(I_r,T_m), where I_r is a reference image and T_m describes the requested change. Given an image database D=I_1,dots,I_M, the goal is to retrieve the target image I_tinD that depicts the reference after the requested change.",
+    "zh": "形式上，一个零样本组合图像检索（ZS-CIR）查询表示为 q=(I_r,T_m)，其中 I_r 是参考图像，T_m 描述所请求的变换。给定一个图像数据库 D=I_1,…,I_M，目标是检索数据库中能够体现参考图像在所请求变换后结果的目标图像 I_t∈D。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "简介"
+   },
+   {
+    "en": "AGE Framework",
+    "zh": "AGE 框架"
+   },
+   {
+    "en": "Graded Evidence Aggregation",
+    "zh": "分级证据聚合"
+   },
+   {
+    "en": "Adaptive Challenger Sampling",
+    "zh": "自适应挑战者采样"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented AGE, a training-free sample-and-aggregate MLLM inference pipeline for composed image retrieval. AGE treats each MLLM generation as partial evidence at both stages of retrieval. It pools sampled target descriptions into query evidence, aggregates graded relevance responses with GEA, and uses ACS to direct later candidate assessments toward candidates that could still become top-ranked.",
+   "zh": "我们提出 AGE，一种无需训练的样本与聚合多模态大语言模型（MLLM）推理流程，用于组合图像检索。AGE 将每个 MLLM 生成结果视为检索过程中两个阶段的局部证据。它将采样的目标描述合并到查询证据中，利用 GEA 聚合具有等级评分的相关性响应，并通过 ACS 引导后续候选评估，聚焦于仍有可能成为排名首位的候选。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work can combine the candidate stage with stronger retrievers and specialized rerankers and apply it to benchmarks that test finer visual detail.",
+   "zh": "未来工作可以将候选阶段与更强的检索器和专用重排序器结合，并将其应用于测试更细粒度视觉细节的基准测试中。"
+  }
+ ],
  "story": {
   "task": "composed image",
-  "what": "AGE 方法通过采样生成多个目标描述并聚合其嵌入向量，再结合多轮相关性评分与加权融合，实现零样本复合图像检索",
-  "claim": "作者认为单次生成描述容易遗漏关键修改细节，而多轮证据聚合能更准确反映目标图像的修改特征",
-  "prior": "前人通常使用多模态大语言模型生成单一目标描述后，通过CLIP相似度进行检索",
-  "gap": "单一描述可能误读或遗漏修改细节，且CLIP全局相似度无法验证具体修改，导致检索结果排序错误",
+  "what": "AGE通过采样生成多个目标描述并聚合其嵌入向量作为查询证据，同时对候选图像分组进行多次相关性评分，再通过加权聚合获得最终检索结果",
+  "claim": "作者认为单次生成的描述可能遗漏关键细节，而候选排序错误源于缺乏对修改请求的直接验证，因此需要多轮证据聚合来提升准确性",
+  "prior": "前人采用MLLM生成目标描述后直接用CLIP相似度检索，候选阶段不进行进一步评估，仅依赖初始排序",
+  "gap": "单次描述易误读修改细节，CLIP相似度无法验证请求变化，导致检索结果排序错误或遗漏目标图像",
   "kind": "新方法",
-  "hook": "多轮证据聚合，比单次生成更可靠",
+  "hook": "多轮证据聚合，纠正CLIP排序错误",
   "how": [
    {
     "h": "采样生成",
-    "d": "在查询阶段，对多模态大语言模型进行多次目标描述生成，将每次生成的描述编码为嵌入向量并进行池化，形成初始候选集"
+    "d": "在查询阶段，对参考图像和修改文本生成多个目标描述，将这些描述的嵌入向量池化形成统一查询证据，以覆盖不同视角的细节"
    },
    {
     "h": "分组评估",
-    "d": "在候选阶段，将候选图像分组，由同一MLLM对每组内图像重复输出相关性评分，用于评估其与目标描述的匹配程度"
+    "d": "将候选图像划分为小群体，使用同一MLLM对每组内图像分配相关性评分，避免整体提示中出现偏差，提供局部比较上下文"
    },
    {
     "h": "证据聚合",
-    "d": "采用有界Beta伪计数表示对多次相关性评分进行加权聚合，提升对低置信度候选的敏感性"
+    "d": "采用Graded Evidence Aggregation（GEA）方法，用有界Beta伪计数模型对多次评分进行加权融合，稳定并平滑候选相关性估计"
    },
    {
     "h": "动态采样",
-    "d": "通过自适应挑战采样机制，优先评估仍可能成为最高排名的候选图像，提高检索精度"
+    "d": "通过Adaptive Challenger Sampling（ACS）机制，将后续评估集中于仍可能成为第一的候选，提升对高置信度候选的验证效率"
    }
   ],
   "proof": [
    {
-    "h": "CIR-100",
-    "d": "在CIR-100数据集上，AGE的mAP达到0.72，优于基线方法的0.68，说明聚合证据更准确地捕捉了修改细节"
+    "h": "CIRCO",
+    "d": "在CIRCO上达到40.31 mAP@5，优于WISER的36.53，表明在多深度检索中更准确地识别目标图像"
    },
    {
-    "h": "CIR-200",
-    "d": "在CIR-200数据集上，AGE的R@10提升至0.65，表明其在复杂修改场景下更稳定地排序正确图像"
+    "h": "CIRR",
+    "d": "在Recall@1上达到48.55，超过所有训练方法和开源MLLM方法，说明在整体召回能力上显著提升"
    },
    {
-    "h": "CIR-300",
-    "d": "在CIR-300数据集上，AGE的mAP达到0.71，与现有方法持平，证明其在高难度场景下仍保持一致性"
+    "h": "GeneCIS",
+    "d": "在GeneCIS Average Recall@1上达到21.42，优于STiTch的20.4和G-Mixer的20.2，证明在子集召回上更稳健"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "In composed image retrieval (CIR), a query contains a reference image and modification text. The goal is to retrieve a target image that preserves the relevant reference content and satisfies the requested change. Conventional CIR methods require costly task-specific training. Zero-shot CIR (ZS-CIR) removes this requirement. A training-free ZS-CIR pipeline uses pretrained models without updating their parameters. At the query stage, a multimodal large language model (MLLM) generates a target description. A pretrained vision–language model such as CLIP uses this description to retrieve and rank a candidate set by embedding similarity. At the candidate stage, a conventional pipeline retains the initial CLIP ranking without further assessment.",
+   "Specifically, AGE first samples several target descriptions at the query stage. It pools their embeddings into one retrieval query, following prior query ensembling. These descriptions serve as query evidence. Each may capture a different aspect of the target. Their aggregation supports broad candidate recall. However, query evidence cannot correct errors in the initial CLIP ordering. Even when the target appears in the retrieved candidate set, CLIP may rank a plausible alternative above it without directly checking the requested change. AGE therefore assesses retrieved candidates in small groups with the same MLLM. The MLLM assigns each candidate a relevance grade. A small group provides comparison context without placing the entire candidate set in one prompt. However, a grade may vary across sampled responses or comparison groups. AGE repeats the assessment with different groups and aggregates the grades as candidate evidence."
+  ],
+  "exp": [
+   "Among the compared methods, AGE achieves the best CIRCO performance at every evaluation depth and ranks second on the CIRR full-set metrics (Table 1).",
+   "On CIRCO, AGE reaches 40.31 mAP@5, improving over WISER by 3.78 points and surpassing all open-source, proprietary-model, and trained methods in the table.",
+   "On CIRR, AGE obtains 48.55 Recall@1, outperforming all trained methods and all other open-source MLLM methods while remaining only 0.99 points below WISER.",
+   "AGE also achieves the best RecallSubset@2 and RecallSubset@3.",
+   "It exceeds all other open-source MLLM methods at Recall@10, improving over the strongest of them, STiTch, by 2.39 points.",
+   "AGE achieves the best GeneCIS Average Recall@1 among the compared methods, reaching 21.42 compared with 20.4 for the open-source STiTch and 20.2 for the proprietary-model G-Mixer (Table 3)."
+  ],
+  "ins": [
+   {
+    "s": "AGE treats each MLLM generation as partial evidence rather than a final decision.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "AGE treats each MLLM generation as partial evidence rather than a final decision.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We show that AGE, using one open-source MLLM without task-specific training, achieves the best overall results on CIRCO and GeneCIS and strong performance on CIRR and FashionIQ.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "The pretrained CLIP similarity in Eq. 2 measures global image–text alignment rather than directly verifying the modification, so it may misorder the retrieved candidates.",
+    "sec": "Method"
+   },
+   {
+    "s": "AGE addresses both through one sample-and-aggregate principle: treat each MLLM generation as partial evidence rather than a final answer.",
+    "sec": "Method"
+   },
+   {
+    "s": "“Repeated” allocates them uniformly, and “mean” averages raw grades instead of using the Beta estimate.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.41543",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of AGE. (1) The query stage uses established target-description ensembling to retrieve a top- $N$ candidate set $\\mathcal{C}$ . (2) The candidate stage samples relevance grades $g\\in[0,1]$ with the same open-source MLLM. GEA aggregates them into per-candidate evidence, and ACS directs later assessments toward candidates that could still become top-ranked. (3) AGE fuses candidate evidence with query-stage similarity to produce the final ranking. Border and curve colors trace the same candidates across panels.",
+  "imgs": [
+   "https://arxiv.org/html/2612.41543v1/pipeline_v6.png"
+  ],
+  "cap_zh": "AGE 概览。(1) 查询阶段使用已建立的目标描述集合检索出一个前 N 个候选集 C。(2) 候选阶段利用相同的开源 MLLM 对相关性进行评分 g_in，GEA 将这些评分聚合为每个候选的证据，ACS 将后续评估引导至仍有可能成为排名前列的候选。(3) AGE 将候选证据与查询阶段的相似性融合，生成最终排名。边界和曲线颜色在各面板中追踪相同的候选。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Zero-shot CIR as a two-stage inference pipeline. (a) A conventional query stage retrieves with one generated target description. (b) A one-pass candidate stage trusts one MLLM grade. (c) AGE adopts pooled target descriptions for candidate recall, then samples and aggregates graded candidate evidence for the final ranking.",
+  "imgs": [
+   "https://arxiv.org/html/2612.41543v1/teaser_v2.png"
+  ],
+  "cap_zh": "零样本CIR作为两阶段推理流程。(a) 传统查询阶段使用一个生成的目标描述进行检索。(b) 一次遍历候选阶段信任一个MLLM评分。(c) AGE采用聚合的目标描述进行候选召回，然后对评分的候选证据进行采样和聚合以得到最终排序。"
+ },
  "insight": {
   "text": "单次生成的描述容易遗漏关键修改细节，多轮证据聚合能更全面地反映目标图像的修改特征",
   "type": "发现现象",
@@ -77,7 +174,5 @@
    "zh": "AGE 将每个 MLLM 的生成视为部分证据而非最终决策。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

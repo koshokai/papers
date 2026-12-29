@@ -3,62 +3,166 @@
  "t": "Decoupled Counterfactual Action Distillation: Resolving the Debiasing-Manipulation Conflict in Vision-Language-Action Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "视觉-语言-动作决策",
-  "core": "DeCAD结合专家模仿与受限反事实目标，在开放抓取帧上使用相同主干空提示视觉先验，将反事实行为蒸馏到单次通过的7B策略中",
-  "gain": "在四个核心LIBERO-CF任务套件中，DeCAD+SDL完成率超过VA-CAG，达到4.68%对比2.20%",
+  "task": "视觉-语言-动作控制",
+  "core": "DeCAD将标准模仿与受限的反事实目标结合，在开放夹持帧上使用相同主干的空提示视觉先验，将反事实行为蒸馏到单次传递的7B策略中，实现语言引导与动作执行的解耦",
+  "gain": "在四个核心任务套件中，DeCAD+SDL的平均完成率从VA-CAG的2.20%提升至4.68%，提升超过一倍",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose Decoupled Counterfactual Action Distillation (DeCAD), which combines expert imitation with bounded counterfactual targets on open-gripper frames using a same-backbone empty-prompt visual prior."
  },
- "abs_zh": "视觉-语言-动作（VLA）策略在分布内表现准确，但在反事实指令下常依赖视觉捷径，执行熟悉的情境特定行为而非响应请求目标。统一的动作空间引导增强了语言条件化，但引发了一种去偏-操控冲突，导致夹持器指令被污染、腕部旋转被放大以及正常到达动作过加速。我们提出解耦的反事实动作蒸馏（DeCAD），通过在开放夹持帧上结合专家模仿与有界的反事实目标，并使用相同的主干网络空提示视觉先验，实现该反事实行为在单次传递中蒸馏至一个7B策略。在OpenVLA-OFT上，DeCAD以41.65个动作/秒的推理速度运行，同时保持99.87%的原生LIBERO性能。在测试阶段，我们的可选阶段主导锁定（SDL）在学生与先验之间共享视觉特征，在到达起始时刻锁定先验主导性，消除犹豫的前向加速度同时保留横向转向，并在预测到夹持闭合时关闭姿态引导。在四个核心LIBERO-CF套件中，DeCAD+SDL的平均完成率超过VA-CAG（4.68% vs. 2.20%），原生保留率高达99.48%。将零样本迁移至π_0-LIBERO后，仅SDL即可使CF-空间完成率提升7.00%。",
- "contrib": [],
+ "abs_zh": "视觉-语言-动作（VLA）策略在分布内表现准确，但在反事实指令下常依赖视觉捷径，执行熟悉的情景特定行为而非响应请求目标。统一的动作空间引导增强了语言条件化，但引发了一种去偏-操控冲突，导致夹持器命令被污染、腕部旋转被放大以及正常到达动作过加速。我们提出解耦的反事实动作蒸馏（DeCAD），通过在开放夹持帧上结合专家模仿与有界的反事实目标，使用相同的主干网络空提示视觉先验。不同于VA-CAG等双模型基线，DeCAD将这种反事实行为蒸馏到一个单次通过的7B策略中，在OpenVLA-OFT上以41.65个动作/秒的速率运行，同时保持99.87%的原生LIBERO性能。在测试阶段，我们的可选阶段主导锁定（SDL）在学生与先验之间共享视觉特征，在到达起始时刻锁定先验主导性，消除犹豫的前向加速度同时保留横向转向，并在预测到夹持器闭合时关闭姿态引导。在四个核心LIBERO-CF套件中，DeCAD+SDL的平均完成率超过VA-CAG（4.68% vs. 2.20%），原生保留率高达99.48%；将零样本迁移至pi_0-LIBERO时，仅SDL即可使CF-空间完成率提升7.00%。",
+ "contrib": [
+  {
+   "en": "We propose Decoupled Counterfactual Action Distillation (DeCAD), which pairs standard imitation on every demonstration frame with bounded continuous counterfactual targets on open-gripper reaching frames, constructed from the frozen policy and a same-backbone empty-prompt visual prior.",
+   "zh": "我们提出解耦的反事实动作蒸馏（DeCAD），它在每个演示帧上结合标准的模仿学习，同时在开放夹爪到达帧上引入有界的连续反事实目标，这些目标由冻结的策略和具有相同主干网络的空提示视觉先验构造而成。"
+  },
+  {
+   "en": "We propose DeCAD to distill bounded, open-gripper counterfactual targets from a same-backbone visual prior into a single-pass policy with zero extra inference cost.",
+   "zh": "我们提出 DeCAD，将来自相同主干网络视觉先验的有界、开放夹持反事实目标蒸馏到一个单次推理的策略中，且无需额外的推理开销。"
+  },
+  {
+   "en": "We design SDL to keep lateral steering during free-space reaching, suppress hesitant forward acceleration, and hand pose control back to the student at grasp onset.",
+   "zh": "我们设计SDL以在自由空间抓取过程中保持横向转向，抑制犹豫的前向加速度，并在抓握开始时将手部姿态控制回学生模型。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "OpenVLA-OFT maps third-person and wrist RGB images, proprioception, and an instruction to an H×7 normalized action chunk ( H=8; overview in Figure 2). Each step comprises local translation xinR3, axis-angle wrist rotation rinR3 and gripper command qin (larger means more open). Subscripts x,r,q index these blocks in the conditional and prior chunks c,p. Norm bounds apply to each local three-vector separately (settings in Appendix A.1).",
+    "zh": "OpenVLA-OFT 映射第三人称和手腕 RGB 图像、本体感觉以及一条指令到一个 H×7 归一化动作块（H=8；见图 2）。每一步包含局部平移 x∈R³、轴角手腕旋转 r∈R³ 以及夹爪命令 q∈（值越大表示开度越大）。下标 x,r,q 指示这些块在条件块 c 和先验块 p 中的位置。范数约束分别应用于每个局部三维向量（设置见附录 A.1）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Action-Space Formulation and Affine Equivariance",
+    "zh": "动作空间建模与仿射不变性"
+   },
+   {
+    "en": "Kinematic-Decoupled Counterfactual Self-Distillation",
+    "zh": "运动解耦的反事实自蒸馏"
+   },
+   {
+    "en": "Stage-Dominance Latch (SDL)",
+    "zh": "阶段主导锁存（SDL）"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented DeCAD and SDL to resolve the debiasing-manipulation conflict in VLAs. Distilling bounded open-gripper counterfactual targets from a same-backbone prior into a single-pass student and decoupling test-time pose control more than doubles core LIBERO-CF completion over VA-CAG at 99.48% native retention.",
+   "zh": "我们提出了DeCAD和SDL，以解决视觉-语言代理中去偏与操控之间的冲突。从同一主干网络先验中蒸馏出有界的开抓取反事实目标，并将其注入单次推理的学生模型中，同时解耦测试时姿态控制，使得核心LIBERO-CF完成率在99.48%原生保留率下超过VA-CAG超过一倍。"
+  },
+  {
+   "en": "First, pseudo-labels inherit the frozen teacher’s visual-binding limits: pull toward familiar objects persists on separable reaches, and CF-Object remains unsolved.",
+   "zh": "首先，伪标签继承了冻结教师的视觉绑定限制：在可分离区域，对熟悉物体的拉扯持续存在，且CF-Object问题仍未解决。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "We presented DeCAD and SDL to resolve the debiasing-manipulation conflict in VLAs. Distilling bounded open-gripper counterfactual targets from a same-backbone prior into a single-pass student and decoupling test-time pose control more than doubles core LIBERO-CF completion over VA-CAG at 99.48% native retention.",
+   "zh": "我们提出了DeCAD和SDL，以解决视觉-语言代理（VLA）中的去偏置与操作冲突。从同一主干网络的先验中蒸馏出有界的开抓取反事实目标，并将其注入单次传递的学生模型中，同时解耦测试时的姿态控制，使得核心LIBERO-CF完成率在99.48%的原生保留率下，相比VA-CAG提升超过一倍。"
+  },
+  {
+   "en": "First, pseudo-labels inherit the frozen teacher’s visual-binding limits: pull toward familiar objects persists on separable reaches, and CF-Object remains unsolved.",
+   "zh": "首先，伪标签继承了冻结教师的视觉绑定限制：在可分离区域，对熟悉物体的拉扯持续存在，且CF-Object问题仍未解决。"
+  }
+ ],
  "story": {
-  "task": "视觉-语言-动作决策",
-  "what": "DeCAD结合专家模仿与受限反事实目标，在开放抓取帧上使用相同主干空提示视觉先验，将反事实行为蒸馏到单次通过的7B策略中",
-  "claim": "作者认为视觉语言动作模型中反事实指令下的行为偏差并非源于模型能力不足，而是由统一动作空间引导导致的操控与去偏冲突所引发",
-  "prior": "VA-CAG等双模型基线通过分离去偏与操控模块，分别处理语言条件与动作执行，但存在推理路径冗余和策略不一致问题",
-  "gap": "前人方法在统一动作空间下强化语言引导时，引发去偏与操控之间的冲突，导致夹具命令失真、腕部旋转过度和正常路径加速，从而破坏真实交互能力",
+  "task": "视觉-语言-动作控制",
+  "what": "DeCAD将标准模仿与受限的反事实目标结合，在开放夹持帧上使用相同主干的空提示视觉先验，将反事实行为蒸馏到单次传递的7B策略中，实现语言引导与动作执行的解耦",
+  "claim": "作者认为视觉短路的根本原因在于语言存在性而非内容，真正需要的是在训练阶段就注入对目标变化的敏感响应，而非依赖测试时的指令修正",
+  "prior": "VA-CAG通过双模型结构分别处理语言指令与反事实目标，但存在推理开销大、动作协调性差的问题",
+  "gap": "前人方法依赖测试时指导，导致动作执行中出现姿态漂移和动作犹豫；训练阶段未对反事实目标进行有效建模，使策略在熟悉场景下仍依赖视觉捷径",
   "kind": "新方法",
-  "hook": "反事实行为学习不依赖双模型，反而提升真实操控能力",
+  "hook": "语言存在性比内容更重要",
   "how": [
    {
-    "h": "空提示视觉先验",
-    "d": "利用相同主干网络生成无显式语言输入的视觉特征，作为反事实场景的先验，用于指导抓取动作的生成"
+    "h": "构造反事实目标",
+    "d": "在开放夹持帧上，基于冻结策略和相同主干的空提示视觉先验，生成受限的连续反事实目标，作为训练中的监督信号"
    },
    {
-    "h": "反事实目标蒸馏",
-    "d": "在开放抓取帧上构建受限反事实目标，通过专家模仿学习将目标行为蒸馏进单个策略网络中，避免双路径结构"
+    "h": "蒸馏策略",
+    "d": "将反事实目标与标准模仿信号结合，通过单次前向传播将反事实行为蒸馏进统一的7B策略中，不增加推理开销"
    },
    {
-    "h": "阶段主导锁机制",
-    "d": "在到达阶段起始时共享视觉特征，锁定先验主导，消除犹豫前向加速，保留横向转向，并在预测到夹具闭合时关闭姿态引导"
+    "h": "引入SDL模块",
+    "d": "在测试阶段，SDL共享视觉特征，在触达起始点捕获先验主导，抑制犹豫的前向加速度，保留侧向转向，并在夹持预测后关闭姿态引导"
    }
   ],
   "proof": [
    {
     "h": "LIBERO-CF",
-    "d": "在四个核心LIBERO-CF任务套件中，DeCAD+SDL完成率超过VA-CAG，达到4.68%对比2.20%，且保留99.48%原生性能，说明反事实行为学习有效提升了真实交互能力"
+    "d": "在四个核心任务套件中，DeCAD+SDL的平均完成率从VA-CAG的2.20%提升至4.68%，提升超过一倍，且保持99.48%的原生性能保留"
    },
    {
     "h": "π₀-LIBERO",
-    "d": "SDL单独迁移至π₀-LIBERO后，CF-Spatial完成率提升7.00%，表明阶段主导机制具备零样本泛化能力"
+    "d": "SDL单独应用使CF-空间完成率提升7.00%，表明测试时的视觉特征共享能有效缓解动作犹豫问题"
+   },
+   {
+    "h": "OpenVLA-OFT",
+    "d": "相对冻结OFT，目标接近距离提升0.407cm，p=9.45×10⁻⁴，说明策略在真实场景中更精准地实现了目标逼近"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language-action (VLA) policies adapt pretrained multimodal backbones to map visual observations and language instructions directly to manipulation actions (Zitkovich et al., 2023; Kim et al., 2025b; Black et al., 2025). In familiar scenes, however, strong scene-instruction collinearity lets visual appearance alone predict the demonstrated task, a robotic instance of shortcut learning and causal confusion (Geirhos et al., 2020; de Haan et al., 2019; Fang et al., 2026), giving high in-distribution accuracy without real language grounding.",
+   "Counterfactual benchmarks like LIBERO-CF expose this vision shortcut by pairing familiar scenes with alternative feasible instructions (Fang et al., 2026). Completing a counterfactual command requires redirecting translation, aligning wrist orientation, and timing gripper closure; merely brushing the target registers contact without finishing the task. The main challenge is to strengthen language control over target selection without losing closed-loop dexterity on familiar tasks.",
+   "Our empirical diagnosis shows why simple fixes fall short (Section 3). Across 37 matched observations, deleting the instruction shifts actions over ten times more than substituting the target noun or spatial relation (Figure 1(a)), pointing to sensitivity to language presence rather than content. Auxiliary representation alignment nearly doubles target attention while leaving closed-loop contact unchanged, which motivates supervising actions directly.",
+   "Rather than relying only on test-time guidance, we distill counterfactual redirection into the policy during training and decouple test-time corrections across coordinates and manipulation stages.",
+   "Diagnosis of bypass and kinematic conflict.",
+   "Decoupled counterfactual distillation."
+  ],
+  "exp": [
+   "DeCAD+SDL more than doubles core FS over VA-CAG (4.68% vs. 2.20%, Table 1), a gain of 2.48% with a 95% BCa interval of [0.70,6.07]% (ranging from 1.58% to 2.80% across single-task leave-one-out checks; Appendix D).",
+   "The FG difference is smaller ( +0.65%, 95% interval [-3.75,6.07]%), showing that DeCAD+SDL mainly improves how often redirected reaches end in task completion rather than just increasing target contact.",
+   "Relative to frozen OFT, y raises Win by 4.81% and reduces Pull by 4.03% (Table 4).",
+   "Under equal task weighting, Win rises by 4.18% ( p=9.40×10-5), Pull drops by 3.52% ( p=1.81×10-4), and net approach improves by 0.240 cm ( p=0.0230, two-sided unadjusted Wilcoxon; Appendix C.1).",
+   "On 400 native states, y improves target approach by 0.407 cm over OFT ( p=9.45×10-5) with no table or joint-limit violations."
+  ],
+  "ins": [
+   {
+    "s": "Vision-language-action (VLA) policies achieve high in-distribution accuracy, yet often fall back on vision shortcuts under counterfactual instructions, executing familiar scene-specific behaviors instead of acting on the requested target.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "Across 37 matched observations, deleting the instruction shifts actions over ten times more than substituting the target noun or spatial relation (Figure 1(a)), pointing to sensitivity to language presence rather than content.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Rather than relying only on test-time guidance, we distill counterfactual redirection into the policy during training and decouple test-time corrections across coordinates and manipulation stages.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "To confine redirection to free-space reaching rather than post-grasp manipulation, we apply counterfactual supervision only on open-gripper frames (where finger width exceeds the episode midpoint and the recorded gripper command is open), targeting the active-stage clause in multi-stage demonstrations.",
+    "sec": "Method"
+   },
+   {
+    "s": "The FG difference is smaller ( +0.65%, 95% interval [-3.75,6.07]%), showing that DeCAD+SDL mainly improves how often redirected reaches end in task completion rather than just increasing target contact.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "VA-CAG’s lower core BS (41.87% vs. 59.78%) coincides with a 37.25% drop in native success, indicating that its lower biased completion largely reflects lost grasp dexterity rather than selective debiasing.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.41990",
+ "fig": {
+  "num": 2,
+  "cap": "DeCAD pipeline. (A) On eligible open-gripper frames, DeCAD clips $c+\\Delta$ to form pose target $y$ with bounded residual $\\Delta$ along $c-p$ (Eq. 3). (B) SDL steers free-space reaching until the first predicted closure.",
+  "imgs": [
+   "https://arxiv.org/html/2612.41990v1/fig.final.png"
+  ],
+  "cap_zh": "DeCAD 管道。(A) 在符合条件的开抓帧上，DeCAD 将 c+Delta 裁剪为形成姿态目标 y，并沿 c-p 保持有界残差 Delta（公式 3）。(B) SDL 引导自由空间到达，直到首次预测到闭合。"
+ },
  "insight": {
   "text": "反事实指令下行为偏差的根本原因不是模型理解不足，而是统一动作空间引导引发了操控与去偏之间的内在冲突",
   "type": "找准瓶颈",
@@ -69,7 +173,5 @@
    "zh": "视觉-语言-动作（VLA）策略在分布内场景中实现了高准确率，但在反事实指令下常常依赖视觉捷径，执行与特定场景相关的熟悉行为，而非对请求的目标进行响应。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

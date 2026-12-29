@@ -3,66 +3,153 @@
  "t": "Crumble: Large-Scale Pretraining for Human-Object Interaction Reconstruction",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-29",
  "gist": {
-  "task": "人类-物体交互重建",
-  "core": "Crumble方法利用大规模野外交互数据，通过基础模型独立重建人体和物体并结合单目深度估计对齐，实现从单张图像中联合预测人体姿态、物体姿态和交互距离场",
-  "gain": "在Open3DHOI基准上优于所有基于优化和无需初始化的方法，证明无需测试时优化即可达到最优性能",
+  "task": "3D人-物交互重建",
+  "core": "Crumble模型从单张图像中联合预测人体和物体姿态，以及人与物之间的距离场，利用大规模噪声标签进行训练",
+  "gain": "在Open3DHOI基准上，Crumble在所有指标上优于所有无初始化方法，接触F1@5cm提升超过一倍",
   "kind": "新方法"
  },
  "about": {
   "en": "Images of people interacting with objects are abundant, yet their 3D annotations are scarce and mostly limited to lab captures."
  },
- "abs_zh": "人们与物体交互的图像十分丰富，但其3D标注却极为稀缺，且大多仅限于实验室环境下的采集。现有的3D人体-物体交互重建方法要么在这些受限数据集上训练而无法泛化，要么依赖基础模型进行初始化，随后通常需要昂贵的逐图像优化。我们的核心思想是用大规模噪声监督替代干净标签和测试时优化。我们利用现成的基础模型，独立重建人体和物体，并通过单目深度估计对它们进行对齐，从而自动标注了145万条多样化的野外交互数据。单独来看，这些标签可能存在噪声；但大规模使用下，它们足以训练我们的模型“Crumble”，该模型从单张图像中联合预测人体整体姿态、物体姿态以及交互距离场。在具有挑战性的Open3DHOI野外基准测试中，Crumble在无需初始化和测试时优化的情况下，优于所有基于优化的方法和无需初始化的基于学习的方法。我们还在标准实验室环境下的BEHAVE基准上展示了成功的迁移结果。除了重建任务，对Crumble冻结特征的探索在DAMON和3DIR基准上实现了密集3D人体接触估计的最新状态，超越了所有专用方法。我们的数据、代码和模型将在项目页面公开发布：https://crumble.abenetatos.com。",
- "contrib": [],
+ "abs_zh": "人们与物体交互的图像丰富，但其3D标注稀少，且大多仅限于实验室采集。现有方法在3D人体-物体交互重建中，要么在这些受限数据集上训练而无法泛化，要么依赖基础模型进行初始化，随后通常需要昂贵的逐图像优化。我们的核心思想是用大规模噪声监督替代干净标签和测试时优化。我们利用现成的基础模型自动标注了145万种多样化的野外交互场景，这些模型独立重建人体和物体，并通过单目深度估计对它们进行对齐。单独来看，这些标签存在噪声；但在大规模下，它们使得我们能够训练模型Crumble，该模型从单张图像中联合预测人体整体姿态、物体姿态以及交互距离场。在具有挑战性的Open3DHOI野外基准测试中，Crumble在无需初始化和测试时优化的情况下，优于所有基于优化的方法和无需初始化的基于学习的方法。我们还在标准实验室环境下的BEHAVE基准上展示了成功的迁移结果。除了重建，对Crumble冻结特征的探索在DAMON和3DIR基准上实现了密集3D人体接触估计的新最先进水平，超越了所有专用方法。我们的数据、代码和模型将公开发布。",
+ "contrib": [
+  {
+   "en": "We introduce HOIGen1M-3D, a fully automatically annotated dataset comprising 1.45 million 3D human-object interactions across 726k diverse in-the-wild images, substantially expanding the scale and diversity of available 3D HOI training data.",
+   "zh": "我们提出 HOIGen1M-3D，这是一个完全自动标注的数据集，包含跨越726万张多样化真实场景图像的145万条3D人-物交互数据，显著扩展了现有3D人-物交互训练数据的规模和多样性。"
+  },
+  {
+   "en": "We propose Crumble, a feedforward approach for monocular 3D HOI reconstruction that leverages large-scale pseudo-supervision to jointly recover human and object geometry.",
+   "zh": "我们提出Crumble，一种用于单目3D人-物交互重建的前馈方法，该方法利用大规模伪监督信息联合恢复人类和物体的几何结构。"
+  },
+  {
+   "en": "We demonstrate state-of-the-art performance on the challenging Open3DHOI in-the-wild reconstruction benchmark and show that Crumble learns strong interaction-aware features: a simple probe on its frozen representations achieves state-of-the-art dense human contact estimation on both DAMON and 3DIR benchmarks.",
+   "zh": "我们在具有挑战性的 Open3DHOI 在野外重建基准上展示了最先进性能，并证明 Crumble 学习了强交互感知特征：对其冻结表示进行简单探测，在 DAMON 和 3DIR 基准上均实现了最先进的稠密人体接触估计。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given an image I and visual prompts for an interacting human and object (Sec. 3.1), together with the object mesh barM_O in a canonical, normalized frame, Crumble predicts the whole-body human hatH, the object pose and scale hatO, and a human-to-object distance field hatD in a single forward pass:",
+    "zh": "给定一张图像 I 和交互人类与物体的视觉提示（第3.1节），以及在标准、归一化坐标系下的物体网格 barM_O，Crumble 在一次前向传递中预测整个人体的 hatH、物体的姿态与尺度 hatO，以及人-物距离场 hatD："
+   },
+   {
+    "en": "where, and the distance field D describes how far each body vertex is from the object (Sec. 4.2). In practice, similar to prior works on template-based HOI reconstruction, barM_O is reconstructed by an off-the-shelf model. We denote our model’s predictions with a hat and pseudo-labels from HOIGen1M-3D without one. We build on PromptHMR, extending it to comprehensively model human-object interactions (Sec. 4.1).",
+    "zh": "其中，距离场 D 描述了每个体顶点到物体的距离（第4.2节）。在实践中，类似于基于模板的HOI重建的先前工作，barM_O 是通过现成模型重建的。我们用顶帽表示模型的预测，并使用来自HOIGen1M-3D且不包含一个的伪标签。我们在PromptHMR基础上进行扩展，以全面建模人-物交互（第4.1节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Crumble architecture",
+    "zh": "Crumble 架构"
+   },
+   {
+    "en": "Human-to-object distance field",
+    "zh": "人到物体的距离场"
+   },
+   {
+    "en": "Training objective",
+    "zh": "训练目标"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We introduced Crumble, a feedforward approach to 3D HOI reconstruction, and HOIGen1M-3D, a large-scale dataset of automatically annotated in-the-wild interactions. We achieve state-of-the-art results on Open3DHOI, BEHAVE, DAMON, and 3DIR, demonstrating the value of our pseudo-supervision for learning transferable interaction representations. Despite some filtering, HOIGen1M-3D retains annotation noise, and Crumble relies on a predefined architecture to leverage human-only PromptHMR pretraining.",
+   "zh": "我们提出了Crumble，一种用于3D HOI重建的前馈方法，以及HOIGen1M-3D，一个大规模的野外交互自动标注数据集。我们在Open3DHOI、BEHAVE、DAMON和3DIR上取得了最先进结果，证明了我们的伪监督对学习可迁移的交互表示具有价值。尽管进行了部分过滤，HOIGen1M-3D仍保留了标注噪声，且Crumble依赖于预定义的架构来利用仅基于人类的PromptHMR预训练。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work could explore custom generative model designs across human-only, object-only, and HOI data, and also exploit the dataset’s rich metadata to further advance 3D HOI understanding.",
+   "zh": "未来工作可以探索在仅有人类、仅对象以及人-物交互（HOI）数据上的定制生成模型设计，并利用数据集丰富的元数据进一步推进3D人-物交互理解。"
+  }
+ ],
  "story": {
-  "task": "人类-物体交互重建",
-  "what": "Crumble方法利用大规模野外交互数据，通过基础模型独立重建人体和物体并结合单目深度估计对齐，实现从单张图像中联合预测人体姿态、物体姿态和交互距离场",
-  "claim": "作者认为，高质量标注和测试时优化并非必要，大规模噪声监督在数据量足够时足以支持有效重建",
-  "prior": "现有方法要么在受限实验室数据上训练导致泛化差，要么依赖基础模型初始化再进行昂贵的逐图像优化",
-  "gap": "前人受限于标注稀缺和优化成本，无法在真实场景中实现泛化；本工作通过噪声监督和大规模数据突破了标注与优化的瓶颈",
+  "task": "3D人-物交互重建",
+  "what": "Crumble模型从单张图像中联合预测人体和物体姿态，以及人与物之间的距离场，利用大规模噪声标签进行训练",
+  "claim": "作者认为，高质量标注和测试时优化并非必要，大规模噪声监督在训练中足以支持有效的3D人-物交互重建",
+  "prior": "现有方法要么依赖实验室小规模标注数据，泛化能力差；要么采用优化方法，需逐图像拟合且对初始化敏感",
+  "gap": "前人受限于缺乏大规模真实场景3D标注数据，且优化方法计算成本高、初始化敏感，无法实现高效泛化",
   "kind": "新方法",
-  "hook": "噪声监督胜过干净标签",
+  "hook": "用噪声标签替代干净标注和优化",
   "how": [
    {
-    "h": "生成噪声标注",
-    "d": "使用现成基础模型对145万张野外图像中的人体和物体进行独立重建，生成初步的3D姿态预测"
+    "h": "生成伪标签",
+    "d": "使用现成的模型独立重建人体和物体，通过单目深度估计对齐，生成145万条无监督的3D交互伪标签"
    },
    {
-    "h": "深度对齐",
-    "d": "利用单目深度估计将人体和物体的重建结果在空间上对齐，形成一致的交互结构"
+    "h": "构建模型结构",
+    "d": "基于PromptHMR扩展，引入人-物距离场预测模块，实现人体与物体姿态及交互距离的联合端到端预测"
    },
    {
-    "h": "联合训练",
-    "d": "以对齐后的噪声标签为监督信号，训练Crumble模型从单张图像中联合预测人体、物体姿态和交互距离场"
+    "h": "端到端推理",
+    "d": "在单次前向传播中同时输出人体姿态、物体姿态尺度和人-物距离场，无需额外优化或初始化"
    }
   ],
   "proof": [
    {
     "h": "Open3DHOI",
-    "d": "在Open3DHOI基准上优于所有基于优化和无需初始化的方法，证明无需测试时优化即可达到最优性能"
-   },
-   {
-    "h": "BEHAVE",
-    "d": "在标准实验室BEHAVE数据集上实现成功迁移，验证了模型在不同场景下的泛化能力"
+    "d": "在Open3DHOI基准上，Crumble在所有指标上优于所有无初始化方法，接触F1@5cm提升超过一倍"
    },
    {
     "h": "DAMON",
-    "d": "在DAMON上达到新的3D接触估计SOTA，表明模型具备强大的接触感知能力"
+    "d": "冻结特征在DAMON上实现当前最优的密集人体接触估计，优于所有专用方法"
+   },
+   {
+    "h": "3DIR",
+    "d": "在3DIR上同样取得新SOTA，证明模型学习到了强的交互感知特征"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Object interaction is an integral part of daily life, spanning activities from grasping and manipulating tools to sitting on furniture or carrying personal belongings. Recovering these diverse interactions in 3D from images is therefore an important step towards understanding the physical world. While the field has made progress in independently estimating the human or the object geometry, reconstructing a coherent 3D human-object interaction (HOI) remains challenging, as recovering their relative configuration from 2D observations is non-trivial, especially for any object ‘in the wild’.",
+   "Existing approaches to HOI reconstruction broadly follow two directions. Learning-based feedforward methods directly predict human-object configurations from images. However, because they rely on laboratory-captured or procedurally synthesized training data, their generalization to diverse in-the-wild interactions is limited. Optimization-based methods therefore remain competitive and prevalent. They combine human and object reconstruction priors with image evidence and interaction constraints. However, they require per-image fitting, which makes inference computationally expensive and sensitive to initialization.",
+   "A fundamental obstacle is the lack of large-scale 3D training data. Most existing datasets are captured in controlled laboratory environments using calibrated multi-view cameras and a limited set of object instances (see Tab. 1). In-the-wild datasets rely on human intervention to produce or correct annotations. To the best of our knowledge, Open3DHOI is the only in-the-wild benchmark with diverse objects, but it provides only small-scale evaluation data without a corresponding training set."
+  ],
+  "exp": [
+   "We report the Chamfer distance error for the human CDh and the object CDo (cm, lower is better), body contact F1@5cm (%, higher is better), where a human point is in contact if within 5 cm of the object, and collision (%, lower is better), for the percentage of human points inside the object.",
+   "Despite no clean 3D HOI training data, Crumble outperforms all initialization-free methods on every metric, more than doubling the contact F1@5cm of the previous best, LEXIS-Flow (21.1 vs. 47.4 F1).",
+   "Among all methods, Crumble achieves the best human reconstruction, contact, and collision scores; only LEXIS-Flow∗ obtains a lower object reconstruction error, by 4.0 cm, using external human and object pose initialization followed by guided SDEdit sampling.",
+   "Crumble improves over these baselines significantly (InteractVLM++ 39.4 vs. ours 47.4 F1)."
+  ],
+  "ins": [
+   {
+    "s": "Our key idea is to trade clean labels and test-time optimization for large-scale noisy supervision.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "We first identify interacting human-object pairs with 2D foundation models (Sec. 3.1).",
+    "sec": "Scaling 3D HOI Reconstruction Annotation"
+   },
+   {
+    "s": "However, rather than relying on heuristics to match meshes to this frame through depth or size ratios or ICP-based registration, we exploit complementary properties of the two reconstruction models.",
+    "sec": "Scaling 3D HOI Reconstruction Annotation"
+   },
+   {
+    "s": "Grayed-out methods require initialization and refine estimates from “CameraHMR + SAM 3D”, except InteractVLM, which uses an ICP-based object pose instead of the SAM 3D pose.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.44439",
+ "fig": {
+  "num": 2,
+  "cap": "(left) Annotation pipeline overview: A VLM [26], SAM 3 [7], and Sapiens2 [49] detect the interacting human and object, name and segment them, and localize the hands from 2D keypoints. MoGe-2 [111] estimates the metric depth and camera intrinsics. NLF [96], WiLoR [92], and SAM 3D [12] then reconstruct the body, hands, and object. The hands are stitched onto the body [128]. The human mesh is rasterized to find its visible vertices and their 2D location to retrieve corresponding estimated depth values from these pixels; a Procrustes fit [98] places the human in the point-map frame next to the object. marks models that use the intrinsics. (right) Object categories of the 1.45M object instances that pass all filtering stages in HOIGen1M-3D: categories (inner ring) and object classes (outer ring), sized by instance count.",
+  "imgs": [
+   "https://arxiv.org/html/2612.44439v1/fig/data_pipeline_skate/annotations_2d.jpg",
+   "https://arxiv.org/html/2612.44439v1/fig/data_pipeline_skate/depth.jpg",
+   "https://arxiv.org/html/2612.44439v1/fig/data_pipeline_skate/input.jpg",
+   "https://arxiv.org/html/2612.44439v1/fig/data_pipeline_skate/nlf_body.jpg"
+  ],
+  "cap_zh": "（左）标注流程概述：一个视觉-语言模型（VLM）、SAM 3 和 Sapiens2 检测交互的人体与物体，为其命名并进行分割，并从 2D 关键点中定位手部。MoGe-2 估计度量深度和相机内参。NLF、WiLoR 和 SAM 3D 对人体、手部和物体进行重建。手部被缝合到人体上。人体网格被体素化以找出其可见顶点及其 2D 位置，从而从这些像素中获取对应的估计深度值；Procrustes 对齐将人体放置在物体所在点图坐标系中。标记使用内参的模型。（右）在 HOIGen1M-3D 中通过所有过滤阶段的 145 万物体实例的物体类别：类别（内环）和物体类别（外环），按实例数量大小排列。"
+ },
  "insight": {
   "text": "在数据规模足够时，噪声标注的集体效应可以替代高质量标注和测试时优化，从而实现有效的3D交互重建",
   "type": "去繁就简",
@@ -73,7 +160,5 @@
    "zh": "我们的核心思想是用大规模噪声监督来替代干净标签和测试时优化。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }
