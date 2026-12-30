@@ -3,13 +3,13 @@
  "t": "WeTracker: Online Contrastive Feature Adaptation and Probabilistic Association for Inner River Multi-Target Marine Radar Tracking",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-29",
+ "at": "2026-12-30",
  "gist": {
   "task": "多目标海洋雷达跟踪",
-  "core": "WeTracker 利用冻结的视觉语言模型权重，在单次前向传播中挖掘内部正样本和紧邻硬负样本，通过平衡对比学习训练轻量级特征适配器，增强目标间及目标与杂波间的判别边界",
-  "gain": "在长江雷达真实数据上，WeTracker在跟踪精度、身份保持和杂波抑制方面优于经典雷达滤波器",
+  "core": "WeTracker基于冻结的视觉语言模型，在单次前向推理中挖掘内部正样本和紧邻硬负样本，通过平衡对比学习训练轻量级特征适配器，增强目标间及目标与杂波间的特征边界，并驱动雷达校准的视觉-运动联合概率数据关联滤波器进行跟踪",
+  "gain": "整体MOTA从64.33%提升至78.11%，移动船只MOTA达87.34%，鬼踪数量从156降至2",
   "kind": "新方法"
  },
  "about": {
@@ -18,53 +18,154 @@
  "abs_zh": "内陆海洋雷达中的多目标跟踪面临弱目标回波波动、岸线杂波、桥梁多径干扰以及近距离船舶超车等挑战。最近，预训练的视觉-语言模型（VLMs）在使用简单文本提示进行海洋雷达目标分割方面展现出强大的零样本潜力，为基于强度的目标检测提供了有前景的替代方案。然而，将冻结的VLMs直接扩展到多目标雷达跟踪面临三个障碍：类别主导的特征无法将相邻杂波中的相似船舶分离，朴素的沿岸处理会产生杂波虚迹，而全景token融合会导致小型船舶出现丢失。本文探讨了VLMs在海洋雷达目标跟踪中的应用，并提出WeTracker，一种基于冻结VLM权重的零样本概率跟踪框架。从单次前向传播中，WeTracker挖掘内部正样本和紧邻环硬负样本，通过平衡对比学习在线训练一个轻量级特征适配器，扩大船舶间以及目标到杂波之间的边界。适配后的特征驱动一个雷达校准的视觉-运动联合概率数据关联（JPDA）滤波器，结合累积轨迹信誉管理与预测框视觉验证，有效抑制杂波虚迹，同时在桥梁遮挡情况下保持轨迹连续性。当确认的子token目标被遗漏时，局部放大后的VLM重检测返回候选目标至JPDA。在真实的长江雷达数据上，WeTracker在跟踪精度、身份保持性和杂波抑制方面均优于经典雷达滤波器、现代多目标跟踪器以及SAM 3 PCS。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Given a marine radar scan sequence I_t_t=0T-1 and a completely frozen VLM frontend V (zero-shot WeVisOne-VL, prompted with \"all white spots and bright echoes\"), a single forward inference (Pass-1) on frame I_t produces both candidate bounding boxes and a dense shallow visual feature map:",
+    "zh": "给定一个海洋雷达扫描序列 I_t_t=0T-1 和一个完全冻结的视觉-语言模型前端 V（零样本 WeVisOne-VL，提示为 “所有白色斑点和明亮回波”），在帧 I_t 上进行一次前向推理（Pass-1）可生成候选边界框和一个密集的浅层视觉特征图："
+   },
+   {
+    "en": "where D_t(1) denotes geometry-filtered candidate boxes inside the water region of interest (ROI), and F_t is the shallow visual feature map extracted from the fifth Transformer block of WeVisOne-VL’s frozen ViT visual backbone (ViT-L5), with C channels, grid size H_g×W_g, and spatial stride s_g.",
+    "zh": "其中 D_t(1) 表示位于水区域感兴趣区域（ROI）内的几何滤波候选框，F_t 是从 WeVisOne-VL 的冻结 ViT 视觉主干网络（ViT-L5）第五个 Transformer 块中提取的浅层视觉特征图，具有 C 个通道，网格大小为 H_g×W_g，空间步长为 s_g。"
+   },
+   {
+    "en": "Fig. 2 and Algorithm 1 summarize the unified architecture and per-frame execution of WeTracker.",
+    "zh": "图2和算法1总结了WeTracker的统一架构及每帧的执行过程。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A Positive/Negative Sample Mining and Asymmetric Buffers",
+    "zh": "III-A 正/负样本挖掘与非对称缓冲区"
+   },
+   {
+    "en": "III-A1 10-Point Interior Positive Sampling",
+    "zh": "III-A1 10点内部正样本采样"
+   },
+   {
+    "en": "III-A2 One-to-One Tight-Ring Hard Negative Mining",
+    "zh": "III-A2 一对一紧环难负样本挖掘"
+   },
+   {
+    "en": "III-A3 Asymmetric Sliding Queues",
+    "zh": "III-A3 非对称滑动队列"
+   },
+   {
+    "en": "III-B Feature Adapter and Online Contrastive Learning",
+    "zh": "III-B 特征适配器与在线对比学习"
+   },
+   {
+    "en": "III-B1 Feature Adapter Network",
+    "zh": "III-B1 特征适配器网络"
+   },
+   {
+    "en": "III-B2 Class-Balanced Contrastive Optimization",
+    "zh": "III-B2 类平衡对比优化"
+   },
+   {
+    "en": "III-B3 Weighted-Mean Prototype Update",
+    "zh": "III-B3 加权平均原型更新"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We evaluate zero-shot WeTracker against classical radar filters, modern deep multi-object trackers, and the offline VSFM tracker SAM 3 PCS on real-world inland VTS radar imagery under CLEAR MOT and IDF1 evaluation.",
+   "zh": "我们对零样本 WeTracker 在真实世界内陆VTS雷达图像上，基于CLEAR MOT和IDF1指标，与经典雷达滤波器、现代深度多目标跟踪器以及离线VSFM跟踪器SAM 3 PCS进行评估。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "多目标海洋雷达跟踪",
-  "what": "WeTracker 利用冻结的视觉语言模型权重，在单次前向传播中挖掘内部正样本和紧邻硬负样本，通过平衡对比学习训练轻量级特征适配器，增强目标间及目标与杂波间的判别边界",
-  "claim": "作者认为，目标与杂波的判别边界在特征空间中被类别主导的表示所模糊，真正需要的是动态增强的对比学习来分离相似船只与邻近杂波",
-  "prior": "前人使用强度基检测器或简单文本提示的VLM进行目标分割，但缺乏对多目标跟踪中特征判别性和轨迹连续性的建模",
-  "gap": "类别主导的特征无法区分相似船只与邻近杂波，朴素的海岸线处理产生杂波虚踪，全景token融合导致小目标丢失",
+  "what": "WeTracker基于冻结的视觉语言模型，在单次前向推理中挖掘内部正样本和紧邻硬负样本，通过平衡对比学习训练轻量级特征适配器，增强目标间及目标与杂波间的特征边界，并驱动雷达校准的视觉-运动联合概率数据关联滤波器进行跟踪",
+  "claim": "作者认为，传统视觉模型在雷达场景中因特征主导类别效应和简单运动漂移导致目标与杂波混淆，真正的瓶颈是缺乏对局部结构和动态变化的感知能力",
+  "prior": "前人使用经典雷达滤波器如KF-GNN和KF-JPDA，以及现代视觉多目标跟踪器如ByteTrack、OC-SORT、BoT-SORT，但这些方法在桥区遮挡或弱回波时出现检测丢失和虚假鬼踪",
+  "gap": "前人方法因依赖强度阈值无法区分目标与岸线杂波，且采用简单运动漂移导致杂波鬼踪，同时缺乏对小目标和局部结构的动态感知，无法维持连续身份",
   "kind": "新方法",
-  "hook": "用VLM在线适配对抗杂波，小目标不丢",
+  "hook": "用视觉语言模型做雷达跟踪，不训练模型也能防鬼踪",
   "how": [
    {
-    "h": "挖掘正负样本",
-    "d": "从单次前向传播中提取内部正样本和紧邻区域的硬负样本，用于构建对比学习的样本对"
+    "h": "提取候选框与特征",
+    "d": "对雷达帧进行几何过滤，获得水体区域内的候选边界框D_t(1)，并从冻结的WeVisOne-VL模型第五个Transformer块提取浅层视觉特征图F_t"
    },
    {
-    "h": "在线训练适配器",
-    "d": "基于平衡对比学习，在线训练轻量级特征适配器，扩大目标间和目标与杂波之间的特征间隔"
+    "h": "在线对比学习适配",
+    "d": "从单次前向推理中挖掘内部正样本和紧邻硬负样本，通过平衡对比学习训练轻量级特征适配器，扩大目标间及目标与杂波间的特征间隔"
    },
    {
     "h": "联合概率数据关联",
-    "d": "使用雷达校准的视觉-运动联合概率数据关联滤波器，结合累积轨迹质量管理和预测框视觉验证，抑制杂波虚踪"
+    "d": "使用雷达校准的视觉-运动联合概率数据关联（JPDA）滤波器，结合累积轨迹信誉管理与预测框视觉验证，抑制杂波鬼踪并维持桥区遮挡下的轨迹连续性"
    },
    {
-    "h": "局部重检测",
-    "d": "当确认的子token目标被漏检时，通过局部放大区域的VLM重新检测，返回候选目标至JPDA进行融合"
+    "h": "局部重检测补救",
+    "d": "当确认的子token目标被漏检时，通过局部放大区域的VLM重新检测，返回候选目标至JPDA进行补充"
    }
   ],
   "proof": [
    {
     "h": "Yangtze River数据集",
-    "d": "在长江雷达真实数据上，WeTracker在跟踪精度、身份保持和杂波抑制方面优于经典雷达滤波器、现代多目标跟踪器和SAM 3 PCS"
+    "d": "整体MOTA从64.33%提升至78.11%，移动船只MOTA达87.34%，鬼踪数量从156降至2，表明杂波抑制和身份保持显著提升"
+   },
+   {
+    "h": "CLEAR MOT",
+    "d": "WeTracker在MOTA上比SAM 3 PCS高出6.11%，F1和IDF1分别提升3.65%和6.11%，说明目标识别与身份一致性更优"
+   },
+   {
+    "h": "IDF1",
+    "d": "IDF1达到0.8725，远高于SAM 3 PCS的0.8360，说明在目标丢失和身份切换方面表现更稳定"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Inland Vessel Traffic Service (VTS) radar is a primary all-weather sensor for navigational safety and collision-avoidance supervision in congested waterways. In real-world shore-based marine radar sequences, multi-target tracking must simultaneously maintain continuous, identity-preserving trajectories for navigating vessels spanning a wide range of physical scales alongside stationary navigational buoys. However, radar echoes manifest as colorless, textureless grayscale intensity blobs subject to low-signal-to-noise-ratio (low-SNR) speckle fading, while inland bridge surveillance zones introduce severe high-reflectivity shoreline clutter, bright bridge-induced multipath reflection arcs spanning the main fairway, close-range overtaking merges, and extended bridge occlusions.",
+   "Classical radar signal processing pipelines pair two-dimensional cell-averaging or order-statistic constant false-alarm rate detectors (2D CA-CFAR, OS-CFAR) with Kalman filtering and global nearest neighbor (KF-GNN) or joint probabilistic data association (KF-JPDA). Because intensity-only thresholding cannot distinguish maritime targets from shoreline promontories and bridge piers while point-centroid extraction discards two-dimensional extended-target morphology, these pipelines suffer severe false-alarm explosions and frequent identity switches in cluttered inland waterways. Modern visual multi-object trackers (MOT)—such as ByteTrack, OC-SORT, and BoT-SORT—improve bounding-box motion handling, yet remain limited by frame-level detector dropouts during bridge crossings or weak-echo fading; enabling naive open-loop kinematic coasting immediately inflates false-alarm ghost tracks."
+  ],
+  "exp": [
+   "WV + KF-JPDA) and FP_trk to 5, jumping +12.06% in overall MOTA ( 64.33%→76.39%) and +11.90% in Moving-Vessel MOTA ( 71.39%→83.29%), already surpassing offline SAM 3 PCS ( 72.00%) by +4.39%.",
+   "Full zero-shot WeTracker attains the best overall MOTA ( 78.11%), F1 ( 0.8821), IDF1 ( 0.8725), Moving-Vessel MOTA ( 87.34%), Moving-Vessel IDF1 ( 0.913), and lowest track-drift FP_trk ( 2), outperforming the offline VSFM tracker SAM 3 PCS ( 72.00% MOTA, 0.8545 F1, 0.8360 IDF1, 86.08% Moving-Vessel MOTA, 156 ghosts) by +6.11% overall MOTA, +3.65% IDF1, and -63.5% clutter ghosts.",
+   "First, regarding identity switches, WeTracker achieves 0 switches across T1–T6 and all nine buoys—whereas SAM 3 PCS incurs its single switch on bridge-crossing vessel T5 (Frame 65)."
+  ],
+  "ins": [
+   {
+    "s": "where P_D is the preset prior target detection probability (a fixed hyperparameter in Table I rather than estimated online), P_G is the gate probability (the probability that a true target measurement falls inside the validation gate d_M2≤gamma), tildelambda_c is the effective spatial clutter density, and kappa>0 controls visual sharpness.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "First, rather than committing to a brittle single-box hard assignment that can abruptly pull velocity estimates toward adjacent clutter or a neighboring hull, the state update weights all gated innovations by their joint association weights beta_ij via bary_i.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "Rather than designing a separate post-processing tracker branch with extra hand-tuned acceptance thresholds, WeTracker embeds local zoom-in re-detection as a lightweight measurement-augmentation step immediately before JPDA association:",
+    "sec": "Methodology"
+   },
+   {
+    "s": "Five key findings emerge from Fig. 5 and Table II:",
+    "sec": "Experiments and Discussion"
+   },
+   {
+    "s": "Second, SAM 3 PCS exhibits higher mIoU ( 0.731 vs. 0.685) and lower MAE ( 2.61 px vs. 3.42 px) for two geometric reasons: (a) SAM 3 PCS outputs dense pixel-level segmentation masks, yielding tighter bounding boxes on compact echoes—most notably buoys (mean 24.4×14.1 px, median area ratio 1.15×, mIoU 0.815 vs.",
+    "sec": "Experiments and Discussion"
+   }
+  ]
+ },
+ "aid": "2612.44608",
+ "teaser": {
+  "num": 1,
+  "cap": "Motivation for online contrastive feature adaptation on real marine radar in the Zhicheng Yangtze River bridge surveillance zone (Frame 57: 7 moving vessels T1–T7 and 9 stationary buoys B1–B9; cosine similarity relative to query vessel T3; green box marks query T3 and semi-transparent white boxes mark rival vessels and buoys). (a) Spatial similarity map of raw frozen ViT-L5: pretrained VLM features emphasize coarse foreground semantics over instance uniqueness, so query T3 scores only $0.71$ and is surpassed by rival vessels T4 ( $0.85$ ) and T1 ( $0.83$ ). (b) Spatial similarity map after online contrastive adaptation: T3 self-similarity rises to $0.81$ while rival vessels and bridge/shoreline clutter are suppressed, flipping the margin to $+0.13$ . (c) Pairwise $16\\times 16$ inter-target similarity matrix of raw frozen ViT-L5, exhibiting dense off-diagonal confusion across vessel and buoy blocks. (d) Pairwise $16\\times 16$ similarity matrix of the online adapted feature, sharpening into a clean diagonal ridge.",
+  "imgs": [
+   "https://arxiv.org/html/2612.44608v1/fig_intro_contrastive_separation_a.png",
+   "https://arxiv.org/html/2612.44608v1/fig_intro_contrastive_separation_b.png",
+   "https://arxiv.org/html/2612.44608v1/fig_intro_contrastive_separation_c.png",
+   "https://arxiv.org/html/2612.44608v1/fig_intro_contrastive_separation_d.png"
+  ],
+  "cap_zh": "在线对比特征适应在枝城长江大桥监控区域的实时海洋雷达中的动机（帧57：7艘移动船只T1–T7和9个静止浮标B1–B9；相对于查询船只T3的余弦相似度；绿色方框标记查询船只T3，半透明白色方框标记对手船只和浮标）。(a) 原始冻结的ViT-L5的时空相似性图：预训练的视觉-语言模型特征更强调粗粒度的前景语义而非实例独特性，因此查询船只T3的得分仅为0.71，被对手船只T4（0.85）和T1（0.83）超越。(b) 在线对比适应后的时空相似性图：T3的自相似性提升至0.81，而对手船只及桥梁/岸线杂波被抑制，相似性差距翻转为+0.13。(c) 原始冻结ViT-L5的16×16成对目标间相似性矩阵，显示船只与浮标块之间存在密集的非对角线混淆。(d) 在线适应后特征的成对16×16相似性矩阵，清晰地呈现出对角线主峰。"
+ },
  "insight": {
   "text": "目标与杂波的判别边界在类别主导的特征表示中被模糊，必须通过动态增强的对比学习来显式分离相似船只与邻近杂波",
   "type": "找准瓶颈",
   "basis": "类别主导的特征无法区分相似船只与邻近杂波，需通过紧邻硬负样本与内部正样本的对比学习增强判别边界",
   "reuse": "船舶目标检测、低信噪比环境下的多目标跟踪、复杂背景下的弱目标识别"
- },
- "iv": 2,
- "tv": 1
+ }
 }

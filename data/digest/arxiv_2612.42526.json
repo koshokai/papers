@@ -3,76 +3,179 @@
  "t": "AskLight: Grounding Active-Light Reasoning for Multi-Illuminant White Balance",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-29",
+ "at": "2026-12-30",
  "gist": {
   "task": "多光照白平衡",
-  "core": "AskLight通过语义光源推理与区域关联，将每个光源假设映射到特定空间区域，构建可变数量的光照颜色集合并进行物理可微分解",
-  "gain": "在LSMI上光照误差降低16.8%，优于最强基线，说明方法在真实场景中更准确",
+  "core": "AskLight通过语义光源推理建立源到区域的显式表示，将每个保留的光源假设关联到主导照明区域，初始化可变数量的光照候选集并由递归分解模块优化混合权重与色度",
+  "gain": "在Infinigen-Light上，AskLight的平均光照角误差为2.061°，比最强基线降低10.5%",
   "kind": "新方法"
  },
  "about": {
   "en": "We present AskLight, which connects semantic source reasoning to continuous illumination decomposition through an explicit source-to-region representation."
  },
- "abs_zh": "多光照条件下的白平衡需要空间变化的光照估计，但可见光源对实际光照的指示效果较差：它们可能被关闭，无法检测到视野外的光源，或与其他光源共享区域。我们提出 AskLight，通过显式的源到区域表示，将语义光源推理与连续光照分解连接起来。一个共享的视觉-语言模型（VLM）对检测到的候选进行分类，然后通过移除虚假激活、添加遗漏可见或隐藏的假设，并将每个保留的假设与一个主导光照区域关联，来更新活跃的光源清单。这些关系初始化一个可变基数的光源颜色集合和空间先验，一个递归分解后端通过可微分的物理混合过程将其细化为混合权重和候选色度。一个核心障碍是，目前没有任何真实数据集提供每光源的监督信息，即哪些光源是活跃的、哪些是可见的，以及每个光源的光照区域。为此，我们引入 Infinigen-Light，一个通过程序渲染的多光照数据集，包含每光源的活动性、可见性及区域影响标注，使得活跃光源推理既可学习又可独立于最终白平衡准确率进行评估。通过将每个光源候选明确地关联到一个具体的光源假设，而非无结构的槽位或全局估计，我们的方法在 Infinigen-Light、LSMI 和 MIIW 上实现了最低的平均光照误差，相较于最强基线，将 LSMI 的光照误差降低了 16.8%。源代码即将在 https://github.com/YangCheng58/AskLight 上发布。",
- "contrib": [],
+ "abs_zh": "多光照条件下的白平衡需要空间变化的光照估计，但可见光源对实际光照的指示效果较差：它们可能被关闭，无法检测到视野外的光源，或与其他光源共享区域。我们提出 AskLight，通过显式的源到区域表示，将语义光源推理与连续光照分解连接起来。一个共享的视觉-语言模型（VLM）对检测到的候选进行分类，然后通过移除错误激活的候选、添加遗漏可见或隐藏的假设，并将每个保留的假设与一个主导光照区域关联，来更新当前活跃的光源清单。这些关系初始化一个可变基数的光源颜色集合和空间先验，一个递归分解后端通过可微分的物理混合过程将其细化为混合权重和候选色度。一个核心障碍是，目前没有任何真实数据集提供每个光源的活动状态、可见性以及光照投射区域的源级监督。为此，我们引入 Infinigen-Light，一个通过程序渲染的多光照数据集，包含每个光源的活动性、可见性和区域影响的源级标注，使得光源激活推理既可学习又可独立于最终白平衡精度进行评估。通过将每个光源候选明确地关联到一个具体的光源假设，而非无结构的槽位或全局估计，我们的方法在 Infinigen-Light、LSMI 和 MIIW 上实现了最低的平均光照误差，相较于最强基线，将 LSMI 的光照误差降低了 16.8%。源代码即将在 https://github.com/YangCheng58/AskLight 发布",
+ "contrib": [
+  {
+   "en": "We introduce Infinigen-Light, a procedurally rendered multi-illuminant dataset with per-source activity, visibility, and region-influence annotations that real datasets cannot provide, making active-light reasoning both learnable and separately evaluable from final white balance accuracy.",
+   "zh": "我们提出 Infinigen-Light，这是一个通过程序渲染的多光照条件数据集，包含每个光源的活动性、可见性以及区域影响标注，这些信息是真实数据集无法提供的，使得主动光照推理既可学习又可与最终白平衡精度独立评估。"
+  },
+  {
+   "en": "We propose AskLight, a VLM that uses the source-to-region representation to initialize a variable-cardinality recurrent decomposition that jointly refines spatial mixtures and illuminant chromaticities, achieving state-of-the-art (SOTA) multi-illuminant white balance on both synthetic and real-world benchmarks.",
+   "zh": "我们提出 AskLight，一种采用源到区域表示初始化可变基数递归分解的视觉-语言模型，该模型联合优化空间混合成分和照明色度，从而在合成和现实世界基准上均实现了最先进的多照明白平衡性能。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "AskLight",
+  "paras": [
+   {
+    "en": "Given a linear RGB image I, AskLight models the illumination L at each pixel p as a mixture of N illuminant candidates and recovers the white-balanced image R:",
+    "zh": "给定一个线性RGB图像I，AskLight将每个像素p处的光照L建模为N个照明候选的混合，并恢复出白平衡图像R："
+   },
+   {
+    "en": "where c_i=[r_i,1,b_i]→p is the green-normalized chromaticity of candidate i, and the mixture weights satisfy alpha_i(p)≥0 and sum_ialpha_i(p)=1.",
+    "zh": "其中 c_i=[r_i,1,b_i]→p 是候选 i 的绿色归一化色度，混合权重满足 alpha_i(p)≥0 且 sum_ialpha_i(p)=1。"
+   },
+   {
+    "en": "AskLight decides how many candidates there are and where each one starts by reasoning about light sources: each source retained by the VLM yields one candidate (c_i,alpha_i). In Fig. 3, the VLM judges the detected proposal D_1 invalid, adds a missed visible source V_1 and a hidden source H_1, and links both to the same illumination region; the two resulting candidates are initialized from that region and refined by a recurrent network into L.",
+    "zh": "AskLight 通过关于光源的推理来决定候选数量以及每个候选的起始位置：每个被 VLM 保留的光源对应一个候选（c_i, alpha_i）。在图 3 中，VLM 判定检测到的提案 D_1 无效，增加了被遗漏的可见光源 V_1 和隐藏光源 H_1，并将两者关联到同一照明区域；两个由此产生的候选从该区域初始化，并通过递归网络优化得到 L。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Active-Light Reasoning",
+    "zh": "主动光照推理"
+   },
+   {
+    "en": "Recurrent Illumination Decomposition",
+    "zh": "递归光照分解"
+   },
+   {
+    "en": "Supervision and Losses",
+    "zh": "监督信号与损失函数"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented AskLight for multi-illuminant white balance. Instead of treating illuminants as anonymous components, it asks a VLM which sources are active and where each one casts light, and uses these answers to initialize illumination decomposition. To train this reasoning, we built Infinigen-Light, which labels each source with its activity, visibility, and spatial influence. AskLight gives more accurate illumination estimates on both synthetic and real data.",
+   "zh": "我们提出了 AskLight 用于多光照条件下的白平衡。不同于将光照源视为匿名组件，AskLight 会向一个视觉-语言模型（VLM）提问哪些光源是活跃的，以及每个光源在何处投射光线，并利用这些回答来初始化光照分解。为了训练这一推理过程，我们构建了 Infinigen-Light，该数据集为每个光源标注了其活动状态、可见性以及空间影响。AskLight 在合成数据和真实数据上均提供了更准确的光照估计。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Future work will add source-level labels on real data, allow association with multiple regions, and speed up the reasoning stage.",
+   "zh": "未来工作将为真实数据添加源级标签，支持与多个区域的关联，并加快推理阶段的速度。"
+  }
+ ],
  "story": {
   "task": "多光照白平衡",
-  "what": "AskLight通过语义光源推理与区域关联，将每个光源假设映射到特定空间区域，构建可变数量的光照颜色集合并进行物理可微分解",
-  "claim": "作者认为真正的瓶颈是光源与空间区域的显式对应关系缺失，而非光照估计的复杂性",
-  "prior": "前人通常依赖全局光照估计或未区分的光源槽位，如使用基于统计的光照模型或无显式关联的混合模型",
-  "gap": "前人方法缺乏对光源可见性、活动状态和空间影响的显式建模，导致光照估计与真实场景脱节",
+  "what": "AskLight通过语义光源推理建立源到区域的显式表示，将每个保留的光源假设关联到主导照明区域，初始化可变数量的光照候选集并由递归分解模块优化混合权重与色度",
+  "claim": "作者认为真正的瓶颈是缺乏对光源活动性、可见性及空间影响的显式建模，而非单纯的光照混合估计",
+  "prior": "前人使用全局白点估计或灰像素统计，或依赖VLM进行定性反馈来修正全局白平衡，但未建立光源与空间区域之间的显式关联",
+  "gap": "现有方法无法明确区分光源是否可见、是否活跃以及其照明复盖区域，导致光源推理缺乏可学习和可评估的监督信号",
   "kind": "新方法",
   "hook": "光源与区域显式关联",
   "how": [
    {
-    "h": "检测提案",
-    "d": "利用共享视觉语言模型对图像中潜在光源进行分类，生成初始的光源候选集合"
+    "h": "源分类",
+    "d": "共享视觉语言模型对检测到的候选光源进行分类，输出ACTIVE、INACTIVE或INVALID三类结果"
    },
    {
-    "h": "修订活跃集",
-    "d": "移除误检的活跃光源，添加未被观测但可能存在的光源假设，并将每个保留假设与主导照明区域关联"
+    "h": "库存修订",
+    "d": "移除错误激活的光源，补充遗漏可见或隐藏的光源假设，并将每个保留的假设关联到一个主导照明区域"
    },
    {
-    "h": "初始化光照集合",
-    "d": "基于光源-区域对应关系，构建可变数量的光照颜色集合和空间先验，作为后续分解的初始输入"
+    "h": "初始化候选集",
+    "d": "每个保留的光源假设对应一个光照候选（c_i, alpha_i），并基于区域关联初始化可变数量的光照候选集"
    },
    {
-    "h": "物理可微分解",
-    "d": "通过可微分的物理混合过程，迭代优化光照混合权重和候选色温，使最终结果符合物理光照组成规律"
+    "h": "递归优化",
+    "d": "通过可微分的物理混合过程，递归网络迭代优化混合权重与候选色度，实现光照场的精细化估计"
    }
   ],
   "proof": [
    {
     "h": "Infinigen-Light",
-    "d": "在Infinigen-Light上达到最低平均光照误差，验证了显式光源-区域关联的有效性"
+    "d": "在Infinigen-Light上，AskLight的平均光照角误差为2.061°，比最强基线降低10.5%，说明其在显式光源建模上更准确"
    },
    {
     "h": "LSMI",
-    "d": "在LSMI上光照误差降低16.8%，优于最强基线，说明方法在真实场景中更准确"
+    "d": "在LSMI上，AskLight将光照场平均角误差从4.365°降至3.935°，降低9.9%，优于现有方法，证明其在复杂光照场景中更鲁棒"
    },
    {
     "h": "MIIW",
-    "d": "在MIIW上表现最优，证明方法在多光照复杂场景下具备鲁棒性"
+    "d": "在MIIW上，AskLight取得最低的光照与图像修正角误差，表明其在混合光照场景下具备更强的泛化能力"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Consider a café at dusk. Daylight enters through a window, warm pendant lamps illuminate the counter, and an unseen source contributes light from an adjacent room. A camera records the combined illumination, so the same nominally neutral surface can exhibit different color casts across the image. Correcting this scene requires more than a global white point: the camera must estimate how the illuminant chromaticity varies spatially. Multi-illuminant datasets and decomposition models explicitly address this setting.",
+   "Photometric methods and vision–language models (VLMs) offer complementary evidence. Gray-Pixel statistics provide image-derived illuminant cues without requiring source visibility, whereas VLMs use scene context and object appearance to make structured judgments. However, VLM perception of fine image attributes is not uniformly reliable, so asking a VLM to directly output camera-space illuminant RGB would place the numerical burden on the least constrained part of the system. Recent VLM-guided color constancy instead uses qualitative feedback to refine a global white point; our focus is different: a variable set of simultaneous source hypotheses and their spatial influence.",
+   "Building on this supervision, we introduce AskLight, which uses a source-to-region representation as the interface between semantic reasoning and photometric estimation. A shared VLM first classifies frozen detector proposals as ACTIVE, INACTIVE, or INVALID, then revises the inventory: removing false actives, supplementing missed-visible and hidden-source hypotheses, and assigning each retained hypothesis to a dominant region. Region assignment is many-to-one and refers to source influence rather than lamp location."
+  ],
+  "exp": [
+   "Compared with LSMI-U, the strongest baseline, AskLight reduces the mean angular error for the illumination field L from 4.365circ to 3.935circ (9.9%) and for the corrected image R from 4.217circ to 3.888circ (7.8%).",
+   "Its mean L errors are 2.061circ on Galaxy and 1.954circ on Nikon, reductions of 10.5% and 12.5% relative to FC4, respectively.",
+   "AskLight also achieves the lowest mean L and R errors on mixed-illumination MIIW (Table 6).",
+   "In table 3,we can see Asklight achieves lower composed illumination angular errors than AIDSLOT on both datasets, reducing the L Mean from 5.311∘ to 3.936∘ on Infinigen-Light and from 2.353∘ to 1.891∘ on LSMI-All.",
+   "It recovers 92.69% of active sources and predicts the exact count in 69.73% of images, outperforming the next-best backbone by 15.25 percentage points on image-level count accuracy."
+  ],
+  "ins": [
+   {
+    "s": "By grounding each illuminant candidate in an explicit source hypothesis rather than an unstructured slot or a global estimate, our method achieves the lowest mean illumination error on Infinigen-Light, LSMI, and MIIW, reducing the LSMI illumination error by 16.8% over the strongest baseline.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "Crucially, its contribution maps tie each source to its spatial influence, allowing source to region supervision to be derived from illumination regions rather than source locations (see Fig. 2).",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Region assignment is many-to-one and refers to source influence rather than lamp location.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "The mixed image I is rendered directly under each active-source configuration rather than synthesized from source-isolated renders.",
+    "sec": "Infinigen-Light Dataset"
+   },
+   {
+    "s": "The contribution map describes where the source casts light rather than where its source is located.",
+    "sec": "Infinigen-Light Dataset"
+   },
+   {
+    "s": "Moreover, the first-round output of the three-round model ( 4.14circ) is already better than a model trained with a single round ( 4.36circ), showing that multi-round supervision also improves intermediate states rather than merely adding inference steps.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Instead of treating illuminants as anonymous components, it asks a VLM which sources are active and where each one casts light, and uses these answers to initialize illumination decomposition.",
+    "sec": "Conclusion"
+   }
+  ]
+ },
+ "aid": "2612.42526",
+ "fig": {
+  "num": 3,
+  "cap": "Overview of AskLight. (A) Linear RGB input. (B) Visible-source proposals and coarse illumination regions. (C) A shared VLM classifies proposals (Task 1) and revises the source inventory with region associations (Task 2). (D) Each retained source initializes one candidate: (D1) feature extraction, (D2) three-round refinement of mixture weights and chromaticities, and (D3) composition of illumination $L$ and white-balanced output $R$ .",
+  "imgs": [
+   "https://arxiv.org/html/2612.42526v1/F3.png"
+  ],
+  "cap_zh": "AskLight 概览。(A) 线性 RGB 输入。(B) 可见光源提案及粗略光照区域。(C) 一个共享的视觉-语言模型对提案进行分类（任务1）并利用区域关联更新光源清单（任务2）。(D) 每个保留的光源初始化一个候选方案：(D1) 特征提取，(D2) 混合权重和色度的三轮优化，以及 (D3) 光照 L 的组合和白平衡输出 R 的生成。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Overview of Infinigen-Light dataset and AskLight. Left: Infinigen-Light provides procedurally rendered multi-illuminant scenes with per-source annotations of activity, visibility, and illumination region. Right: AskLight classifies visible sources, revises the active-source inventory, and associates each source with a dominant region.",
+  "imgs": [
+   "https://arxiv.org/html/2612.42526v1/AskLight_Figure1.png"
+  ],
+  "cap_zh": "Infinigen-Light数据集及AskLight概述。左图：Infinigen-Light提供了程序生成的多光照场景，并对每个光源标注了活动性、可见性及光照区域。右图：AskLight对可见光源进行分类，更新活跃光源清单，并为每个光源关联一个主导区域。"
+ },
  "insight": {
   "text": "光源的可见性与空间区域的对应关系缺失，是导致光照估计失准的根本原因",
   "type": "找准瓶颈",
   "basis": "可见光源可能被关闭、超出视野或与其他光源共存，无法直接反映真实光照分布",
   "reuse": "多光源场景下的光照估计、室内场景的显式光照建模、动态环境下的视觉感知推理"
- },
- "iv": 2,
- "tv": 1
+ }
 }

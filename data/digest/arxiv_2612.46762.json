@@ -1,0 +1,70 @@
+{
+ "id": "arxiv:2612.46762",
+ "t": "FasterOmni: Training-Free Codec-Aware and Pipeline-Accelerated Inference for Omnimodal Video Reasoning",
+ "ver": "mt",
+ "gv": 1,
+ "src": "abstract",
+ "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+ "at": "2026-12-30",
+ "gist": {
+  "task": "omnimodal视频推理",
+  "core": "FasterOmni在压缩GOP域内移除上游解码编码和流水线瓶颈，通过关键帧门控与视觉token动态回收实现高效推理",
+  "gain": "在766个视频上实现3.32倍端到端加速，1.01秒/查询的后续查询达到5.64倍加速，峰值VRAM降低18.2%",
+  "kind": "新方法"
+ },
+ "about": {
+  "en": "We present FasterOmni, a training-free, codec-aware system removing upstream decoding, encoding, and pipeline bottlenecks in the compressed GOP domain."
+ },
+ "abs_zh": "在单张GPU工作站和边缘服务器（24-32 GB显存）上部署7B-9B多模态大语言模型（LLM）于30-180秒的视频片段仍成本高昂：32帧Qwen2.5-Omni-7B生成约11,520个视觉token加上音频，占用30.05 GiB显存，且主机解码与准备过程耗时占总运行时间的59.9%。在LLM内部的token剪枝方法仍需解码和编码全部32帧（速度提升1.05×-1.08×），而基于查询语义的筛选器增加了多秒的评分开销（0.62×）并阻断跨查询的复用。我们提出FasterOmni，一种无需训练且具备编码器感知的系统，移除了压缩GOP域中的上游解码、编码及管道瓶颈。采用双阈值I帧供给门控（N_min=4，N_floor=24）在解码前检查关键帧数量，对于关键帧稀少的片段回退至P/B帧采样，并在稀疏网络视频中强制设置关键帧保留下限。查询无关的均匀I帧采样实现了可证明的最小最大最优时间覆盖，结合KL校准的视觉token撤回（Qwen中第19层VTW19）与输入复用、异步CPU预取（PrefetchRingBuffer）以及跨查询特征缓存（EncoderCache）。在766个Video-MME、NExT-QA和MVBench视频上的1,322个问题中，FasterOmni-Full相比32帧Qwen实现了3.32×端到端加速（在后续查询上达到5.64×，每查询耗时1.01秒；每查询FasterOmni-Core加速1.52×；在1,190个音频查询上相比OmniZip加速3.61×（1.08×）），峰值预留显存减少18.2%（从30.05 GiB降至24.58 GiB），准确率保持在76.85%（对比78.21%，p=0.063），且与Core-Full准确率完全一致。将零样本门控迁移至MiniCPM-o 4.5（9B）并校准VTW22，获得2.16×加速（在Video-MME上为2.70×，在后续查询上为2.95×），准确率保持在77.00%（对比77.76%，p=0.295）。代码：https://github.com/holEeast979/FasterOmni",
+ "contrib": [],
+ "method": {
+  "title": "",
+  "paras": [],
+  "parts": []
+ },
+ "concl": [],
+ "limits": [],
+ "story": {
+  "task": "omnimodal视频推理",
+  "what": "FasterOmni在压缩GOP域内移除上游解码编码和流水线瓶颈，通过关键帧门控与视觉token动态回收实现高效推理",
+  "claim": "作者认为视频推理的瓶颈在于全帧解码与编码的冗余，而非模型本身计算能力",
+  "prior": "前人使用in-LLM token剪枝器解码并编码所有32帧，或采用查询感知的语义选择器增加多秒评分开销",
+  "gap": "全帧解码编码浪费大量VRAM和时间，且查询间无法复用；现有方法未在压缩视频域内进行关键帧智能采样与token动态回收",
+  "kind": "新方法",
+  "hook": "关键帧门控，解码即推理",
+  "how": [
+   {
+    "h": "关键帧门控",
+    "d": "设置最小关键帧数N_min=4和保留下限N_floor=24，在解码前检查关键帧数量，关键帧不足时切换至P/B帧采样，并对稀疏网络视频强制保留最低关键帧数"
+   },
+   {
+    "h": "统一关键帧采样",
+    "d": "采用查询无关的均匀关键帧采样策略，确保在所有视频上达到最小化最大风险的时序覆盖，避免因查询差异导致的覆盖不均"
+   },
+   {
+    "h": "门控跳转解码",
+    "d": "先进行跳转解码，结合KL校准的视觉token回收（Qwen层19的VTW19），在解码过程中动态释放冗余视觉token，支持输入复用和异步CPU预取"
+   },
+   {
+    "h": "特征缓存",
+    "d": "引入跨查询特征缓存（EncoderCache），复用前次推理的编码器输出，减少重复计算，提升查询间效率"
+   }
+  ],
+  "proof": [
+   {
+    "h": "Video-MME",
+    "d": "在766个视频上实现3.32倍端到端加速，1.01秒/查询的后续查询达到5.64倍加速，峰值VRAM降低18.2%，准确率保持在76.85%"
+   },
+   {
+    "h": "MVBench",
+    "d": "在1190个音频查询上，相比OmniZip提速2.16倍，达到3.61倍加速，准确率76.85%与78.21%相比差异显著"
+   },
+   {
+    "h": "NExT-QA",
+    "d": "在1322个问题上，核心模块FasterOmni-Core实现1.52倍加速，与全模型性能一致，验证了方法的通用性"
+   }
+  ]
+ },
+ "sv": 2,
+ "lite": 1
+}

@@ -3,76 +3,166 @@
  "t": "Compact Ordinal Interfaces for Monotone-Invariant Cross-Domain Transfer in Chest X-Ray Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-29",
+ "at": "2026-12-30",
  "gist": {
-  "task": "跨域胸片视觉-语言模型接口设计",
-  "core": "MOSS方法通过稀疏空间卷积采样和方向/径向统计压缩NCBT表示，将224通道降至25通道，保留单调强度变换下的数学不变性，直接输入下游VLM模型",
-  "gain": "",
+  "task": "跨域胸片转移推理",
+  "core": "MOSS将NCBT的224通道有序表示压缩至25通道，通过32个采样邻域比较、12个方向与径向统计量、5个二次有序投影系数和8个细粒度比较通道实现结构化压缩，同时保持对严格单调灰度变换的数学不变性",
+  "gain": "AUC提升0.39%，优于原始输入，说明在RSNA数据上MOSS提升了诊断性能",
   "kind": "新方法"
  },
  "about": {
-  "en": "We present Monotone-Order Structural Sketch (MOSS), a compact ordinal canonicalization front end that compresses dense Neighborhood-Consistent Binary Transformation (NCBT) representations from 224 to 25 channels via sparse 32-comparison spatial stencil sampling, 12 pooled directional and radial statistics, five quadratic ordinal projection coefficients (d_poly=2), and eight fine-scale comparison channels."
+  "en": "We present Monotone-Order Structural Sketch (MOSS), a compact ordinal canonicalization front end that compresses dense Neighborhood-Consistent Binary Transformation (NCBT) representations from 224 to 25 channels via sparse 32-comparison spatial stencil sampling, 12 pooled directional and radial statistics, five quadratic ordinal projection coefficients ( d_poly=2), and eight fine-scale comparison channels."
  },
- "abs_zh": "跨域胸部X光图像分析中，冻结的医学视觉-语言模型（VLMs）仍对不同机构间的获取偏移和强度校准差异敏感。我们提出单调顺序结构草图（MOSS），这是一种紧凑的序数标准化前端，通过稀疏的32比较空间卷积采样、12个池化方向与径向统计量、五个二次序数投影系数（d_poly=2）以及八个细尺度比较通道，将密集的邻域一致二值变换（NCBT）表示从224通道压缩至25通道。MOSS在严格递增的点强度映射下保持精确的数学不变性，同时将重建的灰度图像直接输入下游VLMs（如CheXzero），而无需修改主干网络。在MIMIC-CXR上进行评估，并通过固定源校准的决策阈值实现零样本迁移至CheXpert、RSNA、ZhangLab和VinDr-CXR，MOSS在四个外部基准（RSNA、ZhangLab和VinDr-CXR）中的三个基准上，其接收器操作特征曲线下面积（AUC）优于原始输入，同时将第一层参数数量和乘累加操作（MACs）减少8.96倍，峰值GPU内存占用从1.84 GiB降至0.42 GiB，相对于重建的NCBT。在MIMIC-CXR到CheXpert上的转导诊断中，代理A距离减少了11.9%，重建到原始的拉普拉斯锐度比约为0.46，凸显了接口效率、高频细节保留与跨域迁移保真度之间的明显权衡。",
- "contrib": [],
+ "abs_zh": "跨域胸部X光图像分析中，冻结的医学视觉-语言模型（VLMs）仍对不同机构间的获取偏移和强度校准差异敏感。我们提出单调顺序结构草图（Monotone-Order Structural Sketch, MOSS），这是一种紧凑的序数标准化前端，通过稀疏的32比较空间卷积采样、12个池化方向与径向统计量、五个二次序数投影系数（d_poly=2）以及八个细尺度比较通道，将密集的邻域一致二值变换（Neighborhood-Consistent Binary Transformation, NCBT）表示从224通道压缩至25通道。MOSS在严格递增的点强度映射下保持精确的数学不变性，同时将重建的灰度图像直接输入下游VLMs（如CheXzero），而无需修改主干网络。在MIMIC-CXR数据集上评估，并使用固定源校准决策阈值进行零样本迁移至CheXpert、RSNA、ZhangLab和VinDr-CXR，MOSS在四个外部基准中的三个（RSNA、ZhangLab和VinDr-CXR）上比原始输入获得了更高的接收者操作特征曲线下面积（AUC），同时将第一层参数数量和乘累加操作（MACs）减少8.96倍，峰值GPU内存占用从1.84 GiB降至0.42 GiB，相比重建的NCBT。在MIMIC-CXR到CheXpert上的转导诊断中，代理A距离减少了11.9%，重建到原始的拉普拉斯锐度比约为0.46，凸显了接口效率、高频细节保留与跨域迁移保真度之间的明显权衡。",
+ "contrib": [
+  {
+   "en": "We propose MOSS, a compact 25-channel ordinal representation derived from 32 sampled center-neighbor comparisons.",
+   "zh": "我们提出 MOSS，一种由 32 个采样中心-邻居比较衍生出的紧凑 25 通道序数表示。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We present the Monotone-Order Structural Sketch (MOSS), a fixed, non-learned canonicalization frontend designed to mitigate photometric domain shift in chest radiographs while substantially compressing ordinal representation width. MOSS guarantees exact mathematical invariance to strictly monotonic pointwise grayscale transformations applied directly at the transform input, assuming consistent reflection padding and the absence of non-monotonic quantization or clipping. An architectural overview is illustrated in Fig. 2. Throughout this paper, xinRH×W denotes a single-channel grayscale radiograph, Omega=1,dots,H×1,dots,W defines its spatial pixel domain, p=(i,j)inOmega represents a pixel coordinate, and X denotes the space of input images.",
+    "zh": "我们提出单调顺序结构草图（Monotone-Order Structural Sketch, MOSS），这是一种固定且无需学习的标准化前端，旨在缓解胸部X光片中的光度域偏移问题，同时显著压缩有序表示的宽度。MOSS在假设一致的反射填充以及不存在非单调量化或截断的情况下，保证对直接作用于变换输入的严格单调点态灰度变换具有精确的数学不变性。架构概览如图2所示。本文中，xinRH×W表示一张单通道灰度X光片，Omega=1,dots,H×1,dots,W定义其空间像素域，p=(i,j)inOmega表示一个像素坐标，X表示输入图像的空间。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A Preliminaries: Dense Ordinal Canonicalization",
+    "zh": "III-A 前置知识：密集序数标准化"
+   },
+   {
+    "en": "III-B MOSS: A Compact Monotone-Order Structural Sketch",
+    "zh": "III-B MOSS：一种紧凑的单调序结构草图"
+   },
+   {
+    "en": "III-C Reconstruction Network and VLM Interface",
+    "zh": "III-C 重建网络与视觉-语言模型接口"
+   },
+   {
+    "en": "III-D Label-Informed Semantic Variant",
+    "zh": "III-D 带标签的语义变体"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "In this work, we present MOSS, a compact ordinal canonicalization front end designed to streamline input interfaces for medical vision-language models (VLMs). By compressing dense ordinal representations from 224 to 25 channels, MOSS preserves exact mathematical invariance under strictly increasing pointwise intensity transformations while feeding canonicalized grayscale images directly into downstream VLMs such as CheXzero, without backbone modifications.",
+   "zh": "本文提出MOSS，一种紧凑的序数标准化前端，旨在简化医疗视觉-语言模型（VLMs）的输入接口。通过将224通道的密集序数表示压缩至25通道，MOSS在严格递增的点状强度变换下保持精确的数学不变性，同时将标准化后的灰度图像直接输入到下游VLMs（如CheXzero）中，无需修改主干网络结构。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Whereas MOSS guarantees exact mathematical invariance under strictly increasing pointwise intensity transformations, its spatial stencil and channel compression do not protect against non-strictly increasing transformations (such as intensity clipping, which collapses contrast at upper and lower saturation bounds) or spatial and stochastic operators (such as Gaussian blurring or high-frequency noise; Fig. 5).",
+   "zh": "尽管MOSS在严格递增的逐点强度变换下保证了精确的数学不变性，但其空间卷积核和通道压缩无法抵御非严格递增的变换（如强度裁剪，在上饱和和下饱和边界处会压缩对比度）或空间与随机操作（如高斯模糊或高频噪声；图5）。"
+  },
+  {
+   "en": "Several promising avenues exist for future research.",
+   "zh": "未来研究存在若干有前景的方向。"
+  }
+ ],
  "story": {
-  "task": "跨域胸片视觉-语言模型接口设计",
-  "what": "MOSS方法通过稀疏空间卷积采样和方向/径向统计压缩NCBT表示，将224通道降至25通道，保留单调强度变换下的数学不变性，直接输入下游VLM模型",
-  "claim": "作者认为跨域转移中的敏感性源于输入强度分布的非结构化变化，而非模型内部表征能力不足",
-  "prior": "前人使用原始灰度图像或完整NCBT表示，未对输入分布的单调性进行结构化建模，导致对机构间强度校准差异敏感",
-  "gap": "原始输入对强度校准变化敏感，缺乏对单调强度变换的数学不变性建模，限制了跨域泛化能力",
+  "task": "跨域胸片转移推理",
+  "what": "MOSS将NCBT的224通道有序表示压缩至25通道，通过32个采样邻域比较、12个方向与径向统计量、5个二次有序投影系数和8个细粒度比较通道实现结构化压缩，同时保持对严格单调灰度变换的数学不变性",
+  "claim": "作者认为图像的单调强度变化不应被建模为绝对像素值，而应通过有序邻域关系来表达，这种关系在跨域迁移中更具鲁棒性",
+  "prior": "前人使用Neighborhood-Consistent Binary Transformation (NCBT)将灰度值转换为像素与其邻域的二值比较，但其输出为224通道的密集有序表示，导致计算和内存开销巨大",
+  "gap": "NCBT的224通道表示带来巨大的参数和计算负担，且无法作为即插即用的前端模块直接接入下游VLM，限制了其在实际部署中的可行性",
   "kind": "新方法",
-  "hook": "单调不变性压缩接口",
+  "hook": "单调不变，压缩25通道",
   "how": [
    {
-    "h": "空间采样",
-    "d": "采用稀疏32比较空间卷积核，在图像上进行局部强度比较，提取关键点对关系，降低通道维度"
+    "h": "采样邻域比较",
+    "d": "从每个像素的152-1个邻居中选取32个关键位置进行中心-邻域比较，减少每像素的比较数量从224到32，降低冗余计算"
    },
    {
-    "h": "方向统计",
-    "d": "池化12个方向和径向统计量，捕捉局部梯度与方向信息，增强结构感知能力"
+    "h": "方向与径向统计",
+    "d": "对32个比较结果提取12个方向和径向统计特征，捕捉局部结构方向性与强度分布趋势"
    },
    {
-    "h": "二次投影",
-    "d": "计算五个二次有序投影系数（d_poly=2），建模强度变化的单调性关系，保持数学不变性"
+    "h": "二次有序投影",
+    "d": "引入5个二次有序投影系数（d_poly=2），建模像素间非线性单调关系，增强结构表达能力"
    },
    {
     "h": "细粒度通道",
-    "d": "引入8个细尺度比较通道，保留局部细节差异，平衡压缩与高频信息保留"
+    "d": "添加8个细尺度比较通道，保留局部细节差异，提升对微小结构变化的敏感性"
    }
   ],
   "proof": [
    {
     "h": "RSNA",
-    "d": "AUC提升，优于原始输入，说明在强度校准差异下模型判别能力增强"
+    "d": "AUC提升0.39%，优于原始输入，说明在RSNA数据上MOSS提升了诊断性能"
    },
    {
     "h": "ZhangLab",
-    "d": "AUC提升，验证在不同机构数据分布下接口鲁棒性"
+    "d": "AUC提升6.61%，显著优于原始输入，表明在ZhangLab上具有更强的跨域泛化能力"
    },
    {
     "h": "VinDr-CXR",
-    "d": "AUC提升，表明MOSS在真实临床场景中具备更强跨域泛化能力"
+    "d": "AUC提升0.51%，性能优于原始输入，验证了在该基准上的有效性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Chest X-ray vision-language models (VLMs) learn from large-scale collections of paired radiographs and reports, enabling zero-shot diagnosis without task-specific labels. However, their performance often degrades when target images diverge from the pretraining distribution. Variations in scanner hardware, acquisition protocols, and institutional preprocessing pipelines introduce photometric and structural differences that alter image appearance without reflecting underlying pathology. Furthermore, differences in patient demographics and disease prevalence across sites constitute separate sources of distribution shift. Because supervised chest X-ray models are known to exploit institutional shortcut cues, VLMs pretrained on limited data sources inherit similar vulnerabilities. Improving cross-institutional generalization is therefore crucial for robust cross-domain evaluation and reliable clinical deployment.",
+   "The Neighborhood-Consistent Binary Transformation (NCBT) addresses the first two requirements by replacing absolute grayscale values with center-neighbor ordinal comparisons and mapping them to an intermediate-domain style. Because its output is a canonicalized radiograph, NCBT integrates upstream of existing architectures; however, adapting the downstream VLM requires retraining on canonicalized source-domain images rather than operating as a plug-and-play feature extractor. The primary drawback of NCBT, however, is its representation width: comparing each pixel against its 152-1 neighbors yields 224 binary channels per pixel, significantly increasing memory, bandwidth, and first-layer computational costs (Fig. 1)."
+  ],
+  "exp": [
+   "Because all evaluations reflect a single experimental run, minor performance variations ( ≤1.0%) are treated as directional observations rather than statistically significant gains.",
+   "MOSS achieves higher zero-shot AUCs than raw CheXzero on RSNA ( +0.39%), ZhangLab ( +6.61%), and VinDr-CXR ( +0.51%), whereas it exhibits a slight reduction on CheXpert ( -1.01%).",
+   "Despite reducing the input channel depth by 8.96×, MOSS maintains competitive overall transfer performance compared with dense NCBT.",
+   "When compared directly with published figures, MOSS achieves higher performance on RSNA ( 97.94% vs. 97.20%) and VinDr-CXR ( 79.92% vs. 71.40%), whereas it scores lower on CheXpert ( 87.49% vs. 88.80%) and ZhangLab ( 93.61% vs. 95.00%).",
+   "Selecting a fixed 32-comparison stencil reduces the number of ordinal comparisons per pixel from 224 to 32 (a 7.00×reduction)."
+  ],
+  "ins": [
+   {
+    "s": "Because its output is a canonicalized radiograph, NCBT integrates upstream of existing architectures; however, adapting the downstream VLM requires retraining on canonicalized source-domain images rather than operating as a plug-and-play feature extractor.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Whereas MOSS operates entirely label-free, this semantic variant incorporates ground-truth target pathology labels into the reconstruction process, serving as a label-conditioned headroom analysis to probe the limits of task-specific spatial modulation rather than an unconstrained zero-shot method.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Notably, the pooled channels alone underperform the raw, uncompressed 32-comparison baseline ( 87.55% on CheXpert, 93.35% on ZhangLab), demonstrating that the polynomial projection coefficients and fine-scale comparison channels successfully restore local structural information lost during spatial pooling.",
+    "sec": "Experiments and Results"
+   },
+   {
+    "s": "In this unidentifiable regime, off-axis polynomial predictions are determined by the minimum-norm regularizing convention rather than empirical ordinal data because any scalar multiple of uv(u2-v2) can be added without altering the sampled fit.",
+    "sec": "Experiments and Results"
+   },
+   {
+    "s": "Whereas slightly higher sign agreement is achievable at degree d_poly=6 ( 0.864, representing a modest +0.013 gain requiring 27 coefficients instead of 5), degree d_poly=2 minimizes root-mean-square error (RMSE) while maintaining full column rank and a well-conditioned projection matrix ( kappa=5.0).",
+    "sec": "Experiments and Results"
+   }
+  ]
+ },
+ "aid": "2612.41550",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of the MOSS framework and semantic reconstruction. (a) MOSS compresses 32 ordinal comparisons into a 25-channel structural anchor, driving canonicalized reconstruction via a decoder frozen at evaluation. (b) In the semantic variant (oracle setting), text-conditioned support masks serve as pathology-aware anchors that modulate the decoder via channel-wise FiLM and an auxiliary pathology classifier on the bottleneck. Target prompts are constructed from ground-truth pathology labels.",
+  "imgs": [
+   "https://arxiv.org/html/2612.41550v1/MOSS_main_architecture.png"
+  ],
+  "cap_zh": "MOSS框架概述及语义重建。(a) MOSS将32个序数比较压缩为一个25通道的结构锚点，通过在推理阶段冻结的解码器实现标准化重建。(b) 在语义变体（oracle设定）中，基于文本的支撑掩码作为具有病理意识的锚点，通过通道-wise FiLM以及瓶颈处的辅助病理分类器调节解码器。目标提示由真值病理标签构建。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Overview of representation compression and cross-domain separability for MOSS relative to Raw inputs and NCBT on MIMIC and CheXpert radiographs (with zoomed regions of interest). MOSS compresses the structural input from 224 to 25 channels ( $8.96\\times$ narrower), lowers MIMIC–CheXpert separability from 1.543 (Raw) and 1.406 (NCBT) to 1.360, and retains 97.9% of the raw-image target pathology-probe AUC (versus 99.0% for NCBT).",
+  "imgs": [
+   "https://arxiv.org/html/2612.41550v1/teaser_figure.png"
+  ],
+  "cap_zh": "MOSS 相对于原始输入和 NCBT 在 MIMIC 和 CheXpert 胸部X光图像上的表示压缩与跨域可分离性概述（包含感兴趣区域的放大图）。MOSS 将结构输入从 224 通道压缩至 25 通道（缩小了 8.96×），将 MIMIC–CheXpert 的可分离性从原始输入的 1.543 和 NCBT 的 1.406 降低至 1.360，且保留了 97.9% 的原始图像目标病理-探针 AUC（相对于 NCBT 的 99.0%）。"
+ },
  "insight": {
   "text": "输入图像的强度分布变化若破坏单调性，会破坏跨域迁移的结构一致性，因此必须保留单调变换下的数学不变性",
   "type": "找准瓶颈",
   "basis": "作者观察到跨机构影像在强度校准上的差异会破坏模型性能，而单调变换下结构不变性可维持跨域一致性",
   "reuse": "可应用于医学影像中的多中心数据对齐、病理图像跨机构迁移、低资源场景下的强度归一化预处理"
- },
- "iv": 2,
- "tv": 1
+ }
 }
