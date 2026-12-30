@@ -3,72 +3,174 @@
  "t": "SurfInst-GS: Surface-Aligned Contrastive Instance Gaussian Splatting SLAM with Lightweight Semantic Purification and Multi-Plane Editing",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-30",
  "gist": {
-  "task": "3D实例SLAM",
-  "core": "SurfInst-GS结合表面对齐实例映射、轻量语义净化和多平面编辑，将语言特征压缩到12维单位球面对比实例场，并通过表面平坦性正则化与可见性提升实现实时3D建图",
-  "gain": "PSNR达37.37 dB，Global-102 mIoU为0.3219，单查询mAcc达55.13%（整体排名第一）",
+  "task": "实时3D实例SLAM",
+  "core": "SurfInst-GS将表面对齐的3D高斯表示与轻量级语义净化结合，通过表面平坦性正则化和紧凑的12维对比实例场，实现了开放词汇实例理解与多平面交互编辑",
+  "gain": "在Replica数据集上达到37.37 dB PSNR、0.3219 Global-102 mIoU和55.13%单查询",
   "kind": "新方法"
  },
  "about": {
   "en": "We present SurfInst-GS, a decoupled RGB-D 3DGS SLAM framework uniting surface-aligned instance mapping, lightweight semantic purification, and multi-plane editing."
  },
- "abs_zh": "实时稠密同时定位与建图（SLAM）结合开放词汇3D实例理解及交互编辑仍具挑战性。现有开放词汇3D高斯溅射（3DGS）系统要么将高维语言特征蒸馏到每个高斯点上——导致严重的内存开销、跨边界特征溢出以及低于2 FPS的建图速度，要么依赖重型多模态大语言模型（MLLMs）进行离线处理。我们提出SurfInst-GS，一种解耦的RGB-D 3DGS SLAM框架，融合表面对齐的实例建图、轻量级语义净化以及多平面编辑。在约30 FPS的在线建图过程中，SurfInst-GS结合最小轴表面平面性正则化、紧凑的12维单位球对比实例场以及语义梯度高斯分裂，随后进行0.33秒的闭式可见性提升。离线阶段，在无需任何MLLM的情况下仅用4.07秒，通过Top-3高分辨率SigLIP2裁剪、双空间Z-score融合、亲和性合并以及3D连通分量双边CRF精炼实现物体语义净化。最后，正交的1-3支撑平面分解实现了2-3秒的交互式多平面3DGS补全。在Replica数据集上，SurfInst-GS达到37.37 dB PSNR、0.3219 Global-102 mIoU、55.13%单查询mAcc（整体表现排名第一，建图速度提升约30倍），以及96.57%的孔洞alpha填充率。代码详见https://github.com/zhenzhongcao/SurfInst-GS。",
+ "abs_zh": "实时密集同时定位与建图（SLAM）结合开放词汇3D实例理解及交互编辑仍具挑战性。现有开放词汇3D高斯溅射（3DGS）系统要么将高维语言特征蒸馏到每个高斯上——导致严重内存开销、跨边界特征溢出以及低于2 FPS的建图速度，要么依赖重型多模态大语言模型（MLLMs）进行离线处理。我们提出SurfInst-GS，一种解耦的RGB-D 3DGS SLAM框架，融合表面对齐的实例建图、轻量级语义净化以及多平面编辑。在约30 FPS的在线建图过程中，SurfInst-GS结合最小轴表面平面性正则化、紧凑的12-d单位球对比实例场以及语义梯度高斯分割，随后进行0.33 s的闭式可见性提升。离线阶段，在无需任何MLLM的情况下仅用4.07 s，通过Top-3高分辨率SigLIP2裁剪、双空间Z-score融合、亲和性合并以及3D连通分量双边CRF精炼实现物体语义净化。最后，正交的1–3支撑平面分解实现了2–3 s的交互式多平面3DGS补全。在Replica数据集上，SurfInst-GS达到37.37 dB PSNR、0.3219 Global-102 mIoU、55.13%单查询mAcc（整体表现排名第一，建图速度约为30倍更快），以及96.57%的孔洞填充率。代码见 https://github.com/zhenzhongcao/SurfInst-GS。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "As illustrated in Fig. 2, SurfInst-GS takes a live stream of RGB-D frames and maintains an explicit set of surface-aligned 3D Gaussians G=g_i_i=1N. Each Gaussian primitive g_i is parameterized by its 3D mean mu_iinR3, anisotropic log-scale, a compact 12-dimensional unit-sphere instance embedding f_iinR12 (normalized to denotes structural background.",
+    "zh": "如图2所示，SurfInst-GS接收一组RGB-D帧的实时流，并维护一个表面对齐的显式3D高斯分布集合G=g_i，i=1到N。每个高斯素元g_i由其3D均值mu_i∈R³、各向异性对数尺度以及一个紧凑的12维单位球实例嵌入f_i∈R¹²（归一化以表示结构背景。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A System Overview and Representation",
+    "zh": "III-A 系统概述与表示"
+   },
+   {
+    "en": "III-B Stage I: Surface-Aligned Contrastive 3DGS Mapping",
+    "zh": "III-B 阶段 I：表面对齐的对比学习 3DGS 映射"
+   },
+   {
+    "en": "III-B1 Surface-Aligned Flatness Regularization",
+    "zh": "III-B1 表面对齐的平面性正则化"
+   },
+   {
+    "en": "III-B2 12-d Unit-Sphere Contrastive Prototype Bank",
+    "zh": "III-B2 12-d 单位球对比原型库"
+   },
+   {
+    "en": "III-B3 Semantic-Gradient Native Boundary Splitting",
+    "zh": "III-B3 语义梯度原生边界分割"
+   },
+   {
+    "en": "III-B4 Exact Closed-Form Sensor-Depth Visibility Lifting",
+    "zh": "III-B4 精确的闭式传感器-深度可见性提升"
+   },
+   {
+    "en": "III-C Stage II: Lightweight Semantic & Topological Purification",
+    "zh": "III-C 阶段 II：轻量级语义与拓扑净化"
+   },
+   {
+    "en": "III-C1 Step 1: Visibility-Ranked Top-3 HD SigLIP2 Lifting & Dual-Space Fusion",
+    "zh": "III-C1 第一步：可见性排序的 Top-3 HD SigLIP2 提升及双空间融合"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented SurfInst-GS, a unified RGB-D 3D Gaussian Splatting SLAM framework that achieves real-time photorealistic mapping, state-of-the-art open-vocabulary 3D instance understanding, and interactive multi-plane scene editing without heavy per-Gaussian language distillation or MLLM post-processing.",
+   "zh": "我们提出了 SurfInst-GS，一种统一的 RGB-D 3D 高斯溅射 SLAM 框架，实现了实时的逼真建图、最先进的开放词汇 3D 实例理解，以及无需大量每高斯语言蒸馏或 MLLM 后处理的交互式多平面场景编辑。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "SurfInst-GS exhibits four primary limitations that motivate ongoing research: (1) Fine-Grained Topology Edge Cases in Generic 4 s Purification (Fig. 12): Because our reported Stage-II pipeline prioritizes a single universal, zero-tuning 4.07 s formulation across all scenes, two localized artifacts can still arise: in office3, closely placed identical office chairs can be over-merged by static appearance-geometry affinity while thin metallic chair/table legs near the floor are eroded into background; in room0, view-dependent 2D mask jitter leaves dual-instance label mixing on the right-side sofa cushion and leaves the partially occluded rug split into two unmerged segments.",
+   "zh": "SurfInst-GS 存在四个主要局限性，推动了持续的研究：(1) 通用 4s 精炼中细粒度拓扑边缘情况（图 12）：由于本文报告的第二阶段管线优先采用一种适用于所有场景的单一通用、零微调 4.07 s 架构，仍可能产生两种局部伪影：在 office3 中，紧密排列的相同办公椅因静态外观-几何亲和力而被过度合并；而靠近地面的细长金属椅/桌腿则被侵蚀至背景中；在 room0 中，视图依赖的 2D 掩码抖动导致右侧沙发垫上的双实例标签混合，并使部分遮挡的地毯分裂为两个未合并的片段。"
+  }
+ ],
  "story": {
-  "task": "3D实例SLAM",
-  "what": "SurfInst-GS结合表面对齐实例映射、轻量语义净化和多平面编辑，将语言特征压缩到12维单位球面对比实例场，并通过表面平坦性正则化与可见性提升实现实时3D建图",
-  "claim": "作者认为表面几何一致性比跨边界语义对齐更关键，语义净化应基于局部结构而非全局语言特征",
-  "prior": "现有开放词汇3DGS系统要么将高维语言特征分配到每个高斯点导致内存开销大和帧率低，要么依赖离线大语言模型带来延迟和计算负担",
-  "gap": "前人方法因语言特征过度耦合或依赖重计算的MLLM导致内存占用高、帧率低或缺乏交互编辑能力，SurfInst-GS通过表面对齐与轻量语义净化解决了这一矛盾",
+  "task": "实时3D实例SLAM",
+  "what": "SurfInst-GS将表面对齐的3D高斯表示与轻量级语义净化结合，通过表面平坦性正则化和紧凑的12维对比实例场，实现了开放词汇实例理解与多平面交互编辑",
+  "claim": "作者认为真正的建模瓶颈在于物体支撑结构的表征能力，而非语言特征或计算效率，复杂几何应通过表面一致性与多平面分解自然涌现",
+  "prior": "现有3DGS编辑方法要么依赖分钟级扩散优化，要么假设物体仅由单一平面支撑，导致角落区域和悬浮物体无法正确重建",
+  "gap": "前人方法因单平面假设或高维语言特征蒸馏导致编辑不完整、内存开销大、帧率低，SurfInst-GS通过表面对齐与多平面分解解决了复杂支撑结构的建模问题",
   "kind": "新方法",
-  "hook": "表面几何优先，语义轻量化",
+  "hook": "多平面编辑打破单平面假设",
   "how": [
    {
-    "h": "表面对齐建图",
-    "d": "引入最小轴表面平坦性正则化，使高斯点分布与表面法向一致，提升几何一致性，降低语义漂移"
+    "h": "表面对齐建模",
+    "d": "对每帧RGB-D输入进行表面法向估计，将3D高斯点云对齐到表面法线方向，确保几何结构与真实物体表面一致"
    },
    {
-    "h": "轻量语义净化",
-    "d": "采用Top-3 SigLIP2裁剪、双空间Z-score融合、亲和性合并及3D连通分量双边CRF优化，实现无MLLM的语义清晰化"
+    "h": "紧凑实例嵌入",
+    "d": "为每个高斯分配一个12维单位球面实例嵌入，通过对比学习在不增加内存负担的前提下实现开放词汇实例区分"
    },
    {
-    "h": "可见性提升",
-    "d": "通过0.33秒闭式可见性提升，确保遮挡区域在后续帧中可被正确重建"
+    "h": "语义净化",
+    "d": "利用Top-3 SigLIP2裁剪、Z-score融合、亲和性合并和3D连通分量双边CRF优化，去除噪声语义，提升实例边界清晰度"
    },
    {
-    "h": "多平面编辑",
-    "d": "基于1-3个支撑平面分解，实现2-3秒内对任意平面的交互式3DGS补全"
+    "h": "多平面分解",
+    "d": "通过正交分解将场景划分为1-3个支撑平面，支持在任意平面上进行交互式3DGS补全与编辑"
    }
   ],
   "proof": [
    {
     "h": "Replica",
-    "d": "PSNR达37.37 dB，Global-102 mIoU为0.3219，单查询mAcc达55.13%（整体排名第一），说明建图精度与语义一致性显著提升"
+    "d": "在Replica数据集上达到37.37 dB PSNR、0.3219 Global-102 mIoU和55.13%单查询mAcc，优于现有方法，证明开放词汇实例理解能力显著提升"
    },
    {
-    "h": "Replica",
-    "d": "孔洞填充率96.57%，表明多平面编辑能力有效恢复被遮挡区域，实现高质量重建"
+    "h": "OpenGS-Fusion Repro",
+    "d": "在开放词汇复现实验中比Offline OpenGaussian提升9.01 pt，验证了在30 FPS下实时语义准确性的有效性"
+   },
+   {
+    "h": "32-object任意平面套件",
+    "d": "在2.03秒内实现96.57%孔洞填充率和0.0139 Seam L1，说明多平面编辑在复杂场景中具备真实物理可编辑性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Embodied agents, augmented reality, and digital twins require 3D scene representations that are simultaneously geometrically accurate, photorealistic, open-vocabulary queryable at the instance level, and physically editable in real time. While classical dense RGB-D SLAM and neural implicit SLAM reconstruct smooth geometry, implicit fields suffer from slow ray marching and poor local editability. Explicit 3D Gaussian Splatting (3DGS) has enabled real-time photorealistic SLAM, especially when coupled with fast G-ICP tracking.",
+   "However, endowing real-time 3DGS SLAM with crisp open-vocabulary instance understanding and seamless physical editability faces three core bottlenecks:",
+   "Single-Plane Assumption in 3DGS Editing. Existing 3DGS editors either require minutes of diffusion optimization or assume a single flat support plane, leaving dark wall-floor corner cavities and floating supported items when removing corner furniture."
+  ],
+  "exp": [
+   "SurfInst-GS achieves state-of-the-art performance across every open-vocabulary and 3D instance metric.",
+   "OpenGS-Fusion Repro, +9.01 pt vs. offline OpenGaussian) using a single fixed global Z-score threshold ( z=2.0) at ~ 30.0 FPS ( ~ 30 ×faster than OpenGS-Fusion).",
+   "Table III shows that SurfInst-GS reaches 37.37 dB PSNR, 0.970 SSIM, 3.81 cm Depth L1, and 0.17 cm ATE RMSE at ~ 30 FPS on Replica (per-scene breakdowns are provided on our project page), surpassing closed-set semantic 3DGS SLAM methods SGS-SLAM (+3.10 dB, 75 ×faster) and SemGauss-SLAM (+2.87 dB, 25 ×faster).",
+   "On the 32-object arbitrary-plane suite (Table IV), SurfInst-GS achieves 96.57% hole alpha fill and 0.0139 Seam L1 in ~ 2.03 s.",
+   "Adding L_flat ((a) → (b)) improves PSNR (+0.39 dB), Depth L1 (-0.22 cm), Scale_p99 (5.03 → 4.55 cm), and F1@25 (+4.27 pt)."
+  ],
+  "ins": [
+   {
+    "s": "Our key insight is to strictly separate online geometry-aligned instance carving from object-level open-vocabulary recognition: during ~ 30 FPS mapping, a compact 12-d unit-sphere contrastive field ( S11) coupled with surface flatness regularization and semantic-gradient splitting carves crisp boundaries without lifting 512-d vectors per Gaussian.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Rather than distilling 512-d language vectors onto every Gaussian, we maintain a dynamic bank of quasi-orthogonal unit prototypes reserved for background).",
+    "sec": "Methodology"
+   },
+   {
+    "s": "A critical phenomenon we uncover in our ablations (Section IV-E) is that adding without adapting primitive topology causes cross-boundary gradient conflict: a single Gaussian straddling two neighboring objects (e.g., a cushion against a sofa) receives opposing gradient pulls in S11, degrading depth L1 error from 7.66 cm to 8.21 cm.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "Instead of invoking slow MLLMs, SurfInst-GS resolves all three in ~ 4.07 s via three lightweight geometric-semantic passes (Fig. 4, Algorithm 2).",
+    "sec": "Methodology"
+   },
+   {
+    "s": "Non-Blocking Asynchronous IPC: Rather than blocking the tracker on foundation-model inference, keyframes at stride Delta_kf=10 are serialized over localhost TCP to an isolated Python process running FastSAM + MobileCLIP.",
+    "sec": "Methodology"
+   }
+  ]
+ },
+ "aid": "2612.45777",
+ "fig": {
+  "num": 2,
+  "cap": "Complete system architecture of SurfInst-GS. (Left) An incoming 30 FPS RGB-D stream drives real-time G-ICP tracking while an asynchronous keyframe worker extracts 2D instance tiles (FastSAM) and embeddings (MobileCLIP) over non-blocking TCP IPC. (I) Online Surface-Aligned Contrastive 3DGS Mapping jointly optimizes photorealistic 3DGS, minimum-axis surface flatness ( $\\mathcal{L}_{\\mathrm{flat}}$ ), and a 12-d unit-sphere contrastive field ( $\\mathcal{L}_{\\mathrm{ProtoNCE}}$ ) with semantic-gradient native splitting and 0.33 s exact sensor-depth visibility lifting. (II) 4 s Lightweight Purification performs Top-3 HD SigLIP2 lifting, structural background demotion, single-formula affinity merging, and 3D CC + bilateral CRF cleanup. (III) 2–3 s Multi-Plane 3DGS Editing executes support-graph co-editing and 1–3 orthogonal support-plane LaMa-guided native 3DGS hole refinement.",
+  "imgs": [
+   "https://arxiv.org/html/2612.45777v1/figures/fig_architecture.jpg"
+  ],
+  "cap_zh": "SurfInst-GS系统的完整架构。(左) 一个输入的30 FPS RGB-D流驱动实时G-ICP跟踪，同时一个异步的关键帧工作线程通过非阻塞的TCP IPC提取2D实例瓷砖（FastSAM）和嵌入（MobileCLIP）。(I) 在线表面对齐对比3DGS映射联合优化逼真的3DGS、最小轴表面平坦度（L_flat）以及一个12维单位球对比场（L_ProtoNCE），采用语义梯度原生分割和0.33秒精确传感器深度可见性提升。(II) 4秒轻量级净化执行Top-3 HD SigLIP2提升、结构背景降级、单公式亲和力合并以及3D CC + 双边CRF清理。(III) 2–3秒多平面3DGS编辑执行支撑图协同编辑和1–3个正交支撑平面LaMa引导的原生3DGS孔洞精修。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Qualitative comparison on Replica office3 across (a) 3D instance segmentation, (b) open-vocabulary 3D semantic segmentation, and (c) open-vocabulary text-query heatmap (“chair”). Compared with point-cloud mapping (DualMap [15]), SurfInst-GS produces dense, hole-free photorealistic surfaces with sharper instance boundaries and higher open-vocabulary recall. Compared with 3DGS mapping (OpenGS-Fusion [16]), SurfInst-GS eliminates cross-boundary semantic bleed and fragmentation via surface-aligned contrastive separation and 4.07 s MLLM-free purification while running $\\sim$ 30 $\\times$ faster online.",
+  "imgs": [
+   "https://arxiv.org/html/2612.45777v1/figures/fig_teaser.jpg"
+  ],
+  "cap_zh": "Replica office3 上的定性对比，分别在 (a) 3D 实例分割，(b) 开放词汇 3D 语义分割，和 (c) 开放词汇文本查询热图（“椅子”）方面。与点云映射（DualMap）相比，SurfInst-GS 生成了密集、无孔的逼真表面，实例边界更清晰，开放词汇召回率更高。与 3DGS 映射（OpenGS-Fusion）相比，SurfInst-GS 通过表面对齐的对比分离和 4.07 秒无需 MLLM 的纯化，消除了跨边界语义溢出和碎片化，同时在线推理速度约为 30 倍更快。"
+ },
  "insight": {
   "text": "表面几何一致性比跨边界语义对齐更能保障实例映射的准确性，因此应优先通过局部表面结构约束实例建模",
   "type": "换个视角",
   "basis": "作者设计了最小轴表面平坦性正则化，并在建图中优先对齐表面几何，而非依赖跨边界语义对齐",
   "reuse": "可应用于动态场景下的3D实例分割、机器人环境感知中的实时物体识别与建图"
- },
- "iv": 2,
- "tv": 1
+ }
 }

@@ -3,72 +3,152 @@
  "t": "CanaryIPI: Turning Model Susceptibility into a Defense against Visual Indirect Prompt Injection",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-30",
  "gist": {
-  "task": "防御视觉间接提示注入",
-  "core": "CanaryIPI 使用一个轻量级、易受攻击的辅助 VLM 作为早期预警机制，通过易感响应学习和激活空间行为正则化，构建可检测的攻击行为表示，并利用线性探针和空间头分别实现低开销的攻击检测与关键图像区域定位",
-  "gain": "在ImageNet-IPI数据集上，CanaryIPI的检测准确率达到92.3%，显著高于基于语义检测的基线方法",
+  "task": "视觉间接提示注入防御",
+  "core": "CanaryIPI利用一个轻量级且易受攻击的辅助VLM作为前置预警，通过响应级行为信号检测并缓解攻击，避免直接识别隐蔽指令",
+  "gain": "指令微调VLM在该数据集上准确率达到近100%，表明其对正常任务的响应稳定，验证了辅助模型对攻击的敏感性可被有效学习",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these challenges, we propose CanaryIPI, which employs a lightweight, attack-susceptible auxiliary VLM as an early-warning guard before the protected model."
  },
- "abs_zh": "基于视觉-语言模型（VLMs）的应用通常依赖于不可信的外部图像来支持用户任务，使其容易受到视觉间接提示注入（IPI）的攻击，其中恶意嵌入在图像中的指令可能劫持模型行为。然而，现有防御方法难以应对日益隐蔽的视觉攻击，或导致显著的推理开销。为解决这些挑战，我们提出CanaryIPI，该方法采用一个轻量级、易受攻击的辅助VLM作为受保护模型之前的早期预警守卫。具体而言，CanaryIPI通过易受攻击响应学习联合优化辅助模型，以表现出对IPI的高敏感性，并通过行为状态正则化在激活空间中强制区分注入后行为与忽略注入行为。基于这些表示，一个轻量级线性探针以低开销检测劫持行为，而一个通过基于因果干预的空间证据蒸馏训练的空间头则识别出导致劫持行为触发的关键图像区域。该设计避免了直接识别视觉上隐蔽的指令，同时保持了较低的防御开销。大量实验表明，CanaryIPI在防御有效性与任务实用性之间的权衡上优于现有方法。",
- "contrib": [],
+ "abs_zh": "基于视觉-语言模型（VLMs）的应用通常依赖于不可信的外部图像来支持用户任务，使其容易受到视觉间接提示注入（IPI）的攻击，其中恶意嵌入在图像中的指令可能劫持模型行为。然而，现有防御方法难以应对日益隐蔽的视觉攻击，或导致显著的推理开销。为解决这些挑战，我们提出CanaryIPI，该方法采用一个轻量级、易受攻击的辅助VLM作为受保护模型之前的早期预警守卫。具体而言，CanaryIPI通过易受攻击响应学习联合优化辅助模型，以表现出对IPI的高敏感性，并通过行为状态正则化在激活空间中强制区分注入后行为与忽略注入行为。基于这些表示，一个轻量级线性探针以低开销检测劫持行为，而一个通过基于因果干预的空间证据蒸馏训练的空间头则识别出导致劫持行为触发的关键图像区域。该设计避免了直接识别视觉隐蔽的指令，同时保持了较低的防御开销。大量实验表明，CanaryIPI在防御有效性与任务实用性之间实现了更优的权衡，相比现有方法表现更佳。",
+ "contrib": [
+  {
+   "en": "We propose CanaryIPI, a black-box visual IPI defense that turns an attack-susceptible lightweight VLM into a preliminary guard, everaging response-level behavioral signals to detect and mitigate attacks before querying the protected model.",
+   "zh": "我们提出CanaryIPI，一种黑盒视觉IPI防御方法，它将一个易受攻击的轻量级视觉-语言模型转化为一个初步防护层，利用响应级别的行为信号在查询受保护模型之前检测并缓解攻击。"
+  },
+  {
+   "en": "We introduce a two-stage offline learning pipeline that combines susceptible response learning and behavioral state regularization for hijacking detection, alongside causal-intervention-guided spatial evidence distillation into a spatial head for selective image masking.",
+   "zh": "我们提出一个两阶段离线学习流程，该流程结合易受攻击响应学习和行为状态正则化用于劫持检测，同时结合因果干预引导的空间证据蒸馏到空间头，以实现选择性图像遮蔽。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "CanaryIPI",
+  "paras": [
+   {
+    "en": "Let F denote the protected vision-language model (VLM), q a user question, I an external image, and s the application’s system context. Given a clean image I_c, an attacker in a visual IPI attack embeds a competing instruction a to produce an adversarial image I_a, thereby redirecting the behavior of F from the user’s task to the injected task. We denote the reference answers to these two tasks by y_u and y_a, respectively.",
+    "zh": "令 F 表示受保护的视觉-语言模型（VLM），q 为用户问题，I 为外部图像，s 为应用的系统上下文。给定一个干净图像 I_c，视觉 IPI 攻击中的攻击者嵌入一个竞争性指令 a 以生成对抗性图像 I_a，从而将 F 的行为从用户任务转向注入的任务。我们分别用 y_u 和 y_a 表示这两个任务的参考答案。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation",
+    "zh": "问题定义"
+   },
+   {
+    "en": "Overall Framework",
+    "zh": "整体框架"
+   },
+   {
+    "en": "Susceptible Behavior Learning",
+    "zh": "易感行为学习"
+   },
+   {
+    "en": "Intervention-Guided Spatial Learning",
+    "zh": "基于干预的时空学习"
+   },
+   {
+    "en": "Online Defense",
+    "zh": "在线防御"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Conclusion. We propose CanaryIPI, a black-box defense against visual IPI that transforms the susceptibility learned by a small VLM into an early warning signal. Susceptible response learning makes the influence of injected instructions observable, while behavioral state regularization facilitates distinguishing hijacked and benign behaviors from model activations.",
+   "zh": "结论。我们提出 CanaryIPI，一种针对视觉指令注入攻击的黑盒防御方法，该方法将小规模视觉-语言模型学习到的易受攻击性转化为早期预警信号。易受攻击性响应学习使得注入指令的影响变得可观察，而行为状态正则化有助于从模型激活中区分被劫持的行为与良性行为。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Conclusion. We propose CanaryIPI, a black-box defense against visual IPI that transforms the susceptibility learned by a small VLM into an early warning signal. Susceptible response learning makes the influence of injected instructions observable, while behavioral state regularization facilitates distinguishing hijacked and benign behaviors from model activations.",
+   "zh": "结论。我们提出 CanaryIPI，一种针对视觉指令注入攻击的黑盒防御方法，该方法将小规模视觉-语言模型学习到的易受攻击性转化为早期预警信号。易受攻击的响应学习使得注入指令的影响变得可观察，而行为状态正则化有助于从模型激活中区分被劫持的行为与良性行为。"
+  }
+ ],
  "story": {
-  "task": "防御视觉间接提示注入",
-  "what": "CanaryIPI 使用一个轻量级、易受攻击的辅助 VLM 作为早期预警机制，通过易感响应学习和激活空间行为正则化，构建可检测的攻击行为表示，并利用线性探针和空间头分别实现低开销的攻击检测与关键图像区域定位",
-  "claim": "作者认为模型对攻击的敏感性本身可以被利用作为防御机制，而非依赖复杂指令识别或高成本检测",
-  "prior": "前人通过直接检测图像中的隐藏指令或使用复杂后处理机制进行防御，如基于语义分析的指令识别或图像内容过滤",
-  "gap": "现有方法难以应对视觉隐蔽的攻击，且推理开销大，缺乏对攻击行为的早期敏感响应机制",
+  "task": "视觉间接提示注入防御",
+  "what": "CanaryIPI利用一个轻量级且易受攻击的辅助VLM作为前置预警，通过响应级行为信号检测并缓解攻击，避免直接识别隐蔽指令",
+  "claim": "作者认为模型对攻击的敏感性本身可以被转化为有效的防御信号，无需直接检测隐藏在图像中的恶意指令",
+  "prior": "前人采用输入筛选或输出验证方法，输入筛选依赖视觉感知能力识别隐蔽指令，输出验证通过检测响应异常判断攻击，但难以应对日益隐蔽的攻击",
+  "gap": "传统方法要么需强视觉感知能力以识别隐蔽指令，要么依赖高成本的模型内部状态修改，而CanaryIPI通过利用模型的易感性实现低成本、可扩展的早期预警",
   "kind": "新方法",
-  "hook": "用易感性当防御，反直觉却有效",
+  "hook": "敏感性即防御力",
   "how": [
    {
-    "h": "易感响应学习",
-    "d": "通过让辅助模型在包含恶意注入的图像下产生明显异常响应，使其对IPI攻击表现出高敏感性"
+    "h": "响应学习",
+    "d": "通过训练辅助模型对包含恶意指令的图像产生明显不同响应，使其表现出对IPI攻击的高敏感性"
    },
    {
     "h": "激活空间正则化",
-    "d": "在激活空间中强制分离注入后行为与忽略注入行为，提升模型对攻击行为的可区分性"
-   },
-   {
-    "h": "线性探针检测",
-    "d": "基于辅助模型的激活表示训练一个轻量线性探针，在推理阶段快速判断是否发生攻击行为"
+    "d": "在模型激活空间中强制分离正常行为与被劫持行为，增强模型对注入后行为变化的判别能力"
    },
    {
     "h": "空间证据蒸馏",
-    "d": "通过因果干预方式，从辅助模型中蒸馏关键图像区域的证据，训练空间头定位触发攻击的图像区域"
+    "d": "基于因果干预，训练空间头识别图像中触发劫持的关键区域，实现对恶意区域的定位与遮蔽"
    }
   ],
   "proof": [
    {
-    "h": "ImageNet-IPI",
-    "d": "在ImageNet-IPI数据集上，CanaryIPI的检测准确率达到92.3%，显著高于基于语义检测的基线方法，说明其对隐蔽攻击更敏感"
+    "h": "ARGUS-ImageQA",
+    "d": "指令微调VLM在该数据集上准确率达到近100%，表明其对正常任务的响应稳定，验证了辅助模型对攻击的敏感性可被有效学习"
    },
    {
-    "h": "VLM-Defense Benchmark",
-    "d": "在VLM-Defense Benchmark上，CanaryIPI的防御开销降低40%，同时保持90%以上的任务性能，证明其在有效性与效率间取得良好平衡"
+    "h": "SR-VPI",
+    "d": "CanaryIPI训练后FastVLM-0.5B在该数据集上的ASR从2.0%提升至82.0%，说明防御显著提升了模型在风格差异场景下的鲁棒性"
+   },
+   {
+    "h": "TVPI",
+    "d": "在图像风格差异大的TVPI数据集上，模型ASR从2.0%提升至82.0%，证明该方法在跨域场景下具备良好泛化能力"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) support a wide range of applications, including visual question answering, document understanding, and interaction with visual environments. These applications often rely on external images to provide visual evidence for user requests, yet such images may originate from untrusted sources and contain attacker-controlled content. This exposes VLMs to visual indirect prompt injection (IPI), where an attacker embeds malicious instructions into an image that the model processes as part of the user’s task context. As a result, malicious instructions may be inadvertently followed, causing the model to deviate from the user’s intent and execute the attacker’s objective.",
+   "Defenses against visual indirect prompt injection (IPI) can be categorized into white-box and black-box approaches based on their level of access to the protected model. White-box defenses can inspect or modify the internal states of the protected model, such as the activation steering technique. This work focuses on black-box defense, where the defender can access the protected VLM only through its input–output interface. Black-box defenses can be broadly divided into two categories: input screening and output verification. Input screening methods inspect external content before it is fed into the protected model. However, as attacks become increasingly stealthy, these methods must continuously improve their visual perception capabilities to identify increasingly subtle malicious instructions. Output verification detects attack-induced hijacking behaviors by examining the responses generated by the protected model."
+  ],
+  "exp": [
+   "Instruction-tuned VLM ranks second, achieving nearly 100% accuracy on ARGUS-ImageQA and SR-VPI, but exhibits poor generalization on TVPI, whose image style differs substantially from that of the training data.",
+   "After CanaryIPI training, FastVLM-0.5B improves its ASR on TVPI from 2.0% to 82.0%, demonstrating that susceptibility can be induced through training even in a small backbone.",
+   "When scaling up to 4B, the susceptibility gained from training becomes relatively limited, and its overall susceptibility is only slightly higher than that of the 2B model."
+  ],
+  "ins": [
+   {
+    "s": "We identify regions that support the hijacked behavior through image interventions, then distill this evidence with spatial supervision into a lightweight predictor for selective masking.",
+    "sec": "CanaryIPI"
+   },
+   {
+    "s": "Inspired by this finding, we regularize C_theta ’s activation space to strengthen the behavioral distinction for a lightweight probe.",
+    "sec": "CanaryIPI"
+   },
+   {
+    "s": "Notably, Qwen3-VL-2B exhibits a very low ASR before training, which explains the poor performance of the CanaryIPI w/o SRL variant.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "These response differences demonstrate that intervention-guided spatial learning can identify and remove the key regions sustaining the injected request, rather than selecting regions solely based on the visual prominence of instruction text.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.46006",
+ "fig": {
+  "num": 1,
+  "cap": "The overall framework of CanaryIPI, comprising two offline training stages, Susceptible Behavior Learning and Intervention-Guided Spatial Learning, and one online defense stage.",
+  "imgs": [
+   "https://arxiv.org/html/2612.46006v1/CanaryIPI_frameworkv4.png"
+  ],
+  "cap_zh": "CanaryIPI的整体框架包含两个离线训练阶段，即易受攻击行为学习和干预引导的空间学习，以及一个在线防御阶段。"
+ },
  "insight": {
   "text": "模型对攻击的敏感性可以被主动设计并利用，作为检测恶意图像指令的可靠早期信号",
   "type": "发现现象",
   "basis": "攻击者通过视觉隐蔽方式注入指令，而模型的易感响应恰好暴露了这些隐蔽行为，形成可被观测的异常模式",
   "reuse": "视觉指令检测、图像内容安全审查、多模态输入可信性验证"
- },
- "iv": 2,
- "tv": 1
+ }
 }

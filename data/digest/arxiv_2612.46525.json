@@ -3,76 +3,152 @@
  "t": "OmniNWM-fast: Real-Time Interactive 4D World Modeling for Autonomous Driving",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-30",
  "gist": {
   "task": "实时交互4D世界建模",
-  "core": "OmniNWM-fast将长时序因果生成压缩为几步，通过滚动键值缓存实现轻量级实时推理，同时在4D场景中实现动态重建与传感器预测",
-  "gain": "在nuScenes上以四步推理达19.2 FPS，两步达31.5 FPS，相比HD地图条件下的OmniDreams",
+  "core": "OmniNWM-fast将50步双向生成器压缩为几步因果模型，通过滚动键值缓存实现实时交互，每帧解码更新四层4D高斯场景并支持离轨迹导航与冻结时间查看",
+  "gain": "四步版本FID为4.61，FVD为42.20，优于HD-map-conditioned OmniDreams（FID 6",
   "kind": "新方法"
  },
  "about": {
-  "en": "We present OmniNWM-fast, a real-time interactive 4D driving world model that unifies action-controlled causal generation, online 4D scene reconstruction, and lightweight 3D sensor prediction."
+  "en": "We present OmniNWM-fast, a real-time interactive 4D driving world model that unifies action-controllable causal generation with online 4D scene reconstruction and lightweight 3D sensor prediction."
  },
- "abs_zh": "驾驶世界模型通常沿单一视角轨迹生成视频，将场景演化与观察者视角耦合。我们提出 OmniNWM-fast，一种实时交互的4D驾驶世界模型，统一了动作控制的因果生成、在线4D场景重建以及轻量级3D传感器预测。基于 OmniNWM 的联合多模态潜在空间和标准 Plucker 射线图，我们将一个50步的双向生成器蒸馏为一个几步的因果模型，并采用滚动的键值缓存。分阶段蒸馏限制了多模态间的长时域漂移。为在增强RGB图像的同时保持度量深度和语义对齐，我们引入基于几何保护的 Fréchet 距离校准，利用冻结的 ConvNeXt 特征和非对称梯度投影。每个解码帧更新一个四层的4D高斯场景，无需对每个场景进行单独优化。将场景时间与视角姿态解耦，实现了连续的非轨迹导航和冻结时间检查。单次遍历的细化器利用过往观测实时填充缺失区域。联合传感器头采用共享编码器和与主体运动对齐的历史信息，预测3D语义占用和LiDAR返回值。在 nuScenes 上，无需地图的 OmniNWM-fast 在四步下以19.2 FPS 输出RGB，在八块 H100 GPU 上以两步下达到31.5 FPS。相比基于HD地图条件的 OmniDreams，其长时域rollout FVD降低了70.3%。与配备单目深度和语义预测器的 OmniDreams 相比，其前视视锥占用IoU提升1.78倍，前视LiDAR范围召回率提升一倍。在单块GPU上，OmniNWM-fast 以29 Hz渲染优化后的视图，并以90.6 Hz预测联合传感器输出。它还实现了对未见过的 nuPlan 相机装置的零样本迁移。",
+ "abs_zh": "传统驾驶世界模型沿单一自我轨迹合成视频，将物理场景的演化过程与观察者或传感器的观测方式纠缠在一起。我们提出 OmniNWM-fast，一种实时交互的4D驾驶世界模型，它统一了动作可控的因果生成、在线4D场景重建以及轻量级3D传感器预测。基于 OmniNWM 的联合多模态潜在空间和标准 Plücker 射线图控制，我们通过分阶段因果蒸馏，将50步双向生成器压缩为几步流式因果模型，并采用滚动键值缓存，以抑制多模态耦合过程中的长时域漂移。为解决少步多模态蒸馏中的分布-几何张力，我们引入几何保护的 Fréchet 距离校准，作用于冻结的图像结构特征空间，并通过非对称梯度投影来增强 RGB 外观，同时保持度量深度和语义对齐。将场景演化与视觉和物理查询解耦，每个解码帧增量更新一个四层4D高斯场景，无需对每个场景进行优化，从而支持连续非轨迹导航和冻结时间（子弹时间）检查；单次遍历的历史引导修复器实时完成遮挡消除，而共享编码器的联合传感器头利用与自我运动对齐的时间上下文，预测3D语义占用和LiDAR回波。在 nuScenes 上，无需地图的 OmniNWM-fast 在八块 H100 的 RGB 流式输入下，四步时达到 19.2 FPS（两步时达到 31.5 FPS），相比 HD 地图条件下的 OmniDreams，长时域 rollout 的 FVD 减少 70.3%。它进一步在单目深度和语义预测器基础上，相比 OmniDreams 实现 1.78× 前视视锥占用 IoU 和 2.00× 前视 LiDAR 范围召回，支持在单张 GPU 上以 29 Hz 处理精炼的4D视角查询，并以 90.6 Hz 实现联合传感器预测，且能在未见过的 nuPlan 相机机构上实现零样本迁移。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "Figure 2 traces one decoded frame through the system. The trajectory-conditioned generator produces a synchronized front-camera stream (Sections III-A and III-B). A camera query selects a time and pose in the accumulated field (Section III-C); the sensor branches use the calibrated frames to predict occupancy and LiDAR returns (Section III-D).",
+    "zh": "图2展示了系统中一个解码帧的传递过程。轨迹条件生成器产生与之同步的前视相机流（第III-A节和第III-B节）。一个相机查询在累积的场中选择一个时间点和姿态（第III-C节）；传感器分支利用校准帧来预测占用情况和激光雷达返回值（第III-D节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A Unified 4D World Formulation",
+    "zh": "III-A 统一的 4D 世界建模"
+   },
+   {
+    "en": "III-B Few-Step Causal Generation and Calibration",
+    "zh": "III-B 少步因果生成与校准"
+   },
+   {
+    "en": "III-C Decoupled 4DGS and Causal Refinement",
+    "zh": "III-C 解耦的 4DGS 与因果优化"
+   },
+   {
+    "en": "III-D Joint Front-View Occupancy and LiDAR Prediction",
+    "zh": "III-D 联合前视占用与 LiDAR 预测"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented OmniNWM-fast, a real-time interactive 4D driving world model that unifies action-controllable causal generation with online 4D scene reconstruction and front-view 3D sensor prediction. Building on OmniNWM’s joint multimodal latent manifold and canonical Plücker ray-map control, OmniNWM-fast compresses causal RGB–depth–semantic synthesis to a few denoising steps through consistency initialization, self-forcing asymmetric DMD, and geometry-protected feature-space calibration.",
+   "zh": "我们提出 OmniNWM-fast，一种实时交互式的 4D 驾驶世界模型，将可控制的动作生成与在线 4D 场景重建以及前视 3D 传感器预测统一起来。基于 OmniNWM 的联合多模态潜在流形和标准 Plücker 射线图控制，OmniNWM-fast 通过一致性初始化、自强迫非对称 DMD 以及几何保护的特征空间校准，将因果性的 RGB–深度–语义合成压缩为几步去噪过程。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "In future work, we plan to extend our few-step causal distillation, streaming 4D reconstruction, and joint sensor prediction to full panoramic multi-camera rigs for closed-loop autonomous driving simulation.",
+   "zh": "在未来的工作中，我们计划将我们的少步因果蒸馏、流式4D重建以及联合传感器预测扩展至完整的全景多相机系统，用于闭环自主驾驶仿真。"
+  }
+ ],
  "story": {
   "task": "实时交互4D世界建模",
-  "what": "OmniNWM-fast将长时序因果生成压缩为几步，通过滚动键值缓存实现轻量级实时推理，同时在4D场景中实现动态重建与传感器预测",
-  "claim": "作者认为视角与时间应解耦，场景演化应独立于观测姿态，从而支持自由导航与静态检查",
-  "prior": "前人方法如OmniDreams固定视角生成，依赖HD地图，需长时序模拟，难以支持离轨导航",
-  "gap": "传统方法将场景演化与视角绑定，无法支持离轨导航和实时交互，且长时序模拟易产生漂移",
+  "what": "OmniNWM-fast将50步双向生成器压缩为几步因果模型，通过滚动键值缓存实现实时交互，每帧解码更新四层4D高斯场景并支持离轨迹导航与冻结时间查看",
+  "claim": "作者认为世界模型的物理演化与观测视角应解耦，真正的瓶颈在于缺乏对多视角、多模态时空结构的动态可交互支持",
+  "prior": "前人方法仅生成沿车辆路径的视频流，将场景演化与观测视角耦合，无法支持离轨迹查询、冻结时间查看或3D传感器预测",
+  "gap": "前人模型因视角与时间耦合，无法实现多视角查询、离轨迹导航或3D传感器输出预测，OmniNWM-fast通过解耦时空轴解决了这一交互性缺失问题",
   "kind": "新方法",
-  "hook": "视角与时间解耦",
+  "hook": "解耦时空，实时交互",
   "how": [
    {
-    "h": "因果生成压缩",
-    "d": "将50步双向生成器蒸馏为几步，使用滚动键值缓存实现因果推理，限制多模态长时序漂移"
+    "h": "生成帧同步流",
+    "d": "基于轨迹条件生成与前视相机对齐的RGB视频流，通过分阶段蒸馏压缩50步生成过程为几帧因果流"
    },
    {
-    "h": "图像锐化校准",
-    "d": "引入几何保护的Fréchet距离校准，利用冻结ConvNeXt特征和非对称梯度投影，提升图像清晰度并保持深度与语义一致性"
+    "h": "查询时间姿态",
+    "d": "用户选择任意时间与视角，从累积场景场中提取对应帧，实现跨时间、跨视角的实时查询"
    },
    {
-    "h": "4D场景更新",
-    "d": "每帧解码后更新四层4D高斯场景，无需每场景单独优化，实现高效动态重建"
+    "h": "几何保护校准",
+    "d": "利用冻结ConvNeXt特征和非对称梯度投影，优化RGB图像锐度，同时保持度量深度与语义一致性"
    },
    {
-    "h": "实时补全与预测",
-    "d": "单次传递修复器利用历史观测填补遮挡区域，联合传感器头共享编码器并对齐运动历史，预测3D语义占用与LiDAR回波"
+    "h": "3D传感器预测",
+    "d": "共享编码器与车辆运动对齐的历史信息，联合预测3D语义占用与LiDAR回波，实现轻量级传感器输出"
    }
   ],
   "proof": [
    {
     "h": "nuScenes",
-    "d": "在nuScenes上以四步推理达19.2 FPS，两步达31.5 FPS，相比HD地图条件下的OmniDreams，长时序FVD降低70.3%"
+    "d": "四步版本FID为4.61，FVD为42.20，优于HD-map-conditioned OmniDreams（FID 6.95，FVD 64.66）"
    },
    {
     "h": "nuScenes",
-    "d": "相比OmniDreams搭配单目深度与语义预测，前视区域占用IoU提升1.78倍，LiDAR范围召回提升一倍"
+    "d": "在单GPU上渲染视图达29 Hz，3D传感器输出预测达90.6 Hz，实现高帧率实时交互"
    },
    {
     "h": "nuScenes",
-    "d": "单GPU上渲染精修视图达29 Hz，联合传感器输出预测达90.6 Hz，且可零样本迁移至未见nuPlan相机配置"
+    "d": "相比OmniDreams搭配单目深度与语义预测，前视占用IoU提升1.78倍，LiDAR范围召回率提升一倍"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Autonomous driving systems rely on a persistent 3D scene representation as the ego vehicle moves through dynamic traffic. Spatiotemporal perception models aggregate multi-frame visual evidence into bird’s-eye-view (BEV) features and semantic occupancy volumes, while generative simulators use occupancy to specify spatial scene structure and point-cloud pipelines reason over discrete range-sensor surfaces. Most driving world models instead expose their predictions strictly as video along the commanded ego path. This formulation entangles two distinct axes: how the physical world evolves over time under ego actions, and how an observer or sensor queries that world. Once synthesized, a forward-looking video cannot reveal what appears from a laterally shifted camera, what a frozen traffic instant looks like from a neighboring viewpoint, which 3D voxels are occupied, or where a LiDAR sweep would register a return. Figure 1 illustrates this unified interactivity: online action commands steer the vehicle forward over 108 m or along counterfactual maneuvers, while the coupled 4D Gaussian scene supports off-trajectory camera sweeps even at a frozen timestamp alongside 3D occupancy and LiDAR outputs.",
+   "In our conference work, OmniNWM, we unified the state–action–reward triad by jointly synthesizing pixel-aligned panoramic RGB, semantics, and metric depth in a shared latent manifold, paired with normalized Plücker ray-maps for cross-rig trajectory control, structured panoramic forcing for long-horizon stability, and intrinsic 3D occupancy rewards for closed-loop planning. Transforming this 50-step offline generator into a real-time interactive 4D world model faces two key challenges.",
+   "Bidirectional Video vs. Causal Streams."
+  ],
+  "exp": [
+   "At the standard 224×400 benchmark resolution, four-step OmniNWM-fast achieves 4.61 FID and 42.20 FVD, closely matching the 50-step causal teacher (4.38 FID and 41.85 FVD) at 12.5×fewer denoising steps.",
+   "Both the four-step and two-step variants attain lower FID than all prior published driving world models and outperform HD-map-conditioned OmniDreams (6.95 FID and 64.66 FVD) as well as all prior single-view baselines in both FID and FVD (4.96 FID and 53.78 FVD at two steps).",
+   "As reported in Table III, map-free four-step OmniNWM-fast achieves a rotation error of 0.71 rad and a translation error of 1.75 m, reducing rotation error by 58.0% relative to HD-map-conditioned OmniDreams (1.69 rad) while also lowering translation error (1.82 m)."
+  ],
+  "ins": [
+   {
+    "s": "Time-indexed dynamic layer: Dynamic classes (vehicles, pedestrians, cyclists) are indexed strictly by timestamp t rather than merged into static storage, preventing ghosting.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "Instead of relying on 2D inpainting alone, we project earlier frames ( t<tast) into pi using their predicted depths and poses.",
+    "sec": "Methodology"
+   },
+   {
+    "s": "Rather than running separate heavy backbones for these two modalities, our lightweight joint sensor head (26.96 M parameters, distilled from a larger sensor teacher) extracts shared multimodal representations to drive a Cartesian occupancy branch and a polar LiDAR branch concurrently (Fig. 2(c)).",
+    "sec": "Methodology"
+   },
+   {
+    "s": "Rather than differentiating only the final step, each rollout randomly selects one denoising step shared across latent blocks to retain network gradients, while subsequent Euler steps propagate gradients straight-through with stop-gradient velocities .",
+    "sec": "Causal Generator and Four-Stage Training"
+   }
+  ]
+ },
+ "aid": "2612.46525",
+ "fig": {
+  "num": 2,
+  "cap": "Overall architecture of OmniNWM-fast. (a) Few-step causal generation: Canonical Plücker ray tokens steer a block-wise causal MMDiT with a nine-position rolling KV cache to synthesize synchronized RGB, metric depth, and semantics. (b) Decoupled 4DGS and refinement: Decoded frames update a four-layer 4D Gaussian scene for free-viewpoint and frozen-time queries, refined in a single pass via reprojected static history. (c) Unified 3D outputs: A shared-encoder sensor head predicts front-view 3D semantic occupancy and polar LiDAR returns.",
+  "imgs": [
+   "https://arxiv.org/html/2612.46525v1/fig2_architecture.png"
+  ],
+  "cap_zh": "OmniNWM-fast的整体架构。(a) 少步因果生成：标准的Plücker射线token引导一个分块式的因果MMDiT模型，并通过九位置滚动的KV缓存来合成同步的RGB、度量深度和语义信息。(b) 解耦的4DGS与优化：解码帧更新一个四层的4D高斯场景，以支持自由视角和固定时间查询，通过重新投影的静态历史在单次传递中进行优化。(c) 统一的3D输出：一个共享编码器的传感器头预测前视3D语义占据和极化LiDAR返回。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Overview of OmniNWM-fast for real-time interactive 4D driving world modeling. (a) Streaming causal generation forecasts front-camera RGB, metric depth, and semantics over 108 m and under counterfactual maneuvers. (b) At a frozen timestamp ( $t=2.0$ s), the coupled 4D Gaussian scene supports lateral camera sweeps with real-time refinement. (c) Lightweight joint front-view 3D occupancy and LiDAR prediction. Top banners highlight gains over OmniDreams and LaMa (Section IV).",
+  "imgs": [
+   "https://arxiv.org/html/2612.46525v1/fig1_teaser.png"
+  ],
+  "cap_zh": "OmniNWM-fast 实时交互式 4D 驾驶世界建模概述。(a) 流式因果生成对前视摄像头的 RGB 图像、度量深度和语义信息在 108 米范围内进行预测，并支持反事实操作。(b) 在固定时间戳（t=2.0 s）时，耦合的 4D 高斯场景支持横向摄像头扫视并实现实时优化。(c) 轻量级联合前视 3D 占据率与激光雷达预测。顶部横幅突出显示相较于 OmniDreams 和 LaMa 的性能提升（第四节）。"
+ },
  "insight": {
   "text": "场景的时间演化应独立于观测视角，这样才能支持自由导航和对静态场景的持续检查",
   "type": "换个视角",
   "basis": "作者通过解耦场景时间与观测姿态，实现了离轨导航和冻结时间检查，表明视角与时间的解耦是实现灵活交互的关键",
   "reuse": "可应用于机器人自主探索、无人机动态环境建模、AR/VR中的实时场景交互任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

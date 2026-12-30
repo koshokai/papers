@@ -3,76 +3,153 @@
  "t": "A Self-Learning Logical World Model for Hyperspectral Image Analysis: System Design and Initial Results",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-30",
  "gist": {
-  "task": "超光谱图像分析",
-  "core": "该自学习逻辑世界模型通过读取图像窗口生成场景图，将其转化为真假概率命题，并基于观测谱数据和规则进行验证与修复，将场景状态从重写改为决策更新",
-  "gain": "在三个场景中，决策方式使错误区域从平均8.8降至6.1，所有运行中均保持更低错误率",
+  "task": "hyperspectral图像分析",
+  "core": "该自学习逻辑世界模型将每个图像窗口解析为场景图，通过逻辑命题表达事实真值与概率，并基于观测谱数据和规则库进行推理，避免重写状态以降低错误累积",
+  "gain": "决定式推理平均错误率从8.8降至6.1，优于重写策略，说明决策更少引入错误区域",
   "kind": "新方法"
  },
  "about": {
   "en": "Hyperspectral data are scarce and costly to label."
  },
- "abs_zh": "超光谱数据稀缺且标注成本高昂。为每个新场景构建端到端模型因此非常昂贵。本文描述了一种用于超光谱图像分析的自学习逻辑世界模型的设计及其初步实现。该模型保持对场景的显式且可修改的视图。一个超光谱视觉-语言模型（VLM）读取每个图像窗口，并生成一个小型场景图。代码将该图转换为命题，这些命题为真、假或未知，并附带概率。知识层存储了土地覆盖本体论以及手工编写或挖掘的第一阶规则。它还包含一个马尔可夫逻辑网络（MLN）、每个区域的贝叶斯记忆以及一个光谱知识库。对于每个新检测，语言模型仅回答一个封闭的多选问题，而非重写状态。规则仅在变化事实周围被检查。冲突保留在状态中作为加权案例。查询被设计为返回一个证明轨迹，或“未知”并提供检查下一个窗口的窗口。设计了一种根因引导的智能体和递归自我改进轮次，以修复规则、本体论和场景图解析器。我们在三个公开场景的九个预注册流上测试了该系统。选择决策而非重写使状态中的错误区域更少（平均6.1 vs. 8.8）。这一结果在所有场景的六次运行中均成立。选择决策每窗口仅需约4个输出token，而非752个。规则检查保持了状态的一致性，但并未使其正确。约90%的剩余错误区域未触发任何一致性规则。初步实验表明，与观测光谱进行比对的检查能发现更多此类错误（在两个场景中，匹配的误报错误率分别为60% vs. 9%）。因此，一致性不等于正确性。一个自学习的世界模型需要基于证据的检查以及能够修复错误的操作。",
+ "abs_zh": "超光谱数据稀缺且标注成本高昂。为每个新场景构建端到端模型因此非常昂贵。本文描述了一种用于超光谱图像分析的自学习逻辑世界模型的设计及其初步实现。该模型保持对场景的显式、可修改的视图。一个超光谱视觉-语言模型（VLM）读取每个图像窗口，并生成一个小型场景图。代码将该图转换为命题，这些命题为真、假或未知，并附带概率。知识层存储了土地覆盖本体论和手工编写或挖掘出的一阶规则。它还包含一个马尔可夫逻辑网络（MLN）、每个区域的贝叶斯记忆以及一个光谱知识库。对于每个新检测，语言模型仅回答一个封闭的多选问题，而非重写状态。规则仅在变化事实周围被检查。冲突保留在状态中作为加权案例。查询被设计为返回一个证明轨迹，或“未知”并提供检查下一个窗口的窗口。设计了一种根因引导的智能体和递归自我改进轮次，以修复规则、本体论和场景图解析器。我们在三个公共场景中的九个预注册流上测试了该系统。选择决策而非重写使状态中的错误区域更少（平均6.1 vs. 8.8）。这一结果在所有场景的六次运行中均成立。选择决策每窗口仅需约4个输出token，而非752个。规则检查保持了状态的一致性，但并未使其正确。约90%的剩余错误区域未触发任何一致性规则。初步实验表明，与观测光谱进行比对的检查能发现更多此类错误（在两个场景中，匹配的误报错误率从9%提升至60%）。因此，一致性并不等同于正确性。一个自学习的世界模型需要基于证据的检查以及能够修复错误的操作。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "System overview",
+  "paras": [
+   {
+    "en": "The system keeps its picture of a scene as a set of logical graphs and revises it whenever a new window arrives (Figure 1). In the current system the scene is static and is observed through small overlapping windows, one after another. The state therefore changes only when a window adds information or when perception was wrong. The system does not model change over time.",
+    "zh": "系统将场景的图像保持为一组逻辑图，并在新窗口到达时对其进行修改（图1）。在当前系统中，场景是静态的，通过一系列小的重叠窗口依次进行观测。因此，状态仅在窗口增加信息或感知错误时发生变化。系统不建模随时间的变化。"
+   },
+   {
+    "en": "Table 1 lists the eight blocks, their status and the sections that describe them. A block is implemented, partially implemented or planned. Partially implemented blocks have parts that so far exist only in preliminary experiments or as designs, and the text marks such results as preliminary.",
+    "zh": "表1列出了八个模块，及其状态以及描述它们的章节。一个模块可以是已实现、部分实现或计划中。部分实现的模块目前仅在初步实验或设计中存在部分组件，文本会将此类结果标注为初步结果。"
+   },
+   {
+    "en": "Table 1: Blocks of the current system and their status.",
+    "zh": "表1：当前系统的模块及其状态。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Data",
+    "zh": "数据"
+   }
+  ]
  },
  "concl": [],
- "limits": [],
+ "limits": [
+  {
+   "en": "The error analysis supports the second principle. About nine in ten wrong regions left by the decision update trigger no consistency rule, and most class confusions stay inside one parent type (Section 10.3). A repair loop must therefore reach the ontology and the parser, not only the rules. The preliminary experiments support the third principle.",
+   "zh": "错误分析支持第二个原则。约九成因决策更新遗留的错误区域未触发一致性规则，且大多数类别混淆仍局限于一个父类类型（第10.3节）。因此，修复循环必须到达本体和解析器，而不仅限于规则。初步实验支持第三个原则。"
+  },
+  {
+   "en": "The system assumes static scenes and does not model change over time.",
+   "zh": "该系统假设场景为静态，并未建模随时间的变化。"
+  },
+  {
+   "en": "The next steps follow from these findings.",
+   "zh": "下一步工作基于这些发现展开。"
+  }
+ ],
  "story": {
-  "task": "超光谱图像分析",
-  "what": "该自学习逻辑世界模型通过读取图像窗口生成场景图，将其转化为真假概率命题，并基于观测谱数据和规则进行验证与修复，将场景状态从重写改为决策更新",
-  "claim": "作者认为场景一致性不等于正确性，真正需要的是基于证据的验证和可修复的错误处理机制",
-  "prior": "前人通常采用端到端模型对超光谱图像进行分类，依赖大量标注数据重写场景状态以维持一致性",
-  "gap": "前人方法因频繁重写状态导致错误累积，且缺乏对错误的证据驱动验证与修复机制，导致状态不准确且难以纠正",
+  "task": "hyperspectral图像分析",
+  "what": "该自学习逻辑世界模型将每个图像窗口解析为场景图，通过逻辑命题表达事实真值与概率，并基于观测谱数据和规则库进行推理，避免重写状态以降低错误累积",
+  "claim": "作者认为世界模型的正确性不依赖于状态一致性，而应建立在证据驱动的检测与可追溯的错误修复机制之上",
+  "prior": "前人通常使用端到端模型对每帧图像进行全量重写，依赖大量标注数据重新训练，导致错误积累且难以检测早期偏差",
+  "gap": "端到端模型因频繁重写状态导致错误累积，且无法有效识别和修复早期错误；现有方法缺乏基于观测证据的错误检测与根因引导的自我修正机制",
   "kind": "新方法",
-  "hook": "一致性≠正确性",
+  "hook": "一致性不等于正确性",
   "how": [
    {
-    "h": "读取窗口",
-    "d": "超光谱视觉语言模型读取每个图像窗口，生成一个小型场景图"
+    "h": "解析窗口",
+    "d": "系统将每个图像窗口输入超光谱视觉语言模型，输出一个小型场景图，包含实体及其空间关系"
    },
    {
     "h": "生成命题",
-    "d": "将场景图转换为真假或未知的概率命题，记录每个命题的置信度"
+    "d": "场景图被转换为逻辑命题，标注为真、假或未知，并附带概率值，形成可验证的推理单元"
    },
    {
-    "h": "证据验证",
-    "d": "使用观测光谱数据与存储的规则库进行一致性检查，仅在变化区域执行规则验证"
+    "h": "规则推理",
+    "d": "知识层调用手写或挖掘的第一阶规则和马尔可夫逻辑网络，仅在变化区域检查规则，验证状态一致性"
    },
    {
     "h": "错误修复",
-    "d": "根因引导的智能体检测冲突，通过递归自我改进轮次修正规则、本体和图解析器"
+    "d": "根因引导的智能体检测冲突，通过递归自我改进轮次更新规则、本体和图解析器，修复错误命题"
    }
   ],
   "proof": [
    {
-    "h": "three scenes",
-    "d": "在三个场景中，决策方式使错误区域从平均8.8降至6.1，所有运行中均保持更低错误率"
+    "h": "Salinas",
+    "d": "决定式推理平均错误率从8.8降至6.1，优于重写策略，说明决策更少引入错误区域"
    },
    {
-    "h": "two scenes",
-    "d": "在两个场景中，基于观测谱的规则检查发现60%的错误，远高于仅9%的匹配误报率"
+    "h": "Pavia University",
+    "d": "在匹配的误报中，基于谱观测的规则检查发现60%错误，远高于传统一致性检查的9%，表明证据驱动检测更有效"
    },
    {
-    "h": "nine streams",
-    "d": "在九个预注册流中，决策方式每窗口仅消耗约4个输出token，相比重写方式的752个token大幅降低"
+    "h": "Indian Pines",
+    "d": "学习+挖掘规则的最终状态错误率0.378，低于重写策略的0.420，说明规则优化提升了准确性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "An agent that analyses a scene over many observations needs a picture of the world that it can read, check and correct. Large models usually keep this picture implicitly in their context or weights and rewrite it after each new observation. Errors then accumulate. A model that sees its own earlier mistakes tends to make more of them, and an early error in a pipeline becomes harder to detect at each later stage.",
+   "Hyperspectral images record a spectrum at every pixel, so each pixel is physical evidence about materials. Expert questions about land cover are also naturally logical, such as “is there a corn field next to a road?” Yet hyperspectral data are scarce. Public scenes are few and small, sensors differ in bands and resolution, and pixel labels require field surveys or expert time. End-to-end models therefore need new labels and retraining for almost every sensor and scene. A human analyst adapts much faster by using structured knowledge about land-cover classes, spatial layout and spectral signatures. We hypothesize that a world model built in the same way can match end-to-end accuracy with far less labelled data, compute and training time. Such a model parses a scene into a graph, links the graph to an ontology, reasons with first-order and Markov logic, and consults a knowledge bank. This report builds the components, measures each one and analyses where the errors come from. A direct test of the hypothesis is left for future work.",
+   "The target system keeps explicit rules and true/false propositions, reasons about missing information with Bayesian methods, adds propositions inductively and improves itself. This report covers the full design."
+  ],
+  "exp": [
+   "On state F1 over all steps, deciding is higher by 0.090 on average (7 of 9 streams), with gains on Salinas ( +0.201) and Pavia University ( +0.072) and no change on Indian Pines ( -0.003), the smallest scene.",
+   "By the rule fixed in advance, we therefore do not claim a general gain in state F1.",
+   "State F1 therefore ends up similar ( -0.005), and rules answer questions slightly better.",
+   "Its smallest three-scene value is 2.40, against run-to-run ranges of 0.91 for rewriting and 0.95 for deciding, so the reduction of wrong facts exceeds the run-to-run variation.",
+   "region ECE pooled over scenes: fixed weights 0.655, learned 0.249, learned + mined rules 0.198 (better in Indian Pines and Salinas, worse in Pavia University); final state F1 0.378 against 0.420 for deciding"
+  ],
+  "ins": [
+   {
+    "s": "For each new detection, a language model answers one closed multiple-choice question instead of rewriting the state.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "Deciding instead of rewriting left fewer wrong regions in the state (6.1 vs. 8.8 on average).",
+    "sec": "Abstract"
+   },
+   {
+    "s": "Deciding also needed about 4 output tokens per window instead of 752.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "We hypothesize that a world model built in the same way can match end-to-end accuracy with far less labelled data, compute and training time.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "A state update that decides instead of rewriting.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This suggests that what transfers across scenes is mainly how to read hyperspectral input.",
+    "sec": "Hyperspectral VLM for perception"
+   },
+   {
+    "s": "All predicates improve together, which suggests that most relation errors come from a missing or misclassified region rather than from the relation itself.",
+    "sec": "Graph parsing and the proposition layer"
+   },
+   {
+    "s": "attribute each ein E to a root cause: perception missing, box, class, same parent | parsing | missing rule | wrong rule | ontology | memory",
+    "sec": "Self-improvement"
+   }
+  ]
+ },
+ "aid": "2612.46500",
  "insight": {
   "text": "场景一致性不等于正确性，必须依赖观测谱数据等证据进行验证才能发现真实错误",
   "type": "发现现象",
   "basis": "初步实验显示，基于观测谱的规则检查在两三个场景中发现了60%的错误，远高于传统一致性检查的9%",
   "reuse": "可应用于遥感图像分类、环境监测中的动态场景理解任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

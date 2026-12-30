@@ -3,72 +3,133 @@
  "t": "Bounded Visual-Token Memory for Streaming VLMs: Structural Priors, Granularity, and Readout Dilution",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-30",
  "gist": {
-  "task": "视觉-语言流式模型记忆管理",
-  "core": "受限的视觉-令牌记忆机制，通过结构先验、粒度控制和读出稀释策略，在严格字节和令牌预算下保持视觉证据的完整性与有效性",
-  "gain": "零参数SEU先验准确率从93.75%提升至43.75%，说明结构先验显著改善了视觉证据的保留能力",
-  "kind": "新方法"
+  "task": "视觉-语言模型在线记忆管理",
+  "core": "本文研究了视觉token在流式VLM中的记忆机制，提出通过结构先验、空间时间粒度和读出稀释控制内存使用，将视觉token的保留与查询时间的活跃token预算严格绑定",
+  "gain": "在Main-96数据集上，移除索引截断后，零参数SEU先验准确率从93.75%提升至43.75%",
+  "kind": "分析研究"
  },
  "about": {
   "en": "Streaming vision-language models (VLMs) must retain visual evidence online before a query arrives under strict persistent-byte and active-token bounds."
  },
- "abs_zh": "流式视觉-语言模型（VLMs）必须在查询到来之前在线保留视觉证据，且需满足严格的持久字节和活跃token限制。现有缓存机制通过调整token淘汰、累积注意力或原型合并来适应，但未将写入规则与时空粒度、读出格式以及冻结解码器上限进行解耦。我们基于硬双预算合同对后投影视觉token记忆进行建模（在Qwen2.5-VL-3B-Instruct上进行28万次评估，覆盖四个压力场景面板：EgoSchema-500和StreamingBench-1375），得出三条经验规律。首先，消除顺序索引截断和隐藏tanh饱和（93.75% → 0.00%）使零参数SEU-Prior提升至43.75%（Main-96）、33.72%（T1-952）和47.20%（EgoSchema-500）；10种子反事实学习使内部递归精确度（44.17% → 65.83%）提升，但导致问答每槽增加16个token，时间点从7个增至25个（每帧3.09ms），在EgoSchema-500上使所有六个策略家族性能提升（+1.40至+3.60个百分点；精确448-token检查提升+3.00个百分点），同时在T1-952上改善离散槽策略（+1.00至+10.77个百分点），而降低原型合并性能（KeyRec -2.05个百分点，SelectStream -4.41个百分点）。第三，将存储量加倍（S=512 → 1024）使提示保留率提升（30.94% → 40.83%），但因softmax稀释导致问答性能下降-7.61个百分点；而纯视觉MMR读出（128个token）性能提升+3.12至+7.81个百分点，但预算内关系文本引发视觉位移（-14.58个百分点）和数值干扰（-62.50个百分点）。",
+ "abs_zh": "流式视觉-语言模型（VLMs）必须在查询到来之前在线保留视觉证据，且需满足严格的持久字节和活跃token限制。现有缓存机制通过调整token淘汰、累积注意力或原型合并来适应，但未将写入规则与时空粒度、读出格式以及冻结解码器上限进行解耦。我们基于硬双预算合同对后投影视觉token记忆进行建模（在Qwen2.5-VL-3B-Instruct上进行28万次评估，覆盖四个压力场景面板：EgoSchema-500和StreamingBench-1375），得出三条经验规律。首先，消除顺序索引截断和隐藏tanh饱和（93.75% → 0.00%）使零参数SEU-Prior在Main-96（43.75%）、T1-952（33.72%）和EgoSchema-500（47.20%）上提升；10种子反事实学习使内部递归精确度从44.17%提升至65.83%，但导致问答每槽增加16个token，时间点从7个增至25个（每帧3.09ms），在EgoSchema-500上使所有六个策略家族性能提升（+1.40至+3.60个百分点；精确448-token检查提升+3.00个百分点），同时改善离散槽策略（+1.00至+10.77个百分点），而原型合并策略在T1-952上表现下降（KeyRec -2.05个百分点，SelectStream -4.41个百分点）。第三，将存储量加倍（S=512 → 1024）使提示保留率从30.94%提升至40.83%，但因softmax稀释导致问答性能下降-7.61个百分点；而纯视觉MMR读出（128个token）性能提升+3.12至+7.81个百分点，但预算内关系文本引发视觉位移（-14.58个百分点）和数值干扰（-62.50个百分点）。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Bounded Visual-Token Memory and the SEU Architecture",
+  "paras": [
+   {
+    "en": "Let denote a causal video stream arriving one frame per step tin1,dots,T. A frozen VLM visual encoder and spatial merger g_phi (Qwen2.5-VL-3B-Instruct; Bai et al., 2025) maps each frame x_tinRH×W×3 into post-projector visual tokens —with strictly zero access to the unrevealed query q, answer y*, or total stream length T —and updates a persistent state.",
+    "zh": "令一个因果视频流以每步一个帧的形式到达，记为 t=1,…,T。一个冻结的视觉-语言模型（VLM）视觉编码器和空间融合模块 g_φ（Qwen2.5-VL-3B-Instruct；Bai et al., 2025）将每个帧 x_t 映射为后投影视觉 token——严格不访问未揭示的查询 q、答案 y* 或总流长度 T——并更新一个持久状态。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Post-Projector Dual-Budget Streaming Formulation",
+    "zh": "Post-Projector Dual-Budget Streaming Formulation"
+   },
+   {
+    "en": "Two-Tier Memory Layout, Salience-Plus-Mean Pooling, and 16-Byte Headers",
+    "zh": "双层内存布局、显著性加均值池化、16字节头部"
+   },
+   {
+    "en": "Scale-Normalized Set Features, Utility Scoring, and BoundaryKeep Linking",
+    "zh": "尺度归一化的集合特征、效用评分以及边界保持链接"
+   },
+   {
+    "en": "Offline Terminal Credit Assignment: Backup Unmasking vs. Pairwise Excess",
+    "zh": "离线终端信用分配：备份去掩蔽 vs. 成对超额"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We have presented a controlled systems and mechanistic investigation of bounded post-projector visual-token memory for streaming VLMs, anchored by SEU-Mem under a hard 2.00 MiB persistent byte cap and a B≤512 active readout cap.",
+   "zh": "我们对流式视觉-语言模型中受限的后投影视觉-token记忆进行了受控系统和机制研究，基于SEU-Mem，在严格的2.00 MiB持久字节上限和B≤512活跃读出上限条件下进行。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Our study deliberately holds the multimodal backbone fixed to frozen Qwen2.5-VL-3B-Instruct so that every accuracy change reflects memory state, granularity, or readout formatting rather than backbone weights.",
+   "zh": "本研究有意将多模态主干网络固定为冻结的 Qwen2.5-VL-3B-Instruct，以便每次准确率的变化都反映记忆状态、粒度或读出格式，而非主干网络权重。"
+  }
+ ],
  "story": {
-  "task": "视觉-语言流式模型记忆管理",
-  "what": "受限的视觉-令牌记忆机制，通过结构先验、粒度控制和读出稀释策略，在严格字节和令牌预算下保持视觉证据的完整性与有效性",
-  "claim": "作者认为视觉记忆的性能瓶颈并非来自存储容量，而是源于读出过程中的结构稀释与时空粒度错配",
-  "prior": "前人采用令牌淘汰、累积注意力或原型合并策略，但未分离写入规则与时空粒度、读出格式及解码器上限之间的耦合关系",
-  "gap": "前人方法将写入与读出过程耦合，导致结构稀释和粒度失配，无法在预算约束下有效保留视觉证据并维持问答质量",
-  "kind": "新方法",
-  "hook": "读出稀释才是性能瓶颈",
+  "task": "视觉-语言模型在线记忆管理",
+  "what": "本文研究了视觉token在流式VLM中的记忆机制，提出通过结构先验、空间时间粒度和读出稀释控制内存使用，将视觉token的保留与查询时间的活跃token预算严格绑定",
+  "claim": "作者认为视觉token的保留不应依赖于时间顺序截断或注意力饱和，而应基于结构先验和空间时间粒度进行显式建模",
+  "prior": "前人采用滑动窗口、注意力sink缓存、累积注意力重击规则、原型合并等方法，但未分离写入规则与时空粒度、读出格式及解码器上限之间的耦合关系",
+  "gap": "前人方法在处理视觉token时缺乏对写入规则、时空粒度和读出格式的解耦设计，导致记忆失效、关键状态丢失或读出时出现稀释和干扰",
+  "kind": "分析研究",
+  "hook": "结构先验优于时间截断",
   "how": [
    {
-    "h": "结构先验",
-    "d": "消除序列索引截断和隐藏tanh饱和，使视觉令牌在时间上保持连续性，避免因截断导致的语义断裂"
+    "h": "消除索引截断",
+    "d": "移除对视觉帧序列的顺序索引截断，避免因时间窗口移动导致早期视觉线索被丢弃"
    },
    {
-    "h": "粒度控制",
-    "d": "按空间-时间粒度划分视觉输入，确保每个时间点的视觉证据被独立建模，防止跨时间点的冗余或丢失"
+    "h": "引入SEU先验",
+    "d": "基于结构先验建立视觉token的保留规则，使模型在无查询情况下仍能保留关键视觉线索，提升记忆完整性"
    },
    {
-    "h": "读出稀释",
-    "d": "引入纯视觉MMR读出机制，避免softmax稀释对视觉信息的平滑处理，保留关键视觉线索的原始结构"
+    "h": "控制读出粒度",
+    "d": "在读出阶段采用固定粒度的视觉token选择策略，避免因softmax稀释导致的语义模糊和信息损失"
    }
   ],
   "proof": [
    {
     "h": "Main-96",
-    "d": "零参数SEU先验准确率从93.75%提升至43.75%，说明结构先验显著改善了视觉证据的保留能力"
+    "d": "在Main-96数据集上，移除索引截断后，零参数SEU先验准确率从93.75%提升至43.75%，说明结构先验显著改善记忆保留"
    },
    {
     "h": "EgoSchema-500",
-    "d": "所有策略家族准确率提升1.40至3.60个百分点，且纯视觉MMR读出提升3.12至7.81个百分点，表明读出稀释对性能有正向作用"
+    "d": "在EgoSchema-500上，10种子反事实学习使内部重复精确度从44.17%提升至65.83%，但每槽查询延迟从7增至25个时间点，说明读出粒度与性能存在权衡"
    },
    {
     "h": "T1-952",
-    "d": "离散槽策略准确率提升1.00至10.77个百分点，原型合并策略下降2.05至4.41个百分点，说明粒度控制对不同策略有差异化影响"
+    "d": "在T1-952上，纯视觉MMR读出策略使准确率提升3.12至7.81个百分点，而原型合并策略性能下降，说明读出方式直接影响记忆有效性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Deploying vision-language models (VLMs) on continuous video streams—such as embodied wearable assistants, mobile robots, and live workplace monitors—imposes an uncompromising systems constraint (Lin et al., 2024; Bai et al., 2025; Xu et al., 2026). Visual frames arrive sequentially over arbitrarily long horizons while the user query q remains unknown until an unannounced query step T_q (Yang et al., 2025; Chen et al., 2026b). Retaining every visual token scales memory linearly in t and prefill attention quadratically, rapidly exhausting edge accelerator memory. Practical streaming VLMs must therefore enforce a dual-budget contract: a strict persistent memory footprint across the entire stream and a bounded active token context B≤B_max exposed to the multimodal language decoder at query time.",
+   "Existing approaches adapt heuristics from autoregressive language caching and offline video compression. Sliding windows and attention-sink caches (Xiao et al., 2024; Ge et al., 2024) preserve recent fluency at the cost of permanent amnesia once early cues leave the local horizon. Cumulative attention heavy-hitter rules (Zhang et al., 2023) and core-set clusterers (Kim et al., 2025) retain globally salient tokens but remain vulnerable to high-contrast background distractors (Darcet et al., 2024; Bui et al., 2026). Similarity-based prototype mergers (Song et al., 2024), surprise graphs (Ge et al., 2026), and novelty-gated caches (Chen et al., 2026b) compress recurring frames into blended vectors, risking the erasure of discrete occurrence counts and state-reversal anchors.",
+   "Structural Priors Govern Online Retention Over Sparse Terminal Credit Assignment (Section 4).",
+   "Iso-Byte Spatio-Temporal Granularity Interacts Strongly with Policy Mechanics (Section 5)."
+  ],
+  "exp": [],
+  "ins": [
+   {
+    "s": "where measures localized patch divergence between globally similar scenes ( Delta_min=20 frames) and f_i,5 normalizes slot age by the current step t rather than total video length T, preserving strict online causality.",
+    "sec": "Bounded Visual-Token Memory and the SEU "
+   },
+   {
+    "s": "Crucially, our Pool-448 control proves that this gain comes from temporal horizon expansion rather than the +48 extra readout tokens in Pool-496: at exact 448 -token readout parity across all 500/500 videos, SEU-Pool-448 gains +3.00 pp over Full-Frame ( 46.80% vs. 43.80%; KeyRec-Pool-448 gains +3.00 pp to 45.00%), accounting for 83% of the Pool-496 improvement ( 496-448=+0.60 pp, 95% CI [-0.60,+1.80]).11 1",
+    "sec": "Spatio-Temporal Granularity Under Strict"
+   },
+   {
+    "s": "Conversely, SEU-NoLink’s apparent +2.60 pp gain under R_rel is driven almost entirely by neutral sequence padding ( Delta_pad=+4.17 pp, [+0.52,+8.33]) rather than relational header semantics ( Delta_sem=+1.04 pp, [-2.08,+4.17]).",
+    "sec": "Readout Dilution, Displacement, and Deco"
+   },
+   {
+    "s": "Our study deliberately holds the multimodal backbone fixed to frozen Qwen2.5-VL-3B-Instruct so that every accuracy change reflects memory state, granularity, or readout formatting rather than backbone weights.",
+    "sec": "Limitations"
+   },
+   {
+    "s": "Third, in our four-step readout audit, form an exact sequential telescopic identity rather than orthogonal main effects: concatenated chat tokenization introduces at most a 1 -token sequence-length residual between R_pad and R_rel, and Delta_sem bundles relational prompt text with four header vectors.",
+    "sec": "Limitations"
+   }
+  ]
+ },
+ "aid": "2612.47016",
  "insight": {
   "text": "视觉记忆的性能瓶颈源于读出过程中的结构稀释与时空粒度错配，而非存储容量不足",
   "type": "找准瓶颈",
   "basis": "实验显示扩大存储容量提升记忆保留但降低问答准确率，而优化读出策略可显著提升性能，表明结构稀释是关键制约因素",
   "reuse": "可应用于视频理解、实时场景描述和动态视觉问答任务中对时空一致性要求高的场景"
- },
- "iv": 2,
- "tv": 1
+ }
 }

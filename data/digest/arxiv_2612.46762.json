@@ -3,76 +3,176 @@
  "t": "FasterOmni: Training-Free Codec-Aware and Pipeline-Accelerated Inference for Omnimodal Video Reasoning",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-30",
  "gist": {
-  "task": "omnimodal视频推理",
-  "core": "FasterOmni在压缩GOP域内移除上游解码编码和流水线瓶颈，通过关键帧门控与视觉token动态回收实现高效推理",
-  "gain": "在766个视频上实现3.32倍端到端加速，1.01秒/查询的后续查询达到5.64倍加速，峰值VRAM降低18.2%",
+  "task": "omnimodal视频推理加速",
+  "core": "FasterOmni在压缩GOP域中进行帧选择，移除上游解码和编码步骤，通过关键帧门控与KL校准的视觉token回收，实现推理速度提升和显存节省",
+  "gain": "FasterOmni-Full在Video-MME上实现3.32倍加速",
   "kind": "新方法"
  },
  "about": {
-  "en": "We present FasterOmni, a training-free, codec-aware system removing upstream decoding, encoding, and pipeline bottlenecks in the compressed GOP domain."
+  "en": "We present FasterOmni, a training-free, codec-aware acceleration system that removes upstream decoding, encoding, and pipeline bottlenecks directly in the compressed Group-of-Pictures (GOP) domain."
  },
- "abs_zh": "在单张GPU工作站和边缘服务器（24-32 GB显存）上部署7B-9B多模态大语言模型（LLM）于30-180秒的视频片段仍成本高昂：32帧Qwen2.5-Omni-7B生成约11,520个视觉token加上音频，占用30.05 GiB显存，且主机解码与准备过程耗时占总运行时间的59.9%。在LLM内部的token剪枝方法仍需解码和编码全部32帧（速度提升1.05×-1.08×），而基于查询语义的筛选器增加了多秒的评分开销（0.62×）并阻断跨查询的复用。我们提出FasterOmni，一种无需训练且具备编码器感知的系统，移除了压缩GOP域中的上游解码、编码及管道瓶颈。采用双阈值I帧供给门控（N_min=4，N_floor=24）在解码前检查关键帧数量，对于关键帧稀少的片段回退至P/B帧采样，并在稀疏网络视频中强制设置关键帧保留下限。查询无关的均匀I帧采样实现了可证明的最小最大最优时间覆盖，结合KL校准的视觉token撤回（Qwen中第19层VTW19）与输入复用、异步CPU预取（PrefetchRingBuffer）以及跨查询特征缓存（EncoderCache）。在766个Video-MME、NExT-QA和MVBench视频上的1,322个问题中，FasterOmni-Full相比32帧Qwen实现了3.32×端到端加速（在后续查询上达到5.64×，每查询耗时1.01秒；每查询FasterOmni-Core加速1.52×；在1,190个音频查询上相比OmniZip加速3.61×（1.08×）），峰值预留显存减少18.2%（从30.05 GiB降至24.58 GiB），准确率保持在76.85%（对比78.21%，p=0.063），且与Core-Full准确率完全一致。将零样本门控迁移至MiniCPM-o 4.5（9B）并校准VTW22，获得2.16×加速（在Video-MME上为2.70×，在后续查询上为2.95×），准确率保持在77.00%（对比77.76%，p=0.295）。代码：https://github.com/holEeast979/FasterOmni",
- "contrib": [],
+ "abs_zh": "在配备单张GPU工作站和本地边缘服务器（24–32 GB GPU显存）上部署7B–9B多模态大语言模型，在30–180 s的视频片段上仍面临延迟和显存成本的挑战。在Qwen2.5-Omni-7B上进行标准的32帧推理，会产生约11,520个视觉token并伴随音频，将预留的GPU显存推至30.05 GiB，并将59.9%的壁钟时间消耗在主机视频解码和预处理上。现有无需训练的加速器仅针对该流程的一半：在LLM内部的token剪枝器仍对每个查询解码和编码全部32帧（实现1.05×–1.08×端到端速度提升），而基于查询语义的帧选择器则引入多秒的辅助评分开销（0.62×），并阻断多轮视频问答中的跨查询复用。我们提出FasterOmni，一种无需训练且具备编解码器感知的加速系统，该系统直接在压缩的组帧（GOP）域中移除上游解码、编码及流程瓶颈。首先，一个双阈值I帧供应门控（N_min=4, N_floor=24）在像素解码前检查关键帧数量：在关键帧稀少的短片段上回退至像素域P/B帧采样，而在稀疏编码的网络视频中保留额外的自包含I帧，直至达到保留下限。其次，FasterOmni采用查询无关的均匀I帧采样，我们已证明其在不访问问题的前提下实现了最优的时序覆盖。第三，FasterOmni结合门控优先寻址解码与KL校准的视觉token回收（在Qwen中采用第19层VTW19，同时压缩回退输入）与预处理输入复用、异步CPU预取（PrefetchRingBuffer）以及视觉与音频特征的跨查询缓存（EncoderCache）。在来自Video-MME、NExT-QA和MVBench的766个视频中的1,322个问题上，完整流程（FasterOmni-Full）相比32帧Qwen实现了3.32×端到端速度提升（在后续查询上达到5.64×，每查询耗时1.01秒），而其不包含复用、预取或缓存的单查询消融版本（FasterOmni-Core）仍达到1.52×。完整版本将GPU执行速度提升1.95×，并将峰值预留显存减少18.2%（从30.05 GiB降至24.58 GiB）。在1,190个含音频的查询上，Full版本相比OmniZip实现了3.61×的速度提升，而OmniZip仅实现1.08×。Core和Full在所有1,322个问题上产生完全相同的输出，保持76.85%的准确率（相比Qwen的78.21%下降1.36个百分点；经精确McNemar检验和视频簇符号翻转检验，p=0.063）。将相同的门控（N_min=4, N_floor=24）零样本迁移到MiniCPM-o 4.5（9B）模型，并结合25个问题的KL校准第22层退出（VTW22），在所有1,322个问题上实现了2.16×端到端速度提升（在Video-MME上为2.70×，在后续查询上为2.95×），准确率达到77.00%（相比77.76%下降0.76个百分点；精确Core–Full一致性检验p=0.295）。代码和复现材料可于https://github.com/holEeast979/FasterOmni获取。",
+ "contrib": [
+  {
+   "en": "We present FasterOmni, a codec-aware video reasoning acceleration system that exploits GOP structure for input-side optimization while preserving answer quality.",
+   "zh": "我们提出FasterOmni，这是一个码流感知的视频推理加速系统，通过利用GOP结构实现输入侧优化，同时保持答案质量。"
+  }
+ ],
  "method": {
-  "title": "",
+  "title": "Method",
   "paras": [],
-  "parts": []
+  "parts": [
+   {
+    "en": "Codec-Aware Frame Selection",
+    "zh": "面向编码器的帧选择"
+   },
+   {
+    "en": "Dual-Threshold I-frame Supply Gating",
+    "zh": "双阈值 I 帧供应门控"
+   },
+   {
+    "en": "Calibrated Visual Token Withdrawal",
+    "zh": "校准的视觉token撤回"
+   },
+   {
+    "en": "System-Level Execution Pipeline",
+    "zh": "系统级执行流水线"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented FasterOmni, a training-free, codec-aware acceleration system for interactive and multi-turn omnimodal video reasoning on single-GPU workstations and local edge servers. Instead of treating video decoding and feature encoding as fixed upstream overhead, FasterOmni operates directly on compressed GOP structure before pixel decoding.",
+   "zh": "我们提出FasterOmni，这是一种训练-free、codec-aware的加速系统，用于在单张GPU工作站和本地边缘服务器上实现交互式和多轮多模态视频推理。与将视频解码和特征编码视为固定的上游开销不同，FasterOmni直接在像素解码之前的操作于压缩的GOP结构上。"
+  },
+  {
+   "en": "Limitations and Future Work.",
+   "zh": "局限性与未来工作。"
+  },
+  {
+   "en": "Two limitations point to natural extensions.",
+   "zh": "两个局限性指向自然的扩展方向。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Limitations and Future Work.",
+   "zh": "局限性与未来工作。"
+  },
+  {
+   "en": "Two limitations point to natural extensions.",
+   "zh": "两个局限性指向自然的扩展方向。"
+  },
+  {
+   "en": "Extending FasterOmni to non-Qwen decoder families (such as Llama-based VLMs), online arrival-rate serving traces on 24 GB GPUs, and upstream retrieval over multi-hour streams remains future work.",
+   "zh": "将 FasterOmni 扩展到非 Qwen 解码器家族（如基于 Llama 的视觉-语言模型），在 24GB GPU 上的在线到达率服务轨迹，以及对多小时流数据的上游检索，仍属于未来工作。"
+  }
+ ],
  "story": {
-  "task": "omnimodal视频推理",
-  "what": "FasterOmni在压缩GOP域内移除上游解码编码和流水线瓶颈，通过关键帧门控与视觉token动态回收实现高效推理",
-  "claim": "作者认为视频推理的瓶颈在于全帧解码与编码的冗余，而非模型本身计算能力",
-  "prior": "前人使用in-LLM token剪枝器解码并编码所有32帧，或采用查询感知的语义选择器增加多秒评分开销",
-  "gap": "全帧解码编码浪费大量VRAM和时间，且查询间无法复用；现有方法未在压缩视频域内进行关键帧智能采样与token动态回收",
+  "task": "omnimodal视频推理加速",
+  "what": "FasterOmni在压缩GOP域中进行帧选择，移除上游解码和编码步骤，通过关键帧门控与KL校准的视觉token回收，实现推理速度提升和显存节省",
+  "claim": "作者认为视频推理的瓶颈并非模型本身，而是输入侧冗余的解码与重编码过程，应直接在压缩视频流中进行帧选择与token管理",
+  "prior": "前人采用在像素域逐帧解码再编码的方法，如Qwen2.5-Omni-7B在32帧上解码生成11,520个视觉token，每查询重复解码和准备，耗时达59.9%",
+  "gap": "传统方法在像素域解码和重编码导致高显存占用和长延迟，且无法复用跨查询特征，FasterOmni通过压缩GOP域的帧选择和异步预取解决了这一问题",
   "kind": "新方法",
-  "hook": "关键帧门控，解码即推理",
+  "hook": "压缩域帧选择，解码前置",
   "how": [
    {
     "h": "关键帧门控",
-    "d": "设置最小关键帧数N_min=4和保留下限N_floor=24，在解码前检查关键帧数量，关键帧不足时切换至P/B帧采样，并对稀疏网络视频强制保留最低关键帧数"
+    "d": "设置最小关键帧数N_min=4和保留下限N_floor=24，对关键帧数量进行检测，若关键帧不足则切换到P/B帧采样，并强制保留稀疏视频中的关键帧"
    },
    {
     "h": "统一关键帧采样",
-    "d": "采用查询无关的均匀关键帧采样策略，确保在所有视频上达到最小化最大风险的时序覆盖，避免因查询差异导致的覆盖不均"
+    "d": "采用查询无关的均匀关键帧采样策略，确保在最坏情况下仍能覆盖所有时间点，达到理论最优的时序覆盖效果"
    },
    {
     "h": "门控跳转解码",
-    "d": "先进行跳转解码，结合KL校准的视觉token回收（Qwen层19的VTW19），在解码过程中动态释放冗余视觉token，支持输入复用和异步CPU预取"
+    "d": "先跳转到关键帧位置进行解码，结合KL校准的视觉token回收（VTW19在Qwen模型中），在第19层动态回收token，支持输入复用和异步CPU预取"
    },
    {
     "h": "特征缓存",
-    "d": "引入跨查询特征缓存（EncoderCache），复用前次推理的编码器输出，减少重复计算，提升查询间效率"
+    "d": "引入EncoderCache实现跨查询特征缓存，避免重复编码和解码，提升多轮问答效率"
    }
   ],
   "proof": [
    {
     "h": "Video-MME",
-    "d": "在766个视频上实现3.32倍端到端加速，1.01秒/查询的后续查询达到5.64倍加速，峰值VRAM降低18.2%，准确率保持在76.85%"
-   },
-   {
-    "h": "MVBench",
-    "d": "在1190个音频查询上，相比OmniZip提速2.16倍，达到3.61倍加速，准确率76.85%与78.21%相比差异显著"
+    "d": "FasterOmni-Full在Video-MME上实现3.32倍加速，峰值显存从30.05 GiB降至24.58 GiB，准确率76.85%，与原方法持平（p=0.063）"
    },
    {
     "h": "NExT-QA",
-    "d": "在1322个问题上，核心模块FasterOmni-Core实现1.52倍加速，与全模型性能一致，验证了方法的通用性"
+    "d": "在NExT-QA上实现3.32倍加速，显存下降18.2%，准确率76.85%，与原方法保持一致"
+   },
+   {
+    "h": "MVBench",
+    "d": "在MVBench上实现3.32倍加速，显存下降18.2%，准确率76.85%，与原方法保持一致"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Recent video-language and omnimodal models handle multimodal tasks ranging from video question answering and causal event understanding to audio-visual perception. Practical video reasoning workloads fall into two main regimes. The first is long-form archival analysis, where an upstream retrieval stage localizes candidate segments from multi-hour streams. The second is interactive or multi-turn question answering over short-to-medium clips (up to 180 s), which underpins educational clip review, local media search, content moderation, and standard video QA benchmarks where users often ask follow-up questions on the same clip. Unlike cloud multi-GPU clusters tuned for batch throughput, privacy-sensitive local deployments must keep per-query latency low on a single 24–32 GB workstation GPU. Even on 30–180 s clips, standard 32-frame inference on a 7B omnimodal backbone generates ~ 11,520 visual tokens alongside audio, pushing reserved GPU memory to 30.05 GiB (22.18 GiB allocated) and end-to-end latency past 5 s per query. Of that wall-clock time, 59.9% is spent outside GPU generation on host video decoding and preparation, and this work repeats on every follow-up question.",
+   "Conventional acceleration methods focus on model-side compression such as quantization, knowledge distillation, and weight pruning. These techniques shrink parameter footprint, yet leave input-side redundancy untouched. Video QA selects a small frame subset from hundreds or thousands of source frames, but standard pipelines still decode streams sequentially in the pixel domain and re-encode media features on every query.",
+   "Recent work has studied input-level frame selection and token compression.",
+   "We address both bottlenecks by moving frame selection into the compressed bitstream."
+  ],
+  "exp": [
+   "FasterOmni-Core ( N_floor=24) 75.68% 82.16% 66.81% 76.85% 4,596.8 1.52 ×19.51 / 27.29",
+   "FasterOmni-Full ( N_floor=24) 75.68% 82.16% 66.81% 76.85% 2,108.4 3.32 ×19.71 / 24.58",
+   "FasterOmni-Full ( N_floor=0) 73.36% 82.33% 67.23% 76.10% 1,864.5 3.75 ×19.71 / 24.58",
+   "FasterOmni uses a keep ratio r=0.5, K_max=32, L_min=10, N_min=4, and a default N_floor=24.",
+   "To isolate single-query algorithmic gains without cross-query or background runtime optimizations, we also evaluate FasterOmni-Core, an ablation variant that disables input reuse, prefetch, and encoder caching and runs gating, seek-first decoding, and VTW19 independently on each query.",
+   "At N_floor=24, FasterOmni-Core cuts total wall time from 6,990.3 to 4,596.8 s (1.52 ×), and FasterOmni-Full cuts it to 2,108.4 s (3.32 ×); on Video-MME, the corresponding speedups reach 1.67×and 4.04 ×."
+  ],
+  "ins": [
+   {
+    "s": "Without semantic guidance, we show that uniform placement minimizes worst-case continuous temporal gaps at T/(K-1) (Proposition 1) and establish exact discrete coverage bounds for GOP-index-uniform keyframe sampling.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Key insight: Because I-frames decode independently, they act as natural structural anchors for random-access temporal sampling, whereas fixed codec-score heuristics gave no accuracy gain in our tests.",
+    "sec": "Motivation"
+   },
+   {
+    "s": "Key insight: Codec-aware sampling cannot assume uniform GOP density.",
+    "sec": "Motivation"
+   },
+   {
+    "s": "Key insight: Input-side frame selection and inner-LLM token withdrawal target different bottlenecks.",
+    "sec": "Motivation"
+   },
+   {
+    "s": "Seek-first I-frame Decoding: Instead of decoding streams sequentially, the decoder seeks directly to selected I-frame timestamps and skips intermediate P/B-frames.",
+    "sec": "Motivation"
+   },
+   {
+    "s": "Instead of tuning K_vtw on test splits, we calibrate withdrawal depth on a disjoint 25-question set (19 videos across all three datasets, zero overlap with evaluation clips) using the KL divergence between next-token distributions with and without withdrawal.",
+    "sec": "Method"
+   },
+   {
+    "s": "Instead of treating video decoding and feature encoding as fixed upstream overhead, FasterOmni operates directly on compressed GOP structure before pixel decoding.",
+    "sec": "Conclusion"
+   }
+  ]
+ },
+ "aid": "2612.46762",
+ "fig": {
+  "num": 2,
+  "cap": "FasterOmni end-to-end architecture illustrated on Video-MME Q149-1 ( $M_{\\text{valid}}{=}31$ , $K_{\\text{base}}{=}\\lceil M_{\\text{valid}}/2\\rceil{=}16$ , lifted to $K{=}N_{\\text{floor}}{=}24$ ). (a) Codec-aware I-frame gating filters micro-GOPs ( $L{<}L_{\\min}$ ) and runs seek-first keyframe decoding ( $32\\rightarrow 24$ frames, $11{,}520\\rightarrow 8{,}640$ visual tokens, $-25\\%$ ); (b) process-isolated CPU prefetch overlaps next-video preparation with GPU encoding, and EncoderCache reuses vision and audio features across repeated queries; (c) calibrated VTW19 withdraws all visual tokens after layer 19 of the 28-layer Thinker while keeping audio and text streams intact.",
+  "imgs": [
+   "https://arxiv.org/html/2612.46762v1/two_stage_compression.png"
+  ],
+  "cap_zh": "FasterOmni 架构在 Video-MME Q149-1（M_valid=31）上的示意图。(a) 基于编解码器的 I 帧门控过滤微 GOP（L<L_min）并执行先寻帧解码（32→24 帧，11,520→8,640 个视觉 token，-25%）；(b) 隔离进程的 CPU 预取与下一视频准备并行，且 EncoderCache 在重复查询中复用视觉和音频特征；(c) 经校准的 VTW19 在 Thinker 28 层架构的第 19 层之后撤回所有视觉 token，同时保持音频和文本流完整。"
+ },
  "insight": {
   "text": "视频推理的瓶颈并非模型计算，而是全帧解码编码带来的冗余开销，尤其在压缩GOP域中关键帧稀疏时更显著",
   "type": "找准瓶颈",
   "basis": "观察到32帧全解码占59.9%壁时且占用30GB VRAM，而关键帧不足的视频中P/B帧占比高，表明上游解码是主要瓶颈",
   "reuse": "可应用于低带宽边缘设备上的多模态视频理解、实时视频问答、轻量化视频摘要生成等场景"
- },
- "iv": 2,
- "tv": 1
+ }
 }

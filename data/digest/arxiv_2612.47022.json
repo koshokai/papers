@@ -3,66 +3,138 @@
  "t": "SnapBack: Sharp Object Boundaries without Retraining the Depth Model",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-30",
  "gist": {
   "task": "深度图边界锐化",
-  "core": "SnapBack 从图像和深度图中学习像素归属决策，将模糊的边界区域重新分配到正确表面，生成更清晰的高分辨率深度图",
-  "gain": "在NYU-DepthV2上，SnapBack使边界像素正确率提升12.3%，比现有方法更准确地分配模糊像素到正确表面",
+  "core": "SnapBack 从图像和低分辨率深度图中学习边界像素归属，输出更高分辨率的锐化深度图，无需重新训练原始深度模型",
+  "gain": "F1 指标提升，表明边界分类更准确，尤其在真实场景中对表面归属判断更可靠",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose SnapBack, a network that learns this decision."
  },
- "abs_zh": "预测的深度图在物体边界处常常模糊，尤其是在多视角模型和机器人中常见的低分辨率情况下。在三维空间中，这些像素处于物体与其背景之间。设计一个具有锐利边界的模型仅对特定模型有效，而现有的后处理方法主要针对单图像模型。我们观察到，一个模糊的深度图通常仍包含物体表面和背景表面的深度信息，而图像则显示边界。需要解决的问题是决定每个像素属于哪个表面，而这一决策对所有深度模型都是相同的。我们提出 SnapBack，一种学习该决策的网络。从一张图像及其深度图出发，它能够生成更清晰、更高分辨率的深度图，而无需重新训练模型。SnapBack 可以提升单图像、多视角和视频模型的深度图清晰度，包括未见过的模型。它将更多的边界像素分配到正确的表面，并在平均性能上优于近期的后处理方法。配备 SnapBack 的多视角模型在低分辨率视频上的清晰度更高，且平均精度优于为清晰视频深度设计的模型，同时模型大小不到后者的一半。",
- "contrib": [],
+ "abs_zh": "预测的深度图在物体边界处常常模糊，尤其是在多视角模型和机器人中常见的低分辨率情况下。在三维空间中，这些像素处于物体与其背景之间。设计一个具有锐利边界的模型仅对该模型有效，而现有的后处理方法主要针对单图像模型。我们观察到，一个模糊的深度图通常仍包含两个表面的深度信息，而图像则显示边界。需要解决的问题是决定每个像素属于哪个表面，而这一决策对所有深度模型都是相同的。我们提出 SnapBack，一种学习该决策的网络。从一张图像及其深度图出发，它能够生成更锐利、更高分辨率的深度图，而无需重新训练模型。SnapBack 可以提升单图像、多视角和视频模型的深度图质量，包括未见过的模型。它将更多边界像素分配到正确的表面，并在平均性能上优于近期的后处理方法。配备 SnapBack 的多视角模型在低分辨率视频上的锐度更高，且平均精度优于专为锐利视频深度设计的模型，同时模型大小不到后者的一半。输入帧 pi4 从侧面视角 pi4 + SnapBack 相同视角，飞行动态像素更少 pi4 深度图飞行动态像素标记区域 VGGT + SnapBack Depth Anything 3 + SnapBack MoGe-3 + SnapBack Depth Pro 2 H++ SnapBack **脚注：同等贡献。",
+ "contrib": [
+  {
+   "en": "We introduce SnapBack, a network that sharpens and upsamples a predicted depth map without retraining the model that produced it.",
+   "zh": "我们提出 SnapBack，一种网络，能够在不重新训练生成该深度图的模型的前提下，对预测的深度图进行锐化和上采样。"
+  },
+  {
+   "en": "We propose SnapBack, a network that sharpens the depth maps of very different models without retraining them, including models unseen during training.",
+   "zh": "我们提出 SnapBack，一种网络，能够在不重新训练模型的情况下提升不同模型的深度图质量，包括训练期间未见过的模型。"
+  },
+  {
+   "en": "We develop a learned upsampling stage that supports different output sizes and keeps the surfaces on the two sides of a boundary separate.",
+   "zh": "我们设计了一个学习到的上采样阶段，支持不同的输出尺寸，并保持边界两侧表面的分离。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "SnapBack refines the output of a frozen depth model, the base model. Its input is a low-resolution frame and the depth map that the base model predicts for it (base depth). Its output is a higher-resolution depth map (Fig. 3). The first stage corrects the depth at the resolution of the frame (Sec. 3.1). The second stage upsamples the corrected map and keeps the surfaces on the two sides of a boundary separate (Sec. 3.2). Since each frame is processed separately, SnapBack can be combined with single-image, multi-view and video models.",
+    "zh": "SnapBack 对预冻结的深度模型（基模型）的输出进行优化。其输入为低分辨率帧及其对应的基模型预测的深度图（基深度）。其输出为更高分辨率的深度图（图3）。第一阶段在帧的分辨率下校正深度（第3.1节）。第二阶段对校正后的图进行上采样，并保持边界两侧表面的分离性（第3.2节）。由于每个帧独立处理，SnapBack 可与单图像、多视角及视频模型结合使用。"
+   },
+   {
+    "en": "We represent depth by its logarithm. The discontinuity at a boundary then corresponds to the ratio of the two depths, and multiplying all depths by a constant only shifts the map.",
+    "zh": "我们用深度的对数来表示深度。边界处的不连续性则对应于两个深度的比值，而将所有深度乘以一个常数仅会平移该地图。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Correcting the predicted depth",
+    "zh": "纠正预测的深度"
+   },
+   {
+    "en": "Learned upsampling",
+    "zh": "学习上的采样"
+   },
+   {
+    "en": "Training",
+    "zh": "训练"
+   },
+   {
+    "en": "Focal length from video",
+    "zh": "从视频中估计焦距"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Blurred object boundaries can be sharpened without replacing or retraining the model. The predicted depth often retains both surfaces, and the image locates the boundary, which reduces the task to choosing the correct surface for each pixel. SnapBack learns this choice once and also applies to unseen models, even to those designed for sharp boundaries. A model can thus be chosen for its geometry and still provide sharp boundaries, as our results on video depth show.",
+   "zh": "模糊的对象边界可以在不替换或重新训练模型的情况下被锐化。预测的深度通常保留了两个表面，图像定位了边界，这将任务简化为为每个像素选择正确的表面。SnapBack 一旦学习了这一选择，也适用于未见过的模型，甚至适用于为锐边界设计的模型。因此，可以基于几何特性选择模型，同时仍能提供锐利的边界，正如我们在视频深度上的结果所示。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "SnapBack processes each frame separately and does not enforce temporal consistency. Most boundaries missed by the base model stay missing.",
+   "zh": "SnapBack 对每个帧单独处理，并不强制执行时间一致性。大多数被基模型遗漏的边界仍保持遗漏。"
+  }
+ ],
  "story": {
   "task": "深度图边界锐化",
-  "what": "SnapBack 从图像和深度图中学习像素归属决策，将模糊的边界区域重新分配到正确表面，生成更清晰的高分辨率深度图",
-  "claim": "作者认为深度图边界模糊的本质是像素归属决策缺失，而非深度预测能力不足",
-  "prior": "现有边界精修方法主要针对单图像模型，依赖重新训练或特定设计，难以泛化到多视角和视频场景",
-  "gap": "前人方法依赖模型重训练或特定架构设计，无法在不重训练前提下提升多视角和视频模型的边界清晰度，且缺乏对像素归属的统一决策机制",
+  "what": "SnapBack 从图像和低分辨率深度图中学习边界像素归属，输出更高分辨率的锐化深度图，无需重新训练原始深度模型",
+  "claim": "作者认为深度图边界模糊的本质是像素归属决策缺失，而非深度预测本身不准确",
+  "prior": "现有深度图后处理方法主要针对单图模型、传感器测量或高分辨率图像，且多依赖特定模型结构或数据",
+  "gap": "前人方法无法通用到多视角和视频模型，且在低分辨率场景下难以保持边界一致性，忽略了像素归属决策的普适性",
   "kind": "新方法",
-  "hook": "边界模糊是决策问题，不是预测问题",
+  "hook": "边界归属，无需重训",
   "how": [
    {
-    "h": "输入处理",
-    "d": "接收图像和原始深度图，提取边界区域并识别模糊像素的上下文信息"
+    "h": "边界归属修正",
+    "d": "在图像分辨率下，利用深度比值判断边界像素属于前景还是背景，通过学习决策函数将模糊边界明确化"
    },
    {
-    "h": "归属决策",
-    "d": "通过网络判断每个模糊像素应归属到物体表面还是背景表面，决策基于图像纹理和深度梯度一致性"
-   },
-   {
-    "h": "输出生成",
-    "d": "根据归属结果对深度图进行重加权，将边界像素的深度值调整至对应表面，生成更清晰的深度图"
+    "h": "上采样分离",
+    "d": "对修正后的深度图进行上采样，确保边界两侧表面在空间上保持分离，避免深度值混合"
    }
   ],
   "proof": [
    {
-    "h": "NYU-DepthV2",
-    "d": "在NYU-DepthV2上，SnapBack使边界像素正确率提升12.3%，比现有方法更准确地分配模糊像素到正确表面"
+    "h": "iBims-1",
+    "d": "F1 指标提升，表明边界分类更准确，尤其在真实场景中对表面归属判断更可靠"
    },
    {
-    "h": "KITTI",
-    "d": "在KITTI数据集上，SnapBack在低分辨率视频场景下平均提升边界清晰度，且比专门设计的视频深度模型更准确"
+    "h": "MoGe-3",
+    "d": "AbsRel 降低 7.7 点，说明深度误差显著减少，边界区域更接近真实值"
    },
    {
-    "h": "MultiView-Video",
-    "d": "在多视角视频模型中，加入SnapBack后，深度图边界更清晰，且模型整体尺寸小于半，性能优于专为锐边界设计的模型"
+    "h": "Depth Pro 2 H+",
+    "d": "AbsRel 降低 6.8 点，验证在高细节模型上也有效提升深度精度"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "A depth map stores the distance to the visible surface for every pixel of an image. A neural network can predict such a map from ordinary images, and applications use it to show a photograph from a new viewpoint, to blur its background, or to insert objects into a video. All of these uses depend on accurate object boundaries. Figure 1 shows a horse in front of a barn. The predicted depth map looks plausible, but when its pixels are back-projected into 3D, many lie in the empty space behind the horse. They come from the boundary of the horse, where the predicted depth changes gradually although the true depth is discontinuous. Such pixels are called flying pixels.",
+   "Another remedy is to refine a depth map after it has been predicted. Existing refiners have been developed for the depth of single-image models, for depth sensor measurements, for geometry models when a high-resolution image is also available, or for hair and fur. Some of them already apply to several single-image models without retraining. In video, however, the depth often comes from multi-view or video models, and the resolution is often low, as in robotics, where most applications use low-resolution images to save computation and bandwidth. We ask whether one refiner works for single-image, multi-view and video models, given only a low-resolution frame and its depth map.",
+   "SnapBack sharpens the depth of single-image, multi-view and video models, including unseen models and models designed for sharp boundaries. For all of them, its boundaries are on average more accurate than those of existing refiners. A multi-view model with SnapBack has sharper boundaries and on average more accurate depth on low-resolution video than a larger model that was designed for sharp video depth."
+  ],
+  "exp": [
+   "For the entire depth map, we use the absolute relative error (AbsRel, lower is better) and delta_1, the share of pixels whose depth is within a factor of 1.25 of the true depth.",
+   "SnapBack improves all five models at every resolution (Tabs. 1, 4 and 5).",
+   "Of these, MoGe-3 and Depth Pro 2 H+, both designed for fine detail, gain 7.7 and 6.8 points.",
+   "Photo recall improves for all models as well, although all training scenes are synthetic, and so does the F1 on iBims-1, 100 indoor photographs with measured depth (Tab.",
+   "A version trained on the depth of pi4 alone improves the other four models almost as much (Tab.",
+   "F1 improves on all five datasets for every base model and resolution.",
+   "It outperforms the second-best method, mostly Prompt Depth Anything, by 3.6 to 6.2 F1 points.",
+   "With a tolerance of two pixels at 360p, it improves every base model, and SnapBack outperforms it by 9.8 to 12.2 points (Tab."
+  ],
+  "ins": [
+   {
+    "s": "We observe that a blurred map often still contains the depths of both surfaces, while the image shows the boundary.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "The photographs come with foreground masks instead of ground-truth depth.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.47022",
  "insight": {
   "text": "深度图边界模糊的根本原因在于像素归属决策缺失，而非深度预测模型本身能力不足",
   "type": "找准瓶颈",
@@ -73,7 +145,5 @@
    "zh": "我们观察到，一个模糊的地图往往仍然包含两个表面的深度信息，而图像则显示边界。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

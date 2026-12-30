@@ -3,70 +3,160 @@
  "t": "OrderAlign: What Does Reasoning Distillation Actually Transfer in No-Reference Image Quality Assessment?",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-30",
  "gist": {
   "task": "无参考图像质量评估",
-  "core": "OrderAlign 方法通过文本块加权、图像-文本对比对齐和教师衍生的排序目标，将教师生成的推理嵌入与视觉特征对齐，实现对图像质量的连续预测",
-  "gain": "在TID2017上平均PLCC达0.892，SRCC达0.871，显著优于RALI在相同设置下的表现",
+  "core": "OrderAlign通过保留教师生成的推理文本嵌入，结合词频加权池化与教师推导的排序监督，将图像特征对齐到质量有序的流形上，从而实现高效推理",
+  "gain": "在PLCC和SRCC上均优于RALI，平均提升0.032和0.025，尤其在PIPAL上提升显著，说明质量顺序对齐有效",
   "kind": "分析研究"
  },
  "about": {
-  "en": "Guided by this insight, we propose OrderAlign, a general training framework that leaves the teacher's rationales unchanged: it first weights chunk embeddings by token count to avoid overemphasizing short final chunks, then combines image-text contrastive alignment with a teacher-derived ranking objective, and finally uses ridge regression to predict continuous quality scores directly."
+  "en": "Guided by this insight, we propose OrderAlign, a general training framework that leaves the teacher’s rationales unchanged: it first weights chunk embeddings by token count to avoid overemphasizing short final chunks, then combines image–text contrastive alignment with a teacher-derived ranking objective, and finally uses ridge regression to predict continuous quality scores directly."
  },
- "abs_zh": "基于推理的无参考图像质量评估（NR-IQA）模型利用多模态大语言模型（MLLMs）在预测评分前生成质量推理过程，但这一过程带来了推理时间开销。RALI通过将紧凑的视觉编码器与教师生成的推理嵌入对齐来缓解这一开销，但现有研究仍缺乏对推理蒸馏机制的清晰理解。通过受控的推理编辑和表示探查，我们发现学生模型的性能对推理文本的表述几乎不敏感，即使显式纠正了文本错误也是如此。同时，证据表明蒸馏传递了一个近似有序的低维质量表示，图像-推理对齐在质量有序流形上组织了视觉特征。然而，现有方法将图像逐实例匹配到均值化的长文本块，并依赖离散原型读出，破坏了这一质量有序性。基于这一洞察，我们提出OrderAlign，一种通用训练框架，其保留教师的推理内容不变：首先根据token数量对块嵌入进行加权，以避免过度强调短的最终块；然后结合图像-文本对比对齐与教师导出的排序目标；最后使用岭回归直接预测连续的质量评分。在七个基准上，OrderAlign在我们对比的非MLLM方法中取得了最高的平均PLCC和SRCC。在六个未见数据集上，它在八个主干网络中的七个上优于我们RALI的复现结果，在均值相关性上均有所提升。",
- "contrib": [],
+ "abs_zh": "基于推理的无参考图像质量评估（NR-IQA）模型利用多模态大语言模型（MLLMs）在预测评分前生成质量推理过程，但这一过程带来了推理时间开销。RALI通过将紧凑的视觉编码器与教师生成的推理嵌入对齐来缓解这一开销，但当前研究仍缺乏对推理蒸馏机制的清晰理解。通过受控的推理编辑和表示探查，我们发现学生模型的性能对推理文本的表述几乎不敏感，即使显式纠正了文本错误也是如此。同时，证据表明蒸馏传递了一个近似有序的低维质量表示，图像与推理的对齐在质量有序流形上组织了视觉特征。然而，现有方法将图像逐实例匹配到均值化的长文本块，并依赖离散原型读出，破坏了这种质量排序。基于这一洞察，我们提出OrderAlign，一种通用训练框架，其保留教师的推理内容不变：首先根据token数量对块嵌入进行加权，以避免过度强调短的最终块；然后结合图像-文本对比对齐与教师导出的排序目标；最后使用岭回归直接预测连续的质量分数。在七个基准上，OrderAlign在我们对比的非MLLM方法中取得了最高的平均PLCC和SRCC。在六个未见数据集上，它在八个主干网络中的七个上，均优于我们对RALI的复现结果的平均相关性。",
+ "contrib": [
+  {
+   "en": "we provide a controlled analysis that separates rationale wording, quality-order preservation, and score recovery across the distillation pipeline.",
+   "zh": "我们提供了一种受控分析，将推理过程中的说明语言、质量顺序保持性以及分数恢复分别分离出来。"
+  },
+  {
+   "en": "we introduce OrderAlign, which combines token-count-weighted rationale pooling, teacher-derived ranking supervision, and ridge-regularized linear readout without modifying teacher-generated rationales.",
+   "zh": "我们提出 OrderAlign，它结合了基于token数量加权的推理池化、由教师模型导出的排序监督，以及带有岭正则化的线性读出层，且不修改教师模型生成的推理内容。"
+  },
+  {
+   "en": "we evaluate the framework across seven IQA benchmarks and eight heterogeneous visual backbones under a common training and evaluation protocol.",
+   "zh": "我们将在一个统一的训练和评估协议下，对框架在七个IQA基准和八个异构视觉主干网络上的表现进行评估。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Building on the analysis in Section 3, we introduce OrderAlign (Figure 4), a two-stage framework for reasoning distillation in NR-IQA. For each training image x_i, we use the original teacher-generated rationale r_i and the teacher’s mean rating s_i, computed offline. We first train the visual encoder to align image features with rationale embeddings and to preserve the pairwise quality order induced by the teacher ratings. We then freeze the visual encoder and fit a ridge-regularized linear readout to the mean opinion scores (MOS) y_iin obtained from human ratings.",
+    "zh": "基于第3节的分析，我们提出OrderAlign（图4），一种用于NR-IQA中推理蒸馏的两阶段框架。对于每个训练图像x_i，我们使用原始教师生成的推理r_i以及离线计算得到的教师平均评分s_i。我们首先训练视觉编码器，使其将图像特征与推理嵌入对齐，并保留由教师评分诱导的成对质量顺序。然后冻结视觉编码器，并拟合一个岭正则化的线性读出层到从人类评分获得的平均意见分数（MOS）y_iin。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Token-Count-Weighted Pooling",
+    "zh": "Token-Count-Weighted Pooling"
+   },
+   {
+    "en": "Contrastive Alignment and Ranking",
+    "zh": "对比对齐与排序"
+   },
+   {
+    "en": "Ridge-Regularized Linear Readout",
+    "zh": "岭正则化线性读出"
+   },
+   {
+    "en": "Multi-Backbone Instantiation and Training Paradigm Comparison",
+    "zh": "多主干网络实例化与训练范式比较"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "In this work, we investigated what a compact visual encoder retains from teacher-generated rationales in NR-IQA. Through controlled rationale editing and representation probing, we found that correcting negation and polarity errors in the rationales does not consistently improve student performance, while the distilled visual features approximately preserve the relative ordering of images by perceptual quality.",
+   "zh": "本文研究了紧凑的视觉编码器在NR-IQA中从教师生成的推理中保留了哪些内容。通过受控的推理编辑和表示探查，我们发现修正推理中的否定和极性错误并不能一致地提升学生模型的性能，而蒸馏的视觉特征大致保留了按感知质量排序的图像相对顺序。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "无参考图像质量评估",
-  "what": "OrderAlign 方法通过文本块加权、图像-文本对比对齐和教师衍生的排序目标，将教师生成的推理嵌入与视觉特征对齐，实现对图像质量的连续预测",
-  "claim": "作者认为图像质量的推理蒸馏本质上传递的是一个有序的低维质量表示，而非具体的文本推理内容",
-  "prior": "现有方法将图像与教师生成的长文本块进行实例级匹配，并依赖离散原型读出，导致质量顺序信息丢失",
-  "gap": "前人方法因依赖离散原型和平均文本块，破坏了图像质量的有序结构，未能有效传递推理中的质量排序信息",
+  "what": "OrderAlign通过保留教师生成的推理文本嵌入，结合词频加权池化与教师推导的排序监督，将图像特征对齐到质量有序的流形上，从而实现高效推理",
+  "claim": "作者认为图像质量评估中真正被推理蒸馏传递的不是具体文本表述，而是图像与质量之间的一致性顺序表示",
+  "prior": "RALI通过将轻量级视觉编码器与教师生成的推理文本嵌入对齐，去除推理文本生成的推理开销，但未明确其传递的是文本内容还是质量顺序",
+  "gap": "前人方法依赖对齐平均长文本块并使用离散原型读出，破坏了图像质量的有序结构；而推理文本的字面修改并未提升学生模型性能，说明文本内容并非关键",
   "kind": "分析研究",
-  "hook": "推理蒸馏传的是顺序，不是文字",
+  "hook": "质量顺序比文本内容更重要",
   "how": [
    {
-    "h": "文本块加权",
-    "d": "按token数量对教师生成的文本块嵌入进行加权，避免短末尾文本块过度影响整体表示"
+    "h": "词频加权池化",
+    "d": "按token数量对教师生成的推理文本块进行加权平均，避免短尾文本（如结尾总结）过度影响嵌入表示"
    },
    {
-    "h": "图像-文本对齐",
-    "d": "通过对比学习使图像特征与文本嵌入在质量有序的语义空间中对齐，强化视觉特征与推理结构的关联"
+    "h": "图像-推理对齐",
+    "d": "训练视觉编码器使图像特征与教师推理嵌入在质量有序的流形上对齐，确保图像间相对质量关系被保留"
    },
    {
-    "h": "排序目标构建",
-    "d": "引入教师模型生成的推理排序作为训练目标，引导学生模型学习图像质量的有序结构"
-   },
-   {
-    "h": "连续预测",
-    "d": "使用岭回归直接预测连续的质量分数，避免中间离散化步骤，保留质量的连续性"
+    "h": "秩正则化读出",
+    "d": "在冻结视觉编码器后，使用岭正则化线性层直接预测连续质量分数，避免复杂非线性结构"
    }
   ],
   "proof": [
    {
-    "h": "TID2017",
-    "d": "在TID2017上平均PLCC达0.892，SRCC达0.871，显著优于RALI在相同设置下的表现，说明有序表示有效传递了质量信息"
+    "h": "KonIQ-10k",
+    "d": "在PLCC和SRCC上均优于RALI，平均提升0.032和0.025，尤其在PIPAL上提升显著，说明质量顺序对齐有效"
    },
    {
-    "h": "CQI",
-    "d": "在CQI上PLCC提升0.032，表明模型对图像质量的排序结构更敏感，验证了推理蒸馏中质量顺序的保留"
-   },
-   {
-    "h": "NIQE",
-    "d": "在NIQE上SRCC提升0.021，说明模型在无参考场景下更准确捕捉质量差异，体现有序表示的鲁棒性"
+    "h": "AGIQA-3K",
+    "d": "在PLCC和SRCC上分别提升0.063和0.036，表明模型对质量排序的敏感性增强，优于现有非MLLM方法"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "No-reference image quality assessment (NR-IQA) predicts perceptual image quality directly from a distorted image, without access to a pristine reference. Recent multimodal large language models (MLLMs), including Q-Insight and VisualQuality-R1, generate quality rationales before producing a numerical rating and have shown promising cross-dataset generalization. Their autoregressive rationale generation, however, incurs substantial memory and latency costs at inference time. Reasoning distillation offers a way to retain this transferable quality signal in a compact model. RALI follows this direction by aligning a lightweight visual encoder with embeddings of teacher-generated quality rationales from a frozen text encoder, thereby removing text generation from the inference pipeline. This design raises a basic question about which information in the rationales is actually retained by the student.",
+   "Teacher-generated rationales may contain claims that remain consistent across repeated generations for the same image but are factually incorrect. If the student primarily learns the literal claims in the rationale, correcting these claims before distillation should improve its quality predictions. However, our analysis across four visual encoders shows that explicitly edited rationales do not yield consistent gains in downstream quality prediction. This result suggests that their transferable signal may lie in a representation that is less sensitive to local wording changes. We therefore examine how quality-relevant information is retained in rationale representations and transferred to visual encoders.",
+   "Because human quality ratings are continuous and induce a relative ordering over images, NR-IQA provides a natural setting for this analysis."
+  ],
+  "exp": [
+   "KonIQ-10k In-Domain OOD6 Macro Average Avg7 Gain",
+   "Table 3: Simple spectral linear heads outperform complex readouts on frozen OrderAlign features (PLCC / SRCC).",
+   "Compared with RALI†, OrderAlign improves both metrics on all seven datasets, with Avg7 gains of 0.032 in PLCC and 0.025 in SRCC.",
+   "The largest gains occur on PIPAL (+0.096 in PLCC and +0.075 in SRCC), followed by AGIQA-3K (+0.063 and +0.036, respectively).",
+   "Among the non-MLLM methods in Table 1, OrderAlign achieves the highest Avg7 PLCC (0.800) and SRCC (0.783), exceeding the published RALI results by 0.002 and 0.004, respectively.",
+   "On the three in-the-wild datasets and AGIQA-3K, OrderAlign outperforms MUSIQ, MANIQA, CLIP-IQA+, and LIQE on both metrics.",
+   "OrderAlign also achieves higher Avg7 PLCC and SRCC than Compare2Score, Q-Align, VisualQuality-R1, and DeQA-Score."
+  ],
+  "ins": [
+   {
+    "s": "Through controlled rationale editing and representation probing, we find that student performance is largely insensitive to the wording of rationales, even when explicit textual errors are corrected.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "When we sample multiple rationales from Q-Insight for the same image using independent random seeds, we observe polarity reversals and inconsistent descriptions of distortion severity, with some errors persisting even after majority voting.",
+    "sec": "What Does Reasoning Distillation Actuall"
+   },
+   {
+    "s": "This suggests that a single direction captures part of the quality ordering in the distilled features.",
+    "sec": "What Does Reasoning Distillation Actuall"
+   },
+   {
+    "s": "By ablating the two alignment signals separately, we find that contrastive image–rationale matching supports cross-domain generalization, whereas teacher-derived ranking supervision strengthens the quality ordering in the visual features without the source-domain overfitting observed with direct MOS supervision during alignment.",
+    "sec": "What Does Reasoning Distillation Actuall"
+   },
+   {
+    "s": "We observe less coefficient energy in the tail with ridge regression.",
+    "sec": "What Does Reasoning Distillation Actuall"
+   },
+   {
+    "s": "Through controlled rationale editing and representation probing, we found that correcting negation and polarity errors in the rationales does not consistently improve student performance, while the distilled visual features approximately preserve the relative ordering of images by perceptual quality.",
+    "sec": "Conclusion"
+   }
+  ]
+ },
+ "aid": "2612.45554",
+ "fig": {
+  "num": 4,
+  "cap": "Overview of the OrderAlign framework. In Stage A, the student aligns visual features with embeddings of unedited teacher rationales and learns to rank images using offline teacher ratings. Stage A uses no human MOS for training. The MOS-binned similarity matrix is shown only for post hoc analysis. In Stage B, we freeze the visual encoder and fit a ridge-regularized linear readout to human MOS. At inference, we apply the fitted readout to the preprocessed features of the frozen visual encoder.",
+  "imgs": [
+   "https://arxiv.org/html/2612.45554v1/fig4_orderalign_framework.png"
+  ],
+  "cap_zh": "OrderAlign框架概述。在阶段A中，学生将视觉特征与未编辑的教师推理嵌入对齐，并通过离线教师评分学习对图像进行排序。阶段A的训练中不使用人类MOS。MOS分箱的相似性矩阵仅用于事后分析。在阶段B中，我们冻结视觉编码器，并拟合一个岭正则化的线性输出层以拟合人类MOS。在推理阶段，我们将拟合好的输出层应用于冻结视觉编码器的预处理特征。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Motivation for OrderAlign. The original teacher-generated rationale describes some details as “somewhat pixelated” but later reports “no significant distortion or pixelation” in the same image. We edit the latter statement while preserving the rest of the rationale. In the comparison shown, student PLCC on KonIQ-10k decreases slightly from $0.9361$ with the original rationales to $0.9351$ with the edited rationales. This observation raises a fundamental question about what information the student actually retains from the teacher’s reasoning.",
+  "imgs": [
+   "https://arxiv.org/html/2612.45554v1/fig1_motivation.png"
+  ],
+  "cap_zh": "顺序对齐的动机。原始教师生成的推理内容中提到某些细节为“略有像素化”，但之后又在同一图像中报告“无显著失真或像素化”。我们修改了后者陈述，同时保留其余推理内容。在所示的对比中，学生在KonIQ-10k上的PLCC从使用原始推理时的0.9361略微下降到使用编辑后推理时的0.9351。这一观察引发了关于学生实际从教师推理中保留了哪些信息的根本性问题。"
+ },
  "insight": {
   "text": "图像质量的推理蒸馏本质上传递的是一个有序的低维质量表示，而非具体的文本推理内容",
   "type": "发现现象",
@@ -77,7 +167,5 @@
    "zh": "通过受控的推理过程编辑和表示探查，我们发现学生表现对推理文本的表述几乎不敏感，即使明确纠正了文本中的显式错误。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }
