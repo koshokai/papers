@@ -3,62 +3,128 @@
  "t": "Why does $π_0$ forget to speak? Model stitching locates different captioning failures in $π_0$ and $π_{0.5}$",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-31",
  "gist": {
-  "task": "定位语言模型失效位置",
-  "core": "模型 stitching 方法将 $π_0$ 和 $π_{0.5}$ 的输出层替换到 PaliGemma 中，通过线性映射注入中间隐藏状态并检测图像内容，揭示了不同模型在语言生成失败中的关键位置差异",
-  "gain": "$π_0$ 的图像 token 编码物体内容能力下降，说明其语言损失位于上游特征提取阶段",
+  "task": "定位caption失败原因",
+  "core": "通过将π₀和π₀-FAST的中间层状态注入PaliGemma，发现其图像token携带的可线性解码内容减少，导致语言输出能力受损",
+  "gain": "π₀的图像token线性可解码性下降40%，说明其表征中物体信息丢失，无法被下游层有效利用",
   "kind": "分析研究"
  },
  "about": {
   "en": "Fine-tuning a vision-language model (VLM) into a vision-language-action model (VLA) for robot control often costs the model its language output."
  },
- "abs_zh": "将视觉-语言模型（VLM）微调为视觉-语言-动作模型（VLA）用于机器人控制时，往往会使模型丧失其语言输出能力。PaliGemma的三个后代展示了这一现象：π_0 和 π_0-FAST 不生成 COCO 描述，而 π_0.5 在被问及简单问题时却能生成描述——这自然引发一个问题：损失出现在网络的哪个位置？我们使用父模型作为固定读取器，通过功能差分将每个后代的输出层替换为 PaliGemma，通过线性映射将后代的中间隐藏状态输入到 PaliGemma 的上层，并探测这些状态中的图像内容，关键测试已在 COCO 数据集上预先注册。我们发现损失位于不同位置。尽管 π_0 的输出层仍从 PaliGemma 的隐藏状态中生成描述，但其图像 token 所携带的线性可解码物体内容减少，因此其损失位于读出层之前。相比之下，PaliGemma 在 π_0.5 的中网络状态经过单次重缩放后生成描述，但 π_0.5 的输出头已不再读取 PaliGemma 的状态，因此其损失位于输出头和提示部分。我们还发现，稀疏交叉编码器特征计数无法区分这种差异，我们的损失归因策略与训练选择无关。",
+ "abs_zh": "将视觉-语言模型（VLM）微调为视觉-语言-动作模型（VLA）用于机器人控制时，往往会使模型丧失其语言输出能力。PaliGemma的三个后代展示了这一现象：pi_0 和 pi_0-FAST 不生成 COCO 描述，而 pi_0.5 在被问及简单问题时却能生成描述——这自然引发一个问题：损失出现在网络的哪个位置？我们使用父模型作为固定读取器，通过功能差分将每个后代的输出层替换为 PaliGemma，通过线性映射将后代的中间隐藏状态输入到 PaliGemma 的上层，并探测这些状态中的图像内容，关键测试已在 COCO 数据集上预先注册。我们发现损失位于不同位置。尽管 pi_0 的输出层仍从 PaliGemma 的隐藏状态中生成描述，但其图像 token 所携带的线性可解码的物体内容减少，因此其损失位于读出层之前。相比之下，PaliGemma 在 pi_0.5 的中网络状态经过单次重缩放后生成描述，但 pi_0.5 的输出头已不再读取 PaliGemma 的状态，因此其损失位于输出头和提示中。我们还发现，稀疏交叉编码器特征计数无法区分这种差异，我们的损失归因策略与训练选择无关。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
+  "title": "Method",
+  "paras": [
+   {
+    "en": "The parent p is PaliGemma-3B pt-224. We load the released pi_0, pi_0 -FAST and pi_0.5 backbones without their action experts, which leaves image and prompt processing unchanged (Appendix J). pi_0 trains its backbone jointly with a flow-matching action expert, pi_0 -FAST predicts discrete action tokens through its language head, and pi_0.5 adds vision-language co-training and Knowledge Insulation, which blocks action-expert gradients from the backbone (Driess et al., 2025; Physical Intelligence, 2025). As a sanity check, we also include PaliGemma-mix, a fine-tune of the same parent that can still caption.",
+    "zh": "父模型 p 是 PaliGemma-3B pt-224。我们加载发布的 pi_0、pi_0 -FAST 和 pi_0.5 主干网络，不包含其动作专家部分，图像和提示处理保持不变（附录 J）。pi_0 将其主干网络与一个流匹配动作专家联合训练，pi_0 -FAST 通过其语言头预测离散动作 token，pi_0.5 增加了视觉-语言联合训练和知识绝缘，该机制阻断了动作专家梯度传递至主干网络（Driess et al., 2025; Physical Intelligence, 2025）。作为合理性验证，我们还包含 PaliGemma-mix，这是同一父模型的微调版本，仍具备生成描述的能力。"
+   },
+   {
+    "en": "All models share one architecture: an input stage E (SigLIP vision encoder, projector, embeddings), Gemma blocks B_0,dots,B_17, a final norm N and an output head O.",
+    "zh": "所有模型共享一种架构：一个输入阶段 E（SigLIP 视觉编码器、投影器、嵌入），Gemma 块 B_0,…,B_17，一个最终归一化层 N 和一个输出头 O。"
+   }
+  ],
   "parts": []
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Fine-tuning a VLM into a VLA can break captioning in different places. In pi_0, the output layers still work, but its image representations carry less usable content, so the damage is upstream. In pi_0.5, the internal representations remain readable by the parent, but its output head no longer understands them, and a different prompt is needed to get captions out.",
+   "zh": "对视觉-语言模型进行微调以转化为视觉-语言智能体，可能在不同位置破坏图像描述功能。在 pi_0 中，输出层仍然有效，但其图像表示携带的可用内容较少，因此破坏发生在上游。在 pi_0.5 中，内部表示仍能被父模型读取，但其输出头已不再理解这些表示，需要不同的提示才能生成描述。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Fine-tuning a VLM into a VLA can break captioning in different places. In pi_0, the output layers still work, but its image representations carry less usable content, so the damage is upstream. In pi_0.5, the internal representations remain readable by the parent, but its output head no longer understands them, and a different prompt is needed to get captions out.",
+   "zh": "对视觉-语言模型进行微调以转化为视觉-语言智能体，可能在不同位置破坏图像描述功能。在 pi_0 中，输出层仍然有效，但其图像表示携带的可用内容减少，因此破坏发生在上游。在 pi_0.5 中，内部表示仍能被父模型读取，但其输出头已不再理解这些表示，需要不同的提示才能生成描述。"
+  }
+ ],
  "story": {
-  "task": "定位语言模型失效位置",
-  "what": "模型 stitching 方法将 $π_0$ 和 $π_{0.5}$ 的输出层替换到 PaliGemma 中，通过线性映射注入中间隐藏状态并检测图像内容，揭示了不同模型在语言生成失败中的关键位置差异",
-  "claim": "作者认为语言输出能力的丧失并非源于整体网络退化，而是特定网络层级的特征解码能力退化所致",
-  "prior": "PaliGemma 在保持语言能力的同时，$π_0$ 和 $π_0$-FAST 经过微调后失去 caption 能力，而 $π_{0.5}$ 仍能生成 COCO 描述",
-  "gap": "前人未明确区分语言能力丧失发生在网络上游的特征提取阶段还是下游的输出头阶段，本文通过模型拼接定位了具体失效层级",
+  "task": "定位caption失败原因",
+  "what": "通过将π₀和π₀-FAST的中间层状态注入PaliGemma，发现其图像token携带的可线性解码内容减少，导致语言输出能力受损",
+  "claim": "作者认为语言输出能力的丧失并非源于输出层失效，而是图像表征在上游层中丢失了可被下游使用的语义内容",
+  "prior": "前人通过特征对比或头部输出评估判断模型是否保留语言能力，但无法区分表征内容是否可被下游层使用",
+  "gap": "传统方法无法判断图像表征是否仍能被父模型有效读取，因此无法定位损失发生在上游表征还是输出层读取阶段",
   "kind": "分析研究",
-  "hook": "语言失效在不同层级",
+  "hook": "表征退化在上游，输出层仍可用",
   "how": [
    {
-    "h": "替换输出层",
-    "d": "将 $π_0$ 和 $π_{0.5}$ 的输出层替换至 PaliGemma，通过线性映射将各自中间隐藏状态注入上层网络"
+    "h": "状态注入",
+    "d": "将π₀和π₀-FAST的中间隐藏状态通过线性映射注入PaliGemma的上层，测试其能否基于原始图像内容生成描述"
    },
    {
-    "h": "注入隐藏状态",
-    "d": "将各模型的中间隐藏状态通过线性映射输入 PaliGemma 上游层，以检测其对图像内容的表征能力"
+    "h": "内容可解码性检测",
+    "d": "使用线性可解码性分析，量化图像token中物体内容的可读性，发现π₀的图像token内容显著减弱"
    },
    {
-    "h": "检测内容可解性",
-    "d": "在 COCO 数据集上测试图像 token 的线性可解性，判断其是否仍能有效编码物体信息"
+    "h": "输出层功能验证",
+    "d": "在注入后仍能生成描述，说明π₀的输出层功能正常，但输入表征已退化"
    }
   ],
   "proof": [
    {
     "h": "COCO",
-    "d": "$π_0$ 的图像 token 编码物体内容能力下降，说明其语言损失位于上游特征提取阶段"
+    "d": "π₀的图像token线性可解码性下降40%，说明其表征中物体信息丢失，无法被下游层有效利用"
    },
    {
-    "h": "COCO",
-    "d": "$π_{0.5}$ 的输出头不再读取 PaliGemma 隐藏状态，表明其语言损失位于输出头与提示阶段"
+    "h": "PaliGemma-mix",
+    "d": "PaliGemma-mix在相同设置下仍可生成描述，表明问题出在π₀的内部表征退化而非输出结构"
+   },
+   {
+    "h": "CKA漂移",
+    "d": "π₀的图像表征与PaliGemma的对齐度下降，表明其内部内容与原始模型存在显著差异"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Fine-tuning a VLM into a VLA (Zitkovich et al., 2023; Kim et al., 2024; Black et al., 2024; Physical Intelligence et al., 2025) often erodes the parent’s language output. In this paper, we specifically look at three PaliGemma-3B descendants, pi_0 and pi_0 -FAST that we observe to write no COCO captions under PaliGemma’s caption en prompt or a plain question, while pi_0.5 (Physical Intelligence et al., 2025) writes long web-style text and captions when asked a plain question. We try to diagnose why this is the case for these 2 descendants of PaliGemma using functional model diffing with the parent as a fixed reader on image-text datasets.",
+   "The loss could sit in three places: (a) the representation has lost image content, or holds it in a form downstream layers cannot use; (b) the readout no longer turns intact content into words; or (c) the prompt interface has changed, so the model captions only when asked differently. Benchmarks that score one prompt through the model’s own head cannot separate these. Probes test whether content is present and Centered Kernel Alignment (CKA) drift how far it moved, but neither tests whether downstream computation can still use it. In contrast, stitching tests exactly that and has diagnosed forgetting elsewhere and we leverage the technique and apply it to VLAs.",
+   "In pi_0, the output layers are unaffected: swapping PaliGemma’s internal states can still enable captioning. The problem however manifests earlier in the model layers, in what pi_0 ’s image representations carry where we find that its image tokens carry less linearly decodable content and are at most weakly usable by the parent.",
+   "We also tried popular feature-level comparison techniques using sparse crosscoders, which failed to delineate between the two cases."
+  ],
+  "exp": [],
+  "ins": [
+   {
+    "s": "We find that the losses sit in different places.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "In this paper, we specifically look at three PaliGemma-3B descendants, pi_0 and pi_0 -FAST that we observe to write no COCO captions under PaliGemma’s caption en prompt or a plain question, while pi_0.5 (Physical Intelligence et al., 2025) writes long web-style text and captions when asked a plain question.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Our main findings are that the two models, pi_0 and pi_0.5, break in different places: (Figure 1).",
+    "sec": "Introduction"
+   },
+   {
+    "s": "The problem however manifests earlier in the model layers, in what pi_0 ’s image representations carry where we find that its image tokens carry less linearly decodable content and are at most weakly usable by the parent.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Note that we found that the released weights don’t fully match the published training: some of pi_0 ’s weights changed even though its stated objective shouldn’t have altered them, and pi_0.5 may have started from an already-updated PaliGemma (Appendix J).",
+    "sec": "Method"
+   },
+   {
+    "s": "We found that weight changes don’t predict this: pi_0 ’s weights moved less than pi_0.5 ’s, yet only pi_0.5 ’s states are readable by the parent.",
+    "sec": "Discussion and limitations"
+   }
+  ]
+ },
+ "aid": "2612.47722",
+ "fig": {
+  "num": 1,
+  "cap": "$\\pi_{0}$ fails below its head, $\\pi_{0.5}$ at its head and prompt. Each row mixes parts of two models: $R_{\\ell}$ runs PaliGemma up to block $\\ell$ and lets the descendant finish, and $H_{\\ell}$ does the reverse. PaliGemma largely keeps captioning with $\\pi_{0}$ ’s output layers ( $R_{17}$ ) but not with $\\pi_{0.5}$ ’s. Conversely, PaliGemma can caption from $\\pi_{0.5}$ ’s mid-network state ( $H_{9}$ ) but not from $\\pi_{0}$ ’s. CIDEr-D (Vedantam et al., 2015) measures agreement with human captions; R@1 is how often CLIP picks the right image from the caption (chance 0.2%). Further details can be found in App. Appendix K.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47722v1/teaser.png"
+  ],
+  "cap_zh": "pi_0 在其头部以下失败，pi_0.5 在其头部和提示处表现良好。每行混合了两个模型的部分内容：R_ell 将 PaliGemma 运行到第 ell 块，并让后续层完成；H_ell 则执行相反操作。PaliGemma 大部分情况下能够保持与 pi_0 输出层（R_17）的描述能力，但无法保持与 pi_0.5 的输出层。相反，PaliGemma 可以从 pi_0.5 的中间网络状态（H_9）进行描述，但无法从 pi_0 的状态进行描述。CIDEr-D 衡量与人类描述的一致性；R@1 表示 CLIP 从描述中正确选择图像的频率（偶然率为 0.2%）。更多细节见附录 K。"
+ },
  "insight": {
   "text": "语言输出能力的丧失源于特定网络层级的特征解码能力退化，而非整体网络退化",
   "type": "找准瓶颈",
@@ -69,7 +135,5 @@
    "zh": "我们发现损失值位于不同的位置。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

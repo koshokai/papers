@@ -3,76 +3,135 @@
  "t": "Rethinking 4D Occupancy Forecasting as Structured Scene Evolution",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-31",
  "gist": {
-  "task": "4D 语义占位预测",
-  "core": "MotionWorld将4D占位预测分解为静态场景传播和实例级运动外推，通过历史运动先验对背景进行变形，并用BCC保守填充孔洞；对动态对象提出TIA与SVME，基于历史回放选择运动假设并融合生成未来占位",
-  "gain": "在GT占位设定下，MotionWorld-Refine在语义mIoU上比前法高1.26%，几何IoU提升5.14%",
+  "task": "4D Occupancy",
+  "core": "MotionWorld将4D场景预测分解为静态背景传播和实例级运动外推，利用视角运动先验对背景进行变形，并通过边界感知保守补全处理空洞；对动态对象则采用轨迹实例关联与自验证运动外推，分别构建轨迹并从多种运动假设中选择最优",
+  "gain": "在GT占位输入下，MotionWorld-Refine达到48.66 mIoU和61.38 IoU",
   "kind": "新方法"
  },
  "about": {
-  "en": "We introduce \\textbf{MotionWorld}, a simple yet effective training-free analytical occupancy world model that decomposes 4D forecasting into static-scene propagation and instance-level motion extrapolation."
+  "en": "We introduce MotionWorld, a simple yet effective training-free analytical occupancy world model that decomposes 4D forecasting into static-scene propagation and instance-level motion extrapolation."
  },
- "abs_zh": "我们提出 \\textbf{MotionWorld}，一种简单而有效的训练-free 分析性占据世界模型，将 4D 预测分解为静态场景传播和实例级运动外推。对于静态背景，我们利用自身运动先验对历史背景进行变形，并提出 \\textit{Boundary-aware Conservative Completion} (BCC) 以保守地填充变形引起的空洞。对于动态物体，我们提出 \\textit{Trajectory Instance Association} (TIA) 以为每个实例恢复稀疏轨迹，并提出 \\textit{Self-Validated Motion Extrapolation} (SVME) 通过历史回放，在静止、恒定速度、恒定加速度、指数平滑运动和转向假设中选择最合适的运动模型。外推得到的实例随后与传播的背景融合，生成未来占据。我们进一步提出 \\textbf{MotionWorld-Refine}，一种紧凑变体，利用分析预测作为结构化先验学习目标修正，从而在提升准确性的同时缓解无约束全场景生成带来的结构失真。在 Occ3D-nuScenes 上，MotionWorld 在双核 CPU 上以 \\textbf{265.19} FPS 实现高度 \\textit{\\textbf{竞争性精度}}，相比在 RTX 4090 GPU 上运行的此前最快方法提速 \\textbf{3.5×}。在真值占据设置下，MotionWorld-Refine 建立了新的最先进水平，仅使用 \\textbf{13\\%} 的参数，其语义 mIoU 比此前最佳方法提升 \\textbf{1.26\\%}，几何 IoU 提升 \\textbf{5.14\\%}。在 8 秒预测范围内，其语义 mIoU 和几何 IoU 的平均提升分别达到 \\textbf{13.29\\%} 和 \\textbf{11.81\\%}。",
- "contrib": [],
+ "abs_zh": "我们提出 MotionWorld，一种简单而有效的训练-free 分析性占据世界模型，将 4D 预测分解为静态场景传播和实例级运动外推。对于静态背景，我们利用自身运动先验对历史背景进行变形，并提出边界感知保守补全（Boundary-aware Conservative Completion, BCC）以保守地填充变形引起的空洞。对于动态物体，我们提出轨迹实例关联（Trajectory Instance Association, TIA）以为每个实例恢复稀疏轨迹，并提出自验证运动外推（Self-Validated Motion Extrapolation, SVME）通过历史回放在静止、恒定速度、恒定加速度、指数平滑运动和转向假设中进行选择。外推得到的实例随后与传播的背景融合，生成未来占据。我们进一步提出 MotionWorld-Refine，一种紧凑变体，利用分析性预测作为结构化先验学习目标修正，从而在提升精度的同时缓解无约束全场景生成带来的结构失真。在 Occ3D-nuScenes 上，MotionWorld 在双核 CPU 上以 265.19 FPS 实现高度竞争的精度，相较之前在 RTX 4090 GPU 上运行的最快方法提速 3.5 倍。在真值占据设置下，MotionWorld-Refine 建立了新的最先进水平，仅使用其 13% 的参数，相比之前最佳方法在语义 mIoU 上提升 1.26%，在几何 IoU 上提升 5.14%；在 8 秒预测范围内，其分别保持语义 mIoU 和几何 IoU 的平均提升 13.29% 和 11.81%。",
+ "contrib": [
+  {
+   "en": "We introduce MotionWorld, a training-free framework that decomposes 4D occupancy forecasting into ego-motion-aware static propagation and instance motion extrapolation.",
+   "zh": "我们提出 MotionWorld，一个无需训练的框架，将 4D 占据预测分解为具有自身运动感知的静态传播和实例运动外推。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Methodology",
+  "paras": [
+   {
+    "en": "We introduce MotionWorld, a simple yet effective training-free analytical framework that disentangles static-scene persistence from dynamic-instance motion for future semantic occupancy forecasting, as illustrated in Fig. 3. Let T denote the current time, N_h the number of input frames, and N_f the number of future prediction frames. Given an occupancy history O_T-N_h+1:T, we extract dynamic-instance voxels Odyn_T-N_h+1:T from each input frame and retain the remaining occupied voxels in the current frame as the static scene Ost_T. In the dynamic branch, we present Trajectory Instance Association (TIA, §3.2) to construct instance representations T from Odyn_T-N_h+1:T using known historical ego-motion Eego_T-N_h+1:T.",
+    "zh": "我们提出 MotionWorld，这是一个简单而有效的训练-free 分析框架，用于将静态场景的持续性与动态实例的运动解耦，以实现未来语义占据的预测，如图 3 所示。令 T 表示当前时间，N_h 表示输入帧的数量，N_f 表示未来预测帧的数量。给定一个占据历史 O_T-N_h+1:T，我们从每个输入帧中提取动态实例体素 Odyn_T-N_h+1:T，并将当前帧中剩余的占据体素保留为静态场景 Ost_T。在动态分支中，我们提出轨迹实例关联（Trajectory Instance Association, TIA, §3.2）方法，利用已知的历史自运动 Eego_T-N_h+1:T，从 Odyn_T-N_h+1:T 构建实例表示 T。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Trajectory Instance Association",
+    "zh": "轨迹实例关联"
+   },
+   {
+    "en": "Self-Validated Motion Extrapolation",
+    "zh": "自验证的运动外推"
+   },
+   {
+    "en": "Boundary-Aware Conservative Completion",
+    "zh": "边界感知保守补全"
+   },
+   {
+    "en": "MotionWorld-Refine",
+    "zh": "MotionWorld-Refine"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We introduce MotionWorld, a training-free analytical framework that casts 4D occupancy forecasting as explicit scene evolution rather than repeated full-scene generation. It disentangles static persistence from dynamic instance motion via ego-motion-aware propagation, instance association, and self-validated motion extrapolation, preserving scene structure while reducing long-horizon error accumulation. MotionWorld-Refine learns targeted corrections on top of this structured prior.",
+   "zh": "我们提出 MotionWorld，一个无需训练的分析框架，将 4D 占据预测视为显式的场景演化，而非重复的全场景生成。它通过感知自身运动的传播、实例关联以及自验证的运动外推，将静态持久性与动态实例运动解耦，从而在保持场景结构的同时减少长时域误差累积。MotionWorld-Refine 在该结构先验基础上学习针对性的修正。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Despite its strong structural preservation, MotionWorld remains constrained by its propagation-based formulation. First, the predefined motion primitives cannot fully capture nonlinear behaviors such as turning and interaction-induced motion, resulting in instance-level displacement errors. Second, static propagation can only preserve previously observed scene content as shown in Fig. 8.",
+   "zh": "尽管MotionWorld在结构保持方面表现强劲，但它仍受限于其基于传播的建模方式。首先，预定义的运动原语无法完全捕捉非线性行为，如转向和交互引起的运动，导致实例级位移误差。其次，静态传播只能保留先前观测到的场景内容，如图8所示。"
+  }
+ ],
  "story": {
-  "task": "4D 语义占位预测",
-  "what": "MotionWorld将4D占位预测分解为静态场景传播和实例级运动外推，通过历史运动先验对背景进行变形，并用BCC保守填充孔洞；对动态对象提出TIA与SVME，基于历史回放选择运动假设并融合生成未来占位",
-  "claim": "作者认为4D占位预测的核心瓶颈并非动态对象建模，而是静态背景与动态对象之间的结构耦合与运动一致性缺失",
-  "prior": "前人通常采用端到端生成模型进行全场景预测，如基于扩散模型或GAN的生成方法，依赖大量训练数据和复杂优化过程",
-  "gap": "传统方法在静态背景与动态对象的交互建模上存在结构失真和运动不一致问题，且难以在无训练情况下保持物理合理性",
+  "task": "4D Occupancy",
+  "what": "MotionWorld将4D场景预测分解为静态背景传播和实例级运动外推，利用视角运动先验对背景进行变形，并通过边界感知保守补全处理空洞；对动态对象则采用轨迹实例关联与自验证运动外推，分别构建轨迹并从多种运动假设中选择最优",
+  "claim": "作者认为静态背景与动态对象的演化机制应被显式分离，而非统一建模为整体场景生成",
+  "prior": "现有方法多采用自回归扩散或端到端时空建模，将整个场景联合预测，未区分静态区域与动态实例的演化规律",
+  "gap": "前人方法将静态与动态混合建模，导致背景区域中的未观测区域被错误填充，且动态对象出现轨迹累积误差和非刚性形变",
   "kind": "新方法",
-  "hook": "无训练也能高效预测未来场景",
+  "hook": "静态与动态分离建模，本质更可靠",
   "how": [
    {
-    "h": "背景传播",
-    "d": "利用相机自身运动先验对历史背景进行变形，通过边界感知保守补全（BCC）在变形区域保守填充，避免引入虚假结构"
+    "h": "静态传播",
+    "d": "利用视角运动先验对历史背景进行变形，通过边界感知保守补全（BCC）在变形引发的空洞区域中保守填充，保留可靠观测"
    },
    {
     "h": "轨迹关联",
-    "d": "为每个动态实例恢复稀疏轨迹，通过历史观测匹配实现实例级运动建模，建立动态对象与时空位置的对应关系"
+    "d": "从历史帧中提取动态对象体素，结合已知视角运动构建每个实例的轨迹表示，实现动态对象身份与位置的连续性建模"
    },
    {
     "h": "运动外推",
-    "d": "基于历史回放，对每个实例在静止、匀速、匀加速、指数平滑和转向五种运动假设中进行自验证选择，保留最符合历史行为的运动模式"
+    "d": "基于历史回放，对每个实例在静止、匀速、匀加速、指数平滑和转向等运动假设中进行自验证选择，输出最可能的运动模式"
    },
    {
-    "h": "融合生成",
-    "d": "将外推得到的动态实例与传播后的静态背景进行时空对齐融合，生成最终的未来占位图"
+    "h": "融合预测",
+    "d": "将外推得到的动态实例与传播后的静态背景在时空上融合，生成未来场景的完整占位图"
    }
   ],
   "proof": [
    {
     "h": "Occ3D-nuScenes",
-    "d": "在GT占位设定下，MotionWorld-Refine在语义mIoU上比前法高1.26%，几何IoU提升5.14%，参数量仅占前法13%，证明其在精度与效率间取得显著平衡"
+    "d": "在GT占位输入下，MotionWorld-Refine达到48.66 mIoU和61.38 IoU，优于GAST 1.26和5.14点，参数仅1.58M"
    },
    {
-    "h": "Occ3D-nuScenes",
-    "d": "在8秒预测范围内，语义mIoU平均提升13.29%，几何IoU提升11.81%，说明长期预测中结构一致性得到持续增强"
+    "h": "Camera",
+    "d": "MotionWorld-Refine在Camera设置下平均mIoU达20.53，IoU为29.49，虽略低于GAST 0.38点"
    },
    {
-    "h": "Occ3D-nuScenes",
-    "d": "在双核CPU上运行达265.19 FPS，相较RTX 4090上最快方法提速3.5倍，验证了其计算效率优势"
+    "h": "8秒预测",
+    "d": "在8秒预测范围内，MotionWorld-Refine在语义mIoU和几何IoU上分别保持13.29%和11.81%的平均提升，说明其长期预测稳定性强"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "4D occupancy world models forecast the voxel-wise geometric and semantic evolution of driving scenes from historical 3D occupancy observations. Accurate and temporally consistent forecasts of future occupancy are essential for motion planning, out-of-distribution scene generation, and closed-loop simulation and evaluation. More fundamentally, by jointly reasoning about the geometric and semantic evolution of dynamic 3D environments, 4D occupancy forecasting constitutes a core problem in predictive scene understanding.",
+   "Existing occupancy world models generally adopt autoregressive token prediction diffusion-based synthesis, or end-to-end spatio-temporal modeling to forecast future scenes. However, despite their different architectures, these methods typically forecast the entire scene jointly, without explicitly modeling the distinct evolution mechanisms of static regions and dynamic instances. As shown in the static forecasting panel of Fig. 2, future static occupancy comprises historically observed regions ( 59.46%), which should be preserved, and previously unobserved regions ( 40.54%), which require completion. As shown in Fig., treating both regions through homogeneous scene generation may corrupt reliable observations while failing to recover unseen. In the dynamic forecasting panel of Fig. 2, dynamic instances exhibit a different evolution pattern: their positions change over time, whereas their identities and physical shapes should remain consistent. However, scene-level forecasting entangles motion estimation with voxel synthesis, leading to accumulated trajectory errors and non-rigid shape distortions over longer horizons."
+  ],
+  "exp": [
+   "As shown in Table 1, the parameter-free MotionWorld achieves 44.84 average mIoU and 55.62 average IoU with Occ GT input, remaining competitive with GAST.",
+   "MotionWorld-Refine further establishes the best results of 48.66 mIoU and 61.38 IoU, outperforming GAST by 1.26 and 5.14 points with only 1.58M parameters.",
+   "Under the Camera setting, MotionWorld-Refine achieves the best average mIoU of 20.53, while its average IoU of 29.49 remains 0.38 points below GAST.",
+   "Averaged across all forecasting horizons, MotionWorld outperforms GAST by 9.85 mIoU and 6.55 IoU points, while MotionWorld-Refine raises the scores to 13.29 and 11.81 points.",
+   "MotionWorld-Refine maintains 82.48 FPS while achieving the best accuracy.",
+   "Replacing backward-query warping with forward scattering reduces mIoU from 44.84 to 44.74, indicating that backward querying better preserves transformed occupancy under voxel discretization."
+  ],
+  "ins": [
+   {
+    "s": "Instead of the linear displacement av_i, we use sqrtav_i so that the backtracking distance grows sublinearly with the temporal offset, reducing the influence of velocity errors on distant historical frames.",
+    "sec": "Methodology"
+   }
+  ]
+ },
+ "aid": "2612.47956",
  "insight": {
   "text": "静态背景与动态对象的运动一致性缺失是4D占位预测的核心瓶颈，而非动态对象建模本身",
   "type": "找准瓶颈",
   "basis": "作者将预测分解为背景传播与实例外推，并专门设计BCC和TIA/SVME来处理结构耦合问题，表明其关注点在于两者间的协同失配",
   "reuse": "视频场景理解、动态环境建模、自动驾驶场景预测"
- },
- "iv": 2,
- "tv": 1
+ }
 }

@@ -3,58 +3,150 @@
  "t": "Physical-Prior-Guided Camera-Sonar Fusion for Underwater Metric Depth Estimation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-31",
  "gist": {
-  "task": "水下metric深度估计",
-  "core": "SPA框架利用声呐回波强度中的表面结构信息，通过物理先验构建斜率先验恢复粗略场景几何，并结合视觉结构信息设计视觉引导的精修网络进行几何优化",
-  "gain": "在Underwater-3D数据集上，SPA将深度RMSE降低40.9%，表明其在几何精度上显著优于现有基线方法",
+  "task": "水下相机-声纳融合深度估计",
+  "core": "SPA框架利用声纳回波强度与局部坡度的关系构建坡度先验，结合视觉结构信息对初始声纳几何进行引导式优化，实现高精度的水下场景深度重建",
+  "gain": "在基准数据集上，相比SonarSweep，SPA将深度RMSE降低40.9%，且恢复的3D表面几何保真度更高",
   "kind": "新方法"
  },
  "about": {
   "en": "To address this issue, we propose the Slope Prior Adjustment (SPA) framework."
  },
- "abs_zh": "摄像头与前视声纳为水下3D感知提供了互补信息，摄像头捕捉丰富的视觉结构，而声纳则提供准确的范围测量。然而，前视声纳固有的高度模糊性使其难以将声学范围测量与视觉结构融合，以实现精确的场景几何恢复。为解决这一问题，我们提出斜率先验调整（Slope Prior Adjustment, SPA）框架。不同于现有的数据驱动方法，SPA通过构建物理先验实现准确的跨模态融合。我们的关键观察是，声学回波强度包含了局部表面结构的信息。在此基础上，我们首先从声纳成像模型中推导出斜率先验，以恢复粗略的场景几何结构。随后，我们设计了一个视觉引导的精修网络，利用图像提供的结构信息，自适应地优化3D场景几何。在基准数据集上的实验结果表明，与现有基线方法相比，SPA将深度RMSE降低了40.9个百分点，同时恢复出具有更高几何保真度的3D表面。在未见场景和不同传感器配置上的进一步评估表明，SPA具备良好的泛化能力，在真实世界零样本测试中，中位绝对范围误差降低了85.4个百分点。代码将在 https://github.com/WHU-USI3DV/SPA 公开提供。",
+ "abs_zh": "摄像头与前视声纳为水下3D感知提供了互补信息，摄像头捕捉丰富的视觉结构，而声纳则提供准确的范围测量。然而，前视声纳固有的高度模糊性使其难以将声学范围测量与视觉结构融合，以实现精确的场景几何恢复。为解决这一问题，我们提出斜率先验调整（Slope Prior Adjustment, SPA）框架。不同于现有的数据驱动方法，SPA通过构建物理先验实现准确的跨模态融合。我们的关键观察是，声纳回波强度包含了局部表面结构的信息。基于此，我们首先从声纳成像模型中推导出斜率先验，以恢复粗略的场景几何结构。随后，我们设计了一个视觉引导的精修网络，利用图像提供的结构信息，自适应地优化3D场景几何。在基准数据集上的实验结果表明，与现有基线方法相比，SPA将深度RMSE降低了40.9%，并恢复出具有更高几何保真度的3D表面。在未见场景和不同传感器配置上的进一步评估表明，SPA具备良好的泛化能力，在真实世界零样本测试中，中位绝对范围误差降低了85.4%。代码将在 https://github.com/WHU-USI3DV/SPA 公开发布。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "水下metric深度估计",
-  "what": "SPA框架利用声呐回波强度中的表面结构信息，通过物理先验构建斜率先验恢复粗略场景几何，并结合视觉结构信息设计视觉引导的精修网络进行几何优化",
-  "claim": "作者认为声呐回波强度与表面斜率存在物理关联，这一先验知识是破解水下深度估计中高度模糊问题的核心",
-  "prior": "现有方法多采用数据驱动的端到端融合网络，直接对声呐与图像特征进行联合训练，缺乏对物理规律的显式建模",
-  "gap": "前人方法因忽略声呐回波与表面斜率的物理关联，导致在水下场景中难以解决声呐固有的高度模糊问题，从而影响深度估计的准确性与几何一致性",
-  "kind": "新方法",
-  "hook": "声呐回波蕴含表面斜率，物理先验优于数据驱动",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "构建斜率先验",
-    "d": "基于声呐成像模型推导出局部表面斜率的物理先验，利用回波强度与表面法向的函数关系恢复初始场景的粗略三维结构"
+    "en": "As shown in Fig. 2, SPA takes a sonar intensity image I(r,theta), where r denotes range and theta denotes azimuth, and a synchronized camera image C(x) at pixel x=(u,v) as input, with known camera intrinsics and sonar–camera extrinsics. By constructing the Slope prior and refining the initial acoustic geometry through vision-guided adjustment, SPA recovers dense metric depth D(x) within the common camera–sonar field of view.",
+    "zh": "如图2所示，SPA接收一个声纳强度图像I(r,theta)，其中r表示距离，theta表示方位角，以及在像素x=(u,v)处的同步相机图像C(x)，并已知相机内参和声纳-相机外参。通过构建斜率先验并结合视觉引导的调整来优化初始声学几何结构，SPA在相机与声纳的共同视场内恢复密集的度量深度D(x)。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem definition and overall framework",
+    "zh": "问题定义与整体框架"
    },
    {
-    "h": "视觉引导精修",
-    "d": "设计一个视觉引导的精修网络，输入图像结构信息，动态调整声呐估计的表面斜率，实现对三维场景几何的自适应优化"
+    "en": "Slope-Prior Initialization",
+    "zh": "斜率先验初始化"
+   },
+   {
+    "en": "The Slope prior model",
+    "zh": "斜率先验模型"
+   },
+   {
+    "en": "Scale recovery",
+    "zh": "尺度恢复"
+   },
+   {
+    "en": "Vision-Guided Adjustment",
+    "zh": "视觉引导的调整"
+   },
+   {
+    "en": "Angle-Domain Fusion",
+    "zh": "角度域融合"
+   },
+   {
+    "en": "Profile-shape and outlier supervision",
+    "zh": "轮廓形状与异常值监督"
+   },
+   {
+    "en": "Dense metric depth recovery",
+    "zh": "稠密度量深度恢复"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "We presented SPA, a camera–sonar fusion framework built on the Slope prior to address the elevation ambiguity that limits the geometric use of sonar measurements. The Slope prior exploits the relationship between echo intensity and local surface slope to establish initial acoustic geometry for fusion with visual structure. Vision-guided refinement adjusts this geometry while preserving measured ranges, yielding metric constraints for dense depth recovery.",
+   "zh": "我们提出SPA，一种基于斜率先验的相机-声纳融合框架，旨在解决限制声纳测量几何应用的高程歧义问题。斜率先验利用回波强度与局部表面坡度之间的关系，建立声学几何的初始结构，用于与视觉结构融合。视觉引导的优化在保持测得距离的前提下调整该几何结构，从而获得用于密集深度恢复的度量约束。"
+  }
+ ],
+ "limits": [],
+ "story": {
+  "task": "水下相机-声纳融合深度估计",
+  "what": "SPA框架利用声纳回波强度与局部坡度的关系构建坡度先验，结合视觉结构信息对初始声纳几何进行引导式优化，实现高精度的水下场景深度重建",
+  "claim": "作者认为声纳回波强度蕴含局部表面坡度信息，这一物理先验能有效打破声纳固有的高度模糊性，为跨模态融合提供可靠几何基础",
+  "prior": "现有方法通过学习训练数据中的模态关联来缓解声纳高度模糊问题，例如SonarSweep通过数据驱动的方式融合相机与声纳特征",
+  "gap": "前人方法依赖训练数据中的统计关联，缺乏对声纳物理特性的建模，在面对未知几何结构和新观测条件时泛化能力差，导致深度估计误差显著上升",
+  "kind": "新方法",
+  "hook": "声纳强度藏着坡度，物理先验破模糊",
+  "how": [
+   {
+    "h": "构建坡度先验",
+    "d": "基于声纳成像模型，从回波强度中推导出局部表面坡度的先验分布，形成初始粗粒度的场景几何结构"
+   },
+   {
+    "h": "视觉引导优化",
+    "d": "设计视觉引导的精修网络，利用相机图像的结构信息动态调整声纳提供的初始几何，保持声纳测距的准确性，同时提升整体深度一致性"
    }
   ],
   "proof": [
    {
-    "h": "Underwater-3D",
-    "d": "在Underwater-3D数据集上，SPA将深度RMSE降低40.9%，表明其在几何精度上显著优于现有基线方法"
+    "h": "benchmark dataset",
+    "d": "在基准数据集上，相比SonarSweep，SPA将深度RMSE降低40.9%，且恢复的3D表面几何保真度更高"
    },
    {
-    "h": "Zero-shot Test",
-    "d": "在真实世界零样本测试中，中位绝对范围误差降低85.4%，证明方法具备良好的泛化能力"
+    "h": "real-world zero-shot test",
+    "d": "在真实世界零样本测试中，SPA将中位绝对范围误差降低85.4%，证明其在未知场景和传感器配置下具备良好泛化能力"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Underwater 3D perception provides essential spatial information for environmental understanding and decision-making, supporting applications such as autonomous navigation [Pan et al., 2026], marine environmental surveys [Zhong et al., 2025], and underwater facility inspection [Archieri et al., 2026, Phung and Camilli, 2025]. These applications rely on accurate knowledge of the geometry and spatial arrangement of underwater environments. Recovering accurate scene geometry from available sensory observations is therefore fundamental to reliable underwater perception and autonomous operations.",
+   "However, camera–sonar fusion faces a fundamental challenge arising from the inherent elevation ambiguity of forward-looking sonar [Negahdaripour, 2007]. As illustrated in Fig. 1, forward-looking sonar acquires the range and azimuth of targets by transmitting a fan-shaped acoustic beam and receiving the reflected echoes. Due to the finite vertical beamwidth, echoes from targets at the same range and azimuth but different elevations cannot be distinguished. Consequently, even accurate acoustic range measurements cannot uniquely determine the spatial locations of the reflecting surfaces [Lv et al., 2026, Chen et al., 2026, Qadri et al., 2024].",
+   "Existing methods [Lv et al., 2026, Chen et al., 2026] implicitly address this ambiguity by learning cross-modal feature associations from the scene distribution represented in the training data, achieving good performance on benchmark datasets. However, the learned associations exhibit limited generalizability to unseen scenes with varying geometric structures and observation conditions. This limitation is illustrated in Fig. 1(c), where the baseline’s depth error increases substantially on unknown-distribution data."
+  ],
+  "exp": [
+   "SPA achieves the best results across all four metrics, reducing RMSE by 40.9% relative to SonarSweep.",
+   "Between the two scale-aligned variants, DAv3 + SP outperforms DAv3 + NP by a wide margin, showing that the Slope prior provides a much more reliable acoustic reference for global scale recovery.",
+   "DAv3 better preserves overall scene structure but retains large metric scale errors.",
+   "As shown in Table 4, SPA achieves the best results across all four metrics and consistently outperforms scale alignment and SonarSweep.",
+   "As shown in Fig. 7, substantial error reductions can be observed in regions supported by acoustic anchors, demonstrating the effectiveness of the refined acoustic geometry in local depth correction.",
+   "We further evaluate whether this use of acoustic range constraints improves the fidelity of recovered 3D surfaces."
+  ],
+  "ins": [
+   {
+    "s": "Our key observation is that acoustic echo intensity carries information about local surface structure.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "As illustrated in Fig. 1(b), we observe that acoustic echo intensity varies significantly with surface geometry, implicitly encoding information about local scene geometry.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Motivated by this observation, we derive the Slope prior from the sonar imaging model to establish a physical relationship between echo intensity and surface slope.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This suggests that incorporating physically grounded geometric priors provides a more effective basis for generalization than relying solely on increased training diversity.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.48226",
+ "fig": {
+  "num": 2,
+  "cap": "Overall framework of SPA: slope-prior initialization, vision-guided adjustment, and dense metric depth recovery.",
+  "imgs": [
+   "https://arxiv.org/html/2612.48226v1/fig2_framework_20261215.png"
+  ],
+  "cap_zh": "SPA的整体框架：坡度先验初始化、视觉引导调整，以及密集度量深度恢复。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Camera–sonar imaging geometry. (a) Sonar provides range and azimuth but leaves elevation unresolved. (b) Surface orientation affects echo intensity under otherwise comparable conditions. (c) Image–sonar examples and depth RMSE on known and unknown distributions, demonstrating the superior robustness and accuracy of SPA on unseen data.",
+  "imgs": [
+   "https://arxiv.org/html/2612.48226v1/fig1_geometry_20261214.png"
+  ],
+  "cap_zh": "相机–声纳成像几何结构。(a) 声纳提供距离和方位信息，但无法确定高度维度。(b) 表面朝向在其他条件相似的情况下会影响回波强度。(c) 图像–声纳示例及在已知和未知分布上的深度 RMSE，展示了 SPA 在未见数据上的优越鲁棒性和准确性。"
+ },
  "insight": {
   "text": "声呐回波强度与局部表面斜率之间存在可建模的物理关联，这种关联能有效缓解声呐高度模糊问题",
   "type": "发现现象",
@@ -65,7 +157,5 @@
    "zh": "我们的关键观察是，声学回声强度携带了关于局部表面结构的信息。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

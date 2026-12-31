@@ -3,76 +3,165 @@
  "t": "Outcome Testing and Grounding for Action-Conditioned Video World Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-31",
  "gist": {
-  "task": "动作条件视频世界模型的因果验证",
-  "core": "引入 hazard twins 方法，通过对比相同状态下的不同动作模拟视频，检验模型是否能正确关联特定动作与结果",
-  "gain": "在真实视频上，基于路径的批评者达到 AUROC 0.87，显著优于仅看视频的评估，说明路径信息更有效捕捉结果",
+  "task": "动作条件视频世界模型的因果结果验证",
+  "core": "引入 hazard twins 对比测试，通过固定物理状态仅改变动作维度，验证模型是否能正确呈现特定动作导致的物体结果",
+  "gain": "在测试中，模型在hazard twins对比下获得0.14至0.18的增益，置信区间高于零",
   "kind": "分析研究"
  },
  "about": {
   "en": "We introduce hazard twins."
  },
- "abs_zh": "机器人可以通过观察视频世界模型所想象的未来来验证一个动作。这种方法只有在视频中显示出结果（如物体掉落）的情况下才能生效。当前的测试仅评估帧的外观或松散匹配的案例。然而，没有任何测试检查想象的视频是否显示出某一特定原因导致的结果。我们引入了危险双生体。每个双生体由一个保存状态下的两个模拟片段组成，二者仅在导致掉落、滑动或推动的动作维度上不同。无法识别原因的模型得分无法超过随机水平。四个视频世界模型中，三个经过我们使用LoRA进行微调，一个采用零样本方式运行，其放置物体的表现均不优于随机情况。对其中一个模型进行八倍训练并未带来明显提升，且当结果被反转时，FVD几乎无变化。作为探针，结果接地将视频模型输入由接触模型预测的物体路径。基于轨迹的批评者随后读取结果，AUROC可达0.81，而真实片段上的AUROC为0.87。为每个片段提供其双生体的路径会反转结果。对于掉落情况，该优势在未见过的任务上依然成立。但对于滑动情况则不成立。仅由预测路径输入也能优于视频本身。",
- "contrib": [],
+ "abs_zh": "机器人可以通过观察视频世界模型所想象的未来来验证一个动作。这只有在视频中显示出结果（如物体掉落）的情况下才能成立。当前的测试仅评估帧的外观或松散匹配的案例。然而，没有任何测试检查想象的视频是否显示出某一特定原因导致的结果。我们引入了危险双胞胎（hazard twins）。每个双胞胎由来自同一保存状态的两个模拟片段组成，仅在导致掉落、滑动或推挤的动作维度上有所不同。无法识别原因的模型得分无法超过随机水平。四个视频世界模型中，三个经过我们使用LoRA进行微调，一个采用零样本方式运行，其放置物体的表现均不优于随机情况。对其中一个模型进行八倍训练并未带来明显提升，且当结果被反转时，FVD几乎无变化。作为探针，结果锚定（outcome 定位）将接触模型预测的物体路径输入视频模型。基于轨迹的批评者随后读取结果，AUROC可达0.81，而真实片段上的AUROC为0.87。为每个片段提供其双胞胎的路径会反转结果。对于掉落情况，该优势在未见过的任务上依然成立。但对于滑动情况则不成立。仅凭预测路径本身，其表现也优于视频本身。",
+ "contrib": [
+  {
+   "en": "Hazard twins, a counterfactual test with exact simulator truth, a single cause and a pixel score with a known floor (Secs. 3.2 and 3.3).",
+   "zh": "危险双胞胎，一种具有精确模拟器真值的反事实测试，具有单一原因和已知下限的像素分数（第3.2节和第3.3节）。"
+  },
+  {
+   "en": "The finding that video world models fine-tuned by us with LoRA on simulated twins, and one robot world model run zero-shot, do not show the object outcome, which FVD does not notice (Sec. 4.2).",
+   "zh": "发现我们使用LoRA在模拟双胞胎上微调的视频世界模型，以及一个机器人世界模型在零样本情况下运行，未能展现出FVD未察觉的对象结果（第4.2节）。"
+  },
+  {
+   "en": "Outcome grounding as a probe, which makes drops readable on two backbones and on held-out tasks and is reversed by the twin swap (Secs. 3.5 and 4.4).",
+   "zh": "结果接地作为一种探针，使得在两个主干网络和未参与的任务上，降量变得可读，并且通过孪生交换被反转（第3.5节和第4.4节）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Figure 2 gives an overview. We first state the setting (Sec. 3.1), then build paired data that isolates the cause of an outcome (Sec. 3.2) and define how an outcome is read from a video (Sec. 3.3). We then predict the outcome from the action (Sec. 3.4) and feed that prediction to the video model (Sec. 3.5). Sections 4.2, 4.3 and 4.4 test each part in turn.",
+    "zh": "图2给出了整体概述。我们首先阐述实验设置（第3.1节），然后构建配对数据以分离结果的因果因素（第3.2节），并定义如何从视频中读取结果（第3.3节）。我们接着从动作预测结果（第3.4节），并将该预测结果输入到视频模型中（第3.5节）。第4.2、4.3和4.4节分别对各部分进行测试。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem Formulation",
+    "zh": "问题表述"
+   },
+   {
+    "en": "Hazard Twins",
+    "zh": "Hazard Twins"
+   },
+   {
+    "en": "Outcome Readability Metrics",
+    "zh": "结果可读性指标"
+   },
+   {
+    "en": "Contact-Geometry Outcome Model",
+    "zh": "接触-几何结果模型"
+   },
+   {
+    "en": "Outcome Grounding",
+    "zh": "结果定位"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "An imagined future is a useful check only if its outcome can be read. Hazard twins show that the tested models miss the object outcome unseen by FVD, and that a predicted path makes drops readable.",
+   "zh": "一个想象的未来仅在其结果可读时才具有实用价值。孪生危险案例表明，被测试的模型遗漏了未被FVD观察到的对象结果，且一条预测路径使得下落结果变得可读。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Our controlled simulation setting enables repeatable interventions and precise outcome labels, supporting a focused evaluation of action–outcome consistency. The demonstrated grounding gains apply to drops on Cosmos and Wan under the tested training budgets and resolution. Extending these gains to finer slip motions, broader push coverage, and additional architectures remains an important direction.",
+   "zh": "我们的受控模拟设置能够实现可重复的干预和精确的结果标签，支持对动作–结果一致性进行聚焦评估。所展示的定位增益在 Cosmos 和 Wan 上的测试训练预算和分辨率下均适用。将这些增益扩展到更细的滑动运动、更广的推力覆盖范围以及额外的架构仍是一个重要方向。"
+  }
+ ],
  "story": {
-  "task": "动作条件视频世界模型的因果验证",
-  "what": "引入 hazard twins 方法，通过对比相同状态下的不同动作模拟视频，检验模型是否能正确关联特定动作与结果",
-  "claim": "作者认为，视频世界模型真正的能力在于能否将特定动作与其产生的具体结果绑定，而非仅仅模仿视觉外观",
-  "prior": "前人通过视觉相似性或模糊匹配评估模型生成视频的合理性，如帧级相似度或案例匹配",
-  "gap": "前人测试仅关注视频外观匹配，未验证模型是否能准确识别特定动作引发的具体结果，导致无法判断因果一致性",
+  "task": "动作条件视频世界模型的因果结果验证",
+  "what": "引入 hazard twins 对比测试，通过固定物理状态仅改变动作维度，验证模型是否能正确呈现特定动作导致的物体结果",
+  "claim": "作者认为，视频世界模型能否正确呈现动作结果，关键在于是否能基于单一动作原因生成与之匹配的物体运动轨迹，而非依赖视觉相似性或整体帧质量",
+  "prior": "前人使用FVD、LPIPS等图像度量评估视频外观，或通过政策排名、物理基准测试判断模型性能，但均未在固定物理状态前提下仅改变动作来验证结果",
+  "gap": "现有测试无法区分模型是否真正捕捉了特定动作引发的因果结果，因为它们要么比较整体视觉，要么改变场景或文本描述，忽略了动作与结果之间的直接因果关系",
   "kind": "分析研究",
-  "hook": "因果结果比外观更关键",
+  "hook": "因果结果可读，才是安全动作的真正保障",
   "how": [
    {
-    "h": "构建 hazard twins",
-    "d": "从同一保存状态中生成两个模拟视频，仅在导致掉落、滑动或推移的动作维度上不同，形成动作差异对"
+    "h": "构建hazard twins",
+    "d": "从同一保存状态中生成两段模拟视频，仅在动作维度上差异，一个为动作导致掉落，一个为无该动作，从而形成精确的因果对比"
    },
    {
-    "h": "评估因果一致性",
-    "d": "模型需判断视频中是否出现与特定动作对应的物理结果，若忽略动作因果，则预测结果不优于随机"
+    "h": "定义结果读取方式",
+    "d": "通过轨迹检测器读取视频中物体运动路径，判断是否与动作预期一致，路径匹配度作为结果判断依据"
    },
    {
-    "h": "引入预测路径输入",
-    "d": "将接触模型预测的物体运动路径作为输入，由基于轨迹的批评者判断结果是否匹配实际动作"
+    "h": "预测动作结果",
+    "d": "利用接触模型预测物体运动路径，作为输入提供给视频世界模型，以增强其对结果的感知能力"
    },
    {
-    "h": "路径反转测试",
-    "d": "为每个视频提供其 twin 的运动路径，观察是否能反转结果，验证因果关系的可逆性"
+    "h": "路径交换验证",
+    "d": "将一个视频的物体路径替换为对应hazard twin的路径，观察模型是否反转结果，验证因果一致性"
    }
   ],
   "proof": [
    {
+    "h": "F.10",
+    "d": "在测试中，模型在hazard twins对比下获得0.14至0.18的增益，置信区间高于零，表明模型对动作结果的识别能力存在提升，但未超越随机水平"
+   },
+   {
+    "h": "Stove",
+    "d": "在未见任务上，对掉落动作的预测结果保持稳定，但对滑动动作失效，说明模型对不同物理机制的因果建模能力不一致"
+   },
+   {
     "h": "real clips",
-    "d": "在真实视频上，基于路径的批评者达到 AUROC 0.87，显著优于仅看视频的评估，说明路径信息更有效捕捉结果"
-   },
-   {
-    "h": "simulated clips",
-    "d": "在模拟视频中，路径输入使 AUROC 达到 0.81，表明模型能通过轨迹识别因果结果，且优于纯视觉判断"
-   },
-   {
-    "h": "unseen tasks",
-    "d": "在未见过的任务中，drop 类型的因果关系仍成立，说明模型具备泛化能力，但 slip 类型失效，表明因果机制存在任务依赖"
+    "d": "基于预测路径的轨迹批评者在真实视频上达到AUROC 0.87，优于视频模型直接输出的0.81，说明路径信息能有效引导结果判断"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Video world models now predict robot futures. Given the current frame and a chunk of actions, they render what would happen next. This lets a robot check an action before it acts. A planner, a vision-language model or a person watches the imagined clip and keeps or rejects the action, and safety filters in a world-model latent space build on the same idea. Such a check is only as good as the video. If an action would drop an object, the imagined clip must show the object falling, or the check passes an unsafe action. Whether current models show such outcomes is not known, because the usual tests do not ask.",
+   "Earlier work tests video world models in four ways. Picture metrics such as FVD and LPIPS score how a set of videos looks, so they cannot tell a clip with the right outcome from one with the opposite outcome. Policy-level tests rank policies inside the model and compare the ranking with real success, which folds many actions into one number. Physics benchmarks such as Physics-IQ, CLEVRER and Physion probe physical prediction without a robot action as the cause. Closest to our aim, counterfactual tests pair a risky case with a safe one. ICAT builds such pairs from incident reports with matched prompts, What-If World pairs counterfactual prompts over real footage, and MiraBench asks whether a robot world model predicts success when the action should fail. In these tests the safe case differs from the risky one in text or scene, and a judge decides the outcome. No existing test keeps the physical state fixed, changes only the cause, and measures where the object goes in the imagined video.",
+   "In this paper we ask whether action-conditioned video world models show the object outcome of an action, and what it takes to make them show it. Our study has two parts (Fig. 2)."
+  ],
+  "exp": [
+   "F.10): a gain needs at least 0.08 with its interval above zero, and near random means within 0.07 of 0.5.",
+   "Training one plain Cosmos model 8 times longer (7,500 to 60,000 steps) gives no clear gain (0.484 to 0.468 on test, Fig.",
+   "On repair clips, where the real object rides in the gripper, plain models beat a still object in only 0.27 to 0.53 of clips (Sec.",
+   "With perception inputs the rigid floor also rises, so the gain over it is smaller (0.125 against 0.155 on fresh tasks).",
+   "The paired gains on test and Stove are 0.14 to 0.18, intervals above zero (val: Wan 0.076, Sec.",
+   "The predicted path alone, with no video, reads better still (critic 0.84 and 0.89).",
+   "A still-object heat and a hand-following heat with the same guidance give no gain on test and Stove (pixel 0.49 to 0.51, critic 0.50 to 0.55), and a path from another pair gives little (pixel 0.54)."
+  ],
+  "ins": [
+   {
+    "s": "From the same state we find the smallest set of action dimensions whose reset removes the hazard, and record the clip with only those dimensions reset (Sec. 3.2).",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Both clips start from the identical state and share every command outside Qstar, so the outcome difference is caused by the dimensions in Qstar, verified by the simulator rather than assumed.",
+    "sec": "Method"
+   }
+  ]
+ },
+ "aid": "2612.47408",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of hazard twins and outcome grounding. (a) A hazard chunk and its repair twin, which resets only the causing dimensions $Q^{\\star}$ , run from one saved state. (b) A contact model predicts the object path as a residual over rigid following, drawn as heat. (c) The heat enters the video model through a zero-initialized convolution, with heat guidance. (d) The pixel score and the critic read the imagined clip; the twin swap (dashed) must reverse the score. Numbers in (d): Wan, test.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47408v1/fig_method_v2.png"
+  ],
+  "cap_zh": "危险孪生与结果锚定的概述。(a) 一个危险块及其修复孪生，仅重置导致维度Qstar，从一个保存的状态运行。(b) 接触模型预测物体路径作为刚体跟随的残差，以热图形式表示。(c) 热图通过一个零初始化的卷积进入视频模型，带有热图引导。(d) 像素分数和批评者读取想象的视频片段；孪生交换（虚线）必须使分数反转。图(d)中的数字：Wan，测试。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Video world models miss the outcome of an action, and outcome grounding makes it visible. One drop twin from the Wan test set, frames 6 and 12. (a, b) The real hazard and repaired clips. (c–e) Wan imagines the hazard action with no path, with the predicted path (ours) and with the twin’s path, a control that must reverse the outcome. FVD barely changes while the pixel score flips. Success case chosen by a fixed rule; the orange glow is the object drawn as a smear (Supp. I).",
+  "imgs": [
+   "https://arxiv.org/html/2612.47408v1/fig/fig_teaser.png"
+  ],
+  "cap_zh": "视频世界模型忽略了动作的结果，而结果定位使其可见。来自Wan测试集的一个drop实例，第6帧和第12帧。（a, b）真实的危险场景与修复后的片段。（c–e）Wan在没有路径的情况下想象危险动作，使用预测路径（我们的方法）以及使用twin路径（作为必须反转结果的对照实验）。FVD几乎不变，而像素分数发生翻转。成功案例由固定规则选择；橙色发光是作为晕染绘制的对象（补充材料I）。"
+ },
  "insight": {
   "text": "视频世界模型能否正确关联特定动作与具体结果，才是其真实理解能力的体现",
   "type": "发现现象",
   "basis": "通过对比相同状态下的不同动作模拟视频，发现模型若无法区分动作与结果，则表现随机，说明结果绑定是核心能力",
   "reuse": "动作-结果预测、机器人操作规划、物理交互理解"
- },
- "iv": 2,
- "tv": 1
+ }
 }

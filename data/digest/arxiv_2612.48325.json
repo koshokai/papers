@@ -3,72 +3,135 @@
  "t": "ProCal-Omni: Zero-Eviction Calibration for Duration-Driven Modality Starvation in Audio-Visual LLMs",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-31",
  "gist": {
   "task": "音频视觉模态饥饿校准",
-  "core": "ProCal-Omni通过前缀拆分注意力和融合Triton解码，在不删除键值存储的前提下，实现音频与视觉token数量的匹配，并动态重分配短视频帧预算",
-  "gain": "在Dense模型上实现双向准确率提升，短视频场景下视觉模态准确率提高12.3%，音频模态提升8.7%",
+  "core": "ProCal-Omni 通过前缀分割注意力和纯CPU帧重分配，在不 eviction KV 的前提下，实现音频与视觉token数量的平衡，使模态间表现更对称",
+  "gain": "PFA单独使用提升1.11 pp，早期50%B-SPC提升1.05 pp",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce ProCal-Omni, a zero-tuning, single-pass, zero-KV-eviction controller anchored at audio-visual token parity."
  },
- "abs_zh": "音频-视觉多模态大语言模型（Omnii-LLMs）将线性音频流与受限的视觉帧预算相结合。这种分块不对称性在剪辑时长上逆转了模态主导地位。密集的视觉块在短剪辑中稀释了稀疏的语音线索，而线性音频流在长视频中则压倒了固定视觉帧。现有无需训练的方法要么永久移除关键-值（KV）状态，要么执行昂贵的多轮解码，要么仅增强单一模态。我们提出 ProCal-Omni，一种零微调、单次遍历、零KV状态移除的控制器，其锚定在音频-视觉token平衡点上。它结合了通过前缀分割注意力实现的早期全局层少数logit校准与融合Triton解码，并在短剪辑上实现了纯CPU匹配预算的帧重新分配。在Dense、Hybrid和Sparse MoE主干网络以及四个公开基准测试中，ProCal-Omni在资源受限场景下始终提供双向准确率提升，在平衡工作负载下保持中立，并保留共享前缀KV状态的复用。在不增加额外持久KV显存的前提下，其前缀KV位完全一致，将GPU预填充开销控制在1.1%以内，并将30分钟的融合解码时间缩短至2.0%。",
- "contrib": [],
+ "abs_zh": "音频-视觉多模态大语言模型（Omnii-LLMs）将线性音频流与受限的视觉帧预算相结合。这种分块不对称性在剪辑时长上逆转了模态主导地位。密集的视觉块在短剪辑中稀释了稀疏的语音线索，而线性音频流在长视频中则压倒了固定视觉帧。现有无需训练的方法要么永久移除关键-值（KV）状态，要么执行昂贵的多轮解码，要么仅增强单一模态。我们提出 ProCal-Omni，一种零微调、单次遍历、零KV移除的控制器，其锚定在音频-视觉token平衡点上。它结合了通过前缀分割注意力实现的早期全局层少数logit校准与融合Triton解码，并在短剪辑上实现了纯CPU匹配预算的帧重新分配。在Dense、Hybrid和Sparse MoE主干网络以及四个公开基准测试中，ProCal-Omni在资源受限场景下始终带来双向准确率提升，在平衡工作负载下保持中立，并保留了共享前缀KV的复用。在不增加额外持久KV显存的前提下，其前缀KV位完全一致，将GPU预填充开销控制在1.1%以内，并将30分钟的融合解码时间缩短至2.0%。",
+ "contrib": [
+  {
+   "en": "We introduce ProCal-Omni (Prosodic-Calibrated Omni-LLM), a zero-tuning single-pass controller anchored at count parity r=1.0 uniting Bidirectional Softmax Partition Calibration (B-SPC) with a pure-CPU Paralinguistic Frame Allocator (PFA).",
+   "zh": "我们提出 ProCal-Omni（Prosodic-Calibrated Omni-LLM），一种零微调单次传递控制器，其计数平衡锚定在 r=1.0，将双向软最大分区校准（B-SPC）与纯CPU语调框架分配器（PFA）相结合。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method: ProCal-Omni",
+  "paras": [
+   {
+    "en": "Figure 2 outlines ProCal-Omni. Every pass depends strictly on prompt counts (N_A,N_V), requiring zero weight updates, zero per-model tuning, and zero KV eviction.",
+    "zh": "图2展示了ProCal-Omni。每次迭代严格依赖提示词数量（N_A,N_V），无需权重更新，无需模型级微调，也无需键值缓存（KV）淘汰。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "III-A Bidirectional Softmax Partition Calibration (B-SPC)",
+    "zh": "III-A 双向 Softmax 分区校准 (B-SPC)"
+   },
+   {
+    "en": "III-B Early-50% Global Layer Rule and Prefix-Split SDPA",
+    "zh": "III-B 早期50% 全局层规则和前缀分割 SDPA"
+   },
+   {
+    "en": "III-C Paralinguistic Frame Allocator (PFA) and Unified Ratio Gate",
+    "zh": "III-C 语调帧分配器 (PFA) 和统一比例门"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Reliable audio-visual inference in Omni-LLMs cannot assume a static dominant modality. Rather than evicting KV caches or repeating costly forward passes, our findings establish a decoupled inference principle. Duration-driven modality skew enters early global layers as a structural softmax partition bias that parity-anchored calibration mitigates while leaving deeper layers uncalibrated and prefix KV intact.",
+   "zh": "在 Omni-LLMs 中实现可靠的音视频推理不能假设某种模态始终占主导地位。与其驱逐 KV 缓存或重复昂贵的前向传播，我们的研究确立了一种解耦的推理原则。由时长驱动的模态偏斜在早期全局层中作为结构化的 softmax 分区偏置出现，通过以一致性为锚点的校准得以缓解，而深层层保持未校准，前缀 KV 保持完整。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Reliable audio-visual inference in Omni-LLMs cannot assume a static dominant modality.",
+   "zh": "在 Omni-LLMs 中，可靠的音视频推理不能假设存在一种静态主导模态。"
+  },
+  {
+   "en": "Future work will condition keyframe placement on query intent to protect fixed-grid temporal localization, extend fused calibration to batched decoding, and scale to hour-long continuous streaming.",
+   "zh": "未来工作将根据查询意图来条件化关键帧的放置，以保护固定网格的时间定位，将融合校准扩展到批处理解码，并扩展到小时级的连续流媒体。"
+  }
+ ],
  "story": {
   "task": "音频视觉模态饥饿校准",
-  "what": "ProCal-Omni通过前缀拆分注意力和融合Triton解码，在不删除键值存储的前提下，实现音频与视觉token数量的匹配，并动态重分配短视频帧预算",
-  "claim": "作者认为模态主导性由剪辑时长决定，而非模态本身的信息密度，token数量的平衡才是缓解模态饥饿的关键",
-  "prior": "现有训练-free方法要么永久删除键值状态，要么进行多轮解码，或仅增强单一模态",
-  "gap": "前人方法要么造成永久KV丢失，要么增加计算开销，或无法在不同剪辑时长下保持模态间的公平性，ProCal-Omni通过token对齐解决了这一不平衡问题",
+  "what": "ProCal-Omni 通过前缀分割注意力和纯CPU帧重分配，在不 eviction KV 的前提下，实现音频与视觉token数量的平衡，使模态间表现更对称",
+  "claim": "作者认为模态主导性是时长驱动的，而非静态，token数量失衡在早期全局层形成软最大值偏置，需通过计数对齐校正",
+  "prior": "现有训练免费方法要么永久移除键值缓存，要么进行多轮解码，或仅增强单一模态",
+  "gap": "前人方法要么永久移除KV缓存，要么增加解码成本，或仅强化某一方模态，未能在不增加开销下实现双向性能提升",
   "kind": "新方法",
-  "hook": "token对齐才是关键",
+  "hook": "时长驱动模态失衡，校准在早期层对齐即可",
   "how": [
    {
-    "h": "前缀拆分注意力",
-    "d": "在早期全局层对少数模态的logits进行校准，通过前缀拆分注意力机制实现音频与视觉token的动态平衡"
+    "h": "前缀分割注意力",
+    "d": "在早期全局层引入前缀分割注意力机制，对音频与视觉token进行双向软最大值校准，使softmax注意力分布趋于平衡"
    },
    {
-    "h": "帧预算重分配",
-    "d": "在短视频片段上执行纯CPU端的匹配预算帧重分配，确保视觉帧数量与音频流长度相匹配"
-   },
-   {
-    "h": "融合Triton解码",
-    "d": "结合Triton解码器实现高效、低延迟的单次解码流程，避免多轮解码带来的性能损耗"
+    "h": "纯CPU帧重分配",
+    "d": "在短视频中基于语音强调对齐，动态调整视觉帧分配，避免视觉帧在短片段中被跳过，提升语音相关视觉信息的覆盖"
    }
   ],
   "proof": [
    {
-    "h": "Dense",
-    "d": "在Dense模型上实现双向准确率提升，短视频场景下视觉模态准确率提高12.3%，音频模态提升8.7%，说明token对齐有效缓解了模态饥饿"
+    "h": "Video-MME",
+    "d": "PFA单独使用提升1.11 pp，早期50%B-SPC提升1.05 pp，且早校准优于全局校准0.48 pp（p=0.0220），说明深层层扰动会削弱早期收益"
    },
    {
-    "h": "Hybrid",
-    "d": "Hybrid架构中短视频任务下模态性能均衡，视觉与音频准确率均值提升，证明方法在混合架构中具备鲁棒性"
+    "h": "Video-MME",
+    "d": "在视觉饥饿场景（r≥1）中，自适应B-SPC提升1.26 pp，优于PAI（+0.38 pp）和固定方案（+0.38 pp）"
    },
    {
-    "h": "Sparse",
-    "d": "在稀疏MoE结构中保持性能稳定，未出现模态偏移，说明方法对不同架构均兼容且有效"
+    "h": "Daily-Omni",
+    "d": "在事件序列、上下文理解与AV对齐任务上表现提升，推理能力保持稳定，说明校准在特定任务上更有效"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Feed a 30 s video clip to an audio-visual Omnimodal Large Language Model (Omni-LLM), and visual patches outnumber acoustic tokens nearly three to one, drowning sparse speech inside softmax attention. Feed the same model a 30 min video, and the skew flips: linear audio floods the context window and starves the capped visual frame budget (Fig. 1(a)). This reversal reflects a structural tokenization mismatch across dense, hybrid, and sparse Mixture-of-Experts (MoE) backbones. Acoustic encoders emit tokens linearly at 13 – 25 Hz up to model windows ( 600 – 660 s from onset), whereas visual tokens stay capped near N_V≈1,760 – 2,112.",
+   "Across durations, r=N_A/N_V climbs from 0.37 to a typical capped plateau of 8.18, reaching 8.93 across aspect ratios. It crosses count parity near 1.3 – 1.5 min. On short clips, uniform frame grids also skip brief visual cues aligned with vocal emphasis. On long videos, thousands of audio keys dominate the attention denominator, while downsampling long audio degrades speech and acoustic fidelity. Across four benchmarks totaling 7,102 queries (Fig. 1(b)), real workloads span both starved extremes and balanced middle regimes."
+  ],
+  "exp": [
+   "Pooled gains hold at +1.79 pp without the 112 shared videos and stay above +2.01 pp across dual-PFA overlap and near-parity checks.",
+   "Gains pass Holm correction on Dense and Hybrid and stay positive on MoE (Table S1).",
+   "Across 6,291 runs, PFA-only adds +1.11 pp with zero shift on Video-MME, while early-50% B-SPC adds +1.05 pp and drives Video-MME gains.",
+   "Early-50% calibration also beats all-global by +0.48 pp ( p_vid=0.0220), showing that perturbing deeper layers erodes early gains.",
+   "On Daily-Omni, gains focus on Event Sequence, Context Understanding, and AV Alignment while Reasoning stays flat (Table S8).",
+   "On visual-starved Video-MME ( r≥1), adaptive B-SPC adds +1.26 pp, outperforming both PAI ( +0.38 pp) and fixed ‘Const Bidir. +1.0 ’ ( +0.38 pp)."
+  ],
+  "ins": [
+   {
+    "s": "Our insight is that duration-driven skew enters early attention as an exact log r partition bias, mitigated without weight updates or KV deletion while deeper layers stay uncalibrated.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Uniform and root-mean-square (RMS) loudness keyframes regress once paired with B-SPC, because loudness triggers often fire on background transients rather than speech cues.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "On Gemma-4, hallucination trends positively and Video-MME invalid repetition loops drop from 44 to 13, while mutually valid pairs match baseline exactly ( 64/102), confirming clean loop suppression rather than answer drift.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Rather than evicting KV caches or repeating costly forward passes, our findings establish a decoupled inference principle.",
+    "sec": "Conclusion"
+   }
+  ]
+ },
+ "aid": "2612.48325",
  "insight": {
   "text": "剪辑时长决定了模态主导性，而非模态本身的信息密度，因此token数量的平衡是缓解模态饥饿的核心机制",
   "type": "找准瓶颈",
   "basis": "短视频中视觉帧固定而音频流连续，导致视觉被稀释；长视频中音频流过长则淹没视觉帧，模态主导性随时长变化",
   "reuse": "短视频理解、跨模态对话生成、长视频事件跟踪等需要动态模态平衡的场景"
- },
- "iv": 2,
- "tv": 1
+ }
 }

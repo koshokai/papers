@@ -3,76 +3,160 @@
  "t": "MotionFuse: Multi-Stream Motion Fusion for Motion Generation",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-31",
  "gist": {
   "task": "多流动作融合",
-  "core": "MotionFuse结合多个参考动作，在自然语言控制下指定身体部位来源，生成完整动作序列",
-  "gain": "时间对齐旋转误差降至10.0度，优于基线的25.5度，说明对齐精度显著提升",
+  "core": "MotionFuse模型在自然语言控制下，将多个参考动作按身体部位分配，并生成完整协调的动作序列，通过部分原子自监督学习实现无融合样例训练",
+  "gain": "时间对齐旋转误差降至10.0度，优于ViMoGen+Gemini的25.5度，说明融合精度显著提升",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce multi-stream motion fusion, a new task that combines multiple reference motions under natural-language control, allowing users to specify which body parts to take from each source while generating the remaining movements."
  },
- "abs_zh": "创建新的动作往往意味着组合已有的动作，例如从一个片段中提取手臂动作，从另一个片段中提取脚步动作。我们引入了多流动作融合，这是一种新的任务，能够在自然语言控制下将多个参考动作进行融合，允许用户指定从每个源中提取哪些身体部位，同时生成其余动作。为在没有融合示例的情况下学习融合，我们提出了部分原子自监督方法，该方法通过虚拟流在身体部位层面将任意动作片段进行分割，保留部分部位未分配，并训练模型重建原始动作。我们的模型 MotionFuse 基于流匹配动作变换器，并配备一个头部模块，用于将每个身体部位分配到一个参考动作上，以及额外的部位级 token，用于条件生成和去噪，确保每个部位忠实地保持其分配的参考流特征。在750个跨视频样本上，MotionFuse将时间对齐的旋转误差降低至参考值的10.0度，相比ViMoGen+Gemini基线的25.5度，VLM裁判在52-64%的样本中更偏好MotionFuse。在一项人类研究中，标注者在67.4%的回答中更偏好MotionFuse，而基线模型仅在20.0%的回答中被偏好。在MBench上，MotionFuse将动作一致性从0.53提升至0.60，并将抖动从0.0108降低至0.0077，相比ViMoGen。",
- "contrib": [],
+ "abs_zh": "创建新的动作往往意味着组合已有的动作，例如从一个片段中提取手臂动作，从另一个片段中提取脚步动作。我们引入了多流动作融合，这是一种新的任务，能够在自然语言控制下将多个参考动作进行融合，允许用户指定从每个源中提取哪些身体部位，同时生成其余动作。为在没有融合示例的情况下学习融合，我们提出了部分原子自监督方法，该方法通过虚拟流在身体部位层面将任意动作片段分割，保留部分部位未分配，并训练模型重建原始动作。我们的模型 MotionFuse 基于流匹配动作变换器，并添加一个头部模块，用于将每个身体部位分配到一个参考动作上，以及额外的部位级 token，这些 token 既用于条件控制也用于去噪，确保每个部位忠实地保持其分配的参考流特征。在750个跨视频样本上，MotionFuse将时间对齐的旋转误差降低至参考值的10.0°，相比ViMoGen+Gemini基线的25.5°，且VLM裁判在52–64%的样本中更偏好MotionFuse。在一项人类研究中，标注者在67.4%的答案中更偏好MotionFuse，而基线模型仅在20.0%的答案中被偏好。在MBench上，MotionFuse将动作一致性从0.53提升至0.60，并将抖动从0.0108降低至0.0077，相比ViMoGen。",
+ "contrib": [
+  {
+   "en": "We introduce multi-stream motion fusion, a new task in which a text prompt assigns body parts to several reference motions and the remaining parts are generated.",
+   "zh": "我们提出多流运动融合，这是一个新任务，其中文本提示将身体部位分配给多个参考运动，其余部分则被生成。"
+  },
+  {
+   "en": "We present MotionFuse, a DiT-based model trained with part-atomic self-supervision, which turns any single motion clip into a fusion training example with exact ground truth, so training scales with the amount of motion data instead of the number of hand-composed fusions.",
+   "zh": "我们提出 MotionFuse，一种基于 DiT 的模型，采用部分原子自监督方式进行训练，能够将任意单个运动片段转化为具有精确真值的融合训练样例，因此训练规模随运动数据量的增加而增长，而非依赖人工编排的融合数量。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "MotionFuse builds on ViMoGen and fuses several reference motions under a text prompt in two steps (Fig. 2). In Part Assignment (Sec. 4.2), a small head reads the prompt and gives each body part to one reference stream, or to none. In Motion Fusion (Sec. 4.3), a diffusion transformer attends to the masked streams and to the text, with a part-level latent anchoring every part to its source, and generates one coherent motion.",
+    "zh": "MotionFuse 建立在 ViMoGen 基础上，通过文本提示在两个步骤中融合多个参考动作（图 2）。在部分分配（第 4.2 节）中，一个小型头读取提示，并为每个身体部位分配到一个参考流，或不分配。在动作融合（第 4.3 节）中，扩散变换器关注被掩码的流和文本，并为每个部分将其与源动作进行部分级潜在锚定，生成一个连贯的动作。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Preliminaries",
+    "zh": "简介"
+   },
+   {
+    "en": "Part Assignment",
+    "zh": "部分分配"
+   },
+   {
+    "en": "Motion Fusion",
+    "zh": "运动融合"
+   },
+   {
+    "en": "Training",
+    "zh": "训练"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We introduced multi-stream motion fusion, a text-guided task in which several reference motions are combined into one coherent full-body motion and the unassigned body parts are generated. Our model, MotionFuse, is trained with part-atomic self-supervision, which turns any single motion clip into a fusion example with exact ground truth, and combines a learned text-to-part assignment head with frame-level and part-level tokens that keep each part faithful to its assigned reference.",
+   "zh": "我们提出了多流运动融合，这是一种文本引导的任务，其中多个参考运动被融合为一个连贯的全身运动，且未分配的体部被生成。我们的模型 MotionFuse 采用部分原子自监督进行训练，将任意一段单运动视频转化为具有精确真值的融合示例，并结合一个学习到的文本到体部分配头，以及帧级和体部级的 token，确保每个体部忠实地对应其分配的参考运动。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "多流动作融合",
-  "what": "MotionFuse结合多个参考动作，在自然语言控制下指定身体部位来源，生成完整动作序列",
-  "claim": "作者认为动作生成的关键瓶颈是身体部位的语义对齐，而非整体运动的连续性",
-  "prior": "前人通过ViMoGen+Gemini等方法直接融合动作，依赖对齐和插值，缺乏对身体部位的显式控制",
-  "gap": "前人方法无法精确控制身体各部分来源，导致融合动作失真，MotionFuse通过部分原子自监督解决了这一问题",
+  "what": "MotionFuse模型在自然语言控制下，将多个参考动作按身体部位分配，并生成完整协调的动作序列，通过部分原子自监督学习实现无融合样例训练",
+  "claim": "作者认为动作融合的关键不是整体生成，而是对身体各部分的独立来源控制与忠实保留",
+  "prior": "现有方法如Motion Puzzle和MoSAIC需手动指定部位分配，SINC和FrankenMotion仅从文本生成动作，ViMoGen+Gemini无法支持多参考融合",
+  "gap": "前人方法要么依赖人工标注分配，要么无法处理多参考动作的自然组合，缺乏对身体部位来源的精确控制与一致性保持",
   "kind": "新方法",
-  "hook": "用语言控制身体部位来源",
+  "hook": "文本控制下，动作来自不同源且保持真实",
   "how": [
    {
-    "h": "拆分动作流",
-    "d": "将每个动作片段按身体部位拆分为虚拟流，部分部位未分配，用于构建自监督训练信号"
+    "h": "部位分配",
+    "d": "模型解析文本提示，为每个身体部位指定一个参考动作源或不分配，形成部分到参考的映射关系"
    },
    {
-    "h": "部分原子自监督",
-    "d": "模型学习从拆分后的流中重建原始动作，通过未分配部分的重建误差实现监督"
-   },
-   {
-    "h": "动作头分配",
-    "d": "引入动作头模块，为每个身体部位分配到特定参考动作流，实现语义控制"
-   },
-   {
-    "h": "部分级token",
-    "d": "添加部分级token用于条件生成和去噪，确保每个部位忠于其来源动作"
+    "h": "动作融合",
+    "d": "扩散变换器在掩码的参考流和文本引导下进行推理，每个身体部位通过部分级潜变量锚定其来源参考，生成连贯的完整动作"
    }
   ],
   "proof": [
    {
     "h": "750跨视频样本",
-    "d": "时间对齐旋转误差降至10.0度，优于基线的25.5度，说明对齐精度显著提升"
+    "d": "时间对齐旋转误差降至10.0度，优于ViMoGen+Gemini的25.5度，说明融合精度显著提升"
    },
    {
     "h": "MBench",
-    "d": "动作一致性从0.53提升至0.60，抖动从0.0108降至0.0077，证明生成更平滑稳定"
+    "d": "运动一致性从0.53提升至0.60，抖动从0.0108降至0.0077，证明动作更平滑且结构更稳定"
    },
    {
-    "h": "VLM判别",
-    "d": "视觉语言模型在52-64%样本中偏好MotionFuse，说明生成动作更符合自然语言描述"
+    "h": "人类评估",
+    "d": "67.4%的标注者偏好MotionFuse，远高于基线的20.0%，说明生成动作更符合人类直觉"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Human motion creation is inherently compositional. Rather than producing every movement from scratch, animators frequently combine existing performances to construct new motions. In short-form social videos, arm choreography from one dance may be combined with footwork from another, while a head nod is added to match the beat. In film post-production, a stunt double’s lower-body motion may be combined with a lead actor’s upper-body gestures to create a sequence in which a character lands from a jump and gestures toward a companion. Achieving this requires more than transferring motion style or editing an existing sequence. The desired body part motions must be drawn from different sources, while maintaining a coherent whole.",
+   "Existing methods address different aspects of motion generation and composition, but none fully supports text-guided fusion of multiple motion sources. Text-to-motion models generate the full-body motion from language but cannot preserve selected movements from reference streams and offer limited control over individual parts. Motion style transfer and editing models typically modify a primary content motion rather than combine independent performances. Part-aware motion composition methods, such as Motion Puzzle and MoSAIC, route different references to body regions, but require manually specified assignments and retain a content motion for unassigned regions. Part-aware generators such as SINC and FrankenMotion compose motions from text without incorporating reference streams.",
+   "To address this gap, we introduce multi-stream motion fusion, a new task that synthesizes coherent full-body motion from multiple reference motions under natural-language control (Fig. 1).",
+   "However, realizing this capability presents three interdependent challenges."
+  ],
+  "exp": [
+   "We retain K=1 because several baseline models do not support multiple references; e.g., ViMoGen supports K≤1, MoSAIC requires K≥2, and ViMoGen+Gemini and MotionFuse support all values, allowing for a better comparison between models.",
+   "Tab. 4 shows that MotionFuse achieves the best performance across all six MBench metrics, combining stronger motion consistency with fewer motion artifacts.",
+   "MotionFuse also reduces jitter to 0.0077 and foot floating to 0.120.",
+   "The largest relative improvement occurs in foot sliding, where MotionFuse achieves 0.0025, a 51.0% reduction from the best baseline score of 0.0051.",
+   "It also achieves the lowest body penetration and pose quality scores at 1.29 and 1.94, respectively.",
+   "Part Assignment Further removing CLS reduces motion consistency from 0.58 to 0.57 and increases jitter, foot floating, foot sliding, and pose-quality error."
+  ],
+  "ins": [
+   {
+    "s": "Rather than producing every movement from scratch, animators frequently combine existing performances to construct new motions.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Motion style transfer and editing models typically modify a primary content motion rather than combine independent performances.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Our key idea is to recast fusion as selective preservation and completion, which we can supervise without fused data.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "First, we ask whether a small head inside the model is good enough, instead of an external call to a VLM that writes the assignment.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "MoSAIC keeps the character of one reference and transfers the assigned parts only partly: in the first column it strides like reference 2 but keeps the arms close to the body instead of spreading them like reference 1, and in the fourth column it hunches forward in a pose that matches neither reference.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "ViMoGen+Gemini produces fluent but generic motion that follows the description rather than the references, so their specific movements are lost: the legs barely step in the first column, and the raised knee in the fourth column becomes a dance-like step with the arms held out.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.47675",
+ "fig": {
+  "num": 2,
+  "cap": "Architecture of MotionFuse. MotionFuse use the same VLM model to encode both the text prompt and predict part assignment (left). It masks out the frame tokens and part tokens (center). Then, it fuses all the streams and text with cross-modality attention to denoise the part motions.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47675v1/Overview_V2.png"
+  ],
+  "cap_zh": "MotionFuse的架构。MotionFuse使用相同的视觉-语言模型（VLM）对文本提示进行编码并预测部分分配（左）。它会屏蔽帧token和部分token（中）。然后，它将所有流与文本通过跨模态注意力融合，以去噪部分运动。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Comparison of motion generation paradigms. Text-to-motion (T2M) generates a motion from text alone, and motion style transfer applies the style of one motion to the content of another. Multi-stream motion fusion (ours) combines body-part movements from several reference motions under textual control to generate one coherent full-body motion.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47675v1/Teaser.png"
+  ],
+  "cap_zh": "运动生成范式的比较。文本到运动（T2M）仅从文本生成运动，运动风格迁移将一个运动的风格应用到另一个运动的内容上。多流运动融合（我们的方法）在文本控制下，结合多个参考运动的肢体部分运动，生成一个连贯的完整身体运动。"
+ },
  "insight": {
   "text": "动作生成的难点不在于运动连续性，而在于不同来源动作间身体部位的语义对齐与归属一致性",
   "type": "找准瓶颈",
   "basis": "作者观察到用户在指定身体部位来源时，对部分-来源匹配的准确性要求远高于整体运动流畅性，且通过自监督设计强化了部分级对齐",
   "reuse": "可应用于姿态迁移、动作编辑、多源动作合成等需要精确身体部位对应的任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

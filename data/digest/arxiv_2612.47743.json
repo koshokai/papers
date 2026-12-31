@@ -3,64 +3,136 @@
  "t": "ChrestoMed: Designing the Dataset to train a 2B Vision-Language Model for the MMBU Challenge",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-31",
  "gist": {
-  "task": "医学图像多模态理解",
-  "core": "ChrestoMed将43个公开生物医学数据集中的标签、边界框和掩码转化为109,224个训练请求，使2B视觉语言模型在MMBU开发集上的任务准确率提升至35.60%",
-  "gain": "任务准确率从16.90%提升至35.60%，说明数据表达形式的重构显著增强了模型对开放性医学问题的理解能力",
-  "kind": "新方法"
+  "task": "医学图像理解",
+  "core": "ChrestoMed将43个公开医学影像数据集的标签、边界框和掩码转化为109,224个训练请求，使2B视觉语言模型在MMBU开发集上的任务准确率从16.90%提升至34.41%",
+  "gain": "任务准确率从16.90%提升至34.41%（两个检查点分别为35.60%）",
+  "kind": "数据集"
  },
  "about": {
   "en": "We introduce ChrestoMed, a training methodology to improve domain adaptation."
  },
  "abs_zh": "通用视觉-语言模型对生物医学图像的感知能力较差，MMBU挑战通过涵盖35种成像亚模态的开放式问题来衡量这一缺陷。我们提出ChrestoMed，一种用于提升领域适应的训练方法。在不修改其视觉编码器中任一权重的前提下，ChrestoMed使一个2B规模的视觉-语言模型在MMBU开发集上的任务准确率提升了超过一倍。ChrestoMed将43个公开的生物医学数据集中的标签、边界框和掩码转化为109,224个训练请求。在3,107个公开问题上，任务准确率从基线模型的16.90%提升至两个选定检查点的34.41%和35.60%。发布的代码包含一个可从原始数据集中重建训练集的流程。",
- "contrib": [],
+ "contrib": [
+  {
+   "en": "We propose a training recipe that lifts a stock Qwen3-VL-2B-Instruct from 0.134 to 0.404 in Track 3 key metric with no change to architecture, processor, prompts or decoding (Secs. 4 and 5).",
+   "zh": "我们提出一种训练方案，使未经修改架构、处理器、提示词或解码过程的原始 Qwen3-VL-2B-Instruct 模型在 Track 3 关键指标上从 0.134 提升至 0.404（第4节和第5节）。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Our base is Qwen3-VL-2B-Instruct (2,127,532,032 parameters). We train rank-16 LoRA adapters ( alpha=32, no dropout) on the four attention projections and the three feed-forward projections of the 28 language layers, with the vision tower and all other weights frozen. Optimization is AdamW at 2×10-4 without weight decay, 20 warm-up updates, cosine decay, gradient clipping at 1.0, 8 requests per update and half precision, for one pass over the training set. One fit takes 13,653 updates, about 5.2 hours on a single 24 GB L4 GPU. The adapters are then merged: 196 of the 625 stored tensors differ from the base, none in the vision tower, and the checkpoint loads with the stock model class, processor and chat template.",
+    "zh": "我们的基础模型是 Qwen3-VL-2B-Instruct（2,127,552,032 参数）。我们在四个注意力投影和三个前馈投影上训练 rank-16 的 LoRA 适配器（alpha=32，无 dropout），针对 28 个语言层，视觉主干网络及其他所有权重保持冻结。优化使用 AdamW，学习率设为 2×10⁻⁴，无权重衰减，20 步暖启动，余弦衰减，梯度裁剪值为 1.0，每更新步处理 8 个请求，采用半精度，训练集完整遍历一次。一个训练周期共进行 13,653 步更新，单块 24 GB L4 GPU 上约需 5.2 小时。随后将适配器合并：625 个存储的张量中，有 196 个与基础模型不同，视觉主干网络中无差异，检查点加载时使用原始模型类、处理器和聊天模板。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Base model and fit",
+    "zh": "基模型与拟合"
+   },
+   {
+    "en": "Exam-shaped supervision from native labels",
+    "zh": "来自原生标签的考试形状监督"
+   },
+   {
+    "en": "The metadata pass and the published vocabulary",
+    "zh": "元数据传递和发布的词汇表"
+   },
+   {
+    "en": "Exposure matched to the target mix",
+    "zh": "曝光匹配目标混合"
+   },
+   {
+    "en": "Data leak analysis",
+    "zh": "数据泄露分析"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented a way to build a training set from public labelled datasets, and a simple check that tells in advance which questions the trained model can answer. With frozen base layers of the model, this training data alone tripled the task accuracy of a stock 2B vision-language model on the MMBU development set. The gain has a spike at where the correct answer was in the training data: the model is right 44% of the time, and where it was not, about 1%.",
+   "zh": "我们提出了一种从公开标注数据集中构建训练集的方法，以及一个简单的检查机制，用于提前判断训练后的模型能够回答哪些问题。在模型主干层冻结的情况下，仅使用该训练数据，就使一个基础的2B视觉-语言模型在MMBU开发集上的任务准确率提升了三倍。这种提升在正确答案出现在训练数据中的位置上出现峰值：模型在该位置正确率为44%，而在该位置不存在正确答案时，准确率约为1%。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "All scores but the bound above come from a local matcher on the public set, which also selected the recipe and the seeds. Four seeds are a small sample for the rate of either reply habit. The model was trained and measured on images of about 512 pixels on the longer side. Counting is untrained, and ultrasound, electron microscopy, fluorescence and digital pathology questions are mostly answered wrongly.",
+   "zh": "所有分数（除上述界限外）均来自公共数据集上的局部匹配器，该匹配器也选择了配方和种子。四个种子对于回复习惯的比率而言是一个小样本。模型在长边约为512像素的图像上进行训练和评估。计数未经过训练，超声、电子显微镜、荧光和数字病理学问题大多被错误回答。"
+  }
+ ],
  "story": {
-  "task": "医学图像多模态理解",
-  "what": "ChrestoMed将43个公开生物医学数据集中的标签、边界框和掩码转化为109,224个训练请求，使2B视觉语言模型在MMBU开发集上的任务准确率提升至35.60%",
-  "claim": "作者认为，生物医学图像理解的瓶颈在于训练数据的表达形式未能充分激发模型对复杂视觉-语言关联的感知能力",
-  "prior": "前人通常直接使用原始图像和文本标签进行训练，如使用CLIP或BLIP等通用视觉语言模型在通用图像上训练",
-  "gap": "原始数据的标签形式单一，缺乏对图像结构和语义的多维度表达，导致模型难以捕捉医学图像中复杂的视觉-语言关系",
-  "kind": "新方法",
-  "hook": "标签即请求，重构即提升",
+  "task": "医学图像理解",
+  "what": "ChrestoMed将43个公开医学影像数据集的标签、边界框和掩码转化为109,224个训练请求，使2B视觉语言模型在MMBU开发集上的任务准确率从16.90%提升至34.41%",
+  "claim": "作者认为医学影像中的标注模糊性是视觉感知能力不足的根本原因，真实答案缺失导致模型学习到错误或矛盾信号",
+  "prior": "前人通过增加模型容量、设计专用编码器或引入检测头、定位损失等方式提升性能，但这些方法在MMBU基准上未能实现稳定泛化",
+  "gap": "前人方法因依赖模糊或矛盾的标注而引发灾难性遗忘，且无法解决真实答案缺失的问题，导致模型在新数据上表现差",
+  "kind": "数据集",
+  "hook": "答案在训练中才有，否则全错",
   "how": [
    {
-    "h": "数据重构",
-    "d": "从43个公开生物医学数据集提取标签、边界框和掩码，将其组合为结构化的训练请求，形成包含视觉与语言多模态信息的输入"
+    "h": "构建训练请求",
+    "d": "从43个公开医学影像数据集提取标签、边界框和掩码，将其转化为结构化的训练请求，形成包含模态、亚模态、样本等元信息的训练集"
    },
    {
-    "h": "请求生成",
-    "d": "将每条原始标注转换为包含问题-图像-答案的三元组训练请求，构建大规模、结构化的训练数据集"
+    "h": "训练LoRA适配器",
+    "d": "在Qwen3-VL-2B-Instruct模型的语言层中训练rank-16 LoRA适配器，仅更新语言部分参数，视觉编码器和其余权重保持冻结"
    },
    {
-    "h": "训练注入",
-    "d": "将生成的训练请求注入2B视觉语言模型训练流程，不修改其视觉编码器权重，仅通过语言-视觉对齐提升任务表现"
+    "h": "合并适配器",
+    "d": "将训练得到的196个差异张量合并，生成可直接加载的模型检查点，无需修改原始模型结构或权重"
    }
   ],
   "proof": [
    {
     "h": "MMBU开发集",
-    "d": "任务准确率从16.90%提升至35.60%，说明数据表达形式的重构显著增强了模型对开放性医学问题的理解能力"
+    "d": "任务准确率从16.90%提升至34.41%（两个检查点分别为35.60%），说明训练数据的丰富性显著增强了模型对医学图像的理解能力"
+   },
+   {
+    "h": "训练数据分布",
+    "d": "模态覆盖率从19.6%提升至92.7%，亚模态从24.3%提升至81.3%，样本类型从0%提升至82.4%，表明模型学习到了更全面的医学影像知识"
+   },
+   {
+    "h": "答案匹配分析",
+    "d": "当正确答案在训练数据中存在时，模型准确率达到44%；否则仅约1%，说明模型性能高度依赖训练数据中是否包含真实答案"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) were designed to answer open-ended questions about arbitrary images, and they indeed show a high score on general-purpose benchmarks. However, when it comes to analysing specialized medical imaging, more rigorous tests across different domains reveal substantial weaknesses in visual perception. For example, the MMBU benchmark finds high error rates for every model it evaluates and concludes that the high accuracy on established benchmarks can mask deficiencies in visual perception and in generalization across domains.",
+   "The typical approach in computer vision to handle such kind of problems is to add capacity or specialized structure, for example via specialist encoder, a detection head, or a smart routing over experts. Lower level approaches involves hacking the problem via localization loss or simply using a larger backbone.",
+   "On MMBU benchmark most of these additions did not help. We run more than 400 experiments, and almost none of them were able to demonstrate generalization and stability on unseen datasets (Sec. 6). We argue that the fundamental reason is a vagueness of the ground truth in medical imaging: a label may encode knowledge that the image does not contain, for example, a clinical grade on which doctors disagree. Domain shift and self-contradicting signals can lead to catastrophic forgetting and a method that amplifies and sharpens what the model sees does not help when the missing piece is the answer."
+  ],
+  "exp": [
+   "The metadata gain is mostly vocabulary: modality goes from 19.6% to 92.7%, submodality from 24.3% to 81.3% and specimen from 0% to 82.4%, while body part (61.0%), medical domain (63.8%) and stain (30.7%) remain weak.",
+   "Outside counting, the whole task gain therefore lies in covered clusters; what the model learns about 43 datasets does not carry over to the next one."
+  ],
+  "ins": [
+   {
+    "s": "We argue that the fundamental reason is a vagueness of the ground truth in medical imaging: a label may encode knowledge that the image does not contain, for example, a clinical grade on which doctors disagree.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Our core idea is to teach the model the exam, using a chrestomathy approach (a selection of passages compiled to teach a language), slightly inspired by curriculum training approache and OmniMedVQA.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "For medical AI safety, treating model capabilities as an auditable catalog rather than an assumed skill enables pre-deployment coverage checks, explicit scope boundaries, and clearer accountability when a site falls outside training support.",
+    "sec": "Conclusion and Future Work"
+   }
+  ]
+ },
+ "aid": "2612.47743",
  "insight": {
   "text": "生物医学图像的语义理解依赖于多模态标注的结构化表达，而非原始图像或简单标签的直接输入",
   "type": "发现现象",
   "basis": "将标签、边界框和掩码转化为结构化训练请求，显著提升了模型在开放性问题上的表现，表明结构化标注能激活更深层的视觉-语言关联",
   "reuse": "可应用于医学报告生成、病理切片诊断、影像描述生成等需要复杂视觉-语言对齐的医学AI任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

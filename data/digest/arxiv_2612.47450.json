@@ -3,68 +3,139 @@
  "t": "SignDiT: Hand-Faithful Pose-Guided Video Generation for Sign Language",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-31",
  "gist": {
   "task": "手语视频生成",
-  "core": "SignDiT通过两阶段训练，将2D关键点与3D表面信息分别建模，并结合可靠性场加权，再通过Sign-DPO对单个音素因子进行编辑生成反事实偏好对，实现手部动作的高保真重建",
-  "gain": "在15个重建、真实感和身份评估指标中表现最佳，且在独立于输入条件的六项手部评估中均领先，说明手部动作重建更准确",
+  "core": "SignDiT通过分离2D关键点与投影模糊的3D线索，结合可靠性场加权，再用Sign-DPO编辑音素因子构建反事实偏好对，实现手部动作的高保真重建",
+  "gain": "在18项评估中表现最佳，自重演FVD降低34.1–59.4%，跨身份FID降低25.1–41.2%",
   "kind": "新方法"
  },
  "about": {
   "en": "We introduce SignDiT, a pose-to-video renderer for sign language that is trained in two stages."
  },
- "abs_zh": "基于姿态的视频生成能够在产生合理的人体运动的同时，破坏决定手语意义的细微手部动作。我们提出了SignDiT，一种用于手语的姿态到视频渲染器，其训练分为两个阶段。第一阶段为2D关键点和投影模糊的3D线索（表面朝向、相对深度和遮挡顺序）提供独立的条件路径，并通过身体部位和时间上的可靠性场对两者进行加权。第二阶段，Sign-DPO，逐个编辑一个音位因素以构建反事实偏好对，并仅将偏好损失应用于被编辑的区域和帧。在How2Sign、CSL-Daily和Phoenix数据集上，SignDiT在18个重建、真实感和身份度量中的15个上表现最佳。在How2Sign数据集上，它在所有六个由独立于其条件的评估者计算的手部度量中均表现最优。其反向翻译BLEU-4得分比最强的生成基线高出3.22-3.79点，且接近真实视频的1.83点差距。在盲测中，八名母语手语使用者在76%至94%的对比中更偏好SignDiT而非各基线。无需重新训练，相同的渲染器能够接受从文本生成的姿态，其BLEU-4得分为7.82，而由真实视频驱动的基线得分为6.41至8.23。",
+ "abs_zh": "基于姿态的视频生成能够在产生合理的人体运动的同时，破坏决定手语意义的细微手部动作。我们提出 SignDiT，一种用于手语的姿态到视频渲染器，其训练分为两个阶段。第一阶段为2D关键点和投影模糊的3D线索（表面朝向、相对深度和遮挡顺序）提供独立的条件路径，并通过身体部位和时间上的可靠性场对两者进行加权。第二阶段，Sign-DPO，逐个编辑一个音位因素以构建反事实偏好对，并仅将偏好损失应用于被编辑的区域和帧。在 How2Sign、CSL-Daily 和 Phoenix 数据集上，SignDiT 在18个重建、真实感和身份度量中的15个上表现最佳。在 How2Sign 上，它在所有六个由独立于其条件的评估者计算的手部度量中均表现最优。其反向翻译 BLEU-4 比最强的生成基线高出 3.22–3.79 分，且接近真实视频的 1.83 分。在盲测中，八名母语手语使用者在 76% 至 94% 的对比中更偏好 SignDiT 于每个基线。无需重新训练，相同的渲染器能够接受从文本生成的姿态，其 BLEU-4 达到 7.82，而由真实视频驱动的基线则为 6.41–8.23。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
- },
- "concl": [],
- "limits": [],
- "story": {
-  "task": "手语视频生成",
-  "what": "SignDiT通过两阶段训练，将2D关键点与3D表面信息分别建模，并结合可靠性场加权，再通过Sign-DPO对单个音素因子进行编辑生成反事实偏好对，实现手部动作的高保真重建",
-  "claim": "作者认为手语意义的关键在于细微手部动作，而现有方法因过度关注整体姿态导致手部细节失真，真正需要的是对局部手部运动的精确建模与控制",
-  "prior": "前人通常使用姿态引导生成视频，但直接将身体姿态作为输入，忽略手部动作的独立性与语义重要性，导致手部细节严重失真",
-  "gap": "前人方法在姿态引导下牺牲了手部细微动作的准确性，无法保证手语的语义正确性，因此缺乏对关键手部运动的独立建模与控制",
-  "kind": "新方法",
-  "hook": "手部细节不丢失，语义更真实",
-  "how": [
+  "title": "Method",
+  "paras": [
    {
-    "h": "阶段一分离建模",
-    "d": "将2D关键点与投影模糊的3D线索（表面朝向、相对深度、遮挡顺序）分别作为条件输入，通过身体部位和时间上的可靠性场进行加权融合"
+    "en": "Given reference image Iref, neutral prompt q, and an F -frame driver, we generate Y=(Y_1,ldots,Y_F) while preserving reference appearance and linguistic motion. Let tau_f=(f-1)/(F-1) be video time and t diffusion time; Pi, pi, and a denote projection, model distribution, and phonological factor.",
+    "zh": "给定参考图像 Iref、中性提示 q 以及一个 F 帧驱动器，我们生成 Y=(Y_1,…,Y_F)，同时保持参考外观和语言运动。令 tau_f=(f-1)/(F-1) 为视频时间与扩散时间；Pi、pi 和 a 分别表示投影、模型分布和音素因子。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Problem setup and overview",
+    "zh": "问题设置与概述"
    },
    {
-    "h": "阶段二反事实编辑",
-    "d": "对单个音素因子进行编辑生成反事实偏好对，仅在编辑区域和帧上应用偏好损失，实现对特定手部动作的精细控制"
+    "en": "Projection-complementary paths",
+    "zh": "投影互补路径"
+   },
+   {
+    "en": "Part-conditioned reliability field",
+    "zh": "部件条件可靠性场"
+   },
+   {
+    "en": "Stage 1: reconstruction training",
+    "zh": "阶段1：重建训练"
+   },
+   {
+    "en": "Sign-DPO: phonologically structured preference optimization",
+    "zh": "Sign-DPO：音素结构化偏好优化"
+   },
+   {
+    "en": "Stage 2 and inference",
+    "zh": "阶段2与推理"
+   }
+  ]
+ },
+ "concl": [
+  {
+   "en": "SignDiT renders pose sequences as sign-language video by separating complementary geometry, weighting it by reliability, and aligning the output with phonological contrast. It improves hand fidelity and back-translation, and native ASL signers prefer it to all four baselines. The same renderer accepts recorded, library, and text-generated poses.",
+   "zh": "SignDiT 通过分离互补几何结构、根据可靠性进行加权，并将输出与音位对比对齐，将姿态序列渲染为手语视频。它提升了手部保真度和反向翻译效果，且原生手语使用者更偏好该方法优于所有四个基线方法。相同的渲染器可接受录制的、库中的以及文本生成的姿态。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Our signer study has eight participants and covers ASL, while CSL and DGS are evaluated with language-matched automatic judges; extending signer studies to these languages is future work. Its recognition and comprehension rates were collected on SignDiT videos only, without a real-video reference. Non-manual markers are carried by the pretrained face pathway, which we keep frozen; jointly modeling them with the manual channels is a natural next step.",
+   "zh": "我们的手语研究包含八名参与者，涵盖ASL，而CSL和DGS则通过语言匹配的自动评判进行评估；将手语研究扩展到这些语言是未来的工作。其识别与理解率仅基于SignDiT视频数据收集，未使用真实视频作为参考。非手动标记由预训练的面部路径承载，我们将其保持冻结；将非手动标记与手动通道联合建模是自然的下一步。"
+  }
+ ],
+ "story": {
+  "task": "手语视频生成",
+  "what": "SignDiT通过分离2D关键点与投影模糊的3D线索，结合可靠性场加权，再用Sign-DPO编辑音素因子构建反事实偏好对，实现手部动作的高保真重建",
+  "claim": "作者认为手语意义的关键在于手部细微变化，而非整体动作流畅性或视觉真实感",
+  "prior": "前人通常直接将姿态输入视频生成模型，忽略手部结构的细微差异，导致语义错误",
+  "gap": "传统方法在手部细节上失真严重，无法保留手形、位置、朝向等决定语义的关键信息，因此无法真实表达手语含义",
+  "kind": "新方法",
+  "hook": "手语生成不靠流畅，靠手形精准",
+  "how": [
+   {
+    "h": "分离几何路径",
+    "d": "将2D关键点与表面朝向、相对深度、遮挡顺序等投影模糊的3D线索分别作为条件输入，通过可靠性场对身体各部分和时间维度加权"
+   },
+   {
+    "h": "可靠性加权",
+    "d": "根据身体部位和时间帧的可信度动态调整各几何线索的权重，提升关键手部区域的建模精度"
+   },
+   {
+    "h": "音素编辑优化",
+    "d": "采用Sign-DPO方法，逐个编辑音素因子生成反事实偏好对，仅对修改区域和帧应用偏好损失，强化手部语义一致性"
    }
   ],
   "proof": [
    {
     "h": "How2Sign",
-    "d": "在15个重建、真实感和身份评估指标中表现最佳，且在独立于输入条件的六项手部评估中均领先，说明手部动作重建更准确"
+    "d": "在18项评估中表现最佳，自重演FVD降低34.1–59.4%，跨身份FID降低25.1–41.2%，ArcFace提升0.065–0.078，说明手部细节更准确"
    },
    {
-    "h": "How2Sign",
-    "d": "背译BLEU-4比最强基线高3.22-3.79点，接近真实视频的1.83点差距，表明生成内容在语义和结构上更接近真实"
+    "h": "Phoenix",
+    "d": "BLEU-4得分27.64，比最强基线高3.79点，距离真实视频仅差1.83点，证明生成内容在语义层面更接近真实"
    },
    {
-    "h": "盲测研究",
-    "d": "八名母语手语使用者在76%至94%的对比中偏好SignDiT，说明生成视频在自然性和可理解性上更符合真实手语表达"
+    "h": "手部错误对比",
+    "d": "相比完整渲染，纤维图使手掌错误从19°降至7°，FVD从401降至305，BLEU-4从9.04升至9.88，说明手部结构重建显著提升"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Generating a signer from a reference image and driving motion is unusually unforgiving: a bent finger or reversed palm that is a local defect in generic animation can change a sign’s lexical identity. Photorealism and temporal smoothness are therefore insufficient without preserving contrasts in handshape, location, movement, orientation, and non-manual markers."
+  ],
+  "exp": [
+   "On the 18 reconstruction, realism, and identity measures, SignDiT is best on 15, reducing self-reenactment FVD by 34.1–59.4% and cross-identity FID by 25.1–41.2%, and raising ArcFace by 0.065–0.078.",
+   "SignDiT scores 27.64/11.45/27.13 BLEU-4 on Phoenix/How2Sign/CSL-Daily, beating the strongest generated baselines by 3.79/3.22/3.75 points and remaining within 1.83 points of real video; the Phoenix difference from real video is +0.21 (95% interval [-0.91,+1.33]).",
+   "Against a complete render with matched adapters and tokens, fiber maps improve palm error 19circ!→7circ, FVD 401!→305, and BLEU-4 9.04!→9.88.",
+   "A generic degraded-hand control recovers less than half of this gain in every language (Table 13).",
+   "The gain holds from the shortest to the longest How2Sign sentences ( + 1.22 versus + 1.10), and flicker at sign-to-sign joins falls from 0.0113 to 0.010 (Table 20)."
+  ],
+  "ins": []
+ },
+ "aid": "2612.47450",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of SignDiT. (a) Stage 1. The driving video is converted into two inputs: a 2D skeleton (2D path) and maps of surface normal, relative depth, and occlusion order rendered from a 3D body fit (fiber path). A frozen VAE and a trainable condition adapter turn each input into tokens. The SIREN reliability field (SRF) predicts, for every body part and time, how much each path is trusted; the weighted tokens are added to the noise tokens of the video DiT. The panel shows cross-identity inference; in training, the reference frame comes from the driving video itself. (b) Stage 2. Sign-DPO edits one phonological factor of the input pose (handshape HS, location LOC, movement MOV, or orientation ORI) and generates a video from the original pose and one from the edited pose. A frozen sign recognizer (verifier $V$ ) keeps the pair only if the two videos show different signs, and the preference loss acts only on the edited region and frames (mask $M_{a}$ ). C1–C3 mark the components ablated in Section 4.4; Table 16 lists the symbols.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47450v1/sign_dit_pipeline_v8.png"
+  ],
+  "cap_zh": "SignDiT 概览。(a) 第一阶段。驱动视频被转换为两个输入：一个 2D 骨架（2D 路径）以及从 3D 身体拟合（纤维路径）渲染出的表面法向、相对深度和遮挡顺序图。一个冻结的 VAE 和一个可训练的条件适配器将每个输入转换为 token。SIREN 可靠性场（SRF）为每个身体部位和时间点预测每个路径的可信度；加权 token 被添加到视频 DiT 的噪声 token 中。面板展示了跨身份推理；在训练过程中，参考帧来自驱动视频本身。(b) 第二阶段。Sign-DPO 编辑输入姿态的一个音位因素（手形 HS、位置 LOC、运动 MOV 或方向 ORI），并从原始姿态和编辑后姿态分别生成一个视频。一个冻结的签名识别器（验证器 V）仅在两个视频显示不同签名时保留该配对，偏好损失仅作用于编辑区域和帧（掩码 M_a）。C1–C3 标记了第 4.4 节中被移除的组件；表 16 列出了符号。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Capabilities of SignDiT. Top: Cross-identity sign animation on How2Sign, CSL-Daily, and Phoenix. Bottom: Word-library composition of my friend where, rendered continuously with one reference identity.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47450v1/signdit_teaser.png"
+  ],
+  "cap_zh": "SignDiT的能力。顶部：在How2Sign、CSL-Daily和Phoenix上实现跨身份的手语动画。底部：我朋友的词库组成，基于一个参考身份连续渲染。"
+ },
  "insight": {
   "text": "手语意义依赖于细微手部动作，而整体姿态建模会掩盖这些关键细节，因此必须对局部手部运动进行独立、精确的建模与控制",
   "type": "找准瓶颈",
   "basis": "现有方法因过度关注整体姿态导致手部细节失真，作者通过分离2D关键点与3D表面信息并独立建模，验证了局部手部运动对语义的决定性作用",
   "reuse": "手语翻译、手势识别、动作生成中的细微动作建模任务"
- },
- "iv": 2,
- "tv": 1
+ }
 }

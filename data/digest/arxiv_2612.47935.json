@@ -3,68 +3,165 @@
  "t": "Reflex-RUA: Fast and Cost-Effective Robot Use Agents via Co-Evolved Wrappers and Mixture-of-Policies",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-31",
  "gist": {
   "task": "机器人工具使用代理",
-  "core": "Reflex-RUA通过混合策略路由操作到快速动作模型或慢速VLM分支，并用可学习包装器降低VLM调用频率，将常规操作转为高效执行，错误时切换至精确控制分支",
-  "gain": "Reflex-RUA-Turbo在所有五个维度达到80.1%成功率和83.5进度分",
+  "core": "Reflex-RUA通过快慢策略混合和轻量级VLM封装，将常规操作交给FastWAM执行，错误或关键步骤切换至慢速3D 有依据的分支，并用顾问和裁判VLM实时对齐指令与监控执行",
+  "gain": "Reflex-RUA-Turbo在五维指标上达到80.1%成功率和83.5进度分",
   "kind": "新方法"
  },
  "about": {
   "en": "To address these issues, we present Reflex-RUA, an efficient hierarchical RUA built on three core designs."
  },
- "abs_zh": "机器人使用智能体（RUAs）使视觉-语言模型（VLMs）能够通过闭环规划、工具使用和验证来控制机器人，但每次控制步骤都调用大型VLM会很慢且成本高昂。将前沿VLM（System 2）与快速动作策略（System 1）结合，有望降低运行时间和成本，然而现有的分层RUAs仍面临指令不匹配、频繁且昂贵的VLM验证，以及在新场景中恢复失败能力差的问题。为解决这些问题，我们提出了Reflex-RUA，一种基于三个核心设计的高效分层RUA。首先，一种快-慢策略混合机制将常规操作路由至ReflexWAM，这是一个在156万细粒度子任务上训练的世界-动作模型，并在出现错误、停滞或需要高精度时切换到由慢VLM驱动的3D 有依据的分支。其次，一个可学习的轻量级VLM封装器在执行过程中降低了VLM开销：顾问提供分布内子任务表述以避免昂贵的重试，而快速判断器实时监控执行过程，并仅在必要时唤醒System 2。第三，离线递归共进化持续优化系统：外部智能体诊断失败以改进策略及其自身诊断流程，同时数据飞轮从闭环rollout中重新训练两个封装模型。我们的框架提供两种模式：在Reflex-RUA-Turbo模式中，System 2决定何时使用每个分支以实现最高精度，而在Reflex-RUA-Flash模式中，默认使用快速分支，仅在执行错误、失败或停滞时切换到慢分支。在RoboDojo上，Reflex-RUA-Turbo在所有五个维度上达到80.1%的成功率和83.5的进展得分，相比RoboProbe降低API成本86.9%，相比HexaShell降低31.9%。Reflex-RUA-Flash达到71.5%的成功率和77.6的进展得分，相比HexaShell降低API成本69.7%并减少31.6%的运行时间。",
+ "abs_zh": "机器人使用智能体（RUAs）使视觉-语言模型（VLMs）能够通过闭环规划、工具使用和验证来控制机器人，但每次控制步骤都调用大型VLM会很慢且成本高昂。将前沿VLM（System 2）与快速动作策略（System 1）结合，有望降低运行时间和成本，然而现有的分层RUAs仍面临指令不匹配、频繁且昂贵的VLM验证，以及在新场景中恢复失败能力差的问题。为解决这些问题，我们提出了Reflex-RUA，一种基于三个核心设计的高效分层RUA。首先，一种快-慢策略混合模型将常规操作路由至ReflexWAM，这是一个在156万细粒度子任务上训练的世界-动作模型，并在出现错误、停滞或需要高精度时切换至由慢VLM驱动的3D-grounded分支进行错误恢复。其次，一个可学习的轻量级VLM封装器减少了执行过程中的VLM开销：顾问提供分布内子任务表述以避免昂贵的重试，而快速判断器实时监控执行过程，并仅在必要时唤醒System 2。第三，离线递归共进化持续优化系统：外部智能体诊断失败以改进策略和自身诊断流程，同时数据飞轮从闭环rollout中重新训练两个封装模型。我们的框架提供两种模式：在Reflex-RUA-Turbo模式中，System 2决定何时使用每个分支以实现最高准确率，而在Reflex-RUA-Flash模式中，默认使用快速分支，仅在执行错误、失败或停滞时切换至慢分支。在RoboDojo上，Reflex-RUA-Turbo在所有五个维度上实现了80.1%的成功率和83.5的进展得分，相比RoboProbe降低API成本86.9%，相比HexaShell降低31.9%。Reflex-RUA-Flash实现了71.5%的成功率和77.6的进展得分，相比HexaShell降低了69.7%的API成本和31.6%的运行时间。",
  "contrib": [],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Reflex-RUA Framework",
+  "paras": [
+   {
+    "en": "Framework architecture. As shown in Fig. 2, Reflex-RUA is an efficient hierarchical RUA built around a frontier VLM (GPT-6.3 Astra) as System 2 (S2). Given a task goal, multi-view RGB images, and proprioception, S2 plans each step and verifies progress from compact visual evidence. The execution harness wraps S2 with orchestration logic, prompt-level planner and reviewer skills, and robot tools, connecting S2 to a fast–slow mixture-of-policies (Sec. 3.2) and a learnable wrapper (Sec. 3.3). The mixture-of-policies pairs ReflexWAM for routine manipulation with a 3D-grounded sparse-waypoint slow branch for error or precision recovery, while the learnable wrapper embeds two lightweight local VLMs—a VLM advisor and a fast judge—to align phrasing and monitor execution.",
+    "zh": "框架架构。如图2所示，Reflex-RUA是一种围绕前沿视觉-语言模型（GPT-6.3 Astra）作为系统2（S2）构建的高效层级RUA。给定任务目标、多视角RGB图像以及本体感觉信息，S2规划每一步并从紧凑的视觉证据中验证进展。执行框架在S2周围封装了协调逻辑、提示级规划器和评审员能力以及机器人工具，将S2连接到一种快-慢混合策略（第3.2节）和一个可学习的封装模块（第3.3节）。混合策略将ReflexWAM用于常规操作，与一个基于3D场景的稀疏路径慢分支配合，用于错误或精度恢复；而可学习的封装模块嵌入了两个轻量级局部视觉-语言模型——一个VLM顾问和一个快速评审器——以对语言表达进行对齐并监控执行过程。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Fast–Slow Mixture-of-Policies",
+    "zh": "快–慢策略混合模型"
+   },
+   {
+    "en": "Fast Action Policy: ReflexWAM",
+    "zh": "快速动作策略：ReflexWAM"
+   },
+   {
+    "en": "Slow Policy: 3D-Grounded Sparse Waypoint Control",
+    "zh": "Slow Policy：3D- 有依据的稀疏航点控制"
+   },
+   {
+    "en": "Learnable Wrapper",
+    "zh": "可学习的包装层"
+   },
+   {
+    "en": "VLM Advisor for Instruction Alignment",
+    "zh": "用于指令对齐的视觉-语言模型顾问"
+   },
+   {
+    "en": "Fast Judge for Online Verification",
+    "zh": "用于在线验证的快速判断"
+   },
+   {
+    "en": "Offline Recursive Co-Evolution",
+    "zh": "离线递归共进化"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "In this report, we present Reflex-RUA, an efficient hierarchical RUA built around a frontier VLM and an evolvable execution harness. Supported by an agentic subtask data engine, our system unifies a fast–slow mixture-of-policies, a learnable wrapper of a VLM advisor and a fast judge, and offline recursive co-evolution.",
+   "zh": "本文提出 Reflex-RUA，一种基于前沿视觉-语言模型（VLM）和可演进执行框架的高效分层RUA。在代理子任务数据引擎的支持下，我们的系统融合了快–慢策略混合、一个视觉-语言模型顾问的可学习封装以及一个快速判断器，并实现了离线递归共演。"
+  },
+  {
+   "en": "Limitations. First, all evaluations are conducted in simulation, leaving real-robot validation for future work.",
+   "zh": "局限性。首先，所有评估均在仿真环境中进行，真实机器人验证将留待未来工作。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "In this report, we present Reflex-RUA, an efficient hierarchical RUA built around a frontier VLM and an evolvable execution harness. Supported by an agentic subtask data engine, our system unifies a fast–slow mixture-of-policies, a learnable wrapper of a VLM advisor and a fast judge, and offline recursive co-evolution.",
+   "zh": "本文提出 Reflex-RUA，一种基于前沿视觉-语言模型（VLM）和可演化的执行框架的高效分层RUA。在代理子任务数据引擎的支持下，我们的系统融合了快–慢策略混合、一个视觉-语言模型顾问的可学习包装器以及一个快速评判器，并实现了离线递归共演化。"
+  },
+  {
+   "en": "Limitations. First, all evaluations are conducted in simulation, leaving real-robot validation for future work.",
+   "zh": "局限性。首先，所有评估均在仿真环境中进行，真实机器人验证将留待未来工作。"
+  }
+ ],
  "story": {
   "task": "机器人工具使用代理",
-  "what": "Reflex-RUA通过混合策略路由操作到快速动作模型或慢速VLM分支，并用可学习包装器降低VLM调用频率，将常规操作转为高效执行，错误时切换至精确控制分支",
-  "claim": "作者认为指令不匹配和频繁验证是导致系统成本高的根本原因，真正的效率来自对执行流程的动态分层与精准触发",
-  "prior": "前人采用固定层级结构，VLM在每一步都参与决策，导致冗余调用和高延迟",
-  "gap": "现有方法因指令不匹配和频繁验证造成高成本，且在新场景中缺乏故障恢复能力，无法实现高效与稳定的闭环控制",
+  "what": "Reflex-RUA通过快慢策略混合和轻量级VLM封装，将常规操作交给FastWAM执行，错误或关键步骤切换至慢速3D 有依据的分支，并用顾问和裁判VLM实时对齐指令与监控执行",
+  "claim": "作者认为指令与执行之间的错配并非源于模型能力不足，而是由于系统缺乏对子任务完成状态的动态感知和及时反馈机制",
+  "prior": "现有层级RUAs采用静态架构，由前端VLM直接规划动作，或在每步调用VLM进行验证，导致频繁指令不匹配和冗余验证",
+  "gap": "前人系统因缺乏对子任务完成状态的动态感知，导致VLM反复检查原始观测，引发指令错配、无效重试和高延迟；Reflex-RUA通过动态分支切换和实时监控解决了这一问题",
   "kind": "新方法",
-  "hook": "动态切换策略，只在必要时调用VLM",
+  "hook": "动态分支+轻量监控，真正实现快慢协同",
   "how": [
    {
     "h": "混合策略路由",
-    "d": "根据任务类型将常规操作路由至ReflexWAM执行，复杂或出错时切换至慢速VLM驱动的3D 有依据的分支进行精确控制和故障恢复"
+    "d": "根据任务阶段将常规操作路由至ReflexWAM执行，复杂或出错时切换到3D 有依据的慢速分支进行精确恢复和验证"
    },
    {
-    "h": "可学习包装器",
-    "d": "轻量VLM顾问提供分布内子任务表述以避免重试，快速判断模块实时监控执行，仅在异常时唤醒慢速VLM系统"
+    "h": "轻量VLM封装",
+    "d": "嵌入轻量顾问VLM提供分布内子任务表述，避免重复失败；快判VLM实时监控执行，仅在异常时唤醒前沿VLM进行验证"
    },
    {
     "h": "离线协同进化",
-    "d": "外部代理诊断失败以优化策略和诊断流程，闭环数据持续回流用于重新训练包装器模型，实现系统迭代改进"
+    "d": "外部代理诊断失败并优化控制策略，同时从闭环运行数据中持续重训练顾问和裁判模型，实现系统自迭代"
    }
   ],
   "proof": [
    {
     "h": "RoboDojo",
-    "d": "Reflex-RUA-Turbo在所有五个维度达到80.1%成功率和83.5进度分，API成本比RoboProbe低86.9%，比HexaShell低31.9%"
+    "d": "Reflex-RUA-Turbo在五维指标上达到80.1%成功率和83.5进度分，API成本比HexaShell降低31.9%，比RoboProbe降低86.9%"
    },
    {
-    "h": "RoboDojo",
-    "d": "Reflex-RUA-Flash在71.5%成功率和77.6进度分下，API成本比HexaShell低69.7%，运行时间减少31.6%"
+    "h": "输入缓存复用",
+    "d": "达到77.5%的输入缓存复用率，缓存使用量0.98M，远高于HexaShell的0.28M，表明系统显著减少重复调用"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) enable Robot Use Agents (RUAs) to control robots through closed-loop planning, tool use, and verification. As shown in Fig. 1(a–b), direct-control RUAs predict end-effector targets directly, while code-as-policy RUAs write and debug perception-and-control programs. Both generalize well to novel scenes and recover from errors. However, calling a large VLM at every control step is slow and costly, and continuous, contact-rich motions remain hard to specify in language or code.",
+   "Action foundation models offer the complementary strength, evolving from vision-language-action (VLA) models to world-action models (WAMs) that jointly model visual dynamics and control. Trained on large-scale interaction data, these policies execute continuous, contact-rich motions rapidly and at low cost, yet they struggle with diverse instructions, unfamiliar scenes, and failure recovery. Hierarchical RUAs (Fig. 1(c)) aim to combine both strengths by pairing a frontier VLM as System 2 (S2) with a fast action policy as System 1 (S1), uniting high-level reasoning with fast, low-cost robot execution.",
+   "Simply combining the two, however, does not automatically make control faster or more accurate. In Astranomy, pairing GPT-6 Astra with a WAM reaches only 66.5% success on RoboLab-120, compared to 74.8% when S2 predicts actions directly. Existing hierarchical systems remain bottlenecked on both sides. On the planning side, static harnesses leave S2 unaware of which instructions the policy can follow and when a subtask finishes. S2 must then repeatedly inspect raw observations, causing instruction mismatch, wasted retries, and high latency and token cost.",
+   "To serve different speed and budget targets, our framework offers two operating modes."
+  ],
+  "exp": [
+   "On the four-dimension Agent Track, Reflex-RUA-Turbo reaches 81.8% (85.3 score), surpassing all other Agent+VLA and Agent+WAM systems by at least 10.0 points in SR and ranking third overall in success rate, while Reflex-RUA-Flash reaches 72.5% (79.0 score).",
+   "Reflex-RUA-Turbo matches HexaShell’s 1.28M total tokens yet achieves 77.5% input cache reuse (0.98M vs. 0.28M uncached), lowering cost by 31.9% to 1.52 and 11.91 minutes—55.6% cheaper and 25.0% faster than Turbo (69.7% and 31.6% over HexaShell).",
+   "Further speedups will come mainly from faster S2 models and stronger fast policies that call S2 less often."
+  ],
+  "ins": [
+   {
+    "s": "For example, S2 may say “put the purple pen in the holder” instead of the atomic command “Hold the pen holder while the right hand places the purple marker into it,” leading to execution failures and wasted retries.",
+    "sec": "Reflex-RUA Framework"
+   },
+   {
+    "s": "At runtime, the harness updates this history after each completed subtask and passes the prediction to S2 as a phrasing reference rather than a fixed plan.",
+    "sec": "Reflex-RUA Framework"
+   },
+   {
+    "s": "Because the simulator pauses while waiting for remote S2 API responses, wall-clock runtime mainly reflects multi-turn VLM latency rather than robot motion time.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.47935",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of the Reflex-RUA framework. (a) Online closed-loop execution: System 2 (S2) routes routine subtasks to ReflexWAM with phrasing from the VLM advisor, or takes over via 3D-grounded sparse waypoints executed by cuRobo. While ReflexWAM runs, the fast judge screens 8-frame clips and wakes S2 on two consecutive A (completed) or C (failed or stalled) predictions. (b) Offline recursive co-evolution: an external agent audits rollout logs to refine harness skills and its own diagnosis under closed-loop validation, while data flywheels retrain the advisor and fast judge from S2-verified rollouts.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47935v1/figure2.png"
+  ],
+  "cap_zh": "反射式-RUA框架概述。(a) 在线闭环执行：系统2（S2）将例行子任务路由至反射式WAM，其提示来自视觉-语言模型（VLM）顾问，或通过cuRobo执行的3D-grounded稀疏航点接管。在反射式WAM运行期间，快速判断模块对8帧片段进行筛查，并在连续两次A（完成）或C（失败或停滞）预测时唤醒S2。(b) 离线递归共进化：外部智能体审核rollout日志以优化抓取技能及其自身诊断，在闭环验证下进行迭代，同时数据飞轮利用S2验证的rollout数据重新训练顾问和快速判断模块。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Three mainstream RUA paradigms. (a) In direct-control RUA, a VLM (S2) drives the robot controller through an action interface. (b) In code-as-policy RUA, S2 writes code executed by a code interpreter to generate control targets. (c) In hierarchical RUA, S2 guides an action policy (S1) that runs a fast local observation loop.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47935v1/figure1.png"
+  ],
+  "cap_zh": "三种主流的RUA范式。(a) 在直接控制的RUA中，一个视觉-语言模型（S2）通过动作接口驱动机器人控制器。(b) 在代码作为策略的RUA中，S2编写由代码解释器执行的代码以生成控制目标。(c) 在分层RUA中，S2引导一个动作策略（S1）运行一个快速的局部观测循环。"
+ },
  "insight": {
   "text": "系统效率的关键不在于减少VLM调用次数，而在于根据执行状态动态决定何时进入高精度慢速分支，从而避免无效验证和错误重试",
   "type": "发现现象",
   "basis": "作者观察到现有系统因指令不匹配和频繁验证导致成本高，且在新场景中缺乏失败恢复能力，因此设计了基于执行状态的动态路由机制",
   "reuse": "可应用于机器人路径规划、动态环境下的工具使用决策、低资源场景下的视觉-动作闭环控制"
- },
- "iv": 2,
- "tv": 1
+ }
 }

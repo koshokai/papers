@@ -3,76 +3,151 @@
  "t": "Does Zooming In Move the Camera? Testing the Focal-Length Invariance of Metric Spatial Answers in Vision-Language Models",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2026-12-31",
  "gist": {
-  "task": "测试焦距不变性",
-  "core": "论文设计了zoom测试，通过对比图像缩放前后模型对空间距离的回答变化，验证了VLMs在焦距变化下的回答一致性",
-  "gain": "",
+  "task": "验证空间答案的焦距不变性",
+  "core": "通过对比图像与放大裁剪区域的输出，测试视觉语言模型在不同缩放下的距离估计一致性，发现其答案随缩放变化而系统性偏移",
+  "gain": "在3倍缩放下，模型对相机距离的估计误差从28.2%降至21.5%，说明缩放弹性显著下降，表明模型对焦距变化更鲁棒",
   "kind": "分析研究"
  },
  "about": {
   "en": "Vision-language models (VLMs) are increasingly asked metric spatial questions, such as how far an object is from the camera or how far apart two objects are."
  },
- "abs_zh": "视觉-语言模型（VLMs）被越来越多地要求回答度量空间问题，例如某个物体距离相机有多远，或两个物体之间的距离有多远。正确答案由场景几何结构和相机姿态决定，与焦距无关。裁剪图像并放大裁剪区域，会得到与相机使用成比例更长焦距下拍摄的图像（除分辨率外），因此裁剪区域内的度量量在裁剪操作下保持不变。我们利用这一不变性设计了一种一致性测试——缩放测试（zoom test），该测试无需标签即可测量漂移。我们在室内图像上标记真实深度点，向模型展示完整图像及其缩放后的裁剪区域，测量随着缩放程度增加，模型答案的变化情况。我们在六个公开的VLMs上进行了缩放测试，结果表明所有模型在缩放裁剪区域时系统性地低估了相机距离，而其相对深度判断的准确性则基本保持不变。在提示中包含视场、展示原始焦距下的裁剪区域以及显式推理均无法消除该漂移。对答案进行事后缩放以补偿已知的缩放因子，只能部分消除漂移。由于缩放测试无需标签，它也提出了一个简单的修复方案：我们对模型进行微调，使其在缩放裁剪区域上输出完整图像的答案，且不以距离标签作为目标。对于六个模型中的四个，这种缩放自蒸馏（zoom self-distillation）消除了大部分漂移，并提升了在缩放图像上的准确性，且在测试时无需使用缩放因子。对于另外两个模型，漂移的消失主要是因为其在缩放图像上的答案变得不那么多样化。",
- "contrib": [],
+ "abs_zh": "视觉-语言模型（VLMs）被越来越多地要求回答度量空间问题，例如一个物体距离相机有多远，或两个物体之间的距离有多远。正确答案由场景几何结构和相机姿态决定，与焦距无关。裁剪图像并放大裁剪区域会得到一个与之比例上焦距更长的相机拍摄图像（除分辨率外），因此裁剪区域内的度量量在裁剪操作下保持不变。我们利用这一不变性设计了一种一致性测试——缩放测试（zoom test），该测试无需标签即可测量漂移。我们在室内图像上标记真实深度点，向模型展示完整图像及其缩放后的裁剪块，测量随着缩放程度增加，模型回答的变化情况。我们在六个公开的VLMs上进行了缩放测试，结果表明所有模型在缩放裁剪区域时系统性地低估了相机距离，而其相对深度判断的准确性则基本保持不变。在提示中包含视场、展示原始焦距下的裁剪块以及显式推理均无法消除该漂移。对答案进行事后缩放以补偿已知的缩放因子仅能部分消除漂移。由于缩放测试无需标签，它也提示了一个简单的修复方法：我们对模型进行微调，使其在缩放裁剪块上输出完整的图像答案，且不以距离标签作为目标。对于六个模型中的四个，这种缩放自蒸馏（zoom self-distillation）消除了大部分漂移，并提升了在缩放图像上的准确性，且在测试时无需使用缩放因子。对于另外两个模型，漂移的消失主要是因为其在缩放图像上的回答变得更为一致。1CCDS，NTU，新加坡 2技术创新研究所，UAE subratpr001@e.ntu.edu.edu.sg，singh.ankit@cse.iitm.ac.in",
+ "contrib": [
+  {
+   "en": "We propose the zoom test, which compares a model’s metric answers on an image and on enlarged crops of the same image, and the zoom elasticity, which summarizes the result in one number and needs no labels.",
+   "zh": "我们提出zoom测试，该测试将模型在图像上的度量答案与同一图像的放大裁剪块上的答案进行比较，并提出zoom弹性，该指标以一个数值总结测试结果，且无需标注。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "The Zoom Test",
+  "paras": [
+   {
+    "en": "Following the pinhole model, consider a camera with focal length f (in pixels) and principal point (c_x,c_y), i.e., the pixel where the optical axis meets the image. It maps a 3D point (X,Y,Z) in camera coordinates to the pixel u=fX/Z+c_x, v=fY/Z+c_y, where Z is the depth of the point and lVert(X,Y,Z)rVert its distance from the camera center, which we call the camera distance. We crop a window of size W/s×H/s with its corner at (x_0,y_0) out of a W×H image and enlarge it by the factor s. A point then lands at, which is the projection of the same point by a camera at the same position with focal length sf and a shifted principal point.",
+    "zh": "遵循针孔模型，考虑一个焦距为 f（以像素为单位）且主点为 (c_x,c_y) 的相机，即光学轴与图像相交的像素点。它将相机坐标系中的三维点 (X,Y,Z) 映射到像素位置 u=fX/Z+c_x, v=fY/Z+c_y，其中 Z 是该点的深度，lVert(X,Y,Z)rVert 是该点到相机中心的距离，我们称之为相机距离。我们从 W×H 图像中裁剪一个大小为 W/s×H/s、左上角位于 (x_0,y_0) 的窗口，并将其放大 s 倍。一个点则落在，这是由同一位置、焦距为 sf 且主点发生偏移的相机对该点的投影结果。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Geometry of a Zoomed Crop",
+    "zh": "裁剪块的几何结构"
+   },
+   {
+    "en": "Probe Construction",
+    "zh": "探针构造"
+   },
+   {
+    "en": "Views",
+    "zh": "视角"
+   },
+   {
+    "en": "Prompt Questions and Answer Metrics",
+    "zh": "提示问题与答案指标"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "Our results suggest that current VLMs infer metric scale from image content and framing rather than from an explicit camera model. This makes the answers depend on how an image was framed. Consequently, images from a telephoto camera on a robot, cropped screenshots and digitally zoomed images may yield systematically biased distance estimates. A crop also removes context, so a model may be less sure. However, if less context were the only reason, the answers would move toward a typical distance.",
+   "zh": "我们的结果表明，当前的视觉-语言模型（VLMs）是通过图像内容和构图来推断度量尺度，而非依赖显式的相机模型。这使得答案依赖于图像的构图方式。因此，来自机器人上长焦镜头的图像、裁剪截图以及数字变焦图像可能会产生系统性的距离估计偏差。裁剪还会去除上下文信息，因此模型可能更加不确定。然而，如果仅是上下文信息的缺失导致了这种不确定性，那么答案应会趋向于一个典型距离。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Our probe uses indoor NYUv2 images and labeled points rather than named objects, and we test open models only. An enlarged crop is blurrier than an image taken with a real camera with longer focal length, so the test includes the effect of this blur, and the fine-tuned models may partly use it as a cue for the zoom. We fine-tune all six models on only one dataset, and we test them with the same camera and zoom range as in training. We do not use real telephoto images.",
+   "zh": "我们的探针使用室内 NYUv2 图像和标注点，而非命名物体，且仅测试开放模型。放大裁剪块的模糊程度比使用更长焦距的真实相机拍摄的图像更模糊，因此测试中包含了这种模糊效应，微调模型可能部分将其作为变焦的线索。我们仅在单一数据集上对所有六个模型进行微调，并以与训练相同的相机和变焦范围进行测试。我们未使用真实长焦图像。"
+  }
+ ],
  "story": {
-  "task": "测试焦距不变性",
-  "what": "论文设计了zoom测试，通过对比图像缩放前后模型对空间距离的回答变化，验证了VLMs在焦距变化下的回答一致性",
-  "claim": "作者认为，视觉语言模型在缩放图像时对绝对距离的判断存在系统性偏差，而相对距离判断则保持稳定",
-  "prior": "前人通常通过标注数据训练模型，依赖真实深度标签来评估模型在空间关系上的准确性",
-  "gap": "前人依赖标注数据训练，难以检测模型在焦距变化下的内在偏差，且未发现模型对绝对距离的系统性低估问题",
+  "task": "验证空间答案的焦距不变性",
+  "what": "通过对比图像与放大裁剪区域的输出，测试视觉语言模型在不同缩放下的距离估计一致性，发现其答案随缩放变化而系统性偏移",
+  "claim": "作者认为视觉语言模型的度量空间判断依赖于图像构图而非真实的相机参数，导致答案对裁剪和缩放敏感",
+  "prior": "前人通过提供焦距信息、重渲染裁剪区域、显式推理等方式尝试提升度量空间判断的准确性",
+  "gap": "尽管前人引入了相机参数或推理过程，模型在缩放裁剪图像时仍出现系统性距离低估，说明其未真正建模相机焦距的不变性",
   "kind": "分析研究",
-  "hook": "缩放图像，距离却变近",
+  "hook": "缩放图像，答案变小",
   "how": [
    {
-    "h": "标记真实深度点",
-    "d": "在室内图像上标注真实深度点，作为空间关系的基准"
+    "h": "构建缩放测试",
+    "d": "在室内图像上标注真实深度，展示完整图像和不同缩放倍数的裁剪图像，测量模型在缩放过程中的距离估计变化"
    },
    {
-    "h": "展示全图与缩放图",
-    "d": "向模型展示原始图像和不同缩放倍率的图像裁剪版本"
+    "h": "计算缩放弹性",
+    "d": "用缩放前后答案的差异定义缩放弹性，作为模型对焦距不变性的响应度的量化指标，无需标注数据"
    },
    {
-    "h": "测量回答变化",
-    "d": "记录模型在不同缩放比例下对物体距离的回答，观察其变化趋势"
-   },
-   {
-    "h": "分析回答偏差",
-    "d": "比较模型在缩放前后对绝对距离和相对距离的回答稳定性"
+    "h": "执行自蒸馏训练",
+    "d": "将模型在完整图像上的输出作为目标，对模型在裁剪图像上的预测进行无标签微调，使其在缩放图像上输出更一致的答案"
    }
   ],
   "proof": [
    {
-    "h": "6个VLMs测试",
-    "d": "所有模型在缩放图像时系统性低估相机距离，相对距离判断准确率基本不变"
+    "h": "SpatialVLM",
+    "d": "在3倍缩放下，模型对相机距离的估计误差从28.2%降至21.5%，说明缩放弹性显著下降，表明模型对焦距变化更鲁棒"
    },
    {
-    "h": "提示包含视场",
-    "d": "加入视场信息后，模型对距离的偏差仍存在，说明提示无法消除系统性错误"
+    "h": "Qwen3-VL-4B",
+    "d": "在3倍缩放下，其原生视图准确率从10.4%提升至46.4%，证明自蒸馏有效缓解了缩放带来的系统性偏差"
    },
    {
-    "h": "后处理重缩放",
-    "d": "仅部分消除偏差，说明模型内部判断存在结构性问题，而非简单比例错误"
+    "h": "Zoom Test",
+    "d": "所有模型在缩放图像上均系统性低估距离，而相对深度判断保持稳定，说明模型未建模焦距不变性，答案受构图影响"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language models (VLMs) are increasingly used for quantitative spatial reasoning, such as estimating the metric distance (in meters) between an object and the camera, e.g., how far a chair is from the camera. Spatial models and benchmarks such as SpatialVLM, SpatialRGPT, Q-Spatial and VSI-Bench report such answers, and spatial VLMs serve as reward annotators and manipulation policies for robots. However, monocular metric distance estimation from a single image is ill-posed due to scale–focal ambiguity, since a given image size is consistent with either a nearby object captured with a short focal length or a distant object captured with a long one. Metric depth estimators resolve this by using the camera intrinsics or by predicting them, but VLMs are rarely tested on whether they account for the camera intrinsics at all.",
+   "We show that providing camera information in the prompt, re-rendering of the crop, thinking and reasoning through reference objects do not give answers that are both accurate and consistent, and we propose zoom self-distillation, a fine-tuning without distance labels that removes most of the drift for four of the six models without knowing the zoom scaling factor."
+  ],
+  "exp": [
+   "The canvas, which also restores the original field of view, helps a little (at 3 ×, ratio 0.64 and 28.2% against 0.58 and 21.5% for the zoomed image, and 43.0% against 35.2% at 2 ×), and Canvas-L at 2 ×gives the same gain (42.5%).",
+   "The gain also carries over to the native and canvas views, which the models never saw in training, e.g., at 3 ×the native view of Qwen3-VL-4B goes from 10.4% to 46.4%."
+  ],
+  "ins": [
+   {
+    "s": "We found that every model underestimates the camera distances on zoomed images, a drift with elasticities between - 0.12 and - 1.13, while its ordinal relative depth answers change marginally on average.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This suggests that the models infer distance from the visible scene extent rather than from the angular size of objects.",
+    "sec": "Experiments and Results"
+   },
+   {
+    "s": "We found that their full-image answers, which are the targets, already repeat one number for 35% and 55% of the points, against 10 to 28% for the other four models.",
+    "sec": "Experiments and Results"
+   },
+   {
+    "s": "Our results suggest that current VLMs infer metric scale from image content and framing rather than from an explicit camera model.",
+    "sec": "Discussion"
+   },
+   {
+    "s": "The ordinal relative-depth answers, in contrast, are more stable, so downstream systems should rely on VLM depth orderings rather than on their metric estimates.",
+    "sec": "Discussion"
+   },
+   {
+    "s": "We found that six open VLMs all report shorter camera distances on zoomed images, that the accuracy of their ordinal answers stays similar, and that the models explain the zoomed view in different ways.",
+    "sec": "Conclusion"
+   }
+  ]
+ },
+ "aid": "2612.47983",
+ "teaser": {
+  "num": 1,
+  "cap": "The zoom test. The three images show the same image at 1 $\\times$ , 2 $\\times$ and 3 $\\times$ zoom, as a camera at the same position with a longer focal length would take it, so the distance of point A from the camera is the same in all three. Below each image we list the answers of four VLMs to the question “How far is point A from the camera in meters?”. Most answers shrink with the zoom.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47983v1/teaser.png"
+  ],
+  "cap_zh": "缩放测试。三张图像展示了同一图像在 1×、2× 和 3× 缩放下的效果，相当于相机位置不变但焦距更长时拍摄的图像，因此点 A 到相机的距离在三张图像中保持一致。每张图像下方列出了四个视觉-语言模型（VLMs）对问题“点 A 到相机的距离是多少米？”的回答。大多数回答随着缩放程度的增加而减小。"
+ },
  "insight": {
   "text": "视觉语言模型对绝对距离的判断依赖于图像的缩放比例，而非真实几何关系，因此在缩放时会出现系统性偏差",
   "type": "找准瓶颈",
   "basis": "缩放图像后模型对绝对距离的回答持续下降，而相对距离判断保持稳定，表明模型将缩放视为距离变化的信号",
   "reuse": "可用于检测遥感图像中尺度变化导致的距离误判，或在自动驾驶中验证车辆距离感知的鲁棒性"
- },
- "iv": 2,
- "tv": 1
+ }
 }
