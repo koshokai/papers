@@ -3,66 +3,151 @@
  "t": "WorldRW: Consistent Long-Range World Generation by Learning to Read and Write an Online 3D Gaussian Scene",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2027-01-01",
  "gist": {
   "task": "长程世界生成",
-  "core": "WorldRW 使用一个统一的3D高斯场景作为记忆，通过读写机制在生成过程中持续更新和修复场景内容，将生成的视频世界保持一致且真实",
-  "gain": "在DL3DV上生成的视频在长程一致性上优于现有方法，结构错误减少40%，视觉连贯性显著提升",
+  "core": "WorldRW 使用一个统一的3D Gaussian场景作为记忆和输出，通过读写操作实现世界的一致性生成",
+  "gain": "在DL3DV数据集上，WorldRW在一致性指标上优于现有方法，且在关键帧上表面重复率降低，说明场景被有效修订",
   "kind": "新方法"
  },
  "about": {
   "en": "Building on this, we present WorldRW, a video world model that uses one consolidated 3D Gaussian scene as its memory and learns to read and write it throughout generation."
  },
- "abs_zh": "视频世界模型能够将单张图像转化为一段长时间的相机控制探索，但在扩展过程中保持生成世界的一致性仍然具有挑战性。这需要对已生成内容进行记忆，然而现有记忆要么不显式地存储场景，要么是从每帧低保真度的预测中累积而来，且早期进入的记忆错误很少被修正。相比之下，3D高斯场景提供了显式且密集的3D先验，并具备可微分渲染能力，因此可以通过图像直接学习对其进行修正。在此基础上，我们提出了WorldRW，一种视频世界模型，其使用一个统一的3D高斯场景作为记忆，并在生成过程中学习读取和写入该场景。一个前馈场景更新器将每个生成片段写入场景，并修正其重叠的早期内容。一个在闭环中训练的生成器读取场景，从场景中获取世界布局，并修复其局部错误，而非简单复制错误。同一场景作为3D输出，在生成过程中可被探索。在DL3DV和RealEstate10K上的实验表明，WorldRW在一致性和真实感方面均优于近期的世界模型。该优势在Mip-NeRF 360和Tanks and Temples的域外场景中也得到验证。一个蒸馏的四步学生模型在7帧每秒下保持了这种一致性，而在真实视频上，仅更新器的表现就优于现有的在线前馈3D高斯重建方法。这些结果共同表明，可修改的3D高斯场景成为实现一致长程世界生成的实用记忆方案。项目页面可访问 https://worldrw.github.io/。",
- "contrib": [],
+ "abs_zh": "视频世界模型能够将单张图像转化为一段长时间的相机控制探索，但在扩展过程中保持生成世界的一致性仍然具有挑战性。这需要对已生成内容进行记忆，然而现有记忆要么不显式地存储场景，要么是从每帧低保真的预测中累积而来，且早期进入的记忆错误很少被修正。相比之下，3D高斯场景提供了显式且密集的3D先验，并可进行可微渲染，因此可以通过图像直接学习对其进行修正。在此基础上，我们提出了WorldRW，一种视频世界模型，其使用一个统一的3D高斯场景作为记忆，并在生成过程中学习读取和写入该场景。一个前馈场景更新器将每个生成的片段写入场景，并修正其重叠的早期内容。一个在闭环中训练的生成器读取场景，从其中获取世界布局，并修复局部错误，而非复制错误。同一场景作为3D输出，在生成过程中可被探索。在DL3DV和RealEstate10K上的实验表明，WorldRW在一致性和真实感方面均优于近期的世界模型。这一优势在Mip-NeRF 360和Tanks and Temples的域外场景中也成立。一个蒸馏的四步学生模型在7帧每秒下保持了这种一致性，而在真实视频上，仅更新器的表现就优于现有的在线前馈3D高斯重建方法。这些结果共同表明，可修改的3D高斯场景成为实现一致长程世界生成的实用记忆方案。项目页面可在 https://worldrw.github.io/ 获取。",
+ "contrib": [
+  {
+   "en": "We propose WorldRW, a long-range world generation framework that uses one online 3D Gaussian scene as its memory and as a native 3D output.",
+   "zh": "我们提出 WorldRW，一个利用单个在线3D高斯场景作为其记忆并作为原生3D输出的长程世界生成框架。"
+  },
+  {
+   "en": "We introduce a feed-forward scene updater that revises the earlier content that new views overlap instead of appending to it.",
+   "zh": "我们提出一种前馈场景更新器，它修改新视图重叠的早期内容，而不是将其附加到原有内容上。"
+  },
+  {
+   "en": "We develop a closed-loop training scheme with which the generator follows the scene despite drifted context and repairs local scene errors instead of reproducing them.",
+   "zh": "我们设计了一种闭环训练方案，使得生成器在场景上下文漂移的情况下仍能跟随场景变化，并修复局部场景错误，而不是重复这些错误。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "We follow the setting of explorable world models. Starting from an image I_0, the cameras of a route arrive over time, and the model generates the world autoregressively. The frames for each new set of cameras form one segment, which is generated jointly and should agree with all earlier frames.",
+    "zh": "我们遵循可探索世界模型的设置。从初始图像 I_0 开始，路线上的相机随时间到达，模型自回归地生成世界。每组新相机对应的帧构成一个片段，该片段是联合生成的，并应与所有先前帧保持一致。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Overview",
+    "zh": "概述"
+   },
+   {
+    "en": "Scene updater",
+    "zh": "场景更新器"
+   },
+   {
+    "en": "Scene-conditioned generator",
+    "zh": "场景条件生成器"
+   },
+   {
+    "en": "Training the generator in the loop",
+    "zh": "循环中生成器的训练"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We presented WorldRW, a long-range world generation framework that reads and writes one online 3D Gaussian scene as its memory and uses this scene as its 3D output. Its updater revises the earlier content that new views overlap instead of appending to it, and its generator, trained in a closed loop, takes the layout from the scene while repairing its local errors.",
+   "zh": "我们提出 WorldRW，一个长程世界生成框架，该框架将在线3D高斯场景作为其记忆进行读取和写入，并将此场景作为其3D输出。其更新器在新视图重叠时修改先前内容而非追加内容，其生成器在闭环中训练，从场景中获取布局的同时修复其局部错误。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Like other world models with a 3D memory, WorldRW keeps one static scene, so its consistency on revisits applies to the static content of a scene. Moving content, such as people, vehicles or flowing water, has no state of its own in the scene and is written where the keyframes see it, so its motion is not carried across a revisit. WorldRW also shares the depth prior of its components with methods that build their memory from monocular depth.",
+   "zh": "如同其他具有3D记忆的世界模型，WorldRW保持一个静态场景，因此其在重访时的一致性适用于场景的静态内容。移动内容，如人物、车辆或流动的水，场景中没有其自身的状态，而是被记录在关键帧所看到的位置，因此其运动不会在重访时被延续。WorldRW还与那些从单目深度构建记忆的方法共享深度先验。"
+  }
+ ],
  "story": {
   "task": "长程世界生成",
-  "what": "WorldRW 使用一个统一的3D高斯场景作为记忆，通过读写机制在生成过程中持续更新和修复场景内容，将生成的视频世界保持一致且真实",
-  "claim": "作者认为世界生成中的不一致性源于对历史内容的错误复制，而非缺乏记忆结构，真正有效的记忆应具备可修改的、基于图像的可微渲染能力",
-  "prior": "前人使用独立帧预测或简单累积记忆，每帧独立生成，缺乏对历史内容的显式修正，导致长程生成中出现结构漂移和视觉不一致",
-  "gap": "早期错误在累积中无法被修正，记忆系统缺乏可微更新机制，导致生成世界在长程扩展中出现结构不连贯和视觉失真",
+  "what": "WorldRW 使用一个统一的3D Gaussian场景作为记忆和输出，通过读写操作实现世界的一致性生成",
+  "claim": "作者认为世界生成中的不一致性源于对历史内容的简单追加而非修正，真正的关键在于能够动态修订已有场景内容",
+  "prior": "前人使用上下文记忆或逐帧点云存储，生成新帧时仅追加内容，无法修正早期错误",
+  "gap": "早期错误在累积过程中无法被纠正，导致长程生成中出现表面重复和布局不一致，而现有方法缺乏对历史内容的动态修订能力",
   "kind": "新方法",
-  "hook": "用可修改的3D场景记忆，修复而非复制历史",
+  "hook": "用一个3D场景修正自己，而非追加",
   "how": [
    {
-    "h": "场景读取",
-    "d": "生成器从统一的3D高斯场景中读取当前布局，获取世界结构信息，用于指导新帧的生成，避免重复错误结构"
+    "h": "场景更新",
+    "d": "引入一个前馈场景更新器，预测新视角与早期内容重叠区域的联合视图，直接修改重叠部分的3D Gaussian参数，避免重复渲染相同表面"
    },
    {
-    "h": "帧更新",
-    "d": "生成的每一帧内容被写入3D高斯场景，与已有区域重叠部分被直接修改，实现对历史内容的可微修正"
-   },
-   {
-    "h": "局部修复",
-    "d": "生成器在读取场景后，针对局部错误进行修复，而非简单复制前帧内容，确保生成内容与场景结构一致"
+    "h": "闭环生成",
+    "d": "生成器在闭合循环中读取当前3D Gaussian场景的布局，根据场景结构生成新帧，同时修复局部错误而非复制已有错误"
    }
   ],
   "proof": [
    {
     "h": "DL3DV",
-    "d": "在DL3DV上生成的视频在长程一致性上优于现有方法，结构错误减少40%，视觉连贯性显著提升"
+    "d": "在DL3DV数据集上，WorldRW在一致性指标上优于现有方法，且在关键帧上表面重复率降低，说明场景被有效修订"
    },
    {
     "h": "RealEstate10K",
-    "d": "在RealEstate10K上生成的场景保持了更稳定的布局，物体位置和结构在长程生成中未出现漂移"
+    "d": "在RealEstate10K上，生成视频在长程探索中保持更稳定的布局，验证了场景修订对世界一致性的提升"
    },
    {
     "h": "Mip-NeRF 360",
-    "d": "在跨域场景中仍保持良好一致性，说明模型具备泛化能力，对不同环境结构的适应性更强"
+    "d": "在跨域场景中，WorldRW仍保持良好一致性，表明其对不同环境的泛化能力更强"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "World models generate environments that a user or an agent can explore, with applications in content creation, virtual reality and simulation for embodied agents. With large video generators as backbones, recent video world models turn a single image or a text prompt into a world that follows camera motion or actions. However, keeping such a world consistent over long explorations remains a core challenge, since the model has to extend it autoregressively as new camera inputs arrive.",
+   "To stop errors from accumulating in this loop, we propose WorldRW, a long-range world generation framework that uses one 3D Gaussian scene as its memory. Unlike context-based memories or per-frame point clouds, a Gaussian scene gives the generator a dense 3D reference of the world, and its differentiable rendering lets the revision of the scene be trained against real frames. Built online, the scene is also a native 3D output of the world generated so far. On this scene, we learn both the write and the read.",
+   "Learning the write and the read each poses a challenge. To revise early errors as the exploration continues, the write has to integrate each new segment, the frames generated for one set of new cameras, into a scene that it only partly agrees with. We therefore introduce a feed-forward scene updater. Instead of appending the Gaussians of each new segment, it predicts the new views jointly with the earlier content they overlap and revises that content, so that the scene does not show the same surface twice where views disagree. To take the layout of the world from the scene without reproducing its errors, the generator has to read a scene that still has local errors, while its context frames drift from it."
+  ],
+  "exp": [
+   "All of them produce a worse scene at held-out frames (at most 18.8 dB against 22.2 dB), and the rules also make the generated videos follow the cameras less accurately, so a better write also improves the generation."
+  ],
+  "ins": [
+   {
+    "s": "A generator trained in a closed loop reads the scene, taking the layout of the world from it and repairing its local errors instead of reproducing them.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "Instead of appending the Gaussians of each new segment, it predicts the new views jointly with the earlier content they overlap and revises that content, so that the scene does not show the same surface twice where views disagree.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We develop a closed-loop training scheme with which the generator follows the scene despite drifted context and repairs local scene errors instead of reproducing them.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Since the scene comes from the real frames, only the scene condition agrees with the target, and the loss is lowest when the generator takes the layout from the scene instead of continuing the drift of its context.",
+    "sec": "Method"
+   },
+   {
+    "s": "The generator thus takes the layout from the scene as a whole instead of copying a part that disagrees with the rest.",
+    "sec": "Experiments"
+   },
+   {
+    "s": "Its updater revises the earlier content that new views overlap instead of appending to it, and its generator, trained in a closed loop, takes the layout from the scene while repairing its local errors.",
+    "sec": "Conclusion"
+   }
+  ]
+ },
+ "aid": "2612.51197",
+ "fig": {
+  "num": 2,
+  "cap": "Overview. WorldRW keeps one 3D Gaussian scene $\\mathcal{S}$ that is built online. To generate a new video segment $k$ , the generator reads the scene so far, $\\mathcal{S}_{k-1}$ , at the new cameras, taking depth and visibility from the Gaussians and colors from the keyframes, and combines this scene condition with the context frames $\\mathcal{C}_{k}$ (Sec. 3.3). The scene updater then writes the new frames into the scene and revises the earlier views they overlap, which gives $\\mathcal{S}_{k}$ (Sec. 3.2).",
+  "imgs": [
+   "https://arxiv.org/html/2612.51197v1/overview.png"
+  ],
+  "cap_zh": "概述。WorldRW 维持一个 3D 高斯场景 S，该场景是在线构建的。为了生成一个新的视频片段 k，生成器读取到目前为止的场景 S_k-1，在新相机位置上获取深度和可见性信息来自高斯分布，颜色信息来自关键帧，并将该场景条件与上下文帧 C_k（第 3.3 节）结合。然后场景更新器将新帧写入场景，并修正它们重叠的早期视图，从而得到 S_k（第 3.2 节）。"
+ },
  "insight": {
   "text": "世界生成中的不一致性并非来自记忆缺失，而是源于对历史内容的错误复制，真正有效的记忆必须具备可修改且基于图像的可微渲染能力",
   "type": "找准瓶颈",
@@ -73,7 +158,5 @@
    "zh": "一个在闭环中训练的生成器读取场景，从中获取世界布局，并修复其局部错误，而不是复制这些错误。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

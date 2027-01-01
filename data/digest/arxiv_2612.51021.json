@@ -3,66 +3,131 @@
  "t": "CFG-DAgger: Learning from Corrections, Steering Away from Mistakes",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2027-01-01",
  "gist": {
-  "task": "视觉-语言-动作策略学习",
-  "core": "CFG-DAgger 利用失败轨迹中的局部负偏差，结合分类器自由引导，在测试时引导策略远离失败状态，无需依赖专家干预或价值函数",
-  "gain": "在七项任务中，仅使用失败轨迹（0%人工）使性能提升7.50个百分点，主要在早期错误任务中表现显著",
+  "task": "VLA策略失败纠正",
+  "core": "Rollback协议在每次失败轨迹中标记分支点，提取局部负偏差，仅对部分失败使用人工修正，CFG-DAgger基于二元正负标签与dropout构建无价值模型的条件策略",
+  "gain": "成功率达78.5%，比HG-DAgger（71.79%）高6.36pp，说明负偏差监督有效提升策略鲁棒性",
   "kind": "新方法"
  },
  "about": {
   "en": "We show that teleoperation-free failed rollouts yield nearly free gains when expert corrections are scarce."
  },
- "abs_zh": "视觉-语言-动作（VLA）流策略通过模仿学习会陷入未覆盖的状态。交互式方法如HG-DAgger模仿专家修正，同时丢弃失败的自主rollout，而基于批评者的策略如RECAP保留失败案例，但代价是批评者开销增加以及在高失败率下优势标签噪声加剧。我们证明，在专家修正稀缺时，无需人工干预的失败rollout能带来几乎免费的收益。我们的\\collection{}协议在每次失败时标记一个预失败的分支点，以提取局部负偏差，并将人工干预的修正保留给选定比例。\\method{}将一个无需批评者的流策略条件化于二元正/负标签上，并在推理阶段采用分类器自由引导，以将动作引导远离失败。理论上，我们证明无条件引导与负引导在流速度方向上一致（当正数据占主导时会衰减），且推理阶段的收益取决于正策略仍保留的失败概率。在七个RoboTwin任务中，固定引导尺度为2.0时，仅使用失败rollout（0%人工干预）使\\method{}相比SFT提升+7.50个百分点，主要体现在早期错误任务上。在25%人工干预下，将失败案例扩展至1:1配对，成功率从75.29%提升至78.14%，优于HG-DAgger（71.79%）和RECAP（70.14%）。在100%人工干预上限下，该残余失败概率几乎消失，\\method{}的成功率与HG-DAgger（87.86% vs. 87.29%）相当，此时单分支模仿已足够。在三个物理双臂任务上（12.5%人工干预），\\method{}呈现相同趋势，成功率达到66.7%，优于HG-DAgger（53.3%）和RECAP（46.7%）。",
- "contrib": [],
+ "abs_zh": "视觉-语言-动作（VLA）流策略通过模仿学习会陷入未覆盖的状态。交互式方法如HG-DAgger模仿专家修正，同时丢弃失败的自主rollout，而基于批评者的策略如RECAP保留失败案例，但代价是批评者开销增加以及在高失败率下优势标签噪声增大。我们证明，在专家修正稀缺时，无需人工干预的失败rollout能带来几乎免费的收益。我们的Rollback协议在每次失败时标记一个预先失败的分支点，以提取局部负偏差，并将人工干预的修正保留给选定比例。CFG-DAgger在演示、修正和负偏差上训练一个无需批评者的条件流策略，然后在测试时应用分类器自由引导。我们的分析在单一后验假设下统一了负引导和无条件引导，证明在群体速度空间中无条件引导等于后验衰减的负引导，并表明测试时相对于正策略的余量由分支状态处的残余坏模式质量所决定。在七个RoboTwin任务中，固定引导尺度为2.0时，仅使用失败rollout（0%人工干预）使CFG-DAgger相比SFT提升+7.50个百分点，主要体现在早期错误任务上。在25%人工干预下，将失败案例扩展至超过1:1配对，成功率从75.29%提升至78.14%，优于HG-DAgger（71.79%）和RECAP（70.14%）。在100%人工干预上限下，残余坏模式质量几乎消失，CFG-DAgger与HG-DAgger（87.86% vs. 87.29%）表现相当，此时单分支模仿已足够。在三个物理双臂任务上（12.5%人工干预），CFG-DAgger延续这一趋势，成功率达到66.7%，优于HG-DAgger（53.3%）和RECAP（46.7%）。",
+ "contrib": [
+  {
+   "en": "We introduce Rollback (Figure 1) to combine teleoperation-free failed rollouts with optional teleoperated corrections.",
+   "zh": "我们提出 Rollback（图1）以结合无需遥操作的失败 rollouts 与可选的遥操作修正。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "CFG-DAgger",
+  "paras": [
+   {
+    "en": "Failing rollouts carry two distinct signals: a local segment showing how the policy deviates into failure, and an optional expert correction from the same pre-failure state. In practice, routine autonomous evaluations already yield abundant failed rollouts without extra collection effort, whereas interactive Rollback teleoperation is applied optionally when operator time permits. CFG-DAgger combines both sources into one conditional flow policy without a value model.",
+    "zh": "失败的rollout携带两个不同的信号：一个局部片段显示策略如何在失败中偏离，以及一个可选的来自相同失败前状态的专家修正。在实践中，常规的自主评估已经能够产生大量失败的rollout，而无需额外的收集工作；而交互式回滚遥操作仅在操作员时间允许时可选地应用。CFG-DAgger将这两种来源整合为一个条件流策略，且不使用价值模型。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Rollback collection and mixing failed rollouts",
+    "zh": "回滚收集和混合失败的rollout"
+   },
+   {
+    "en": "Dataset aggregation and conditional learning",
+    "zh": "数据集聚合和条件学习"
+   },
+   {
+    "en": "Conditional policy improvement and guidance analysis",
+    "zh": "条件策略改进和引导分析"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We introduced Rollback and CFG-DAgger, a critic-free VLA post-training framework that turns teleoperation-free failures into nearly free gains under scarce corrections. One conditional flow policy with uniform dropout enables both guidance references; our analysis unifies policy improvement, proves population velocity equivalence, and links test-time headroom to residual branch-point bad-mode mass.",
+   "zh": "我们提出了 Rollback 和 CFG-DAgger，一种无需批评者的视觉-语言智能体（VLA）后训练框架，该框架能够在极少的修正情况下，将无遥控操作的失败转化为几乎免费的收益。一个带均匀丢弃的条件流策略实现了两种引导参考；我们的分析统一了策略改进，证明了群体速度等价性，并将测试时余量与残差分支点不良模式质量关联起来。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Our study has five limitations. First, hardware reverse replay only approximately restores shifted objects or contacts. Second, CFG-DAgger requires manual t_b marking on hardware (automated via SimPT in simulation). Outcome critics remain preferable when failure onset cannot be marked, and annotation timing remains future work. Third, negative windows can contain valid pre-divergence actions, and large unpaired failure pools exhibit task-dependent trade-offs (as on Handover Block).",
+   "zh": "本文有五个局限性。首先，硬件反向回放只能近似恢复移位的物体或接触。其次，CFG-DAgger需要在硬件上手动标记t_b（通过仿真中的SimPT实现自动化）。当故障起始点无法标记时，结果批评者仍更优，且标注时机仍属于未来工作。第三，负窗可能包含有效的预发散动作，且大规模未配对故障池表现出任务依赖的权衡（如在Handover Block中所示）。"
+  }
+ ],
  "story": {
-  "task": "视觉-语言-动作策略学习",
-  "what": "CFG-DAgger 利用失败轨迹中的局部负偏差，结合分类器自由引导，在测试时引导策略远离失败状态，无需依赖专家干预或价值函数",
-  "claim": "作者认为，当专家纠正稀缺时，失败轨迹本身蕴含的负偏差足以有效指导策略演化，无需额外人工干预",
-  "prior": "HG-DAgger 通过模仿专家纠正但丢弃失败自主轨迹，RECAP 保留失败但依赖价值函数，存在计算开销大或标签噪声问题",
-  "gap": "前人要么丢弃失败轨迹，要么依赖价值函数和专家纠正，导致在专家稀缺时效率低下，CFG-DAgger 通过利用失败轨迹中的负偏差解决了这一问题",
+  "task": "VLA策略失败纠正",
+  "what": "Rollback协议在每次失败轨迹中标记分支点，提取局部负偏差，仅对部分失败使用人工修正，CFG-DAgger基于二元正负标签与dropout构建无价值模型的条件策略",
+  "claim": "作者认为失败发生前的局部偏差比人工修正更高效，且无需价值模型即可利用失败轨迹进行策略优化",
+  "prior": "HG-DAgger仅模仿人工修正，丢弃所有自主失败轨迹；RECAP保留失败轨迹但依赖价值模型，存在计算开销和噪声问题",
+  "gap": "前人要么丢弃失败轨迹，要么依赖价值模型增加开销，未意识到失败发生前的局部偏差可作为低成本负监督信号",
   "kind": "新方法",
-  "hook": "失败即负样本，无需人工纠正",
+  "hook": "失败前偏差比人工修正更便宜",
   "how": [
    {
-    "h": "标记失败分支点",
-    "d": "在每次失败时记录失败前的分支点，提取局部负偏差，作为策略更新的负样本输入"
+    "h": "标记分支点",
+    "d": "在每次失败轨迹中记录失败前的分支点t_b，提取从正常到失败的局部偏差窗口"
    },
    {
-    "h": "构建二值标签",
-    "d": "为每个轨迹分配正负标签，正表示成功路径，负表示失败路径，通过dropout机制控制负样本比例"
+    "h": "选择性人工修正",
+    "d": "对选定比例p_teleop的失败轨迹，操作员回滚至t_b并进行人工修正，其余失败轨迹无需人工干预"
    },
    {
-    "h": "分类器自由引导",
-    "d": "在测试阶段使用分类器自由引导，根据负偏差方向调整动作选择，使策略远离失败区域"
+    "h": "构建条件策略",
+    "d": "CFG-DAgger将失败轨迹的局部负偏差与人工修正作为二元正负标签，通过dropout机制训练一个无价值模型的条件策略"
+   },
+   {
+    "h": "测试时引导",
+    "d": "测试时采用分类器自由引导（classifier-free guidance），根据正负标签动态调整动作，远离失败路径"
    }
   ],
   "proof": [
    {
-    "h": "RoboTwin",
-    "d": "在七项任务中，仅使用失败轨迹（0%人工）使性能提升7.50个百分点，主要在早期错误任务中表现显著"
+    "h": "Beat Block Hammer",
+    "d": "成功率达78.5%，比HG-DAgger（71.79%）高6.36pp，说明负偏差监督有效提升策略鲁棒性"
    },
    {
-    "h": "RoboTwin",
-    "d": "在25%人工干预下，失败轨迹扩展至1:1配对，成功率从75.29%提升至78.14%，优于HG-DAgger（71.79%）和RECAP（70.14%）"
+    "h": "RoboTwin任务集",
+    "d": "在7个任务中，CFG-DAgger平均成功率78.14%，优于HG-DAgger（71.79%）和RECAP（70.14%），证明失败轨迹可带来显著增益"
    },
    {
-    "h": "物理双臂任务",
-    "d": "在12.5%人工干预下，成功率达66.7%，显著高于HG-DAgger（53.3%）和RECAP（46.7%）"
+    "h": "双臂物理任务",
+    "d": "在三个物理任务中，CFG-DAgger达到66.7%成功率，显著高于HG-DAgger（53.3%）和RECAP（46.7%），验证方法在真实场景中的有效性"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Vision-language-action (VLA) flow policies trained on demonstrations acquire broad manipulation skills, yet autonomous deployment exposes out-of-distribution states where the policy fails. Interactive imitation learning mitigates this covariate shift through human corrections on learner-visited states. In routine robot development, deployment naturally mixes two kinds of experience: autonomous evaluation rollouts that produce abundant failed trajectories without human control, and interactive interventions where an operator takes over to demonstrate a correction. Standard human-in-the-loop (HIL) methods such as HG-DAgger imitate only teleoperated corrections while discarding all failed autonomous rollouts. Advantage-conditioned methods such as RECAP can ingest failed evaluation rollouts by fitting a value critic and thresholding estimated advantages, adding critic overhead and sensitivity to task failure rates.",
+   "Because marking failure onset on the spot requires far less effort than resetting and teleoperating a correction, negative failure supervision and expert teleoperation need not be collected at the same rate. We introduce Rollback (Figure 1) to combine teleoperation-free failed rollouts with optional teleoperated corrections. On every failing rollout, whether from autonomous evaluation or interactive deployment, marking a pre-failure branch point t_b extracts a local negative deviation window. On a chosen fraction p_teleop of failures, the operator optionally rolls back to t_b and teleoperates an expert correction. This spans zero teleoperation from failed rollouts alone ( p_teleop=0%) to full 1:1 paired rollback ( p_teleop=100%)."
+  ],
+  "exp": [
+   "Beat Block Hammer 14.0 60.5 64.0 78.5 86.0 96.5 93.5",
+   "Gains concentrate on low-SFT tasks with early errors: Beat Block Hammer (+93 of +105, 14.0% to 60.5%) and Move Can Pot (43.5% to 57.5%).",
+   "Excluding Beat Block Hammer, CFG-DAgger improves by +1.00pp over SFT (73.00% vs. 72.00%, p=0.48).",
+   "Of the +105 gain, +88 episodes arise at beta=1.0 (70.00%) via joint negative-conditioned training and +17 arise from beta=2.0 guidance.",
+   "At fixed beta=2.0, CFG-DAgger reaches 78.14% (1,094/1,400), beating HG-DAgger (71.79%, 1,005/1,400) by +6.36pp ( p=4.72×10-6, 5 of 7 tasks) and RECAP (70.14%, 982/1,400) by +8.00pp ( p=3.01×10-9, 5 of 7 tasks).",
+   "Across the 5-level beta sweep (Supplementary Appendix F), CFG-DAgger reaches 79.07% vs. 71.50% for RECAP, and fixed- beta=2.0 CFG-DAgger beats oracle Best-5 RECAP by +6.64pp ( p=6.29×10-7)."
+  ],
+  "ins": [
+   {
+    "s": "We show that teleoperation-free failed rollouts yield nearly free gains when expert corrections are scarce.",
+    "sec": "Abstract"
+   }
+  ]
+ },
+ "aid": "2612.51021",
+ "teaser": {
+  "num": 1,
+  "cap": "Overview of Rollback data collection and CFG-DAgger post-training. (a) Chronological collection flow on a failing rollout: arrow (1) (nominal rollout) traces autonomous execution up to the pre-failure branch point $t_{b}$ (retained for full-trajectory baselines such as RECAP, and excluded from CFG-DAgger training). Arrow (2) retains the local deviation ( $I=0$ ) on every failed rollout, including autonomous evaluation failures collected without teleoperation. Arrows (3)–(4) optionally roll back to $t_{b}$ and record an expert correction ( $I=1$ ) on a fraction $p_{\\mathrm{teleop}}$ of failures, while indicator dropout on positive and negative records trains the unconditional branch ( $I=\\varnothing$ ). (b) At each flow step, the shared policy predicts positive ( $\\mathbf{v}_{+}$ ) and reference ( $\\mathbf{v}_{r}$ ) velocities from identical inputs. (c) CFG combines $\\mathbf{v}_{+}$ and $\\mathbf{v}_{r}$ ( $r\\in\\{\\varnothing,-\\}$ ) via $\\mathbf{v}_{\\mathrm{cfg}}=\\mathbf{v}_{r}+\\beta(\\mathbf{v}_{+}-\\mathbf{v}_{r})$ , recovering $\\mathbf{v}_{+}$ at $\\beta=1$ .",
+  "imgs": [
+   "https://arxiv.org/html/2612.51021v1/cfg-dagger-overview.png"
+  ],
+  "cap_zh": "回滚数据收集与CFG-DAgger训练后的概述。(a) 在一次失败的rollout上按时间顺序的数据收集流程：箭头(1)(正常rollout)记录自主执行直到故障分支点t_b的过程（用于完整轨迹基线如RECAP，且不包含在CFG-DAgger训练中）。箭头(2)保留每次失败rollout中的局部偏差（I=0），包括无需人工操作收集的自主评估失败。箭头(3)–(4)可选择回滚至t_b，并在失败比例p_teleop中记录专家修正（I=1），而正负记录中的指示器丢失则用于训练无条件分支（I=空集）。(b) 在每个流程步骤中，共享策略从相同输入中预测正向（v_+）和参考（v_r）速度。(c) CFG通过(空集,-)结合v_+和v_r。"
+ },
  "insight": {
   "text": "当专家纠正稀缺时，失败轨迹中的局部负偏差能有效替代人工干预，提供低成本且方向一致的策略引导",
   "type": "发现现象",
@@ -73,7 +138,5 @@
    "zh": "我们表明，无需遥操作的失败rollout在专家校正稀缺时能够带来几乎免费的收益。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

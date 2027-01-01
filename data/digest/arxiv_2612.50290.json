@@ -3,62 +3,142 @@
  "t": "From Adjacency to Similarity: Mitigating Periodic Weak Spots in Compressed Sparse Attention Indexers",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2027-01-01",
  "gist": {
   "task": "缓解压缩稀疏注意力索引器中的周期性弱点",
-  "core": "Spark-Regroup 通过查询感知的相似性对键进行分组，而非基于位置相邻，将原本连续的键块重新组织为跨块的等大小组",
-  "gain": "在256K上下文长度下，连续分块方法的性能波动达28.71个百分点，而Spark-Regroup仅0.78个百分点",
+  "core": "Spark-Regroup 通过查询感知的相似性对键进行分组，替代基于位置相邻的分组，使分组可跨越原始块边界，从而减少信号稀释",
+  "gain": "在256K上下文长度下，连续分组的最好到最差阶段差距为28.71个百分点",
   "kind": "新方法"
  },
  "about": {
   "en": "To mitigate periodic weak spots, we introduce Spark-Regroup, which groups keys by query-aware similarity rather than positional adjacency."
  },
- "abs_zh": "近期的大型语言模型（LLMs）采用稀疏注意力以实现高效的长上下文推理，通过轻量级索引器为每个查询选择相关键。将相邻键压缩为单个索引键进一步降低了索引开销，但可能会引入周期性弱点：模型性能会随着关键信息在块内的移动而系统性变化，并在块末端显著下降。我们假设信号稀释导致了这一现象，并推导出将组内对数概率方差与信号稀释关联的双侧界限。为缓解周期性弱点，我们提出 Spark-Regroup，该方法根据查询感知的相似性对键进行分组，而非基于位置相邻性。Spark-Regroup 采用嵌套的时间和特征空间二分法，在完全可见的查询-键矩形中构建等大小的组，使得组可以跨越原始块边界。我们使用一种无需训练的稀疏注意力适配版本 Qwen3.6-35B-A3B，将 Spark-Regroup 与连续分块方法进行对比。在 256K token 上下文长度的针尖在草堆中的评估中，连续分块基线的最佳到最差阶段差距为 28.71 个百分点，而 Spark-Regroup 仅为 0.78 个百分点。总体而言，我们的结果表明，根据查询感知的相似性对键进行分组能够缓解压缩稀疏注意力索引器中的周期性弱点。",
- "contrib": [],
+ "abs_zh": "近期的大型语言模型（LLMs）采用稀疏注意力以实现高效的长上下文推理，通过轻量级索引器为每个查询选择相关键。将相邻键压缩为单个索引键进一步降低了索引开销，但可能会引入周期性弱点：模型性能会随着关键信息在块内的移动而系统性变化，并在块末端显著下降。我们假设信号稀释导致了这一现象，并推导出将组内logit方差与信号稀释关联的双侧界限。为缓解周期性弱点，我们提出Spark-Regroup，该方法根据查询感知的相似性对键进行分组，而非基于位置相邻性。Spark-Regroup采用嵌套的时间和特征空间二分法，在完全可见的查询-键矩形内构建等大小的组，使得组可以跨越原始块边界。我们使用一个无需训练的稀疏注意力适配版本的Qwen3.6-35B-A3B，在256K token上下文长度的针尖在草堆中的评估中，连续分块基线的最好到最差阶段差距为28.71个百分点，而Spark-Regroup仅为0.78个百分点。总体而言，我们的结果表明，根据查询感知相似性对键进行分组能够缓解压缩稀疏注意力索引器中的周期性弱点。",
+ "contrib": [
+  {
+   "en": "we formalize signal dilution in compressed indexers and derive two-sided bounds in terms of within-group logit variance, leading to a multi-query grouping objective.",
+   "zh": "我们形式化了压缩索引器中的信号稀释，并基于组内logit方差推导出双边界限，从而得到一个多查询分组目标。"
+  },
+  {
+   "en": "we introduce Spark-Regroup, an equal-sized, query-aware grouping method that operates across original chunk boundaries under causal visibility through nested temporal and feature-space bisections.",
+   "zh": "我们提出 Spark-Regroup，一种等大小、查询感知的分组方法，该方法在因果可见性条件下，通过嵌套的时间和特征空间二分，在原始块边界上进行操作。"
+  },
+  {
+   "en": "we investigate periodic weak spots using four- and eight-token records with different key–value offsets, analyze a potential same-chunk retrieval shortcut, and measure inference time.",
+   "zh": "我们使用具有不同键-值偏移的四token和八token记录来研究周期性弱点，分析一种潜在的相同块检索捷径，并测量推理时间。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "When multiple keys are compressed into a single index key, a shared index score serves as a surrogate for their individual attention responses. This can dilute a strong response, especially when the responses within a group differ substantially. Later tokens can influence fewer keys within the same chunk under causal attention. We hypothesize that this makes their strong responses more susceptible to dilution. Spark-Regroup aims to reduce dilution by grouping keys with similar attention-logit vectors while preserving the group size and compression operator. To formalize this grouping criterion, we use average pooling as an illustrative example and formulate an objective based on within-group logit variance.",
+    "zh": "当多个键被压缩到单一索引键时，共享索引分数作为它们各自注意力响应的代理。这可能会稀释一个强响应，特别是当组内响应差异显著时。在因果注意力下，后续token对同一chunk内的键影响更少。我们假设这使得它们的强响应更容易被稀释。Spark-Regroup旨在通过将具有相似注意力logit向量的键分组来减少这种稀释，同时保持组大小和压缩操作符。为了形式化这一分组标准，我们以平均池化为例，并基于组内logit方差构建一个目标函数。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Which Keys Should Share an Index Key?",
+    "zh": "哪些键应该共享一个索引键？"
+   },
+   {
+    "en": "Spark-Regroup: Recursive Grouping by Query-Aware Similarity",
+    "zh": "Spark-Regroup：基于查询感知相似性的递归分组"
+   },
+   {
+    "en": "Training-Free Adaptation of Dense Attention",
+    "zh": "无需训练的密集注意力适应"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "Contiguous chunking can give rise to periodic weak spots in compressed sparse attention indexers, even under average pooling. We derive two-sided bounds on signal dilution in terms of within-group logit variance. Guided by this analysis, we introduce Spark-Regroup, which shifts the grouping criterion from positional adjacency to similarity in attention-logit vectors across queries, while preserving the group size and compression operator.",
+   "zh": "连续分块可能导致压缩稀疏注意力索引器中出现周期性的弱区域，即使在平均池化情况下也是如此。我们基于组内对数概率方差，推导出信号稀释的上下界。受此分析的启发，我们提出了Spark-Regroup，该方法将分组标准从位置相邻转变为查询之间注意力对数概率向量的相似性，同时保持分组大小和压缩运算符不变。"
+  }
+ ],
  "limits": [],
  "story": {
   "task": "缓解压缩稀疏注意力索引器中的周期性弱点",
-  "what": "Spark-Regroup 通过查询感知的相似性对键进行分组，而非基于位置相邻，将原本连续的键块重新组织为跨块的等大小组",
-  "claim": "作者认为信号稀释是导致模型性能在块边界处系统性下降的根本原因，而非索引结构本身的问题",
-  "prior": "前人采用基于位置相邻的连续分块方法，将相邻键压缩为单个索引键，形成连续键块",
-  "gap": "连续分块导致关键信息在块边界处迁移时发生信号稀释，引发性能在块末端系统性下降，而这种周期性弱点未被有效缓解",
+  "what": "Spark-Regroup 通过查询感知的相似性对键进行分组，替代基于位置相邻的分组，使分组可跨越原始块边界，从而减少信号稀释",
+  "claim": "作者认为，由于因果注意力下后置token影响的键更少，其强响应更容易被稀释，因此基于相似性而非相邻性的分组能更有效保留关键信息",
+  "prior": "前人使用基于位置相邻的连续分组方法，如DeepSeek Sparse Attention中的连续块划分，将相邻键压缩为单一索引键",
+  "gap": "连续分组导致关键信息在块内迁移时系统性性能下降，尤其在块末端显著退化，而基于位置相邻的分组无法适应查询感知的响应差异，造成信号稀释",
   "kind": "新方法",
-  "hook": "用相似性替代相邻性",
+  "hook": "用相似性替代相邻性，打破周期性弱点",
   "how": [
    {
     "h": "构建查询-键矩形",
-    "d": "在完整可见的查询-键矩形中，对所有键进行全局可视性分析，确定每个键的查询相关性"
+    "d": "在完全可见的查询-键矩形中，基于因果注意力约束，确定每个查询可访问的键范围"
    },
    {
-    "h": "执行嵌套时间划分",
-    "d": "首先按时间维度进行二分划分，将键序列划分为多个时间区间，确保每个区间内键的时序连续性"
+    "h": "嵌套时间与特征空间二分",
+    "d": "通过嵌套的时间维度和特征空间二分，将键划分为等大小的组，确保每组内键在时间与语义上具有相似性"
    },
    {
-    "h": "执行嵌套特征划分",
-    "d": "在每个时间区间内，基于键的特征空间进行二分划分，使相似键在特征上聚集，形成高相似性组"
-   },
-   {
-    "h": "形成跨块组",
-    "d": "最终生成的组可跨越原始块边界，确保关键信息在组内保持连续，避免因块结束导致的信号中断"
+    "h": "查询感知相似性分组",
+    "d": "利用查询注意力logit向量的相似性作为分组依据，将具有相似响应的键聚类到同一组，跨越原始块边界"
    }
   ],
   "proof": [
    {
     "h": "needle-in-a-haystack",
-    "d": "在256K上下文长度下，连续分块方法的性能波动达28.71个百分点，而Spark-Regroup仅0.78个百分点，说明周期性弱点显著缓解"
+    "d": "在256K上下文长度下，连续分组的最好到最差阶段差距为28.71个百分点，Spark-Regroup降至0.78个百分点，说明周期性弱点显著缓解"
+   },
+   {
+    "h": "256K_context",
+    "d": "在256K上下文下，Spark-Regroup相较连续分组在最差阶段准确率提升26.37个百分点，平均提升7.37个百分点，证明其对性能波动的抑制效果"
+   },
+   {
+    "h": "64K_to_128K",
+    "d": "在64K到128K上下文长度间，Spark-Regroup的性能提升从2.54个百分点增长至5.27个百分点，表明其在长上下文中的稳定性增强"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Sparse attention enables large language models (LLMs) to scale to million-token contexts by limiting each query’s attention to a small subset of preceding tokens. Lightweight indexers, such as the one in DeepSeek Sparse Attention (DSA), reduce the cost of main attention but still score every preceding token, making the indexer itself a computational bottleneck. Compressed sparse attention reduces this indexing cost by aggregating multiple keys into representative index keys before sparse selection, reducing the number of scored entries (DeepSeek-AI, 2026; Qwen Team, 2026a; Z.ai, 2026; Lai et al., 2026). Despite these differences in aggregation, each index key typically represents a chunk of consecutive tokens. Zhu et al. (2027) introduce the notion of periodic weak spots through their study of Compressed Sparse Attention (CSA), showing that model performance can vary systematically as critical information shifts within a chunk and degrade substantially near chunk ends. Similar behavior appears in MSA2 and QSA even though sequence compression is confined to the indexer in both architectures (Lai et al., 2026, Appendix F). Together, these observations raise the question of whether consecutive tokens should share an index key.",
+   "When multiple keys are compressed into a single index key, a shared index score must represent their individual attention responses. If these responses differ substantially, the shared score can dilute the strongest response and reduce the likelihood that the corresponding group is selected. We hypothesize that causal attention makes this vulnerability phase-dependent: later tokens in a chunk can influence fewer of the keys with which they are compressed, making their strong responses more likely to remain isolated."
+  ],
+  "exp": [
+   "At 128K, contiguous chunking with GQA-shared selection and ReLU–Sum outperforms dense Qwen3.6 by 5.18 pp, providing evidence for this shortcut.",
+   "With the larger offset, Spark-Regroup improves worst-phase accuracy over contiguous chunking at every context length (Table 2).",
+   "The gain grows from 2.54 pp at 64K to 5.27 pp at 128K and 26.37 pp at 256K.",
+   "The corresponding mean gains are 0.63, 0.10, and 7.37 pp.",
+   "Sum aggregation, implemented by averaging query heads, reduces the index dot-product cost per query position and candidate group from 16×256 to 2×256 scalar multiply–accumulates.",
+   "With Sum aggregation at 256K, Spark-Regroup achieves 87.40% accuracy in 17.58 s, compared with 81.25% in 20.06 s for contiguous chunking with ReLU–Sum."
+  ],
+  "ins": [
+   {
+    "s": "We hypothesize that signal dilution accounts for this phenomenon and derive two-sided bounds relating within-group logit variance to signal dilution.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "We hypothesize that causal attention makes this vulnerability phase-dependent: later tokens in a chunk can influence fewer of the keys with which they are compressed, making their strong responses more likely to remain isolated.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This motivates grouping keys with similar attention responses across queries, rather than relying solely on positional adjacency.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This analysis motivates grouping keys with similar attention-logit vectors across shared queries, rather than merely similar raw features or positions.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We hypothesize that this makes their strong responses more susceptible to dilution.",
+    "sec": "Method"
+   },
+   {
+    "s": "Under this scheduling, partitions are constructed over segment-level and cross-segment rectangles rather than a single temporal tree spanning the full sequence.",
+    "sec": "Method"
+   }
+  ]
+ },
+ "aid": "2612.50290",
  "insight": {
   "text": "模型性能在块边界处的系统性下降，源于关键信息因位置相邻压缩而被稀释，而非索引结构的固有缺陷",
   "type": "找准瓶颈",
@@ -69,7 +149,5 @@
    "zh": "我们假设信号稀释导致了这一现象，并推导出将组内logit方差与信号稀释关联起来的双边界限。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

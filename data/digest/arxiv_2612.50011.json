@@ -3,66 +3,145 @@
  "t": "Blind Drift: Visual Token Compression Pushes Video-LLMs Toward Answering Without Seeing",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
  "at": "2027-01-01",
  "gist": {
-  "task": "视频理解中的视觉token压缩",
-  "core": "Blind Drift V-Sense通过感知视觉敏感性选择关键token，将冗余视觉token过滤后保留对预测有贡献的token",
-  "gain": "在MustSee上V-Sense比最强基线高出4%以上，说明其更有效保留了必须依赖视频才能回答的问题中的视觉信息",
+  "task": "视频理解中的视觉令牌压缩",
+  "core": "Blind Drift V-Sense通过学习模型自身预测的梯度敏感性，选择对回答关键的视觉令牌，在压缩过程中保留有效视觉证据",
+  "gain": "在MustSee基准上，V-Sense在10%保留率下比最强基线高出4.4个百分点",
   "kind": "新方法"
  },
  "about": {
-  "en": "To mitigate the issue, we propose V-Sense, a Visual Sensitivity-aware selector that retains the visual tokens important to the model's prediction before compression."
+  "en": "To mitigate the issue, we propose V-Sense, a Visual Sensitivity-aware selector that retains the visual tokens important to the model’s prediction before compression."
  },
- "abs_zh": "视觉token压缩通过移除冗余的视觉token提升了视频理解的效率，但以往工作报告的整体准确率难以反映模型答案对视觉证据的依赖程度。我们发现，压缩倾向于缩小视频输入模型与无视频输入的Blind模型在预测和表示之间的差距，我们将这一趋势称为Blind Drift。在Blind Drift情况下，整体准确率可以保持大致不变，因为压缩后的模型从Blind中获得正确答案，同时失去原本由视频输入产生的正确答案。为缓解这一问题，我们提出V-Sense，一种视觉敏感性感知的token选择器，用于在压缩前保留对模型预测至关重要的视觉token。V-Sense利用完整模型自身的回答计算梯度，并将这些梯度关于每个token的注意力偏置进行蒸馏，得到一个轻量级的、问题感知的选择器，在冻结的Video-LLM之前运行。为评估压缩对有意义视觉token的保留效果，我们构建了MustSee基准，该基准从现有的视频问答（QA）数据集中仅保留那些模型必须依赖视频才能正确回答的问题。在Qwen2.5-VL-7B和LLaVA-Video-7B上，V-Sense在各种视频QA和时间定位基准任务中，在相同token预算下均达到最先进性能，并在MustSee上比现有最强方法高出超过4%。",
- "contrib": [],
+ "abs_zh": "视觉token压缩通过去除冗余的视觉token使视频理解更加高效，但以往工作报告的整体准确率并不能很好地反映模型答案对视觉证据的依赖程度。我们发现，压缩倾向于缩小视频输入模型与无视频输入的Blind（即同一模型在无视频情况下评估）之间的预测和表示差距，我们将这一趋势称为Blind Drift。在Blind Drift情况下，整体准确率可以保持大致不变，因为压缩后的模型从Blind中获得正确答案，同时失去原本由视频输入产生的正确答案。为缓解这一问题，我们提出V-Sense，一种视觉敏感性感知的token选择器，用于在压缩前保留对模型预测至关重要的视觉token。V-Sense利用完整模型自身的回答计算梯度，并将这些梯度关于每个token的注意力偏置进行蒸馏，得到一个轻量级的、问题感知的选择器，在冻结的Video-LLM之前运行。为评估压缩对有意义视觉token的保留效果，我们引入MustSee，一个从现有视频问答（QA）数据集中构建的基准，仅保留那些模型必须依赖视频才能正确回答的问题。在Qwen2.5-VL-7B和LLaVA-Video-7B上，V-Sense在各种视频QA和时间定位基准任务中，在相同token预算下均达到最先进性能，并在MustSee上比现有最强方法高出超过4%。22footnotetext: 通讯作者。",
+ "contrib": [
+  {
+   "en": "We propose V-Sense, a lightweight selector that learns label-free visual sensitivity from the full model and retains tokens that support the full model’s prediction, adding less than 1% of the full model’s prefill FLOPs.",
+   "zh": "我们提出 V-Sense，一种轻量级选择器，从全模型中学习无标签的视觉敏感性，并保留支持全模型预测的 token，额外增加的预填充 FLOPs 少于全模型的 1%。"
+  },
+  {
+   "en": "We introduce MustSee, a benchmark focused on questions that a reference model answers correctly with video and incorrectly from text alone.",
+   "zh": "我们提出 MustSee，一个专注于视频中参考模型能正确回答而仅靠文本无法正确回答的问题的基准。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Sec. 3 shows that selecting visual tokens by their sensitivity |g_j| preserves the Full prediction far more often than existing compressors. In this section we introduce V-Sense, a lightweight selector that learns to rank visual tokens by |g_j| from the video and the question before decoding. The overall framework is described in Fig. 5. The visual sensitivity is first extracted from the frozen Video-LLM as the distillation target (Sec. 4.1). V-Sense is then warm-started from the early decoder layers of the Video-LLM and pruned to a few attention heads (Sec. 4.2), and retrained (Sec. 4.3).",
+    "zh": "第3节表明，通过其敏感度 |g_j| 选择视觉token比现有压缩器更频繁地保留完整预测。在本节中，我们引入V-Sense，这是一种轻量级选择器，能够从视频和问题中学习对视觉token按 |g_j| 进行排序，从而在解码前完成排序。整体框架如图5所示。视觉敏感度首先从冻结的Video-LLM中提取作为蒸馏目标（第4.1节）。随后，V-Sense从Video-LLM的早期解码器层进行暖启动，并被剪枝到少数几个注意力头（第4.2节），然后进行重新训练（第4.3节）。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Extracting Visual Sensitivity",
+    "zh": "提取视觉敏感性"
+   },
+   {
+    "en": "Warm Start",
+    "zh": "暖启动"
+   },
+   {
+    "en": "Retraining",
+    "zh": "重新训练"
+   },
+   {
+    "en": "Inference",
+    "zh": "推理"
+   }
+  ]
  },
- "concl": [],
+ "concl": [
+  {
+   "en": "We identified Blind Drift, a compression-induced shift in Video-LLM representations and predictions toward those obtained without video input. To mitigate this phenomenon, we proposed V-Sense, a lightweight, question-aware selector that distills gradient-based visual sensitivity from the frozen full model to retain tokens supporting its predictions. Experiments demonstrate that V-Sense improves Full-answer preservation and reduces Blind regression.",
+   "zh": "我们发现了盲漂现象，即视频-大语言模型表示和预测在压缩过程中向无视频输入所得结果偏移。为缓解这一现象，我们提出了V-Sense，一种轻量级且具有问题感知能力的选择器，它将基于梯度的视觉敏感性从冻结的完整模型中蒸馏出来，以保留支持其预测的token。实验表明，V-Sense提升了完整答案的保留率，并减少了盲漂回归。"
+  }
+ ],
  "limits": [],
  "story": {
-  "task": "视频理解中的视觉token压缩",
-  "what": "Blind Drift V-Sense通过感知视觉敏感性选择关键token，将冗余视觉token过滤后保留对预测有贡献的token",
-  "claim": "作者认为模型在压缩过程中依赖视觉证据的能力被系统性削弱，导致答案越来越依赖无视频输入的盲态预测",
-  "prior": "前人通过简单token裁剪或随机丢弃实现压缩，如直接移除低注意力权重的token",
-  "gap": "传统压缩方法未考虑模型对视觉信息的真实依赖性，导致模型在无视频输入时预测能力上升，实际视觉理解能力下降",
+  "task": "视频理解中的视觉令牌压缩",
+  "what": "Blind Drift V-Sense通过学习模型自身预测的梯度敏感性，选择对回答关键的视觉令牌，在压缩过程中保留有效视觉证据",
+  "claim": "作者认为视觉令牌压缩导致模型预测向无视频输入的盲态漂移，真实依赖视觉证据的判断被掩盖，而非真正保留了视觉信息",
+  "prior": "前人基于时空冗余或视觉显著性剪枝，或依据文本注意力权重进行令牌选择，这些方法对问题敏感性缺乏建模，易受注意力sink和位置偏置影响",
+  "gap": "现有方法无法识别模型真正依赖的视觉证据，压缩后模型答案趋于盲态，整体准确率看似稳定实则丢失了关键视觉支持，导致视觉信息被误用或忽略",
   "kind": "新方法",
   "hook": "压缩反而让模型‘看不见也答对’",
   "how": [
    {
-    "h": "计算梯度",
-    "d": "利用完整模型的输出答案反向传播，计算每个视觉token对最终预测的梯度影响"
+    "h": "提取梯度敏感性",
+    "d": "从冻结的Video-LLM中提取每个视觉令牌对最终预测的梯度绝对值|g_j|，作为视觉敏感性的度量标准"
    },
    {
-    "h": "构建感知选择器",
-    "d": "将梯度信息转化为对每个token的注意力偏置，训练一个轻量级、问题感知的选器用于提前筛选关键token"
+    "h": "轻量级选择器初始化",
+    "d": "V-Sense从Video-LLM早期解码层初始化，仅保留少数注意力头，形成轻量级的候选选择结构"
    },
    {
-    "h": "冻结视频LLM",
-    "d": "在压缩前冻结视频语言模型，确保选择器仅基于视觉token的敏感性进行决策，不参与模型更新"
+    "h": "重新训练选择器",
+    "d": "利用全模型预测的梯度信息，对选择器进行端到端微调，使其学会在不同问题下识别关键视觉令牌"
    }
   ],
   "proof": [
    {
     "h": "MustSee",
-    "d": "在MustSee上V-Sense比最强基线高出4%以上，说明其更有效保留了必须依赖视频才能回答的问题中的视觉信息"
+    "d": "在MustSee基准上，V-Sense在10%保留率下比最强基线高出4.4个百分点，表明其更有效保留了必须依赖视频才能回答的问题"
    },
    {
-    "h": "Qwen2.5-VL-7B",
-    "d": "在该模型上V-Sense在多个视频QA和时间定位任务中达到SOTA，证明其在不同任务中保持了视觉敏感性"
+    "h": "Video-MME",
+    "d": "在10%保留率下，V-Sense在Video-MME上领先基线2.4个百分点，且在30%保留率下仍保持超过3个百分点的性能优势"
    },
    {
-    "h": "LLaVA-Video-7B",
-    "d": "在该模型上表现优于前人方法，验证了其在不同架构下的通用性与有效性"
+    "h": "ActivityNet-TL",
+    "d": "在20%保留率下，V-Sense在ActivityNet-TL上mIoU领先DyToK达2.5，说明其在时空定位任务中更准确保留了视觉关键信息"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Video large language models (Video-LLMs) incur substantial computational costs when processing long visual token sequences to capture spatiotemporal information. Visual token compression reduces these costs by removing redundant tokens while aiming to preserve the evidence needed to answer a question. Recent methods retain over 90% of the accuracy achieved with all visual tokens while retaining only 10% of the tokens.",
+   "Existing token selection criteria estimate token importance indirectly. Methods operating before the LLM prune or merge tokens based on spatiotemporal redundancy or visual saliency, while methods operating within the LLM rank visual tokens by the attention they receive from text tokens. Redundancy and saliency scores are largely insensitive to the question, while attention scores are affected by attention sinks and positional bias. Learned selectors face a related limitation. Training for answer correctness through cross-entropy or reinforcement learning can reward correct answers even when the visual evidence underlying the full-video prediction is not preserved.",
+   "We find that visual token compression tends to shift the model’s predictions and hidden representations from Full toward Blind, a phenomenon we call Blind Drift. At every layer, the compressed model’s hidden representations move closer to Blind’s as fewer visual tokens are retained (Fig. 2). Overall accuracy can remain nearly unchanged when gains of questions (Blind answers correctly) conceal losses of questions (Full answer correctly). Across the tested retention ratios, overall accuracy drops only modestly and differs little across methods, including random token selection (Fig. 3-(a))."
+  ],
+  "exp": [
+   "V-Sense achieves the best accuracy on every benchmark and retention ratio, with the largest margin of 2.4 points on Video-MME at 10% retention.",
+   "At 30% retention, where the accuracy lead is marginal, V-Sense still exceeds every baseline in preservation by more than 3 pp on Video-MME, LVB, and MLVU.",
+   "V-Sense achieves the best accuracy in every setting, with the largest margin of 4.4 points on Video-MME at 10% retention.",
+   "V-Sense achieves the best mIoU in every setting and outperforms DyToK by up to 2.5 mIoU on ActivityNet-TL at 20% retention, with a selector far smaller than the 3B auxiliary model."
+  ],
+  "ins": [
+   {
+    "s": "We find that compression tends to narrow the gap in predictions and representations between a model given video and Blind, which is the same model evaluated without video, and call this tendency Blind Drift.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "We find that visual token compression tends to shift the model’s predictions and hidden representations from Full toward Blind, a phenomenon we call Blind Drift.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "We identify Blind Drift, a compression-induced shift in both the representations and predictions of a Video-LLM toward those of the same model without video input, and show that overall accuracy can conceal the resulting loss of visual corrections.",
+    "sec": "Introduction"
+   }
+  ]
+ },
+ "aid": "2612.50011",
+ "fig": {
+  "num": 5,
+  "cap": "Overall framework of V-Sense. (a) Inference with V-Sense, where the selector retains important visual tokens for the frozen Video-LLM. The training of V-Sense is illustrated in three stages: (b) Visual Sensitivity Extraction computes gradient-based token importance; (c) Warm Start distills global and local token rankings into pretrained decoder layers; and (d) Head Pruning and Retraining constructs and trains a lightweight selector from warm-started checkpoints.",
+  "imgs": [
+   "https://arxiv.org/html/2612.50011v1/Fig5_framework.png"
+  ],
+  "cap_zh": "V-Sense的整体框架。(a) V-Sense的推理过程，其中选择器保留对冻结的视频大语言模型重要的视觉token。V-Sense的训练过程分为三个阶段：(b) 视觉敏感性提取通过基于梯度的token重要性计算；(c) 温启动将全局和局部token排序蒸馏到预训练的解码器层中；(d) 头剪枝与重训练从温启动的检查点中构建并训练一个轻量级选择器。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "Correct without key tokens. An existing compressor answers correctly even after discarding the key visual tokens, whereas V-Sense (Ours) answers correctly while keeping them.",
+  "imgs": [
+   "https://arxiv.org/html/2612.50011v1/Fig1_teaser_a.png"
+  ],
+  "cap_zh": "现有压缩器在丢弃关键视觉token后仍能正确作答，而V-Sense（我们提出的方法）在保留这些关键token的情况下也能正确作答。"
+ },
  "insight": {
   "text": "视觉token压缩会系统性削弱模型对视觉证据的依赖，使其答案越来越依赖无视频输入的盲态预测",
   "type": "发现现象",
@@ -73,7 +152,5 @@
    "zh": "我们发现压缩倾向于缩小视频输入模型与Blind（即不使用视频输入的同一模型）在预测和表示上的差距，我们将这一趋势称为Blind Drift。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }
