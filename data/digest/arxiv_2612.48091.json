@@ -3,70 +3,150 @@
  "t": "Keep the Detail, Leave the Light: RGB-NIR Fusion for Depth at Night and under Overexposure",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-31",
+ "at": "2027-01-01",
  "gist": {
   "task": "RGB-NIR融合深度估计",
-  "core": "LaminaFuse结合RGB和NIR图像，分离NIR亮度的平滑基底与局部细节，将基底来自RGB，细节来自双通道或融合网络，从而估计夜间过曝条件下的深度",
-  "gain": "在OverexposedUrban数据集上，137/140融合组合中LaminaFuse降低平均误差",
+  "core": "LaminaFuse将融合图像的平滑基底部分从RGB图像中提取，保留RGB和NIR的局部细节，从而在夜间和过曝场景下实现更准确的深度估计",
+  "gain": "在锥体场景中，仅替换基底后，CLDyN的深度误差从40.2%降至10.0%，说明基底变化是导致误差的关键因素",
   "kind": "新方法"
  },
  "about": {
-  "en": "We present LaminaFuse, a training-free method for combining color (RGB) and near-infrared (NIR) images to estimate depth at night, even when a robot's lamp overexposes nearby surfaces."
+  "en": "We present LaminaFuse, a training-free method for combining color (RGB) and near-infrared (NIR) images to estimate depth at night, even when a robot’s lamp overexposes nearby surfaces."
  },
- "abs_zh": "我们提出 LaminaFuse，一种无需训练的方法，用于融合颜色（RGB）和近红外（NIR）图像以在夜间估计深度，即使机器人灯导致附近表面过曝。灯在黑暗中揭示了纹理。然而，在我们测试的28%情况下，融合RGB和NIR图像得到的立体深度比任一输入单独使用时更差。我们发现融合过程也会传递NIR亮度的广泛变化，这种变化可能在同一个表面的不同视角间存在差异。我们将这一平滑成分，即基底，与局部细节分离，并研究基底中NIR占比如何影响匹配的位移。最优占比取决于亮度变化的空间尺度及其强度，且在包含已知扰动的图像上进行搜索验证了预测的占比。然而，在夜间，机器人无法预先知晓扰动，而强烈的扰动可能使基底中固定的NIR占比变得代价高昂。因此，LaminaFuse从RGB图像中提取基底，从两个波段或从融合网络中提取细节。哪个输入提供更好的深度取决于场景，且可能在几秒内发生变化。单独使用时，LaminaFuse在所有三个测试集上均比更好的输入具有更低的平均立体误差，无需在两者之间切换。在融合网络之后，它在140个融合网络、立体网络与测试集组合中，有137个组合降低了平均误差。在十个融合网络中，它将3D重建的深度误差降低了26%至46%。",
- "contrib": [],
+ "abs_zh": "我们提出 LaminaFuse，一种无需训练的方法，用于融合彩色（RGB）和近红外（NIR）图像以在夜间估计深度，即使机器人灯导致附近表面过曝。灯在黑暗中揭示了纹理。然而，在我们测试的28%情况下，融合RGB和NIR图像得到的立体深度劣于任一输入单独使用。我们发现融合过程也会传递NIR亮度的广泛变化，这种变化可能在同一个表面的不同视角间存在差异。我们将这一平滑成分，即基底，与局部细节分离，并推导出基底中NIR占比如何影响匹配的位移。最优占比取决于亮度变化的空间尺度及其强度，且在包含已知扰动的图像上进行搜索验证了预测的占比。然而，在夜间，机器人无法预先知晓扰动，而强烈的扰动可能使基底中固定的NIR占比变得代价高昂。因此，LaminaFuse从RGB图像中提取基底，从两个波段或融合网络中提取细节。哪个输入提供更好的深度取决于场景，且可能在几秒内发生变化。单独使用时，LaminaFuse在所有三个测试集上均比更好的输入具有更低的平均立体误差，无需在两者之间切换。在融合网络之后，它在140个融合网络、立体网络与测试集组合中，有137个组合降低了平均误差。在十个融合网络中，它将3D重建的深度误差降低了26%至46%。代码将在 https://github.com/Darhan7/LaminaFuse 上提供。",
+ "contrib": [
+  {
+   "en": "a study of when RGB-NIR fusion degrades stereo depth at night.",
+   "zh": "一项关于RGB-NIR融合在夜间退化立体深度的研究。"
+  },
+  {
+   "en": "an analysis that relates the choice of base to the error of a match and predicts how the best mixture changes with spatial scale, and.",
+   "zh": "一项分析，将基础模型的选择与匹配误差关联起来，并预测最佳混合物如何随空间尺度变化，以及。"
+  },
+  {
+   "en": "LaminaFuse, a training-free method that replaces the base of an existing fusion and keeps its detail, for stereo and 3D reconstruction.",
+   "zh": "LaminaFuse 是一种无需训练的方法，它替换现有融合方法的基部并保持其细节，用于立体和三维重建。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Fusion for Two Views",
+  "paras": [
+   {
+    "en": "An NIR image mixes the scene with the light of the lamp and the setting of the camera. To see how, let V be the largest RGB value at each pixel of a view and N its NIR image, both scaled to limits the noise of dark pixels. Light and exposure act as sums in this domain under three conditions. The camera response follows a power law, the brightness is well above varepsilon, and no value is clipped. A surface point x then has in view i the NIR value",
+    "zh": "一个近红外图像混合了场景与灯光以及相机设置。为了理解这一点，设 V 为视图中每个像素的最大 RGB 值，N 为其近红外图像，两者均被缩放以限制暗像素的噪声。在以下三个条件下，光照和曝光在此域中表现为相加：相机响应遵循幂律，亮度远高于 ε，且无值被裁剪。因此，场景中的一个点 x 在视图 i 中的近红外值为"
+   }
+  ],
+  "parts": [
+   {
+    "en": "How Illumination and Exposure Affect Two Views",
+    "zh": "光照和曝光如何影响两个视角"
+   },
+   {
+    "en": "Two Requirements Fix the Base",
+    "zh": "两个约束条件确定基础"
+   },
+   {
+    "en": "One Step, Two Uses",
+    "zh": "一步，两种用途"
+   },
+   {
+    "en": "What Lamp and Exposure Can Still Change",
+    "zh": "灯具和曝光仍能改变什么"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We asked which part of a fused image spoils two useful views, and found it in the smooth base. In the scene with the cone in Fig., changing only the base of CLDyN reduces the depth error from 40.2% to 10.0%. Replacing the base also lowers the error of 3D reconstruction, where the lamp moves between the views. How much harm the base does depends on how its change lines up with the texture that a matcher uses.",
+   "zh": "我们询问了融合图像中哪一部分会破坏两个有用的视图，发现是平滑基底部分。在图中带有圆锥的场景中，仅改变CLDyN的基底，就能将深度误差从40.2%降低到10.0%。替换基底也会降低三维重建的误差，其中灯在两个视图之间移动。基底造成的损害程度取决于其变化与匹配器所使用的纹理对齐程度。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "LaminaFuse is most useful when the NIR base varies across views and the RGB base is stable. Glare in RGB can reverse the choice, as can daylight or a lamp that is too weak at long range. The method requires aligned inputs and cannot restore texture lost to clipping. The derivation holds for small disturbances. On real images, occlusions and the features of the stereo network also matter, as the example of SAGE and FoundationStereo shows.",
+   "zh": "LaminaFuse 在 NIR 基础在不同视角下变化而 RGB 基础保持稳定时最为有效。RGB 中的眩光可能逆转选择，强光或远距离处过弱的灯也可能会产生类似影响。该方法需要对齐的输入，并且无法恢复因裁剪而丢失的纹理。推导结果适用于小扰动。在真实图像中，遮挡以及立体网络的特征也起重要作用，如 SAGE 和 FoundationStereo 的示例所示。"
+  }
+ ],
  "story": {
   "task": "RGB-NIR融合深度估计",
-  "what": "LaminaFuse结合RGB和NIR图像，分离NIR亮度的平滑基底与局部细节，将基底来自RGB，细节来自双通道或融合网络，从而估计夜间过曝条件下的深度",
-  "claim": "作者认为夜间过曝导致的NIR亮度变化会引入虚假平滑基底，干扰匹配位移，真正关键的是细节与基底的动态平衡，而非简单融合",
-  "prior": "前人通常直接融合RGB和NIR图像进行深度估计，如使用Stereo+IR融合方法，假设亮度一致性可直接用于匹配",
-  "gap": "前人未区分NIR亮度变化中的平滑基底与局部细节，导致过曝场景下融合反而劣化，且固定比例的NIR基底无法适应动态场景变化",
+  "what": "LaminaFuse将融合图像的平滑基底部分从RGB图像中提取，保留RGB和NIR的局部细节，从而在夜间和过曝场景下实现更准确的深度估计",
+  "claim": "作者认为融合图像中导致立体匹配错误的并非整体亮度，而是平滑基底与纹理匹配窗口之间的空间对齐关系",
+  "prior": "前人通常直接融合RGB和NIR图像，将两者简单叠加用于立体匹配，代表方法包括CLDyN和PixelNIR",
+  "gap": "传统融合方法引入了NIR图像中因灯过曝导致的平滑亮度变化，这种变化与纹理错位，反而加剧了匹配误差，尤其在动态光照下表现不佳",
   "kind": "新方法",
-  "hook": "过曝时融合反而更差，细节比亮度更重要",
+  "hook": "基底错误才是关键",
   "how": [
    {
-    "h": "分离基底",
-    "d": "分析NIR亮度变化，提取其平滑部分作为基底，该基底在不同视角下可能因过曝而剧烈变化"
+    "h": "构建基底分离",
+    "d": "通过将RGB图像的亮度值作为基底，分离出NIR图像中由灯过曝引起的平滑亮度变化，保留局部细节"
    },
    {
-    "h": "评估细节",
-    "d": "保留NIR与RGB中的局部纹理细节，用于后续匹配，以增强对真实表面结构的感知"
+    "h": "细节保留策略",
+    "d": "在融合图像中保持原始RGB和NIR的局部纹理细节，不进行全局亮度混合，避免引入过曝带来的亮度漂移"
    },
    {
-    "h": "动态选择",
-    "d": "根据场景中亮度变化的空间尺度和强度，决定NIR在基底中的占比，避免固定比例导致误差放大"
-   },
-   {
-    "h": "融合决策",
-    "d": "在RGB和融合网络输出之间选择最优深度，由实际场景动态决定输入来源"
+    "h": "基底替换机制",
+    "d": "用RGB图像的亮度基底替代融合图像中的平滑基底，同时在必要时引入融合网络进一步优化细节"
    }
   ],
   "proof": [
    {
-    "h": "NightScene",
-    "d": "在NightScene数据集上，LaminaFuse在所有测试场景中均优于单输入方法，平均立体误差更低"
+    "h": "cone场景",
+    "d": "在锥体场景中，仅替换基底后，CLDyN的深度误差从40.2%降至10.0%，说明基底变化是导致误差的关键因素"
    },
    {
-    "h": "OverexposedUrban",
-    "d": "在OverexposedUrban数据集上，137/140融合组合中LaminaFuse降低平均误差，表明其对动态场景更鲁棒"
+    "h": "MS2数据集",
+    "d": "在MS2数据集上，强扰动场景中NIR亮度变化超过基底补偿能力，验证了基底与纹理错位会加剧匹配错误"
    },
    {
-    "h": "UrbanNight",
-    "d": "在UrbanNight数据集上，LaminaFuse在十种融合网络中将深度误差降低26%至46%，验证了其有效性"
+    "h": "10个融合网络",
+    "d": "在十种融合网络中，LaminaFuse将3D重建深度误差降低26%至46%，证明其在多种场景下均有效"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Mobile robots need depth at night, when color cameras record little more than street lamps and lit windows. A common remedy is a near-infrared (NIR) camera with its own lamp. People do not see this light, and the NIR image shows texture that the color (RGB) image has lost in the dark. Image fusion merges the two images into one, so that stereo matching and 3D reconstruction can use both bands without any change. This is attractive because stereo networks that work in unseen scenes are available today, and they expect ordinary images.",
+   "The right NIR image is about twice as bright as the left one, and the fused pairs inherit this difference. The difference alone does not explain the failure, because stereo still works on the NIR pair itself. We therefore look for the part of the fused image that causes it.",
+   "We test this idea by keeping the local detail fixed and changing only the smooth part of the image, which we call the base. In the scene with the cone, taking the base from RGB brings the error of CLDyN down to 10.0%, below that of either input. The detail is the same as before, so the failure lies in the base. How much harm a base does is not a matter of its strength alone. Two brightness changes of equal energy can move a match by very different amounts, depending on where the light varies relative to the texture in the matching window."
+  ],
+  "exp": [
+   "The brighter NIR image exceeds the other one by a factor of 1.5 at the median.",
+   "Refitting on the remaining 60 frames changes the reduction for each fusion network by at most 0.1 percentage points on both PixelNIR sets (Appendix B).",
+   "If r is this ratio, the paired reduction is 100[1-exp(operatornamemean(log r))] in percent, with the same weights as above.",
+   "Twofold gain of NIR, clipped 37.2 10.2 31.0 18.7",
+   "The disturbance is a ramp or cosine of either sign with a root mean square of 0.1 in log brightness, or a twofold gain with clipping in NIR.",
+   "On MS2 the ramp in NIR just makes up for this difference, and the stronger disturbances exceed it.",
+   "Fig. 5(a) orders all pairs by the ratio and shows that the improvement grows with it.",
+   "The prediction explains 69% of the variance between all pairs (Fig. 6(a)) and gives the right sign for 82% of them, but it underestimates the largest improvements."
+  ],
+  "ins": [
+   {
+    "s": "We find that fusion also transfers broad variations in NIR brightness that can differ between views of the same surface.",
+    "sec": "Abstract"
+   },
+   {
+    "s": "We found the same reversal in 28% of the cases we tested across ten fusion networks.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "The interval is wide, and (9) compares squared shifts instead of correct matches.",
+    "sec": "Experiments"
+   }
+  ]
+ },
+ "aid": "2612.48091",
+ "fig": {
+  "num": 2,
+  "cap": "Brightness and localization. (a) A night scene and the difference in log brightness between corresponding points in the two views. The NIR base differs over most of the image. (b) Red boxes mark the same area in the left view at the original and fourfold NIR gains. The network outputs follow the gain but change little after LaminaFuse. (c) Matching cost for one point in (a) in a $33\\times 33$ window. Dots mark the minima. In the right image, the dashed amber window marks the true match and the solid red one the match with the plain mean.",
+  "imgs": [
+   "https://arxiv.org/html/2612.48091v1/fig02-why.png"
+  ],
+  "cap_zh": "亮度与定位。(a) 一个夜间场景以及两个视图中对应点的对数亮度差异。NIR基线在图像大部分区域上存在差异。(b) 红色方框标记了左视图在原始和四倍NIR增益下的相同区域。网络输出随增益变化，但在LaminaFuse之后变化很小。(c) 对于(a)中的一个点，在33×33窗口内的匹配代价。点标记了最小值。在右图中，虚线琥珀色窗口表示真实匹配，实线红色窗口表示使用简单均值得到的匹配。"
+ },
  "insight": {
   "text": "夜间过曝导致的NIR亮度变化会引入虚假平滑基底，干扰匹配位移，真正关键的是细节与基底的动态平衡，而非简单融合",
   "type": "找准瓶颈",
@@ -77,7 +157,5 @@
    "zh": "我们发现融合也传递了近红外亮度之间广泛的变化，这些变化可能在同一表面的不同视角间存在差异。",
    "sec": "Abstract"
   }
- },
- "iv": 2,
- "tv": 1
+ }
 }

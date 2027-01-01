@@ -3,72 +3,178 @@
  "t": "Raster-Free View Synthesis with Point-Anchored Geometric Embeddings",
  "ver": "mt",
  "gv": 1,
- "src": "abstract",
+ "src": "arxiv-html",
  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
- "at": "2026-12-31",
+ "at": "2027-01-01",
  "gist": {
-  "task": "视图合成",
-  "core": "RaViS 利用估计的几何信息引导注意力机制，将图像块在3D空间中的相对位置和相机旋转作为注意力依据，避免了传统栅格化过程中的结构错误",
-  "gain": "在RealEstate10K上优于所有现有feed-forward方法，且在零样本泛化中表现更优",
+  "task": "raster-free view",
+  "core": "RaViS 通过点锚定几何嵌入（PAGE）将图像块的3D位置和相机旋转作为注意力引导，不进行光栅化，从而避免几何误差转化为可见伪影",
+  "gain": "在所有重叠设置下，RaViS在PSNR上优于所有基线方法，至少领先1.4 dB",
   "kind": "新方法"
  },
  "about": {
   "en": "We propose RaViS, a raster-free view synthesis model built on a simple principle of attending to the geometry rather than rasterizing it."
  },
- "abs_zh": "几何基础模型（GFMs）如VGGT从多视角图像中在单次前向传递中估计相机位姿和深度，而近期的前馈新型视图合成（NVS）方法在此几何基础上通过将其光栅化到目标视图。然而，估计的几何结构不可避免地包含微小误差，光栅化会直接将这些误差转化为可见的伪影，例如物体表现为重叠的副本。我们提出RaViS，一种基于简单原则的光栅化-free视图合成模型，即关注几何结构而非进行光栅化。RaViS通过一个Transformer来合成目标视图，并仅利用估计的几何结构来指导注意力机制，以确定图像块在3D空间中的关系。为此，我们引入了一种点锚定的几何嵌入，将每个图像块置于其自身的估计3D点位置，使得两个图像块之间的注意力依赖于它们的相对3D位置和相机旋转。由于几何结构仅用于引导注意力且从未被光栅化，其误差不会被复制到图像中，从而避免了如重叠副本或孔洞等结构性伪影。为进一步注入3D结构和语义信息，我们将合成Transformer与GFM在估计几何过程中已计算的潜在特征一同输入。仅使用GFM估计的相机位姿，RaViS在RealEstate10K和DL3DV数据集上优于先前的前馈方法，并在零样本泛化能力上表现更优。在RealEstate10K数据集上，其性能甚至优于具有真实相机位姿访问权限的同等规模基线模型。",
- "contrib": [],
+ "abs_zh": "几何基础模型（GFMs）如VGGT能够从多视角图像中在一个前向传递过程中估计相机位姿和深度，而近期的前馈式新视角合成（NVS）方法则在此几何基础上，将其光栅化到目标视角。然而，估计出的几何信息不可避免地包含微小误差，而光栅化会直接将这些误差转化为可见的伪影，例如物体表现为重叠的副本。我们提出RaViS，一种基于简单原则的光栅化-free视角合成模型，即关注几何结构而非进行光栅化。RaViS通过一个Transformer网络合成目标视角，并仅利用估计的几何信息来指导注意力机制，以判断图像块在3D空间中的关系。为此，我们引入了一种点锚定的几何嵌入，将每个图像块置于其自身的估计3D点位置，使得两个图像块之间的注意力依赖于它们的相对3D位置和相机旋转。由于几何信息仅用于引导注意力，而从未被光栅化，因此其误差不会被复制到图像中，如重叠副本或孔洞等结构性伪影。为进一步注入3D结构和语义信息，我们将合成Transformer与GFM在估计几何过程中已计算的潜在特征一同输入。仅使用GFM估计的相机位姿，RaViS在RealEstate10K和DL3DV数据集上优于以往的前馈方法，并在零样本泛化能力上表现更优。在RealEstate10K数据集上，其性能甚至优于具有真实相机位姿信息的同类基线模型。更多结果请参见我们的网站：https://daeyeonkr.github.io/publication/ravis/",
+ "contrib": [
+  {
+   "en": "In this paper, we propose RaViS (Fig. 1), a novel framework built on a simple principle: attend to the geometry, do not rasterize it.",
+   "zh": "本文提出 RaViS（图1），一种基于简单原则的新型框架：关注几何结构，而非对其进行像素化处理。"
+  },
+  {
+   "en": "We propose RaViS, a novel NVS framework that attends to GFM geometry instead of rasterizing it, so that geometric errors are not imprinted on the output as artifacts.",
+   "zh": "我们提出 RaViS，一种新型的 NVS 框架，该框架关注 GFM 几何结构而非将其栅格化，从而避免几何误差以伪影的形式出现在输出中。"
+  },
+  {
+   "en": "We introduce PAGE, a point-anchored embedding that conditions every attention layer on the relative 3D position and camera rotation between patches.",
+   "zh": "我们提出PAGE，一种点锚定嵌入，它使每个注意力层都基于patch之间的相对3D位置和相机旋转进行条件化。"
+  }
+ ],
  "method": {
-  "title": "",
-  "paras": [],
-  "parts": []
+  "title": "Method",
+  "paras": [
+   {
+    "en": "Given multi-view context images and a target camera, RaViS synthesizes the target view (Fig. 2). A frozen GFM first estimates the scene geometry from the context images and extracts their visual features. Every context and target image is then divided into patches, each of which becomes one token of our synthesis transformer. Context tokens carry the GFM features and the Plücker ray embeddings of their camera, whereas target tokens carry only the ray embeddings of the target camera. The transformer combines information across all tokens by self-attention and decodes the output target tokens into RGB patches.",
+    "zh": "给定多视角上下文图像和一个目标相机，RaViS 合成目标视角（图 2）。一个冻结的 GFM 首先从上下文图像中估计场景几何并提取其视觉特征。每个上下文图像和目标图像都被划分为若干 patch，每个 patch 变为我们的合成 Transformer 中的一个 token。上下文 token 包含 GFM 特征及其相机的 Plücker 射线嵌入，而目标 token 仅包含目标相机的射线嵌入。Transformer 通过自注意力机制融合所有 token 的信息，并将输出的目标 token 解码为 RGB patch。"
+   }
+  ],
+  "parts": [
+   {
+    "en": "Geometry Inference",
+    "zh": "几何推理"
+   },
+   {
+    "en": "Point-Anchored Geometric Embedding (PAGE)",
+    "zh": "基于点锚的几何嵌入（PAGE）"
+   },
+   {
+    "en": "Synthesis Network and Training",
+    "zh": "合成网络与训练"
+   }
+  ]
  },
- "concl": [],
- "limits": [],
+ "concl": [
+  {
+   "en": "We asked how to synthesize realistic images from geometry that contains errors, and answered that such geometry should guide attention rather than be rasterized into pixels. RaViS realizes this principle through PAGE, which anchors the positional embedding of each token at the 3D point of its own patch instead of at its camera, so that any two patches interact through their relative rotation and their relative 3D displacement.",
+   "zh": "我们探讨了如何从包含误差的几何结构中合成逼真的图像，并得出结论：这样的几何结构应引导注意力，而非被直接渲染为像素。RaViS 通过 PAGE 实现了这一原则，即每个 token 的位置嵌入锚定在其自身 patch 对应的 3D 点上，而非其相机位置，因此任意两个 patch 通过它们的相对旋转和相对 3D 位移进行交互。"
+  },
+  {
+   "en": "Limitation. RaViS inherits whatever the frozen GFM predicts.",
+   "zh": "局限性。RaViS 继承了冻结的 GFM 预测的全部内容。"
+  }
+ ],
+ "limits": [
+  {
+   "en": "Finally, a patch that straddles a depth discontinuity receives one anchor between the two surfaces, and giving such patches multiple anchors is left for future work.",
+   "zh": "最后，一个跨越深度不连续性的patch只获得两个表面之间的一个锚点，为这样的patch分配多个锚点将留待未来工作。"
+  }
+ ],
  "story": {
-  "task": "视图合成",
-  "what": "RaViS 利用估计的几何信息引导注意力机制，将图像块在3D空间中的相对位置和相机旋转作为注意力依据，避免了传统栅格化过程中的结构错误",
-  "claim": "作者认为几何误差不应被直接映射到图像中，而应仅用于指导注意力机制以保持结构一致性",
-  "prior": "前人通过栅格化估计的几何信息生成新视图，将3D位置误差直接转化为可见的重叠或空洞等结构失真",
-  "gap": "栅格化过程放大了几何估计的微小误差，导致重叠或空洞等结构失真；RaViS 通过注意力机制避免了这种直接复制误差的问题",
+  "task": "raster-free view",
+  "what": "RaViS 通过点锚定几何嵌入（PAGE）将图像块的3D位置和相机旋转作为注意力引导，不进行光栅化，从而避免几何误差转化为可见伪影",
+  "claim": "作者认为几何信息应用于引导注意力而非直接渲染成像素，其误差不会被复制为结构伪影",
+  "prior": "前人方法如LagerNVS通过光栅化估计几何，将几何误差直接映射到输出图像中，导致重叠或空洞等结构伪影",
+  "gap": "光栅化过程会放大几何估计中的微小误差，形成可见的重叠或缺失；因此需要一种不依赖光栅化的几何利用方式来避免这些伪影",
   "kind": "新方法",
-  "hook": "几何不栅格化，误差不复制",
+  "hook": "几何不渲染，只引导注意力",
   "how": [
    {
-    "h": "构建3D点锚嵌入",
-    "d": "为每个图像块分配其估计的3D坐标，形成点锚嵌入，使注意力依赖于图像块间的相对3D位置和相机旋转"
+    "h": "提取几何与特征",
+    "d": "使用冻结的几何基础模型（GFM）从多视角图像中估计相机位姿和深度，并提取每个图像块的视觉特征和射线嵌入"
    },
    {
-    "h": "注意力引导合成",
-    "d": "在Transformer中，利用3D点锚嵌入作为上下文信息，让注意力机制根据3D空间关系选择相关图像块进行融合"
+    "h": "构建点锚定嵌入",
+    "d": "为每个图像块创建点锚定几何嵌入（PAGE），将其位置锚定在估计的3D空间点上，使注意力依赖于两块之间的相对3D位移和相机旋转"
    },
    {
-    "h": "注入几何特征",
-    "d": "将GFM在估计几何过程中计算出的潜在特征作为输入，增强合成视图的3D结构与语义一致性"
+    "h": "注意力融合",
+    "d": "在Transformer中，所有图像块作为token，通过自注意力机制结合视觉特征与几何关系，根据相对3D位置和旋转进行交互"
+   },
+   {
+    "h": "解码输出",
+    "d": "将注意力融合后的目标token解码为RGB图像块，最终拼接成完整目标视角图像"
    }
   ],
   "proof": [
    {
     "h": "RealEstate10K",
-    "d": "在RealEstate10K上优于所有现有feed-forward方法，且在零样本泛化中表现更优，说明其对几何误差的鲁棒性更强"
+    "d": "在所有重叠设置下，RaViS在PSNR上优于所有基线方法，至少领先1.4 dB，且在无真实相机位姿的情况下仍优于使用真实位姿的同类模型"
    },
    {
     "h": "DL3DV",
-    "d": "在DL3DV上实现更少的重叠和空洞，验证了几何误差未被直接复制到图像中的有效性"
-   },
-   {
-    "h": "零样本泛化",
-    "d": "即使没有真实相机姿态，RaViS仍能优于使用真实姿态的基线模型，表明其对几何估计的依赖更稳健"
+    "d": "在4个上下文视角下，PSNR提升1.6 dB，LPIPS从0.451降至0.350，且在所有140个测试场景中均优于所有基线方法"
    }
   ]
  },
  "sv": 2,
- "lite": 1,
+ "ctx": {
+  "intro": [
+   "Novel-view synthesis (NVS) from multi-view images is a long-standing problem in computer vision, with applications spanning virtual reality, autonomous driving, and robotics. NeRF and 3D Gaussian Splatting (3DGS) have become central to this area, achieving exceptional synthesis quality through differentiable rendering. In practice, however, these methods require lengthy structure-from-motion with COLMAP and per-scene optimization. Enabling low-latency and high-quality NVS remains an important problem for real-world applications.",
+   "To synthesize a target view from multiple input images, the model needs to relate image patches across viewpoints. To capture these cross-view relationships, we introduce the Point-Anchored Geometric Embedding (PAGE), which uses the estimated geometry to encode where patches lie relative to one another in 3D and the camera orientations from which they are observed. These relationships guide attention when combining visual information across views. Unlike prior embeddings that encode only camera poses, PAGE also anchors each patch at its estimated 3D point, exposing the scene structure itself. The model learns to combine this geometric guidance with visual features to synthesize the target view."
+  ],
+  "exp": [
+   "Results Under GFM-estimated poses, RaViS achieves the best result in every overlap setting and on every metric of Table 1, exceeding every baseline, including the much larger LagerNVS, by at least 1.4 dB PSNR.",
+   "Although RaViS relies only on the less accurate GFM-estimated poses, it still outperforms every method of comparable size that is given GT poses, and only LagerNVS with GT poses and 5×more trainable parameters is higher.",
+   "Results on DL3DV As shown in Table 2, RaViS outperforms the re-trained baselines on every metric for every number of context views.",
+   "With 4 context views, RaViS improves over the best baseline by 1.6 dB PSNR and reduces LPIPS from 0.451 to 0.350.",
+   "With 4 or more views, it beats every baseline in PSNR on all 140 test scenes."
+  ],
+  "ins": [
+   {
+    "s": "Instead of relying on 3D constraints such as triangulation, they predict camera poses and dense depth maps purely from data, and these together yield the 3D geometry of the scene.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Rather than rasterizing the estimated geometry, where even tiny errors surface as artifacts, RaViS synthesizes the target view implicitly with a transformer, using the geometry to guide how attention combines information across views based on the 3D relationships between patches.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This design lets the model learn from data how far to trust the geometry, instead of copying its errors into the image as overlapping copies or holes.",
+    "sec": "Introduction"
+   },
+   {
+    "s": "Our ablations show that anchoring the embedding at the 3D point of each patch, rather than at the camera, gives a clear PSNR gain (Sec. 4.3).",
+    "sec": "Introduction"
+   },
+   {
+    "s": "This projected depth only places anchors inside attention and never becomes image content, so its holes and errors act as soft cues rather than being imprinted on the output.",
+    "sec": "Method"
+   },
+   {
+    "s": "Instead of raw RGB, which carries no explicit 3D cue, we feed the synthesis transformer with latent features that the frozen GFM already computes while estimating the geometry.",
+    "sec": "Method"
+   },
+   {
+    "s": "Importantly, the anchors never enter the network as absolute 3D coordinates, only relatively through PAGE.",
+    "sec": "Method"
+   },
+   {
+    "s": "These results support our premise that geometry which only guides attention, rather than being rasterized, lets the model tolerate geometric errors.",
+    "sec": "Experiment"
+   }
+  ]
+ },
+ "aid": "2612.47825",
+ "fig": {
+  "num": 2,
+  "cap": "Overview of RaViS. A frozen GFM turns the context images into scene geometry and image latents. The latents and the Plücker rays of the target pose form the tokens of a decoder-only transformer, while the 3D points are never rasterized into the image and enter only through PAGE, which conditions every attention layer on the relative 3D position and rotation between patches.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47825v1/fig1.png"
+  ],
+  "cap_zh": "RaViS 的概述。一个冻结的 GFM 将上下文图像转换为场景几何结构和图像潜在表示。潜在表示与目标姿态的 Plücker 射线共同构成自解码器 Transformer 的 token，而 3D 点从未被栅格化为图像，仅通过 PAGE 进入，PAGE 对每个注意力层施加基于 patch 之间相对 3D 位置和旋转的条件。"
+ },
+ "teaser": {
+  "num": 1,
+  "cap": "RaViS synthesizes novel views from the noisy 3D geometry estimated by a geometry foundation model (GFM). It never rasterizes this geometry into the image and uses it only to guide attention, so geometric errors do not turn into artifacts in the synthesized images.",
+  "imgs": [
+   "https://arxiv.org/html/2612.47825v1/x1.png"
+  ],
+  "cap_zh": "RaViS 从几何基础模型（GFM）估计的噪声 3D 几何中合成新的视图。它从不将该几何体栅格化为图像，并仅将其用于引导注意力，因此几何误差不会在合成图像中转化为伪影。"
+ },
  "insight": {
   "text": "几何误差若被直接栅格化，会转化为可见的结构失真，因此必须将几何信息用于引导注意力而非直接渲染",
   "type": "找准瓶颈",
   "basis": "传统栅格化会将几何误差直接表现为重叠或缺失等结构错误，而作者观察到这些错误在合成图像中显著影响视觉一致性",
   "reuse": "可应用于无监督三维重建、多视角图像拼接、动态场景理解等需要结构一致性但几何估计不精确的场景"
- },
- "iv": 2,
- "tv": 1
+ }
 }
